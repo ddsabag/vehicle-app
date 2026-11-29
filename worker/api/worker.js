@@ -74,7 +74,8 @@ async function waitlist(req, env, ctx) {
   const list = Number(env.BREVO_B2B_LIST_ID);
   let existing = false;
   const r = await brevo(env, "/contacts", { email, listIds: [list], updateEnabled: false,
-    attributes: { FIRSTNAME: name, COMPANY_NAME: company, BUSINESS_TYPE: type, INTEREST: interest, PHONE: phone, NOTES: notes, SOURCE: "business", CONSENT_AT: new Date().toISOString() } });
+    attributes: { FIRSTNAME: name, COMPANY_NAME: company, BUSINESS_TYPE: type, INTEREST: interest, PHONE: phone, NOTES: notes, SOURCE: "business" } });   // no CONSENT_AT: the form's box covers contact about this request only, not updates (Communications Law 30A;
+  // strategy audit D12, 22.11.2026). Marketing consent is stamped only by the signed /api/confirm-b2b click.
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
     existing = r.status === 400 && err.code === "duplicate_parameter";

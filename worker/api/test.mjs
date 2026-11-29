@@ -30,6 +30,8 @@ for (let i = 0; i < 150; i++) await sub(`v${i}@example.com`, "10.0." + Math.floo
 r = await sub("last@example.com", "11.11.11.11"); ok(r.status === 429 && mails() === 150, "150 confirmation mails a day in all, then 429");
 store.clear(); sent = [];
 const lead = ip => post("/api/waitlist", { name: "בדיקה", company: "עסק", type: "אחר", interest: "", email: "b@example.com", phone: "", notes: "", consent: true, website: "" }, ip);
+r = await lead("7.6.6.6"); { const c = sent.find(x => x[0] === "/contacts"); ok(r.status === 200 && c && c[1].attributes.SOURCE === "business" && !("CONSENT_AT" in c[1].attributes), "a business lead is saved without a marketing consent stamp (the form's box covers contact only)"); }
+store.clear(); sent = [];
 for (let i = 0; i < 5; i++) await lead("7.7.7.7");
 r = await lead("7.7.7.7"); ok(r.status === 429 && mails() === 5, "a sixth business lead from one IP in an hour: 429, no contact and no mail");
 r = await post("/api/subscribe", { email: "x@example.com", consent: true, website: "filled" }); ok(r.status === 200 && mails() === 5, "the honeypot still answers ok and sends nothing");
