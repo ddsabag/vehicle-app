@@ -1,11 +1,13 @@
 // Data articles for the magazine beyond the monthly market summary: "recalls" and "offroad", built from model/stats.json
 // (written by pages.mjs from modelstats.json and the ministry datasets). Every number in the text comes from that file, no AI prose,
 // no causal wording. One article per type per modelstats refresh (slug = type-YYYY-MM of the refresh), so it never repeats.
+// Off-road is quarterly (magazine plan, 23.11.2026): it is written only from the January, April, July and October refreshes.
+// The page is the shared magazine template (magazine-page.mjs); after a publish every article, the home, the feed and the sitemap are rebuilt.
 // run: node .github/scripts/magazine-data.mjs recalls|offroad|newmodels [2026Q2]   (newmodels: a closed calendar quarter, default the latest; PREVIEW=1 writes out/<slug>.html only)
 import fs from "node:fs";
-import {siteFooter, siteHeader, HEADER_CSS} from "./site-footer.mjs";
+import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
-const TYPE = process.argv[2], SITE = "https://luchit.app/";
+const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
 if (!S.updated) { console.error("no update date"); process.exit(2); }
@@ -13,9 +15,9 @@ const NM = TYPE === "newmodels" ? await (await import("./new-models.mjs")).newMo
 if (NM && !NM.closed) { console.error("quarter not closed yet in the data:", NM.Y, "Q" + NM.Q); process.exit(2); }
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const [Y, Mo] = S.updated.split("-").map(Number), label = NM ? NM.label : `${MONTHS[Mo - 1]} ${Y}`, slug = NM ? NM.slug : `${TYPE}-${Y}-${String(Mo).padStart(2, "0")}`;
+if (TYPE === "offroad" && !NM && ![1, 4, 7, 10].includes(Mo)) { console.error(`offroad is quarterly (January, April, July, October refreshes): skipped for the ${S.updated} refresh`); process.exit(2); }
 let posts = []; try { posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); } catch {}
 if (posts.some(p => p.slug === slug)) { console.error("already published:", slug); process.exit(2); }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const fmt = n => Math.round(n).toLocaleString("en-US");
 const nameOf = m => /^[A-Za-z]/.test(m.label) && String(m.disp).toUpperCase().startsWith(String(m.label).toUpperCase()) ? m.disp : `${m.label} ${m.disp}`;
 const big = S.models.filter(m => m.act >= 3000);
@@ -57,7 +59,11 @@ if (TYPE === "recalls") {
   rows = big.filter(m => m.offRel !== null).sort((a, b) => b.offRel - a.offRel).slice(0, 10);
   const low = big.filter(m => m.offRel !== null).sort((a, b) => a.offRel - b.offRel)[0];
   tag = "נתוני צי"; unit = "יחס לממוצע השנתון";
-  title = `ירדו מהכביש: ${nameOf(rows[0])} מעל הממוצע ב${label}`;
+  // the page title (with " | לוחית") at most 60 characters, where Google cuts it: the headline gets 52. The full form when it fits, else
+  // shorter forms that keep the model and the month
+  const nm0 = nameOf(rows[0]), MAX = 60 - " | לוחית".length;
+  title = [`ירדו מהכביש: ${nm0} מעל הממוצע ב${label}`, `ירדו מהכביש ב${label}: ${nm0} מעל הממוצע`, `ירדו מהכביש ב${label}: ${nm0}`].find(t => t.length <= MAX)
+    || `ירדו מהכביש ב${label}: ${nm0}`.slice(0, MAX - 1).replace(/\s+\S*$/, "") + "…";
   lead = `לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם ${nameOf(rows[0])} גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים. בקצה השני, ${nameOf(low)} עם פי ${low.offRel.toFixed(1)} בלבד.`;
   tldr = [`${nameOf(rows[0])} הדגם עם שיעור הירידה מהכביש הגבוה ביותר ביחס לשנתונים המקבילים: פי ${rows[0].offRel.toFixed(1)}.`, `${nameOf(low)} בצד הנמוך, עם פי ${low.offRel.toFixed(1)}.`, "ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו."];
   intro = "רכב שירד מהכביש הוא רכב שבוטל סופית ואינו יכול לנסוע. היחס מחשב כמה רכבים מהדגם ירדו, לעומת כמה היו אמורים לרדת אם הדגם היה כמו הממוצע של כל הרכבים הפרטיים מאותם שנתונים. הוא מוצג לדגמים עם לפחות 3,000 רכבים פעילים.";
@@ -68,38 +74,26 @@ const fmtVal = m => TYPE === "recalls" ? m.rcPer.toFixed(0) : "פי " + m.offRel
 const max = !rows.length ? 1 : TYPE === "recalls" ? rows[0].rcPer : rows[0].offRel;
 const val = m => TYPE === "recalls" ? m.rcPer : m.offRel;
 
-// ---- shared page shell (same head/css as the monthly article)
-const pagesSrc = fs.readFileSync(".github/scripts/pages.mjs", "utf8"), magSrc = fs.readFileSync(".github/scripts/magazine.mjs", "utf8");
-const css = (() => { const base = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS); const extra = magSrc.match(/const css = [\s\S]*?\+ `([\s\S]*?)` \+ subCss \+ `([\s\S]*?)`;/); const sub = magSrc.match(/const subCss = `([\s\S]*?)`;/)[1]; return base + extra[1] + sub + extra[2]; })();
-const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE, siteHeader);
-const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
+// ---- the page: the shared magazine template (magazine-page.mjs)
 const url = `${SITE}magazine/${slug}/`, desc = lead.length <= 200 ? lead : lead.slice(0, 200).replace(/[^.:]*$/, "") || lead.slice(0, 200);
 const prPlain = t => esc(t).replace(/(\d+)%/g, "$1 אחוזים");
 const ldPlain = s => String(s).replace(/(\d+)%/g, "$1 אחוזים");   // the visible FAQ words (prPlain without the HTML escaping)
-const ldTag = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
-const crumbLd = items => ({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, item], i) => ({"@type": "ListItem", position: i + 1, name, ...(item ? {item} : {})}))});
-const ld = {"@context": "https://schema.org", "@type": "Article", headline: title, image: [SITE + "og.png"], datePublished: published, dateModified: published, inLanguage: "he", author: {"@type": "Organization", name: "מערכת לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}}, mainEntityOfPage: url};
 const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: ldPlain(q), acceptedAnswer: {"@type": "Answer", text: ldPlain(a)}}))};
 const bars = rows.map((m, i) => `<div class="rk"><i>${i + 1}</i><div><a href="${SITE}model/${m.slug}/">${esc(nameOf(m))}</a><span class="bar" style="width:${Math.max(4, Math.round(val(m) / max * 100))}%"></span></div><span>${fmtVal(m)}</span></div>`).join("");
-const body = `${head(title + " | לוחית", desc, url, "article").replace("</head>", ldTag(ld) + ldTag(faqLd) + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p><p><span class="tag">${esc(tag)}</span> <span class="muted">${esc(label)}</span></p><h1>${prPlain(title)}</h1>
-<div class="card tldr"><b>בקצרה</b><ul>${tldr.map(t => `<li>${prPlain(t)}</li>`).join("")}</ul></div>
+const body = `
 <p>${prPlain(lead)}</p><p>${prPlain(intro)}</p>
 ${TYPE === "newmodels" ? listHtml : `<h2>עשרת הדגמים הראשונים (${esc(unit)})</h2><div class="card">${bars}</div>`}
 ${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("")}
 <h2>שאלות ותשובות</h2><div class="faq">${faq.map(([q, a]) => `<h3>${prPlain(q)}</h3><p>${prPlain(a)}</p>`).join("")}</div>
-<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, הסדרי פשרה, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
-<p class="muted">מקור הנתונים: מאגרי משרד התחבורה, נכון ל${NM ? "" : "-"}<bdi>${esc(NM ? MONTHS[NM.latest % 100 - 1] + " " + Math.floor(NM.latest / 100) : S.updated.split("-").reverse().join("."))}</bdi>. הכתבה נוצרה אוטומטית מהנתונים. פורסם ב-<bdi>${esc(published.split("-").reverse().join("."))}</bdi>.</p>${foot}`;
-if (process.env.PREVIEW) { fs.mkdirSync("out", {recursive: true}); fs.writeFileSync(`out/${slug}.html`, body); console.log("preview written: out/" + slug + ".html", body.length, "bytes"); process.exit(0); }
-fs.mkdirSync(`magazine/${slug}`, {recursive: true}); fs.writeFileSync(`magazine/${slug}/index.html`, body);
+`;
+const asOf = NM ? `ל<bdi>${esc(MONTHS[NM.latest % 100 - 1] + " " + Math.floor(NM.latest / 100))}</bdi>` : `ל-<bdi>${esc(S.updated.split("-").reverse().join("."))}</bdi>`;
+const page = article({slug, title, desc, published, tldr: tldr.map(prPlain), body, faqLd, source: `מאגרי משרד התחבורה ב-data.gov.il, נכון ${asOf}.`});
+if (process.env.PREVIEW) { fs.mkdirSync("out", {recursive: true}); fs.writeFileSync(`out/${slug}.html`, page); console.log("preview written: out/" + slug + ".html", page.length, "bytes"); process.exit(0); }
+fs.mkdirSync(`magazine/${slug}`, {recursive: true}); fs.writeFileSync(`magazine/${slug}/index.html`, page);
 
-// posts list, magazine index and sitemap (same layout as magazine.mjs)
-posts.push({slug, title, tag, date: published, month: label, lead, models: rows.map(m => m.slug).sort()});
+// posts list, then every article, the home, the about page, the feed and the sitemap (same as magazine.mjs)
+posts.push({slug, title, tag, date: published, published: new Date().toISOString(), month: label, lead, models: rows.map(m => m.slug).sort()});
 posts.sort(byNewest);   // the order shared with magazine.mjs (posts[0] = latest)
 fs.writeFileSync("magazine/posts.json", JSON.stringify(posts, null, 1));
-const idx = fs.readFileSync("magazine/index.html", "utf8");
-const lst = `<div class="card lst">${posts.map(p => `<a href="${SITE}magazine/${p.slug}/"><b>${esc(p.title)}</b><small>${esc(p.tag)} · ${esc(p.month)}</small></a>`).join("")}</div>`;
-fs.writeFileSync("magazine/index.html", idx.replace(/<div class="card lst">[\s\S]*?<\/div>(?=<form)/, lst));
-let sm = fs.readFileSync("sitemap.xml", "utf8");
-for (const u of [SITE + "magazine/", url]) { sm = sm.replace(new RegExp(`\\s*<url><loc>${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>(<lastmod>[^<]*</lastmod>)?</url>`), ""); sm = sm.replace("</urlset>", `  <url><loc>${u}</loc><lastmod>${published}</lastmod></url>\n</urlset>`); }
-fs.writeFileSync("sitemap.xml", sm);
+rebuildAll({sitemap: [[url, published]]});
 console.log("published", slug);

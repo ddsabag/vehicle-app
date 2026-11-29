@@ -5,12 +5,14 @@ name: Magazine
 #   a refusal or a draft that fails the number check leaves the fixed template, and the repository variable MAGAZINE_AI=0 switches Claude off.
 #   The title always comes from the data. A key or credit failure raises ai:key (Dudu acts), an unreachable API ai:mag (quiet).
 # - weekly data article, Thursday 05:30 UTC (magazine-data.mjs): at most ONE data article not yet out for the current modelstats refresh,
-#   new models of a closed quarter first, then recalls, then off-road. Text comes only from model/stats.json (no AI prose). Model pages are
+#   new models of a closed quarter first, then recalls, then off-road (quarterly: only from the Jan, Apr, Jul and Oct refreshes; magazine-data.mjs
+#   skips it otherwise). Text comes only from model/stats.json (no AI prose). Model pages are
 #   not rebuilt for it (21-day rule): the "mentioned in the magazine" links appear on them with the next pages.mjs run.
-#   Both go through the same check-and-publish step: published on its own after seo-check passes (silent Telegram notice), otherwise an alert.
+#   Both get their share cards (og-image.mjs) and go through the same check-and-publish step: published on its own after seo-check passes
+#   (silent Telegram notice), otherwise an alert. Launch pieces have their own workflow, Magazine launch (magazine-launch.yml).
 #   The job is named after the part ("article" or "data-article") so Failure alert never takes a failure of one for a repeat of the other.
-# - newsletter (newsletter.mjs): after the monthly article PR is merged (a push that changes magazine/posts.json on main) it prepares the Brevo
-#   campaign for it. By default it only saves a DRAFT in Brevo for you to review and send (a Telegram line says it is waiting); the repository
+# - newsletter (newsletter.mjs): right after the monthly article job publishes, or after a merged article PR (a push that changes
+#   magazine/posts.json on main), it prepares the Brevo campaign for the newest monthly issue, never for one older than 3 days. By default it only saves a DRAFT in Brevo for you to review and send (a Telegram line says it is waiting); the repository
 #   variable NEWSLETTER_AUTOSEND=true sends it automatically (and Telegram says it went out). Run it by hand (part = newsletter) for a preview. It is not a main writer, so it keeps its own queue.
 # - ai-test, by hand only: the comparison of the monthly prose, the template and Claude's draft side by side for the last 5 closed months,
 #   sealed on the branch magazine-ai-test. Writes no site file and never main, so it keeps its own queue too.
@@ -126,6 +128,16 @@ jobs:
           # exit 2 = the latest month is not closed yet or looks partial: nothing to publish
           if [ $code -eq 2 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           exit $code
+      # the new article's share cards (og-image.mjs: magazine/<slug>/og.png 1200x630 and og-4x5.png 1080x1350, from the article's own data;
+      # Dudu OK'd 22.11). Any failure leaves the site's og.png on it, as before; the article goes on either way
+      - name: Share cards
+        if: steps.slot.outputs.done != '1' && steps.gen.outputs.skip != '1'
+        env:
+          DATA_SLUG: ${{ steps.gen.outputs.slug }}
+        run: |
+          slug=${DATA_SLUG:-$(node -e 'console.log(require("./magazine/posts.json").find(p=>/^\d{4}-\d{2}$/.test(p.slug)).slug)')}
+          { npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null && node .github/scripts/og-image.mjs "$slug"; } \
+            || echo "::warning::the share cards for $slug were not drawn: the article keeps the site's og.png"
       - name: Check and publish
         if: steps.slot.outputs.done != '1' && steps.gen.outputs.skip != '1'
         env:
@@ -288,13 +300,19 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Model page summaries, pilot (test)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model-answers-test
   newsletter:
-    if: ${{ github.event_name == 'push' || inputs.part == 'newsletter' }}
+    # three ways in: right after the monthly article job published (the article job's own push uses GITHUB_TOKEN, which starts no push run,
+    # so before 29.11.2026 a published issue never got its draft); a push that changes posts.json (a merged article PR); or by hand.
+    # newsletter.mjs skips an issue older than 3 days unless the run is by hand, and an existing campaign of the same name, so it never mails twice.
+    needs: article
+    if: ${{ always() && (github.event_name == 'push' || inputs.part == 'newsletter' || (needs.article.result == 'success' && (github.event.schedule || inputs.schedule) != '30 5 * * 4' && inputs.part != 'data')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write   # only for the alert router's state on the alert-state branch; the newsletter never writes main
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # after the article job, main holds the issue it just published
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       - run: node .github/scripts/newsletter.mjs
@@ -305,6 +323,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.part == 'newsletter' && '1' || '' }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (vars.NEWSLETTER_AUTOSEND == 'true' && 'send' || 'draft') }}
       - uses: actions/upload-artifact@v7
         with: { name: newsletter-preview, path: out/newsletter.html }

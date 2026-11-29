@@ -19,15 +19,16 @@ const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|ק
 const NOISE = new Set(["HB", "H/B", "HATCHBACK", "SEDAN", "SDN", "SD", "SW", "S/W", "WAGON", "ESTATE", "STATION", "LIFTBACK", "TS", "TOURING", "SPORTS", "HSD", "HEV", "HYBRID", "HV", "PHEV", "PLUG-IN", "2D", "3D", "4D", "5D", "2DR", "3DR", "4DR", "5DR"]);
 const norm = m => { const t = String(m || "").trim().toUpperCase().replace(/\s+/g, " ").split(" "); const k = t.filter(x => !NOISE.has(x)); return (k.length ? k : t).join(" "); };
 const acc = new Map(), wmap = new Map(), prices = [], failed = [];
+// each set is read sorted by _id (unsorted pages are not stable) to a short page with nothing past it, as the other register readers since 12.11
+// (deep audit 22.11 B2): the dataset's own total is no measure, for the price list it is an estimate
 for (const id of SETS) {
-  let read = 0, all = null, skipped = false;
+  let read = 0, skipped = false;
   for (let off = 0, empty = 0; ; off += PAGE) {
     let r;
-    try { r = await call({resource_id: id, limit: String(PAGE), offset: String(off), fields: "tozeret_cd,degem_cd,tozeret_nm,tozeret_eretz_nm,kinuy_mishari,degem_nm,shnat_yitzur,merkav,delek_nm,mehir"}, 2); }
-    catch { try { r = await call({resource_id: id, limit: String(PAGE), offset: String(off)}); } catch (e) { console.log("skipped", id, String(e).slice(0, 100)); failed.push(`${id} skipped at row ${off}`); skipped = true; break; } }
+    try { r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields: "tozeret_cd,degem_cd,tozeret_nm,tozeret_eretz_nm,kinuy_mishari,degem_nm,shnat_yitzur,merkav,delek_nm,mehir"}, 2); }
+    catch { try { r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id"}); } catch (e) { console.log("skipped", id, String(e).slice(0, 100)); failed.push(`${id} skipped at row ${off}`); skipped = true; break; } }
     // the ministry reloads its tables overnight and a read can briefly return 0 rows (status.mjs): look again before calling it a failure
     if (!off && !r.records.length && empty++ < 2) { await new Promise(s => setTimeout(s, 20000)); off -= PAGE; continue; }
-    if (all === null) all = r.total;
     read += r.records.length;
     for (const x of r.records) {
       let mk = String(x.tozeret_nm || "").trim(); const c = String(x.tozeret_eretz_nm || "").trim();
@@ -41,10 +42,14 @@ for (const id of SETS) {
       if (id === SETS[0]) { const w = wmap.get(cd + "|" + dg); if (!w || y >= w.y) wmap.set(cd + "|" + dg, {y, bd: String(x.merkav || "").trim(), dl: String(x.delek_nm || "")}); }
       else if (mh > 0 && y) prices.push({k, cd, dg, y, mh});
     }
-    if (r.records.length < PAGE) break;
+    if (r.records.length < PAGE) {
+      // a short page is the end only when no row lies past it: one more row is asked for there
+      try { const more = await call({resource_id: id, limit: "1", offset: String(read), sort: "_id", fields: "_id"}); if (more.records.length) failed.push(`${id}: the read stopped after ${read} rows, and the dataset goes on`); }
+      catch (e) { failed.push(`${id}: the end of the read could not be confirmed at row ${read}`); }
+      break;
+    }
   }
   if (!skipped && !read) failed.push(`${id}: no rows`);
-  else if (!skipped && all && read < all * 0.995) failed.push(`${id}: read ${read} of ${all}`);
 }
 const fuelClass = dl => dl.includes("/") ? "h" : dl.includes("חשמל") ? "e" : dl.includes("דיזל") ? "d" : dl.includes("בנזין") ? "p" : "";
 const per = new Map();

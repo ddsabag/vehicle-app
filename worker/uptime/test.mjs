@@ -335,7 +335,8 @@ ok(h.status === 200 && h.j.tick === null && h.j.armed.home === false, "/health w
   ok(names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z").startsWith("social-publish.yml,live-watch.yml,ministry-pulse.yml,alert-daily.yml,"), "08:50 local, heartbeat from yesterday: the morning is due; reviews not before 07 UTC " + names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T06:40:00Z", "2026-11-01T06:52:00Z").includes("alert-daily") === false, "08:40 local: the morning is not due yet");
   ok(names("2026-11-02T06:50:00Z", "2026-11-02T06:10:00Z").includes("alert-daily") === false, "today's heartbeat: the morning is done");
-  ok(names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z") === "live-watch.yml,ministry-pulse.yml", "22:30 local: no morning at night, no posts or daily bots after 20 UTC");
+  ok(names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z") === "live-watch.yml,ministry-pulse.yml", "00:30 local: no morning at night, no posts or daily bots after 22 UTC " + names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z"));
+  ok(names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z") === "social-publish.yml,live-watch.yml,ministry-pulse.yml", "22:30 local: posts until 22 UTC, no morning or daily bots " + names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 5 + 12 + 3, "Monday midday after the morning: five frequent, twelve daily by the hours and the three Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
   ok(!names("2026-11-02T08:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch") && names("2026-11-02T09:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch"), "a daily bot waits about an hour after its slot");
 }
@@ -518,12 +519,13 @@ ok(gh.calls.length === 0, "10 min later: seen 10 min ago, no read");
 x = await tick(env, T("2026-11-08T17:41:00Z"));
 ok(JSON.stringify(gh.sent) === JSON.stringify([["social-publish.yml", { ref: "main", inputs: { mode: "run" } }]]), "20 min later, between hourly passes: only social publish is started " + JSON.stringify(gh.sent));
 ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read " + JSON.stringify(gh.calls));
-gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T21:00:00Z";
-x = await tick(env, T("2026-11-08T21:31:00Z"));
-ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-20 UTC): not started");
+gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
+x = await tick(env, T("2026-11-08T22:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const NO_BACKUP = {
+    "magazine-launch.yml": "publishes content: a second start could publish twice; it already runs at several slots a day (05:00 and 11:30 UTC), its owner (SEO) decides",
     "seo-daily.yml": "a digest; a late or missing one is noticed by SEO daily's own checks",
     "seo-publish.yml": "publishes content: a second start could publish twice; its owner (SEO) decides",
     "vanished.yml": "data's twice-weekly detector; owner to decide",
