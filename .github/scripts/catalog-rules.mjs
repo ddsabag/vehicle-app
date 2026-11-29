@@ -5,7 +5,7 @@
 // what they cannot (an unclear cut, a name that looks like a code) is flagged, and a Telegram line is written so the rule table can be extended. State (what was already seen, and the flagged cuts not handled yet) lives next to the catalogue on
 // the catalog-data branch; a run that finds every flagged cut handled closes the open "catalog" alert through the router.
 //   OUT   catalogue directory written by catalog-build.mjs (default out)
-//   PREV  previous rules-state.json (default: fetched from the catalog-data branch; missing = first run, no alert)
+//   PREV  previous rules-state.json (default: fetched from the catalog-data branch; missing (404) = first run, no alert; any other failed read stops)
 //   node catalog-rules.mjs --selftest   offline check of the cut rule and of what keeps a flagged cut open
 import fs from "node:fs";
 import { msg as tgMsg } from "./tg-text.mjs";
@@ -74,7 +74,18 @@ if (process.argv.includes("--selftest")) {
 // previous state
 let prev = null;
 if (PREV && fs.existsSync(PREV)) prev = JSON.parse(fs.readFileSync(PREV, "utf8"));
-else if (!PREV) { try { const r = await fetch(RAW, {signal: AbortSignal.timeout(30000)}); if (r.ok) prev = await r.json(); } catch {} }
+else if (!PREV) {
+  // only a missing file (404) is a first run. Any other failed read stops here, three tries apart, so the state is not overwritten as a first
+  // run's would be (deep audit 22.11 B4); the catalogue then waits for the next build, and yesterday's stays on catalog-data
+  for (let i = 0; ; i++) {
+    let r = null, why = "";
+    try { r = await fetch(RAW, {signal: AbortSignal.timeout(30000)}); } catch (e) { why = String(e.message || e).slice(0, 100); }
+    if (r && r.status === 404) break;
+    if (r && r.ok) { prev = await r.json(); break; }
+    if (i === 2) throw new Error("rules-state.json could not be read from catalog-data: " + (r ? "status " + r.status : why));
+    await new Promise(res => setTimeout(res, 10000 * (i + 1)));
+  }
+}
 const seen = new Set(prev ? prev.seen : []);
 const first = !prev;
 let prevOpen = prev && Array.isArray(prev.open) ? prev.open : [];
