@@ -1,0 +1,4 @@
+{
+ "_about": "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit}. seo-check refuses an <img> on an article that is not listed here. Stage 1 has no images: articles show data cards.",
+ "images": []
+}

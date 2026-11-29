@@ -524,6 +524,7 @@ ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-20 
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const NO_BACKUP = {
+    "magazine-launch.yml": "publishes content: a second start could publish twice; it already runs at several slots a day (05:00 and 11:30 UTC), its owner (SEO) decides",
     "seo-daily.yml": "a digest; a late or missing one is noticed by SEO daily's own checks",
     "seo-publish.yml": "publishes content: a second start could publish twice; its owner (SEO) decides",
     "vanished.yml": "data's twice-weekly detector; owner to decide",
