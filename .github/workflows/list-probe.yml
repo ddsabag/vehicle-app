@@ -1,0 +1,20 @@
+name: Ops probe (one-off, ops-list-probe branch)
+# 29.11.2026 Brevo list clean-up: read only, the contact dump is encrypted; counts only in the log.
+on:
+  push:
+    branches: [ops-list-probe]
+    paths: [".github/workflows/list-probe.yml", ".github/probe/**"]
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 20 }
+      - name: Brevo contacts (encrypted)
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}
+        run: node .github/probe/list-probe.mjs
