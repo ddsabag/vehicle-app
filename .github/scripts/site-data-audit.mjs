@@ -134,8 +134,17 @@ async function modelRowsMine(id, R) {
 let RECALL_LIST = null;
 async function recallList() {
   if (RECALL_LIST) return RECALL_LIST;
-  const all = []; let total = Infinity;
-  for (let off = 0; off < total; off += 1000) { const r = await search(MODEL.recalls, {limit: 1000, offset: off}); total = r.total; all.push(...r.records); if (!r.records.length) break; }
+  // sorted by _id to a short page with nothing past it (deep audit 22.11 B5): unsorted pages are not stable and r.total is no measure. A read
+  // that stops early or finds nothing throws, and the recall checks are skipped with a NOTE rather than run on part of the list
+  const all = [];
+  for (let off = 0; ; off += 1000) {
+    const r = await search(MODEL.recalls, {limit: 1000, offset: off, sort: "_id"}); all.push(...r.records);
+    if (r.records.length < 1000) {
+      if (!all.length) throw new Error("the recall list answered no rows");
+      if ((await search(MODEL.recalls, {limit: 1, offset: all.length, sort: "_id"})).records.length) throw new Error(`the read stopped after ${all.length} rows, and the list goes on`);
+      break;
+    }
+  }
   return RECALL_LIST = all;
 }
 // brand of the register's maker name -> the recall list's TOZAR_TEUR (English); my own table
