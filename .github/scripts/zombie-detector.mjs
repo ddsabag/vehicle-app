@@ -1,6 +1,6 @@
 // "Back on the road" detector: finds plates that left the Ministry of Transport's active register and later came back
 // (a red flag worth asking about: a total-loss car rebuilt, a long deposit, a re-registration).
-// Monthly on a GitHub runner. State lives on the zombie-data branch (checked out into DIR):
+// Monthly on a GitHub runner. DIR holds (zombie.yml): state/ from a private Actions cache since 22.11.2026 (rule 10), the rest from the zombie-data branch:
 //   state/active.u32.gz  sorted plates of the active register at the last snapshot
 //   state/gone.bin.gz    plates that left it: [plate u32][month u16][via u8] (via: i = moved to an inactive register, c = to a final-cancel register, n = to none of them)
 //   z/XXX.txt            the flagged plates, by last three digits: "plate|goneYYYYMM|backYYYYMM|via" (backYYYYMM 0 = back before our first snapshot)
@@ -21,15 +21,19 @@ async function call(params, tries = 8) {
   throw new Error("failed " + JSON.stringify(params).slice(0, 100));
 }
 async function scan(id, fields, f) {
-  let n = 0, total = null;
+  let n = 0;
   for (let off = 0; ; off += PAGE) {
-    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), fields});
-    if (total === null) total = r.total;
+    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields});
     for (const x of r.records) f(x); n += r.records.length;
-    if (r.records.length < PAGE) break;
+    // a short page is the end only when no row lies past it (one more row is asked for there); the dataset's own total is no measure: for the
+    // price list it is an estimate (130,885 on 24.10.2026, while every read ends at its 102,116 rows), and a gate on it fails good reads
+    if (r.records.length < PAGE) {
+      // a half-read register would look like thousands of cars leaving the road: refuse to continue
+      const more = await call({ resource_id: id, limit: "1", offset: String(n), sort: "_id", fields: "_id" });
+      if (more.records.length) throw new Error(`${id}: the read stopped after ${n} rows, and the register goes on`);
+      break;
+    }
   }
-  // a half-read register would look like thousands of cars leaving the road: refuse to continue
-  if (total && n < total * 0.995) throw new Error(`${id}: read ${n} of ${total}`);
   return n;
 }
 const ym = d => { const t = new Date(d || Date.now()); return t.getUTCFullYear() * 100 + t.getUTCMonth() + 1; };
