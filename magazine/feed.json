@@ -10,8 +10,8 @@
    "published": "2026-11-19",
    "unplanned": false,
    "url": "https://luchit.app/magazine/offroad-2026-11/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/offroad-2026-11/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/offroad-2026-11/og-4x5.png",
    "c": "mag_offroad_2026_11"
   },
   {
@@ -23,8 +23,8 @@
    "published": "2026-11-12",
    "unplanned": false,
    "url": "https://luchit.app/magazine/recalls-2026-11/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/recalls-2026-11/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/recalls-2026-11/og-4x5.png",
    "c": "mag_recalls_2026_11"
   },
   {
@@ -36,8 +36,8 @@
    "published": "2026-11-06",
    "unplanned": false,
    "url": "https://luchit.app/magazine/2026-10/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/2026-10/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/2026-10/og-4x5.png",
    "c": "mag_2026_10"
   },
   {
@@ -49,8 +49,8 @@
    "published": "2026-10-22",
    "unplanned": false,
    "url": "https://luchit.app/magazine/offroad-2026-10/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/offroad-2026-10/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/offroad-2026-10/og-4x5.png",
    "c": "mag_offroad_2026_10"
   },
   {
@@ -62,8 +62,8 @@
    "published": "2026-10-15",
    "unplanned": false,
    "url": "https://luchit.app/magazine/recalls-2026-10/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/recalls-2026-10/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/recalls-2026-10/og-4x5.png",
    "c": "mag_recalls_2026_10"
   },
   {
@@ -75,8 +75,8 @@
    "published": "2026-10-15",
    "unplanned": false,
    "url": "https://luchit.app/magazine/newmodels-2026-q3/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/newmodels-2026-q3/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/newmodels-2026-q3/og-4x5.png",
    "c": "mag_newmodels_2026_q3"
   },
   {
@@ -88,8 +88,8 @@
    "published": "2026-10-13",
    "unplanned": false,
    "url": "https://luchit.app/magazine/2026-09/",
-   "img_1200x630": null,
-   "img_1080x1350": null,
+   "img_1200x630": "https://luchit.app/magazine/2026-09/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/2026-09/og-4x5.png",
    "c": "mag_2026_09"
   }
  ]

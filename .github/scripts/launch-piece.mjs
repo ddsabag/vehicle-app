@@ -308,7 +308,7 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
     fs.mkdirSync(".github/launch-facts", {recursive: true}); fs.writeFileSync(`.github/launch-facts/${slug}.json`, JSON.stringify(sheet, null, 1) + "\n");
     const entry = {slug, title: pg.title, tag: "השקה", section: "launch", date: published, published: now.toISOString(), planned: row.planned || null, unplanned: !!row.unplanned,
       month: data.as_of.label, lead: pg.dek, dek: pg.dek, models: [...new Set([...pg.html.matchAll(/\/model\/([a-z0-9-]+)\//g)].map(x => x[1]))].sort()};
-    let og = null; try { og = await (await import("./og-image.mjs")).forPost(entry, pg.html); } catch (e) { console.error("og image skipped:", e.message); }
+    let og = null, oi = null; try { oi = await import("./og-image.mjs"); og = await oi.forPost(entry, pg.html); } catch (e) { console.error("og image skipped:", e.message); } finally { if (oi) await oi.close(); }
     if (og) Object.assign(entry, og);
     fs.writeFileSync(`magazine/${slug}/index.html`, page({...row, og: entry.img_1200x630 || null}, data, facts, draft, {published}).html);
     const ps = posts.filter(p => p.slug !== slug).concat(entry).sort(byNewest);
