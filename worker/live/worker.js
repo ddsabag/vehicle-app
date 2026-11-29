@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-69";   // shown in /live/data so the running version is visible
+const BUILD = "live-70";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -1267,7 +1267,7 @@ tr[data-ev]{cursor:pointer}tr.skr td{padding:2px 6px 8px;border-top:0}.skr rect.
 <div class="card grp"><h3>יעדים</h3>
 <details class="dr" id="dr-goal"><summary><b>יעדים לשנה</b><span>איפה אנחנו מול היעד, עד אוקטובר 2027</span></summary><p class="help" style="margin:0 0 10px">היעדים מתוכנית השיווק לכל חודש עד אוקטובר 2027, ואיפה אנחנו היום מול הקו. בין חודש לחודש היעד עולה בהדרגה, ולכן «היעד להיום» משתנה כל יום.</p><div id="goal"></div></details>
 <details class="dr" id="dr-q"><summary><b>שאלות החודש</b><span>שלוש השאלות שיקבעו מה בונים אחרי 22.11</span></summary><p class="help" style="margin:0 0 10px">שלוש השאלות שיכריעו ב-22.11 מה בונים: האם יש צמיחה בלי דחיפה, האם רכב שמור מחזיר אנשים, ואיפה השיתוף נשבר. לכל שאלה סטטוס, המספרים שמאחוריו והספים.</p><div id="q"></div></details>
-<details class="dr" id="dr-ms"><summary><b>אבני דרך</b><span>Google Play, משתמשים בחודש, פניות עסקיות</span></summary><p class="help" style="margin:0 0 10px">אבני הדרך: מצב האפליקציה ב-Google Play, הדרך למנוי PRO (2,000 משתמשים בחודש), ופניות עסקיות ונרשמים למגזין.</p><ul class="ms" id="ms"></ul></details>
+<details class="dr" id="dr-ms"><summary><b>אבני דרך</b><span>Google Play, קו הכנסה ראשון, פניות עסקיות</span></summary><p class="help" style="margin:0 0 10px">אבני הדרך: מצב האפליקציה ב-Google Play, קו ההכנסה הראשון עד 31.3, ופניות עסקיות ונרשמים למגזין.</p><ul class="ms" id="ms"></ul></details>
 </div>
 <div class="card grp"><h3>תפעול</h3>
 <details class="dr" id="dr-now"><summary><b>עכשיו</b><span>מי פעיל ברגע זה ומה קרה היום</span></summary><p class="help" style="margin:0 0 10px">מה קורה ברגע זה: 30 הדקות האחרונות, והיום עד עכשיו. היום מתעדכן באיחור, ולכן מוצג «לפחות» כשהספירה בזמן אמת ראתה יותר ממה שגוגל אנליטיקס כבר עיבד.</p><ul class="kv" id="now"></ul><p class="note">נתוני היום חלקיים: גוגל אנליטיקס מעדכן אותם בעיכוב של שעה עד כמה שעות.</p></details>
@@ -1500,8 +1500,8 @@ $("tiles").innerHTML=[t1,t2,t3,t4].map(tile).join("");
 
 // milestones
 {const A=W&&W.app,mau=A?A[2].activeUsers:null,mo=W&&W.money,pt=hm(d.playAt),td=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}),GA=goal("app_active_28d",td),GN=goal("subscribers_total",td);
-$("ms").innerHTML='<li><span class="k">Google Play</span><span class="v">'+GP.txt+(GP.s==="ok"&&GP.txt.indexOf("·")<0?" ✓":"")+'</span><span class="k">'+[top?"הגרסה האחרונה: "+esc(top.name||"")+" ("+(RS[top.state]||["מצב לא ידוע"])[0]+", לפי Play Console"+(RL.at?", נבדק ב-"+hm(RL.at):"")+").":RL&&d.play!=="live"?"אחרי אישור הבקשה צריך ליצור גרסה לחנות, ואז יופיע כאן אם היא בבדיקה, אושרה או נדחתה.":"",d.play!=="live"&&!(top||RL)?"הבקשה הוגשה ב-"+dm(SUBMITTED)+". אישור Google מגיע במייל ובקונסול; כאן הסטטוס מתחלף כשהאפליקציה מופיעה בחנות לכולם.":"",!top&&(d.play==="live"||!RL)?(pt?"דף החנות הציבורי נבדק ב-"+pt+".":"דף החנות הציבורי נבדק כל שעה."):""].filter(Boolean).join(" ")+"</span></li>"
-+'<li><span class="k">משתמשים באפליקציה בישראל ב-28 הימים האחרונים</span><span class="v">'+n(mau)+" מתוך "+n(GA[1])+'</span><div class="bar" role="img" aria-label="'+n(mau)+" מתוך "+n(GA[1])+'"><i style="width:'+Math.max(1,Math.min(100,(mau||0)/GA[1]*100))+'%"></i></div><span class="k">'+(mau!=null&&!cal?mini(band(mau,GA,false,true))+" ":"")+"היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+").</span></li>"
+const revSt=R=>R&&R.ils>0?"קו פעיל: "+n(R.ils)+" ₪ בחודש"+(R.y?" מתוך כ-"+n(R.y)+" ₪ (הערכה)":""):"עדיין אין קו הכנסה פעיל"; const revSub=R=>"קודי עסק שנשלחו "+(R&&R.keys!=null?n(R.keys):"—")+" · סוחרים פעילים השבוע "+(R&&R.active!=null?n(R.active):"—")+" · משלמים "+n(R?R.paying:0); const revHelp=R=>"החלטה (c) מ-20.11: קו הכנסה אחד פעיל ו"+(R&&R.y?"כ-"+n(R.y)+" ₪ בחודש":"הסכום החודשי שנקבע")+" עד 31.3. נספרים תשלומי סוחרים ועמלות שותפים, לא פרסום."; $("ms").innerHTML='<li><span class="k">Google Play</span><span class="v">'+GP.txt+(GP.s==="ok"&&GP.txt.indexOf("·")<0?" ✓":"")+'</span><span class="k">'+[top?"הגרסה האחרונה: "+esc(top.name||"")+" ("+(RS[top.state]||["מצב לא ידוע"])[0]+", לפי Play Console"+(RL.at?", נבדק ב-"+hm(RL.at):"")+").":RL&&d.play!=="live"?"אחרי אישור הבקשה צריך ליצור גרסה לחנות, ואז יופיע כאן אם היא בבדיקה, אושרה או נדחתה.":"",d.play!=="live"&&!(top||RL)?"הבקשה הוגשה ב-"+dm(SUBMITTED)+". אישור Google מגיע במייל ובקונסול; כאן הסטטוס מתחלף כשהאפליקציה מופיעה בחנות לכולם.":"",!top&&(d.play==="live"||!RL)?(pt?"דף החנות הציבורי נבדק ב-"+pt+".":"דף החנות הציבורי נבדק כל שעה."):""].filter(Boolean).join(" ")+"</span></li>"
++(()=>{const R=d.rev;return '<li><span class="k">קו הכנסה ראשון עד 31.3</span><span class="v">'+esc(revSt(R))+'</span><span class="k">'+esc(revSub(R))+'. '+esc(revHelp(R))+'</span></li>'})()
 +'<li><span class="k">פניות עסקיות ונרשמים למגזין (מ-1.10)</span><span class="v">'+(mo?n(mo.leads)+" פניות עסקיות · "+n(mo.subscribers)+" נרשמים למגזין":"אין נתון")+'</span><span class="k">'+(mo&&!cal?mini(band(mo.subscribers,GN,false,true))+" ":"")+"היעד להיום: "+n(GN[1])+" נרשמים (טווח "+n(GN[0])+" עד "+n(GN[2])+"). לפניות עסקיות אין יעד עד שמתחילים למכור."+'</span></li>'}
 
 // trend: weekly car checks, up to 8 weeks, oldest on the left so the latest week sits next to the right edge, each split into the app
@@ -1837,6 +1837,21 @@ hb.addEventListener("click",()=>{const on=!document.body.classList.contains("hp"
 // 504 when there is none. On 20.10 one hung call kept every load of the screen on "loading" for two hours.
 // the live goals as the page shows them: the state from KV (a proposal answered or the switch moved is applied here first), and why the last
 // weekly run failed, if it did
+// the first revenue line (decision (c), 20.11, strategy spec 22.11): who pays and the monthly ILS are entered by hand in KV lv:rev until a
+// payment provider exists ({"paying":0,"ils":0,"y":<amount>,"at":"YYYY-MM-DD"}), and so is y, the monthly amount Dudu set for 31.3, which
+// stays out of this public code. Business codes sent and dealers active this week come from GA4 (dk), read at most once an hour.
+let revMemo = null;
+async function revForPage(env) {
+  let kv = null; try { kv = env.ALERTS ? await env.ALERTS.get("lv:rev", "json") : null; } catch {}
+  if (!revMemo || Date.now() - revMemo.t > 36e5) {
+    const dks = rows => rows ? new Set(rows.map(r => r.dimensionValues[0].value).filter(v => /^[A-Za-z0-9]{8}$/.test(v))).size : null;
+    const q = (from, f) => report(env, { dateRanges: [{ startDate: from, endDate: "today" }], dimensions: [{ name: "customEvent:dk" }], metrics: [{ name: "eventCount" }], ...(f ? { dimensionFilter: f } : {}), limit: 1000 }).catch(() => null);
+    const [k, a] = await Promise.all([q("2026-11-01", { filter: { fieldName: "eventName", stringFilter: { value: "b2b_lead_submit" } } }), q("6daysAgo")]);
+    revMemo = { t: Date.now(), keys: dks(k), active: dks(a) };
+  }
+  const num = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
+  return { paying: num(kv && kv.paying), ils: num(kv && kv.ils), y: num(kv && kv.y) || null, at: kv && kv.at || null, keys: revMemo.keys, active: revMemo.active };
+}
 async function goalsForPage(env) {
   try { const st = await goalsTick(env, { week: false }), err = await env.ALERTS.get(GOALS_ERR, "json").catch(() => null);
     const v = st ? gView(st, ilDay(Date.now())) : null; return v ? { ...v, err: err ? err.why : null } : err ? { err: err.why } : null; } catch { return null; }
@@ -1859,7 +1874,7 @@ async function seedFromCopy() {
 async function liveData(env, ctx) {
   let timer, failed = false;
   await seedFromCopy();
-  const work = (async () => ({ ...(await collect(env)), flashes: (await getFlashes()).slice(0, 15), metrics: slimMetrics(await getMetrics()), auto: slimAuto(await getAuto()), cal: livePubs(slimCal(await getCal()), await getQueue(), queueOk), calDone: await calDone(env), acts: await actsGet(env), goals: await goalsForPage(env) }))();
+  const work = (async () => ({ ...(await collect(env)), flashes: (await getFlashes()).slice(0, 15), metrics: slimMetrics(await getMetrics()), auto: slimAuto(await getAuto()), cal: livePubs(slimCal(await getCal()), await getQueue(), queueOk), calDone: await calDone(env), acts: await actsGet(env), goals: await goalsForPage(env), rev: await revForPage(env) }))();
   const late = new Promise(r => { timer = setTimeout(() => r(null), DEADLINE); });
   const d = await Promise.race([work.catch(() => { failed = true; return null; }), late]);
   clearTimeout(timer);
@@ -2782,7 +2797,10 @@ function renderHomeT(C){const L=leadT(C);
  h+='<div class="qside">'+sideRowT(C,"health")+sideRowT(C,"money")+"</div>";
  return h+qwaitH(C,qmine(C))}
 // the 31.3 gate has a money part too (Dudu 20.11): one live revenue line at the monthly amount he set; the amount is kept off this public page's code
-const qgateM=()=>'<h3 class="qsec">השער של 31.3</h3><p class="qnote">כדי לעבור את השער צריך שני דברים: בדיקות רכב מעל קו ההמשך, ושורת הכנסה חיה אחת שמגיעה ליעד החודשי שקבעת ב-20.11. עכשיו עדיין אין שורת הכנסה חיה.</p>';
+const revSt=R=>R&&R.ils>0?"קו פעיל: "+n(R.ils)+" ₪ בחודש"+(R.y?" מתוך כ-"+n(R.y)+" ₪ (הערכה)":""):"עדיין אין קו הכנסה פעיל";
+const revSub=R=>"קודי עסק שנשלחו "+(R&&R.keys!=null?n(R.keys):"—")+" · סוחרים פעילים השבוע "+(R&&R.active!=null?n(R.active):"—")+" · משלמים "+n(R?R.paying:0);
+const revHelp=R=>"החלטה (c) מ-20.11: קו הכנסה אחד פעיל ו"+(R&&R.y?"כ-"+n(R.y)+" ₪ בחודש":"הסכום החודשי שנקבע")+" עד 31.3. נספרים תשלומי סוחרים ועמלות שותפים, לא פרסום.";
+const qgateM=C=>{const R=C&&C.d&&C.d.rev;return '<h3 class="qsec">השער של 31.3</h3><p class="qnote">כדי לעבור את השער צריך שני דברים: בדיקות רכב מעל קו ההמשך, ושורת הכנסה חיה אחת שמגיעה ליעד החודשי שקבעת ב-20.11.</p><h3 class="qsec">קו הכנסה ראשון עד 31.3</h3><p class="qnote"><b>'+esc(revSt(R))+'</b><br>'+esc(revSub(R))+'</p><p class="qnote mu">'+esc(revHelp(R))+'</p>'};
 const qback='<a class="qback" href="?v=home" data-v="home">‹ חזרה</a>';
 function subRow(C,id){const r=M(C,id);if(!r)return "";const nm=ROWN[id]||r.name,un=r.unit&&nm.indexOf(r.unit)<0?r.unit:"";
  return '<a class="qsub s-'+qsc(r.s)+'" href="'+href({m:id})+'" data-m="'+id+'"><span class="l">'+esc(nm)+(r.tt&&r.tt!=="אין יעד"?"<small>"+esc(r.tt)+"</small>":"")+'</span><span class="r"><b>'+r.big+"</b>"+(un?"<small>"+esc(un)+"</small>":"")+'</span><i class="qdot"></i></a>'}
@@ -2794,7 +2812,7 @@ function renderStation(C,g){const s=QS[g],r=M(C,s.key);if(!r)return qback+'<p cl
  if(a)h+=qbars(g,a,r.tg||null);
  h+='</div><div class="qb">';
  if(g==="check"){const R=srcRows(C);if(R){R.sort((p,q)=>p.d-q.d);h+='<h3 class="qsec">מאיפה באו הבדיקות, מול שבוע שעבר</h3><table class="qtb">'+R.map(o=>"<tr><td>"+o.nm[0]+'</td><td class="n">'+n(o.cur)+'</td><td class="d '+(o.d<0?"dn":o.d>0?"up":"mu")+'">'+(o.d>0?"+":o.d<0?"−":"")+n(Math.abs(o.d))+"</td></tr>").join("")+"</table>"}}
- if(g==="money")h+=qgateM();
+ if(g==="money")h+=qgateM(C);
  const LH=g==="health"&&C.LG&&C.LG.items?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
  h+='<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRow(C,id)).join("")+(LH.length?'<div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div>":"")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
@@ -2809,7 +2827,7 @@ function renderStationM(C,g){const s=QS[g],r=M(C,s.key),t=tmo(C,s.key),m=r.m,a=t
  if(t){h+='<p class="qbig">'+t.big+(t.unit||s.u?"<small>"+esc(t.unit||s.u)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>";
   if(a)h+=qbars(g,a,null)+'<p class="qnote">ארבעת השבועות שבתוך החודש.</p>'}
  else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
+ h+='</div><div class="qb">'+(g==="money"?qgateM(C):"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
  h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
  return h+"</div></div>"}
@@ -2817,7 +2835,7 @@ function renderStationT(C,g){const s=QS[g],r=M(C,s.key),t=r.today,m=r.m;
  let h='<div class="qstn">'+qbk()+'<div class="qa"><p class="qdt">'+esc(s.name)+", היום עד "+asOf(C)+"</p>";
  if(t)h+='<p class="qbig">'+t.big+(t.unit?"<small>"+esc(t.unit)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+l+"</li>").join("")+"</ul>";
  else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
+ h+='</div><div class="qb">'+(g==="money"?qgateM(C):"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
  h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
  return h+"</div></div>"}
