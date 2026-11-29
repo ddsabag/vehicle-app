@@ -1,0 +1,8 @@
+{
+  "_about": "When one model merges from two maker codes into one page (pages.mjs), its URL ends with this code instead of the bigger one's, so the address Google already indexed stays. The other address becomes a redirect page. Keys are the slug base. The same holds when the registry writes a model with and without its Latin make (MAZDA CX-5 and CX-5): the page takes the bare name unless its prefixed slug base is listed here (mazda-cx3).",
+  "tucson": "481",
+  "i30": "481",
+  "cx5": "588",
+  "cx30": "588",
+  "mazda-cx3": "139"
+}

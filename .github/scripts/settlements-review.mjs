@@ -9,7 +9,7 @@
 //      decision per item: add, update, remove, none, or person.
 //   3. The machine check (the quote rule): add, update and remove stand only on quotes copied from a page fetched in this same conversation
 //      (the page's text, or a passage the API itself cited, which covers PDFs); an entry must pass settlements.mjs validate (the app's own
-//      stlCompile) and a coverage fix must clear its issue without making a new one. Text never says "זכאי". An entry only the press
+//      stlCompile) and a coverage fix must clear its issue without making a new one. Text never says "זכאי" or "זכאות". An entry only the press
 //      supports gets low:true. Anything that fails, and every "person", is held: listed in review.json (carried to next week and checked
 //      again) and raised as stl:review (day, quietly; the data thread handles it). A held item that later checks out leaves on its own.
 //   Fallback: no key, no SDK, an API error or no valid answer leaves step 1 only, holds the items, and raises ai:stlrev (summary) or ai:key
@@ -82,8 +82,8 @@ export function prompt({ today, items, stories, issues, deep, models, notices })
     "- none: nothing for the list (a filing or a certified class action without a settlement, not about car owners, not in Israel, already listed and unchanged, old news). For a coverage issue: the rule is right as it is.",
     "- person: you could not verify it at a source, or a person must decide. Say what is missing.",
     "Quotes: for add, update and remove give 1 to 3 quotes, each copied word for word from a page you fetched here, with that page's url. They are checked by machine; a decision without them is held for a person.",
-    "Never guess. Importers and dealers are never at fault in your words: describe neutrally. Never write \"זכאי\" or its forms; the app says \"ייתכן\".",
-    "Entry fields (Hebrew where text): id = lower-case latin words joined by - (new, not in the list); mk = maker pattern as the Israeli register writes it (Hebrew, e.g. \"פיאט|FIAT\"); md = model pattern in capital latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); not = model codes to exclude; y = [from, to] model years; m = [{md, not, y}] when years differ by model; nocat = true for a model that is not a private car; t = short title (90 characters at most); b = the benefit; cond = who it covers and the last date to claim; st = ok or wait; until = YYYY-MM-DD, the last date to claim (about two years after approval if none is stated); url = https link to the importer's page or the court notice.",
+    "Never guess. Importers and dealers are never at fault in your words: describe neutrally. Never write \"זכאי\" or its forms (\"זכאים\", \"זכאות\"); the app says \"ייתכן\".",
+    "Entry fields (Hebrew where text): id = lower-case latin words joined by - (new, not in the list); mk = maker pattern as the Israeli register writes it (Hebrew, e.g. \"פיאט|FIAT\"); md = model pattern in capital latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); not = model codes to exclude; y = [from, to] model years; m = [{md, not, y}] when years differ by model; nocat = true for a model that is not a private car; t = short title, 90 characters at most, worded as the suit's claim and never as a finding: it starts \"בטענה ל\" or \"בטענה ש\" (e.g. \"בטענה לקילוף צבע ברכב לבן\", \"בטענה שהריפוד הוצג כעור מלא\"), and ends with \", ללא הודאה\" only when a page you quote says the settlement is without admission; b = the benefit; cond = who it covers and the last date to claim; st = ok or wait; until = YYYY-MM-DD, the last date to claim (about two years after approval if none is stated); url = https link to the importer's page or the court notice.",
     "The list now (JSON):", JSON.stringify(items),
   ];
   if (stories.length) L.push("Stories to verify (ref | first seen | title | link | the news reader's first reading, a lead and never proof):",
@@ -102,7 +102,7 @@ export function parse(text) {
   try { const o = JSON.parse(t.slice(i, j + 1)); return o && Array.isArray(o.decisions) ? o : null; } catch { return null; }
 }
 const pick = (o, keys) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k]) => keys.includes(k)).map(([k, v]) => [k, typeof v === "string" ? clean(v, 500) : v]));
-const noZakai = e => !["t", "b", "cond"].some(k => /זכאי/.test(String(e[k] || "")));
+const noZakai = e => !["t", "b", "cond"].some(k => /זכא/.test(String(e[k] || "")));   // זכאי, זכאים, זכאות
 
 // applies the decisions one at a time on a copy of the list; each must pass its own checks and leave the whole list valid
 export function apply(decisions, ctx) {
@@ -142,7 +142,7 @@ export function apply(decisions, ctx) {
       }
     }
     const e = trial.find(x => x.id === id);
-    if (e && !noZakai(e)) { hold(d, "the text says זכאי"); continue; }
+    if (e && !noZakai(e)) { hold(d, "the text says זכאי or זכאות"); continue; }
     if (!ok(trial)) { hold(d, "the entry does not pass the list's check: " + validate({ updated: today, items: trial }).join("; ").slice(0, 200)); continue; }
     const after = covIssues(trial);
     if (cov && after.has(r.issue)) { hold(d, "the fix does not clear the issue"); continue; }

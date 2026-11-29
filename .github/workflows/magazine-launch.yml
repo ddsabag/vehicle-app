@@ -1,0 +1,174 @@
+name: Magazine launch
+# The magazine's "השקה בנתונים" pipeline (magazine plan, stage 2; Dudu chose autonomous publishing on 23.11.2026 20:16 UTC):
+# - detection, daily 05:00 UTC (launch-detect.mjs): new maker + model names in the ministry's catalogue (models.json) and, when
+#   magazine/launches.json lists feeds, the titles and links of public RSS feeds, add "signal" rows to the launch calendar; every row is
+#   planned (07:00 Israel on its day when it was known 48 h ahead, else unplanned). launches.json and launch-seen.json are data files, pushed
+#   to main. A new signal is told quietly (mag:launch). Rows due within 7 days get their data part built as a check (T-7).
+# - launch, 07:00 Israel on a planned row's day (cron 04:00 UTC in summer, 05:00 UTC in winter; the script picks only rows whose time has
+#   come) and 11:30 UTC for an unplanned row whose release came by noon (launch-detect.mjs --due). launch-piece.mjs builds the piece from the
+#   official release (fetched now) and our data, Claude writes the launch text through claude.mjs (repo secret ANTHROPIC_API_KEY), and every
+#   gate must pass: kill switch (autopilot SEO zone), 3 a month, official source, facts, draft, numbers, words, a second Claude review, seo-check,
+#   the images ledger.
+#     all pass: published the way the Magazine workflow publishes (seo-check on the whole site, push to main, Pages build), with the
+#       article's own share card (og-image.mjs), and a silent Telegram notice with the article link and the unpublish link (Magazine unpublish).
+#     any fails: nothing goes on the site. The draft and its gates report stay on the branch magazine/launch-<slug>, the row is held with
+#       the reason, and Dudu gets a Telegram message through the alert router (mag:fail:<slug>) with the reason.
+#   No key (or AI=off): the piece is held the same way, with the reason "no ANTHROPIC_API_KEY".
+# - by hand (Run workflow): part detect | launch (slug: one row, real run) | dry (slug: the dry run). The dry run writes only
+#   out/launch-<slug>.html and out/launch-<slug>-gates.json, uploaded as the run's artifact "launch-dry", and no site file.
+# Switches: the repository variable MAGAZINE_LAUNCH=0 turns the whole workflow off (detection and launches); AI=off blanks the key for
+# every Claude bot; the autopilot kill switch ("עצור אוטומציה") holds every piece through the kill-switch gate.
+run-name: Magazine launch (${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'detect+launch' || 'launch') || inputs.part }}${{ inputs.slug && format(' {0}', inputs.slug) || '' }})
+on:
+  schedule:
+    - cron: "0 5 * * *"    # detection; and 07:00 Israel in winter
+    - cron: "0 4 * * *"    # 07:00 Israel in summer
+    - cron: "30 11 * * *"  # the afternoon slot for an unplanned launch whose release came by noon
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "detect = the calendar only | launch = build and (if every gate passes) publish one row | dry = the dry run of one row (no site file)"
+        type: choice
+        options: [dry, detect, launch]
+        default: dry
+      slug:
+        description: "launch and dry: the row's slug in magazine/launches.json, e.g. mazda-cx-6e"
+        type: string
+        default: ""
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: ${{ inputs.part == 'dry' && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
+  cancel-in-progress: false
+jobs:
+  launch:
+    if: ${{ vars.MAGAZINE_LAUNCH != '0' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PART: ${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'both' || 'launch') || inputs.part }}
+      SLUG_IN: ${{ inputs.slug }}
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Self-tests (offline)
+        run: node .github/scripts/launch-detect.mjs --selftest && node .github/scripts/launch-piece.mjs --selftest
+      - name: Detection
+        if: env.PART == 'both' || env.PART == 'detect'
+        id: detect
+        run: |
+          node .github/scripts/launch-detect.mjs
+          for s in $(node .github/scripts/launch-detect.mjs --t7); do
+            node .github/scripts/launch-piece.mjs "$s" --data >/dev/null && echo "T-7 data part ok: $s" || echo "::warning::T-7 data part failed for $s"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain magazine/launches.json magazine/launch-seen.json)" ]; then
+            git add magazine/launches.json magazine/launch-seen.json
+            git commit -m "Magazine launches: calendar (automatic detection)"
+            git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }
+          fi
+      - name: Tell a new signal (quiet)
+        if: steps.detect.outputs.added != '' && steps.detect.outputs.added != '0'
+        run: |
+          t="$(node .github/scripts/tg-text.mjs tag info seo)"$'\n'"אות חדש בלוח ההשקות של המגזין (${{ steps.detect.outputs.added }})"$'\n'"זה רק סימן. כתבה נכתבת רק אחרי שיש הודעה רשמית של היבואן או היצרן ותאריך."$'\n'"👌 לא צריך לעשות כלום."
+          key="mag:launch:$(date -u +%Y-%m-%d)"
+          out=$(timeout 45 node .github/scripts/alert.mjs send summary "$key" --today silent --plain --link "https://github.com/$GITHUB_REPOSITORY/blob/main/magazine/launches.json" --text "$t" 2>/dev/null || true)
+          case "$out" in *ALERT_DONE*) ;; *) [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$t" --data-urlencode "disable_notification=true" || true ;; esac
+      - name: Which pieces
+        id: due
+        if: env.PART != 'detect'
+        run: |
+          if [ "$PART" = dry ] || [ "$PART" = launch ]; then
+            [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
+            echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
+          else
+            echo "slugs=$(node .github/scripts/launch-detect.mjs --due | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Claude SDK and Chromium (for the share card)
+        if: steps.due.outputs.slugs != '' && steps.due.outputs.slugs != ' '
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' && vars.AI != 'off' }}
+        run: |
+          if [ "$HAS_KEY" = true ]; then
+            sdk=$(node --input-type=module -e 'console.log((await import(process.cwd() + "/.github/scripts/claude.mjs")).SDK)')
+            npm install --prefix .github/scripts --no-save --no-package-lock --ignore-scripts --no-audit --no-fund "$sdk" >/dev/null \
+              || echo "::warning::the Claude SDK did not install: the piece will be held"
+          else echo "no ANTHROPIC_API_KEY: the piece will be held"; fi
+          if [ "$PART" != dry ]; then
+            npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null \
+              || echo "::warning::Chromium did not install: a published piece keeps the site's share card"
+          fi
+      - name: Build, gate, and publish or hold
+        if: steps.due.outputs.slugs != '' && steps.due.outputs.slugs != ' '
+        env:
+          SLUGS: ${{ steps.due.outputs.slugs }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
+        run: |
+          # tg <text> <silent true|false> <level> <router key>: through the alert router (alert.mjs); when it hands back, the direct send
+          tg() {
+            out=$(timeout 45 node .github/scripts/alert.mjs send "$3" "$4" --today "$([ "$2" = true ] && echo silent || echo loud)" --plain --link "${5:-https://luchit.app/magazine/}" --text "$1" 2>/dev/null || true)
+            case "$out" in *ALERT_DONE*) return 0 ;; esac
+            [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$1" --data-urlencode "disable_notification=$2" || true
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          unpub="https://github.com/$GITHUB_REPOSITORY/actions/workflows/magazine-unpublish.yml"
+          for slug in $SLUGS; do
+            : > /tmp/out.txt
+            if [ "$PART" = dry ]; then
+              node .github/scripts/launch-piece.mjs "$slug" --dry
+              continue
+            fi
+            GITHUB_OUTPUT=/tmp/out.txt node .github/scripts/launch-piece.mjs "$slug"
+            result=$(sed -n 's/^result=//p' /tmp/out.txt); title=$(sed -n 's/^title=//p' /tmp/out.txt); reason=$(sed -n 's/^reason=//p' /tmp/out.txt)
+            if [ "$result" = publish ] && node .github/scripts/seo-check.mjs; then
+              git add magazine sitemap.xml .github/launch-facts
+              git commit -m "Magazine: launch piece $slug (automatic publish after every gate passed)"
+              git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }
+              gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
+              tg "$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"כתבת השקה עלתה למגזין"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"כל הבדיקות עברו, כולל קריאה שנייה מול ההודעה של היבואן."$'\n'"להסרה: $unpub (Run workflow, slug: $slug)"$'\n'"👌 לא צריך לעשות כלום." true summary "mag:pub:$slug" "https://luchit.app/magazine/$slug/"
+              node .github/scripts/flash.mjs content info "המגזין פורסם: $title" "https://luchit.app/magazine/$slug/" || true
+            else
+              [ "$result" = publish ] && reason="seo-check on the whole site failed after the build"
+              # nothing reaches the site: the draft and its gates report go to a branch, only the held row goes to main. Whatever the
+              # build left in the working tree is never added (only the paths named below are).
+              branch="magazine/launch-$slug"
+              mkdir -p /tmp/draft && cp out/launch-"$slug"* /tmp/draft/
+              git checkout -q -B "$branch"
+              mkdir -p "magazine-drafts/$slug"
+              cp "/tmp/draft/launch-$slug.html" "magazine-drafts/$slug/index.html"
+              cp "/tmp/draft/launch-$slug-gates.json" "magazine-drafts/$slug/gates.json"
+              [ -e "/tmp/draft/launch-$slug-facts.json" ] && cp "/tmp/draft/launch-$slug-facts.json" "magazine-drafts/$slug/facts.json"
+              git add "magazine-drafts/$slug"
+              git commit -q -m "Magazine: launch piece $slug held (draft, not published)"
+              git push -q --force origin "$branch"
+              git checkout -q main
+              node --input-type=module -e '
+                import {load, save} from "./.github/scripts/launch-detect.mjs";
+                const c = load(), r = c.launches.find(x => x.slug === process.argv[1]);
+                if (r) { Object.assign(r, {status: "held", reason: process.argv[2].slice(0, 500), updated: new Date().toISOString()}); save(c); }' "$slug" "$reason"
+              git add magazine/launches.json
+              git commit -q -m "Magazine launches: $slug held" && { git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }; } || true
+              tg "$(node .github/scripts/tg-text.mjs tag today seo)"$'\n'"כתבת השקה לא פורסמה: $slug"$'\n'"שער אחד או יותר לא עבר, ולכן הכתבה נשמרה כטיוטה בענף $branch ולא עלתה לאתר."$'\n'"הסיבה: ${reason:0:600}"$'\n'"👉 מה לעשות: לעבור על הטיוטה, ולכתוב לי בשרשור SEO אם לתקן ולפרסם." false day "mag:fail:$slug" "https://github.com/$GITHUB_REPOSITORY/tree/$branch/magazine-drafts/$slug"
+            fi
+          done
+      - name: The dry run's files
+        if: env.PART == 'dry'
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-dry
+          path: out/launch-*

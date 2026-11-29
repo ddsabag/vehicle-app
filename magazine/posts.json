@@ -1,5 +1,27 @@
 [
  {
+  "slug": "offroad-2026-11",
+  "title": "ירדו מהכביש: סיטרואן C4 SPACETOURER מעל הממוצע בנובמבר 2026",
+  "tag": "נתוני צי",
+  "date": "2026-11-19",
+  "month": "נובמבר 2026",
+  "lead": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.8 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
+  "models": [
+   "5008-739",
+   "astra-188",
+   "c4-817",
+   "c4-picasso-496",
+   "c4-spacetourer-496",
+   "c5-aircross-817",
+   "cruze-751",
+   "fluence-771",
+   "grand-coupe-771",
+   "sandero-351"
+  ],
+  "img_1200x630": "https://luchit.app/magazine/offroad-2026-11/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/offroad-2026-11/og-4x5.png"
+ },
+ {
   "slug": "recalls-2026-11",
   "title": "ריקולים: טויוטה COROLLA RUNX בראש הרשימה בנובמבר 2026",
   "tag": "ריקולים",
@@ -17,7 +39,9 @@
    "mg3-443",
    "rio-885",
    "toyota-city-1242"
-  ]
+  ],
+  "img_1200x630": "https://luchit.app/magazine/recalls-2026-11/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/recalls-2026-11/og-4x5.png"
  },
  {
   "slug": "2026-10",
@@ -31,7 +55,9 @@
    "jaecoo5-1604",
    "rav4-413",
    "sportage-416"
-  ]
+  ],
+  "img_1200x630": "https://luchit.app/magazine/2026-10/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/2026-10/og-4x5.png"
  },
  {
   "slug": "offroad-2026-10",
@@ -51,7 +77,9 @@
    "fluence-771",
    "grand-coupe-771",
    "sandero-351"
-  ]
+  ],
+  "img_1200x630": "https://luchit.app/magazine/offroad-2026-10/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/offroad-2026-10/og-4x5.png"
  },
  {
   "slug": "recalls-2026-10",
@@ -71,7 +99,9 @@
    "rio-885",
    "seltos-885",
    "toyota-city-1242"
-  ]
+  ],
+  "img_1200x630": "https://luchit.app/magazine/recalls-2026-10/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/recalls-2026-10/og-4x5.png"
  },
  {
   "slug": "newmodels-2026-q3",
@@ -80,7 +110,9 @@
   "date": "2026-10-15",
   "month": "הרבעון השלישי של 2026",
   "lead": "ברבעון השלישי של 2026 נמסרו לראשונה בישראל דגם חדש אחד וגרסה חדשה אחת של דגם שכבר נמכר. כאן רמות הגימור והמחירים שלהן במחירון, לפי מאגרי משרד התחבורה.",
-  "models": []
+  "models": [],
+  "img_1200x630": "https://luchit.app/magazine/newmodels-2026-q3/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/newmodels-2026-q3/og-4x5.png"
  },
  {
   "slug": "2026-09",
@@ -95,6 +127,8 @@
    "model3-1327",
    "rav4-413",
    "s9-443"
-  ]
+  ],
+  "img_1200x630": "https://luchit.app/magazine/2026-09/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/2026-09/og-4x5.png"
  }
 ]
