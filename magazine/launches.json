@@ -1,0 +1,7 @@
+{
+ "_about": "The launch calendar of the magazine's 'השקה בנתונים' section (launch-detect.mjs, launch-piece.mjs). One row per launch: slug, maker (the ministry's Hebrew spelling), model, importer, expected (YYYY-MM-DD), planned (07:00 Israel on that day in UTC, set only when known 48 h ahead, else null), unplanned, source_url (the official release of the maker or the importer, on a domain in official_domains), status (signal | planned | drafted | published | held), reason (why held), signals (where the hint came from: ministry catalogue, a headline link, a release; never any article text), segment {body, fuel}, competitors (market.json model keys) and the model's own market key once it appears. feeds: public RSS feeds for the headline scan, [{name, url}], titles and links only. maker_aliases: other spellings of a maker in headlines.",
+ "feeds": [],
+ "maker_aliases": {"מזדה": ["מאזדה", "Mazda"], "אקספנג": ["אקספנג", "XPeng"], "טסלה": ["Tesla"]},
+ "official_domains": {"מזדה": ["mazda.co.il", "delekmotors.co.il", "delek-motors.co.il", "newsroom.mazda.com", "mazda-press.com"]},
+ "launches": []
+}
