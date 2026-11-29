@@ -643,7 +643,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .mhead b{flex:1;font-size:1.15rem;min-width:0}
 .mback{border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.85rem;flex:0 0 auto}
 .yrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}
+.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}.yrow.ypick{flex-wrap:wrap;overflow:visible}.ysel{display:inline-flex;align-items:center;gap:8px;font-weight:600}.ysel select{min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:1rem;padding:8px 14px}.ysel.on select{border-color:var(--accent);color:var(--accent)}
 .yrow .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .eng{display:flex;align-items:center;gap:12px}
 .eng .pill{flex:0 0 auto}
@@ -5655,8 +5655,15 @@ function showModel(y){
 }
 const impName = x => String(x || "").replace(/\s*בע['"׳״]{0,2}מ\.?\s*$|\s*בעמ\s*$/, "").replace(/\s+/g, " ").trim();
 let mParYear = "", mShowPar = false;
+/* the four most recent years as chips and every other year in one list (Dudu 1.11, sheet approved 29.11): a long sideways row of 20 years hid the older ones */
+const yearPick = y => {
+  const ys = mGroup.years, chip = v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`;
+  if (ys.length <= 5) return `<div class="yrow">${ys.map(chip).join("")}</div>`;
+  const rest = ys.slice(4), inRest = rest.some(v => String(v) === String(y));
+  return `<div class="yrow ypick">${ys.slice(0, 4).map(chip).join("")}<label class="ysel${inRest ? " on" : ""}"><span>שנה אחרת</span><select data-mysel="1" aria-label="שנת ייצור אחרת">${inRest ? "" : `<option value="" selected disabled>בחירה</option>`}${rest.map(v => `<option value="${v}"${String(v) === String(y) ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>`;
+};
 const modelHead = y => `<div class="mhead"><b>${esc(mGroup.make)} ${esc(niceModel(mGroup.model))}</b><button type="button" class="mback" data-mback="1">כל הדגמים</button></div>`
-  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div><div class="yrow">${mGroup.years.map(v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`).join("")}</div>` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
+  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div>${yearPick(y)}` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
 // the older screen: one row per engine, its trims collapsed ("N רמות גימור"), for years whose versions have no readable names
 function showModelByEngine(y){
   mYear = y; mMode = "engine";
@@ -6002,6 +6009,7 @@ $("#mres").addEventListener("click", ev => {
   else if (b.dataset.mi) pickModel(+b.dataset.mi);
   else if (b.dataset.mback) stepBack();
 });
+document.addEventListener("change", ev => { const sel = ev.target.closest && ev.target.closest("[data-mysel]"); if (sel && sel.value) showModel(sel.value); });   // the older years' list (yearPick)
 let land = false, diffOnly = false;
 try { diffOnly = localStorage.getItem("cmpDiffOnly") === "1"; } catch {}
 const cmpWide = () => land || matchMedia("(min-width:640px)").matches;
