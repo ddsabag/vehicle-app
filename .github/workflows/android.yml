@@ -36,6 +36,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Saved-car alert rules (AlertRules.java, deep audit 26.11)
+        run: node .github/scripts/alert-rules-test.mjs
+
       - name: Ministry schema gate (stops the build when a dataset the app reads changed shape)
         run: node .github/scripts/data-guard.mjs --gate
         env:

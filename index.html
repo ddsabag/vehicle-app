@@ -1961,7 +1961,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש או שנסגר"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -4905,7 +4905,8 @@ document.addEventListener("submit", ev => { if (ev.target.matches("[data-insp]")
 const FLAGS = {};
 // a car drawn before the switch arrived gets its door now (same scroll), so the read's denominator does not hold cars that never saw it
 loadFlags().then(j => { Object.assign(FLAGS, j); if (FLAGS.inspect_fake_door === true && current && !inCompare && document.body.dataset.screen === "car" && fdOn(current) && !document.querySelector(".fd")) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
-const fdOn = D => FLAGS.inspect_fake_door === true && !reportBuild && !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
+const fdOn = D => FLAGS.inspect_fake_door === true && !window.AndroidApp && !reportBuild &&   // the test counts the site only (22.11): never inside the app
+  !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
 const fdSeen = new Set(), fdDone = new Set();
 function fdBox(D, place){
   if (!fdOn(D)) return "";
