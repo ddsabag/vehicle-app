@@ -59,7 +59,11 @@ if (TYPE === "recalls") {
   rows = big.filter(m => m.offRel !== null).sort((a, b) => b.offRel - a.offRel).slice(0, 10);
   const low = big.filter(m => m.offRel !== null).sort((a, b) => a.offRel - b.offRel)[0];
   tag = "נתוני צי"; unit = "יחס לממוצע השנתון";
-  title = `ירדו מהכביש: ${nameOf(rows[0])} מעל הממוצע ב${label}`;
+  // the page title (with " | לוחית") at most 60 characters, where Google cuts it: the headline gets 52. The full form when it fits, else
+  // shorter forms that keep the model and the month
+  const nm0 = nameOf(rows[0]), MAX = 60 - " | לוחית".length;
+  title = [`ירדו מהכביש: ${nm0} מעל הממוצע ב${label}`, `ירדו מהכביש ב${label}: ${nm0} מעל הממוצע`, `ירדו מהכביש ב${label}: ${nm0}`].find(t => t.length <= MAX)
+    || `ירדו מהכביש ב${label}: ${nm0}`.slice(0, MAX - 1).replace(/\s+\S*$/, "") + "…";
   lead = `לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם ${nameOf(rows[0])} גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים. בקצה השני, ${nameOf(low)} עם פי ${low.offRel.toFixed(1)} בלבד.`;
   tldr = [`${nameOf(rows[0])} הדגם עם שיעור הירידה מהכביש הגבוה ביותר ביחס לשנתונים המקבילים: פי ${rows[0].offRel.toFixed(1)}.`, `${nameOf(low)} בצד הנמוך, עם פי ${low.offRel.toFixed(1)}.`, "ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו."];
   intro = "רכב שירד מהכביש הוא רכב שבוטל סופית ואינו יכול לנסוע. היחס מחשב כמה רכבים מהדגם ירדו, לעומת כמה היו אמורים לרדת אם הדגם היה כמו הממוצע של כל הרכבים הפרטיים מאותם שנתונים. הוא מוצג לדגמים עם לפחות 3,000 רכבים פעילים.";
