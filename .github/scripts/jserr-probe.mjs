@@ -15,12 +15,13 @@ out.err = await g({ dateRanges: D, dimensions: ["date", "hour", "customEvent:kin
 out.sess = await g({ dateRanges: D, dimensions: ["date", "hour"].map(name => ({ name })), metrics: [{ name: "sessions" }], dimensionFilter: web });
 out.sessV = await g({ dateRanges: D, dimensions: ["date", "hour"].map(name => ({ name })), metrics: [{ name: "eventCount" }], dimensionFilter: { andGroup: { expressions: [web, ev("web_visit")] } } });
 out.own = await g({ dateRanges: [{ startDate: "2026-11-20", endDate: "yesterday" }], dimensions: ["date", "hour", "customEvent:line", "customEvent:col", "customEvent:colk"].map(name => ({ name })), metrics: [{ name: "eventCount" }], dimensionFilter: { andGroup: { expressions: [...f.andGroup.expressions, { filter: { fieldName: "customEvent:efile", stringFilter: { value: "own" } } }] } } });
+out.saveFrom = await g({ dateRanges: [{ startDate: "2026-11-22", endDate: "2026-11-28" }], dimensions: ["platform", "appVersion", "eventName", "customEvent:from"].map(name => ({ name })), metrics: [{ name: "eventCount" }], dimensionFilter: { orGroup: { expressions: [ev("car_save"), ev("car_lookup"), ev("compare_open"), ev("bulk_check")] } } });
 // (B) the shares of 22.11: by version, platform, hour, browser and the car kind; then opens of shared links and arrivals by src=share
-const d22 = [{ startDate: "2026-11-22", endDate: "2026-11-22" }];
-out.share = await g({ dateRanges: d22, dimensions: ["hour", "platform", "appVersion", "deviceModel", "browser", "customEvent:from", "customEvent:kind"].map(name => ({ name })), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: ev("share") });
+const d22 = [{ startDate: "2026-11-22", endDate: "2026-11-28" }];
+out.share = await g({ dateRanges: d22, dimensions: ["date", "platform", "appVersion", "customEvent:from", "customEvent:kind"].map(name => ({ name })), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: ev("share") });
 out.after = await g({ dateRanges: [{ startDate: "2026-11-22", endDate: "yesterday" }], dimensions: ["date", "hour", "platform", "eventName", "customEvent:src"].map(name => ({ name })), metrics: [{ name: "eventCount" }],
   dimensionFilter: { orGroup: { expressions: [ev("share_open"), ev("shared_next_check"), { andGroup: { expressions: [ev("web_visit"), { filter: { fieldName: "customEvent:src", stringFilter: { value: "share" } } }] } }] } } });
-out.demo = await g({ dateRanges: d22, dimensions: ["hour", "platform", "eventName"].map(name => ({ name })), metrics: [{ name: "eventCount" }], dimensionFilter: { orGroup: { expressions: [ev("demo_open"), ev("share")] } } });
+out.demo = await g({ dateRanges: d22, dimensions: ["date", "platform", "eventName"].map(name => ({ name })), metrics: [{ name: "eventCount" }], dimensionFilter: { orGroup: { expressions: [ev("demo_open"), ev("share")] } } });
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, k);

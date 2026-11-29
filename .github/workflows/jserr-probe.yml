@@ -1,7 +1,7 @@
 name: js_error split probe (one-off)
 on:
   push:
-    branches: [probe/jserr-split]
+    branches: [probe/share-d7-139]
 permissions:
   contents: read
 jobs:
