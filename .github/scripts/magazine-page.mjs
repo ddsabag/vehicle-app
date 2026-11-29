@@ -60,7 +60,9 @@ p.src{color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);paddi
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:8px 0}.pc{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;color:var(--fg);text-decoration:none}.pc h3{font-size:1rem;line-height:1.35;margin:0 2px}.pc:hover h3{color:var(--accent)}.pc time,.cover time{color:var(--muted);font-size:.82rem;margin:0 4px}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}.nums a{text-decoration:none}.nums .dc{min-height:104px}.nums .dc i{font-style:normal;font-size:.75rem;font-weight:700;color:var(--fg)}
 @media(max-width:599px){.grid .pc{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;column-gap:12px;row-gap:4px;align-items:start}.grid .pc .dc{grid-row:1/3;min-height:84px;padding:10px}.grid .pc .dc b{font-size:1.25rem}.grid .pc .dc small{font-size:.72rem}.grid .pc h3{margin:2px 0 0}.grid .pc time{margin:0}}
-.mh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.mh h2{margin-bottom:4px}.mh a{font-size:.9rem}`;
+.mh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.mh h2{margin-bottom:4px}.mh a{font-size:.9rem}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}.fact{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}.fact small{display:block;font-size:.8rem;color:var(--muted);line-height:1.35}.fact strong{font-size:1.1rem;font-weight:800;line-height:1.3}.fnote{font-size:.85rem;color:var(--muted);margin:0 0 16px}@media(max-width:560px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}`;
 export const css = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS) + magCss;
 export const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE, siteHeader);
 export const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
@@ -113,11 +115,14 @@ export function article(p) {
   const url = `${SITE}magazine/${p.slug}/`, sec = sectionOf(p), body = noAiNote(p.body), models = modelsOf(body);
   const hero = p.hero != null && p.hero !== "" ? p.hero : heroOf(statOf(body));
   const modified = p.updated || p.modified || p.published;
-  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: [SITE + "og.png"], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
+  // the article's own share card (og-image.mjs: magazine/<slug>/og.png, 1200x630, from the article's data) when it has one, else the site's
+  const og = p.og || SITE + "og.png";
+  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: [og], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
   const share = end => shareRow({slug: p.slug, title: p.title, dek: p.desc, url}, end);
-  return `${head(p.title + " | לוחית", p.desc, url, "article").replace("</head>", ldTag(ld) + (p.faqLd ? ldTag(p.faqLd) : "") + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [p.title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
+  const hd = head(p.title + " | לוחית", p.desc, url, "article"), withOg = p.og ? hd.split(`content="${SITE}og.png"`).join(`content="${esc(p.og)}"`).replace(/(<meta property="og:image:alt" content=")[^"]*"/, `$1${esc(p.title)}"`) : hd;
+  return `${withOg.replace("</head>", ldTag(ld) + (p.faqLd ? ldTag(p.faqLd) : "") + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [p.title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
 <p class="kick"><a class="tag" href="${SITE}magazine/#${sec.id}">${esc(sec.name)}</a></p><h1>${prPlain(p.title)}</h1>
-<p class="byline"><a href="${ABOUT_URL}" rel="author">מערכת לוחית</a> · <time datetime="${esc(p.published)}">${dmy(p.published)}</time>${p.updated ? ` · עודכן <time datetime="${esc(p.updated)}">${dmy(p.updated)}</time>` : ""}</p>
+<p class="byline"><a href="${ABOUT_URL}" rel="author">מערכת לוחית</a> · <time datetime="${esc(p.published)}">${dmy(p.published)}</time>${p.updated ? ` · <span class="upd">עודכן ב-<time datetime="${esc(p.updated)}">${dmy(p.updated)}</time></span>` : ""}</p>
 ${share(false)}
 ${hero}
 <div class="card tldr"><b>בקצרה</b><ul>${p.tldr.map(t => `<li>${t}</li>`).join("")}</ul></div>
@@ -156,7 +161,7 @@ export function parseArticle(html, post) {
     source = "מאגרי משרד התחבורה ב-data.gov.il" + (asOf ? `, נכון ל${asOf[1]}<bdi>${asOf[2]}</bdi>.` : /מסירות של רכבים פרטיים חדשים/.test(old) ? ", מסירות של רכבים פרטיים חדשים." : ".");
   }
   return {slug: post.slug, section: post.section, title: post.title, desc: unesc(one(/<meta name="description" content="([^"]*)"/) || post.lead),
-    published: art.datePublished || post.date, modified: art.dateModified, updated: post.updated, hero, tldr, top, body, source, faqLd, end};
+    published: art.datePublished || post.date, modified: art.dateModified, updated: post.updated, og: post.img_1200x630 || null, hero, tldr, top, body, source, faqLd, end};
 }
 
 // ---- magazine home: a cover article, the numbers, then one block per section that has posts
@@ -210,6 +215,12 @@ export function sitemapSet(entries) {
     sm = sm.replace(new RegExp(`\\s*<url><loc>${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>(<lastmod>[^<]*</lastmod>)?</url>`), "");
     sm = sm.replace("</urlset>", `  <url><loc>${u}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ""}</url>\n</urlset>`);
   }
+  fs.writeFileSync("sitemap.xml", sm);
+}
+
+export function sitemapRemove(urls) {
+  let sm = fs.readFileSync("sitemap.xml", "utf8");
+  for (const u of urls) sm = sm.replace(new RegExp(`\\s*<url><loc>${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>(<lastmod>[^<]*</lastmod>)?</url>`), "");
   fs.writeFileSync("sitemap.xml", sm);
 }
 

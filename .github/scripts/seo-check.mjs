@@ -1,12 +1,21 @@
 // SEO lint for the static site: titles, descriptions, h1, canonical, alt, viewport, OG, JSON-LD, internal links, sitemap, robots.
 // Usage: node .github/scripts/seo-check.mjs   (exit 1 on errors; warnings only print)
-import fs from "node:fs";
+//   --page <file> --as <path>: one page not yet in the site (launch-piece.mjs, before it publishes): <file> is read as if it stood at <path>
+//   (e.g. magazine/<slug>/index.html), next to every page of the site, and only that page's errors count. The checks that need the rest of
+//   the site to link to it (sitemap, orphan, reachable from the home page) are left out for it: publishing adds those.
+import fs0 from "node:fs";
 import path from "node:path";
+const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const PAGE = argOf("--page"), AS = PAGE ? String(argOf("--as") || "").replace(/^\.\//, "") : null;
+if (PAGE && !AS) { console.error("--page needs --as <path>"); process.exit(2); }
+const fs = PAGE ? {...fs0, readFileSync: (f, ...r) => String(f).replace(/^\.\//, "") === AS ? fs0.readFileSync(PAGE, ...r) : fs0.readFileSync(f, ...r),
+  existsSync: f => String(f).replace(/^\.\//, "") === AS || fs0.existsSync(f)} : fs0;
 const SITE = "https://luchit.app/";
 const errs = [], warns = [];
 const E = (p, m) => errs.push(`${p}: ${m}`), W = (p, m) => warns.push(`${p}: ${m}`);
 const walk = d => fs.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? (["node_modules", ".git", "android", "analytics", "worker", "lib", "email", "out", "embed"].includes(e.name) ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]);
 const pages = walk(".").filter(f => f.endsWith(".html")).map(f => f.replace(/^\.\//, "")).filter(f => f !== "404.html")
+  .concat(AS && !fs0.existsSync(AS) ? [AS] : [])
   .filter(f => !/<meta http-equiv="refresh"/.test(fs.readFileSync(f, "utf8").slice(0, 2000)));   // redirect stubs of merged model pages (pages.mjs): noindex, outside the sitemap   // 404.html is noindex and served for missing paths only
 const urlOf = f => f === "index.html" ? SITE : f.endsWith("/index.html") ? SITE + f.slice(0, -10) : SITE + f;
 const norm = u => { try { const x = new URL(u, SITE); if (x.host !== "luchit.app") return null; let p = x.pathname.replace(/\/+/g, "/").replace(/\/index\.html$/, "/"); return SITE + p.slice(1); } catch { return null; } };
@@ -75,11 +84,12 @@ for (const [t, a] of descs) if (a.length > 1) E(a[0], `description shared by ${a
 const sm = fs.readFileSync("sitemap.xml", "utf8"), locs = [...sm.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?/g)];
 const set = new Set(locs.map(x => x[1]));
 for (const [l, lm] of locs.map(x => [x[1], x[2]])) { if (!exists(l)) E("sitemap.xml", `url without file ${l}`); if (lm && !/^\d{4}-\d\d-\d\d$/.test(lm)) E("sitemap.xml", `bad lastmod ${l}`); if (lm && lm > new Date().toISOString().slice(0, 10)) E("sitemap.xml", `lastmod in the future ${l}`); }
-for (const f of pages) if (!set.has(urlOf(f)) && !/^(404|google)/.test(f) && !noindex.has(urlOf(f))) E(f, "page not in sitemap.xml");
+for (const f of pages) if (f !== AS && !set.has(urlOf(f)) && !/^(404|google)/.test(f) && !noindex.has(urlOf(f))) E(f, "page not in sitemap.xml");
 for (const u of noindex) if (set.has(u)) E("sitemap.xml", `noindex page listed ${u}`);
 if (set.size !== locs.length) E("sitemap.xml", "duplicate url");
 // orphans
-for (const f of pages) { const u = urlOf(f); if (u !== SITE && !(inbound.get(u) || []).size) E(f, "orphan page (no inbound link)"); }
+// a noindex page (an unpublished article's "הכתבה הוסרה" page, magazine-unpublish.mjs) keeps its URL but no link leads to it on purpose
+for (const f of pages) { const u = urlOf(f); if (f !== AS && u !== SITE && !noindex.has(u) && !(inbound.get(u) || []).size) E(f, "orphan page (no inbound link)"); }
 // reachable from the home page through internal links: a group of pages that link only to each other is cut off too
 { const out = new Map(); for (const [to, from] of inbound) for (const s of from) (out.get(s) || out.set(s, new Set()).get(s)).add(to);
   const home = new Set([...fs.readFileSync("index.html", "utf8").matchAll(/<a\b[^>]*?href="([^"#]+)/g)].map(m => norm(m[1])).filter(Boolean));   // the app shell's own links (its footer, header and menus)
@@ -91,7 +101,8 @@ const rb = fs.readFileSync("robots.txt", "utf8");
 if (!/Sitemap:\s*https:\/\/luchit\.app\/sitemap\.xml/.test(rb)) E("robots.txt", "no Sitemap line");
 if (/^\s*Disallow:\s*\/\*?\s*(#.*)?$/im.test(rb)) E("robots.txt", "blocks the whole site");
 for (const f of ["manifest.json", "og.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) if (!fs.existsSync(f)) E(f, "referenced file missing");
-console.log(`checked ${pages.length} pages, ${locs.length} sitemap urls`);
+if (AS) { const mine = e => e.startsWith(AS + ":"); const keep = errs.filter(mine), keepW = warns.filter(mine); errs.length = 0; errs.push(...keep); warns.length = 0; warns.push(...keepW); }
+console.log(`checked ${pages.length} pages, ${locs.length} sitemap urls${AS ? `; only ${AS} counts` : ""}`);
 for (const w of warns.slice(0, 40)) console.log("WARN ", w);
 if (warns.length > 40) console.log(`... ${warns.length - 40} more warnings`);
 for (const e of errs.slice(0, 80)) console.log("ERROR", e);
