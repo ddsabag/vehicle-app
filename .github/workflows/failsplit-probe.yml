@@ -17,6 +17,6 @@ jobs:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
       - name: Publish the encrypted output
         run: |
-          mkdir o && mv failsplit.enc.json o/ && cd o && git init -q && git checkout -q -b probe-failsplit-out && git add -A
+          mkdir o && mv failsplit.enc.json o/ && cd o && git init -q && git checkout -q -b probe-failsplit-out-2911 && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Failed checks probe (encrypted)"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-failsplit-out
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-failsplit-out-2911

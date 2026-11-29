@@ -1,4 +1,5 @@
 // One-off (data, 27.11.2026, CEO for Dudu "הבדיקות שנכשלות"): failed car checks 12.10 to 26.11 by day, hour, platform, version, kind and duration.
+// Rerun 29.11.2026 for measurement's weekly review: 15.11 to 28.11, failures, durations and partial results by hour, platform and version.
 // Read only; the output is encrypted with .github/seo-data.pub.pem (business numbers), never printed in the clear.
 import crypto from "node:crypto"; import fs from "node:fs";
 const PROP = "557990379", sa = JSON.parse(process.env.GA_SERVICE_ACCOUNT_JSON);
@@ -12,24 +13,19 @@ const ga = async body => { const out = { dims: body.dimensions.map(d => d.name),
       out.rows.push(...(j.rows || []).map(x => [...x.dimensionValues.map(v => v.value), ...x.metricValues.map(v => +v.value)])); out.rowCount = j.rowCount; if (out.rows.length >= (j.rowCount || 0)) break; } }
   catch (e) { out.err = String(e.message || e).slice(0, 200); }
   return out; };
-const D = [{ startDate: "2026-10-12", endDate: "2026-11-26" }], dims = a => a.map(name => ({ name }));
+const D = [{ startDate: "2026-11-15", endDate: "2026-11-28" }], dims = a => a.map(name => ({ name }));
 const evs = v => ({ filter: { fieldName: "eventName", inListFilter: { values: v } } });
 const REAL = { orGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "web" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
-const ALL = ["car_lookup", "lookup_failed", "lookup_timeout", "lookup_from_cache", "lookup_abort", "lookup_repeat", "lookup_slow"];
 const f = v => ({ andGroup: { expressions: [evs(v), REAL] } });
 const out = {};
-// 1. day x platform x event x kind, events and users
-out.day = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(ALL) });
-// users per week (users do not add up over days)
-out.week = await ga({ dateRanges: D, dimensions: dims(["isoYearIsoWeek", "platform", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(ALL) });
-// 2+4+5. hour x platform x event x kind x dur
-out.hour = await ga({ dateRanges: D, dimensions: dims(["dateHour", "platform", "eventName", "customEvent:kind", "customEvent:dur"]), metrics: [{ name: "eventCount" }], dimensionFilter: f(["car_lookup", "lookup_failed", "lookup_timeout"]) });
-// 3. versions
-out.ver = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "appVersion", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed", "lookup_timeout"]) });
-// failures per user in the window: how concentrated (users with n failures)
-out.conc = await ga({ dateRanges: D, dimensions: dims(["platform", "eventName"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }, { name: "eventCountPerUser" }], dimensionFilter: f(["car_lookup", "lookup_failed", "lookup_timeout"]) });
-// web browsers and app network (connection hints) on tech failures
-out.dev = await ga({ dateRanges: D, dimensions: dims(["platform", "operatingSystem", "browser", "mobileDeviceBranding", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed", "lookup_timeout"]) });
+// 29.11 rerun (measurement's weekly review, 15-21.11 against 22-28.11): the technical failures by kind and hour on each platform (same hours
+// on web and Android = the ministry; scattered = the user's network), and whether the faster answers and the fewer partial results hold on
+// every platform or only on one app version
+out.hour = await ga({ dateRanges: D, dimensions: dims(["dateHour", "platform", "eventName", "customEvent:kind", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
+out.ver = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "appVersion", "eventName", "customEvent:dur", "customEvent:partial"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
+// users per week (users do not add up over days): one query per week
+for (const [k, s, e] of [["usrPrev", "2026-11-15", "2026-11-21"], ["usrCur", "2026-11-22", "2026-11-28"]])
+  out[k] = await ga({ dateRanges: [{ startDate: s, endDate: e }], dimensions: dims(["platform", "appVersion", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
 for (const [k, v] of Object.entries(out)) console.log(`${k}: rows ${v.rows.length}${v.err ? " error " + v.err.replace(/\d{3,}/g, "#") : ""}`);
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
