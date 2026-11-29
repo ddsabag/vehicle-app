@@ -255,7 +255,11 @@ const app = {
       const email = (url.searchParams.get("e") || "").toLowerCase(), exp = Number(url.searchParams.get("x")), t = url.searchParams.get("t") || "";
       const to = v => new Response(null, { status: 302, headers: { location: `${ORIGIN}/business/?updates=${v}`, "cache-control": "no-store" } });
       if (!EMAIL_RE.test(email) || !(exp > Date.now()) || !eq(t, await sign(env, email, exp, "b2b"))) return to("expired");
-      const r = await brevo(env, "/contacts", { email, listIds: [Number(env.BREVO_B2B_LIST_ID)], updateEnabled: true, attributes: { CONSENT_AT: new Date().toISOString() } });
+      // its own list, never the waitlist: waitlist leads gave no marketing consent, so updates must go to a list that holds only these clicks
+      // (29.11.2026). Not set yet = the click is not stored and the page says it failed.
+      const ulist = Number(env.BREVO_B2B_UPDATES_LIST_ID);
+      if (!ulist || ulist === Number(env.BREVO_B2B_LIST_ID)) { console.log("confirm-b2b: BREVO_B2B_UPDATES_LIST_ID not set"); return to("error"); }
+      const r = await brevo(env, "/contacts", { email, listIds: [ulist], updateEnabled: true, attributes: { CONSENT_AT: new Date().toISOString() } });
       if (!r.ok) { console.log("brevo contacts", r.status, "upstream error"); return to("error"); }
       return to("1");
     }

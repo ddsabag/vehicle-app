@@ -78,9 +78,11 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   const om = sent.find(x => x[0] === "/smtp/email" && x[1].to[0].email === "o@example.com"), link = om && (/https:\/\/luchit\.app\/api\/confirm-b2b\?[^"]+/.exec(om[1].htmlContent) || [])[0];
   ok(r.status === 200 && link && !sent.some(x => x[0] === "/contacts" && x[1].listIds), "business-key: opt-in ticked = the key mail carries a signed updates link, still no list");
   const cb = u => W.fetch(new Request(u.replaceAll("&amp;", "&")), benv, {});
+  sent = []; r = await cb(link); ok(r.headers.get("location").endsWith("updates=error") && sent.length === 0, "confirm-b2b: no separate updates list set = nothing stored (never the waitlist list)");
+  benv.BREVO_B2B_UPDATES_LIST_ID = "3";
   sent = []; r = await cb(link);
   const lc = sent.find(x => x[0] === "/contacts");
-  ok(r.status === 302 && r.headers.get("location").endsWith("/business/?updates=1") && lc && lc[1].listIds[0] === 2 && lc[1].attributes.CONSENT_AT && Object.keys(lc[1].attributes).length === 1, "confirm-b2b: the click puts the address on the business list with CONSENT_AT only");
+  ok(r.status === 302 && r.headers.get("location").endsWith("/business/?updates=1") && lc && lc[1].listIds[0] === 3 && lc[1].attributes.CONSENT_AT && Object.keys(lc[1].attributes).length === 1, "confirm-b2b: the click puts the address on the separate updates list with CONSENT_AT only");
   sent = []; r = await cb(link.replace(/t=[^&]+/, "t=AAAA")); ok(r.headers.get("location").endsWith("updates=expired") && sent.length === 0, "confirm-b2b: a bad signature does nothing");
   const mag = new URL(link); const mlink = `https://luchit.app/api/confirm?e=${mag.searchParams.get("e")}&x=${mag.searchParams.get("x")}&t=${mag.searchParams.get("t")}`;
   sent = []; r = await cb(mlink); ok(r.headers.get("location").endsWith("subscribed=expired") && sent.length === 0, "confirm-b2b: its token does not open the magazine confirm");
