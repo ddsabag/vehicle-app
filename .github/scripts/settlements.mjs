@@ -75,6 +75,7 @@ export function validate(j, stlCompile){
     for (const k of ["t", "b", "cond"]) {
       if (typeof e[k] !== "string" || e[k].trim().length < 3) add(id, `${k} (text) is missing`);
       else if (/[<>]/.test(e[k])) add(id, `${k} has < or >`);
+      else if (/זכא/.test(e[k])) add(id, `${k} says זכאי or זכאות: the app says ייתכן`);
     }
     if (typeof e.t === "string" && e.t.length > 90) add(id, "t is longer than 90 characters");
     if (typeof e.t === "string" && e.t.trim().length >= 3 && !CLAIM.test(e.t)) add(id, "t must word the suit's claim, starting בטענה ל... or בטענה ש...");
@@ -263,6 +264,7 @@ function selftest(){
   ok(v({t: "שיווק מטעה של רכב"}).length === 1 && v({t: "כותרת"}).length === 1 && v({t: "נטען כי הרכב מטעה"}).length === 1, "a title that is not worded as the suit's claim is caught");
   ok(v({t: "בטענה שהריפוד הוצג כעור מלא"}).length === 0 && v({t: "בטענה כי הטווח נמוך"}).length === 0 && v({t: "בטענה לקילוף צבע, ללא הודאה"}).length === 0, "בטענה ש / כי / ל pass, with or without ללא הודאה");
   ok(j.items.every(e => CLAIM.test(e.t)), "every title in the file words the suit's claim");
+  ok(v({cond: "תקף 12 חודשים ממועד הזכאות."}).length === 1 && v({b: "בעלי הרכב זכאים להחלפה."}).length === 1 && v({t: "בטענה שבעלי הרכב זכאים להחזר"}).length === 1, "זכאי, זכאים and זכאות are caught in any text");
   ok(v({colour: "לבן"}).length === 1, "unknown field is caught");
   ok(v({st: "approved"}).length === 1, "unknown status is caught");
   ok(v({m: [{y: [2010, 2012]}]}).length === 1, "m alternative without md/not is caught");
