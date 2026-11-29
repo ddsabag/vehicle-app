@@ -5,9 +5,11 @@ name: Magazine
 #   a refusal or a draft that fails the number check leaves the fixed template, and the repository variable MAGAZINE_AI=0 switches Claude off.
 #   The title always comes from the data. A key or credit failure raises ai:key (Dudu acts), an unreachable API ai:mag (quiet).
 # - weekly data article, Thursday 05:30 UTC (magazine-data.mjs): at most ONE data article not yet out for the current modelstats refresh,
-#   new models of a closed quarter first, then recalls, then off-road. Text comes only from model/stats.json (no AI prose). Model pages are
+#   new models of a closed quarter first, then recalls, then off-road (quarterly: only from the Jan, Apr, Jul and Oct refreshes; magazine-data.mjs
+#   skips it otherwise). Text comes only from model/stats.json (no AI prose). Model pages are
 #   not rebuilt for it (21-day rule): the "mentioned in the magazine" links appear on them with the next pages.mjs run.
-#   Both go through the same check-and-publish step: published on its own after seo-check passes (silent Telegram notice), otherwise an alert.
+#   Both get their share cards (og-image.mjs) and go through the same check-and-publish step: published on its own after seo-check passes
+#   (silent Telegram notice), otherwise an alert. Launch pieces have their own workflow, Magazine launch (magazine-launch.yml).
 #   The job is named after the part ("article" or "data-article") so Failure alert never takes a failure of one for a repeat of the other.
 # - newsletter (newsletter.mjs): after the monthly article PR is merged (a push that changes magazine/posts.json on main) it prepares the Brevo
 #   campaign for it. By default it only saves a DRAFT in Brevo for you to review and send (a Telegram line says it is waiting); the repository
@@ -126,6 +128,16 @@ jobs:
           # exit 2 = the latest month is not closed yet or looks partial: nothing to publish
           if [ $code -eq 2 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           exit $code
+      # the new article's share cards (og-image.mjs: magazine/<slug>/og.png 1200x630 and og-4x5.png 1080x1350, from the article's own data;
+      # Dudu OK'd 22.11). Any failure leaves the site's og.png on it, as before; the article goes on either way
+      - name: Share cards
+        if: steps.slot.outputs.done != '1' && steps.gen.outputs.skip != '1'
+        env:
+          DATA_SLUG: ${{ steps.gen.outputs.slug }}
+        run: |
+          slug=${DATA_SLUG:-$(node -e 'console.log(require("./magazine/posts.json").find(p=>/^\d{4}-\d{2}$/.test(p.slug)).slug)')}
+          { npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null && node .github/scripts/og-image.mjs "$slug"; } \
+            || echo "::warning::the share cards for $slug were not drawn: the article keeps the site's og.png"
       - name: Check and publish
         if: steps.slot.outputs.done != '1' && steps.gen.outputs.skip != '1'
         env:

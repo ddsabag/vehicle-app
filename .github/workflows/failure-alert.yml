@@ -36,6 +36,8 @@ on:
       - "SEO auto-publish"
       - "Web watch"
       - "Magazine"
+      - "Magazine launch"
+      - "Model pages rebuild"
       - "Experimenter"
       - "Market data"
       - "Model catalogue"
