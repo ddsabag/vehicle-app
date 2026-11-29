@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-66";   // shown in /live/data so the running version is visible
+const BUILD = "live-69";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -18,7 +18,10 @@ async function verifyAccess(req, env) {
   const tok = req.headers.get("cf-access-jwt-assertion"); if (!tok) return false;
   const [h, p, s] = tok.split("."); if (!s) return false;
   const head = JSON.parse(new TextDecoder().decode(unb64u(h))), pay = JSON.parse(new TextDecoder().decode(unb64u(p)));
-  if (Date.now() - jwksAt > 3600e3 || !jwks) { jwks = (await (await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`, { signal: AbortSignal.timeout(10e3) })).json()).keys; jwksAt = Date.now(); }
+  const certs = async () => { jwks = (await (await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`, { signal: AbortSignal.timeout(10e3) })).json()).keys; jwksAt = Date.now(); };
+  if (Date.now() - jwksAt > 3600e3 || !jwks) await certs();
+  // Access rotates its signing keys: a kid not in the cached set fetches the keys again (at most once in 5 minutes), so a rotation is not a 403 for an hour
+  if (!jwks.some(k => k.kid === head.kid) && Date.now() - jwksAt > 300e3) await certs();
   const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unb64u(s), new TextEncoder().encode(h + "." + p));
@@ -58,11 +61,51 @@ const realtime = async (env, body, ms = GA_MS) => {
   if (!r.ok) throw new Error("ga4 " + r.status + " " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
   return (await r.json()).rows || [];
 };
+const CUT = new Set();
 const report = async (env, body) => {
   const r = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA_PROPERTY_ID}:runReport`, { method: "POST", headers: { authorization: "Bearer " + await googleToken(env), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(GA_MS) });
   if (!r.ok) throw new Error("ga4 report " + r.status + " " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
-  return (await r.json()).rows || [];
+  const j = await r.json(), rows = j.rows || [];
+  // a report cut at its limit says so: rowCount is how many rows GA4 has, and the names of the cut report's dimensions go to CUT (no numbers)
+  if (+j.rowCount > rows.length) CUT.add((body.dimensions || []).map(d => d.name).join("+") + "@" + (body.limit || "default"));
+  return rows;
 };
+// GA4 funnels (v1alpha): the saver return windows. A breakdown takes 15 values at most (install weeks here)
+const funnel = async (env, body) => {
+  const r = await fetch(`https://analyticsdata.googleapis.com/v1alpha/properties/${env.GA_PROPERTY_ID}:runFunnelReport`, { method: "POST", headers: { authorization: "Bearer " + await googleToken(env), "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(GA_MS) });
+  if (!r.ok) throw new Error("ga4 funnel " + r.status + " " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
+  return ((await r.json()).funnelTable || {}).rows || [];
+};
+// Return of savers and non-savers within 7, 30 and 60 days (CEO save plan, 24.11; strategy: the same install cohorts for every window, only
+// cohorts old enough for it). Savers start at first_save (install day, from 1.36 = 21.10); non-savers at a car check by a new device that never
+// saved (a check, not first_open: first_open sits in the install session, so a "new session" after it counted almost everyone). "Back" = a new
+// session within the window. By ISO install week; a week counts in a window when its last day plus the window is at most the report's end.
+// Asked once a day (six funnels), the last good answer kept for the same end.
+let retWin = null, retWinAt = 0;
+const RW_FROM = "2026-10-21", RW = [7, 30, 60];
+function isoMon(yw) { const y = +yw.slice(0, 4), w = +yw.slice(4), j4 = new Date(Date.UTC(y, 0, 4)), d = (j4.getUTCDay() + 6) % 7; return new Date(j4.getTime() + ((w - 1) * 7 - d) * 864e5).toISOString().slice(0, 10); }
+function rwSum(rows, end, days) {
+  const o = { n: 0, back: 0, weeks: 0 };
+  for (const r of rows || []) { const v = r.dimensionValues.map(x => x.value), wk = v[v.length - 1], step = v[0]; if (!/^\d{6}$/.test(wk)) continue;
+    if (addDays(isoMon(wk), 6 + days) > end) continue; const c = Number(r.metricValues[0].value);
+    if (step.startsWith("1.")) { o.n += c; o.weeks++; } else if (step.startsWith("2.")) o.back += c; }
+  return o;
+}
+async function retWindows(env, end) {
+  if (retWin && retWin.end === end && Date.now() - retWinAt < 864e5) return retWin;
+  const app = { funnelFieldFilter: { fieldName: "platform", stringFilter: { value: "Android" } } }, BD = { breakdownDimension: { name: "isoYearIsoWeek" }, limit: 15 };
+  const steps = (first, d) => [{ name: "start", filterExpression: { andGroup: { expressions: [{ funnelEventFilter: { eventName: first } }, app] } } },
+    { name: "back", isDirectlyFollowedBy: false, withinDurationFromPriorStep: d * 864e2 + "s", filterExpression: { funnelEventFilter: { eventName: "session_start" } } }];
+  const se = n => ({ segmentEventFilter: { eventName: n } }), C = x => ({ andConditionGroups: [{ conditionScoping: "USER_CRITERIA_ACROSS_ALL_SESSIONS", segmentFilterExpression: se(x) }] });
+  const never = { name: "never_saved", userSegment: { userInclusionCriteria: C("first_open"), exclusion: { userExclusionDuration: "USER_EXCLUSION_PERMANENT", userExclusionCriteria: C("car_save") } } };
+  const R = [{ startDate: RW_FROM, endDate: end }], out = { end };
+  for (const d of RW) {
+    const [s, ns] = await Promise.all([funnel(env, { dateRanges: R, funnel: { isOpenFunnel: false, steps: steps("first_save", d) }, funnelBreakdown: BD }),
+      funnel(env, { dateRanges: R, funnel: { isOpenFunnel: false, steps: steps("car_lookup", d) }, segments: [never], funnelBreakdown: BD })]);
+    out[d] = { s: rwSum(s, end, d), ns: rwSum(ns, end, d) };
+  }
+  retWin = out; retWinAt = Date.now(); return out;
+}
 const cleanToken = t => String(t || "").replace(/^[\s"']*(bearer\s+)?/i, "").replace(/[\s"']+$/, "").replace(/[^\x21-\x7e]/g, "");   // pasted secrets often carry a newline, quotes or the word Bearer
 // "today" means the Israel calendar day (GA4 uses the property time zone; Cloudflare is queried with the same boundaries)
 const ilDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
@@ -77,7 +120,7 @@ async function cfQuery(env, day, dim, limit, lastDay = day, order = "sum_visits_
   const dims = dim ? `dimensions{${dim}}` : "";
   const q = `query($acc:String!,$f:AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject){viewer{accounts(filter:{accountTag:$acc}){rumPageloadEventsAdaptiveGroups(filter:$f,limit:${limit},orderBy:[${order}]){count sum{visits} ${dims}}}}}`;
   const f = { AND: [{ datetime_geq: ilStart(day), datetime_lt: ilStart(addDays(lastDay, 1)) }, { siteTag_in: CF_SITES }, { requestPath_notlike: "/live%" }, { userAgentBrowser_neq: "ChromeHeadless" }] };
-  const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ query: q, variables: { acc: account, f } }) });
+  const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ query: q, variables: { acc: account, f } }), signal: AbortSignal.timeout(SIDE_MS) });
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || j.errors) throw new Error("cloudflare " + r.status + " " + JSON.stringify(j?.errors || j).slice(0, 140));
   return j?.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || [];
@@ -102,6 +145,8 @@ const APP = { andGroup: { expressions: [{ filter: { fieldName: "platform", strin
 const keep = (fresh, prev, keys) => { const o = { ...fresh }; for (const k of keys) if (o[k] == null && prev && prev[k] != null) o[k] = prev[k]; return o; };
 let daily = null, dailyAt = 0, dailyTtl = 0;
 async function collectDaily(env) {
+  // "today" and "yesterday" are Israel days: a copy from before midnight is neither served nor kept for a failed part after it
+  if (daily && ilDay(dailyAt) !== ilDay(Date.now())) daily = null;
   if (daily && Date.now() - dailyAt < dailyTtl) return { ...daily, cached: true };
   const errors = {};
   const dr = [{ startDate: "today", endDate: "today" }, { startDate: "yesterday", endDate: "yesterday" }];
@@ -155,6 +200,37 @@ const v136 = v => { const m = /^(\d+)\.(\d+)/.exec(v || ""); return !!m && (Numb
 // The business view: whole weeks, not "right now". GA4 needs about a day to finish counting, so the week ends yesterday after noon and the day before until then.
 const ilHour = t => Number(new Date(t).toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "2-digit", hourCycle: "h23" }));
 let weekly = null, weeklyAt = 0, weeklyTtl = 0;
+// the inspection fake door (product, up from 23.11 on «שחרר», switch inspect_fake_door on branch flags). The read was written before it went up
+// (reports/fake-door-read-2026-11.md, 12.11.2026), on unique devices from the first day it was shown to yesterday:
+// main rate = devices that tapped (inspect_fake_door) over devices that saw it (inspect_fake_door_view);
+// Dudu's rule = devices that tapped over devices that checked a car not their own (car_lookup kind=car, role none or saved: never shown to owners).
+// Both split by place and by role. Nothing is asked of GA4 before 23.11 or before the first view.
+// Website only (Dudu, choice (a) on the CEO card, 22.11 04:36 UTC): the app has no door before a Play version, so every count is platform web.
+const FD_FROM = "2026-11-23", FD_EV = ["inspect_fake_door", "inspect_fake_door_view"];
+async function fdRead(env, end) {
+  const WEB = { filter: { fieldName: "platform", stringFilter: { value: "web" } } };
+  const evIn = v => withReal({ andGroup: { expressions: [{ filter: { fieldName: "eventName", inListFilter: { values: v } } }, WEB] } }), num = r => r.metricValues.map(m => Number(m.value));
+  const days = await report(env, { dateRanges: [{ startDate: FD_FROM, endDate: end }], dimensions: [{ name: "date" }], metrics: [{ name: "eventCount" }], dimensionFilter: evIn(["inspect_fake_door_view"]), limit: 400 });
+  const seen = (days || []).filter(r => num(r)[0] > 0).map(r => r.dimensionValues[0].value).sort();
+  if (!seen.length) return { first: null, end };
+  const first = seen[0].slice(0, 4) + "-" + seen[0].slice(4, 6) + "-" + seen[0].slice(6), R = [{ startDate: first, endDate: end }];
+  const eq = (k, v) => ({ filter: { fieldName: k, stringFilter: { value: v } } }), MT = [{ name: "eventCount" }, { name: "totalUsers" }];
+  const elig = { andGroup: { expressions: [WEB, eq("eventName", "car_lookup"), eq("customEvent:kind", "car"), { filter: { fieldName: "customEvent:role", inListFilter: { values: ["none", "saved"] } } }] } };
+  const [tot, byPl, byRo, base, baseRo] = await Promise.all([
+    report(env, { dateRanges: R, dimensions: [{ name: "eventName" }], metrics: MT, dimensionFilter: evIn(FD_EV) }),
+    report(env, { dateRanges: R, dimensions: [{ name: "eventName" }, { name: "customEvent:place" }], metrics: MT, dimensionFilter: evIn(FD_EV), limit: 50 }),
+    report(env, { dateRanges: R, dimensions: [{ name: "eventName" }, { name: "customEvent:role" }], metrics: MT, dimensionFilter: evIn(FD_EV), limit: 50 }),
+    report(env, { dateRanges: R, dimensions: [{ name: "platform" }], metrics: MT, dimensionFilter: withReal(elig) }),
+    report(env, { dateRanges: R, dimensions: [{ name: "platform" }, { name: "customEvent:role" }], metrics: MT, dimensionFilter: withReal(elig), limit: 50 })]);
+  const k = e => e === "inspect_fake_door" ? "tap" : "view", add = (a, b) => [a[0] + b[0], a[1] + b[1]], T = {}, P = {}, RO = {};
+  for (const r of tot || []) T[k(r.dimensionValues[0].value)] = num(r);
+  for (const r of byPl || []) { const [e, p] = r.dimensionValues.map(x => x.value); (P[p] ||= {})[k(e)] = num(r); }
+  for (const r of byRo || []) { const [e, ro] = r.dimensionValues.map(x => x.value); (RO[ro] ||= {})[k(e)] = num(r); }
+  let chk = [0, 0];
+  for (const r of base || []) chk = add(chk, num(r));
+  for (const r of baseRo || []) { const o = (RO[r.dimensionValues[1].value] ||= {}); o.chk = add(o.chk || [0, 0], num(r)); }
+  return { first, end, days: Math.round((Date.parse(end) - Date.parse(first)) / 864e5) + 1, tap: T.tap || [0, 0], view: T.view || [0, 0], place: P, role: RO, checks: chk[0], devices: chk[1] };
+}
 async function collectWeekly(env, today) {
   if (weekly && Date.now() - weeklyAt < weeklyTtl) return { ...weekly, cached: true };
   const errors = {}, safe = (p, k) => p.catch(e => { errors[k] = String(e.message || e).slice(0, 200); return null; });
@@ -169,7 +245,7 @@ async function collectWeekly(env, today) {
   const is400 = e => /\b400\b/.test(e.message), pad = (rows, at, k) => rows.map(r => ({ ...r, dimensionValues: [...r.dimensionValues.slice(0, at), ...Array(k).fill({ value: "(not set)" }), ...r.dimensionValues.slice(at)] }));
   const srcRows = () => bySrcQ([{ name: "customEvent:src" }, { name: "customEvent:camp" }]).catch(e => !is400(e) ? Promise.reject(e)
     : bySrcQ([{ name: "customEvent:src" }]).then(rows => pad(rows, 2, 1)).catch(e2 => !is400(e2) ? Promise.reject(e2) : bySrcQ([]).then(rows => pad(rows, 1, 2))));
-  const [evs, fails, links, hist, app, money, src, pages, saveU, bySrc, ret, appS, appC, durs, door, e28] = await Promise.all([
+  const [evs, fails, links, hist, app, money, src, pages, saveU, bySrc, ret, appS, appC, durs, door, e28, fd] = await Promise.all([
     safe(report(env, { dateRanges: [dr(W), dr(P), dr(M)], dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: REAL, limit: 250 }), "ga4 week"),
     safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "customEvent:kind" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(only("lookup_failed")), limit: 20 }), "ga4 failures"),
     safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "eventName" }, { name: "customEvent:kind" }, { name: "customEvent:via" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["link_landing", "link_open", "referral_open", "link_out"])), limit: 200 }), "ga4 shared links"),
@@ -193,7 +269,17 @@ async function collectWeekly(env, today) {
     // (mine_set from: overview = that row, menu, home), so the 22.11 file read tells "not seen" from "not wanted"
     safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "eventName" }, { name: "customEvent:from" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["file_cta_shown", "mine_set"])), limit: 50 }), "ga4 file door"),
     // every event by day and by platform over the 28 days, for the drill-down of each action in the usage drawer (site or app, day by day) and the weekly funnel
-    safe(report(env, { dateRanges: [dr(M)], dimensions: [{ name: "date" }, { name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 10000 }), "ga4 events by day")]);
+    safe(report(env, { dateRanges: [dr(M)], dimensions: [{ name: "date" }, { name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 10000 }), "ga4 events by day"),
+    end >= FD_FROM ? safe(fdRead(env, end), "ga4 fake door") : null]);
+  // the save plan (CEO 24.11): saves and undos by door, app and site, with checks for the rate; alerts sent and opened by kind, four ISO weeks
+  // (kind "test" is the alerts' own test and is left out); the saver return windows
+  const [sdr, ntf, rw, sak] = await Promise.all([
+    safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "platform" }, { name: "eventName" }, { name: "customEvent:from" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["car_save", "car_unsave", "car_lookup"])), limit: 1000 }), "ga4 save doors"),
+    safe(report(env, { dateRanges: [{ startDate: addDays(end, -27), endDate: end }], dimensions: [{ name: "isoYearIsoWeek" }, { name: "eventName" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: withReal(any(["notif_sent", "notif_open"])), limit: 500 }), "ga4 alerts"),
+    end >= RW_FROM ? safe(retWindows(env, end), "ga4 return windows") : null,
+    // Android browsers after a save: the line «תזכורות יש רק באפליקציה» (web_hint_click where save_ask, product/save-word) against web saves there
+    safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "eventName" }, { name: "customEvent:where" }], metrics: [{ name: "eventCount" }],
+      dimensionFilter: withReal({ andGroup: { expressions: [any(["car_save", "web_hint_click"]), { filter: { fieldName: "platform", stringFilter: { value: "web" } } }, { filter: { fieldName: "operatingSystem", stringFilter: { value: "Android" } } }] } }), limit: 100 }), "ga4 save ask")]);
   const ri = r => { const v = r.dimensionValues[r.dimensionValues.length - 1].value; return /^date_range_\d$/.test(v) ? Number(v.slice(-1)) : 0; };
   const ev = [{}, {}, {}];
   for (const r of evs || []) ev[ri(r)][r.dimensionValues[0].value] = [Number(r.metricValues[0].value), Number(r.metricValues[1].value)];
@@ -234,8 +320,10 @@ async function collectWeekly(env, today) {
   // without it is placed by estimate until the app sends it again: first_save fires only on the install day (its own date), and app_return is the
   // first opening on days 1 to 7, most often day 1 (its date minus one). The drawer marks such numbers as an estimate.
   const coh = {};
+  // app_return's kind is the install day as MM-DD: its year is the return's own year, or the one before when the month is later (a return on 3.1 of a 30.12 install)
+  const mdDay = (dt, k) => /^\d{8}$/.test(dt) ? (+k.slice(0, 2) > +dt.slice(4, 6) ? +dt.slice(0, 4) - 1 : dt.slice(0, 4)) + "-" + k : Q_FROM.slice(0, 5) + k;
   for (const r of ret || []) { const [dt, name, ver, nv, kind] = r.dimensionValues.map(x => x.value), c = Number(r.metricValues[0].value), md = /^\d\d-\d\d$/.test(kind || "");
-    const day = name === "first_open" ? iso8(dt) : md ? Q_FROM.slice(0, 5) + kind : /^\d{8}$/.test(dt) ? (name === "first_save" ? iso8(dt) : addDays(iso8(dt), -1)) : null;
+    const day = name === "first_open" ? iso8(dt) : md ? mdDay(dt, kind) : /^\d{8}$/.test(dt) ? (name === "first_save" ? iso8(dt) : addDays(iso8(dt), -1)) : null;
     if (!/^\d{4}-\d\d-\d\d$/.test(day || "")) continue; const o = coh[day] ||= [0, 0, 0, 0, 0];
     if (name !== "first_open" && !md) o[4] += c;
     if (name === "first_open") { if (v136(ver)) o[0] += c; } else if (name === "first_save") o[1] += c; else o[nv === "1" ? 2 : 3] += c; }
@@ -257,11 +345,25 @@ async function collectWeekly(env, today) {
   // { event: { a: [28 days in the app], w: [28 days on the site] } }, oldest first: the week shown is the last 7 days, the week before the 7 before them
   const ed = {};
   for (const r of e28 || []) { const [dt, pf, name] = r.dimensionValues.map(x => x.value), i = Math.round((Date.parse(iso8(dt) + "T12:00:00Z") - Date.parse(M[0] + "T12:00:00Z")) / 864e5); if (!(i >= 0 && i <= 27)) continue; (ed[name] ||= { a: Array(28).fill(0), w: Array(28).fill(0) })[pf === "web" ? "w" : "a"][i] += Number(r.metricValues[0].value); }
-  const fresh = { errors, end, W, P, M, CW, ev: evs ? ev : null, fails: fails ? fk : null, shared: links ? shared : null, social: links ? social : null,
+  // { app|web: [this week, week before] of { checks, save: { door: n }, unsave: { door: n } } }; door: star (the star or a tab's save button),
+  // file, recv, buy_ask, plus ("+"), compare, other (bulk, anything unknown)
+  const DOOR = { file: "file", recv: "recv", buy_ask: "buy_ask", add: "plus", compare: "compare", bulk: "other", "(not set)": "other", "": "other" };
+  const sdoor = sdr ? { app: [0, 1].map(() => ({ checks: 0, save: {}, unsave: {} })), web: [0, 1].map(() => ({ checks: 0, save: {}, unsave: {} })) } : null;
+  for (const r of sdr || []) { const [pf, nm, fr] = r.dimensionValues.map(x => x.value), o = sdoor[pf === "web" ? "web" : "app"][ri(r)], c = Number(r.metricValues[0].value);
+    if (nm === "car_lookup") o.checks += c; else { const k = DOOR[fr] || "star", t = nm === "car_save" ? o.save : o.unsave; t[k] = (t[k] || 0) + c; } }
+  // { saves, ask } of Android browsers, this week [0] and the week before [1]
+  if (sdoor && sak) sdoor.androidWeb = [0, 1].map(() => ({ saves: 0, ask: 0 }));
+  for (const r of sak || []) { const [nm, wh] = r.dimensionValues.map(x => x.value), o = sdoor && sdoor.androidWeb && sdoor.androidWeb[ri(r)]; if (!o) break;
+    if (nm === "car_save") o.saves += Number(r.metricValues[0].value); else if (wh === "save_ask") o.ask += Number(r.metricValues[0].value); }
+  // { kind: { ISO week: [sent, opened, devices sent to] } }
+  const alerts = ntf ? {} : null;
+  for (const r of ntf || []) { const [wk, nm, kd] = r.dimensionValues.map(x => x.value); if (kd === "test") continue; const o = ((alerts[kd || "(not set)"] ||= {})[wk] ||= [0, 0, 0]);
+    if (nm === "notif_sent") { o[0] += Number(r.metricValues[0].value); o[2] += Number(r.metricValues[1].value); } else o[1] += Number(r.metricValues[0].value); }
+  const fresh = { errors, end, W, P, M, CW, sdoor, alerts, retWin: rw, ev: evs ? ev : null, fails: fails ? fk : null, shared: links ? shared : null, social: links ? social : null,
     days: hist ? hd.car_lookup : null, series: hist ? hd : null,
-    app: app ? appU : null, savers: saveU ? Object.fromEntries(saveU.filter(r => ri(r) === 0).map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)])) : null, saversP: saveU ? Object.fromEntries(saveU.filter(r => ri(r) === 1).map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)])) : null, money: money ? { leads: Math.max(0, (m.b2b_lead_submit || 0) - testsOf("b2b_lead_submit", "2026-10-01")), subscribers: Math.max(0, (m.newsletter_confirm || 0) - testsOf("newsletter_confirm", "2026-10-01")) } : null, sources: src, pages, bySource: bySrc ? bs : null, srcSeen: bySrc ? srcSeen : null, byCamp: bySrc ? bc : null, coh: ret ? coh : null, appSrc: appS ? aSrc : null, appOpen: appC ? aOpen : null, dur: durs ? dur : null, door: door ? dr8 : null, e28: e28 ? ed : null };
+    app: app ? appU : null, savers: saveU ? Object.fromEntries(saveU.filter(r => ri(r) === 0).map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)])) : null, saversP: saveU ? Object.fromEntries(saveU.filter(r => ri(r) === 1).map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)])) : null, money: money ? { leads: Math.max(0, (m.b2b_lead_submit || 0) - testsOf("b2b_lead_submit", "2026-10-01")), subscribers: Math.max(0, (m.newsletter_confirm || 0) - testsOf("newsletter_confirm", "2026-10-01")) } : null, sources: src, pages, bySource: bySrc ? bs : null, srcSeen: bySrc ? srcSeen : null, byCamp: bySrc ? bc : null, coh: ret ? coh : null, appSrc: appS ? aSrc : null, appOpen: appC ? aOpen : null, dur: durs ? dur : null, door: door ? dr8 : null, e28: e28 ? ed : null, fd: end >= FD_FROM ? fd || { error: true } : null };
   // the last good numbers stand in for a part that failed, but only for the same week (a new week starts clean)
-  weekly = keep(fresh, weekly && weekly.end === end ? weekly : null, ["ev", "fails", "shared", "social", "days", "series", "app", "savers", "money", "sources", "pages", "bySource", "srcSeen", "byCamp", "coh", "appSrc", "appOpen", "dur", "door", "saversP", "e28"]);
+  weekly = keep(fresh, weekly && weekly.end === end ? weekly : null, ["ev", "fails", "shared", "social", "days", "series", "app", "savers", "money", "sources", "pages", "bySource", "srcSeen", "byCamp", "coh", "appSrc", "appOpen", "dur", "door", "saversP", "e28", "sdoor", "alerts", "retWin"]);
   // a Google part that failed is asked again after a minute; Cloudflare alone after five, so its failure does not re-run the Google queries every minute
   weeklyAt = Date.now(); weeklyTtl = Object.keys(errors).some(k => k.startsWith("ga4")) ? 60e3 : Object.keys(errors).length ? 300e3 : 900e3; return weekly;
 }
@@ -448,7 +550,7 @@ async function collectSeo(env, today) {
   if (seo && Date.now() - seoAt < seoTtl) return { ...seo, cached: true };
   const t = await googleToken(env), base = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SC)}`;
   const errors = {}, safe = (p, k) => p.catch(e => { errors[k] = String(e.message || e).slice(0, 160); return null; });
-  const q = async body => { const r = await fetch(base + "/searchAnalytics/query", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("search console " + r.status + " " + (await r.text()).replace(/\s+/g, " ").slice(0, 100)); return (await r.json()).rows || []; };
+  const q = async body => { const r = await fetch(base + "/searchAnalytics/query", { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(SIDE_MS) }); if (!r.ok) throw new Error("search console " + r.status + " " + (await r.text()).replace(/\s+/g, " ").slice(0, 100)); return (await r.json()).rows || []; };
   const end = addDays(today, -3), w1 = [addDays(end, -6), end], w0 = [addDays(end, -13), addDays(end, -7)], d28 = [addDays(end, -27), end];
   const win = w => ({ startDate: w[0], endDate: w[1] });
   const [cur, prev, days, queries, pages, sm] = await Promise.all([
@@ -509,7 +611,7 @@ const slimMetrics = m => { const x = m && m.index, b = m && m.bots;
 let metrics = null, metricsAt = 0;
 async function getMetrics() {
   if (metrics && Date.now() - metricsAt < 300e3) return metrics;
-  try { const r = await fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/flashes/metrics.json", { cf: { cacheTtl: 120 } }); metrics = r.ok ? await r.json() : (metrics || {}); } catch { metrics = metrics || {}; }
+  try { const r = await fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/flashes/metrics.json", { cf: { cacheTtl: 120 }, signal: AbortSignal.timeout(SIDE_MS) }); metrics = r.ok ? await r.json() : (metrics || {}); } catch { metrics = metrics || {}; }
   metricsAt = Date.now(); return metrics;
 }
 
@@ -847,7 +949,7 @@ async function goalRows(env, from, to, need, endDay) {
     safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 1000 }), "installs"),
     safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }],
       dimensionFilter: { andGroup: { expressions: [APP, ev(["first_open", "first_save", "app_return"])] } }, limit: 10000 }), "installs cohort"),
-    safe((async () => { const t = await googleToken(env), r = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SC)}/searchAnalytics/query`, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: sat, dimensions: ["date"], rowLimit: 500 }) });
+    safe((async () => { const t = await googleToken(env), r = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SC)}/searchAnalytics/query`, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: sat, dimensions: ["date"], rowLimit: 500 }), signal: AbortSignal.timeout(SIDE_MS) });
       if (!r.ok) throw new Error("search console " + r.status); return (await r.json()).rows || []; })(), "search console")]);
   const day = r => iso8(r.dimensionValues[0].value), num = r => Number(r.metricValues[0].value);
   if (evs) for (const r of evs) { const [, pf, nm] = r.dimensionValues.map(x => x.value), w = wk(day(r)), o = at(w), c = num(r);
@@ -892,7 +994,8 @@ let goalsBusy = false;
 // week true (the scheduled run): once a week, the rows of the last 5 whole weeks (older ones stay as they were), then the engine. Any run,
 // the page's included: a proposal answered or the switch moved is applied at once (no Google call, only KV)
 async function goalsTick(env, opts = {}) {
-  if (!env.ALERTS || goalsBusy) return null;
+  if (!env.ALERTS) return null;
+  if (goalsBusy) return goalsGet(env).catch(() => null);   // the weekly run is busy in this isolate: the page shows the last saved state, not none
   const now = Date.now(), today = ilDay(now), J = gSun(today), hour = ilHour(now);
   const [prev, acts, err] = await Promise.all([goalsGet(env), actsGet(env), env.ALERTS.get(GOALS_ERR, "json").catch(() => null)]);
   const mode = goalsMode(env, acts), weekDue = !!opts.week && J >= G_START && (!prev || !prev.last || prev.last < J) && (today > J || hour >= 9);
@@ -961,7 +1064,7 @@ const slimAuto = a => a && typeof a === "object" ? { at: a.at, modes: a.modes ||
 // what it saw and today's count only grows, until GA4's own report for today arrives hours later. Kept twice: this data centre's cache (every
 // request) and Workers KV (luchit-alerts, key "lv:rt:<day>", one copy for every data centre, written when it changed and at most every 5
 // minutes). On 20.10 the cache alone lost the day's count while the screen was closed for an hour (Cloudflare may drop a cached item nobody
-// reads) and installed-now fell from 227 to 120. Minutes older than the realtime window keep the larger count of the two copies; the last 30
+// reads) and installed-now fell by about half. Minutes older than the realtime window keep the larger count of the two copies; the last 30
 // minutes are always realtime's own. A failed realtime call still answers with what was kept.
 const RT_KEYS = ["first_open", "car_lookup"], RT_KV_EVERY = 300e3;
 async function rtToday(env, today) {
@@ -1024,7 +1127,7 @@ async function collect(env) {
   await googleToken(env).catch(() => {});
   // realtime: events, and active users by platform (the app's devices in Israel, and the site, where every opening of the page is its own "user")
   const [events, plats, online, vToday, vYday, dly, sc, wk, ps, rt, rty] = await Promise.all([
-    safe(realtime(env, { dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 40 }), "events"),
+    safe(realtime(env, { dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 250 }), "events"),
     safe(realtime(env, { dimensions: [{ name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: REAL }), "platforms"),
     safe(onlineNow(env), "online"),
     safe(cfVisits(env, today), "visitsToday"), safe(cfVisits(env, yday), "visitsYesterday"), safe(collectDaily(env), "daily"), safe(collectSeo(env, today), "seo"),
@@ -1040,7 +1143,7 @@ async function collect(env) {
   const prev = cache || {};
   const plat = k => plats ? plats.filter(r => r.dimensionValues[0].value === k).reduce((t, r) => t + Number(r.metricValues[0].value || 0), 0) : (quota ? prev.activeUsers ?? null : null);
   const strip = o => { if (!o) return null; const { errors: _e, cached: _c, ...rest } = o; return rest; };
-  cache = { build: BUILD, errors: quota ? { ga4: "מכסת Google מלאה, מוצגים נתונים אחרונים ויתעדכנו בעוד כמה דקות", ...errors } : errors, stale: quota, at: quota && prev.at ? prev.at : new Date().toISOString(),
+  cache = { build: BUILD, cut: [...CUT], errors: quota ? { ga4: "מכסת Google מלאה, מוצגים נתונים אחרונים ויתעדכנו בעוד כמה דקות", ...errors } : errors, stale: quota, at: quota && prev.at ? prev.at : new Date().toISOString(),
     activeUsers: plat("Android"),
     online: online ?? (quota ? prev.online ?? null : null),
     events: events ? events.map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)]).sort((a, b) => b[1] - a[1]) : (quota ? prev.events ?? null : null),
@@ -1164,7 +1267,7 @@ tr[data-ev]{cursor:pointer}tr.skr td{padding:2px 6px 8px;border-top:0}.skr rect.
 <div class="card grp"><h3>יעדים</h3>
 <details class="dr" id="dr-goal"><summary><b>יעדים לשנה</b><span>איפה אנחנו מול היעד, עד אוקטובר 2027</span></summary><p class="help" style="margin:0 0 10px">היעדים מתוכנית השיווק לכל חודש עד אוקטובר 2027, ואיפה אנחנו היום מול הקו. בין חודש לחודש היעד עולה בהדרגה, ולכן «היעד להיום» משתנה כל יום.</p><div id="goal"></div></details>
 <details class="dr" id="dr-q"><summary><b>שאלות החודש</b><span>שלוש השאלות שיקבעו מה בונים אחרי 22.11</span></summary><p class="help" style="margin:0 0 10px">שלוש השאלות שיכריעו ב-22.11 מה בונים: האם יש צמיחה בלי דחיפה, האם רכב שמור מחזיר אנשים, ואיפה השיתוף נשבר. לכל שאלה סטטוס, המספרים שמאחוריו והספים.</p><div id="q"></div></details>
-<details class="dr" id="dr-ms"><summary><b>אבני דרך</b><span>Google Play, הדרך למנוי PRO, פניות עסקיות</span></summary><p class="help" style="margin:0 0 10px">אבני הדרך: מצב האפליקציה ב-Google Play, הדרך למנוי PRO (2,000 משתמשים בחודש), ופניות עסקיות ונרשמים למגזין.</p><ul class="ms" id="ms"></ul></details>
+<details class="dr" id="dr-ms"><summary><b>אבני דרך</b><span>Google Play, משתמשים בחודש, פניות עסקיות</span></summary><p class="help" style="margin:0 0 10px">אבני הדרך: מצב האפליקציה ב-Google Play, הדרך למנוי PRO (2,000 משתמשים בחודש), ופניות עסקיות ונרשמים למגזין.</p><ul class="ms" id="ms"></ul></details>
 </div>
 <div class="card grp"><h3>תפעול</h3>
 <details class="dr" id="dr-now"><summary><b>עכשיו</b><span>מי פעיל ברגע זה ומה קרה היום</span></summary><p class="help" style="margin:0 0 10px">מה קורה ברגע זה: 30 הדקות האחרונות, והיום עד עכשיו. היום מתעדכן באיחור, ולכן מוצג «לפחות» כשהספירה בזמן אמת ראתה יותר ממה שגוגל אנליטיקס כבר עיבד.</p><ul class="kv" id="now"></ul><p class="note">נתוני היום חלקיים: גוגל אנליטיקס מעדכן אותם בעיכוב של שעה עד כמה שעות.</p></details>
@@ -1190,8 +1293,8 @@ const GOALS={first:"2026-11",k:{weekly_checks:[[160,190,240],[190,240,330],[250,
  from:{weekly_checks:["2026-10-25",170],google_clicks_week:["2026-10-14",0],pages_indexed:["2026-10-17",90],app_active_28d:["2026-10-18",23],subscribers_total:["2026-10-01",0]},
  calib:{keys:["weekly_checks","installs_week"],end:"2026-11-01",lo:.5,hi:20}};   // the base week 26.10-1.11 sets the level of car checks and installs (Dudu 26.10): r = its actual / the plan's line on 1.11 (174 checks, 40 installs), 0.5 to 20. Not the launch week 19-25.10: its posts would set every later target (decided 20.10)
 const SUBMITTED="2026-10-17";      // production access requested in Play Console
-const PRO_MAU=2000;
-const N={car_lookup:"בדיקת רכב",storage_restored:"שחזור רכבים שמורים מהגיבוי",storage_lost:"רכבים שמורים לא נטענו (אין מקום)",car_save:"שמירת רכב ברשימה",share:"שיתוף (דוח רכב או השוואה)",compare_open:"השוואת רכבים",tab_view:"מעבר בין לשוניות",link_out:"לחיצה על קישור חיצוני",alerts_toggle:"הדלקה או כיבוי של התראות",alert_kind:"בחירת סוג התראה",upgrade_open:"פתיחת חלונית המנוי (PRO)",voice_search:"חיפוש בקול",bulk_check:"בדיקת כמה רכבים יחד",camera_scan:"סריקת לוחית במצלמה",buy_card_open:"פתיחת כרטיס בלשונית קנייה",settlement_shown:"הצגת הסדר פשרה",checklist_pdf:"הורדת רשימת בדיקה",doc_add:"הוספת מסמך לרכב",doc_exp:"תאריך תוקף למסמך (הוספה או שינוי)",doc_scan:"קריאת תאריך התוקף מהמסמך (בטלפון)",simple_view:"מעבר לתצוגה פשוטה",search_no_result:"חיפוש דגם בלי תוצאה",user_screenshot:"צילום מסך",first_open:"התקנה חדשה (פתיחה ראשונה)",lookup_repeat:"פתיחה חוזרת של רכב (רענון)",notif_open:"פתיחת התראה מהטלפון",notif_sent:"התראה שנשלחה לטלפון",web_hint_click:"לחיצה על הצעה להתקין מהאתר",web_install_click:"מעבר מהאתר להתקנה",calendar_reminder_click:"הוספת תזכורת ליומן",link_landing:"כניסה לאתר מקישור",link_open:"פתיחת קישור באפליקציה",web_visit:"כניסה לאתר",referral_open:"פתיחה ראשונה אחרי התקנה מקישור ששותף",share_open:"פתיחת חלון השיתוף",nav:"מעבר בתפריט התחתון",cars_mode:"החלפת תצוגה ברכבים שלי",alert_item:"לחיצה על פריט במסך ההתראות",road_docs:"פתיחת מסמכים לנסיעה",history_pdf:"הפקת דוח היסטוריה (PDF)",mine_set:"פתיחת תיק לרכב שלי",mine_unset:"ביטול סימון הרכב שלי",car_unsave:"הסרת רכב מהרכבים שלי",home_open:"פתיחה מהאייקון במסך הבית (אתר)",home_sheet:"הצעה באייפון להוסיף למסך הבית",first_save:"שמירת רכב ראשונה (ביום ההתקנה)",app_return:"חזרה לאפליקציה בשבוע הראשון",zombie_shown:"הצגת רכב שירד מהכביש וחזר",lookup_from_cache:"הצגת בדיקה שמורה (בלי חיבור)",buy_step_done:"סימון שלב ברשימת הקנייה",check_open:"פתיחת סעיף ברשימת הבדיקה",simple_more:"הרחבה בתצוגה הפשוטה",calendar_reminder_shown:"הצגת הצעה לתזכורת ביומן",car_nick:"כינוי לרכב",web_install_prompt:"הצגת הצעה להתקין (באתר)",svc_add:"רישום טיפול או קילומטראז' לרכב",svc_cal:"הטיפול הבא ליומן",trial_start:"התחלת ניסיון PRO",trial_end_shown:"הודעת סוף ניסיון PRO",upgrade_purchase_start:"התחלת רכישת PRO",update_prompt:"הצעה לעדכן גרסה",update_start:"התחלת עדכון גרסה",update_done:"התקנת עדכון גרסה",file_cta_shown:"הצגת השורה «פתיחת תיק» בסקירת הרכב",exp_expose:"הצגת נוסח בניסוי",js_error:"שגיאת קוד באתר או באפליקציה",lookup_abort:"בדיקה שבוטלה באמצע",lookup_failed:"בדיקה שנכשלה",lookup_slow:"בדיקה איטית (הופיעה הודעת המתנה)",lookup_timeout:"בדיקה שלא הסתיימה בזמן",app_exception:"קריסה של האפליקציה",newsletter_confirm:"אישור הרשמה למגזין",b2b_lead_submit:"פנייה עסקית מהאתר"};
+
+const N={inspect_fake_door:"לחיצה על «לקבוע בדיקה במכון» (דלת מדומה)",inspect_fake_door_view:"הצגת «לקבוע בדיקה במכון» (דלת מדומה)",car_lookup:"בדיקת רכב",alert_ask:"בקשת תזכורות ברגע «הרכב שלי»",cf_doc_cancel:"סגירת בורר הקבצים בלי מסמך",cf_doc_tap:"לחיצה על כפתור המסמך בתיק",ask_gauge:"המחיר המבוקש מול הטווח המשוער",match_check:"בדיקת הרכב מול הרישום (שלדה, צבע, דלק)",km_check:"בדיקת הק״מ בלוח מול הטסט האחרון",seller_msg:"הודעה מוכנה למוכר (פתיחה, שליחה או העתקה)",transfer_link:"בדיקה חיצונית לפני העברת בעלות",transfer_check:"בדיקה אם אפשר להעביר בעלות",buy_stage:"מעבר בין שלבי הקנייה",shared_next_check:"בדיקת רכב אחר מדוח שנשלח אליך",storage_restored:"שחזור רכבים שמורים מהגיבוי",storage_lost:"רכבים שמורים לא נטענו (אין מקום)",car_save:"שמירת רכב ברשימה",share:"שיתוף (דוח רכב או השוואה)",compare_open:"השוואת רכבים",tab_view:"מעבר בין לשוניות",link_out:"לחיצה על קישור חיצוני",alerts_toggle:"הדלקה או כיבוי של התראות",alert_kind:"בחירת סוג התראה",upgrade_open:"פתיחת חלונית המנוי (PRO)",voice_search:"חיפוש בקול",bulk_check:"בדיקת כמה רכבים יחד",camera_scan:"סריקת לוחית במצלמה",buy_card_open:"פתיחת כרטיס בלשונית קנייה",settlement_shown:"הצגת הסדר פשרה",checklist_pdf:"הורדת רשימת בדיקה",doc_add:"הוספת מסמך לרכב",doc_exp:"תאריך תוקף למסמך (הוספה או שינוי)",doc_scan:"קריאת תאריך התוקף מהמסמך (בטלפון)",simple_view:"מעבר לתצוגה פשוטה",market_open:"פתיחת מסך שוק הרכב",demo_open:"פתיחת רכב לדוגמה",search_no_result:"חיפוש דגם בלי תוצאה",user_screenshot:"צילום מסך",first_open:"התקנה חדשה (פתיחה ראשונה)",lookup_repeat:"פתיחה חוזרת של רכב (רענון)",notif_open:"פתיחת התראה מהטלפון",notif_sent:"התראה שנשלחה לטלפון",web_hint_click:"לחיצה על הצעה להתקין מהאתר",web_install_click:"מעבר מהאתר להתקנה",calendar_reminder_click:"הוספת תזכורת ליומן",link_landing:"כניסה לאתר מקישור",link_open:"פתיחת קישור באפליקציה",web_visit:"כניסה לאתר",referral_open:"פתיחה ראשונה אחרי התקנה מקישור ששותף",share_open:"פתיחת חלון השיתוף",nav:"מעבר בתפריט התחתון",cars_mode:"החלפת תצוגה ברכבים שלי",alert_item:"לחיצה על פריט במסך ההתראות",road_docs:"פתיחת מסמכים לנסיעה",history_pdf:"הפקת דוח היסטוריה (PDF)",mine_set:"פתיחת תיק לרכב שלי",mine_unset:"ביטול סימון הרכב שלי",car_unsave:"הסרת רכב מהרכבים שלי",home_open:"פתיחה מהאייקון במסך הבית (אתר)",home_sheet:"הצעה באייפון להוסיף למסך הבית",first_save:"שמירת רכב ראשונה (ביום ההתקנה)",app_return:"חזרה לאפליקציה בשבוע הראשון",zombie_shown:"הצגת רכב שירד מהכביש וחזר",lookup_from_cache:"הצגת בדיקה שמורה (בלי חיבור)",buy_step_done:"סימון שלב ברשימת הקנייה",check_open:"פתיחת סעיף ברשימת הבדיקה",simple_more:"הרחבה בתצוגה הפשוטה",calendar_reminder_shown:"הצגת הצעה לתזכורת ביומן",car_nick:"כינוי לרכב",web_install_prompt:"הצגת הצעה להתקין (באתר)",svc_add:"רישום טיפול או קילומטראז' לרכב",svc_cal:"הטיפול הבא ליומן",trial_start:"התחלת ניסיון PRO",trial_end_shown:"הודעת סוף ניסיון PRO",upgrade_purchase_start:"התחלת רכישת PRO",update_prompt:"הצעה לעדכן גרסה",update_start:"התחלת עדכון גרסה",update_done:"התקנת עדכון גרסה",file_cta_shown:"הצגת השורה «פתיחת תיק» בסקירת הרכב",exp_expose:"הצגת נוסח בניסוי",js_error:"שגיאת קוד באתר או באפליקציה",lookup_abort:"בדיקה שבוטלה באמצע",lookup_failed:"בדיקה שנכשלה",lookup_slow:"בדיקה איטית (הופיעה הודעת המתנה)",lookup_timeout:"בדיקה שלא הסתיימה בזמן",app_exception:"קריסה של האפליקציה",newsletter_confirm:"אישור הרשמה למגזין",b2b_lead_submit:"פנייה עסקית מהאתר"};
 // events Google sends by itself: shown with this name and marked as automatic; any other name GA4 has that neither list knows is shown raw, marked new
 const AUTO={session_start:"פתיחה (אוטומטי)",user_engagement:"זמן שימוש (אוטומטי)",screen_view:"מעבר מסך באפליקציה (אוטומטי)",page_view:"צפייה בדף (אוטומטי)",first_visit:"כניסה ראשונה לאתר (אוטומטי)",app_remove:"הסרת האפליקציה (אוטומטי)",app_update:"עדכון האפליקציה (אוטומטי)",os_update:"עדכון מערכת בטלפון (אוטומטי)",app_clear_data:"ניקוי נתוני האפליקציה (אוטומטי)",firebase_campaign:"פתיחה מקמפיין (אוטומטי)",notification_receive:"קבלת התראה (אוטומטי)",notification_open:"פתיחת התראה (אוטומטי)",notification_dismiss:"סגירת התראה (אוטומטי)",notification_foreground:"התראה כשהאפליקציה פתוחה (אוטומטי)",screen_view_web:"מעבר מסך (אוטומטי)",scroll:"גלילה בדף (אוטומטי)",click:"לחיצה על קישור יוצא (אוטומטי)",form_start:"התחלת מילוי טופס (אוטומטי)",form_submit:"שליחת טופס (אוטומטי)",file_download:"הורדת קובץ (אוטומטי)",view_search_results:"תוצאות חיפוש באתר (אוטומטי)",video_start:"התחלת וידאו (אוטומטי)",in_app_purchase:"רכישה באפליקציה (אוטומטי)"};
 const KIND={source_down:"משרד התחבורה לא ענה",offline:"לא התקבלה תשובה (חיבור או זמן המתנה)",not_found:"מספר שלא קיים (הוקלד לא נכון)",net_err:"החיבור למאגרי משרד התחבורה נכשל",js_err:"תקלה בקוד שלנו בזמן הבדיקה","(not set)":"לא ידוע"};
@@ -1214,7 +1317,7 @@ const n1=x=>x==null||!isFinite(x)?"-":(Math.round(x*10)/10).toLocaleString("en-U
 // a source that did not answer in time is told in Hebrew; one that answered before keeps that answer and says so (26.10)
 const TOUT=/abort|timed? ?out/i,whyT=w=>TOUT.test(w||"")?"לא ענה בזמן. ייבדק שוב בעוד כמה דקות":(w||"");
 const stl=o=>o&&o.stale?"<b>הבדיקה האחרונה לא ענתה בזמן.</b> מוצג המידע הקודם"+(o.at?" מתאריך <bdi>"+new Date(o.at).toLocaleDateString("he-IL",{timeZone:"Asia/Jerusalem",day:"numeric",month:"numeric"})+"</bdi> בשעה <bdi>"+new Date(o.at).toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"})+"</bdi>":"")+". ":"";
-const esc=t=>String(t==null?"":t).replace(/[<>&"]/g,"");
+const esc=t=>String(t==null?"":t).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"})[c]);
 // a page of the site by its Hebrew name, with its address under it
 const PGN=[[/^\\/$/,"דף הבית: בדיקת רכב"],[/^\\/magazine\\//,"מגזין"],[/^\\/model\\/$/,"כל הדגמים"],[/^\\/model\\//,"דף דגם"],[/^\\/check\\/$/,"כל הבדיקות"],[/^\\/check\\/recall\\//,"בדיקת ריקול"],[/^\\/check\\/settlements\\//,"הסדרי פשרה"],[/^\\/check\\/license-fee\\//,"אגרת רישוי"],[/^\\/check\\/owners\\//,"כמה ידיים היו לרכב"],[/^\\/check\\/test\\//,"מתי הטסט"],[/^\\/check\\/off-road\\//,"רכב שירד מהכביש"],[/^\\/check\\/value\\//,"שווי רכב"],[/^\\/business\\//,"לעסקים"],[/^\\/guide\\//,"מדריך"],[/^\\/go(\\/|$)/,"קישור מרשת חברתית"]];
 const PG=u=>{const p=String(u||"/").replace(/^https?:\\/\\/[^/]+/,"").replace(/[?#].*$/,"")||"/",m=PGN.find(x=>x[0].test(p));return '<span class="pg">'+(m?m[1]:"דף אחר")+'<small><bdi dir="ltr">'+esc(p)+"</bdi></small></span>"};
@@ -1398,7 +1501,7 @@ $("tiles").innerHTML=[t1,t2,t3,t4].map(tile).join("");
 // milestones
 {const A=W&&W.app,mau=A?A[2].activeUsers:null,mo=W&&W.money,pt=hm(d.playAt),td=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"}),GA=goal("app_active_28d",td),GN=goal("subscribers_total",td);
 $("ms").innerHTML='<li><span class="k">Google Play</span><span class="v">'+GP.txt+(GP.s==="ok"&&GP.txt.indexOf("·")<0?" ✓":"")+'</span><span class="k">'+[top?"הגרסה האחרונה: "+esc(top.name||"")+" ("+(RS[top.state]||["מצב לא ידוע"])[0]+", לפי Play Console"+(RL.at?", נבדק ב-"+hm(RL.at):"")+").":RL&&d.play!=="live"?"אחרי אישור הבקשה צריך ליצור גרסה לחנות, ואז יופיע כאן אם היא בבדיקה, אושרה או נדחתה.":"",d.play!=="live"&&!(top||RL)?"הבקשה הוגשה ב-"+dm(SUBMITTED)+". אישור Google מגיע במייל ובקונסול; כאן הסטטוס מתחלף כשהאפליקציה מופיעה בחנות לכולם.":"",!top&&(d.play==="live"||!RL)?(pt?"דף החנות הציבורי נבדק ב-"+pt+".":"דף החנות הציבורי נבדק כל שעה."):""].filter(Boolean).join(" ")+"</span></li>"
-+'<li><span class="k">הדרך למנוי PRO: משתמשים באפליקציה בישראל ב-28 הימים האחרונים</span><span class="v">'+n(mau)+" מתוך "+n(PRO_MAU)+'</span><div class="bar" role="img" aria-label="'+n(mau)+" מתוך "+n(PRO_MAU)+'"><i style="width:'+Math.max(1,Math.min(100,(mau||0)/PRO_MAU*100))+'%"></i></div><span class="k">'+(mau!=null&&!cal?mini(band(mau,GA,false,true))+" ":"")+"מנוי בתשלום מפעילים רק כשיש 2,000 עד 3,000 משתמשים בחודש. היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+").</span></li>"
++'<li><span class="k">משתמשים באפליקציה בישראל ב-28 הימים האחרונים</span><span class="v">'+n(mau)+" מתוך "+n(GA[1])+'</span><div class="bar" role="img" aria-label="'+n(mau)+" מתוך "+n(GA[1])+'"><i style="width:'+Math.max(1,Math.min(100,(mau||0)/GA[1]*100))+'%"></i></div><span class="k">'+(mau!=null&&!cal?mini(band(mau,GA,false,true))+" ":"")+"היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+").</span></li>"
 +'<li><span class="k">פניות עסקיות ונרשמים למגזין (מ-1.10)</span><span class="v">'+(mo?n(mo.leads)+" פניות עסקיות · "+n(mo.subscribers)+" נרשמים למגזין":"אין נתון")+'</span><span class="k">'+(mo&&!cal?mini(band(mo.subscribers,GN,false,true))+" ":"")+"היעד להיום: "+n(GN[1])+" נרשמים (טווח "+n(GN[0])+" עד "+n(GN[2])+"). לפניות עסקיות אין יעד עד שמתחילים למכור."+'</span></li>'}
 
 // trend: weekly car checks, up to 8 weeks, oldest on the left so the latest week sits next to the right edge, each split into the app
@@ -1589,7 +1692,7 @@ if(!W||!end||end<QF){s="wait";w="ממתין לנתונים";r="הנתונים מ
 else if(!C){s="nodata";r="גוגל אנליטיקס לא ענה."}
 else if(N1<40||R1<5||N0<20){s="early";r="מעט נתונים עדיין: נספרים רק מי שהתקין מ-1.36 ועבר עליו שבוע שלם. ההחלטה נחשבת רק מ-40 ששמרו, ש-5 מהם חזרו (ו-20 לפחות שלא שמרו). אם לא יגיעו לזה עד 22.11, ההחלטה עוברת ל-6.12."}
 else if(x>=3){s="ok";w="השמירה מחזירה";r="מי ששמר רכב חוזר פי 3 או יותר: השמירה היא המנוף, וכדאי לחזק את רגע השמירה אחרי בדיקה."}
-else{s="warn";w="פחות מפי 3";r="השמירה לא מחזירה מספיק: אם זה יישאר כך, מפסיקים לדחוף התקנות, ולוחית היא כלי אתר לשימוש חד-פעמי, עם הכנסה מחבילת קנייה ומעסקים."}
+else{s="warn";w="פחות מפי 3";r="השמירה לא מחזירה מספיק: אם זה יישאר כך, מפסיקים לדחוף התקנות, ולוחית היא כלי אתר לשימוש חד-פעמי, עם הכנסה מעסקים."}
 h+=head(2,"האם רכב שמור מחזיר אנשים?",s,w,r)+(s==="wait"||!C?"":'<ul class="kv">'
 +row("התקנות חדשות מ-1.36",n(I),"מ-"+dm(QF)+" עד "+(end?dm(end):"-")+", בישראל")
 +row("שמרו רכב ביום ההתקנה",n(Sv)+(I?' <small class="flat">('+pc(Sv/I*100)+")</small>":""),"אחוז השומרים מתוך המתקינים")
@@ -1690,7 +1793,7 @@ $("build").textContent="גרסה "+(d.build||"");
 }
 
 async function go(){const meta=$("meta");try{const r=await fetch("/live/data",{cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(35e3):undefined});if(!r.ok)throw r.status;const d=await r.json();window.lastD=d;render(d);
-const tm=new Date(d.at).toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"});
+const tz={timeZone:"Asia/Jerusalem"},tm=(new Date(d.at).toLocaleDateString("en-CA",tz)!==new Date().toLocaleDateString("en-CA",tz)?new Date(d.at).toLocaleDateString("he-IL",{...tz,day:"numeric",month:"numeric"})+" ":"")+new Date(d.at).toLocaleTimeString("he-IL",{...tz,hour:"2-digit",minute:"2-digit"});
 meta.className="meta"+(d.stale||d.late?" stale":"");meta.innerHTML='<span class="dot"></span>'+(d.late?"נתונים מ-"+tm+": השרת לא ענה בזמן, ננסה שוב בעוד דקה":d.stale?"נתונים ישנים מ-"+tm+", גוגל הגביל זמנית את מספר הבקשות":"עודכן "+tm)}
 catch(e){meta.className="meta stale";meta.innerHTML='<span class="dot"></span>'+(e===504?"השרת לא ענה בזמן, ננסה שוב בעוד דקה":"אין חיבור")+(window.lastD?". מוצגים הנתונים האחרונים":"")}}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-open]");if(a){const el=$(a.dataset.open);if(el){e.preventDefault();el.open=true;el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.remove("hit");void el.offsetWidth;el.classList.add("hit");setTimeout(()=>el.classList.remove("hit"),1800)}return}
@@ -1857,8 +1960,8 @@ details.gx>summary.ch{align-items:center}details.gx[open]>summary{margin-bottom:
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit}.hrow .l{display:flex;flex-direction:column;gap:2px;min-width:0}.hrow .l b{font-size:15px}.hrow .l small{font-size:13px;color:var(--muted)}.hrow .lnk{margin:0;flex:none}
 .hv{font-weight:700;margin-inline-start:4px}.dd>summary{list-style:none;cursor:pointer}
 @media(prefers-reduced-motion:reduce){details.gx>summary h2::before,details.gx>summary h3::before{transition:none}}
-html.v3{--bg:#FFFFFF;--card:#FFFFFF;--line:#E4E7EB;--fg:#15202B;--muted:#5D6875;--muted2:#6B7682;--soft:#F4F6F9;--soft2:#EEF1F4;--prev:#C9CED5;--link:#1F5FAD;--ok:#1B7A4A;--ok-bg:#E5F3EC;--warn:#A65B00;--warn-bg:#FFF1DC;--bad:#B3261E;--bad-bg:#FCEAE8;--nt:#9AA3AD;--nt-bg:#EEF1F4;--decide:#F4F6F9;--fa:#8A94A0}
-@media(prefers-color-scheme:dark){html.v3{--bg:#11161C;--card:#11161C;--line:#242D38;--fg:#E7EBEF;--muted:#A0AAB5;--muted2:#8C97A3;--soft:#18202A;--soft2:#1E2731;--prev:#3A4552;--link:#79AEEE;--ok:#6CD29E;--ok-bg:#16291F;--warn:#F0B65C;--warn-bg:#2B2316;--bad:#FF8F85;--bad-bg:#301C1B;--nt:#6E7884;--nt-bg:#1E2731;--decide:#18202A;--fa:#77828E}}
+html.v3{--bg:#FFFFFF;--card:#FFFFFF;--line:#E4E7EB;--fg:#15202B;--muted:#5D6875;--muted2:#616C78;--soft:#F4F6F9;--soft2:#EEF1F4;--prev:#C9CED5;--link:#1F5FAD;--ok:#1B7A4A;--ok-bg:#E5F3EC;--warn:#A65B00;--warn-bg:#FFF1DC;--bad:#B3261E;--bad-bg:#FCEAE8;--nt:#616C78;--nt-bg:#EEF1F4;--decide:#F4F6F9;--fa:#616C78}
+@media(prefers-color-scheme:dark){html.v3{--bg:#11161C;--card:#11161C;--line:#242D38;--fg:#E7EBEF;--muted:#A0AAB5;--muted2:#8C97A3;--soft:#18202A;--soft2:#1E2731;--prev:#3A4552;--link:#79AEEE;--ok:#6CD29E;--ok-bg:#16291F;--warn:#F0B65C;--warn-bg:#2B2316;--bad:#FF8F85;--bad-bg:#301C1B;--nt:#8C97A3;--nt-bg:#1E2731;--decide:#18202A;--fa:#8C97A3}}
 html.v3 body{font-family:Rubik,"Segoe UI",Arial,"Arial Hebrew",sans-serif;font-size:15px;line-height:1.5}
 html.v3 .top{background:var(--bg);border:0;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));position:static}
 html.v3 .brand .pl{background:none;border:0;padding:0;font-size:17px;letter-spacing:0;color:var(--fg)}html.v3 .brand h1{display:none}
@@ -1950,8 +2053,8 @@ const SITE_FROM="2026-10-15";      // car checks on the site are counted from th
 const GOALS={first:"2026-11",k:{weekly_checks:[[160,190,240],[190,240,330],[250,330,490],[270,380,600],[320,470,800],[360,550,990],[430,680,1310],[500,820,1670],[560,970,2080],[640,1150,2600],[690,1290,3050],[740,1430,3540]],installs_week:[[30,40,50],[35,50,70],[50,70,105],[50,75,120],[60,90,155],[65,100,185],[75,125,245],[85,145,300],[95,165,360],[105,190,435],[105,200,480],[105,210,525]],google_clicks_week:[[4,5,6],[7,9,13],[11,15,23],[15,22,36],[22,33,57],[29,45,83],[37,60,117],[47,80,165],[60,105,228],[74,135,308],[84,160,383],[95,190,475]],pages_indexed:[[100,120,150],[110,150,180],[120,165,200],[130,180,220],[140,195,240],[145,210,255],[150,220,265],[155,230,275],[160,240,285],[165,250,295],[170,260,300],[175,270,305]],share_per_100:[[2,3,4],[3,4,5],[3,4,6],[3,5,7],[4,6,8],[4,6,9],[4,7,9],[5,7,10],[5,8,11],[5,9,12],[6,9,13],[6,10,14]],app_active_28d:[[110,150,190],[150,200,280],[210,300,450],[240,350,550],[290,430,730],[330,510,900],[410,650,1200],[480,780,1510],[540,910,1860],[620,1080,2300],[670,1200,2650],[720,1320,3030]],failures_pct:[[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5],[3,2,1.5]],subscribers_total:[[5,15,45],[10,30,90],[20,50,150],[30,70,210],[35,90,270],[50,120,360],[60,150,450],[80,200,600],[100,250,750],[120,300,900],[140,350,1050],[160,400,1200]]},
  from:{weekly_checks:["2026-10-25",170],google_clicks_week:["2026-10-14",0],pages_indexed:["2026-10-17",90],app_active_28d:["2026-10-18",23],subscribers_total:["2026-10-01",0]},
  calib:{keys:["weekly_checks","installs_week"],end:"2026-11-01",lo:.5,hi:20}};
-const SUBMITTED="2026-10-17",PRO_MAU=2000,QF="2026-10-21",QE="2026-11-22";
-const N={car_lookup:"בדיקת רכב",storage_restored:"שחזור רכבים שמורים מהגיבוי",storage_lost:"רכבים שמורים לא נטענו (אין מקום)",car_save:"שמירת רכב ברשימה",share:"שיתוף (דוח רכב או השוואה)",compare_open:"השוואת רכבים",tab_view:"מעבר בין לשוניות",link_out:"לחיצה על קישור חיצוני",alerts_toggle:"הדלקה או כיבוי של התראות",alert_kind:"בחירת סוג התראה",upgrade_open:"פתיחת חלונית המנוי (PRO)",voice_search:"חיפוש בקול",bulk_check:"בדיקת כמה רכבים יחד",camera_scan:"סריקת לוחית במצלמה",buy_card_open:"פתיחת כרטיס בלשונית קנייה",settlement_shown:"הצגת הסדר פשרה",checklist_pdf:"הורדת רשימת בדיקה",doc_add:"הוספת מסמך לרכב",doc_exp:"תאריך תוקף למסמך (הוספה או שינוי)",doc_scan:"קריאת תאריך התוקף מהמסמך (בטלפון)",simple_view:"מעבר לתצוגה פשוטה",search_no_result:"חיפוש דגם בלי תוצאה",user_screenshot:"צילום מסך",first_open:"התקנה חדשה (פתיחה ראשונה)",lookup_repeat:"פתיחה חוזרת של רכב (רענון)",notif_open:"פתיחת התראה מהטלפון",notif_sent:"התראה שנשלחה לטלפון",web_hint_click:"לחיצה על הצעה להתקין מהאתר",web_install_click:"מעבר מהאתר להתקנה",calendar_reminder_click:"הוספת תזכורת ליומן",link_landing:"כניסה לאתר מקישור",link_open:"פתיחת קישור באפליקציה",web_visit:"כניסה לאתר",referral_open:"פתיחה ראשונה אחרי התקנה מקישור ששותף",share_open:"פתיחת חלון השיתוף",nav:"מעבר בתפריט התחתון",cars_mode:"החלפת תצוגה ברכבים שלי",alert_item:"לחיצה על פריט במסך ההתראות",road_docs:"פתיחת מסמכים לנסיעה",history_pdf:"הפקת דוח היסטוריה (PDF)",mine_set:"פתיחת תיק לרכב שלי",mine_unset:"ביטול סימון הרכב שלי",car_unsave:"הסרת רכב מהרכבים שלי",home_open:"פתיחה מהאייקון במסך הבית (אתר)",home_sheet:"הצעה באייפון להוסיף למסך הבית",first_save:"שמירת רכב ראשונה (ביום ההתקנה)",app_return:"חזרה לאפליקציה בשבוע הראשון",zombie_shown:"הצגת רכב שירד מהכביש וחזר",lookup_from_cache:"הצגת בדיקה שמורה (בלי חיבור)",buy_step_done:"סימון שלב ברשימת הקנייה",check_open:"פתיחת סעיף ברשימת הבדיקה",simple_more:"הרחבה בתצוגה הפשוטה",calendar_reminder_shown:"הצגת הצעה לתזכורת ביומן",car_nick:"כינוי לרכב",web_install_prompt:"הצגת הצעה להתקין (באתר)",svc_add:"רישום טיפול או קילומטראז' לרכב",svc_cal:"הטיפול הבא ליומן",trial_start:"התחלת ניסיון PRO",trial_end_shown:"הודעת סוף ניסיון PRO",upgrade_purchase_start:"התחלת רכישת PRO",update_prompt:"הצעה לעדכן גרסה",update_start:"התחלת עדכון גרסה",update_done:"התקנת עדכון גרסה",file_cta_shown:"הצגת השורה «פתיחת תיק» בסקירת הרכב",exp_expose:"הצגת נוסח בניסוי",js_error:"שגיאת קוד באתר או באפליקציה",lookup_abort:"בדיקה שבוטלה באמצע",lookup_failed:"בדיקה שנכשלה",lookup_slow:"בדיקה איטית (הופיעה הודעת המתנה)",lookup_timeout:"בדיקה שלא הסתיימה בזמן",app_exception:"קריסה של האפליקציה",newsletter_confirm:"אישור הרשמה למגזין",b2b_lead_submit:"פנייה עסקית מהאתר"};
+const SUBMITTED="2026-10-17",QF="2026-10-21",QE="2026-11-22";
+const N={inspect_fake_door:"לחיצה על «לקבוע בדיקה במכון» (דלת מדומה)",inspect_fake_door_view:"הצגת «לקבוע בדיקה במכון» (דלת מדומה)",car_lookup:"בדיקת רכב",alert_ask:"בקשת תזכורות ברגע «הרכב שלי»",cf_doc_cancel:"סגירת בורר הקבצים בלי מסמך",cf_doc_tap:"לחיצה על כפתור המסמך בתיק",ask_gauge:"המחיר המבוקש מול הטווח המשוער",match_check:"בדיקת הרכב מול הרישום (שלדה, צבע, דלק)",km_check:"בדיקת הק״מ בלוח מול הטסט האחרון",seller_msg:"הודעה מוכנה למוכר (פתיחה, שליחה או העתקה)",transfer_link:"בדיקה חיצונית לפני העברת בעלות",transfer_check:"בדיקה אם אפשר להעביר בעלות",buy_stage:"מעבר בין שלבי הקנייה",shared_next_check:"בדיקת רכב אחר מדוח שנשלח אליך",storage_restored:"שחזור רכבים שמורים מהגיבוי",storage_lost:"רכבים שמורים לא נטענו (אין מקום)",car_save:"שמירת רכב ברשימה",share:"שיתוף (דוח רכב או השוואה)",compare_open:"השוואת רכבים",tab_view:"מעבר בין לשוניות",link_out:"לחיצה על קישור חיצוני",alerts_toggle:"הדלקה או כיבוי של התראות",alert_kind:"בחירת סוג התראה",upgrade_open:"פתיחת חלונית המנוי (PRO)",voice_search:"חיפוש בקול",bulk_check:"בדיקת כמה רכבים יחד",camera_scan:"סריקת לוחית במצלמה",buy_card_open:"פתיחת כרטיס בלשונית קנייה",settlement_shown:"הצגת הסדר פשרה",checklist_pdf:"הורדת רשימת בדיקה",doc_add:"הוספת מסמך לרכב",doc_exp:"תאריך תוקף למסמך (הוספה או שינוי)",doc_scan:"קריאת תאריך התוקף מהמסמך (בטלפון)",simple_view:"מעבר לתצוגה פשוטה",market_open:"פתיחת מסך שוק הרכב",demo_open:"פתיחת רכב לדוגמה",search_no_result:"חיפוש דגם בלי תוצאה",user_screenshot:"צילום מסך",first_open:"התקנה חדשה (פתיחה ראשונה)",lookup_repeat:"פתיחה חוזרת של רכב (רענון)",notif_open:"פתיחת התראה מהטלפון",notif_sent:"התראה שנשלחה לטלפון",web_hint_click:"לחיצה על הצעה להתקין מהאתר",web_install_click:"מעבר מהאתר להתקנה",calendar_reminder_click:"הוספת תזכורת ליומן",link_landing:"כניסה לאתר מקישור",link_open:"פתיחת קישור באפליקציה",web_visit:"כניסה לאתר",referral_open:"פתיחה ראשונה אחרי התקנה מקישור ששותף",share_open:"פתיחת חלון השיתוף",nav:"מעבר בתפריט התחתון",cars_mode:"החלפת תצוגה ברכבים שלי",alert_item:"לחיצה על פריט במסך ההתראות",road_docs:"פתיחת מסמכים לנסיעה",history_pdf:"הפקת דוח היסטוריה (PDF)",mine_set:"פתיחת תיק לרכב שלי",mine_unset:"ביטול סימון הרכב שלי",car_unsave:"הסרת רכב מהרכבים שלי",home_open:"פתיחה מהאייקון במסך הבית (אתר)",home_sheet:"הצעה באייפון להוסיף למסך הבית",first_save:"שמירת רכב ראשונה (ביום ההתקנה)",app_return:"חזרה לאפליקציה בשבוע הראשון",zombie_shown:"הצגת רכב שירד מהכביש וחזר",lookup_from_cache:"הצגת בדיקה שמורה (בלי חיבור)",buy_step_done:"סימון שלב ברשימת הקנייה",check_open:"פתיחת סעיף ברשימת הבדיקה",simple_more:"הרחבה בתצוגה הפשוטה",calendar_reminder_shown:"הצגת הצעה לתזכורת ביומן",car_nick:"כינוי לרכב",web_install_prompt:"הצגת הצעה להתקין (באתר)",svc_add:"רישום טיפול או קילומטראז' לרכב",svc_cal:"הטיפול הבא ליומן",trial_start:"התחלת ניסיון PRO",trial_end_shown:"הודעת סוף ניסיון PRO",upgrade_purchase_start:"התחלת רכישת PRO",update_prompt:"הצעה לעדכן גרסה",update_start:"התחלת עדכון גרסה",update_done:"התקנת עדכון גרסה",file_cta_shown:"הצגת השורה «פתיחת תיק» בסקירת הרכב",exp_expose:"הצגת נוסח בניסוי",js_error:"שגיאת קוד באתר או באפליקציה",lookup_abort:"בדיקה שבוטלה באמצע",lookup_failed:"בדיקה שנכשלה",lookup_slow:"בדיקה איטית (הופיעה הודעת המתנה)",lookup_timeout:"בדיקה שלא הסתיימה בזמן",app_exception:"קריסה של האפליקציה",newsletter_confirm:"אישור הרשמה למגזין",b2b_lead_submit:"פנייה עסקית מהאתר"};
 const AUTO={session_start:"פתיחה (אוטומטי)",user_engagement:"זמן שימוש (אוטומטי)",screen_view:"מעבר מסך באפליקציה (אוטומטי)",page_view:"צפייה בדף (אוטומטי)",first_visit:"כניסה ראשונה לאתר (אוטומטי)",app_remove:"הסרת האפליקציה (אוטומטי)",app_update:"עדכון האפליקציה (אוטומטי)",os_update:"עדכון מערכת בטלפון (אוטומטי)",app_clear_data:"ניקוי נתוני האפליקציה (אוטומטי)",firebase_campaign:"פתיחה מקמפיין (אוטומטי)",notification_receive:"קבלת התראה (אוטומטי)",notification_open:"פתיחת התראה (אוטומטי)",notification_dismiss:"סגירת התראה (אוטומטי)",notification_foreground:"התראה כשהאפליקציה פתוחה (אוטומטי)",screen_view_web:"מעבר מסך (אוטומטי)",scroll:"גלילה בדף (אוטומטי)",click:"לחיצה על קישור יוצא (אוטומטי)",form_start:"התחלת מילוי טופס (אוטומטי)",form_submit:"שליחת טופס (אוטומטי)",file_download:"הורדת קובץ (אוטומטי)",view_search_results:"תוצאות חיפוש באתר (אוטומטי)",video_start:"התחלת וידאו (אוטומטי)",in_app_purchase:"רכישה באפליקציה (אוטומטי)"};
 const KIND={source_down:"משרד התחבורה לא ענה",offline:"לא התקבלה תשובה (חיבור או זמן המתנה)",not_found:"מספר שלא קיים (הוקלד לא נכון)",net_err:"החיבור למאגרי משרד התחבורה נכשל",js_err:"תקלה בקוד שלנו בזמן הבדיקה","(not set)":"לא ידוע"};
 const FK={data:"נתונים",infra:"תשתית",content:"תוכן",release:"שחרור",experiment:"ניסוי",reviews:"ביקורות"};
@@ -1982,7 +2085,7 @@ const $=i=>document.getElementById(i);
 const n=x=>x==null||!isFinite(x)?"-":Math.round(x).toLocaleString("en-US");
 const n1=x=>x==null||!isFinite(x)?"-":(Math.round(x*10)/10).toLocaleString("en-US");
 const pc=x=>x==null||!isFinite(x)?"-":n1(x)+"%";
-const esc=t=>String(t==null?"":t).replace(/[<>&"]/g,"");
+const esc=t=>String(t==null?"":t).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"})[c]);
 const TOUT=/abort|timed? ?out/i,whyT=w=>TOUT.test(w||"")?"לא ענה בזמן. ייבדק שוב בעוד כמה דקות":(w||"");
 const dm=s=>{const p=String(s).slice(0,10).split("-");return Number(p[2])+"."+Number(p[1])};
 const rng=w=>w?dm(w[0])+" עד "+dm(w[1]):"";
@@ -2043,14 +2146,16 @@ const NEW=!/^\/live\/v2\/?$/.test(location.pathname);if(NEW)document.documentEle
 const QS={visit:{name:"מגיעים לאתר",key:"visits",ser:"web_visit",ids:["google","impressions","pages","googleChecks","campChecks","organic"]},
  check:{name:"בודקים רכב",key:"checks",ser:"car_lookup",ids:["checksApp","siteChecks"]},
  inst:{name:"מתקינים את האפליקציה",key:"installs",ser:"first_open",ids:["installedNow","active28"]},
- ret:{name:"חוזרים למחרת",key:"d1",ids:["save1","saves","return7"],u:"מהמשתמשים החדשים"},
+ ret:{name:"חוזרים למחרת",key:"d1",ids:["save1","saves","return7","saveDoor","alerts","retWin"],u:"מהמשתמשים החדשים"},
  share:{name:"משתפים",key:"shares",ser:"share",per:"car_lookup",ids:["shareOpen"],gu:" ל-100 בדיקות",u:"ל-100 בדיקות"},
  health:{name:"השירות",key:"health",ids:["slow","crashes","rating","store","bots","alerts24","auto"]},
- money:{name:"הכנסה",key:"leads",ids:["subs"]}},
+ money:{name:"הכנסה",key:"leads",ids:["subs","inspectDoor"]}},
  ROUTE=["visit","check","inst","ret","share"],
  SRCN={app:["באפליקציה","מהאפליקציה"],facebook:["מפייסבוק","מפייסבוק"],ai:["מצ׳אטבוטים כמו ChatGPT","מצ׳אטבוטים"],direct:["ישירות לאתר","מכניסות ישירות לאתר"],google:["מגוגל","מגוגל"],whatsapp:["מווטסאפ","מווטסאפ"]},
  G2={marketing:"check",seo:"visit",release:"ret",data:"health",ops:"health",strategy:"money",growth:"check",product:"ret",business:"money"},
  GOPEN=new Set();
+// the fake door line shows from its first view only (C.fdOn)
+const sIds=(C,g)=>QS[g].ids.filter(id=>id!=="inspectDoor"||C.fdOn);
 const stOf=id=>Object.keys(QS).find(g=>QS[g].key===id||QS[g].ids.indexOf(id)>=0)||null;
 function ctx(d){
 const C={d};C.LG=d.goals||null;
@@ -2073,7 +2178,7 @@ const RL=C.RL=d.release&&d.release.ok?d.release:null,top=C.top=RL&&RL.list&&RL.l
 const PS=C.PS=d.stats&&d.stats.ok&&d.stats.cur?d.stats:null;
 const RU={draft:"עדכון בטיוטה",not_sent_for_review:"עדכון שעוד לא נשלח לבדיקה",in_review:"עדכון בבדיקה",approved_not_published:"עדכון שאושר ומחכה שתפרסם",not_approved:"עדכון שנדחה בבדיקה"};
 C.GP=d.play==="live"?{s:top&&top.state==="not_approved"?"bad":"ok",txt:"באוויר בחנות"+(top&&RU[top.state]?" · "+RU[top.state]:"")}:top?{s:(RS[top.state]||[0,"wait"])[1],txt:(RS[top.state]||[top.state?"מצב "+esc(top.state):"מצב לא ידוע"])[0]}:RL?{s:"wait",txt:"עוד אין גרסה בחנות"}:d.play==="review"?{s:"wait",txt:"עדיין לא פתוח לכולם"}:{s:"wait",txt:"לא הצלחתי לבדוק את דף החנות"};
-C.live=d.play==="live";
+C.live=d.play==="live";C.fdOn=!!(W&&W.fd&&(W.fd.first||W.fd.error));
 // installed now: Play's devices on the last day its reports reached, plus first opens minus removals in Analytics since (as the old page)
 {const LF=d.daily&&d.daily.life,td0=C.td,rf=(d.events||[]).find(e=>e[0]==="first_open"),rtf=d.rtToday?d.rtToday.first_open:rf?rf[1]:0,pa=PS&&PS.active!=null?PS.activeDay:"";
  let inst=null,instHow="",instMin=false;
@@ -2258,6 +2363,21 @@ REG.return7={name:"רכב שמור מחזיר אנשים?",dept:"release",def:"�
   else{s="warn";w="פחות מפי 3";r="השמירה לא מחזירה מספיק: אם זה יישאר כך, מפסיקים לדחוף התקנות, ולוחית היא כלי אתר לשימוש חד-פעמי."}
   return {s,w,v:x,big:x==null?"-":x===Infinity?"∞":"פי "+n1(x),unit:x==null?"":x>=1?"שומרים חוזרים יותר":"שומרים חוזרים פחות",tt:"היעד פי 3",read:r,lines:[r1!=null?"חזרו: <b>"+pc(r1)+"</b> ממי ששמרו, <b>"+pc(r0)+"</b> ממי שלא":"",s==="early"||s==="wait"?"":"הסף: פי 3"],win:"התקנות מ-"+dm(QF)+(mat?" עד "+dm(mat):""),foot:"עד 22.11, אחרת 6.12",
    drill:[s==="wait"||!Cq?null:{h:"המספרים",html:'<ul class="kv">'+kv("התקנות חדשות מ-1.36",n(I),"מ-"+dm(QF)+" עד "+(end?dm(end):"-")+", בישראל")+kv("שמרו רכב ביום ההתקנה",n(Sv)+(I?' <small class="flat">('+pc(Sv/I*100)+")</small>":""),"אחוז השומרים מתוך המתקינים")+kv("חזרו בתוך 7 ימים, מי ששמר",N1?n(R1)+" מתוך "+n(N1)+' <small class="flat">('+pc(r1)+")</small>":"-","התקנות שעבר עליהן שבוע שלם"+(mat&&mat>=QF?" (עד "+dm(mat)+")":""))+kv("חזרו בתוך 7 ימים, מי שלא שמר",N0?n(R0)+" מתוך "+n(N0)+' <small class="flat">('+pc(r0)+")</small>":"-","")+kv("פי כמה חוזרים מי ששמרו",x==null?"-":x===Infinity?"רק הם חזרו":"פי "+n1(x),"הסף: פי 3")+"</ul>"+(Est?note("הערכה: האפליקציה לא שולחת כרגע את יום ההתקנה, ולכן "+n(Est)+" שמירות וחזרות שויכו לפי התאריך שלהן."):"")}]}}};
+// the save plan (CEO 24.11.2026): saves by door per 100 checks, alerts by kind, and saver return at 7, 30 and 60 days. Context rows: no goal,
+// no colour judgement; numbers show from the first answer (strategy: x1.5 at 30 days stands beside the 7-day line, the line itself unchanged)
+const DOOR_HE={star:"הכוכב",file:"תיק הרכב",recv:"אחרי הבדיקה",buy_ask:"שאלת הקנייה",plus:"«+»",compare:"השוואה",other:"אחר"};
+REG.saveDoor={name:"שמירות לפי דלת",dept:"release",def:"כמה שמירות רכב יש לכל 100 בדיקות, לפי הכפתור שממנו שמרו, באפליקציה ובאתר. לידן: איזה חלק מהשמירות בוטל.",how:"גוגל אנליטיקס: car_save ו-car_unsave לפי from, חלקי car_lookup, 7 ימים עד אתמול. הכוכב כולל את כפתור השמירה של כל לשונית.",src:"גוגל אנליטיקס",owner:"מדידה",
+ calc(C){const D=C.W&&C.W.sdoor;if(!D)return {s:"nodata",big:"-",lines:["אין נתון מגוגל אנליטיקס"]};const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),per=(o,i)=>o[i].checks?sum(o[i].save)/o[i].checks*100:null;
+  const a=per(D.app,0),w=per(D.web,0),ap=per(D.app,1),row=(pf,he)=>{const o=D[pf][0],t=sum(o.save);return t?he+": "+Object.keys(o.save).sort((x,y)=>o.save[y]-o.save[x]).map(k=>DOOR_HE[k]+" <b>"+n1(o.save[k]/(o.checks||1)*100)+"</b>").join(", ")+" לכל 100 בדיקות; בוטלו "+pc(sum(o.unsave)/t*100):he+": אין שמירות"};
+  return {s:"ok",v:a,big:a!=null?n1(a):"-",unit:"שמירות לכל 100 בדיקות באפליקציה",dl:delta1(a,ap),lines:[row("app","אפליקציה"),row("web","אתר")+(w!=null?" (סך "+n1(w)+")":""),D.androidWeb&&D.androidWeb[0].saves?"אתר באנדרואיד: <b>"+n(D.androidWeb[0].ask)+"</b> לחצו «לאפליקציה» אחרי שמירה, מתוך "+n(D.androidWeb[0].saves)+" שמירות":""],win:rng(C.W.W),foot:"שורת הקשר, בלי יעד"}}};
+REG.alerts={name:"התראות שנשלחו ונפתחו",dept:"release",def:"כמה התראות נשלחו לרכבים שמורים בכל שבוע, לפי סוג, וכמה מהן נפתחו.",how:"גוגל אנליטיקס: notif_sent ו-notif_open לפי kind, ארבעה שבועות; התראות בדיקה (test) לא נספרות. באפליקציה בלבד, ממכשירים שלא כיבו את הסטטיסטיקה.",src:"גוגל אנליטיקס",owner:"מדידה",
+ calc(C){const A=C.W&&C.W.alerts;if(!A)return {s:"nodata",big:"-",lines:["אין נתון מגוגל אנליטיקס"]};let S=0,O=0;const L=[];
+  for(const k of Object.keys(A).sort()){let s=0,o=0;for(const wk in A[k]){s+=A[k][wk][0];o+=A[k][wk][1]}S+=s;O+=o;L.push(esc(k)+": <b>"+n(s)+"</b> נשלחו, "+n(o)+" נפתחו"+(s?" ("+pc(o/s*100)+")":""))}
+  return {s:S?"ok":"early",big:S?pc(O/S*100):"-",unit:S?"מההתראות נפתחו":"עוד לא נשלחו התראות",lines:L.length?L:["אין התראות בארבעת השבועות"],win:"ארבעה שבועות עד "+(C.end?dm(C.end):"-"),foot:"שורת הקשר, בלי יעד"}}};
+REG.retWin={name:"שומרים מול לא שומרים: חזרה ב-7, 30 ו-60 יום",dept:"release",def:"פי כמה חוזרים מי ששמרו רכב ביום ההתקנה, לעומת מכשירים חדשים שבדקו רכב ולא שמרו, בתוך 7, 30 ו-60 יום. כל חלון נספר רק על שבועות התקנה שעבר עליהם החלון כולו.",how:"גוגל אנליטיקס, משפך: מ-first_save (שומרים) או מבדיקת רכב של מכשיר חדש שלא שמר, אל ביקור חדש בתוך החלון; לפי שבוע התקנה, מ-21.10. נשאל פעם ביום. הקו של תיק הרכב (פי 1.5) לא משתנה כאן.",src:"גוגל אנליטיקס",owner:"מדידה",
+ calc(C){const R=C.W&&C.W.retWin;if(!R)return {s:"nodata",big:"-",lines:["אין נתון מגוגל אנליטיקס"]};const x=d=>{const o=R[d];if(!o||!o.s.n||!o.ns.n)return null;const a=o.s.back/o.s.n,b=o.ns.back/o.ns.n;return b>0?a/b:null};
+  const L=[7,30,60].map(d=>{const o=R[d];if(!o||!o.s.n)return d+" יום: עוד אין שבוע התקנה שעבר עליו החלון";const v=x(d);return d+" יום: "+(v!=null?"פי <b>"+n1(v)+"</b>":"-")+" (שמרו "+n(o.s.n)+", מהם חזרו "+n(o.s.back)+"; לא שמרו "+n(o.ns.n)+", מהם חזרו "+n(o.ns.back)+")"});
+  const v30=x(30);return {s:v30!=null?"ok":"early",v:v30,big:v30!=null?"פי "+n1(v30):"-",unit:"ב-30 יום",tt:"קו תיק הרכב: פי 1.5",lines:L,win:"התקנות מ-"+dm("2026-10-21"),foot:"שורת הקשר, בלי יעד"}}};
 // live goals that only the server computes (day-1 return, a save on install day): the week it last judged and the target now
 function lgReg(k){return C=>{const i=lgItem(C,k);if(!i)return {s:"nodata",lines:["היעדים החיים עוד לא חושבו"]};const f=x=>gF(i.u,x),wk=i.wk?[i.wk,addD(i.wk,6)]:null;
  return {s:i.v==null?"nodata":i.tgt==null&&i.s==="cal"?"cal":i.s,v:i.v,big:f(i.v),tt:i.T!=null?"היעד "+f(i.T):i.now!=null?"היעד "+f(i.now):"",gl:i.tgt!=null?"באותו שבוע: "+f(i.v)+" מול "+f(i.tgt):"",
@@ -2278,6 +2398,24 @@ REG.shareOpen={name:"איפה נשבר השיתוף?",dept:"release",def:"כמה
   else{s="ok";w="השיתוף עובד";r="אין שבר בולט בשלבי השיתוף."}
   return {s,w,v:o,big:pc(o),unit:"פתחו את חלון השיתוף",read:r,lines:[ev?"<b>"+n(Ow)+"</b> פתיחות מתוך "+n(Lw)+" דוחות, <b>"+n(Sw)+"</b> שיתופים, <b>"+n(Aw)+"</b> נכנסו מקישור":"",r],win:rng(W&&W.W),foot:"ספים: 2% פותחים, 30% משלימים",
    drill:[ev?{h:"שלבי השיתוף",html:'<ul class="kv">'+kv("דוחות שהוצגו (בדיקות רכב)",n(Lw),rng(W&&W.W)+" · אפליקציה ואתר")+kv("פתחו את חלון השיתוף",n(Ow)+' <small class="flat">('+pc(o)+")</small>","מתוך הדוחות · הסף 2%")+kv("שיתפו בפועל",n(Sw)+' <small class="flat">('+pc(c)+")</small>","מתוך הפתיחות · הסף 30%")+kv("נכנסו מקישור ששותף",n(Aw)+(a!=null?' <small class="flat">('+n1(a*10)+" לכל 10 שיתופים)</small>":""),"הסף: כניסה אחת לכל 10 שיתופים")+"</ul>"+note("פתיחת החלון נמדדת באתר מ-21.10, ובאפליקציה אצל מי שעדכן ל-1.36.")}:null]}}};
+REG.inspectDoor={name:"בדיקה במכון: יש ביקוש?",dept:"strategy",def:"הכפתור הניסיוני «לקבוע בדיקה במכון» (בלי מחיר; לחיצה מראה «בקרוב»): כמה מהמכשירים שראו אותו לחצו, וכמה מכל 100 מכשירים שבדקו רכב שאינו שלהם לחצו. הכלל נכתב מראש, ב-12.11.",how:"גוגל אנליטיקס, מכשירים ייחודיים באתר בלבד (האפליקציה בלי הכפתור עד גרסה בחנות), מהיום הראשון שהכפתור הוצג ועד אתמול. עובר: יותר מ-2 מכל 100 שבדקו רכב שאינו שלהם, וגם 3% ומעלה מהרואים לחצו, וגם לפחות 30 מכשירים לחצו. נופל: פחות מ-1 מכל 100; ביום ה-22 גם פחות מ-15 מכשירים שלחצו. אחרת קוראים עוד שבוע אחד, ואז ההחלטה לדודו. פסק הדין ביום ה-16 מההצגה הראשונה.",src:"גוגל אנליטיקס",owner:"אסטרטגיה ועסקים",
+ calc(C){const W=C.W,F=W&&W.fd,td=C.td,on=!!(F&&F.first),k=on?F.tap[1]:0,
+  wil=(a,m)=>{if(!m)return [null,null,null];const p=a/m,z=1.645,d=1+z*z/m,c=(p+z*z/(2*m))/d,h=z*Math.sqrt(p*(1-p)/m+z*z/(4*m*m))/d;return [p*100,Math.max(0,c-h)*100,Math.min(1,c+h)*100]},
+  A=on?wil(k,F.view[1]):[null,null,null],B=on?wil(k,F.devices):[null,null,null],x1=A[0],x2=B[0];let s,w,r;
+  if(W&&W.end?W.end<"2026-11-23"||F&&!F.error&&!F.first:!td||td<="2026-11-23"){s="wait";w="עוד לא הוצג";r="הכפתור עולה אחרי ה«שחרר» (מתוכנן ל-23.11). הקריאה מתחילה ביום שבו הוצג לראשונה, ופסק הדין ביום ה-16."}
+  else if(!F||F.error){s="nodata";r="גוגל אנליטיקס לא ענה."}
+  else{const pass=x2!=null&&x1!=null&&x2>2&&x1>=3&&k>=30,drop=x2!=null&&x2<1||k<15&&F.days>=22,d15=dm(addD(F.first,15)),d22=dm(addD(F.first,22));
+   if(F.days<15){s="early";r="מוקדם לשפוט: יום "+n(F.days)+" מתוך 15. פסק הדין ב-"+d15+"."}
+   else if(pass){s="ok";w="יש ביקוש";r="עבר את הכלל שנכתב מראש. אפשר לפנות לרשתות המכונים: זה אישור לשיחה, לא הוכחה להכנסה. בשיחה צריך לקבל מחיר לצרכן ועמלה לבדיקה שבוצעה."}
+   else if(drop){s="warn";w="אין ביקוש";r=(x2!=null&&x2<1?"פחות מ-1 מכל 100 לחצו":"גם אחרי השבוע הנוסף פחות מ-15 מכשירים לחצו")+": מורידים את קו המכונים מהתוכנית ומשאירים את רשימת המכונים החינמית."}
+   else if(F.days<22){s="early";w="לא ברור";r="לא עבר ולא נפל: קוראים עוד שבוע אחד, עד "+d22+"."}
+   else{s="warn";w="לא ברור";r="גם אחרי השבוע הנוסף לא עבר ולא נפל: ההחלטה לדודו."}}
+  const PN={result:"בסוף הסקירה",institutes:"בלשונית הקנייה"},RN={none:"רכב שאינו שמור",saved:"רכב שמור שאינו שלי"},g=(o,a,i)=>o&&o[a]?o[a][i]:0,rt=(a,b)=>b?n1(a/b*100):"-";
+  return {s,w,v:x1,big:x1==null?"-":n1(x1)+"%",unit:x1!=null?"לחצו":"",read:r,
+   lines:[on?"<b>"+n(k)+"</b> מכשירים לחצו מתוך <b>"+n(F.view[1])+"</b> שראו את הכפתור":"",on?"<b>"+n1(x2)+"</b> מכל 100 שבדקו רכב שאינו שלהם (הכלל: יותר מ-2)":"הכלל: יותר מ-2 מכל 100, 3% מהרואים ו-30 מכשירים"],
+   win:on?"מ-"+dm(F.first)+" עד "+dm(F.end):"מ-23.11",foot:"פסק דין ביום ה-16",
+   drill:[on?{h:"המספרים",html:'<ul class="kv">'+kv("ראו את הכפתור",n(F.view[1])+" מכשירים",n(F.view[0])+" הצגות")+kv("לחצו",n(k)+" מכשירים",n(F.tap[0])+" לחיצות · צריך לפחות 30")+kv("מהרואים לחצו",x1==null?"-":n1(x1)+"%",(A[1]!=null?"טווח 90%: "+n1(A[1])+" עד "+n1(A[2])+" · ":"")+"הסף 3%")+kv("בדקו רכב שאינו שלהם",n(F.devices)+" מכשירים",n(F.checks)+" בדיקות")+kv("לחצו מכל 100 שבדקו",n1(x2),(B[1]!=null?"טווח 90%: "+n1(B[1])+" עד "+n1(B[2])+" · ":"")+"הסף 2")+kv("לחיצות ל-100 בדיקות",F.checks?n1(F.tap[0]/F.checks*100):"-","לפי אירועים, להקשר בלבד")+"</ul>"+note("כפתור ניסיוני: מי שלוחץ רואה שהשירות עוד לא פתוח. לחיצה היא סימן לעניין, לא הזמנה.")}:null,
+    on?{h:"לפי מקום ולפי סוג הרכב",html:tbl(["","ראו","לחצו","% מהרואים"],Object.keys(PN).map(p=>[PN[p],n(g(F.place[p],"view",1)),n(g(F.place[p],"tap",1)),rt(g(F.place[p],"tap",1),g(F.place[p],"view",1))]))+tbl(["","בדקו","לחצו","מכל 100","% מהרואים"],Object.keys(RN).map(o=>{const x=F.role&&F.role[o];return [RN[o],n(g(x,"chk",1)),n(g(x,"tap",1)),rt(g(x,"tap",1),g(x,"chk",1)),rt(g(x,"tap",1),g(x,"view",1))]}))+note("מכשיר אחד יכול להופיע בשני המקומות או בשני סוגי הרכב, ולכן השורות לא מסתכמות לסך הכול.")}:null]}}};
 REG.health={name:"תקינות השירות",dept:"data",def:"אחוז הבדיקות שקיבלו תשובה. כשל הוא רק כשמשרד התחבורה לא ענה או שלא התקבלה תשובה; מספר שהוקלד לא נכון אינו כשל.",how:"גוגל אנליטיקס: בדיקות שנכשלו מסיבה טכנית (משרד התחבורה לא ענה, בלי תשובה, חיבור, קוד) חלקי כל ניסיונות הבדיקה, 7 ימים עד אתמול. היעד: עד 2% כשלים (צהוב עד 3%). נשפט מ-50 ניסיונות; פחות מ-5 כשלים אדומים נחשבים צהוב.",src:"גוגל אנליטיקס",owner:"נתונים",
  calc(C){const W=C.W,ev=C.ev,E0=C.E0,ge=C.ge,fk=W&&W.fails?W.fails[0]:null,tech=fk?(fk.source_down||0)+(fk.offline||0)+(fk.net_err||0)+(fk.js_err||0):null,att2=ev?ge(E0,"car_lookup")+ge(E0,"lookup_failed"):null,GF=tgoal(C,"failures_pct",C.end||C.td);let s,r=null;
   if(!fk||!ev)s="nodata";else if(att2<50)s="early";else{r=tech/att2*100;s=band(r,GF,true);if(s==="bad"&&tech<5)s="warn"}
@@ -2314,10 +2452,10 @@ REG.auto={name:"מה השתנה לבד",dept:"ops",def:"האזורים שבהם 
   return {s:A?"ref":"nodata",v:on,big:A?n(on):"-",unit:A?"אזורים פועלים מתוך "+n(Object.keys(ZN).length):"",lines:[A?Object.keys(ZN).filter(z=>(A.modes||{})[z]==="on").map(z=>ZN[z]).join(", ")||"אף אזור לא פועל":"אין עדיין יומן שינויים",A&&A.rows&&A.rows.length?"שינוי אחרון: "+esc(A.rows[0].x||"").slice(0,100):""],win:A&&A.at?"עודכן "+dm(String(A.at).slice(0,10)):"",foot:"אוטופיילוט",
    drill:[A?{h:"מצב כל אזור",html:'<ul class="kv">'+Object.keys(ZN).map(z=>{const m=MD[(A.modes||{})[z]]||MD.off;return kv(ZN[z],chip(m[0],z==="E"&&(A.modes||{})[z]!=="on"?"לא אושר עדיין":m[1]))}).join("")+"</ul>"}:null,
     A?{h:"שינויים אחרונים",html:(A.rows||[]).length?'<ul class="kv">'+A.rows.slice(0,12).map(r=>kv("<b>"+esc(ZN[r.z]||r.z||"")+":</b> "+(r.m==="observe"?"היה משנה: ":r.m==="on"?"שינה: ":"")+esc(r.x||"")+(RSx[r.r]?' <span class="note">('+RSx[r.r]+")</span>":""),r.d?dm(r.d):"")).join("")+"</ul>":note("עוד לא היו שינויים.")}:null]}}};
-REG.active28={name:"משתמשים באפליקציה ב-28 ימים",dept:"strategy",def:"כמה מכשירים בישראל השתמשו באפליקציה ב-28 הימים האחרונים. הדרך למנוי PRO: מפעילים מנוי בתשלום רק עם 2,000 עד 3,000 משתמשים בחודש.",how:"גוגל אנליטיקס, משתמשים פעילים בישראל, 28 ימים עד אתמול, מול יעד תוכנית השיווק להיום.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
+REG.active28={name:"משתמשים באפליקציה ב-28 ימים",dept:"strategy",def:"כמה מכשירים בישראל השתמשו באפליקציה ב-28 הימים האחרונים.",how:"גוגל אנליטיקס, משתמשים פעילים בישראל, 28 ימים עד אתמול, מול יעד תוכנית השיווק להיום.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
  calc(C){const A=C.W&&C.W.app,mau=A?A[2].activeUsers:null,GA=goal("app_active_28d",C.td),s=mau==null?"nodata":C.cal?"cal":band(mau,GA,false,true);
-  return {s,v:mau,big:n(mau),unit:mau!=null?"מתוך "+n(PRO_MAU)+" בדרך ל-PRO":"",gl:mau!=null?n(mau/GA[1]*100)+"% מהיעד להיום ("+n(GA[1])+")":"",gp:mau!=null?mau/GA[1]:0,lines:["היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+")",A?"מכשירים בחו\"ל, לא נספרים: "+n(A[2].abroadActive):""],win:rng(C.W&&C.W.M),foot:"גוגל אנליטיקס",
-   meter:mau!=null?'<div class="meter s-'+s+'"><i style="width:'+Math.max(1,Math.min(100,mau/PRO_MAU*100))+'%"></i></div>':"",
+  return {s,v:mau,big:n(mau),unit:"",gl:mau!=null?n(mau/GA[1]*100)+"% מהיעד להיום ("+n(GA[1])+")":"",gp:mau!=null?mau/GA[1]:0,lines:["היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+")",A?"מכשירים בחו\"ל, לא נספרים: "+n(A[2].abroadActive):""],win:rng(C.W&&C.W.M),foot:"גוגל אנליטיקס",
+   meter:mau!=null?'<div class="meter s-'+s+'"><i style="width:'+Math.max(1,Math.min(100,mau/GA[1]*100))+'%"></i></div>':"",
    drill:[A?{h:"לפי גוגל אנליטיקס",html:'<ul class="kv">'+kv("משתמשים ב-28 ימים",n(A[2].activeUsers))+kv("משתמשים השבוע",n(A[0].activeUsers)+' <small class="flat">(שבוע קודם '+n(A[1].activeUsers)+")</small>")+kv("פתחו את האפליקציה השבוע (מכשירים)",n(A[0].totalUsers))+"</ul>"}:null]}}};
 REG.subs={name:"נרשמים למגזין",dept:"strategy",def:"כמה אנשים נרשמו למגזין של לוחית מאז 1.10.",how:"גוגל אנליטיקס, אישורי הרשמה (newsletter_confirm) מ-1.10, מול יעד תוכנית השיווק להיום.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
  calc(C){const mo=C.W&&C.W.money,v=mo?mo.subscribers:null,GN=goal("subscribers_total",C.td),s=v==null?"nodata":C.cal?"cal":band(v,GN,false,true);
@@ -2462,7 +2600,9 @@ function big3(C,win){return '<section class="card"><div class="big3">'+BIG3.map(
  const pill=(s,t)=>'<span class="chip s-'+s+'">'+t+"</span>",tag=!judged?"<small>"+(w.lines[0]||"")+"</small>":r.tg?pill(r.s,n(r.v/r.tg*100)+"% מ-"+n(r.tg)):r.tt?pill("ref",r.tt):chip(r.s,r.w);
  return '<a class="b3" href="'+href({m:id})+'" data-m="'+id+'"><span class="bg">'+w.big+'</span><span class="nm">'+esc(B3N[id])+"</span>"+tag+"</a>"}).join("")+"</div></section>"}
 // a department's state in one word, and the numbers that make it so
-function deptState(C,p){const st=DEPTS[p].metrics.map(i=>M(C,i)),bad=st.filter(r=>r.s==="bad"),warn=st.filter(r=>r.s==="warn"),nd=st.filter(r=>r.s==="nodata"),ok=st.filter(r=>r.s==="ok");
+// the business division shows the inspection fake door only once it has been shown (spec live-58 section 8)
+const dmet=(C,p)=>p==="strategy"&&C.fdOn?DEPTS[p].metrics.concat("inspectDoor"):DEPTS[p].metrics;
+function deptState(C,p){const st=dmet(C,p).map(i=>M(C,i)),bad=st.filter(r=>r.s==="bad"),warn=st.filter(r=>r.s==="warn"),nd=st.filter(r=>r.s==="nodata"),ok=st.filter(r=>r.s==="ok");
  const s=bad.length?"bad":warn.length?"warn":nd.length?"nodata":ok.length?"ok":"ref";
  return {s,word:{bad:"יש מה לתקן",warn:"לשים לב",nodata:"חסר נתון",ok:"תקין",ref:"בלי יעד"}[s],names:bad.concat(warn,nd).slice(0,3).map(r=>r.name)}}
 const deptRows=(C,div)=>'<div class="sb">'+DIVS[div].depts.map(p=>{const x=deptState(C,p);return '<a href="'+href({v:p,m:null})+'" data-v="'+p+'"><span class="l"><b>'+DEPTS[p].name+"</b>"+(x.names.length?"<small>"+esc(x.names.join(", "))+"</small>":"")+'</span><span class="r">'+chip(x.s,x.word)+"</span></a>"}).join("")+"</div>";
@@ -2493,7 +2633,7 @@ function renderDiv(C,div){const D=DIVS[div],T=todo(C,div),w=S.w;
  D.depts.forEach(p=>{h+=deptSec(C,p,w)});
  return h}
 function deptSec(C,dept,w){const P=DEPTS[dept],x=deptState(C,dept);
- let h='<section class="dsec" id="d-'+dept+'"><div class="dh"><h2>'+P.name+"</h2>"+chip(x.s,x.word)+"</div>"+tiles(C,P.metrics,w);
+ let h='<section class="dsec" id="d-'+dept+'"><div class="dh"><h2>'+P.name+"</h2>"+chip(x.s,x.word)+"</div>"+tiles(C,dmet(C,dept),w);
  if(dept==="marketing")h+=pubCard(C);
  if(dept==="strategy")h+=note("לחיצות לשותפים עוד לא נמדדות. כשיימדדו, הן יופיעו כאן.");
  const X={marketing:["campChecks","visits"],seo:["google","pages"],release:["saves","return7","shareOpen"],data:["health","siteChecks"],ops:["auto"]}[dept]||[];
@@ -2517,7 +2657,7 @@ function openDrill2(C,id){const r=M(C,id);if(!r)return;const P=$("panel"),m=r.m,
  const why=LGR[id]&&C.LG&&C.LG.last&&lgItem(C,LGR[id])?sec("למה היעד הזה",lgWhy(C,lgItem(C,LGR[id]))):"";
  b+='<details class="gx dd" data-gk="dd"'+(GOPEN.has("dd")?" open":"")+"><summary><h3>פרטים: "+(why?"למה היעד הזה, ":"")+"הגדרה, חישוב ואחראי</h3></summary>"+why+sec("הגדרה",'<p class="help">'+esc(m.def)+"</p>")+sec("איך מחושב",'<p class="help">'+esc(m.how)+"</p>")+'<section><ul class="kv">'+kv("מקור",esc(m.src))+kv("אחראי",esc(m.owner))+"</ul></section></details>";
  P.innerHTML='<div class="ph"><div class="r1"><div><h2>'+esc(r.name)+'</h2><span class="note">'+(g?esc(QS[g].name):"")+'</span></div><button type="button" class="tbtn" data-close="1" aria-label="סגירה">✕ סגירה</button></div><div class="r2">'+chip(r.s,r.w)+'<span style="font-size:30px;font-weight:700">'+r.big+"</span>"+(r.unit?'<span class="note">'+r.unit+"</span>":"")+(r.win?'<span class="win">'+esc(r.win)+"</span>":"")+'</div></div><div class="pb">'+b+"</div>";
- P.scrollTop=0;S.m=id;sync()}
+ P.scrollTop=0;S.m=id;sync();drillFocus(P)}
 function openDrill(C,id){if(NEW)return openDrill2(C,id);const r=M(C,id);if(!r)return;const P=$("panel"),m=r.m;P.hidden=false;$("shade").hidden=false;document.body.style.overflow="hidden";
  P.innerHTML='<div class="ph"><div class="r1"><div><h2>'+esc(r.name)+'</h2><span class="note">'+(m.dept?DEPTS[m.dept].name+" · "+DIVS[DEPTS[m.dept].div].name:"המדד הראשי")+'</span></div><button type="button" class="tbtn" data-close="1" aria-label="סגירה">✕ סגירה</button></div><div class="r2">'+chip(r.s,r.w)+'<span style="font-size:30px;font-weight:700">'+r.big+"</span>"+(r.unit?'<span class="note">'+r.unit+"</span>":"")+(r.win?'<span class="win">'+esc(r.win)+"</span>":"")+"</div></div>"
  +'<div class="pb">'+(r.read?"<section><h3>מה זה אומר</h3><p>"+r.read+"</p></section>":"")
@@ -2527,8 +2667,10 @@ function openDrill(C,id){if(NEW)return openDrill2(C,id);const r=M(C,id);if(!r)re
  +(r.m28||r.today?'<section><h3>בחלונות אחרים</h3><ul class="kv">'+(r.m28?kv("28 ימים"+(r.m28.win?" ("+esc(r.m28.win)+")":""),r.m28.big+(r.m28.unit?" <small>"+r.m28.unit+"</small>":"")):"")+(r.today?kv("היום עד עכשיו",r.today.big+(r.today.unit?" <small>"+r.today.unit+"</small>":"")):"")+"</ul></section>":"")
  +(r.drill||[]).filter(Boolean).map(x=>"<section><h3>"+x.h+"</h3>"+x.html+"</section>").join("")
  +'<section><h3>הגדרה</h3><p class="help">'+esc(m.def)+'</p></section><section><h3>איך מחושב</h3><p class="help">'+esc(m.how)+'</p></section><section><ul class="kv">'+kv("מקור",esc(m.src))+kv("אחראי",esc(m.owner))+"</ul></section></div>";
- P.scrollTop=0;S.m=id;sync()}
-function closeDrill(){$("panel").hidden=true;$("shade").hidden=true;document.body.style.overflow="";if(S.m){S.m=null;sync()}}
+ P.scrollTop=0;S.m=id;sync();drillFocus(P)}
+// the panel is a modal dialog: focus moves into it when it opens and returns to what opened it when it closes
+let dFrom=null;function drillFocus(P){if(!P.contains(document.activeElement))dFrom=document.activeElement;const b=P.querySelector("[data-close]");try{(b||P).focus({preventScroll:true})}catch(e){}}
+function closeDrill(){$("panel").hidden=true;$("shade").hidden=true;document.body.style.overflow="";if(S.m){S.m=null;sync()}if(dFrom&&dFrom.isConnected)try{dFrom.focus({preventScroll:true})}catch(e){}dFrom=null}
 
 // ---- the layout's screens: home, a station, what waits for Dudu
 const qsc=s=>s==="bad"||s==="warn"||s==="ok"?s:"nt";
@@ -2580,7 +2722,7 @@ function stRow(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const a=w5(C,g),x
  return '<a class="qst s-'+qsc(r.s)+'" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="nm">'+esc(s.name)+"<small>"+qgt(g,r)+'</small></span><span class="v">'+r.big
   +(x?'<small class="'+(x.up?"up":"dn")+'">'+x.t+"</small>":s.u||r.unit?'<small class="mu">'+esc(s.u||r.unit)+"</small>":"")+"</span>"+qspark(a)+"</a>"}
 // the service and income lines: a dot for the worst of the station's numbers, and one sentence
-function worst(C,g){const rs=[QS[g].key].concat(QS[g].ids).map(i=>M(C,i)).filter(Boolean);return rs.find(r=>r.s==="bad")?"bad":rs.find(r=>r.s==="warn")?"warn":rs.find(r=>r.s==="ok")?"ok":"nt"}
+function worst(C,g){const rs=[QS[g].key].concat(sIds(C,g)).map(i=>M(C,i)).filter(Boolean);return rs.find(r=>r.s==="bad")?"bad":rs.find(r=>r.s==="warn")?"warn":rs.find(r=>r.s==="ok")?"ok":"nt"}
 function sideRow(C,g){const r=M(C,QS[g].key);if(!r)return "";let t;
  if(g==="health"){const b=QS.health.ids.map(i=>M(C,i)).filter(x=>x&&x.s==="bad");t=r.s==="ok"&&b.length?esc(ROWN[QS.health.ids.find(i=>M(C,i)===b[0])]||b[0].name)+": "+b[0].big:r.big+" "+esc(r.unit||"")+(r.tt?", "+qgt(g,r):"")}
  else{const sb=M(C,"subs");t=r.v>0?n(r.v)+" פניות עסקיות השבוע":"עדיין אין פניות עסקיות"+(sb&&sb.v>0?", "+n(sb.v)+(sb.v===1?" נרשם":" נרשמים")+" למגזין":"")}
@@ -2654,7 +2796,7 @@ function renderStation(C,g){const s=QS[g],r=M(C,s.key);if(!r)return qback+'<p cl
  if(g==="check"){const R=srcRows(C);if(R){R.sort((p,q)=>p.d-q.d);h+='<h3 class="qsec">מאיפה באו הבדיקות, מול שבוע שעבר</h3><table class="qtb">'+R.map(o=>"<tr><td>"+o.nm[0]+'</td><td class="n">'+n(o.cur)+'</td><td class="d '+(o.d<0?"dn":o.d>0?"up":"mu")+'">'+(o.d>0?"+":o.d<0?"−":"")+n(Math.abs(o.d))+"</td></tr>").join("")+"</table>"}}
  if(g==="money")h+=qgateM();
  const LH=g==="health"&&C.LG&&C.LG.items?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
- h+='<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+s.ids.map(id=>subRow(C,id)).join("")+(LH.length?'<div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div>":"")+"</div>";
+ h+='<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRow(C,id)).join("")+(LH.length?'<div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div>":"")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
  const why=LGR[s.key]&&C.LG&&C.LG.last&&lgItem(C,LGR[s.key])?lgWhy(C,lgItem(C,LGR[s.key])):"";
  h+='<details class="qdet"><summary>מה סופרים'+(why?" ולמה זה היעד":"")+"</summary><p>"+esc(m.def)+"</p>"+(why?"<div>"+why+"</div>":"")+'<p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
@@ -2667,7 +2809,7 @@ function renderStationM(C,g){const s=QS[g],r=M(C,s.key),t=tmo(C,s.key),m=r.m,a=t
  if(t){h+='<p class="qbig">'+t.big+(t.unit||s.u?"<small>"+esc(t.unit||s.u)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>";
   if(a)h+=qbars(g,a,null)+'<p class="qnote">ארבעת השבועות שבתוך החודש.</p>'}
  else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+s.ids.map(id=>subRowT(C,id)).join("")+"</div>";
+ h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
  h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
  return h+"</div></div>"}
@@ -2675,7 +2817,7 @@ function renderStationT(C,g){const s=QS[g],r=M(C,s.key),t=r.today,m=r.m;
  let h='<div class="qstn">'+qbk()+'<div class="qa"><p class="qdt">'+esc(s.name)+", היום עד "+asOf(C)+"</p>";
  if(t)h+='<p class="qbig">'+t.big+(t.unit?"<small>"+esc(t.unit)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+l+"</li>").join("")+"</ul>";
  else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+s.ids.map(id=>subRowT(C,id)).join("")+"</div>";
+ h+='</div><div class="qb">'+(g==="money"?qgateM():"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
  h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
  h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
  return h+"</div></div>"}
@@ -2688,10 +2830,11 @@ function renderTasks(C){const T=todo(C,null),Cl=C.d.cal,td=C.td;
  return h+pubCard(C)+"</div>"}
 // the state in the address: v = the lens (ceo, a division or a department), w = the window, m = an open metric
 const S={v:NEW?"home":"ceo",w:"week",m:null,g:null};
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readURL(){const q=new URLSearchParams(location.search),v=q.get("v")||"",w=q.get("w")||"",m=q.get("m")||"",g=q.get("g")||"";
- if(NEW){S.g=v==="st"&&QS[g]?g:G2[v]||null;S.v=S.g?"st":v==="tasks"?"tasks":"home";S.w=w==="today"||w==="m28"?w:"week";S.m=REG[m]?m:null;return}
- S.v=v==="ceo"||v==="all"||DIVS[v]||DEPTS[v]?v:"ceo";S.w=WIN[w]?w:"week";S.m=REG[m]?m:null}
-function href(o){const v=o.v||S.v,w=o.w||S.w,m=o.m!==undefined?o.m:S.m,g=NEW&&v==="st"?(o.g!==undefined?o.g:S.g):null;return NEW?"?v="+v+(g?"&g="+g:"")+(w!=="week"&&v!=="tasks"?"&w="+w:"")+(m?"&m="+m:""):"?v="+v+"&w="+w+(m?"&m="+m:"")}
+ if(NEW){S.g=v==="st"&&own(QS,g)?g:own(G2,v)?G2[v]:null;S.v=S.g?"st":v==="tasks"?"tasks":"home";S.w=w==="today"||w==="m28"?w:"week";S.m=own(REG,m)?m:null;return}
+ S.v=v==="ceo"||v==="all"||own(DIVS,v)||own(DEPTS,v)?v:"ceo";S.w=own(WIN,w)?w:"week";S.m=own(REG,m)?m:null}
+function href(o){const v=o.v||S.v,w=o.w||S.w,m=o.m!==undefined?o.m:S.m,g=NEW&&v==="st"?(o.g!==undefined?o.g:S.g):null;return NEW?"?v="+v+(g?"&g="+g:"")+(w!=="week"?"&w="+w:"")+(m?"&m="+m:""):"?v="+v+"&w="+w+(m?"&m="+m:"")}
 function sync(){try{history.replaceState(null,"",location.pathname+href({}))}catch(e){}}
 function push(){try{history.pushState(null,"",location.pathname+href({}))}catch(e){}}   // a new screen: the phone's back button returns to the one before
 const rs=w=>{const a=dm(w[0]),b=dm(w[1]),pa=a.split("."),pb=b.split(".");return pa[1]===pb[1]?pa[0]+"–"+b:a+"–"+b};
@@ -2707,7 +2850,7 @@ function render(){const d=window.LVD;if(!d)return;const C=ctx(d);window.LVC=C;re
  if(pendScroll){pendScroll=false;const el=!NEW&&DEPTS[S.v]?$("d-"+S.v):null;if(el)el.scrollIntoView({block:"start"})}
  if(S.m)openDrill(C,S.m)}
 async function go(){const meta=$("meta");try{const r=await fetch("/live/data",{cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(35e3):undefined});if(!r.ok)throw r.status;const d=await r.json();window.LVD=d;render();
- const tm=new Date(d.at).toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"});onl(d.online,d.stale,d.at);
+ const tz={timeZone:"Asia/Jerusalem"},tm=(new Date(d.at).toLocaleDateString("en-CA",tz)!==new Date().toLocaleDateString("en-CA",tz)?new Date(d.at).toLocaleDateString("he-IL",{...tz,day:"numeric",month:"numeric"})+" ":"")+new Date(d.at).toLocaleTimeString("he-IL",{...tz,hour:"2-digit",minute:"2-digit"});onl(d.online,d.stale,d.at);
  meta.className="meta"+(d.stale||d.late?" stale":"");meta.innerHTML='<span class="dot"></span>'+(d.late?"נתונים מ-"+tm+": השרת לא ענה בזמן, ננסה שוב בעוד דקה":d.stale?"נתונים ישנים מ-"+tm+", גוגל הגביל זמנית את מספר הבקשות":'<span class="mw">עודכן </span>'+tm)}
  catch(e){meta.className="meta stale";meta.innerHTML='<span class="dot"></span>'+(e===504?"השרת לא ענה בזמן, ננסה שוב בעוד דקה":"אין חיבור")+(window.LVD?". מוצגים הנתונים האחרונים":"");if(!window.LVD)$("main").innerHTML='<section class="card"><p>הנתונים לא הגיעו. המסך ינסה שוב בעוד דקה.</p></section>'}}
 function onl(o,stale,at){const e=$("onl");if(!o)return;const k=(o.app||0)+(o.web||0);e.hidden=!(k>0);if(!k)return;const tm=at?new Date(at).toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"}):"";
@@ -2734,12 +2877,12 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("panel").hidden)
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="win"){S.w=WIN[e.target.value]?e.target.value:"week";sync();render()}});
 let lastGo=Date.now();const tick=()=>{if(document.hidden)return;if(Date.now()-lastGo>=59e3){lastGo=Date.now();go()}else now()};
 readURL();go();setInterval(tick,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastGo=Date.now();go()}});
-window.addEventListener("popstate",()=>{readURL();render()});
+window.addEventListener("popstate",()=>{readURL();if(!S.m&&!$("panel").hidden)closeDrill();render()});
 </script></body></html>
 `;
 export default {
   // every 10 minutes, whether or not anyone has the screen open: keep the realtime tally going (realtime covers only 30 minutes). Until
-  // live-31 the tally saw only the minutes /live was open: on 20.10 it held 188 of the day's 286 first opens. Just after midnight the run
+  // live-31 the tally saw only the minutes /live was open: on 20.10 it held about two thirds of the day's first opens. Just after midnight the run
   // also keeps yesterday's last minutes.
   async scheduled(ev, env, ctx) {
     const now = Date.now(), today = ilDay(now), before = ilDay(now - 30 * 6e4);
