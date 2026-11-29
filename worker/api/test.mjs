@@ -64,8 +64,9 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   flag = true; r = await bk(form); const body = await r.json();
   const m = sent.find(x => x[0] === "/smtp/email"), key = m && (/LD1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.exec(m[1].htmlContent) || [])[0];
   ok(r.status === 200 && body.ok === true && !JSON.stringify(body).includes("LD1") && m && m[1].to[0].email === "d@example.com", "business-key: on = the key goes by mail only");
+  ok(!/\d{1,2}\.\d{1,2}\.20\d\d/.test(m[1].htmlContent) && m[1].htmlContent.includes("יישארו חינם עוד חודש") && m[1].htmlContent.includes("ולא נחייב אתכם"), "business-key: the key mail carries no date, the free month promise and no charge (D13, 29.11)");
   const v = key && await verify(key, PUB, Math.floor(Date.parse("2026-12-01") / 864e5));
-  ok(v && v.ok && v.exp === 20908 && /^[a-z]{8}$/.test(v.id) && !/[ilo]/.test(v.id), "business-key: the key verifies offline, expires 31.3.2027, id of 8 lower-case letters (the app's format, no i/l/o)");
+  ok(v && v.ok && v.exp === 20999 && /^[a-z]{8}$/.test(v.id) && !/[ilo]/.test(v.id), "business-key: the key verifies offline, expires 30.6.2027 (a ceiling, not in the mail), id of 8 lower-case letters (the app's format, no i/l/o)");
   ok(!Buffer.from(key.split(".")[1], "base64").toString().includes("example"), "business-key: no address inside the key");
   const c = sent.find(x => x[0] === "/contacts"); ok(c && c[1].attributes.KEY_ID === v.id && c[1].updateEnabled === false && !c[1].listIds && !c[1].attributes.CONSENT_AT, "business-key: a contact with the key id, never overwritten, on no list and with no consent stamp");
   ok(!m[1].htmlContent.includes("confirm-b2b") && m[1].htmlContent.includes("לא נרשמתם? אפשר להתעלם"), "business-key: no opt-in asked = no updates link; the mail says what to do if you did not sign up");
@@ -90,7 +91,7 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   { const put = sent.find(x => x[2] === "PUT"), km = sent.find(x => x[0] === "/smtp/email" && x[1].to[0].email === "e@example.com");
     const nid = km && JSON.parse(Buffer.from(/LD1\.([A-Za-z0-9_-]+)\./.exec(km[1].htmlContent)[1], "base64").toString()).id;
     ok(r.status === 200 && put && put[1].attributes.KEY_ID === "abcdefgh," + nid && Object.keys(put[1].attributes).length === 1, "business-key: an address already in Brevo keeps its details and gets the new key id appended to KEY_ID"); }
-  ok((await verify(key, PUB, 20909)).why === "expired" && (await verify(key, PUB, 1, [v.id])).why === "revoked", "verify: expired and revoked");
+  ok((await verify(key, PUB, 21000)).why === "expired" && (await verify(key, PUB, 1, [v.id])).why === "revoked", "verify: expired and revoked");
   ok((await verify(key.slice(0, -3) + "AAA", PUB)).why === "signature" && (await verify("hello", PUB)).why === "format", "verify: wrong signature and malformed input");
   const other = crypto.generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
   ok((await verify(key, other)).why === "signature", "verify: a key signed by another private key fails");
