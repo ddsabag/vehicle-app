@@ -866,6 +866,7 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
 .chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b.star .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
+.chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -3400,6 +3401,16 @@ function recvNext(D){
   return `<div class="recv-next" role="region" aria-label="הצעד הבא"><div><b>${saved ? "הרכב נשמר ברכבים שלי" : "רוצים לעקוב אחרי הרכב הזה?"}</b><small>${saved ? "הוא ייבדק שוב בכל פתיחה של לוחית" : "שמירה ברכבים שלי, ובכל פתיחה הוא נבדק שוב: ריקול חדש, טסט, העברת בעלות"}</small></div>${saved ? "" : `<button type="button" class="sb-btn" data-act="save" data-from="recv">${ico("star")}<span>שמירה</span></button>`}${IS_ANDROID ? `<a class="recv-app" href="${esc(carLink(D.plate, "next"))}">התראות לטלפון: האפליקציה בחינם ב-Google Play</a>` : ""}</div>`;
 }
 const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
+/* the word beside the star needs room: with large text (Android text size 130% and up) it squeezed the plate over the back arrow
+   (App guardian 29.11, API 35 360-f130 and 411-f200), so the header drops the word whenever the plate or the bar overflows */
+function fitHead(){
+  const h = document.getElementById("chead"); if (!h || !h.querySelector(".ch-b.star .ch-l")) return;
+  h.classList.remove("tight");
+  const p = h.querySelector(".mini-plate");
+  if ((p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1) h.classList.add("tight");
+}
+new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
+addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
 function renderResult(){
   if (land) setLand(false, false);
   inCompare = false; setScreen("car");
