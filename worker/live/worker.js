@@ -1838,19 +1838,13 @@ hb.addEventListener("click",()=>{const on=!document.body.classList.contains("hp"
 // the live goals as the page shows them: the state from KV (a proposal answered or the switch moved is applied here first), and why the last
 // weekly run failed, if it did
 // the first revenue line (decision (c), 20.11, strategy spec 22.11): who pays and the monthly ILS are entered by hand in KV lv:rev until a
-// payment provider exists ({"paying":0,"ils":0,"y":<amount>,"at":"YYYY-MM-DD"}), and so is y, the monthly amount Dudu set for 31.3, which
-// stays out of this public code. Business codes sent and dealers active this week come from GA4 (dk), read at most once an hour.
-let revMemo = null;
+// payment provider exists ({"paying":0,"ils":0,"y":<amount>,"keys":0,"active":0,"at":"YYYY-MM-DD"}), and so is y, the monthly amount Dudu
+// set for 31.3, which stays out of this public code. Codes sent and dealers active this week are entered there too until the dealer beta
+// sends dk on main; then they move to GA4 (dk) and dk is registered in analytics/ga4-admin.json.
 async function revForPage(env) {
   let kv = null; try { kv = env.ALERTS ? await env.ALERTS.get("lv:rev", "json") : null; } catch {}
-  if (!revMemo || Date.now() - revMemo.t > 36e5) {
-    const dks = rows => rows ? new Set(rows.map(r => r.dimensionValues[0].value).filter(v => /^[A-Za-z0-9]{8}$/.test(v))).size : null;
-    const q = (from, f) => report(env, { dateRanges: [{ startDate: from, endDate: "today" }], dimensions: [{ name: "customEvent:dk" }], metrics: [{ name: "eventCount" }], ...(f ? { dimensionFilter: f } : {}), limit: 1000 }).catch(() => null);
-    const [k, a] = await Promise.all([q("2026-11-01", { filter: { fieldName: "eventName", stringFilter: { value: "b2b_lead_submit" } } }), q("6daysAgo")]);
-    revMemo = { t: Date.now(), keys: dks(k), active: dks(a) };
-  }
-  const num = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
-  return { paying: num(kv && kv.paying), ils: num(kv && kv.ils), y: num(kv && kv.y) || null, at: kv && kv.at || null, keys: revMemo.keys, active: revMemo.active };
+  const num = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0, cnt = v => v == null || v === "" ? null : num(v);
+  return { paying: num(kv && kv.paying), ils: num(kv && kv.ils), y: num(kv && kv.y) || null, at: kv && kv.at || null, keys: cnt(kv && kv.keys), active: cnt(kv && kv.active) };
 }
 async function goalsForPage(env) {
   try { const st = await goalsTick(env, { week: false }), err = await env.ALERTS.get(GOALS_ERR, "json").catch(() => null);
