@@ -276,6 +276,8 @@ ${sections.map(([h, t]) => `<h2>${h}</h2>${t}`).join("")}
 buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.date; if (posts[0] && posts[0].date) lastmod[SITE + "magazine/"] = posts[0].date; } catch {}
+// the magazine's about page (magazine-page.mjs), with the date on its "updated" line
+try { const ab = fs.readFileSync("magazine/about/index.html", "utf8"), d = (ab.match(/עודכן לאחרונה: <time datetime="(\d{4}-\d\d-\d\d)"/) || [])[1]; urls.push(SITE + "magazine/about/"); if (d) lastmod[SITE + "magazine/about/"] = d; } catch {}
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);

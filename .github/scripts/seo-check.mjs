@@ -15,6 +15,11 @@ const titles = new Map(), descs = new Map();
 const attr = (tag, n) => (tag.match(new RegExp(`\\b${n}="([^"]*)"`)) || [])[1];
 const inbound = new Map(), noindex = new Set();
 const isStatic = f => f !== "index.html"; // index.html is the app shell: only headline checks
+// magazine articles (stage 1 template, magazine-page.mjs): the only images allowed are the ones the image ledger lists with their licence
+let LEDGER = new Set();
+try { const lj = JSON.parse(fs.readFileSync("magazine/images-ledger.json", "utf8")); for (const x of Array.isArray(lj) ? lj : lj.images || []) if (x && x.url) { LEDGER.add(x.url); const n = norm(x.url); if (n) LEDGER.add(n); } }
+catch (e) { if (fs.existsSync("magazine")) E("magazine/images-ledger.json", "missing or unreadable: " + e.message); }
+const isArticle = f => /^magazine\/(?!about\/)[^/]+\/index\.html$/.test(f);
 for (const f of pages) {
   const h = fs.readFileSync(f, "utf8"), u = urlOf(f), body = h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
   const title = (h.match(/<title>([^<]*)<\/title>/) || [])[1];
@@ -37,6 +42,16 @@ for (const f of pages) {
   for (const m of body.matchAll(/<img\b[^>]*>/g)) if (attr(m[0], "alt") === undefined) E(f, `img without alt: ${(attr(m[0], "src") || "").slice(0, 60)}`);
   // plates: only the made-up sample plates may appear (12-345-67 turned out to be a real car, 7.11.2026); the app page (product) only warns
   for (const m of body.matchAll(/(?<![\d-])(\d{2,3}-\d{2,3}-\d{2,3})(?![\d-])|[?&]plate=(\d{5,8})/g)) { const p = m[1] || m[2]; if (!["76-543-21", "7654321"].includes(p)) (isStatic(f) ? E : W)(f, `plate-like number ${p}: use the sample 76-543-21 / 7654321`); }
+  // magazine article: the byline links to the about page, one source line closes it, no per-article AI sentence or process note
+  // ("נבדק ואושר"; the about page explains how articles are written, once), and no image outside magazine/images-ledger.json
+  if (isArticle(f)) {
+    const main = (body.match(/<main\b[\s\S]*?<\/main>/) || [body])[0];
+    if (!/<p class="byline"><a href="https:\/\/luchit\.app\/magazine\/about\/"/.test(main)) E(f, "magazine article without its byline link to /magazine/about/");
+    if (!/<p class="src">מקור: /.test(main)) E(f, "magazine article without its source line");
+    if (/מודל שפה/.test(main)) E(f, 'magazine article still has a "מודל שפה" sentence: the source line replaces it');
+    if (/נבדק(?:ה|ו)?\s+ואושר/.test(main)) E(f, 'process note "נבדק ואושר" on a magazine article');
+    for (const m of main.matchAll(/<img\b[^>]*>/g)) { const src = attr(m[0], "src") || ""; if (!LEDGER.has(src) && !LEDGER.has(norm(src))) E(f, `image not in magazine/images-ledger.json: ${src.slice(0, 80)}`); }
+  }
   // JSON-LD
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     let j; try { j = JSON.parse(m[1]); } catch (e) { E(f, "invalid JSON-LD: " + e.message); continue; }

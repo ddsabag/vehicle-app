@@ -5,7 +5,8 @@ name: Magazine
 #   a refusal or a draft that fails the number check leaves the fixed template, and the repository variable MAGAZINE_AI=0 switches Claude off.
 #   The title always comes from the data. A key or credit failure raises ai:key (Dudu acts), an unreachable API ai:mag (quiet).
 # - weekly data article, Thursday 05:30 UTC (magazine-data.mjs): at most ONE data article not yet out for the current modelstats refresh,
-#   new models of a closed quarter first, then recalls, then off-road. Text comes only from model/stats.json (no AI prose). Model pages are
+#   new models of a closed quarter first, then recalls, then off-road (quarterly: only from the Jan, Apr, Jul and Oct refreshes; magazine-data.mjs
+#   skips it otherwise). Text comes only from model/stats.json (no AI prose). Model pages are
 #   not rebuilt for it (21-day rule): the "mentioned in the magazine" links appear on them with the next pages.mjs run.
 #   Both go through the same check-and-publish step: published on its own after seo-check passes (silent Telegram notice), otherwise an alert.
 #   The job is named after the part ("article" or "data-article") so Failure alert never takes a failure of one for a repeat of the other.

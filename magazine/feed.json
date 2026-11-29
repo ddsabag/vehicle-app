@@ -1,0 +1,96 @@
+{
+ "_about": "Magazine articles for distribution, newest first. Rebuilt by magazine.mjs and magazine-data.mjs; do not edit by hand. kind: market | launch | guide. planned/published: ISO times (planned is null for a piece that was not scheduled). c: the campaign code for go/wa, go/fb and go/ig links. img_*: the data-card images, null until they are built.",
+ "items": [
+  {
+   "slug": "offroad-2026-11",
+   "title": "ירדו מהכביש: סיטרואן C4 SPACETOURER מעל הממוצע בנובמבר 2026",
+   "dek": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.8 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-11-19",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/offroad-2026-11/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_offroad_2026_11"
+  },
+  {
+   "slug": "recalls-2026-11",
+   "title": "ריקולים: טויוטה COROLLA RUNX בראש הרשימה בנובמבר 2026",
+   "dek": "לפי מאגרי משרד התחבורה, טויוטה COROLLA RUNX הוא הדגם עם הכי הרבה ריקולים רשומים ביחס לגודל הצי: 312 ריקולים לכל 1,000 רכבים פעילים. הרשימה כוללת 199 דגמים עם לפחות 3,000 רכבים על הכביש, ו-141 מהם בלי אף ריקול רשום.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-11-12",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/recalls-2026-11/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_recalls_2026_11"
+  },
+  {
+   "slug": "2026-10",
+   "title": "מה נמכר באוקטובר 2026: XPeng G6 בפסגה",
+   "dek": "באוקטובר 2026 נמסרו 22,816 רכבים פרטיים חדשים, עלייה של כ-17% לעומת החודש המקביל אשתקד, שבו נמסרו 19,454 רכבים. טויוטה הובילה בין היצרניות עם 2,346 מסירות. הדגם XPeng G6 הוביל עם 1,060 מסירות, ואחריו JAECOO 5 HEV עם 1,006.",
+   "kind": "market",
+   "planned": null,
+   "published": "2026-11-06",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/2026-10/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_2026_10"
+  },
+  {
+   "slug": "offroad-2026-10",
+   "title": "ירדו מהכביש: סיטרואן C4 SPACETOURER מעל הממוצע באוקטובר 2026",
+   "dek": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.9 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-10-22",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/offroad-2026-10/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_offroad_2026_10"
+  },
+  {
+   "slug": "recalls-2026-10",
+   "title": "ריקולים: MG3 בראש הרשימה באוקטובר 2026",
+   "dek": "לפי מאגרי משרד התחבורה, MG3 הוא הדגם עם הכי הרבה ריקולים רשומים ביחס לגודל הצי: 118 ריקולים לכל 1,000 רכבים פעילים. הרשימה כוללת 197 דגמים עם לפחות 3,000 רכבים על הכביש, ו-140 מהם בלי אף ריקול רשום.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-10-15",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/recalls-2026-10/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_recalls_2026_10"
+  },
+  {
+   "slug": "newmodels-2026-q3",
+   "title": "דגמים חדשים שנמסרו ברבעון השלישי של 2026",
+   "dek": "ברבעון השלישי של 2026 נמסרו לראשונה בישראל דגם חדש אחד וגרסה חדשה אחת של דגם שכבר נמכר. כאן רמות הגימור והמחירים שלהן במחירון, לפי מאגרי משרד התחבורה.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-10-15",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/newmodels-2026-q3/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_newmodels_2026_q3"
+  },
+  {
+   "slug": "2026-09",
+   "title": "מה נמכר בספטמבר 2026: טסלה MODEL Y בפסגה",
+   "dek": "בספטמבר 2026 נמסרו בישראל 24,162 רכבים פרטיים חדשים, ירידה של כ-17% לעומת ספטמבר אשתקד (29,206). טויוטה הובילה בין היצרנים, ובין הדגמים הובילה טסלה MODEL Y.",
+   "kind": "market",
+   "planned": null,
+   "published": "2026-10-13",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/2026-09/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_2026_09"
+  }
+ ]
+}

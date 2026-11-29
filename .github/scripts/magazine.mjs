@@ -1,18 +1,21 @@
 // Builds the monthly market article (magazine/<YYYY-MM>/index.html), magazine/index.html, magazine/posts.json and sitemap entries
 // from market.json. The prose comes from Claude (magazine-ai.mjs) when ANTHROPIC_API_KEY is set and the draft passes check(), otherwise from a
-// fixed template; the title always comes from the data.
+// fixed template; the title always comes from the data. The page itself (byline, share rows, source line, home, about page, feed.json) is
+// the shared magazine template in magazine-page.mjs, and every run wraps the articles already out in it again (their text as published).
 // run: node .github/scripts/magazine.mjs [YYYYMM]   (default: latest closed month in market.json)
+//   node .github/scripts/magazine.mjs --rebuild-all: only the articles already out, the home, about page, feed and sitemap (no market data)
 //   MAGAZINE_DRY=1: the comparison run (magazine.yml, part ai-test): writes out/magazine-ai/<slug>.json with the template and Claude's draft
 //   side by side, and no site file. Its output holds token counts, so the workflow seals it before it leaves the run.
 import fs from "node:fs";
-import {siteFooter, siteHeader, HEADER_CSS} from "./site-footer.mjs";
+import {SITE, esc, article, rebuildAll, subTop, subScript, plateCard} from "./magazine-page.mjs";
 import {brandLabel} from "./brands.mjs";
 import {prose, FORBIDDEN_WORDS, misplaced} from "./magazine-ai.mjs";
 import {build as marketIntel, loadNormModel} from "./market-intel.mjs";
 import {byNewest} from "./posts-order.mjs";
-const SITE = "https://luchit.app/";
+// --rebuild-all: every article already out in the current template again (its text as published), plus the home, about page, feed and
+// sitemap; reads no market data and writes no new article
+if (process.argv.includes("--rebuild-all")) { console.log("magazine: rebuilt", rebuildAll(), "articles"); process.exit(0); }
 const M = JSON.parse(fs.readFileSync("market.json", "utf8"));
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const fmt = n => Math.round(n).toLocaleString("en-US");
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const keys = Object.keys(M.months).sort();
@@ -85,18 +88,6 @@ export function check(a) {
   return null;
 }
 
-const subCss = `.sub{border-inline-start:4px solid var(--accent)}.sub b{display:block;margin-bottom:2px}.sub p{margin:4px 0 12px}.sub .row{display:flex;gap:8px;flex-wrap:wrap}.sub input[type=email]{flex:1 1 220px;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);direction:ltr;text-align:left}.sub input[type=email]:placeholder-shown{direction:rtl;text-align:right}.sub button{flex:1 1 100%;font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}.sub button[disabled]{opacity:.6;cursor:default}@media(prefers-color-scheme:dark){.sub button{color:#0e121a}}.sub label{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:.88rem;color:var(--muted);line-height:1.5}.sub label input{margin-top:3px}.sub .hp{position:absolute;inset-inline-start:-9999px;width:1px;height:1px;overflow:hidden}.sub .st{min-height:1.4em;margin:8px 0 0;font-size:.9rem}.sub .ok{color:#1d7a46}.sub .er{color:#b3261e}.subbar{background:#e9f6ee;color:#14532d;border-radius:10px;padding:10px 14px;margin:0 0 14px}`;
-const css = fs.readFileSync(".github/scripts/pages.mjs", "utf8").match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS) + `.bar{display:block;height:8px;border-radius:4px;background:var(--accent);margin-top:4px}.rk{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.rk:last-child{border-bottom:0}.rk i{font-style:normal;font-weight:800;color:var(--muted)}.rk span{font-variant-numeric:tabular-nums;color:var(--muted)}.tag{display:inline-block;background:#eef2fb;color:var(--accent);border-radius:99px;padding:2px 10px;font-size:.78rem;font-weight:600}@media(prefers-color-scheme:dark){.tag{background:#1d2840}}.lst a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}.lst small{display:block;color:var(--muted)}.tldr{border-inline-start:4px solid var(--accent)}.tldr b{display:block;margin-bottom:4px}.tldr ul{margin:0;padding-inline-start:20px}.tldr li{margin:4px 0}.faq h3{font-size:1rem;margin:16px 0 4px}.faq p{margin:0}` + subCss + `
-header.top{background:var(--card)}header.top small{color:var(--muted)}header.top b{color:var(--fg)}header.top .brand{color:var(--fg)}
-main h1{font-size:1.9rem;line-height:1.2;text-wrap:balance;margin:10px 0 18px}main h1::after{display:none}
-.hero{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 16px}
-.hero small{display:block;color:var(--muted);font-size:.9rem}.hero strong{display:block;font-size:2.1rem;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}.hero em{font-style:normal;color:var(--muted);font-size:.92rem}
-.tldr{border-inline-start-color:var(--plate)}
-.rk .bar{background:#9aa0a8;height:6px}.rk:first-child .bar{background:var(--plate)}.rk{padding:10px 0}`;
-const headOf = pages => pages.match(/const head = [\s\S]*?\n/)[0];
-const pagesSrc = fs.readFileSync(".github/scripts/pages.mjs", "utf8");
-const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + headOf(pagesSrc) + "\nreturn head;")(esc, css, SITE, siteHeader);
-const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
 
 let slugs = {}; try { slugs = JSON.parse(fs.readFileSync("model/slugs.json", "utf8")); } catch {}
 const bars = (list, label2) => { const mx = list[0].n; return list.map((x, i) => { const s = label2 && slugFor(x.key); const nm = s ? `<a href="${SITE}model/${s}/">${esc(x.name)}</a>` : esc(x.name); return `<div class="rk"><i>${i + 1}</i><div>${nm}<span class="bar" style="width:${Math.max(4, Math.round(x.n / mx * 100))}%"></span></div><span>${fmt(x.n)}</span></div>`; }).join(""); };
@@ -164,20 +155,13 @@ if (DRY) {
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `writer=${writer}\nai=${ai.alert}\n`);
 fs.mkdirSync(`magazine/${slug}`, {recursive: true});
 const url = `${SITE}magazine/${slug}/`, desc = (art.lead.length <= 200 ? art.lead : art.lead.slice(0, 200).replace(/[^.]*$/, "") || art.lead.slice(0, 200)), published = now.toISOString().slice(0, 10);
-const ld = {"@context": "https://schema.org", "@type": "Article", headline: art.title, image: [SITE + "og.png"], datePublished: published, dateModified: published, inLanguage: "he", author: {"@type": "Organization", name: "מערכת לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}}, mainEntityOfPage: url};
 const ldPlain = s => String(s).replace(/(\d+)%/g, "$1 אחוזים");   // the same words as the visible FAQ (prPlain, without the HTML escaping)
 const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: art.faq.map(x => ({"@type": "Question", name: ldPlain(x.q), acceptedAnswer: {"@type": "Answer", text: ldPlain(x.a)}}))};
-const crumbLd = items => ({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, item], i) => ({"@type": "ListItem", position: i + 1, name, ...(item ? {item} : {})}))});
-const ldTag = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
-const subTop = `<form class="card sub subtop" id="nl-top" novalidate aria-labelledby="nl-top-h"><b id="nl-top-h">המגזין החודשי, ישר למייל</b><div class="row"><input type="email" name="email" placeholder="האימייל שלך" autocomplete="email" inputmode="email" required aria-label="כתובת אימייל"><button type="submit">להרשמה</button></div><div class="hp" aria-hidden="true"><label>אל תמלאו שדה זה<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div><label><input type="checkbox" name="consent" required> אני מסכים/ה לקבל פרסומות ועדכונים מלוחית, כולל המגזין החודשי. אפשר להסיר בכל עת בלחיצה אחת. <a href="/privacy.html">מדיניות הפרטיות</a></label><p class="st" id="nl-top-st" role="status" aria-live="polite"></p></form>`;
-const subCard = `<form class="card sub" id="nl" novalidate aria-labelledby="nl-h"><b id="nl-h">המגזין החודשי של לוחית</b><p class="muted">סיכום של שוק הרכב בישראל מנתוני משרד התחבורה, פעם בחודש, ישר למייל.</p><div class="row"><input type="email" name="email" placeholder="האימייל שלך" autocomplete="email" inputmode="email" required aria-label="כתובת אימייל"><button type="submit">להרשמה</button></div><div class="hp" aria-hidden="true"><label>אל תמלאו שדה זה<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div><label><input type="checkbox" name="consent" required> אני מסכים/ה לקבל פרסומות ועדכונים מלוחית, כולל המגזין החודשי. אפשר להסיר בכל עת בלחיצה אחת. <a href="/privacy.html">מדיניות הפרטיות</a></label><p class="st" id="nl-st" role="status" aria-live="polite"></p></form><script>(function(){Array.prototype.forEach.call(document.querySelectorAll("form.sub"),function(f){var st=f.querySelector(".st"),btn=f.querySelector("button");function say(t,c){st.textContent=t;st.className="st "+(c||"")}f.addEventListener("submit",function(e){e.preventDefault();var em=f.email.value.trim();if(!/^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$/.test(em)){say("כתובת האימייל אינה תקינה","er");return}if(!f.consent.checked){say("כדי להירשם יש לאשר את תיבת ההסכמה","er");return}btn.disabled=true;say("שולח...");fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:em,website:f.website.value,consent:true})}).then(function(r){if(!r.ok)throw 0;say("שלחנו אליכם מייל. לחצו בו על \u201Cאישור הרשמה\u201D כדי להשלים.","ok");f.reset()}).catch(function(){say("משהו השתבש. נסו שוב בעוד רגע.","er")}).then(function(){btn.disabled=false})})})})();var sm=/[?&]subscribed=([a-z0-9]+)/.exec(location.search);if(sm){var m=document.querySelector("main")||document.body,d=document.createElement("div");d.className="subbar";d.setAttribute("role","status");d.textContent=sm[1]==="1"?"ההרשמה אושרה. תודה, נתראה בגיליון הבא.":"הקישור לא תקף או שפג תוקפו. נסו להירשם שוב.";m.insertBefore(d,m.firstChild)}</script>`;
-const subScript = (subCard.match(/<script>[\s\S]*?<\/script>/) || [""])[0];
-const tldrHtml = `<div class="card tldr"><b>בקצרה</b><ul>${art.tldr.map(t => `<li>${plain(t)}</li>`).join("")}</ul></div>`;
 const faqHtml = `<h2>שאלות ותשובות</h2><div class="faq">${art.faq.map(x => `<h3>${plain(x.q)}</h3><p>${plain(x.a)}</p>`).join("")}</div>`;
 const hero = `<div class="hero"><small>רכבים פרטיים חדשים שנמסרו</small><strong>${fmt(total)}</strong>${prev && Math.abs(chg) >= 2 ? `<em>${chg > 0 ? "▲" : "▼"} ${pct(chg)}% לעומת ${monthName} אשתקד (${fmt(prev)})</em>` : ""}</div>`;
-const body = `${head(art.title + " | לוחית", desc, url, "article").replace("</head>", ldTag(ld) + ldTag(faqLd) + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [plain(art.title).replace(/<[^>]+>/g, "")]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p><p><span class="tag">שוק הרכב</span> <span class="muted">${esc(label)}</span></p><h1>${plain(art.title)}</h1>${hero}
-${tldrHtml}
-${subTop}
+// the article template (magazine-page.mjs): byline, share rows, "בקצרה", the models it names and one source line; who wrote the text is
+// explained once on the about page, never on the article
+const body = `
 <p>${pr(art.lead)}</p>
 <h2>הדגמים המובילים</h2><div class="card">${bars(models, true)}</div>
 <h2>היצרנים המובילים</h2><div class="card">${bars(makers.map(m => ({...m, key: ""})), false)}</div>
@@ -185,18 +169,15 @@ ${subTop}
 ${swingsHtml}
 ${faqHtml}
 ${subScript}
-<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, הסדרי פשרה, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
-<p class="muted">מקור הנתונים: מאגרי משרד התחבורה, מסירות של רכבים פרטיים חדשים. ${usedAi ? "הכתבה נכתבה בעזרת מודל שפה על בסיס הנתונים, ונבדקה לפני פרסום." : "הכתבה נוצרה אוטומטית מהנתונים."} פורסם ב-${esc(published)}.</p>${foot}`;
-fs.writeFileSync(`magazine/${slug}/index.html`, body);
+`;
+const page = article({slug, title: art.title, desc, published, hero, tldr: art.tldr.map(plain), top: subTop, body, faqLd, end: plateCard,
+  source: "מאגרי משרד התחבורה ב-data.gov.il, מסירות של רכבים פרטיים חדשים."});
+fs.writeFileSync(`magazine/${slug}/index.html`, page);
 
-// index, posts list and sitemap
+// posts list, then every article, the home, the about page, the feed and the sitemap (rebuildAll)
 let posts = []; try { posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); } catch {}
-posts = posts.filter(p => p.slug !== slug); posts.push({slug, title: art.title, tag: "שוק הרכב", date: published, month: label, lead: art.lead, models: [...new Set([...body.matchAll(/\/model\/([a-z0-9-]+)\//g)].map(x => x[1]))].sort()});
+posts = posts.filter(p => p.slug !== slug); posts.push({slug, title: art.title, tag: "שוק הרכב", date: published, published: now.toISOString(), month: label, lead: art.lead, models: [...new Set([...page.matchAll(/\/model\/([a-z0-9-]+)\//g)].map(x => x[1]))].sort()});
 posts.sort(byNewest);   // newest first, the order shared with magazine-data.mjs (posts[0] = latest)
 fs.writeFileSync("magazine/posts.json", JSON.stringify(posts, null, 1));
-const idxUrl = SITE + "magazine/";
-fs.writeFileSync("magazine/index.html", `${head("מגזין לוחית: שוק הרכב בישראל", "כתבות חודשיות על שוק הרכב בישראל מנתוני משרד התחבורה: מה נמכר, אילו דגמים ויצרנים מובילים.", idxUrl).replace("</head>", ldTag(crumbLd([["לוחית", SITE], ["מגזין"]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › מגזין</p><h1>מגזין לוחית</h1><p class="muted">כתבות על שוק הרכב בישראל, מנתוני משרד התחבורה.</p><div class="card lst">${posts.map(p => `<a href="${SITE}magazine/${p.slug}/"><b>${esc(p.title)}</b><small>${esc(p.tag)} · ${esc(p.month)}</small></a>`).join("")}</div>${subCard}${foot}`);
-let sm = fs.readFileSync("sitemap.xml", "utf8");
-for (const u of [idxUrl, url]) { sm = sm.replace(new RegExp(`\\s*<url><loc>${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>(<lastmod>[^<]*</lastmod>)?</url>`), ""); sm = sm.replace("</urlset>", `  <url><loc>${u}</loc><lastmod>${published}</lastmod></url>\n</urlset>`); }
-fs.writeFileSync("sitemap.xml", sm);
+rebuildAll({sitemap: [[url, published]]});
 console.log(`magazine ${slug}: ${writer}${ai.why ? ` (${ai.why})` : ""}, ${posts.length} posts`);
