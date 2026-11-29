@@ -331,6 +331,19 @@ try {
   if (k.end && k.end !== END && !E.KPI_TEST_DATA) throw new Error("the worker's week is not the week asked for");
   Object.assign(result, { source: { worker_build: d.build || null, main_sha: E.MAIN_SHA || null, how: "קוד לוח /live עצמו, על השבוע ראשון–שבת שהסתיים ב-" + END },
     kpis: k.out, goals: d.goalsLive || null, notes: scrubAll(k.notes), fields: FIELDS, errors: scrubAll(d.errors), play_status: d.play || null });
+  // one target per metric (CEO read 29.11): since the live goals were re-anchored (live-60, 19.11) /live judges checks, installs and shares
+  // by the live goals, so the file does too; the old calibrated target stays beside it as target_calib
+  const GI = result.goals && Array.isArray(result.goals.items) ? Object.fromEntries(result.goals.items.map(i => [i.k, i])) : {};
+  const ST = { ok: "ok", warn: "warn", bad: "bad" };
+  for (const [gk, kk, tf] of [["checks", "weekly_checks", "target"], ["installs", "installs", "target"], ["share", "share", "target_per_100"]]) {
+    const g = GI[gk], o = result.kpis && result.kpis[kk];
+    if (!g || !o || g.tgt == null) continue;
+    o[tf + "_calib"] = o[tf]; o[tf] = { base: g.tgt, from: "goals" };
+    const v = kk === "share" ? o.per_100_checks : o.week;
+    if (o.pct_of_target !== undefined) o.pct_of_target = v != null && g.tgt ? Math.round(v / g.tgt * 100) : null;
+    if (ST[g.s]) o.status = ST[g.s];
+  }
+  result.notes = { ...(result.notes || {}), targets: "היעדים של weekly_checks, installs ו-share הם היעדים החיים של הלוח (goals); היעד המכויל הישן נשמר ב-target_calib." };
   for (const [kk, v] of Object.entries(k.out)) console.log("kpi." + kk, v == null ? "empty" : "ok");
 } catch (e) { result.error = scrub(e.message || e); log("kpis", false, scrub(e.message || e)); }
 
