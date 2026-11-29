@@ -4232,13 +4232,14 @@ async function historyPdf(D, btn){
 }
 /* item 3 of the file spec, released early (Dudu 20.11): the alerts are asked for when a car becomes "הרכב שלי", once per car, with its real test
    date. Until now the phone's prompt came once, at the first car ever saved, so an owner who had saved another car first was never asked.
-   alert_ask {from: mine, res} counts the answer: granted, denied (the phone refused) or later */
+   alert_ask {from: mine|star, res} counts the answer: granted, denied (the phone refused) or later */
 const ALERT_ASK = {
   pending: "",
   star: "",   // the plate just saved on an Android browser: its overview shows the file's "reminders are in the app" line
   all(){ try { return JSON.parse(localStorage.getItem("alertAsk") || "{}") || {}; } catch { return {}; } },
   mark(p, res){ const m = ALERT_ASK.all(); m[p] = res; try { localStorage.setItem("alertAsk", JSON.stringify(m)); return true; } catch { return false; } },
-  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: "mine", res}); },
+  from: "mine",   // which card asked: star (the overview, right after a star save) or mine (the car file)
+  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: ALERT_ASK.from, res}); ALERT_ASK.from = "mine"; },
 };
 const dDot = d => `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
 function alertAsk(D, hint = "file_ask"){
@@ -4249,11 +4250,12 @@ function alertAsk(D, hint = "file_ask"){
   if (alertsOn() || st === "granted" || st === "later") return "";
   if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל בהגדרות.</p>`;
   const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", when = tst ? `הטסט ב-${dDot(L.ex)}. נזכיר חודש ושבוע לפני.` : "נתריע על ריקול חדש, אם ייפתח.";
-  return `<div class="cf-ask"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-bm=askOn],[data-bm=askLater]"); if (!b || !current) return;
-  const p = current.plate;
+  const p = current.plate, box = b.closest(".cf-ask");
+  ALERT_ASK.from = box && box.dataset.from === "star" ? "star" : "mine";
   if (b.dataset.bm === "askLater") { ALERT_ASK.pending = alertsSupported() ? p : ""; if (ALERT_ASK.pending) ALERT_ASK.done("later"); else ALERT_ASK.mark(p, "later"); buyRedraw(); return; }
   ALERT_ASK.pending = p;
   try { window.AndroidApp.setAlerts(true); localStorage.setItem("alertsAsked", "1"); } catch { reportErr("alert_ask"); }
