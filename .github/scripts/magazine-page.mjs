@@ -72,13 +72,15 @@ export const subScript = (subCard.match(/<script>[\s\S]*?<\/script>/) || [""])[0
 // the closing card that sends the reader to the plate check (no plate in it, so no sample plate is needed)
 export const plateCard = `<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, הסדרי פשרה, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>`;
 
-// ---- share row: WhatsApp first, then Facebook, then copy link. The shared links are the go/ source links with the article's c code,
-// so a share is counted by network and article (distribution plan, 23.11.2026).
+// ---- share row: WhatsApp first, then Facebook, then copy link. The shared link is the article itself with the same tags the go/ source
+// links set (utm_source whatsapp|facebook, utm_medium social, utm_campaign = the article's c code), because /go/ always lands on the home page:
+// the reader lands on the article and the share is still counted by network and article (distribution plan, 23.11.2026).
+const tagged = (url, src, c) => `${url}?utm_source=${src}&utm_medium=social&utm_campaign=${c}`;
 const COPY_JS = `<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button.cp");if(!b)return;var u=b.getAttribute("data-url"),t=b.textContent,ok=function(){b.textContent="הקישור הועתק";setTimeout(function(){b.textContent=t},2000)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,function(){window.prompt("",u)});else window.prompt("",u)})</script>`;
 export function shareRow({slug, title, dek, url}, end = false) {
   const c = cCode(slug), hook = String(dek || "").split(/(?<=[.:])\s/)[0];
-  const wa = "https://wa.me/?text=" + encodeURIComponent(`${title}\n${hook}\n${SITE}go/wa?c=${c}`);
-  const fb = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(`${SITE}go/fb?c=${c}`);
+  const wa = "https://wa.me/?text=" + encodeURIComponent(`${title}\n${hook}\n${tagged(url, "whatsapp", c)}`);
+  const fb = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(tagged(url, "facebook", c));
   return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">העתקת קישור</button></div>`;
 }
 
