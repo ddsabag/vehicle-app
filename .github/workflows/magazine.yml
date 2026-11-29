@@ -11,8 +11,8 @@ name: Magazine
 #   Both get their share cards (og-image.mjs) and go through the same check-and-publish step: published on its own after seo-check passes
 #   (silent Telegram notice), otherwise an alert. Launch pieces have their own workflow, Magazine launch (magazine-launch.yml).
 #   The job is named after the part ("article" or "data-article") so Failure alert never takes a failure of one for a repeat of the other.
-# - newsletter (newsletter.mjs): after the monthly article PR is merged (a push that changes magazine/posts.json on main) it prepares the Brevo
-#   campaign for it. By default it only saves a DRAFT in Brevo for you to review and send (a Telegram line says it is waiting); the repository
+# - newsletter (newsletter.mjs): right after the monthly article job publishes, or after a merged article PR (a push that changes
+#   magazine/posts.json on main), it prepares the Brevo campaign for the newest monthly issue, never for one older than 3 days. By default it only saves a DRAFT in Brevo for you to review and send (a Telegram line says it is waiting); the repository
 #   variable NEWSLETTER_AUTOSEND=true sends it automatically (and Telegram says it went out). Run it by hand (part = newsletter) for a preview. It is not a main writer, so it keeps its own queue.
 # - ai-test, by hand only: the comparison of the monthly prose, the template and Claude's draft side by side for the last 5 closed months,
 #   sealed on the branch magazine-ai-test. Writes no site file and never main, so it keeps its own queue too.
@@ -300,13 +300,19 @@ jobs:
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Model page summaries, pilot (test)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" model-answers-test
   newsletter:
-    if: ${{ github.event_name == 'push' || inputs.part == 'newsletter' }}
+    # three ways in: right after the monthly article job published (the article job's own push uses GITHUB_TOKEN, which starts no push run,
+    # so before 29.11.2026 a published issue never got its draft); a push that changes posts.json (a merged article PR); or by hand.
+    # newsletter.mjs skips an issue older than 3 days unless the run is by hand, and an existing campaign of the same name, so it never mails twice.
+    needs: article
+    if: ${{ always() && (github.event_name == 'push' || inputs.part == 'newsletter' || (needs.article.result == 'success' && (github.event.schedule || inputs.schedule) != '30 5 * * 4' && inputs.part != 'data')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write   # only for the alert router's state on the alert-state branch; the newsletter never writes main
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # after the article job, main holds the issue it just published
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       - run: node .github/scripts/newsletter.mjs
@@ -317,6 +323,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.part == 'newsletter' && '1' || '' }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (vars.NEWSLETTER_AUTOSEND == 'true' && 'send' || 'draft') }}
       - uses: actions/upload-artifact@v7
         with: { name: newsletter-preview, path: out/newsletter.html }
