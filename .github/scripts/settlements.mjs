@@ -11,7 +11,8 @@
 // Entry fields (index.html stlCompile has the matching): id, mk, md, not, y, m [{md, not, y}], color, fuel, nofuel, txt, cc, ccAny, age, made (the
 // maker's name with its country as the register writes it, e.g. קיה סלובקיה), nocat (a model the private-car catalogue does not hold, e.g. a pickup:
 // no coverage warning), t, b, cond, st (ok | wait = waits for court approval), until, url, low (from the press only: the card adds "ההתאמה לרכב הזה
-// פחות ודאית", so cond does not say it). The file's `checked` is the date of the last weekly review, even one that changed nothing.
+// פחות ודאית", so cond does not say it). t is the suit's claim, never a finding against the importer: it starts "בטענה ל..." or "בטענה ש..."
+// (CLAIM below; the 22.11 deep audit, A1), and ", ללא הודאה" is added only where the court decision says so. The file's `checked` is the date of the last weekly review, even one that changed nothing.
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -37,6 +38,8 @@ const PAT = ["mk", "md", "not", "color", "fuel", "nofuel", "txt", "made"];
 const yOk = y => Array.isArray(y) && y.length === 2 && y.every(Number.isInteger) && y[0] >= 1990 && y[0] <= y[1] && y[1] <= 2040;
 // mk and md are tested on normS names (capitals, digits and Hebrew letters only): a lower-case letter, a space or a dash outside the pattern syntax never matches
 const deadChars = p => /[a-z \-]/.test(String(p).replace(/\\[a-zA-Z]|\(\?<?[=!]|\[[^\]]*\]/g, ""));
+// a title words the suit's claim ("בטענה לקילוף צבע", "בטענה שהריפוד הוצג כעור מלא"): the app, the car's alert and the site show it as the deal's name
+export const CLAIM = /^בטענה (ל|ש|כי )/;
 export function validate(j, stlCompile){
   const bad = [], add = (id, why) => bad.push(`${id}: ${why}`);
   if (!j || typeof j !== "object") return ["the file is not a JSON object"];
@@ -72,8 +75,10 @@ export function validate(j, stlCompile){
     for (const k of ["t", "b", "cond"]) {
       if (typeof e[k] !== "string" || e[k].trim().length < 3) add(id, `${k} (text) is missing`);
       else if (/[<>]/.test(e[k])) add(id, `${k} has < or >`);
+      else if (/זכא/.test(e[k])) add(id, `${k} says זכאי or זכאות: the app says ייתכן`);
     }
     if (typeof e.t === "string" && e.t.length > 90) add(id, "t is longer than 90 characters");
+    if (typeof e.t === "string" && e.t.trim().length >= 3 && !CLAIM.test(e.t)) add(id, "t must word the suit's claim, starting בטענה ל... or בטענה ש...");
     if (e.low && /פחות ודאית/.test(e.cond || "")) add(id, "cond says the match is less certain, which low already adds");
     if (!["ok", "wait"].includes(e.st)) add(id, "st must be ok or wait");
     if (!realDate(e.until)) add(id, "until is not a YYYY-MM-DD date");
@@ -230,8 +235,11 @@ export function describe(oldJ, newJ){
   const added = [...n.values()].filter(e => !o.has(e.id)), gone = [...o.values()].filter(e => !n.has(e.id));
   const changed = [...n.values()].filter(e => o.has(e.id) && JSON.stringify(o.get(e.id)) !== JSON.stringify(e));
   if (!added.length && !gone.length && !changed.length) return "";
+  // entries whose title wording alone changed (29.11: every title reworded as the suit's claim) take one line, not one each
+  const worded = changed.filter(e => JSON.stringify({...o.get(e.id), t: e.t}) === JSON.stringify(e)), many = worded.length > 1;
   return msg({kind: "done", area: "data", title: "הסדרי הפשרה עודכנו באפליקציה ובאתר", text: [
-    ...added.map(e => "נוסף: " + esc(line(e))), ...changed.map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "")), ...gone.map(e => "הוסר: " + esc(line(e))),
+    ...added.map(e => "נוסף: " + esc(line(e))), ...changed.filter(e => !many || !worded.includes(e)).map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "")),
+    ...(many ? [`עודכן נוסח הכותרת ב-${worded.length} הסדרים`] : []), ...gone.map(e => "הוסר: " + esc(line(e))),
     `סך הכול ${n.size} הסדרים.`].join("\n"), what: ""});
 }
 
@@ -241,7 +249,7 @@ function selftest(){
   const stlCompile = appCompile();
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, "settlements.json"), "utf8"));
   ok(validate(j, stlCompile).length === 0, "settlements.json valid: " + validate(j, stlCompile).join("; "));
-  const base = {id: "x-a", mk: "יונדאי", md: "I30", t: "כותרת", b: "הטבה כלשהי", cond: "תנאים כלשהם", st: "ok", until: "2027-01-31", url: "https://a.example/"};
+  const base = {id: "x-a", mk: "יונדאי", md: "I30", t: "בטענה לכותרת", b: "הטבה כלשהי", cond: "תנאים כלשהם", st: "ok", until: "2027-01-31", url: "https://a.example/"};
   const v = e => validate({updated: "2026-10-19", items: [{...base, ...e}]}, stlCompile);
   ok(v({}).length === 0, "a plain entry passes");
   ok(v({md: "i30"}).length === 1, "lower-case model pattern is caught");
@@ -252,7 +260,11 @@ function selftest(){
   ok(v({until: "2027-02-30"}).length === 1, "impossible date is caught");
   ok(v({y: [2019, 2010]}).length === 1, "reversed years are caught");
   ok(v({url: "http://a.example/"}).length === 1, "http link is caught");
-  ok(v({t: "<b>x</b>"}).length === 1, "markup in text is caught");
+  ok(v({t: "בטענה ל<b>x</b>"}).length === 1, "markup in text is caught");
+  ok(v({t: "שיווק מטעה של רכב"}).length === 1 && v({t: "כותרת"}).length === 1 && v({t: "נטען כי הרכב מטעה"}).length === 1, "a title that is not worded as the suit's claim is caught");
+  ok(v({t: "בטענה שהריפוד הוצג כעור מלא"}).length === 0 && v({t: "בטענה כי הטווח נמוך"}).length === 0 && v({t: "בטענה לקילוף צבע, ללא הודאה"}).length === 0, "בטענה ש / כי / ל pass, with or without ללא הודאה");
+  ok(j.items.every(e => CLAIM.test(e.t)), "every title in the file words the suit's claim");
+  ok(v({cond: "תקף 12 חודשים ממועד הזכאות."}).length === 1 && v({b: "בעלי הרכב זכאים להחלפה."}).length === 1 && v({t: "בטענה שבעלי הרכב זכאים להחזר"}).length === 1, "זכאי, זכאים and זכאות are caught in any text");
   ok(v({colour: "לבן"}).length === 1, "unknown field is caught");
   ok(v({st: "approved"}).length === 1, "unknown status is caught");
   ok(v({m: [{y: [2010, 2012]}]}).length === 1, "m alternative without md/not is caught");
@@ -296,8 +308,12 @@ function selftest(){
   ok(!relevant({t: "הסכם פשרה | 1-2-3 | צפריר פורטנוי נ' ויקטורי רשת סופרמרקטים בע״מ", x: ""}), "צפריר is not צ'רי");
   ok(!relevant({t: "הסכם פשרה בטורקיה על מחירי חשמל", x: ""}) && relevant({t: "הסדר פשרה לבעלי קיה נירו", x: ""}) && relevant({t: "ייצוגית נגד צ'רי", x: ""}), "short brand names as words");
   const d = describe({items: [{...base, st: "wait"}, {...base, id: "gone"}]}, {items: [{...base, st: "ok"}, {...base, id: "new", mk: "טויוטה|לקסוס"}]});
-  ok(/נוסף: כותרת \(טויוטה, לקסוס\)/.test(d) && /עודכן: כותרת \(יונדאי\) · אושר/.test(d) && /הוסר: /.test(d) && /סך הכול 2/.test(d), "describe: " + d);
+  ok(/נוסף: בטענה לכותרת \(טויוטה, לקסוס\)/.test(d) && /עודכן: בטענה לכותרת \(יונדאי\) · אושר/.test(d) && /הוסר: /.test(d) && /סך הכול 2/.test(d), "describe: " + d);
   ok(describe({items: [base]}, {items: [base], checked: "2026-10-26"}) === "", "a review that changed nothing says nothing");
+  const three = ["a", "b", "c"].map(x => ({...base, id: "w-" + x})), d3 = describe({items: three}, {items: three.map((e, i) => ({...e, t: e.t + " חדש", ...(i === 2 ? {st: "wait"} : {})}))});
+  ok(/עודכן נוסח הכותרת ב-2 הסדרים/.test(d3) && (d3.match(/עודכן: /g) || []).length === 1 && /סך הכול 3/.test(d3), "describe: title-only rewording is one line, another change keeps its own: " + d3);
+  const d1 = describe({items: [base]}, {items: [{...base, t: "בטענה לכותרת אחרת"}]});
+  ok(/עודכן: בטענה לכותרת אחרת/.test(d1) && !/נוסח הכותרת/.test(d1), "describe: one reworded title keeps its own line");
   ok(d.startsWith("<b>✅ בוצע · נתונים</b>") && d.includes("👌"), "describe in the Telegram standard");
   ok(issueHe("none honda-oil") === "כלל שלא מתאים לאף דגם: honda-oil" && issueHe("source down: TheCar (1)") === "מקור חדשות שלא ענה: TheCar (1)" && issueHe("news כותרת") === "כתבה חדשה לבדיקה: כותרת", "issue keys in words");
   console.log(fails ? `${fails} failed` : "settlements selftest ok");

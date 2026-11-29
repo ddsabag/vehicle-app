@@ -37,12 +37,23 @@ const stlFor = (make, model, years) => {
   const x = {mk: normS(make), md: normS(model)}, now = new Date();
   return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (s.md ? s.md.test(x.md) : s.y) && years.some(y => (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || VARIANTS.some(v => { try { return s.ok(v, y, x); } catch { return false; } }))));
 };
+const slugBase = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model";
+// a merged model keeps the URL Google already indexed (.github/model-slug-keep.json), not the bigger code's
+const KEEP = JSON.parse(fs.readFileSync(".github/model-slug-keep.json", "utf8"));
+// the registry writes some models with the Latin make in front ("TOYOTA CITY"); withBrand drops it from the display name
+const LATIN_BRAND = {"טויוטה": "TOYOTA", "מזדה": "MAZDA"};
+// when the registry lists one model both with and without that prefix ("MAZDA CX-5" and "CX-5"), the two are one page:
+// it takes the bare name, unless model-slug-keep.json lists the prefixed slug base ("mazda-cx3"), so the indexed URL stays
+const twinKeys = new Set(Object.entries(ms.m).map(([key, v]) => makerName(v.name) + "|" + normModel(key.split("|")[1])));
+const foldModel = (make, model) => { const lat = LATIN_BRAND[brandLabel(make)]; if (!lat) return model;
+  const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
+  if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return model;
+  return KEEP[slugBase(pre)] ? pre : bare; };
 const g = new Map();
 for (const [key, v] of Object.entries(ms.m)) {
-  const [cd, raw] = key.split("|"), model = normModel(raw);
-  const make = makerName(v.name);
-  const k = make + "|" + model, e = g.get(k) || {make, model, cd, big: 0, total: 0, y: {}, cds: new Set(), raws: new Set()};
-  e.cds.add(cd); e.raws.add(raw);
+  const [cd, raw] = key.split("|"), make = makerName(v.name), own = normModel(raw), model = foldModel(make, own);
+  const k = make + "|" + model, e = g.get(k) || {make, model, cd, big: 0, total: 0, y: {}, cds: new Set(), raws: new Set(), names: new Set(), bases: new Set()};
+  e.cds.add(cd); e.raws.add(raw); e.names.add(own); e.bases.add(slugBase(own));   // names: the registry's own spellings, for the catalog and deliveries
   if (v.total > e.big) { e.big = v.total; e.cd = cd; e.reg = v.name; e.disp = raw.toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)).join(" ") || raw; }
   e.total += v.total;
   for (const [yr, a] of Object.entries(v.y)) {
@@ -63,11 +74,8 @@ try { for (const s of JSON.parse(fs.readFileSync(".github/model-pages-keep.json"
 const ranked = [...g.values()].sort((a, b) => b.total - a.total);
 const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).filter(m => prevSlugs.has(slugFor(m)))];
 for (const m of models) m.label = brandLabel(m.make);
-// a merged model keeps the URL Google already indexed (.github/model-slug-keep.json), not the bigger code's
-const KEEP = JSON.parse(fs.readFileSync(".github/model-slug-keep.json", "utf8"));
 for (const m of models) { const base = m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model", cd = KEEP[base]; if (cd && m.cds.has(cd)) m.cd = cd; }
 const brandPath = l => brandPage(l, models.filter(o => o.label === l).length);   // brand pages from landing.mjs
-const LATIN_BRAND = {"טויוטה": "TOYOTA"};   // the registry writes some models with the Latin make in front ("TOYOTA CITY"). Not Mazda: "MAZDA CX-5" and "CX-5" are two registry models with a page each, to be merged first
 const withBrand = m => { const d = String(m.disp), D = d.toUpperCase(), L = String(m.label).toUpperCase(), lat = LATIN_BRAND[m.label];
   if (D.startsWith(L + " ") || new RegExp("^" + L.replace(/[^A-Z0-9]/g, "") + "\\d").test(D) && /^[A-Z0-9]+$/.test(L)) return d;   // no "BYD BYD ATTO 2", "MG MG3", "JAECOO JAECOO7"
   return lat && D.startsWith(lat + " ") ? `${m.label} ${d.slice(lat.length + 1)}` : `${m.label} ${d}`; };   // "מזדה CX-30", not "מזדה MAZDA CX-30"   // no "BYD BYD ATTO 2"   // display name; m.make stays the registry spelling for matching
@@ -113,7 +121,7 @@ const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "term
 if (MOD) lastmod[SITE + "model/"] = MOD;
 const actOf = m => Object.values(m.y).reduce((t, r) => t + r.act, 0);
 const bodyMemo = new Map();
-const bodyOf = m => { if (!bodyMemo.has(m)) { const c = new Map(); for (const r of cat.rows) if (r[5] && normModel(r[1]) === m.model && r[0].split(" ")[0] === m.make.split(" ")[0]) c.set(r[5], (c.get(r[5]) || 0) + 1); bodyMemo.set(m, [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""); } return bodyMemo.get(m); };
+const bodyOf = m => { if (!bodyMemo.has(m)) { const c = new Map(); for (const r of cat.rows) if (r[5] && m.names.has(normModel(r[1])) && r[0].split(" ")[0] === m.make.split(" ")[0]) c.set(r[5], (c.get(r[5]) || 0) + 1); bodyMemo.set(m, [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""); } return bodyMemo.get(m); };
 // recalls published for each model (model-recalls.mjs, from the catalog-data branch the workflows put in CAT_DIR); brand model names for the matcher
 const RB = await recallBuilder({brandOf: n => brandLabel(makerName(n)), fallbackMakers: cat.rows.map(r => ({n: r[0], m: [r[1]]}))});
 console.log(RB.build ? "recall sections: matcher from " + RB.kind : `::warning::pages: the model pages are built without their recall section (${RB.why})`);
@@ -127,11 +135,13 @@ for (const m of models) {
   const years = Object.keys(m.y).sort();
   const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn ? t.kmw / t.kmn : null, ow: t.own ? t.ow / t.own : null}; });
   const act = rows.reduce((s, r) => s + r.act, 0), off = rows.reduce((s, r) => s + r.off, 0);
-  const cr = cat.rows.filter(r => normModel(r[1]) === m.model && r[0].split(" ")[0] === m.make.split(" ")[0]);
+  const cr = cat.rows.filter(r => m.names.has(normModel(r[1])) && r[0].split(" ")[0] === m.make.split(" ")[0]);
   const bodies = [...new Set(cr.map(r => r[5]).filter(Boolean))];
-  const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], name = heb && heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)} (${m.disp})` : (heb ? `${m.label} ${heb} (${m.disp})` : withBrand(m));
+  const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], hebName = heb && (heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)}` : `${m.label} ${heb}`), name = hebName ? `${hebName} (${m.disp})` : withBrand(m);
   const yrs = lo === hi ? `בשנתון ${lo}` : `בשנתונים ${lo} עד ${hi}`;
-  const url = `${SITE}model/${slugOf(m)}/`, title0 = `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית`, title = title0.length > 68 ? `${name}: רכבים וק״מ לפי שנתון | לוחית` : title0;
+  const url = `${SITE}model/${slugOf(m)}/`, title0 = `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית`;
+  // a title past seo-check's 65-character warning gets the first shorter form that fits 60 (Google cuts near 60): a shorter tail, then the name without its Latin twin
+  const short = hebName || withBrand(m), title = title0.length <= 65 ? title0 : [`${name}: רכבים וק״מ לפי שנתון | לוחית`, `${short}: רכבים וק״מ לפי שנתון | לוחית`, `${short} | לוחית`].find(t => t.length <= 60) || `${short} | לוחית`;
   const alt = BRAND_ALT[m.label] ? ` (${BRAND_ALT[m.label]})` : "";
   const desc = `${name}${alt} בישראל לפי נתוני משרד התחבורה: ${fmt(act)} רכבים פעילים ${yrs}, ק״מ טיפוסי לפי שנתון וכמה ירדו מהכביש. בדיקת רכב לפי מספר רישוי.`;
   const stl = stlFor(m.make, m.model, years.map(Number));
@@ -139,7 +149,7 @@ for (const m of models) {
   const offRel = expOff >= 30 ? off / expOff : null, offPct = act + off ? off / (act + off) * 100 : 0;
   const kmRel = weighted(rows, r => r.km, n => n && n.kmn ? n.kmw / n.kmn : 0), owRel = weighted(rows, r => r.ow, n => n && n.own ? n.ow / n.own : 0);
   const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcn = years.reduce((s, y) => s + m.y[y].rcn, 0), rcPer = rcn ? rc / rcn * 1000 : 0;
-  const dv = deliv.get(m.make.split(" ")[0] + "|" + m.model);
+  const dv = [...m.names].map(n => deliv.get(m.make.split(" ")[0] + "|" + n)).filter(Boolean).reduce((a, t) => { a = a || {}; for (const [ym, n] of Object.entries(t)) a[ym] = (a[ym] || 0) + n; return a; }, null);
   let d12 = 0, p12 = 0; if (dv && lastKey) { d12 = sumRange(dv, ymAdd(lastKey, -11), lastKey); p12 = sumRange(dv, ymAdd(lastKey, -23), ymAdd(lastKey, -12)); }
   const prs = cr.filter(r => r[4] > 0 && r[3] >= Number(hi) - 1).map(r => r[4]);
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
@@ -201,7 +211,7 @@ fs.writeFileSync("model/slugs.json", JSON.stringify(slugMap));
 const live = new Set(models.map(slugOf)), bySlug = new Map(models.map(m => [slugOf(m), m]));
 for (const o of oldSlugs) {
   if (live.has(o) || movedMap[o]) continue;
-  const cut = o.lastIndexOf("-"), base = o.slice(0, cut), cd = o.slice(cut + 1), to = models.find(m => slugOf(m) !== o && slugOf(m) === base + "-" + m.cd && m.cds.has(cd));
+  const cut = o.lastIndexOf("-"), base = o.slice(0, cut), cd = o.slice(cut + 1), to = models.find(m => slugOf(m) !== o && m.bases.has(base) && m.cds.has(cd));   // same name under another code, or the registry's other spelling (MAZDA CX-5 / CX-5)
   if (to) movedMap[o] = slugOf(to);   // a page that left the top list just goes; Google drops it on its own
 }
 for (const [o, t] of Object.entries(movedMap)) {
@@ -276,6 +286,8 @@ ${sections.map(([h, t]) => `<h2>${h}</h2>${t}`).join("")}
 buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.date; if (posts[0] && posts[0].date) lastmod[SITE + "magazine/"] = posts[0].date; } catch {}
+// the magazine's about page (magazine-page.mjs), with the date on its "updated" line
+try { const ab = fs.readFileSync("magazine/about/index.html", "utf8"), d = (ab.match(/עודכן לאחרונה: <time datetime="(\d{4}-\d\d-\d\d)"/) || [])[1]; urls.push(SITE + "magazine/about/"); if (d) lastmod[SITE + "magazine/about/"] = d; } catch {}
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);

@@ -14,9 +14,12 @@ const camp = (m => m ? `mag_${MON[+m[2] - 1]}${m[1].slice(2)}` : String(post.slu
 if (!post) { console.log("no posts"); process.exit(0); }
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const lead = (post.lead || "").length > 280 ? post.lead.slice(0, 280).replace(/[^.\s][^.]*$/, "").trim() || post.lead.slice(0, 280) : post.lead;
+// the issue's subject line and preheader, for marketing (distribution plan, 23.11.2026): from the article's title and dek (its lead) unless
+// posts.json gives the issue its own "subject" / "preheader"; the Brevo subject keeps its "פרסומת:" prefix
+const issue = { subject: post.subject || post.title, preheader: (post.preheader || post.dek || lead).slice(0, 110) };
 const html = fs.readFileSync("email/newsletter.html", "utf8")
   .replace(/<meta name="robots"[^>]*>/, "")
-  .replaceAll("[[PREHEADER]]", esc(lead.slice(0, 110)))
+  .replaceAll("[[PREHEADER]]", esc(issue.preheader))
   .replaceAll("[[MONTH]]", esc(post.month))
   .replaceAll("[[TITLE]]", esc(post.title))
   .replaceAll("[[LEAD]]", esc(lead))
@@ -25,7 +28,8 @@ const html = fs.readFileSync("email/newsletter.html", "utf8")
   // the logo and "luchit.app" in the text lead to the home page: tagged too, so the dashboard counts those visits under the newsletter
   .replaceAll('href="https://luchit.app/"', `href="https://luchit.app/?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=${camp}"`);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/newsletter.html", html);
-console.log(`rendered newsletter for ${post.slug}: ${post.title}`);
+fs.writeFileSync("out/newsletter.json", JSON.stringify({ slug: post.slug, ...issue }, null, 1));
+console.log(`rendered newsletter for ${post.slug}: ${post.title}\nsubject: ${issue.subject}\npreheader: ${issue.preheader}`);
 if (MODE === "preview") process.exit(0);
 if (!KEY || !LIST) { console.error("BREVO_KEY / BREVO_LIST_ID missing"); process.exit(1); }
 
@@ -34,7 +38,7 @@ const name = `magazine-${post.slug}`;
 const list = await (await api("/emailCampaigns?limit=50&sort=desc")).json();
 if ((list.campaigns || []).some(c => c.name === name)) { console.log("campaign already exists, nothing to do"); process.exit(0); }
 const r = await api("/emailCampaigns", { method: "POST", body: JSON.stringify({
-  name, subject: `פרסומת: ${post.title}`, sender: { name: "לוחית", email: "updates@luchit.app" }, replyTo: "updates@luchit.app",
+  name, subject: `פרסומת: ${issue.subject}`, sender: { name: "לוחית", email: "updates@luchit.app" }, replyTo: "updates@luchit.app",
   htmlContent: html, recipients: { listIds: [LIST] } }) });
 const j = await r.json(); if (!r.ok) { console.error("create failed", r.status, JSON.stringify(j).slice(0, 300)); process.exit(1); }
 console.log("campaign created", j.id);

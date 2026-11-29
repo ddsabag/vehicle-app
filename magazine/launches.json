@@ -1,0 +1,61 @@
+{
+ "_about": "The launch calendar of the magazine's 'השקה בנתונים' section (launch-detect.mjs, launch-piece.mjs). One row per launch: slug, maker (the ministry's Hebrew spelling), model, importer, expected (YYYY-MM-DD), planned (07:00 Israel on that day in UTC, set only when known 48 h ahead, else null), unplanned, source_url (the official release of the maker or the importer, on a domain in official_domains), status (signal | planned | drafted | published | held), reason (why held), signals (where the hint came from: ministry catalogue, a headline link, a release; never any article text), segment {body, fuel}, competitors (market.json model keys) and the model's own market key once it appears. feeds: public RSS feeds for the headline scan, [{name, url}], titles and links only. maker_aliases: other spellings of a maker in headlines.",
+ "feeds": [],
+ "maker_aliases": {
+  "מזדה": [
+   "מאזדה",
+   "Mazda"
+  ],
+  "אקספנג": [
+   "אקספנג",
+   "XPeng"
+  ],
+  "טסלה": [
+   "Tesla"
+  ]
+ },
+ "official_domains": {
+  "מזדה": [
+   "mazda.co.il",
+   "delekmotors.co.il",
+   "delek-motors.co.il",
+   "newsroom.mazda.com",
+   "mazda-press.com"
+  ]
+ },
+ "launches": [
+  {
+   "slug": "mazda-cx-6e",
+   "maker": "מזדה",
+   "model": "CX-6e",
+   "importer": "דלק מוטורס",
+   "expected": "2026-11-18",
+   "planned": null,
+   "unplanned": true,
+   "source_url": "",
+   "status": "held",
+   "reason": "no official release reachable: the importer site (mazda.co.il) has a model page with prices and range but no press release or date; the release itself went to the press. Fill source_url with the release link (or confirm the model page as the source) and run the workflow by hand.",
+   "signals": [
+    {
+     "kind": "manual",
+     "at": "2026-11-23T20:00:00.000Z",
+     "ref": "the magazine plan of 23.11.2026 (first launch piece)"
+    }
+   ],
+   "first_seen": "2026-11-23T20:00:00.000Z",
+   "updated": "2026-11-29T08:11:35.334Z",
+   "maker_display": "מאזדה",
+   "maker_en": "Mazda",
+   "segment": {
+    "body": "פנאי-שטח",
+    "fuel": "חשמל"
+   },
+   "competitors": [
+    "אקספנג|G6",
+    "טסלה|MODEL Y"
+   ],
+   "source_candidate": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
+   "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing"
+  }
+ ]
+}
