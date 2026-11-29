@@ -19,7 +19,7 @@ const CLASSES = [
   { key: "idea", icon: "💡", label: "הצעה לשיפור", re: /רעיון|רעיונות|הצע(ה|ות) (ל)?שיפור|לשיפור|כדאי להוסיף|אפשר להוסיף|תוסיפו|להוסיף (אופציה|אפשרות)|אשמח אם (תוסיפו|יהיה|תהיה)|feature request|suggestion|would be (nice|great|helpful) (to|if)/i,
     not: /טעות|שגוי|לא נכו[ןנ]|לא תוא[םמ]|לא מדויק|wrong|incorrect|mistake/i },   // an error report that also suggests something stays "data"
   { key: "data", icon: "🟡", label: "טעות בנתוני רכב", re: /טעות|שגוי|לא נכו[ןנ]|לא תוא[םמ]|לא מדויק|נתון|מספר רישוי|מספר יד|ידיים|ריקול|טסט|wrong|incorrect|mistake/i },
-  { key: "biz", icon: "🔵", label: "שיתוף פעולה או עיתונות", re: /שיתוף פעולה|פרסום|חסות|עיתונא|כתבה|כתב ב|ראיון|partnership|sponsor|press|advertis/i },
+  { key: "biz", icon: "🔵", label: "שיתוף פעולה או עיתונות", re: /שיתוף פעולה|פרסום|חסות|עיתונא|כתבה|כתב ב|ראיון|partnership|sponsor|\bpress\b|\badvertis/i },   // \b: "impressive", "express" are not the press (27.11)
 ];
 
 function decodeWords(s) {   // RFC 2047 encoded words in a header
@@ -61,7 +61,7 @@ const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
 
 // cold marketing (app-listing sites, "launch boost" offers), checked before the classes: its own phrases, or a sender that is a bulk-mail
 // service's bounce address (Amazon SES and the like), which a person writing to support never has
-const PROMO = { key: "promo", icon: "⚫", label: "פרסומת", re: /claim your (free )?(spot|page|listing)|free spots? (open|left)|first come,? first serve|congrat\w* on (launching|releasing|shipping|the launch|your (new )?(app|launch|release))|(newest|latest|new) (releases|apps|launches) on (the )?google play|dofollow|backlinks?\b|overall rank|(boost|grow|increase) your (app'?s? )?(downloads|installs|ranking|visibility)|get more (downloads|installs|reviews)|utm_(source|medium)=outreach/i };
+const PROMO = { key: "promo", icon: "⚫", label: "פרסומת", re: /claim your (free )?(spot|page|listing)|free spots? (open|left)|first come,? first serve|congrat\w* on (launching|releasing|shipping|the launch|your (new )?(app|launch|release))|(newest|latest|new) (releases|apps|launches) on (the )?google play|dofollow|backlinks?\b|overall rank|(boost|grow|increase) your (app'?s? )?(downloads|installs|ranking|visibility)|get more (downloads|installs|reviews)|utm_(source|medium)=outreach|(just )?(saw|noticed|came across) your (recent )?launch|helped (\w+ ){0,2}(developers|founders|app (makers|owners|publishers)) (see|get|grow|increase|boost)|installs? (increase|grow|go up|jump)|app store optimi[sz]ation/i };   // 27.11: a screenshot-tool pitch rang twice as "שיתוף פעולה"
 const BULK_SENDER = /@([\w-]+\.)*(amazonses\.com|sendgrid\.net|mailgun\.org|mcsv\.net|mcdlv\.net|sparkpostmail\.com|mandrillapp\.com)$|^0[0-9a-f]{15}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-0{6}@/i;
 // the app's own store title holds "מספר רישוי" (a data word): a mail quoting it says nothing about a data error
 const OWN_TITLE = /לוחית\s*[:\-–]?\s*בדיקת רכב( ו?מספר רישוי| לפי מספר)?/g;
@@ -223,7 +223,8 @@ const AI_SCHEMA = { type: "object", properties: { reply: { type: "string" } }, r
 const AI_BAN = /נתקן|נוסיף|נשפר|נפתור|בקרוב|בהקדם|בגרסה הבאה|בגרסה הקרובה|בעדכון הבא|בעדכון הקרוב|מבטיח|מומלץ|מומלצ|משתלם|מציאה/;
 export function redact(t) {   // what Claude may see of the mail
   return String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[מייל]").replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[קישור]")
-    .replace(/\+?\d[\d\s().-]{7,}\d/g, m => (m.replace(/\D/g, "").length >= 9 ? "[טלפון]" : m)).replace(/\d{5,}|\d{2,3}-\d{2,3}-\d{2,3}/g, "[מספר]");
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, m => (m.replace(/\D/g, "").length >= 9 ? "[טלפון]" : m)).replace(/\d{5,}|\d{2,3}-\d{2,3}-\d{2,3}/g, "[מספר]")
+    .replace(/(?<!\d)(?:\d{2}[\s./_–—-]+\d{3}[\s./_–—-]+\d{2}|\d{3}[\s./_–—-]+\d{2}[\s./_–—-]+\d{3})(?!\d)/g, "[מספר]");   // a plate written with spaces, dots or slashes
 }
 export function draftCheck(raw) {   // { text, why }: why is "" when the draft may be shown
   let t = String(raw ?? "").replace(/[​-‏‪-‮⁦-⁩﻿]/g, "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -278,7 +279,16 @@ export default {
         const d = await mailDraft(env, cls.key, subject, text);
         if (d) body += `\n\n✍️ טיוטת תשובה (Claude, לבדוק לפני ששולחים מהג'ימייל):\n<pre>${esc(d)}</pre>`;
       }
-      await alert(env, bulk ? "silent" : LEVEL[cls.key] || "summary", "mail:" + (bulk ? "bulk" : cls.key), body, "", { legacy });
+      // the same mail again (the same Message-ID within 2 days: a sending server's retry after our forward failed, 27.11 suspect): Gmail
+      // gets it, Telegram does not tell it twice. KV trouble never holds a mail back
+      const mid = (message.headers.get("message-id") || "").trim().slice(0, 300), seen = mid && env.ALERTS ? "mid:" + mid : "";
+      let repeat = false;
+      if (seen) try { repeat = !!(await within(env.ALERTS.get(seen))); } catch { /* told again at worst */ }
+      if (repeat) console.log("mail repeat: the same Message-ID within 2 days, no second message");
+      else {
+        await alert(env, bulk ? "silent" : LEVEL[cls.key] || "summary", "mail:" + (bulk ? "bulk" : cls.key), body, "", { legacy });
+        if (seen) try { await within(env.ALERTS.put(seen, "1", { expirationTtl: 172800 })); } catch { /* a retry may tell it again */ }
+      }
     } catch (e) {
       console.log("mail error", String(e).slice(0, 200));
       if (body && !tried) await legacy();   // the router broke before any send: today's message

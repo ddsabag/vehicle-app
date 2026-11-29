@@ -342,7 +342,7 @@ async function readPage(plate) {
     await page.waitForFunction(() => document.querySelector("#out .id-card") || document.querySelector("#out .msg.edge"), null, {timeout: 50000});
     net.ms = Date.now() - net.t0;
     const edge = await page.evaluate(() => { const m = document.querySelector("#out .msg.edge"); return m ? m.textContent.replace(/\s+/g, " ").trim() : ""; });
-    if (edge) return {edge: edge.replace(/\d[\d-]{5,}/g, "<plate>"), perr, net};
+    if (edge) return {edge: edge.replace(/\d[\d-]{3,}/g, "<plate>"), perr, net};   // 22.11 audit: 5-digit plates too (was 6+ characters)
     await page.waitForTimeout(1200);
     const head = await page.evaluate(() => {
       const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim(), o = document.querySelector("#out");
@@ -521,8 +521,10 @@ function compare(c, X, P) {
   { const reg = String(R.sug_delek_nm || ""), Wd = [...W, ...W0], tech = vals(Wd, "technologiat_hanaa_nm").join(" ").toUpperCase(), fuel = reg || vals(Wd, "delek_nm").join(" ");
     const exp = new Set();
     if (/^חשמל$/.test(reg.trim()) || (!reg && /חשמל/.test(fuel) && !/בנזין|דיזל/.test(fuel))) exp.add("חשמלי");
-    else if (/חשמל\//.test(reg) || /PLUG|פלאג|נטען/.test(tech)) exp.add("פלאג-אין");
-    else if (/היברידי/.test(tech)) exp.add("היברידי");
+    // 22.11 (index.html driveType, product ce2109e1): the model's technology decides when it is there; the register writes חשמל/בנזין for a
+    // regular hybrid too (deep audit 19.11, CR-Z 2012), so that fuel means plug-in only when the model row names no technology
+    else if (/PLUG|פלאג|נטען/.test(tech) || (!tech.trim() && /חשמל\//.test(reg))) exp.add("פלאג-אין");
+    else if (/היברידי/.test(tech) || /חשמל\//.test(reg)) exp.add("היברידי");
     else if (/דיזל|סולר/.test(fuel)) exp.add("דיזל");
     else if (/גפ"?מ|גז/.test(fuel)) exp.add("גפ״מ");
     else if (fuel) exp.add("בנזין");
@@ -543,6 +545,24 @@ function compare(c, X, P) {
     check(c, "status.hold_insight", hold ? ins.includes(hold.status) : !ins.some(t => /^הרישיון מופקד$|^הורד מהכביש/.test(t)), ins.join(" | ").slice(0, 120), hold ? hold.status : "(none)", st); }
   { const want = imp ? String(X.sets.import[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : "", got = P.head.pills.filter(p => /יבוא/.test(p));
     check(c, "status.import_pill", imp ? got.includes(want) : !got.length, got.join(" | ") || "(none)", want || "(no import pill)", `in import dataset: ${imp}; ${regs}`); }
+  // 12.11 (full review F1, F2, F7; deep audit 2.11 c086 c099 c048 c053 c056 c060 c064 c066 c001 c025 c043): guards the daily check counts before
+  // the 22.11 fixes ship; they sit in site-data-truth.mjs SOFT until then
+  const recUnknown = P.head.msgs.some(t => /מידע על ריקולים לא זמין/.test(t));
+  // F1: an active car the public register also holds (a taxi, a bus, a driving-school car) says so on the page, beside the private owner line
+  const pubRow = (X.sets.public || [])[0], topRow = X.primary && (X.sets[X.primary] || [])[0];
+  const pubUse = X.primary === "active" && !!pubRow && sameCarR(topRow, pubRow) && !(pubSt(pubRow) || {}).gone;
+  const pubType = pubUse ? sp(pubRow.sug_rechev_nm || R.sug_rechev_nm || "רכב ציבורי") : "";
+  if (pubUse || ins.some(t => /במאגר הרכב הציבורי/.test(t)))
+    check(c, "status.public_use", pubUse === ins.some(t => /במאגר הרכב הציבורי|מונית/.test(t)), ins.join(" | ").slice(0, 120), pubUse ? `an insight that the car is in the public register (${pubType})` : "(none)", `${regs}; public sug_rechev_nm=${pubRow ? pubRow.sug_rechev_nm || "" : "-"} owner="${R.baalut || ""}"`);
+  // F2: "no red flags" is a claim about everything the page knows: never with a rental owner now, a public-register car or recall data that did not load
+  { const buyT = (P.tabs.buy || {}).text || "", none = /לא עלו דגלים אדומים/.test(buyT);
+    const why = [kindOf(R.baalut) === "rental" && "rental owner now", pubUse && `public register (${pubType})`, recUnknown && "recall data did not load"].filter(Boolean);
+    if (!cancelled && buyT) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
+    // a disabled parking tag is personal: counted quietly, never printed
+    if (!cancelled && buyT && X.sets.tag !== undefined && !X.errs.tag) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
+  // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
+  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
+    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
   { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
     const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
@@ -558,7 +578,7 @@ function compare(c, X, P) {
       const shown = `${!s3 ? "(no step 3)" : exh ? (port ? "plug-in" : "engine") : port && s3.includes("הטווח") ? "electric" : "?"}${s3.includes("מזגן") ? "" : ", no air conditioner"}${s4.includes("בסוללה, במנוע") ? ", battery at the inspection" : s4.includes("במנוע, בגיר") ? "" : ", step 4 ?"}`;
       // the app's fuelKind and driveType, on each row it can read as the car's model row
       const exps = [...new Set(Ws.map(w => { const f = String(pickE(R.sug_delek_nm, w.delek_nm) || ""), ev = f.includes("חשמל") && !f.includes("בנזין") && !f.includes("דיזל");
-        const tech = String(w.technologiat_hanaa_nm || R.technologiat_hanaa_nm || "").toUpperCase(), plug = !ev && !tech.includes("חשמלי") && (/PLUG|פלאג|נטען/.test(tech) || /חשמל\//.test(String(R.sug_delek_nm || "")));
+        const tech = String(w.technologiat_hanaa_nm || R.technologiat_hanaa_nm || "").toUpperCase(), plug = !ev && !tech.includes("חשמלי") && (/PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && /חשמל\//.test(String(R.sug_delek_nm || ""))));   // a regular hybrid's חשמל/בנזין is not a plug-in (22.11)
         return `${ev ? "electric" : plug ? "plug-in" : "engine"}${X.primary === "moto" ? ", no air conditioner" : ""}${ev ? ", battery at the inspection" : ""}`; }))];
       if (st.length) check(c, "identity.buy_steps", exps.includes(shown), shown, exps.join(" or "), `fuel=${R.sug_delek_nm || ""} model fuel=${vals(Ws, "delek_nm").join("|")} tech=${vals(Ws, "technologiat_hanaa_nm").join("|") || R.technologiat_hanaa_nm || ""} ${regs}`); }
     const age = ins.filter(t => /^רכב בן \d+$/.test(t));
@@ -601,15 +621,17 @@ function compare(c, X, P) {
     const regK = ownK(R.baalut), last = own[own.length - 1], inLog = !!last && (regK === "other" || sameOwnK(regK, ownK(last.baalut)));
     const curK = regK !== "other" ? regK : last ? ownK(last.baalut) : "";
     const card = cardOf(P, "overview", /^היסטוריית בעלויות$/), mirror = P.head.ownMirror;
-    const road = ym(R.moed_aliya_lakvish) || (isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 0, 1) : null), floor = !road || road < new Date(2017, 0, 1);
-    const hands = own.filter(r => !DEALER.test(r.baalut)), n = hands.length, fo = String(R.mkoriut_nm || "").replace(/"/g, "").trim();
+    const road = ym(R.moed_aliya_lakvish) || ym(R.rishum_rishon_dt) || (isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 0, 1) : null), floor = !road || road < new Date(2017, 0, 1);   // as the app (onRoad: the first registration before the year)
+    // 22.11 (index.html handExtra, product ce2109e1; deep audit 19.11 c035): a current owner the log does not hold yet is one more hand, "at least"
+    const extra = own.length > 0 && !cancelled && !inLog && !E(R.baalut) && regK !== "dealer";
+    const hands = own.filter(r => !DEALER.test(r.baalut)), n = hands.length + (extra ? 1 : 0), fo = String(R.mkoriut_nm || "").replace(/"/g, "").trim();
     // a used personal import's hands are its hands in Israel (index.html ownersLabel, 28.10)
     const inIL = /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || "")) ? " בישראל" : "";
     let exp = "";
     if (!n) exp = own.length && curK === "dealer" ? "אצל סוחר" : "";
-    else if (n === 1) exp = !floor && (!fo || kindOf(fo) === kindOf(hands[0].baalut)) ? "יד ראשונה" + inIL : "יד אחת במאגר";
-    else exp = `${floor ? "לפחות " : ""}יד ${ORD[n] || n}${inIL}`;
-    const ev = `log=${own.map(r => `${r.baalut}@${r.baalut_dt}`).join(">")} road=${R.moed_aliya_lakvish || ""} mkoriut=${fo}`;
+    else if (n === 1) exp = hands.length === 1 && !floor && (!fo || kindOf(fo) === kindOf(hands[0].baalut)) ? "יד ראשונה" + inIL : "יד אחת במאגר";
+    else exp = `${floor || extra ? "לפחות " : ""}יד ${ORD[n] || n}${inIL}`;
+    const ev = `log=${own.map(r => `${r.baalut}@${r.baalut_dt}`).join(">")} road=${R.moed_aliya_lakvish || ""} mkoriut=${fo}${extra ? ` +current "${R.baalut}" not in the log` : ""}`;
     if (mirror) NOTES.push(`${c.id}: ownership from the app's mirror (API returned no rows to the app); my API rows=${own.length}`);
     else {
       const shown = card ? card.count : "";
@@ -684,11 +706,21 @@ function compare(c, X, P) {
     const meta = X.catMeta, hz = meta && meta.recHz && meta.recHz.id ? meta.recHz : null, held = meta && Array.isArray(meta.recIn) ? new Set(meta.recIn.map(Number)) : null;
     const links = X.catRec && X.catRec.l || null, lk = linkKeyR(R);
     const reach = r => { if (!hz) return "?"; const id = N(r.RECALL_ID);
+      if (held && held.has(id)) return "listed";   // as the app since 22.11: the list holds every batch it names (spec item 3c)
       if (id > hz.id || (hz.from && id >= hz.from && !(hz.ids || []).includes(id))) return "fresh";
       if (!held || held.has(id)) return "listed";
       return N(r.SHNAT_RECALL) >= now.getFullYear() - ABSENT_YEARS ? "absent" : "nolist"; };
+    // as the app since 22.11 (spec item 3a, afterRoad in index.html): a recall of cars built after this one went on the road is of other years
+    const onRoadYM = (() => { const m = String(R.moed_aliya_lakvish || "").match(/^((?:19|20)\d{2})-(\d{1,2})/) || String(R.rishum_rishon_dt || "").match(/^((?:19|20)\d{2})-(\d{1,2})/);
+      return m ? {m: +m[1] * 12 + +m[2] - 1, y: +m[1]} : !isNaN(y) ? {m: y * 12 + 11, y} : null; })();   // as the app (index.html onRoad): with only the production year, December of it
+    const buildFrom = x => { const s = String(x || "").trim(); let m;
+      if ((m = s.match(/^((?:19|20)\d{2})-(\d{1,2})/))) return {m: +m[1] * 12 + +m[2] - 1};
+      if ((m = s.match(/^(?:\d{1,2}[/.])?(\d{1,2})[/.]((?:19|20)\d{2})$/))) return {m: +m[2] * 12 + +m[1] - 1};
+      const yy = recYear(s); return yy ? {y: yy} : null; };
+    const lateBuild = r => { if (!onRoadYM) return false; const b = buildFrom(r.BUILD_BEGIN_A); return !!b && (b.m != null ? b.m > onRoadYM.m : b.y > onRoadYM.y); };
     const fitsOf = r => { const from = recYear(r.BUILD_BEGIN_A), to = recYear(r.BUILD_END_A), near = !isNaN(y) && !!from && !!to && (y === to + 1 || y === from - 1);
       if (links && links[r.RECALL_ID] && links[r.RECALL_ID][lk]) return {fits: true, near: false, byList: true};
+      if (lateBuild(r)) return {fits: false, near: false, afterRoad: true};
       return {fits: !isNaN(y) && from && to ? (y >= from && y <= to ? true : near ? null : false) : null, near}; };
     // what the app shows for one model recall: its card and its pill
     const expOf = r => { const f = fitsOf(r), k = reach(r), pending = knownOpen && f.fits !== false && (k === "fresh" || k === "absent");
@@ -770,6 +802,20 @@ function compare(c, X, P) {
         check(c, "recalls.model_fits", ok, `${p.s.card === "pend" ? "[check with importer] " : ""}${p.s.pill || "(no pill)"}${p.s.dim ? " (dim)" : ""}`, [...new Set(exps.map(e => `${e.card === "pend" ? "[check with importer] " : ""}${e.pill || "(no pill)"}${e.dim ? " (dim)" : ""}`))].join(" or "),
           `#${p.x.r.RECALL_ID} build ${p.x.r.BUILD_BEGIN_A || "?"}..${p.x.r.BUILD_END_A || "?"} year=${y} fits=${e0.f.fits}${e0.f.near ? " near" : ""}${e0.f.byList ? " by-list" : ""} reach=${e0.k} knownOpen=${knownOpen}`);
       }
+      // 12.11 (full review F3; deep audit 2.11 c004 c016 c065, c031 c062, c003 c027 c063): recall lines that contradict the rows (SOFT until 22.11)
+      { const ymN = x => { const m = String(x || "").match(/((?:19|20)\d{2})-(\d{1,2})/); return m ? +m[1] * 12 + +m[2] - 1 : null; };
+        const road = ymN(R.moed_aliya_lakvish);
+        for (const p of pool2.filter(p => p.used && p.s.card === "pend")) {
+          const grp = [...new Map([p.x.r, ...cands.map(x => x.r), ...catRows].filter(r => recKey(r) === recKey(p.x.r)).map(r => [String(r.RECALL_ID), r])).values()];
+          // (a) every batch of the defect was built from a month after the car went on the road
+          if (road !== null) { const late = grp.every(r => { const b = ymN(r.BUILD_BEGIN_A); return b !== null && b > road; });
+            check(c, "recalls.pending_after_road", !late, `[check with importer] #${p.x.r.RECALL_ID}`, "(not pending: built after the car went on the road)", `build from ${p.x.r.BUILD_BEGIN_A || "?"}, on the road ${R.moed_aliya_lakvish || "?"}`); }
+          // (c) the per-car list covers every batch of the defect and does not hold this plate open: closed or not this car, not pending
+          if (hz && knownOpen) check(c, "recalls.pending_listed", !grp.every(r => reach(r) === "listed"), `[check with importer] #${p.x.r.RECALL_ID}`, "(not pending: the per-car list covers it)", grp.map(r => `#${r.RECALL_ID} ${reach(r)}`).join(" "));
+        }
+        // (b) "checked" with a tick while a recall of this model and year has no per-car list to answer for this plate
+        if (hz && knownOpen && line && !cancelled) { const open = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && ["nolist", "absent"].includes(reach(x.r)));
+          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ")); } }
     } }
   // settlements: never for a personal import or a car off the road; the banner, the card and the checklist must agree
   { const card = cardOf(P, "recalls", /הסדר פשרה/), list = card ? card.stl : [];
@@ -876,7 +922,7 @@ function compare(c, X, P) {
     if (n) check(c, "fee.borrowed_note", exps.some(e => e ? n.includes(e + ",") : !n.includes(B)), n.includes(B) ? n.slice(n.indexOf(B), n.indexOf(B) + 70) : "(the fee's own model row)", exps.map(e => e || "(the fee's own model row)").join(" or "),
       `car ${R.sug_degem || ""}/${R.shnat_yitzur || ""}/${sp(R.ramat_gimur)}; first model row ${W0.map(w => `${w.sug_degem || ""}/${w.shnat_yitzur || ""}/${sp(w.ramat_gimur)}`).join(" | ")}`); }
   // list price and the value estimate: none for a personal import or a car off the road
-  { const card = cardOf(P, "buy", /^שווי משוער$/) || {grid: [], notes: [], text: ""}, g = card.grid, sh = N(dig((g.find(x => x.k === "מחיר מחירון כחדש") || {}).v));
+  { const card = cardOf(P, "buy", /^(שווי משוער|המחיר)$/) || {grid: [], notes: [], text: ""}, g = card.grid, sh = N(dig((g.find(x => x.k === "מחיר מחירון כחדש") || {}).v));
     const cand = imp || cancelled || isNaN(N(R.shnat_yitzur)) ? [] : priceMine(ofTypeR(X.price || [], R), R), ex = [...new Set(cand.map(x => N(x.r.mehir)))];
     check(c, "price.list", ex.length ? ex.includes(sh) : !sh, sh || "(none)", ex.join(" / ") || (imp ? "(none: a personal import)" : cancelled ? "(none: off the road)" : "(none)"), `price rows for model=${(X.price || []).length}, years=${[...new Set((X.price || []).map(r => r.shnat_yitzur))].sort().join(",")}`);
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
@@ -884,7 +930,8 @@ function compare(c, X, P) {
       const vt = (g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {}).v || "";
       check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && /\d+–\d+/.test(vt), vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", ""); }
     else { const want = cancelled ? "הרכב ירד מהכביש, ולכן אין לו הערכת שווי." : imp ? "מחירון היבואן הרשמי לא חל על רכב ביבוא אישי, ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי.";
-      check(c, "value.fallback", sp(card.text) === want, sp(card.text).slice(0, 80), want, ""); } }
+      // since 1.39 the card also holds the asking-price field and the save button, so the sentence is read inside it; a car off the road has no price card
+      const vf = sp(card.text); check(c, "value.fallback", (cancelled && !vf) || (vf.includes(want) && !/\d+–\d+/.test(vf)), vf.slice(Math.max(0, vf.indexOf("אין") - 10), Math.max(0, vf.indexOf("אין")) + 80) || vf.slice(0, 80), want, ""); } }
   // cars of this model and year on the road (modelstats, monthly) vs a live count of the active register
   { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), m = ms ? (ms.text.match(/\(([\d,]+) רכבים פעילים משנתון (\d{4})/) || null) : null;
     if (m && X.cohort != null) { const sh = N(m[1]); check(c, "counts.model_year_active", sh >= X.cohort * 0.85, sh, `>= ~${X.cohort} (active rows with kinuy_mishari="${R.kinuy_mishari}" and year ${y})`, "");
@@ -943,6 +990,8 @@ for (const c of order) {
   if (blip(P)) { console.log(`  ${c.id}: the app could not reach the ministry (${P.net.failed} of ${P.net.n} requests failed in the browser); opening it again in 30s`); cool(30000); P = await readPage(c.plate); }
   let X; try { X = await raw(c); } catch (e) { console.log(`CASE ${c.id} ${mask(c.plate)} raw read failed: ${e.message}`); continue; }
   if (blip(P) && X.primary) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the app could not reach the ministry twice (${P.net.failed} of ${P.net.n} requests failed in the browser), while my reads did`); continue; }
+  // 22.11 audit: my own register reads failed and found no car: an outage on both sides, not "the app says not found, and so do I"
+  if (!X.primary && Object.keys(X.errs).length) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: my reads failed too (${Object.keys(X.errs).join(", ")})`); continue; }
   if (P.net.bad.length) { infra.push(c.id); cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the ministry refused ${P.net.bad.length} of the app's requests again`); continue; }
   const R = X.R;
   if (P.edge) { const ln = `CASE ${c.id} ${mask(c.plate)} ${X.primary || "-"} page: ${P.edge.slice(0, 90)} | after ${Math.round(P.net.ms / 1000)}s, app requests=${P.net.n} failed-in-browser=${P.net.failed} | in my reads: ${Object.entries(X.sets).filter(([, r]) => r.length).map(([k]) => k).join(",") || "nothing"} errs: ${Object.keys(X.errs).join(",") || "-"}`; console.log(ln);
