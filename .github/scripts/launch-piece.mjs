@@ -290,11 +290,17 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
   const ok = gates.every(x => x.ok), failed = gates.filter(x => !x.ok);
   const reason = failed.map(x => `${x.gate}: ${x.detail}`).join("; ");
   const sheet = facts ? {url: facts.url, fetched_at: facts.fetched_at, sha256: facts.sha256, importer: facts.importer, release_date: facts.release_date, facts: facts.facts} : null;
-  const report = {slug, at: now.toISOString(), dry, result: ok ? "publish" : "held", reason, data_as_of: data.as_of, gates};
+  // the data is the latest we have: when the month before this one is not in market.json yet, the report says so (the page shows its date)
+  const prevYm = (d => d.getUTCFullYear() * 100 + d.getUTCMonth() + 1)(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)));
+  const dataNote = data.as_of.year * 100 + data.as_of.month < prevYm ? `the data part uses the latest month in market.json, ${data.as_of.label}; ${MONTHS[prevYm % 100 - 1]} ${Math.floor(prevYm / 100)} is not out yet (the page says "נכון ל${data.as_of.label}")` : "";
+  const report = {slug, at: now.toISOString(), dry, result: ok ? "publish" : "held", reason, data_as_of: data.as_of, data_note: dataNote, gates};
   fs.mkdirSync("out", {recursive: true});
   fs.writeFileSync(`out/launch-${slug}.html`, pg.html);
   fs.writeFileSync(`out/launch-${slug}-gates.json`, JSON.stringify(report, null, 1) + "\n");
   if (sheet) fs.writeFileSync(`out/launch-${slug}-facts.json`, JSON.stringify(sheet, null, 1) + "\n");
+  fs.writeFileSync(`out/launch-${slug}-gates.md`, [`# Launch piece ${slug}: ${report.result}${dry ? " (dry run)" : ""}`, "", `Run: ${report.at}. Data: ${data.as_of.label} (market.json ${data.as_of.market_updated}, model/stats.json ${data.as_of.stats_updated}).`,
+    ...(dataNote ? ["", "Note: " + dataNote + "."] : []), "", "| gate | result | detail |", "|---|---|---|", ...gates.map(x => `| ${x.gate} | ${x.ok ? "pass" : "FAIL"} | ${String(x.detail).replace(/\|/g, "/")} |`),
+    ...(sheet ? ["", `Fact sheet: ${sheet.url}, fetched ${sheet.fetched_at}, ${sheet.facts.length} facts.`] : ["", "No fact sheet: " + (row.source_url ? "the release could not be read." : "source_url is empty.")]), ""].join("\n"));
   if (dry) return {report, page: pg};
   // a real run: publish, or hold with the reason (the workflow keeps the draft on a branch and tells Dudu)
   if (ok) {
