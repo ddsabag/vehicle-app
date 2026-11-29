@@ -52,5 +52,5 @@ jobs:
           git push origin HEAD:main || { git pull --rebase -q origin main && git push origin HEAD:main; }
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
           t="$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"הכתבה הוסרה מהמגזין"$'\n'"$TITLE"$'\n'"הכתובת נשארת כעמוד קצר \"הכתבה הוסרה\", בלי אינדוקס."$'\n'"👌 לא צריך לעשות כלום."
-          out=$(timeout 45 node .github/scripts/alert.mjs send summary "mag:pub:$SLUG" --today silent --plain --link "https://luchit.app/magazine/$SLUG/" --text "$t" 2>/dev/null || true)
+          out=$(timeout 45 node .github/scripts/alert.mjs send summary "mag:off:$SLUG" --today silent --plain --link "https://luchit.app/magazine/$SLUG/" --text "$t" 2>/dev/null || true)
           case "$out" in *ALERT_DONE*) ;; *) [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$t" --data-urlencode "disable_notification=true" || true ;; esac
