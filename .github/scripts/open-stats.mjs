@@ -76,7 +76,7 @@ const SRC = {
 };
 const srcUrl = id => `https://data.gov.il/api/3/action/datastore_search?resource_id=${id}`;
 const srcLd = keys => keys.map(k => ({"@type": "Dataset", name: SRC[k][0], url: srcUrl(SRC[k][1]), creator: {"@type": "GovernmentOrganization", name: "משרד התחבורה והבטיחות בדרכים"}}));
-const srcList = keys => keys.map(k => `<li>${esc(SRC[k][0])} (<bdi>${SRC[k][1]}</bdi>)</li>`).join("");
+const srcList = keys => keys.map(k => `<li>${esc(SRC[k][0])}: <code dir="ltr">${SRC[k][1]}</code></li>`).join("");
 const citeOf = (title, url) => `${title}. לוחית, על בסיס נתוני משרד התחבורה. ${url}`;
 const firstPublished = file => { try { const j = [...fs.readFileSync(file, "utf8").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1])).find(x => x["@type"] === "Article"); return j && j.datePublished; } catch { return null; } };
 const noindex = h => ENABLED ? h : h.replace("</head>", `<meta name="robots" content="noindex"></head>`);
@@ -87,7 +87,7 @@ function statPage(p) {
   const published = firstPublished(file) || today;
   const top = `<p class="upd0">הנתונים עודכנו ב-<time datetime="${p.date}">${dmy(p.date)}</time></p>`;
   const body = `${p.chart}${p.table}
-<h2>הורדת הנתונים</h2><p>אותה טבלה בקובץ CSV (UTF-8), לשימוש חופשי עם ציון המקור.</p><a class="dl" href="${csvUrl}" download>הורדת קובץ CSV</a>
+<h2>הורדת הנתונים</h2><p>אותה טבלה בקובץ CSV (UTF-8). בשימוש בנתונים יש לציין את המקור, כמו בשורה שלמטה.</p><a class="dl" href="${csvUrl}" download>הורדת קובץ CSV</a>
 <h2>שיטה</h2>${p.method}<h3>המאגרים והשדות</h3><ul>${srcList(p.keys)}</ul><p>השדות: ${p.fields}. הנתונים נכונים ל-<time datetime="${p.date}">${dmy(p.date)}</time>.</p><h3>מה הנתונים לא אומרים</h3><ul>${p.limits.map(x => `<li>${x}</li>`).join("")}</ul><p>תא שנבנה מפחות מ-${MIN} רכבים מוסתר (מסומן "–" בטבלה ונשאר ריק בקובץ). העמוד מציג סיכומים בלבד, בלי מספר רישוי ובלי שורה לרכב בודד.</p>
 <h2>איך לצטט</h2><p class="cite">${esc(citeOf(p.title, url))}</p>
 <p><a href="${HUB}">לכל הנתונים הפתוחים</a></p>`;
@@ -260,8 +260,8 @@ function hub(pages) {
 ${shareRow({slug: "stats", title, dek: desc, url: HUB})}
 <p class="upd0">הנתונים עודכנו ב-<time datetime="${date}">${dmy(date)}</time></p>
 <div class="card tldr"><b>בקצרה</b><ul><li>${pages.length} טבלאות מהמאגרים הפתוחים של משרד התחבורה, כל אחת עם תרשים, שיטת חישוב וקובץ CSV להורדה.</li><li>סיכומים בלבד: אין מספרי רישוי ואין שורה לרכב בודד, ותא שנבנה מפחות מ-${MIN} רכבים מוסתר.</li><li>מתעדכן פעם בחודש, עם רענון הנתונים.</li></ul></div>
-<h2>הטבלאות</h2><div class="card">${pages.map(p => `<a class="hl" href="${p.url}"><b>${esc(p.title)}</b>${p.hero ? `<span>${esc(p.hero.n)} · ${esc(p.hero.l)}</span><br>` : ""}<small>${esc(p.dek)} עודכן ב-${dmy(p.date)}.</small></a>`).join("")}</div>
-<h2>שימוש בנתונים</h2><p>מותר להעתיק, לפרסם ולעבד את הטבלאות, גם לשימוש מסחרי, עם ציון המקור: "לוחית, על בסיס נתוני משרד התחבורה" וקישור לעמוד הטבלה. הנתונים המקוריים מתפרסמים ב-data.gov.il לפי <a href="${LICENCE}" rel="noopener">תנאי השימוש של האתר</a>. לוחית אינה קשורה למשרד התחבורה, והטבלאות אינן פרסום רשמי שלו.</p>
+<h2>הטבלאות</h2><div class="card">${pages.map(p => `<a class="hl" href="${p.url}"><b>${esc(p.title)}</b><small>${esc(p.dek)} עודכן ב-${dmy(p.date)}.</small></a>`).join("")}</div>
+<h2>שימוש בנתונים</h2><p>בציטוט או בשימוש בטבלאות יש לציין את המקור: "לוחית, על בסיס נתוני משרד התחבורה" וקישור לעמוד הטבלה. הנתונים המקוריים מתפרסמים ב-data.gov.il לפי <a href="${LICENCE}" rel="noopener">תנאי השימוש של האתר</a>. לוחית אינה קשורה למשרד התחבורה, והטבלאות אינן פרסום רשמי שלו.</p>
 <h2>איך לצטט</h2><p class="cite">${esc(citeOf("שם הטבלה", "קישור לעמוד הטבלה"))}</p><p class="muted">למשל: ${esc(citeOf(pages[0].title, pages[0].url))}</p>
 <p class="src">מקור: מאגרי משרד התחבורה ב-data.gov.il (רכב פרטי ומסחרי, רכבים שירדו מהכביש, ריקולים לפי רכב, מסירות רכבים חדשים, ספירת רכבים לפי דגם), נכון ל-<bdi>${dmy(date)}</bdi>.</p>
 ${shareRow({slug: "stats", title, dek: desc, url: HUB}, true)}
