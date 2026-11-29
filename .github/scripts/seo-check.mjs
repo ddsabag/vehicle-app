@@ -53,7 +53,7 @@ for (const f of pages) {
   for (const m of body.matchAll(/(?<![\d-])(\d{2,3}-\d{2,3}-\d{2,3})(?![\d-])|[?&]plate=(\d{5,8})/g)) { const p = m[1] || m[2]; if (!["76-543-21", "7654321"].includes(p)) (isStatic(f) ? E : W)(f, `plate-like number ${p}: use the sample 76-543-21 / 7654321`); }
   // magazine article: the byline links to the about page, one source line closes it, no per-article AI sentence or process note
   // ("נבדק ואושר"; the about page explains how articles are written, once), and no image outside magazine/images-ledger.json
-  if (isArticle(f)) {
+  if (isArticle(f) && !noindex.has(u)) {   // an unpublished article's "הכתבה הוסרה" page is noindex and has no article parts
     const main = (body.match(/<main\b[\s\S]*?<\/main>/) || [body])[0];
     if (!/<p class="byline"><a href="https:\/\/luchit\.app\/magazine\/about\/"/.test(main)) E(f, "magazine article without its byline link to /magazine/about/");
     if (!/<p class="src">מקור: /.test(main)) E(f, "magazine article without its source line");

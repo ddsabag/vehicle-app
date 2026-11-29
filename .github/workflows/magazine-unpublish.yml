@@ -1,0 +1,56 @@
+name: Magazine unpublish
+# By hand only (Actions > Magazine unpublish > Run workflow, slug = the article's folder name, e.g. mazda-cx-6e). Every launch piece's publish
+# notice in Telegram links here (the "one-tap" unpublish of the magazine plan; the plan's signed Worker link is not built: no Cloudflare
+# Worker changes). magazine-unpublish.mjs takes the article out of posts.json, the home, magazine/feed.json and sitemap.xml, keeps its URL as a
+# short noindex "הכתבה הוסרה" page, and holds its launches.json row. Nothing is deleted. Then seo-check, a push to main, a Pages build and a
+# quiet Telegram line through the alert router (alert.mjs). A correction is not this: set "updated" on the post instead (see the script).
+run-name: Magazine unpublish (${{ inputs.slug }})
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "The article to take off, e.g. mazda-cx-6e"
+        type: string
+        required: true
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: main-writer   # writes main, like the magazine's own runs
+  cancel-in-progress: false
+jobs:
+  unpublish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Take it off
+        id: un
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: node .github/scripts/magazine-unpublish.mjs "$SLUG"
+      - name: Check and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          SLUG: ${{ inputs.slug }}
+          TITLE: ${{ steps.un.outputs.title }}
+        run: |
+          node .github/scripts/seo-check.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add magazine sitemap.xml
+          git commit -m "Magazine: unpublish $SLUG (by hand)"
+          git push origin HEAD:main || { git pull --rebase -q origin main && git push origin HEAD:main; }
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
+          t="$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"הכתבה הוסרה מהמגזין"$'\n'"$TITLE"$'\n'"הכתובת נשארת כעמוד קצר \"הכתבה הוסרה\", בלי אינדוקס."$'\n'"👌 לא צריך לעשות כלום."
+          out=$(timeout 45 node .github/scripts/alert.mjs send summary "mag:pub:$SLUG" --today silent --plain --link "https://luchit.app/magazine/$SLUG/" --text "$t" 2>/dev/null || true)
+          case "$out" in *ALERT_DONE*) ;; *) [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$t" --data-urlencode "disable_notification=true" || true ;; esac
