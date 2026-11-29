@@ -864,8 +864,8 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 .chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b[data-act=share] .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share] .ch-l{display:none}}
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
-html.web .chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}html.web .chead .ch-b.star .ch-l{display:inline}
-@media (max-width:359px){html.web .chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}html.web .chead .ch-b.star .ch-l{display:none}}
+.chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b.star .ch-l{display:inline}
+@media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -1549,7 +1549,7 @@ function demoRows(url){
   const ym = d => { const x = new Date(); x.setMonth(x.getMonth() + d); return x.getFullYear() * 100 + x.getMonth() + 1; };
   const model = {tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, merkav: "פנאי-שטח", mehir: 139900, automatic_ind: 1, delek_nm: "בנזין", nefah_manoa: 1591, technologiat_hanaa_nm: "רגיל"};
   if (id.startsWith("053cea08")) return [{_id: 1, mispar_rechev: 7654321, tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, tzeva_rechev: "לבן", sug_delek_nm: "בנזין", nefach_manoa: 1591, tokef_dt: ago(210), moed_aliya_lakvish: "2017-05", baalut: "פרטי", mivchan_acharon_dt: ago(-150), kilometer_test_aharon: 98400, sug_degem: "P", ramat_eivzur_betihuty: 4, kvutzat_zihum: 11, mishkal_kolel: 2060, zmig_kidmi: "225/60R17", zmig_ahori: "225/60R17", degem_manoa: "G4FJ"}];
-  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017}];
+  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017, mispar_manoa: "G4FJ H123456"}];
   if (id.startsWith("bb2355dc")) return [{mispar_rechev: 7654321, baalut_dt: 201705, baalut: "השכרה"}, {mispar_rechev: 7654321, baalut_dt: 201812, baalut: "פרטי"}, {mispar_rechev: 7654321, baalut_dt: ym(-26), baalut: "פרטי"}];
   if (id.startsWith("36bf1404")) return [{MISPAR_RECHEV: 7654321, RECALL_ID: 990001, SUG_RECALL: "ריקול יצרן", SUG_TAKALA: "לדוגמה", TEUR_TAKALA: "ריקול לדוגמה: כאן יופיע תיאור הריקול מהמאגר", TAARICH_PTICHA: "2025-11-03"}];
   if (id.startsWith("142afde2") || id.startsWith("39f455bf")) return [model];
@@ -4319,7 +4319,7 @@ function zombieCard(D){
 function tabOverview(D){
   const v = D.v, w = D.w, html = [];
   html.push(zombieCard(D));
-  if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // an Android browser right after a save: reminders live in the app
+  if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // right after a save: in the app the reminders ask (the file's own card), in an Android browser the pointer to the app
   // the settlement banner above already says this; the card in the recalls tab has the details
   const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
   if (ins.length) {
@@ -4984,6 +4984,8 @@ function tabSpecs(D){
   html.push(usageCard(D));
   html.push(card("מספרי זיהוי", "id", "slate",
     (D.vin ? `<div><p class="note" style="margin-bottom:6px">מספר שלדה (VIN)</p><div class="copy-row"><span class="mono">${esc(D.vin)}</span><button class="copy-btn" type="button" data-copy="${esc(D.vin)}" data-label="מספר השלדה">${ico("copy")}העתקה</button></div></div>` : "") +
+    // the engine number stamped on the engine (the technical register's mispar_manoa), to match against the engine itself: Dudu 3.11 and 4.11
+    (eng => eng ? `<div><p class="note" style="margin-bottom:6px">מספר מנוע</p><div class="copy-row"><span class="mono">${esc(eng)}</span><button class="copy-btn" type="button" data-copy="${esc(eng)}" data-label="מספר המנוע">${ico("copy")}העתקה</button></div></div>` : "")(String(D.v.mispar_manoa ?? "").trim()) +
     `<div><p class="note" style="margin-bottom:6px">מספר רישוי</p><div class="copy-row"><span class="mono">${fmtPlate(D.plate)}</span><button class="copy-btn" type="button" data-copy="${D.plate}" data-label="מספר הרישוי">${ico("copy")}העתקה</button></div></div>`));
   return html.join("");
 }
@@ -5974,9 +5976,9 @@ $("#out").addEventListener("click", ev => {
     track(on ? "car_save" : "car_unsave", {n: String(Math.min(store.get("savedVehicles").length, 4)) + (store.get("savedVehicles").length > 3 ? "+" : ""), from: b.dataset.from || currentTab || "home"});
     b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "נשמר ברכבים שלי" : "שמירה ברכבים שלי"); { const sp = b.querySelector("span"); if (sp) sp.textContent = on ? "נשמר" : "שמירה"; }
     toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי");
-    ALERT_ASK.star = on && IS_ANDROID && !window.AndroidApp && !alertsSupported() ? current.plate : "";
+    // the app asks for reminders on the overview card (its own "הפעלת תזכורות" and "לא עכשיו") instead of the phone's permission prompt at once
+    ALERT_ASK.star = on && (window.AndroidApp ? alertsSupported() : IS_ANDROID && !alertsSupported()) ? current.plate : "";
     { const y = window.scrollY; renderResult(); window.scrollTo(0, y); }
-    if (on && alertsSupported()) { let asked = false; try { asked = !!localStorage.getItem("alertsAsked"); localStorage.setItem("alertsAsked", "1"); } catch {} if (!asked) try { window.AndroidApp.setAlerts(true); } catch {} }
     if (on) homeSheetMaybe();
   }
 });
