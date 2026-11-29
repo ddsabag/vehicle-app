@@ -188,6 +188,9 @@ jobs:
                 || echo "::warning::model page summaries were not written this month: the pages keep the text they had"
             fi
             node .github/scripts/pages.mjs
+            # the open statistics pages (open-stats.mjs, magazine/stats/) from this month's modelstats.json and market.json; a draft (noindex,
+            # outside the sitemap) until .github/open-stats.json says enabled. A failure keeps last month's numbers and the article goes on
+            node .github/scripts/open-stats.mjs || echo "::warning::open-stats.mjs failed: the open statistics pages keep last month's numbers"
             paths=(magazine sitemap.xml model brand check guide 404.html)   # everything pages.mjs and landing.mjs write; brand and check pages link to model pages that come and go
             [ -e model-answers.json ] && paths+=(model-answers.json)
             if [ -z "$(git status --porcelain "${paths[@]}")" ]; then echo "nothing new"; exit 0; fi

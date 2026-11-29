@@ -29,8 +29,12 @@ export const SECTIONS = [
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
   {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},
-  {id: "guide", name: "מדריך קונים", home: "מדריך קונים", kind: "guide"}
+  {id: "guide", name: "מדריך קונים", home: "מדריך קונים", kind: "guide"},
+  // the open statistics pages (open-stats.mjs, magazine/stats/): not in posts.json, so home() never lists them as a section; their tag links the hub
+  {id: "stats", name: "נתונים פתוחים", home: "נתונים פתוחים", kind: "guide"}
 ];
+// the open statistics hub, linked from the home only once .github/open-stats.json says enabled (draft until then: noindex, no link)
+const statsOn = () => { try { return JSON.parse(fs.readFileSync(".github/open-stats.json", "utf8")).enabled === true && fs.existsSync("magazine/stats/index.html"); } catch { return false; } };
 export const sectionOf = p => {
   const s = typeof p === "string" ? {slug: p} : p;
   const id = s.section || (/^\d{4}-\d{2}$/.test(s.slug) ? "market" : /^recalls-/.test(s.slug) ? "recalls" : /^offroad-/.test(s.slug) ? "offroad"
@@ -183,7 +187,7 @@ export function home(posts) {
 ${coverAnchor}${coverHtml}
 ${nums}
 ${secs}
-${subCard}${foot}`;
+${statsOn() ? `<section id="stats"><h2>נתונים פתוחים</h2><div class="card"><a href="${SITE}magazine/stats/">טבלאות פתוחות מנתוני משרד התחבורה, להורדה ועם שיטה</a></div></section>\n` : ""}${subCard}${foot}`;
 }
 
 // ---- the about page: who signs the articles, how AI is used, corrections, sponsored content, contact (once here, never per article)
