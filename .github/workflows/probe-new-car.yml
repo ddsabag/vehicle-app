@@ -1,0 +1,22 @@
+name: Probe new car
+# One-off (data thread, 30.11): runs on a push to probe/new-car-3011 only; data.gov.il read-only; the output is encrypted, the log prints states only
+on:
+  push:
+    branches: [probe/new-car-3011]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 20 }
+      - run: node .github/scripts/probe-new-car.mjs
+
+      - name: Publish the encrypted output
+        run: |
+          cd out && git init -q && git checkout -q -b probe-new-car-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Encrypted output"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-new-car-out
