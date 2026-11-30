@@ -1,11 +1,11 @@
-// One-off (data thread, 30.11.2026): Dudu asked why a car that went on the road lately is missing from the open registers. The code holds no
-// plate and no part of one: the runner reads each register's recent cars by date, and the data thread looks the car up in the decrypted copy
-// on its own machine.
-// 1. How fresh each register is: data.gov.il's update times, totals and columns; the main register's newest test and licence dates and its
-//    count of cars for each of the last 14 on-the-road months.
-// 2. The recent cars of every register that has an on-the-road month: all plates of its newest 3 months.
-// 3. How long a new car takes to reach the registers: the technical register's cars by first registration day (all plates of its newest 75
-//    days), and how many of them (up to 100 a day) the main register, the owners log and the continuation register already hold.
+// One-off (data thread, 30.11.2026), second read: Dudu asked why a car that went on the road lately is missing from the open registers. The code
+// holds no plate and no part of one: the runner reads each register's recent cars by date, and the data thread looks the car up in the decrypted
+// copy on its own machine. The first read showed that data.gov.il ignores "distinct" (the newest rows came back instead) and that the main
+// register writes its months unpadded ("2026-9" sorts above "2026-11" as text), so this read names the months and pages through the newest rows.
+// 1. The main, two-wheeler and heavy registers: all plates of the on-the-road months 2026-10 and 2026-11; the main register's count of cars for
+//    every month from 2025-11; for up to 300 of the main register's 2026-11 cars, their first registration day in the technical register.
+// 2. The technical register's newest 90,000 rows by first registration day: the plates of each day, and for each of the newest 60 days how many
+//    of up to 100 cars the main register, the owners log and the continuation register already hold.
 // Everything is encrypted with .github/seo-data.pub.pem before it is written; the log prints states only.
 import fs from "node:fs";
 import { encrypt } from "./camp-data.mjs";
@@ -14,7 +14,7 @@ const html = fs.readFileSync("index.html", "utf8");
 const def = html.slice(html.indexOf("const PLATE_SETS"), html.indexOf("const MODEL_SETS"));
 const sets = [...def.matchAll(/\{key:"([^"]+)",\s*id:"([0-9a-f-]{36})"[^}]*?\}/g)].map(m => ({ key: m[1], id: m[2], field: (m[0].match(/field:"([^"]+)"/) || [])[1] || "mispar_rechev" }));
 const S = Object.fromEntries(sets.map(s => [s.key, s]));
-for (const k of ["active", "tech", "owners", "cont"]) if (!S[k]) throw new Error("register list changed: " + k);
+for (const k of ["active", "moto", "heavy", "tech", "owners", "cont"]) if (!S[k]) throw new Error("register list changed: " + k);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const errors = [];   // why a read failed, inside the encrypted output only
@@ -33,65 +33,64 @@ const get = async (act, p, ms = 30000) => {
   failed++; if (errors.length < 60) errors.push({ act, keys: Object.keys(p).join(","), field: p.fields || Object.keys(p.filters || {}).join(","), why });
   return null;
 };
-const out = { at: new Date().toISOString(), fresh: {}, months: {}, recent: {}, lag: { days: 0, perDay: {}, byDay: {}, plates: {} } };
-// the newest distinct values of a column; where distinct is refused, the newest rows (empty values may sort first there)
-const newest = async (k, field, limit = 40) => {
-  const r = await get("datastore_search", { resource_id: S[k].id, fields: field, distinct: true, sort: field + " desc", limit }, 180000)
-    || await get("datastore_search", { resource_id: S[k].id, fields: field, sort: field + " desc", limit: PAGE }, 180000);
-  return r ? [...new Set(r.records.map(x => x[field]))].slice(0, limit) : null;
-};
-// every plate that matches the filters, page by page in a fixed order
-const plates = async (k, filters) => {
+// every row that matches the filters, page by page in a fixed order
+const rows = async (k, filters, fields, sort = "_id", max = 20 * PAGE) => {
   const list = [];
-  for (let off = 0; off < 20 * PAGE; off += PAGE) {
-    const r = await get("datastore_search", { resource_id: S[k].id, filters, fields: S[k].field, sort: "_id", limit: PAGE, offset: off }, 180000);
-    if (!r) return null;
-    list.push(...r.records.map(x => Number(x[S[k].field])));
-    if (r.records.length < PAGE) return list;
+  for (let off = 0; off < max; off += PAGE) {
+    const r = await get("datastore_search", { resource_id: S[k].id, filters, fields, sort, limit: PAGE, offset: off }, 180000);
+    if (!r) return list.length ? list : null;
+    list.push(...r.records);
+    if (r.records.length < PAGE) break;
   }
   return list;
 };
-const mkey = v => { const m = /^(\d{4})-(\d{1,2})/.exec(String(v || "")); return m ? +m[1] * 12 + +m[2] : 0; };
+const holds = async (k, list, fields = S[k].field) => {
+  const r = await get("datastore_search", { resource_id: S[k].id, filters: { [S[k].field]: [...list, ...list.map(String)] }, fields, limit: 5000 }, 60000);
+  return r ? r.records : null;
+};
+const out = { at: new Date().toISOString(), months: {}, recent: {}, activeNovInTech: null, tech: { pages: 0, sort: "", plates: {}, perDay: {}, byDay: {} } };
 
-// 1. freshness
-for (const s of sets) {
-  const m = await get("resource_show", { id: s.id }), h = await get("datastore_search", { resource_id: s.id, limit: 0 }, 60000);
-  out.fresh[s.key] = { last_modified: m && m.last_modified, metadata_modified: m && m.metadata_modified, total: h && h.total,
-    fields: ((h && h.fields) || []).map(x => x.id + ":" + x.type), newest: {} };
-}
-out.fresh.active.newest.mivchan_acharon_dt = await newest("active", "mivchan_acharon_dt");
-out.fresh.active.newest.tokef_dt = await newest("active", "tokef_dt");
-console.log(`part 1: ${sets.length} registers described, ${failed} reads failed`);
-
-// 2. each register's recent cars by on-the-road month (unpadded months do not sort as text: all months are read and sorted here)
-for (const s of sets.filter(s => out.fresh[s.key].fields.some(f => f.startsWith("moed_aliya_lakvish:")))) {
-  const mons = ((await newest(s.key, "moed_aliya_lakvish", 3000)) || []).filter(Boolean).sort((a, b) => mkey(b) - mkey(a));
-  out.fresh[s.key].newest.moed_aliya_lakvish = mons.slice(0, 14);
-  out.recent[s.key] = {};
-  for (const [i, v] of mons.slice(0, s.key === "active" ? 14 : 3).entries()) {
-    if (i < 3) { const p = await plates(s.key, { moed_aliya_lakvish: v }); out.recent[s.key][v] = p; out.months[s.key + ":" + v] = p ? p.length : null; continue; }
-    const r = await get("datastore_search", { resource_id: S[s.key].id, filters: { moed_aliya_lakvish: v }, limit: 0 }, 180000);
-    out.months[s.key + ":" + v] = r ? r.total : null;
+// 1. the newest on-the-road months, by name
+const MONTHS = [];
+for (let y = 2025, m = 11; y * 12 + m <= 2026 * 12 + 11; m === 12 ? (y++, m = 1) : m++) MONTHS.push(`${y}-${m}`);
+for (const k of ["active", "moto", "heavy"]) {
+  out.recent[k] = {};
+  for (const v of ["2026-11", "2026-10"]) {
+    const r = await rows(k, { moed_aliya_lakvish: v }, S[k].field);
+    out.recent[k][v] = r ? r.map(x => Number(x[S[k].field])) : null;
+    out.months[k + ":" + v] = r ? r.length : null;
   }
 }
-console.log(`part 2: ${Object.keys(out.recent).length} registers read by month, ${failed} reads failed`);
-
-// 3. the technical register's newest first registration days: each day's cars, and how many of them the other registers hold already
-const days = ((await newest("tech", "rishum_rishon_dt", 120)) || []).filter(Boolean).sort().reverse().slice(0, 75);
-out.lag.days = days.length;
-const holds = async (k, list) => {
-  const r = await get("datastore_search", { resource_id: S[k].id, filters: { [S[k].field]: [...list, ...list.map(String)] }, fields: S[k].field, limit: 5000 }, 60000);
-  return r ? new Set(r.records.map(x => Number(x[S[k].field]))) : null;
-};
-for (const d of days) {
-  const p = await plates("tech", { rishum_rishon_dt: d });
-  out.lag.plates[d] = p; out.lag.perDay[d] = p ? p.length : null;
-  if (!p) continue;
-  const sample = [...new Set(p)].slice(0, 100), row = { n: sample.length };
-  for (const k of ["active", "owners", "cont"]) { const got = await holds(k, sample); row[k] = got ? sample.filter(x => got.has(x)).length : null; }
-  out.lag.byDay[d] = row;
+for (const v of MONTHS.filter(v => !out.months["active:" + v])) {
+  const r = await get("datastore_search", { resource_id: S.active.id, filters: { moed_aliya_lakvish: v }, limit: 0 }, 180000);
+  out.months["active:" + v] = r ? r.total : null;
 }
-console.log(`part 3: ${days.length} days read, ${failed} reads failed`);
+const nov = (out.recent.active["2026-11"] || []).slice(0, 300);
+if (nov.length) {
+  const days = {}; let found = 0;
+  for (let i = 0; i < nov.length; i += 100) {
+    const r = await holds("tech", nov.slice(i, i + 100), "mispar_rechev,rishum_rishon_dt");
+    if (!r) { found = null; break; }
+    for (const x of r) { found++; const d = String(x.rishum_rishon_dt || "none"); days[d] = (days[d] || 0) + 1; }
+  }
+  out.activeNovInTech = { asked: nov.length, found, days };
+}
+console.log(`part 1: months read, ${failed} reads failed`);
+
+// 2. the technical register's newest rows by first registration day (a tie-breaker keeps the pages apart where the server accepts one)
+let tech = await rows("tech", {}, "mispar_rechev,rishum_rishon_dt", "rishum_rishon_dt desc, _id", 3 * PAGE);
+out.tech.sort = "rishum_rishon_dt desc, _id";
+if (!tech) { tech = await rows("tech", {}, "mispar_rechev,rishum_rishon_dt", "rishum_rishon_dt desc", 3 * PAGE); out.tech.sort = "rishum_rishon_dt desc"; }
+out.tech.pages = tech ? Math.ceil(tech.length / PAGE) : 0;
+for (const x of tech || []) { const d = String(x.rishum_rishon_dt || "none"); (out.tech.plates[d] = out.tech.plates[d] || []).push(Number(x.mispar_rechev)); }
+for (const [d, l] of Object.entries(out.tech.plates)) out.tech.perDay[d] = l.length;
+const days = Object.keys(out.tech.plates).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d)).sort().reverse().slice(0, 60);
+for (const d of days) {
+  const sample = [...new Set(out.tech.plates[d])].slice(0, 100), row = { n: sample.length };
+  for (const k of ["active", "owners", "cont"]) { const r = await holds(k, sample); row[k] = r ? new Set(r.map(x => Number(x[S[k].field]))).size : null; }
+  out.tech.byDay[d] = row;
+}
+console.log(`part 2: ${out.tech.pages} pages, ${days.length} days checked, ${failed} reads failed`);
 
 out.errors = errors;
 fs.mkdirSync("out", { recursive: true });
