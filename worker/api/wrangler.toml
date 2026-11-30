@@ -2,15 +2,17 @@ name = "luchit-api"
 main = "worker.js"
 compatibility_date = "2026-10-13"   # as set live in the dashboard
 routes = [{ pattern = "luchit.app/api/*", zone_name = "luchit.app" }]
-workers_dev = true     # as live
+workers_dev = false    # CEO review 12.11.2026: the workers.dev address skipped the zone WAF rate rule; turned off in the dashboard first (the deploy refuses a mismatch)
 preview_urls = false   # as live
 keep_vars = true   # no [vars] block at all: the values live in the dashboard, so a deploy can never blank or change them
 # Dashboard variables (Settings > Variables and Secrets, type Text), read by worker.js:
 #   BREVO_LIST_ID       numeric id of the "Magazine" list in Brevo
 #   BREVO_B2B_LIST_ID   numeric id of the business waitlist in Brevo
+#   BREVO_B2B_UPDATES_LIST_ID  numeric id of the separate "business updates" list (only signed opt-in clicks; must differ from the waitlist)
 #   NOTIFY_TO           where a business lead is mailed (unset = the support inbox luchit.app.service@gmail.com, the default in worker.js)
+#   BIZ_KEY_EXP        optional, YYYY-MM-DD: when dealer keys from /api/business-key expire (default 2027-03-31, the beta)
 #   GA_MEASUREMENT_ID   optional, G-XXXXXXXXXX of the web data stream, together with the secret GA_API_SECRET
-# Secrets (never in this file): BREVO_KEY; optional CONFIRM_SECRET and GA_API_SECRET.
+# Secrets (never in this file): BREVO_KEY; BIZ_SIGNING_KEY (dealer keys: Ed25519 private key from biz-keygen.mjs, Dudu pastes it); optional CONFIRM_SECRET and GA_API_SECRET.
 [observability]
 enabled = false   # Workers Logs would keep request URLs, and a confirm link carries the email address (?e=): not kept
 [version_metadata]

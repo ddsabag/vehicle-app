@@ -36,6 +36,8 @@ on:
       - "SEO auto-publish"
       - "Web watch"
       - "Magazine"
+      - "Magazine launch"
+      - "Model pages rebuild"
       - "Experimenter"
       - "Market data"
       - "Model catalogue"
@@ -204,6 +206,9 @@ jobs:
           # (5.11.2026: it pages too). One cancelled before any of its jobs ran is passed over, and so is one that succeeded without running any of the failed
           # jobs. Anything else (a success of one of those jobs, an API error, other jobs, an older failure) counts as a first failure.
           repeat=""
+          # a re-run (attempt 2 or later) of a run that failed: its first attempt already told, so this is the same episode, quiet (24.11.2026: the
+          # UI guardian's re-run by hand rang loud again at 08:02 after the night message and the morning ring)
+          if [ "${ATTEMPT:-1}" -gt 1 ] 2>/dev/null; then repeat=1; fi
           now=$(date -d "${RUN_CREATED:-now}" +%s 2>/dev/null) || now=$(date +%s)
           for r in $runs; do
             IFS=: read -r num id st concl ev at <<<"$r"
