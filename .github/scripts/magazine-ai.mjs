@@ -113,6 +113,21 @@ export function misplaced(facts, text) {
   }
   return null;
 }
+// the number check, for any writer that has a fact sheet (launch-piece.mjs): every number written in digits must appear in the facts as
+// given (thousands commas aside), and so must every number a percentage or a range is built from; small counts (0-12) and the years
+// 2020-2030 pass. allowedNumbers(...sources) collects the numbers of JSON-able sources; unknownNumber(text, allowed) gives the first one
+// that is not there, or null.
+export function allowedNumbers(...sources) {
+  const a = new Set();
+  for (const src of sources) for (const m of JSON.stringify(src ?? "", null, 1).matchAll(NUM)) a.add(m[0].replace(/,/g, ""));
+  for (let i = 0; i <= 12; i++) a.add(String(i));
+  for (let y = 2020; y <= 2030; y++) a.add(String(y));
+  return a;
+}
+export function unknownNumber(text, allowed) {
+  for (const m of String(text ?? "").matchAll(NUM)) { const n = m[0].replace(/,/g, "").replace(/\.$/, ""); if (!allowed.has(n)) return m[0]; }
+  return null;
+}
 // an edit keeps the draft's facts: the same item counts, and in every field the same numbers and the same names
 const parts = a => [a.lead, a.bodies_p, a.ytd_p, ...a.tldr, ...a.faq.flatMap(x => [x.q, x.a])];
 function sameFacts(facts, a, b) {
@@ -263,5 +278,8 @@ if (process.argv[1] && process.argv[1].endsWith("magazine-ai.mjs") && process.ar
   const swaps = [["טויוטה הובילה עם 2,065 מסירות, ואחריה צ'רי עם 2,687.", "2,065 next to טויוטה"], ["טסלה MODEL Y הובילה עם 2,011 מסירות.", "2,011 next to טסלה MODEL Y"],
     ["אחריה צ'רי עם 2,687 וטויוטה עם 2,065.", "2,687 next to צ'רי"], ["נמסרו 2,765 רכבי סדאן.", "2,765 next to סדאן"], ["JAECOO עם 879 מסירות.", "879 next to JAECOO"]];
   ok(swaps.every(([t, w]) => misplaced(facts, t) === w), "a count by another entry's name is caught, also a maker beside its own model's count");
+  { const al = allowedNumbers({price: "180,000", range: "468-484"}, [{n: 5341}]);
+    ok(unknownNumber("המחיר 180,000 ₪, טווח 468 עד 484 ק\"מ, 5,341 מסירות ב-2026 ב-3 גרסאות.", al) === null && unknownNumber("נמסרו 5,342 רכבים", al) === "5,342",
+      "allowedNumbers / unknownNumber: numbers of the fact sheet pass, with or without commas; any other is caught"); }
   console.log(bad ? `${bad} failed` : "selftest ok"); process.exit(bad ? 1 : 0);
 }

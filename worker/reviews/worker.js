@@ -47,6 +47,7 @@ const RX = {
 };
 const APP = /אפליקצי|יישומון|\bapp\b|application/i;
 const NEG = /רמאי|עקץ|עוקץ|(?<![א-ת])נוכל(?:ים|ת)?(?![א-ת])|שיקר|שקר|הסתיר|הונא|רימה|\bscam|\blied\b|\bliar|cheat|fraud|rip-?off/i;
+const PRICE_BAD = new RegExp(`${HE("יקר(?:ה|ים)?")}|החזר כספי|זיכוי|חויבתי|חייבו|גבו (?:ממני|כסף)|\\bexpensive|overpriced|refund|\\bcharged\\b|too much`, "i");
 function classify(text, stars) {
   const t = String(text || "");
   if (RX.crash.test(t) && APP.test(t)) return "crash";   // the app itself failed, even when a seller is mentioned
@@ -54,12 +55,12 @@ function classify(text, stars) {
   if (RX.crash.test(t)) return "crash";
   if (RX.data.test(t)) return "data";   // before bug: "שגיאה בשנת הייצור", "data error"
   if (RX.bug.test(t)) return "crash";
-  if (RX.price.test(t)) return "price";
+  if (RX.price.test(t) && (stars <= 3 || PRICE_BAD.test(t))) return "price";   // a happy review that says "בלי תשלום" or "worth the money" is praise (strategy audit 22.11)
   if (RX.feature.test(t)) return "feature";
   if (stars >= 4 || (stars === 3 && RX.praise.test(t))) return "praise";
   return "other";
 }
-// 7-8 digit plates as written in Israel: 1234567, 12345678, 12-345-67, 123-45-678; separator = any whitespace (also a non-breaking space)
+// 7-8 digit plates as written in Israel: 7654321, 12345678, 76-543-21, 123-45-678; separator = any whitespace (also a non-breaking space)
 // or - – — . / _ with optional spaces around it. Not part of a longer digit run; exempt only after a phone prefix (050-1234567, 03 1234567).
 const SEP = String.raw`(?:\s*[-–—./_]\s*|\s+)`;
 const PLATE = new RegExp(String.raw`(?<!(?<!\d)0\d{1,2}${SEP}?)(?<!\d)(?:\d{7,8}|\d{2}${SEP}\d{3}${SEP}\d{2}|\d{3}${SEP}\d{2}${SEP}\d{3})(?!\d)`);

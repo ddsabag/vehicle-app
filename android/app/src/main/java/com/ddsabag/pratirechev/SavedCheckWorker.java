@@ -28,6 +28,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -188,7 +189,7 @@ public class SavedCheckWorker extends Worker {
         if (due == null || due.length() < 10) return;
         Date end = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(due.substring(0, 10));
         if (end == null) return;
-        long days = TimeUnit.MILLISECONDS.toDays(end.getTime() - startOfToday());
+        long days = Math.round((end.getTime() - startOfToday()) / 86400000.0);   // rounded like checkTest: a 23-hour DST day is still a day
         int stage;
         if (days <= -7 && days >= -14) stage = -7;
         else if (days >= 0 && days <= 7) stage = 7;
@@ -218,63 +219,63 @@ public class SavedCheckWorker extends Worker {
     private void checkRecalls(Context c, SharedPreferences p, String plate, String name) throws Exception {
         if (!budget(c)) return;
         JSONArray rows = query(RECALLS, "MISPAR_RECHEV", plate);
+        List<String> ids = new ArrayList<>();
         Set<String> now = new HashSet<>();
-        for (int i = 0; i < rows.length(); i++) now.add(rows.getJSONObject(i).optString("RECALL_ID"));
-        String key = "recalls_" + plate;
-        // the first check only records what is already known, so saving a car never triggers an alert
-        if (p.contains(key)) {
-            Set<String> known = p.getStringSet(key, new HashSet<>());
-            boolean fresh = false;
-            for (String id : now) if (!known.contains(id)) fresh = true;
-            if (!now.isEmpty()) p.edit().remove("miss_" + key).apply();
-            if (!fresh && known.size() > now.size() && now.isEmpty() && !repeated(p, key)) return;   // the register answered with nothing: unknown, not "closed"; alert only when it repeats
-            if (!fresh && known.size() > now.size()) {
-                notify(c, plate, "recall", ("recall" + plate).hashCode(),
-                        "ריקול נסגר ברכב " + fmtPlate(plate),
-                        (name.isEmpty() ? "" : name + ": ") + "ריקול שהיה פתוח כבר לא מופיע ברשימה. כדאי לוודא שהתיקון בוצע.");
-            }
-            for (String id : now) {
-                if (!known.contains(id)) {
-                    notify(c, plate, "recall", ("recall" + plate).hashCode(),
-                            "ריקול חדש לרכב " + fmtPlate(plate),
-                            (name.isEmpty() ? "" : name + ": ") + "נפתח ריקול חדש. כדאי לתאם תיקון אצל היבואן.");
-                    break;
-                }
-            }
+        for (int i = 0; i < rows.length(); i++) { String id = rows.getJSONObject(i).optString("RECALL_ID", "").trim(); ids.add(id); if (!id.isEmpty()) now.add(id); }
+        String key = "recalls_" + plate, seenKey = "recalls_seen_" + plate;
+        // the first check only records what is already known, so saving a car never triggers an alert (AlertRules.recalls)
+        Set<String> known = p.contains(key) ? new HashSet<>(p.getStringSet(key, new HashSet<>())) : null;
+        Set<String> seen = p.contains(seenKey) ? new HashSet<>(p.getStringSet(seenKey, new HashSet<>())) : null;
+        AlertRules.Recall r = AlertRules.recalls(seen, known, ids);
+        if (r.unknown) return;   // a row without RECALL_ID: the answer is not trusted, nothing is sent or stored
+        if (!now.isEmpty()) p.edit().remove("miss_" + key).apply();
+        if (r.alert) {
+            notify(c, plate, "recall", ("recall" + plate).hashCode(),
+                    "ריקול חדש לרכב " + fmtPlate(plate),
+                    (name.isEmpty() ? "" : name + ": ") + "נפתח ריקול חדש. כדאי לתאם תיקון אצל היבואן.");
         }
-        p.edit().putStringSet(key, now).apply();
+        // recalls_ keeps the last answer for checkTest; an empty answer for a car that had recalls replaces it only when it repeats
+        boolean hold = known != null && !known.isEmpty() && now.isEmpty() && !repeated(p, key);
+        SharedPreferences.Editor e = p.edit().putStringSet(seenKey, r.seen);
+        if (!hold) e.putStringSet(key, now);
+        e.apply();
     }
 
-    /** A new row in the ownership log means the car changed hands (the log is monthly) */
+    /** A new row in the ownership log means the car changed hands (the log is monthly); the stored count is the highest seen (AlertRules.owners) */
     private void checkOwners(Context c, SharedPreferences p, String plate, String name) throws Exception {
         if (!budget(c)) return;
         int now = query(OWNERS, "mispar_rechev", plate).length();
         String key = "owners_" + plate;
         if (now == 0 && p.getInt(key, 0) > 0) return;   // an empty answer for a car that had owners is a register hiccup, not a change
-        if (p.contains(key) && now > p.getInt(key, now)) {
+        AlertRules.Count r = AlertRules.owners(p.contains(key) ? p.getInt(key, 0) : null, now);
+        if (r.alert) {
             notify(c, plate, "owner", ("owner" + plate).hashCode(),
                     "בעלות חדשה לרכב " + fmtPlate(plate),
                     (name.isEmpty() ? "" : name + ": ") + "נרשמה בעלות חדשה ברכב.");
         }
-        p.edit().putInt(key, now).apply();
+        p.edit().putInt(key, r.store).apply();
     }
 
     /**
      * A car that was active and is no longer in the active register. This check reads only that register, so it cannot tell a car off the
      * road from one registered as inactive (the page reads the car's own register and says which): the alert says what the register shows.
+     * Sent only after the second empty answer in a row, and only when the register itself is not empty (AlertRules.status).
      */
     private void checkStatus(Context c, SharedPreferences p, String plate, String name) throws Exception {
         if (!budget(c)) return;
         boolean active = query(ACTIVE, "mispar_rechev", plate).length() > 0;
         String key = "active_" + plate;
+        boolean was = p.getBoolean(key, false);
         if (active) p.edit().remove("miss_" + key).apply();
-        if (p.getBoolean(key, false) && !active && !repeated(p, key)) return;   // the first empty answer is unknown (the register has empty days); the second in a row is news
-        if (p.getBoolean(key, false) && !active) {
+        boolean rep = was && !active && repeated(p, key);
+        AlertRules.Status s = AlertRules.status(was, active, rep, rep ? registerTotal(ACTIVE) : null);
+        if (s.unknown) return;   // the first empty answer, or an empty or unreachable register: unknown
+        if (s.alert) {
             notify(c, plate, "status", ("status" + plate).hashCode(),
                     "הרכב " + fmtPlate(plate) + " כבר לא במאגר הרכבים הפעילים",
                     (name.isEmpty() ? "" : name + ": ") + "ייתכן שירד מהכביש, וייתכן שנרשם כלא פעיל. פתחו את הרכב באפליקציה כדי לראות מה רשום.");
         }
-        p.edit().putBoolean(key, active).apply();
+        p.edit().putBoolean(key, s.store).apply();
     }
 
     /**
@@ -403,7 +404,7 @@ public class SavedCheckWorker extends Worker {
             if (exp.length() < 10) continue;
             Date end = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(exp.substring(0, 10));
             if (end == null) continue;
-            long days = TimeUnit.MILLISECONDS.toDays(end.getTime() - startOfToday());
+            long days = Math.round((end.getTime() - startOfToday()) / 86400000.0);   // rounded like checkTest: a 23-hour DST day is still a day
             int stage;
             if (days < 0 && days >= -3) stage = -1;
             else if (days == 0) stage = 0;
@@ -432,10 +433,15 @@ public class SavedCheckWorker extends Worker {
         JSONArray rows = query(ACTIVE, "mispar_rechev", plate);
         if (rows.length() == 0) return;
         JSONObject r = rows.getJSONObject(0);
-        String sig = r.optString("shinui_mivne_ind", "") + "|" + r.optString("gapam_ind", "") + "|" + r.optString("shnui_zeva_ind", "") + "|" + r.optString("shinui_zmig_ind", "");
+        String[] f = {"shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"};
+        boolean[] has = new boolean[f.length];
+        String[] vals = new String[f.length];
+        for (int i = 0; i < f.length; i++) { has[i] = r.has(f[i]); vals[i] = r.optString(f[i], ""); }
+        String sig = AlertRules.modsSig(has, vals);
+        if (sig == null) return;   // a field missing from the row (a renamed column): unknown, nothing is sent or stored
         String key = "mods_" + plate;
         String old = p.getString(key, null);
-        if (old != null && !old.equals(sig)) {
+        if (AlertRules.modsAlert(old, sig)) {
             notify(c, plate, "mods", ("mods" + plate).hashCode(),
                     "נרשם שינוי ברכב " + fmtPlate(plate),
                     (name.isEmpty() ? "" : name + ": ") + "במאגר הרכבים נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים.");
@@ -540,6 +546,17 @@ public class SavedCheckWorker extends Worker {
         return miss >= 2;
     }
 
+    /** The register's own row count (limit=0, no filter), or null when the request failed: an empty register is not news about one car */
+    private static Long registerTotal(String resource) {
+        try {
+            JSONObject j = new JSONObject(fetch(API + "?resource_id=" + resource + "&limit=0"));
+            if (!j.optBoolean("success")) return null;
+            return j.getJSONObject("result").optLong("total", 0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static JSONArray query(String resource, String field, String plate) throws Exception {
         Exception last = null;
         boolean ok = false;
@@ -607,7 +624,11 @@ public class SavedCheckWorker extends Worker {
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(pi)
-                .setAutoCancel(true);
+                .setAutoCancel(true)
+                // on a locked screen: no plate and no nickname, only that a saved car has news
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notify).setColor(0xFFFFC400)
+                        .setContentTitle("עדכון לרכב שמור").setContentText("פתחו את לוחית לפרטים").build());
         if (!budget(c) || !NotificationManagerCompat.from(c).areNotificationsEnabled()) return false;   // at most 4 a week, and a blocked notification does not spend the budget
         try {
             NotificationManagerCompat.from(c).notify(id, b.build());

@@ -134,8 +134,17 @@ async function modelRowsMine(id, R) {
 let RECALL_LIST = null;
 async function recallList() {
   if (RECALL_LIST) return RECALL_LIST;
-  const all = []; let total = Infinity;
-  for (let off = 0; off < total; off += 1000) { const r = await search(MODEL.recalls, {limit: 1000, offset: off}); total = r.total; all.push(...r.records); if (!r.records.length) break; }
+  // sorted by _id to a short page with nothing past it (deep audit 22.11 B5): unsorted pages are not stable and r.total is no measure. A read
+  // that stops early or finds nothing throws, and the recall checks are skipped with a NOTE rather than run on part of the list
+  const all = [];
+  for (let off = 0; ; off += 1000) {
+    const r = await search(MODEL.recalls, {limit: 1000, offset: off, sort: "_id"}); all.push(...r.records);
+    if (r.records.length < 1000) {
+      if (!all.length) throw new Error("the recall list answered no rows");
+      if ((await search(MODEL.recalls, {limit: 1, offset: all.length, sort: "_id"})).records.length) throw new Error(`the read stopped after ${all.length} rows, and the list goes on`);
+      break;
+    }
+  }
   return RECALL_LIST = all;
 }
 // brand of the register's maker name -> the recall list's TOZAR_TEUR (English); my own table
@@ -342,7 +351,7 @@ async function readPage(plate) {
     await page.waitForFunction(() => document.querySelector("#out .id-card") || document.querySelector("#out .msg.edge"), null, {timeout: 50000});
     net.ms = Date.now() - net.t0;
     const edge = await page.evaluate(() => { const m = document.querySelector("#out .msg.edge"); return m ? m.textContent.replace(/\s+/g, " ").trim() : ""; });
-    if (edge) return {edge: edge.replace(/\d[\d-]{5,}/g, "<plate>"), perr, net};
+    if (edge) return {edge: edge.replace(/\d[\d-]{3,}/g, "<plate>"), perr, net};   // 22.11 audit: 5-digit plates too (was 6+ characters)
     await page.waitForTimeout(1200);
     const head = await page.evaluate(() => {
       const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim(), o = document.querySelector("#out");
@@ -621,7 +630,7 @@ function compare(c, X, P) {
     const regK = ownK(R.baalut), last = own[own.length - 1], inLog = !!last && (regK === "other" || sameOwnK(regK, ownK(last.baalut)));
     const curK = regK !== "other" ? regK : last ? ownK(last.baalut) : "";
     const card = cardOf(P, "overview", /^היסטוריית בעלויות$/), mirror = P.head.ownMirror;
-    const road = ym(R.moed_aliya_lakvish) || (isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 0, 1) : null), floor = !road || road < new Date(2017, 0, 1);
+    const road = ym(R.moed_aliya_lakvish) || ym(R.rishum_rishon_dt) || (isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 0, 1) : null), floor = !road || road < new Date(2017, 0, 1);   // as the app (onRoad: the first registration before the year)
     // 22.11 (index.html handExtra, product ce2109e1; deep audit 19.11 c035): a current owner the log does not hold yet is one more hand, "at least"
     const extra = own.length > 0 && !cancelled && !inLog && !E(R.baalut) && regK !== "dealer";
     const hands = own.filter(r => !DEALER.test(r.baalut)), n = hands.length + (extra ? 1 : 0), fo = String(R.mkoriut_nm || "").replace(/"/g, "").trim();
@@ -712,7 +721,7 @@ function compare(c, X, P) {
       return N(r.SHNAT_RECALL) >= now.getFullYear() - ABSENT_YEARS ? "absent" : "nolist"; };
     // as the app since 22.11 (spec item 3a, afterRoad in index.html): a recall of cars built after this one went on the road is of other years
     const onRoadYM = (() => { const m = String(R.moed_aliya_lakvish || "").match(/^((?:19|20)\d{2})-(\d{1,2})/) || String(R.rishum_rishon_dt || "").match(/^((?:19|20)\d{2})-(\d{1,2})/);
-      return m ? {m: +m[1] * 12 + +m[2] - 1, y: +m[1]} : !isNaN(y) ? {m: y * 12, y} : null; })();
+      return m ? {m: +m[1] * 12 + +m[2] - 1, y: +m[1]} : !isNaN(y) ? {m: y * 12 + 11, y} : null; })();   // as the app (index.html onRoad): with only the production year, December of it
     const buildFrom = x => { const s = String(x || "").trim(); let m;
       if ((m = s.match(/^((?:19|20)\d{2})-(\d{1,2})/))) return {m: +m[1] * 12 + +m[2] - 1};
       if ((m = s.match(/^(?:\d{1,2}[/.])?(\d{1,2})[/.]((?:19|20)\d{2})$/))) return {m: +m[2] * 12 + +m[1] - 1};
@@ -990,6 +999,8 @@ for (const c of order) {
   if (blip(P)) { console.log(`  ${c.id}: the app could not reach the ministry (${P.net.failed} of ${P.net.n} requests failed in the browser); opening it again in 30s`); cool(30000); P = await readPage(c.plate); }
   let X; try { X = await raw(c); } catch (e) { console.log(`CASE ${c.id} ${mask(c.plate)} raw read failed: ${e.message}`); continue; }
   if (blip(P) && X.primary) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the app could not reach the ministry twice (${P.net.failed} of ${P.net.n} requests failed in the browser), while my reads did`); continue; }
+  // 22.11 audit: my own register reads failed and found no car: an outage on both sides, not "the app says not found, and so do I"
+  if (!X.primary && Object.keys(X.errs).length) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: my reads failed too (${Object.keys(X.errs).join(", ")})`); continue; }
   if (P.net.bad.length) { infra.push(c.id); cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the ministry refused ${P.net.bad.length} of the app's requests again`); continue; }
   const R = X.R;
   if (P.edge) { const ln = `CASE ${c.id} ${mask(c.plate)} ${X.primary || "-"} page: ${P.edge.slice(0, 90)} | after ${Math.round(P.net.ms / 1000)}s, app requests=${P.net.n} failed-in-browser=${P.net.failed} | in my reads: ${Object.entries(X.sets).filter(([, r]) => r.length).map(([k]) => k).join(",") || "nothing"} errs: ${Object.keys(X.errs).join(",") || "-"}`; console.log(ln);

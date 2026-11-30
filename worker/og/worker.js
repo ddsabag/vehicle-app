@@ -5,18 +5,19 @@
 
 /* Short source links (marketing plan decision 1, 2026-10-19): luchit.app/go/<code> answers a 302 to the home page with the channel's
    campaign tags, so a bio link or a post is counted by source (GA4 session source, the page's link_landing event, the Play referrer).
-   Optional ?c=<topic> becomes utm_campaign (letters and _ only, as the page keeps them). Sources are letters only, at most 12. */
+   Optional ?c=<topic> becomes utm_campaign (letters, digits and _ only, as lib/cfb.js keeps them). Sources are letters only, at most 12;
+   punctuation pasted after the code (/go/fb. or /go/fb)) is ignored, and an unknown code goes to the home page. */
 const GO = {
   tiktok: ["tiktok", "social", "bio"], ig: ["instagram", "social", "bio"], fb: ["facebook", "social", "post"], li: ["linkedin", "social", "post"],
   yt: ["youtube", "social", "bio"], wa: ["whatsapp", "social", "message"], mail: ["newsletter", "email", "magazine"],
   press: ["press", "referral", "article"], qr: ["qr", "print", "qr"], dealer: ["dealer", "referral", "dealer"],
 };
 function goLink(u) {
-  const m = u.pathname.toLowerCase().match(/^\/go(?:\/([a-z]*))?\/?$/);
+  const m = u.pathname.toLowerCase().match(/^\/go(?:\/([a-z]*)[^a-z/]*)?\/?$/);
   if (!m) return null;
-  const g = GO[m[1] || ""];
+  const g = Object.hasOwn(GO, m[1] || "") ? GO[m[1]] : null;
   if (!g) return new Response(null, {status: 302, headers: {location: u.origin + "/", "cache-control": "no-store"}});
-  const c = (u.searchParams.get("c") || "").toLowerCase().replace(/[^a-z_]/g, "").slice(0, 24) || g[2];
+  const c = (u.searchParams.get("c") || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24) || g[2];
   const to = `${u.origin}/?utm_source=${g[0]}&utm_medium=${g[1]}&utm_campaign=${c}`;
   return new Response(null, {status: 302, headers: {location: to, "cache-control": "no-store"}});
 }
@@ -54,7 +55,8 @@ async function plateInfo(plate) {
     rows(RECALL, {MISPAR_RECHEV: Number(plate)}),
     rows(CANCELLED, {mispar_rechev: [plate, plate.padStart(7, "0"), plate.padStart(8, "0")]}),   // text column, zero-padded in old rows
   ]);
-  const v = (act && act[0]) || (can && can[0]); if (!v) return null;
+  if (act === null) return null;   // the active register did not answer: a cancelled row alone is not the car's state (data D9), so the generic preview
+  const v = act[0] || (can && can[0]); if (!v) return null;
   const cancelled = act !== null && !act[0] && !!(can && can[0]);   // only when the active register answered and does not list the car
   const lic = cancelled ? null : licKind(v.tokef_dt, v.mivchan_acharon_dt), nRec = rec ? rec.length : null;
   const recs = nRec ? (nRec === 1 ? ", ריקול פתוח" : `, ${nRec} ריקולים פתוחים`) : "";
@@ -91,13 +93,16 @@ export default {
     const go = (req.method === "GET" || req.method === "HEAD") && /^\/go/i.test(u.pathname) && goLink(u);
     if (go) return versioned(go, env);
     const res = await fetch(req);
-    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return res;
+    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res);
     const plate = (u.searchParams.get("plate") || "").replace(/\D/g, "");
     const cmp = u.searchParams.get("cmp"), compare = u.searchParams.get("compare");
     let title, desc, image;
     if ((cmp && cmp.length < 4000) || (compare && compare.length < 400)) {
       const c = await cmpInfo(cmp || compare, !cmp);
       if (c) { title = `השוואת ${c.n} רכבים בלוחית`; desc = (c.names.some(n => n !== "רכב" && n !== "דגם") ? c.names.join(" מול ") + ". " : "") + "טסט, ריקולים, ק״מ ומפרט זה לצד זה, ממאגרי משרד התחבורה."; }
+    } else if (plate.replace(/^0+/, "") === "7654321") {   // the app's built-in sample car (DEMO_PLATE): no register holds it, so it is never looked up
+      title = "רכב לדוגמה · בדיקת רכב בלוחית";
+      desc = "דוח לדוגמה עם נתונים להמחשה. בודקים כל רכב לפי מספר רישוי: בעלויות, טסט, ריקולים וק״מ ממאגרי משרד התחבורה.";
     } else if (plate.length >= 5 && plate.length <= 8) {
       const p = await plateInfo(plate);
       if (p) {
@@ -106,7 +111,7 @@ export default {
         if (p.tone) image = `${u.origin}/og-${p.tone}.png`;
       }
     }
-    if (!title) return res;
+    if (!title) return secured(res);
     const set = (prop, val) => ({element(e) { e.setAttribute("content", val); }});
     const out = new HTMLRewriter()
       .on('meta[property="og:title"]', set("t", title))
@@ -118,9 +123,24 @@ export default {
       .on('meta[name="twitter:image"]', set("i", image || u.origin + "/og.png"))
       .on('meta[property="og:image:alt"]', set("a", image ? "דוח רכב בלוחית" : "לוחית, בדיקת רכב לפי מספר"))
       .transform(res);
-    return versioned(out, env);
+    return secured(versioned(out, env));
   },
 };
+
+// Security headers on every answer (CEO review 12.11.2026, F2): GitHub Pages cannot set them. Nothing users see changes: the CSP is
+// Report-Only (the browser only notes what it would block), and the other three are the standard safe values. Enforce the CSP after
+// 22.11 and two weeks of clean reports. A header the origin already sends is kept as it is.
+export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net static.cloudflareinsights.com",
+  "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
+  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
+export function secured(r) {
+  let out;
+  try { out = new Response(r.body, r); } catch { return r; }   // an answer that cannot be copied goes out untouched
+  for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", CSP);
+  return out;
+}
 
 // which version answered (binding CF_VERSION_METADATA in wrangler.toml): the Workers deploy check waits for the new one
 function versioned(r, env) {

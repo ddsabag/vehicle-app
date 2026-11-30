@@ -3,6 +3,10 @@
 //   GET  /api/confirm?e=<email>&x=<expiry>&t=<signature>      -> verifies the signature, adds the contact to the Brevo list, redirects to /magazine/?subscribed=1
 //   POST /api/waitlist   { name, company, type, interest, email, phone, notes, consent:true, website:"" } -> business waitlist (/business/): contact into Brevo list BREVO_B2B_LIST_ID,
 //                        a notification mail to NOTIFY_TO, and (optional) a cookie-less GA4 event b2b_lead_submit through the Measurement Protocol
+//   POST /api/business-key { name, company, type, size, email, phone, notes, consent:true, marketing?:true, website:"" } -> the dealer beta (strategy's dealer offer, Dudu 20.11.2026,
+//                        phase 1): a contact (no list), and a signed dealer key LD1.<payload>.<sig> mailed to the address (never in the
+//                        answer, so the address is verified). Off (404) unless flags.json on the flags branch says "biz_signup": true.
+//                        Secret BIZ_SIGNING_KEY (Ed25519 private key, PKCS8 base64; Dudu pastes it, made by biz-keygen.mjs). Var BIZ_KEY_EXP (YYYY-MM-DD, default 2027-06-30, a technical ceiling).
 // A confirmed subscription also sends (optional) a cookie-less GA4 event newsletter_confirm, so /live can count subscribers.
 // Route: luchit.app/api/*   Secret: BREVO_KEY (also signs the links; CONFIRM_SECRET is used instead if you set it)   Vars: BREVO_LIST_ID, BREVO_B2B_LIST_ID, NOTIFY_TO
 // Optional for the GA4 event: GA_MEASUREMENT_ID (var, G-XXXXXXXX of a web data stream) and GA_API_SECRET (secret).
@@ -19,9 +23,9 @@ const redirect = v => new Response(null, { status: 302, headers: { location: `${
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/;
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function sign(env, email, exp) {
+async function sign(env, email, exp, kind = "confirm") {   // kind keeps a magazine link from opening the business opt-in
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.CONFIRM_SECRET || env.BREVO_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64u(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`confirm|${email}|${exp}`)));
+  return b64u(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${kind}|${email}|${exp}`)));
 }
 const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };   // constant time
 const brevo = (env, path, body) => fetch("https://api.brevo.com/v3" + path, { method: "POST", headers: { "api-key": env.BREVO_KEY, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
@@ -31,10 +35,11 @@ const BIZ_INTERESTS = ["נתוני רכב מרוכזים (API)", "דוחות מ�
 const PHONE_RE = /^[0-9+\-() ]{7,20}$/;
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const LIMITS = { ipHour: 5, toDay: 3, allDay: 150 };
+const LIMITS = { ipHour: 5, toDay: 3, allDay: 150, leadDay: 40 };   // leadDay: business leads a day in all (CEO review 12.11.2026: each one is a Brevo contact and a mail to the owner)
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-async function slot(kind, id, ttl) {   // a counter in the edge cache: { n } under a hashed key, kept for ttl seconds from its first use
-  const h = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`luchit-rl|${kind}|${id}`)));
+async function slot(kind, id, ttl, env) {   // a counter in the edge cache: { n } under a keyed hash (HMAC with the Worker's secret, so an IP or e-mail cannot be found from the key by trying values), kept for ttl seconds from its first use
+  const secret = env && (env.CONFIRM_SECRET || env.BREVO_KEY), msg = new TextEncoder().encode(`luchit-rl|${kind}|${id}`);
+  const h = hex(secret ? await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), msg) : await crypto.subtle.digest("SHA-256", msg));
   return { key: new Request(`https://luchit.app/__rl/${kind}/${h}`), ttl };
 }
 async function count(c) { try { const r = await caches.default.match(c.key); return r ? (await r.json()).n || 0 : 0; } catch { return 0; } }
@@ -58,9 +63,11 @@ async function waitlist(req, env, ctx) {
   if (name.length < 2 || company.length < 2) return json({ error: "fields" }, 400);
   if (!BIZ_TYPES.includes(type) || (interest && !BIZ_INTERESTS.includes(interest))) return json({ error: "choice" }, 400);
   if (!EMAIL_RE.test(email) || (phone && !PHONE_RE.test(phone))) return json({ error: "contact" }, 400);
-  const ipc = await slot("lead-ip", ipOf(req), 3600), ipn = await count(ipc);
+  const ipc = await slot("lead-ip", ipOf(req), 3600, env), ipn = await count(ipc);
   if (ipn >= LIMITS.ipHour) return tooMany();
-  await bump(ipc, ipn, ctx);
+  const allc = await slot("lead-all", new Date().toISOString().slice(0, 10), 86400), alln = await count(allc);
+  if (alln >= LIMITS.leadDay) return tooMany();   // per data centre, like the subscribe cap; the zone's WAF rate rule is the global one
+  await Promise.all([bump(ipc, ipn, ctx), bump(allc, alln, ctx)]);
 
   // A new contact is created with the form's details. An existing one is never overwritten (the Origin check stops browsers only, so anyone
   // could otherwise rewrite a real lead's name or phone, or stamp a subscriber with business consent): it is only added to the business list,
@@ -68,7 +75,8 @@ async function waitlist(req, env, ctx) {
   const list = Number(env.BREVO_B2B_LIST_ID);
   let existing = false;
   const r = await brevo(env, "/contacts", { email, listIds: [list], updateEnabled: false,
-    attributes: { FIRSTNAME: name, COMPANY_NAME: company, BUSINESS_TYPE: type, INTEREST: interest, PHONE: phone, NOTES: notes, SOURCE: "business", CONSENT_AT: new Date().toISOString() } });
+    attributes: { FIRSTNAME: name, COMPANY_NAME: company, BUSINESS_TYPE: type, INTEREST: interest, PHONE: phone, NOTES: notes, SOURCE: "business" } });   // no CONSENT_AT: the form's box covers contact about this request only, not updates (Communications Law 30A;
+  // strategy audit D12, 22.11.2026). Marketing consent is stamped only by the signed /api/confirm-b2b click.
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
     existing = r.status === 400 && err.code === "duplicate_parameter";
@@ -82,7 +90,7 @@ async function waitlist(req, env, ctx) {
       subject: `ליד עסקי חדש: ${type}`,
       htmlContent: `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.7"><b>פנייה חדשה מרשימת ההמתנה העסקית</b><br>${existing ? "<i>הכתובת כבר קיימת ב-Brevo: הפרטים כאן לא נשמרו שם ולא דרסו את הקיימים.</i><br>" : ""}שם: ${esc(name)}<br>עסק: ${esc(company)}<br>סוג: ${esc(type)}<br>עניין: ${esc(interest) || "לא צוין"}<br>אימייל: ${esc(email)}<br>טלפון: ${esc(phone) || "לא צוין"}<br>הודעה: ${esc(notes) || "ללא"}</div>` });
   } catch (e) { console.log("notify failed", String(e).slice(0, 200)); }
-  if (env.GA_MEASUREMENT_ID && env.GA_API_SECRET) {
+  if (!existing && env.GA_MEASUREMENT_ID && env.GA_API_SECRET) {   // a second form from an address already in Brevo is not a new lead on /live (audit 22.11)
     try {
       await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA_API_SECRET)}`, { method: "POST",
         body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "b2b_lead_submit", params: { business_type: type, interest: interest || "none" } }] }) });
@@ -91,12 +99,111 @@ async function waitlist(req, env, ctx) {
   return json({ ok: true });
 }
 
+/* dealer key (phase 1 of the dealer offer). The key carries no name and no address: {id: 8 random chars, plan: "dealer", exp: days since
+   1970-01-01, v: 1}, Ed25519-signed; the app and the site check it offline with the public key. Kill switch: "biz_signup" in flags.json on
+   the flags branch (read through the edge cache for 5 minutes; unreadable = off). */
+const FLAGS_URL = "https://raw.githubusercontent.com/ddsabag/vehicle-app/flags/flags.json";
+const BIZ_SIZES = ["1-5", "6-20", "21-100", "100+"];
+async function bizOn() {
+  try { const r = await fetch(FLAGS_URL, { cf: { cacheTtl: 300, cacheEverything: true } }); return r.ok && (await r.json()).biz_signup === true; } catch { return false; }
+}
+// lower-case letters only, the format the app and the site check (/^[a-z]{8}$/), and no digits, so /api/e never drops it as plate-like;
+// no i, l or o: the id may be read out over the phone. 23 letters: bytes from 230 up are drawn again, so every letter is equally likely
+const ID_ABC = "abcdefghjkmnpqrstuvwxyz";
+export async function dealerKey(pkcs8b64, expDay) {
+  let id = "";
+  while (id.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 230 && id.length < 8) id += ID_ABC[b % 23];
+  const payload = b64u(new TextEncoder().encode(JSON.stringify({ id, plan: "dealer", exp: expDay, v: 1 })));
+  const der = Uint8Array.from(atob(pkcs8b64.trim()), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]);
+  const sig = b64u(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode("LD1." + payload)));
+  return { id, key: `LD1.${payload}.${sig}` };
+}
+const KEY_HTML = (key, optin) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>לוחית לעסקים</title></head>
+<body dir="rtl" style="margin:0;padding:0;background:#f1f3f7"><table role="presentation" width="100%" dir="rtl" style="background:#f1f3f7"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" dir="rtl" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;border-top:5px solid #ffc400"><tr><td dir="rtl" align="right" style="padding:28px 32px;font-family:Assistant,'Segoe UI',Arial,Helvetica,sans-serif;color:#151a24;font-size:16px;line-height:1.75;text-align:right">
+<div style="font-size:22px;font-weight:800;margin-bottom:6px">לוחית לעסקים</div>
+<p style="margin:0 0 14px">זה קוד העסק שלכם. הוא פותח את כלי העסקים באתר ובאפליקציה. בתקופת הבטא הכלים חינם. לפני שנפתח תשלום נודיע לכם במייל, והכלים יישארו חינם עוד חודש מיום ההודעה. שום דבר לא יחויב אוטומטית.</p>
+<div dir="ltr" style="font-family:Consolas,Menlo,monospace;font-size:14px;background:#f1f3f7;border-radius:10px;padding:14px;word-break:break-all;text-align:left">${esc(key)}</div>
+<p style="margin:16px 0 6px"><b>שלושה צעדים:</b></p>
+<ol style="margin:0 0 14px;padding-right:20px"><li>מעתיקים את הקוד.</li><li>בלוחית, בהגדרות, בוחרים "קוד עסק".</li><li>מדביקים, ומופיע "קוד העסק פעיל".</li></ol>
+<p style="margin:0 0 6px">אפשר להשתמש בקוד בכמה מכשירים של העסק. לא רוצים להמשיך? לא צריך לעשות כלום, ולא נחייב אתכם. לביטול מיידי או לכל שאלה: <a href="mailto:support@luchit.app" style="color:#2a56c6">support@luchit.app</a>.</p>
+${optin ? `<p style="margin:16px 0 6px">ביקשתם לקבל גם עדכונים לעסקים. כדי לאשר, לחצו כאן: <a href="${esc(optin)}" style="color:#2a56c6;font-weight:700">אישור קבלת עדכונים</a>. בלי אישור לא נשלח לכם עדכונים.</p>` : ""}
+<p style="margin:14px 0 0;color:#6a7384;font-size:13px">קיבלתם את המייל הזה כי נרשמתם לתוכנית העסקים של לוחית באתר luchit.app/business. לא נרשמתם? אפשר להתעלם מהמייל.</p>
+</td></tr></table></td></tr></table></body></html>`;
+
+async function businessKey(req, env, ctx) {
+  if (!(await bizOn())) return json({ error: "not found" }, 404);
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  if (req.headers.get("origin") !== ORIGIN) return json({ error: "forbidden" }, 403);
+  if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ error: "type" }, 415);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad request" }, 400); }
+  if (b.website) return json({ ok: true });                         // honeypot
+  if (b.consent !== true) return json({ error: "consent" }, 400);
+  const s = (v, max) => String(v ?? "").trim().slice(0, max);
+  const name = s(b.name, 80), company = s(b.company, 100), type = s(b.type, 40), size = s(b.size, 10), phone = s(b.phone, 20), notes = s(b.notes, 600);
+  const email = s(b.email, 254).toLowerCase();
+  if (name.length < 2 || company.length < 2) return json({ error: "fields" }, 400);
+  if (!BIZ_TYPES.includes(type) || (size && !BIZ_SIZES.includes(size))) return json({ error: "choice" }, 400);
+  if (!EMAIL_RE.test(email) || (phone && !PHONE_RE.test(phone))) return json({ error: "contact" }, 400);
+  if (!env.BIZ_SIGNING_KEY) { console.log("business-key: no signing key"); return json({ error: "upstream" }, 502); }
+  const ipc = await slot("key-ip", ipOf(req), 3600), ipn = await count(ipc);
+  if (ipn >= LIMITS.ipHour) return tooMany();
+  const toc = await slot("key-to", email, 86400), ton = await count(toc);
+  if (ton >= LIMITS.toDay) { await bump(ipc, ipn, ctx); return json({ ok: true }); }   // the address already has its keys today: nothing new is sent
+  const allc = await slot("key-all", new Date().toISOString().slice(0, 10), 86400), alln = await count(allc);
+  if (alln >= LIMITS.leadDay) return tooMany();
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(env.BIZ_KEY_EXP || "") ? env.BIZ_KEY_EXP : "2027-06-30";   // a technical ceiling, not a promise (D13, Dudu 29.11.2026): no date in the mail; beta keys end through dealer_revoked
+  const expDay = Math.floor(Date.parse(until + "T00:00:00Z") / 864e5);
+  let k; try { k = await dealerKey(env.BIZ_SIGNING_KEY, expDay); } catch (e) { console.log("business-key: sign failed"); return json({ error: "upstream" }, 502); }
+
+  // updates to the business are a separate, unticked opt-in (b.marketing, Communications Law 30A; strategy audit 22.11.2026): the key mail then
+  // carries a signed link, and only that click puts the address on the business list with CONSENT_AT. The required box covers the key only.
+  const xexp = Date.now() + TTL_MS;
+  const optin = b.marketing === true ? `${ORIGIN}/api/confirm-b2b?e=${encodeURIComponent(email)}&x=${xexp}&t=${await sign(env, email, xexp, "b2b")}` : "";
+  // the key mail first: a contact without a key would look signed up while it has nothing; on a mail failure the user is told to try again
+  const mail = await brevo(env, "/smtp/email", { sender: { name: "לוחית לעסקים", email: "updates@luchit.app" }, to: [{ email }], replyTo: { email: "support@luchit.app" },
+    subject: "קוד העסק שלכם בלוחית", htmlContent: KEY_HTML(k.key, optin) });
+  if (!mail.ok) { console.log("brevo key mail", mail.status, "upstream error"); return json({ error: "upstream" }, 502); }
+  await Promise.all([bump(ipc, ipn, ctx), bump(toc, ton, ctx), bump(allc, alln, ctx)]);
+
+  let existing = false;
+  // best effort from here on: the key is already with the user. A new contact gets the form's details; an existing one is only added to the list
+  // (never overwritten, as in the waitlist). KEY_ID links the pseudonymous key id to the address in Brevo only.
+  try {
+    // no list and no CONSENT_AT here: the contact only links the key id to the address (support, cancelling a key)
+    const r = await brevo(env, "/contacts", { email, updateEnabled: false,
+      attributes: { FIRSTNAME: name, COMPANY_NAME: company, BUSINESS_TYPE: type, BUSINESS_SIZE: size, PHONE: phone, NOTES: notes, SOURCE: "dealer-key", KEY_ID: k.id } });
+    if (!r.ok) {
+      // the address is already in Brevo: its details are never overwritten, but the key id is appended to KEY_ID (comma list, newest last,
+      // at most 10), so every key stays linked to its address for support, cancelling and the pilot read (strategy audit 22.11.2026, D17)
+      existing = true;
+      const at = "https://api.brevo.com/v3/contacts/" + encodeURIComponent(email), H = { "api-key": env.BREVO_KEY, "content-type": "application/json", accept: "application/json" };
+      const g = await fetch(at, { headers: H }), old = g.ok ? String((await g.json()).attributes?.KEY_ID || "") : "";
+      const ids = [...old.split(",").map(x => x.trim()).filter(x => /^[a-z]{8}$/.test(x)), k.id].slice(-10).join(",");
+      await fetch(at, { method: "PUT", headers: H, body: JSON.stringify({ attributes: { KEY_ID: ids } }) });
+    }
+  } catch (e) { console.log("business-key contact failed", String(e).slice(0, 200)); }
+  try {   // the owner hears of each sign-up, as with the waitlist (the key itself is not in this mail)
+    await brevo(env, "/smtp/email", { sender: { name: "לוחית", email: "updates@luchit.app" }, to: [{ email: env.NOTIFY_TO || "luchit.app.service@gmail.com" }], replyTo: { email },
+      subject: `קוד עסק חדש: ${type}`,
+      htmlContent: `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.7"><b>הרשמה חדשה לתוכנית העסקים (קוד נשלח)</b><br>${existing ? "<i>הכתובת כבר קיימת ב-Brevo: הפרטים כאן לא נשמרו שם ולא דרסו את הקיימים.</i><br>" : ""}שם: ${esc(name)}<br>עסק: ${esc(company)}<br>סוג: ${esc(type)}<br>גודל: ${esc(size) || "לא צוין"}<br>אימייל: ${esc(email)}<br>טלפון: ${esc(phone) || "לא צוין"}<br>מזהה הקוד: ${esc(k.id)}<br>הודעה: ${esc(notes) || "ללא"}</div>` });
+  } catch (e) { console.log("notify failed", String(e).slice(0, 200)); }
+  if (env.GA_MEASUREMENT_ID && env.GA_API_SECRET) {
+    try {
+      await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA_API_SECRET)}`, { method: "POST",
+        body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "biz_key_issued", params: { business_type: type, size: size || "none" } }] }) });
+    } catch (e) { console.log("ga failed", String(e).slice(0, 200)); }
+  }
+  return json({ ok: true });
+}
+
 /* web usage events (index.html track() on the site): forwarded to the GA4 web stream. Only listed event names, short text or number params,
    nothing that looks like a plate or an email; no IP or user agent is passed on. Without GA_MEASUREMENT_ID/GA_API_SECRET it answers 204 and does nothing. */
-const WEB_EVENTS = new Set(["car_lookup", "search_no_result", "share", "share_open", "shared_next_check", "tab_view", "compare_open", "link_landing", "web_visit", "web_hint_click", "web_install_prompt", "web_install_click",
-  "link_out", "checklist_pdf", "simple_view", "market_open", "demo_open", "lookup_failed", "lookup_timeout", "lookup_slow", "settlement_shown", "buy_step_done", "calendar_reminder_shown", "calendar_reminder_click", "exp_expose",
+const WEB_EVENTS = new Set(["storage_lost", "car_lookup", "search_no_result", "share", "share_open", "shared_next_check", "tab_view", "compare_open", "link_landing", "web_visit", "web_hint_click", "web_install_prompt", "web_install_click",
+  "link_out", "checklist_pdf", "simple_view", "market_open", "demo_open", "lookup_failed", "lookup_timeout", "lookup_slow", "lookup_auto_retry", "settlement_shown", "buy_step_done", "calendar_reminder_shown", "calendar_reminder_click", "exp_expose",
   "upgrade_open", "buy_card_open", "camera_scan", "lookup_abort", "lookup_from_cache", "car_save", "car_unsave", "voice_search", "bulk_check", "zombie_shown", "simple_more", "alerts_toggle", "alert_kind", "doc_add", "doc_exp", "doc_scan", "trial_start", "trial_end_shown", "upgrade_purchase_start", "user_screenshot", "link_open", "lookup_repeat", "car_nick", "svc_add", "svc_cal", "check_open", "js_error",
-  "mine_set", "mine_unset", "road_docs", "history_pdf", "nav", "cars_mode", "alert_item", "home_sheet", "home_open", "file_cta_shown", "buy_stage", "transfer_check", "transfer_link", "seller_msg", "km_check", "match_check", "ask_gauge", "cf_doc_tap", "cf_doc_cancel"]);
+  "mine_set", "mine_unset", "road_docs", "history_pdf", "nav", "cars_mode", "alert_item", "home_sheet", "home_open", "file_cta_shown", "buy_stage", "transfer_check", "transfer_link", "seller_msg", "km_check", "match_check", "ask_gauge", "cf_doc_tap", "cf_doc_cancel", "inspect_fake_door", "inspect_fake_door_view"]);
 async function webEvent(req, env) {
   if (req.method !== "POST" || req.headers.get("origin") !== ORIGIN) return new Response(null, { status: 204 });
   if (/(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer/i.test(req.headers.get("user-agent") || "")) return new Response(null, { status: 204 });   // automated browsers are not users (as BOT_UA in index.html)
@@ -110,7 +217,8 @@ async function webEvent(req, env) {
     if (!/^[a-z_]{1,24}$/.test(k)) continue;
     if (typeof v === "number" && isFinite(v) && Math.abs(v) < 10000) params[k] = v;      // counts and flags only; a plate-sized number is dropped
     else if (typeof v === "boolean") params[k] = v ? 1 : 0;
-    else if (typeof v === "string" && !/@/.test(v) && v.replace(/[^0-9]/g, "").length < 5 && !/[\u0660-\u0669\u06F0-\u06F9]/.test(v)) params[k] = v.slice(0, 40);
+    // digits of any script count (\p{Nd}: Arabic-Indic, full-width and the rest), so a plate typed in another digit set is dropped too
+    else if (typeof v === "string" && !/@/.test(v) && v.replace(/\P{Nd}/gu, "").length < 5) params[k] = v.slice(0, 40);
   }
   const cid = /^\d{1,10}\.\d{1,10}$/.test(String(b.cid)) ? b.cid : crypto.randomUUID();
   try {
@@ -142,7 +250,21 @@ const app = {
       return redirect("1");
     }
 
+    if (url.pathname === "/api/confirm-b2b" && req.method === "GET") {   // the business-updates opt-in link from the key mail
+      const email = (url.searchParams.get("e") || "").toLowerCase(), exp = Number(url.searchParams.get("x")), t = url.searchParams.get("t") || "";
+      const to = v => new Response(null, { status: 302, headers: { location: `${ORIGIN}/business/?updates=${v}`, "cache-control": "no-store" } });
+      if (!EMAIL_RE.test(email) || !(exp > Date.now()) || !eq(t, await sign(env, email, exp, "b2b"))) return to("expired");
+      // its own list, never the waitlist: waitlist leads gave no marketing consent, so updates must go to a list that holds only these clicks
+      // (29.11.2026). Not set yet = the click is not stored and the page says it failed.
+      const ulist = Number(env.BREVO_B2B_UPDATES_LIST_ID);
+      if (!ulist || ulist === Number(env.BREVO_B2B_LIST_ID)) { console.log("confirm-b2b: BREVO_B2B_UPDATES_LIST_ID not set"); return to("error"); }
+      const r = await brevo(env, "/contacts", { email, listIds: [ulist], updateEnabled: true, attributes: { CONSENT_AT: new Date().toISOString() } });
+      if (!r.ok) { console.log("brevo contacts", r.status, "upstream error"); return to("error"); }
+      return to("1");
+    }
+
     if (url.pathname === "/api/waitlist") return waitlist(req, env, ctx);
+    if (url.pathname === "/api/business-key") return businessKey(req, env, ctx);
 
     if (url.pathname !== "/api/subscribe") return json({ error: "not found" }, 404);
     if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -153,11 +275,11 @@ const app = {
     if (b.consent !== true) return json({ error: "consent" }, 400);   // the unticked checkbox must have been ticked
     const email = String(b.email || "").trim().toLowerCase();
     if (email.length > 254 || !EMAIL_RE.test(email)) return json({ error: "email" }, 400);
-    const ipc = await slot("sub-ip", ipOf(req), 3600), ipn = await count(ipc);
+    const ipc = await slot("sub-ip", ipOf(req), 3600, env), ipn = await count(ipc);
     if (ipn >= LIMITS.ipHour) return tooMany();
-    const toc = await slot("sub-to", email, 86400), ton = await count(toc);
+    const toc = await slot("sub-to", email, 86400, env), ton = await count(toc);
     if (ton >= LIMITS.toDay) { await bump(ipc, ipn, ctx); return json({ ok: true }); }   // the address already has its mails today: nothing new is sent
-    const allc = await slot("sub-all", new Date().toISOString().slice(0, 10), 86400), alln = await count(allc);
+    const allc = await slot("sub-all", new Date().toISOString().slice(0, 10), 86400, env), alln = await count(allc);
     if (alln >= LIMITS.allDay) return tooMany();
     await Promise.all([bump(ipc, ipn, ctx), bump(toc, ton, ctx), bump(allc, alln, ctx)]);
 

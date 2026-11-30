@@ -70,7 +70,7 @@ const FIXTURES = [
   { name: "buy-import", rec: BASE, sets: { "03adc637": [{ _id: 1, mispar_rechev: 12345678, tozeret_nm: "טויוטה יפן", kinuy_mishari: "COROLLA", shnat_yitzur: 2021, sug_yevu: "יבוא אישי משומש", tozeret_cd: 1, degem_cd: 1 }] }, buy: { transfer: /^unk:רכב ביבוא אישי/, noGauge: true } },
   { name: "buy-bought", rec: BASE, buy: { bought: true } },
   { name: "app-buy", rec: { ...BASE, tokef_dt: iso(-30) }, app: true, buy: { transfer: /^bad:הטסט פג/ } },
-  { name: "app-owner", rec: BASE, app: true, ls: { mine: '{"12345678":1}' } },
+  { name: "app-owner", rec: BASE, app: true, ls: { mine: '{"12345678":1}', savedVehicles: JSON.stringify([{ plate: "12345678", title: "רכב", at: 1, reg: "active", checked: 1, active: true, events: [] }]) } },   // the phone checks saved cars only: the file asks for alerts on a saved car (an unsaved one says to save it)
   // a hybrid now with a rental company: its battery and rental questions, a dashboard under the test's km, and an asking price far over the range
   { name: "buy-ask-above", rec: { ...BASE, baalut: "השכרה", sug_delek_nm: "חשמל/בנזין", kilometer_test_aharon: 112400, mivchan_acharon_dt: iso(-240), misgeret: "JTDKB3FU503124417" }, model: { price: { mehir: 150000 }, w: { technologiat_hanaa_nm: "היברידי רגיל" }, modelRecalls: [] }, buy: { ask: [109000, "above"], km: [104300, "below_test"] } },
 ];
@@ -158,6 +158,10 @@ async function runPage(browser, fx, theme, width) {
   }
   // the buy tab of buy version 1 (buy-and-file spec 20.11): the transfer check, the seller message, the km check, the price gauge.
   // UG_BUY_OUT=<dir> also saves the stages, the message, the km check and the gauge of each fixture with fx.buy there, to look at
+  // a focusin whose target is not an element (the document, the window: desktop browsers and extensions send them) must not throw
+  // (web js_error 20-21.11: the sheets' focus keeper called closest() on it); a throw shows as a page error above
+  await page.evaluate(() => { document.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); window.dispatchEvent(new FocusEvent("focusin")); });
+  await page.waitForTimeout(50);
   if (fx.app && fx.ls?.mine) await appFileChecks(page, label);
   if (fx.buy && !fx.ls?.mine) await buyChecks(page, fx, label, theme === "light" && width === 390 ? process.env.UG_BUY_OUT : "");
   await page.addStyleTag({ content: "*{animation:none!important;transition:none!important}" });
