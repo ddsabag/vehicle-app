@@ -1,8 +1,8 @@
 {
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
-    "date": "2026-10-15",
-    "what": "breadcrumb brand name now links to the brand page (new pages); titles unchanged"
+    "date": "2026-11-29",
+    "what": "titles over 65 chars shortened to fit 60 (PR 86); Mazda CX-5/CX-30 merged into cx5-588/cx30-588, CX-3 and C-HR folded in (old URLs redirect); rebuild c647248"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -21,8 +21,8 @@
     "what": "new: 28 brand pages"
   },
   "https://luchit.app/magazine/": {
-    "date": "2026-10-15",
-    "what": "new article recalls-2026-10 added to the list"
+    "date": "2026-11-29",
+    "what": "new magazine home (PR 81)"
   },
   "https://luchit.app/magazine/recalls-2026-10/": {
     "date": "2026-10-15",
@@ -61,5 +61,17 @@
   "https://luchit.app/check/value/": {
     "date": "2026-11-05",
     "what": "title, meta, H1 and crumb toward 'מחירון רכב לפי מספר רישוי: כמה שווה הרכב (הערכה)'; first FAQ question 'כמה שווה הרכב שלי?'"
+  },
+  "https://luchit.app/check/license-fee/": {
+    "date": "2026-11-29",
+    "what": "new title and meta description (PR 86)"
+  },
+  "https://luchit.app/magazine/*": {
+    "date": "2026-11-29",
+    "what": "all articles moved to the new template (byline, summary box, source line, share row, models from the article); URLs unchanged (PR 81/85)"
+  },
+  "https://luchit.app/magazine/about/": {
+    "date": "2026-11-29",
+    "what": "brand-new page: about the magazine (PR 81/85)"
   }
 }
