@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-72";   // shown in /live/data so the running version is visible
+const BUILD = "live-73";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -628,8 +628,8 @@ async function getAuto() {
 // recurring ones; "me" marks what needs Dudu. The page hides dated items that already passed, so a late refresh never shows the past as ahead
 let cal = null, calAt = 0;
 async function getCal() {
-  if (cal && Date.now() - calAt < 300e3) return cal;
-  try { const r = await fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/calendar/calendar.json", { cf: { cacheTtl: 120 }, signal: AbortSignal.timeout(8e3) }); if (r.ok) cal = await r.json(); } catch {}
+  if (cal && Date.now() - calAt < 60e3) return cal;
+  try { const r = await fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/calendar/calendar.json", { cf: { cacheTtl: 60 }, signal: AbortSignal.timeout(8e3) }); if (r.ok) cal = await r.json(); } catch {}
   calAt = Date.now(); return cal;
 }
 // the autopost queue's own record (branch social-queue, state.json): the publishing board takes each post's outcome from here on every load,
@@ -1055,7 +1055,7 @@ async function actMark(req, env) {
   return json({ ok: true, acts: out });
 }
 const optsOf = a => Array.isArray(a) ? a.slice(0, 4).map(x => cut(x, 40)).filter(Boolean) : undefined;   // a decision item's own answers, when the calendar gives them
-const slimCal = c => c && typeof c === "object" ? { at: c.at,
+const slimCal = c => c && typeof c === "object" ? { at: c.at, sync: typeof c.sync === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(c.sync) ? c.sync : null,
   open: (Array.isArray(c.open) ? c.open : []).slice(0, 20).map(o => ({ id: calId(o.id), what: cut(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cut(o.ask, 200), opts: optsOf(o.opts) })),
   items: (Array.isArray(c.items) ? c.items : []).filter(o => /^\d{4}-\d\d-\d\d$/.test(o.d || "")).slice(0, 80).map(o => ({ id: calId(o.id), d: o.d, t: /^\d\d:\d\d$/.test(o.t || "") ? o.t : "", what: cut(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cut(o.ask, 200), opts: optsOf(o.opts) })),
   weekly: (Array.isArray(c.weekly) ? c.weekly : []).slice(0, 12).map(o => ({ when: cut(o.when, 60), what: cut(o.what, 200), owner: cut(o.owner, 40) })),
@@ -1895,7 +1895,7 @@ async function liveData(env, ctx) {
 // the new screen (3.11.2026, spec in the measurement thread): one registry of metrics with their definitions, sources and owners, one status engine,
 // three lenses (CEO, division, department) and a drill-down panel, reading the same /live/data. Served at /live (and /live/v2) since Dudu's second "שחרר" of 3.11.2026; the old
 // page stays at /live/v1 for a while. String.raw keeps the page's backslashes as written; the page holds no backtick and no "${".
-const PAGE2 = String.raw`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark"><title>לוחית · מצב העסק</title><link rel="icon" href="https://luchit.app/icon-192.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+const PAGE2 = String.raw`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark"><title>לוחית · מצב העסק</title><link rel="icon" href="https://luchit.app/icon-192.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=IBM+Plex+Mono:wght@600;700&display=swap">
 <style>
 :root{--bg:#F3F4F2;--card:#FFFFFF;--line:#E2E5E3;--fg:#1A1D21;--muted:#4A525C;--muted2:#5B6470;--soft:#F7F8F7;--soft2:#EEF0F2;--plate:#F6C945;--app:#2A78D6;--site:#EB6834;--aqua:#1BAF7A;--prev:#C9CDCB;--ok:#1B7F3B;--ok-bg:#E6F4EA;--warn:#8A5B00;--warn-bg:#FFF3D6;--bad:#A8271F;--bad-bg:#FBE9E7;--nt:#4A525C;--nt-bg:#EEF0F2;--link:#1A4F8A;--decide:#FFF8E1;--ink-on-plate:#1A1D21;--shade:rgba(26,29,33,.28)}
 @media(prefers-color-scheme:dark){:root{--bg:#0F1316;--card:#171C21;--line:#2A3139;--fg:#E8ECEF;--muted:#B6BEC7;--muted2:#A3ACB6;--soft:#1D2329;--soft2:#242B32;--plate:#F6C945;--app:#6FA3EE;--site:#F0865E;--aqua:#3FC495;--prev:#4A535C;--ok:#6FCB97;--ok-bg:#15281E;--warn:#E3A957;--warn-bg:#2B2316;--bad:#F2908A;--bad-bg:#2F1C1C;--nt:#B6BEC7;--nt-bg:#242B32;--link:#8FB4EC;--decide:#2A2612;--shade:rgba(0,0,0,.5)}}
@@ -1976,9 +1976,6 @@ details.gx>summary.ch{align-items:center}details.gx[open]>summary{margin-bottom:
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:inherit}.hrow .l{display:flex;flex-direction:column;gap:2px;min-width:0}.hrow .l b{font-size:15px}.hrow .l small{font-size:13px;color:var(--muted)}.hrow .lnk{margin:0;flex:none}
 .hv{font-weight:700;margin-inline-start:4px}.dd>summary{list-style:none;cursor:pointer}
 @media(prefers-reduced-motion:reduce){details.gx>summary h2::before,details.gx>summary h3::before{transition:none}}
-html.v3{--bg:#FFFFFF;--card:#FFFFFF;--line:#E4E7EB;--fg:#15202B;--muted:#5D6875;--muted2:#616C78;--soft:#F4F6F9;--soft2:#EEF1F4;--prev:#C9CED5;--link:#1F5FAD;--ok:#1B7A4A;--ok-bg:#E5F3EC;--warn:#A65B00;--warn-bg:#FFF1DC;--bad:#B3261E;--bad-bg:#FCEAE8;--nt:#616C78;--nt-bg:#EEF1F4;--decide:#F4F6F9;--fa:#616C78}
-@media(prefers-color-scheme:dark){html.v3{--bg:#11161C;--card:#11161C;--line:#242D38;--fg:#E7EBEF;--muted:#A0AAB5;--muted2:#8C97A3;--soft:#18202A;--soft2:#1E2731;--prev:#3A4552;--link:#79AEEE;--ok:#6CD29E;--ok-bg:#16291F;--warn:#F0B65C;--warn-bg:#2B2316;--bad:#FF8F85;--bad-bg:#301C1B;--nt:#8C97A3;--nt-bg:#1E2731;--decide:#18202A;--fa:#8C97A3}}
-html.v3 body{font-family:Rubik,"Segoe UI",Arial,"Arial Hebrew",sans-serif;font-size:15px;line-height:1.5}
 html.v3 .top{background:var(--bg);border:0;padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));position:static}
 html.v3 .brand .pl{background:none;border:0;padding:0;font-size:17px;letter-spacing:0;color:var(--fg)}html.v3 .brand h1{display:none}
 main.qm{max-width:520px;gap:0;padding:6px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
@@ -2047,9 +2044,158 @@ main.qm{max-width:1180px;padding-top:8px}
 .qa{position:sticky;top:16px}.qa .qbig{font-size:64px}.qb .qsec:first-child{margin-top:44px}.qb>.qsubs:first-child,.qb>.qsec:first-child+.qsubs{margin-top:0}
 .qtasks{max-width:760px}
 }
+/* v4 (Dudu 1.12.2026): the לוחית logo, the week's checks on a plate, one card per station with its goal bar and five weeks, the drill in place */
+html.v3{--bg:#F3F5F9;--card:#FFFFFF;--line:#E4E8EF;--fg:#161A22;--muted:#5A6272;--muted2:#5F6778;--soft:#F6F8FB;--soft2:#ECEFF4;--prev:#C9CED8;--link:#2350C0;--ok:#1B8048;--ok-bg:#E2F3E9;--warn:#9A6200;--warn-bg:#FFF0D4;--bad:#BF3329;--bad-bg:#FCE7E5;--nt:#5F6778;--nt-bg:#ECEFF4;--decide:#FFF5D1;--fa:#6B7383;--y:#FFC61A;--ys:#FFF5D1;--bs:#E6EDFC;--bm:#9DB5EC;--ink3:#8A92A1;--shadow:0 1px 2px rgba(22,30,50,.05),0 4px 14px rgba(22,30,50,.05)}
+@media(prefers-color-scheme:dark){html.v3{--bg:#0F131B;--card:#181E29;--line:#273043;--fg:#ECEFF4;--muted:#A0A9B9;--muted2:#8D97A8;--soft:#1D2431;--soft2:#232B3A;--prev:#3A4558;--link:#8FB0F5;--ok:#5CC98A;--ok-bg:#15301F;--warn:#F0B455;--warn-bg:#33280F;--bad:#F08A80;--bad-bg:#3A1A17;--nt:#8D97A8;--nt-bg:#232B3A;--decide:#2A2612;--fa:#8790A2;--y:#FFC61A;--ys:#3A3013;--bs:#1C2842;--bm:#3D5594;--ink3:#727C8E;--shadow:none}}
+html.v3 body{font-family:Assistant,"Segoe UI",Arial,"Arial Hebrew",sans-serif;font-size:15px;line-height:1.45}
+.brand .lg{display:none}.brand .bt{display:flex;align-items:center;gap:10px}
+html.v3 .top{max-width:1180px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 2px max(16px,env(safe-area-inset-left,0px));background:transparent;border:0;position:static;display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+html.v3 .brand{margin-inline-end:auto;gap:10px}
+html.v3 .brand .lg{display:block;width:38px;height:38px;border-radius:10px;flex:none}
+html.v3 .brand .bt{display:block}
+html.v3 .brand .pl{display:block;background:none;border:0;padding:0;font-size:1.25rem;font-weight:800;line-height:1.1;letter-spacing:-.01em;color:var(--fg)}
+html.v3 .brand h1{display:block;font-size:.85rem;font-weight:400;line-height:1.25;color:var(--muted)}
+.per:empty{display:none}
+html.v3 .qseg{background:var(--card);border:1px solid var(--line);padding:3px}
+html.v3 .qseg a{padding:5px 14px;font-size:.92rem}
+html.v3 .qseg a[aria-current]{background:var(--fg);color:var(--bg);font-weight:600;box-shadow:none}
+html.v3 .meta i.ok,html.v3 .meta .dot{background:var(--ok)}
+html.v3 main.qm{max-width:1180px;display:flex;flex-direction:column;gap:18px;padding:12px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.d-home{display:flex;flex-direction:column;gap:18px;font-variant-numeric:tabular-nums;min-width:0}
+.d-home a{text-decoration:none;color:inherit}
+.d-card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.d-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center;padding:22px 24px;position:relative;overflow:hidden}
+.d-hero::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:6px;background:var(--y)}
+.d-wk{font-size:.88rem;color:var(--muted);margin:0 0 4px}
+.d-hero h2{font-size:1.75rem;line-height:1.2;margin:0;font-weight:800;text-wrap:balance;letter-spacing:-.01em}
+.d-why{margin:8px 0 0;color:var(--muted);font-size:1.02rem;max-width:62ch}.d-why b{color:var(--fg)}
+.d-why .qfn{font-size:.85rem}
+.d-home a.d-link{color:var(--link);font-weight:600;font-size:.95rem;margin-top:10px;display:inline-block}
+.d-plate-w{display:flex;flex-direction:column;align-items:center;gap:7px}
+.d-plate{flex:none;display:flex;direction:ltr;align-items:stretch;background:var(--y);border:3px solid #111;border-radius:9px;overflow:hidden;height:66px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.d-plate .il{background:#1F4FB4;color:#fff;width:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 .72rem/1 "IBM Plex Mono",ui-monospace,monospace;gap:3px}
+.d-plate .il svg{width:18px;height:13px}
+.d-plate .num{font:700 2.45rem/1 "IBM Plex Mono",ui-monospace,monospace;color:#111;padding:0 16px;display:flex;align-items:center;letter-spacing:.02em}
+.d-plate-cap{font-size:.88rem;color:var(--muted);text-align:center;margin:0}.d-plate-cap b{color:var(--fg)}
+.d-path-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:2px 2px -6px}
+.d-path-h h3{margin:0;font-size:1rem;font-weight:700}.d-path-h span{font-size:.85rem;color:var(--muted)}
+.d-path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.d-kpi{display:flex;flex-direction:column;gap:6px;padding:14px 15px 12px;position:relative;transition:transform .15s,border-color .15s}
+.d-kpi:hover{transform:translateY(-2px);border-color:var(--bm)}
+.d-kpi:focus-visible,.d-home a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.k-l{font-size:.95rem;font-weight:700;display:flex;align-items:center;gap:7px;line-height:1.25}
+.k-ic{width:22px;height:22px;border-radius:7px;background:var(--bs);color:var(--link);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.k-ic svg{width:14px;height:14px}
+.k-row{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
+.k-v{font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.k-u{font-size:.8rem;color:var(--muted)}
+.d-home .chip{font-size:.8rem;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap;direction:ltr;unicode-bidi:isolate;background:var(--soft2);color:var(--muted)}
+.d-home .chip.dn{background:var(--bad-bg);color:var(--bad)}.d-home .chip.up{background:var(--ok-bg);color:var(--ok)}
+.k-goal{display:flex;flex-direction:column;gap:4px}
+.d-home .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.d-home .bar i{display:block;height:100%;border-radius:99px;background:var(--link)}
+.d-home .bar.good i{background:var(--ok)}
+.k-gt{font-size:.8rem;color:var(--muted)}
+.k-sp{height:34px;margin-top:2px;display:block}
+.k-sp svg{width:100%;height:100%;display:block;overflow:visible}
+.k-sp .sa{fill:var(--bs);opacity:.8}.k-sp .sl{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.k-sp .se1{stroke:var(--card);stroke-width:10;stroke-linecap:round}.k-sp .se2{stroke:var(--link);stroke-width:6.5;stroke-linecap:round}
+.k-more{position:absolute;top:15px;inset-inline-end:15px;font-size:.8rem;color:var(--link);font-weight:600;opacity:0;transition:opacity .15s}
+.d-kpi:hover .k-more,.d-kpi:focus-visible .k-more{opacity:1}
+.d-low{display:grid;grid-template-columns:1.25fr 1fr 1.1fr;gap:12px;align-items:start}.d-low.k2{grid-template-columns:1fr 1.25fr}
+.d-lc{padding:15px 16px;display:flex;flex-direction:column;gap:10px}
+.d-home h3.d-h{margin:0;font-size:1rem;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.d-home h3.d-h small,.d-home h3.d-h a{font-weight:400;color:var(--muted);font-size:.82rem}
+.d-home h3.d-h a{color:var(--link);font-weight:600}
+.mv{display:grid;grid-template-columns:7.4em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:.9rem}
+.mv .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv .tr,.srow .tr{height:10px;border-radius:99px;background:var(--bg)}
+.mv .tr i,.srow .tr i{display:block;height:100%;border-radius:99px}
+.mv .n{text-align:left;font-weight:700;direction:ltr}
+.mv.neg .tr i{background:var(--bad);opacity:.75}.mv.neg .n{color:var(--bad)}
+.mv.pos .tr i{background:var(--ok);opacity:.8}.mv.pos .n{color:var(--ok)}
+.d-lc a.d-link{margin-top:0}
+.hl{display:flex;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.hl:last-of-type{border-bottom:0}
+.ring{width:46px;height:46px;flex:none}.ring .rt{fill:none;stroke:var(--line);stroke-width:5}.ring .rv{fill:none;stroke-width:5;stroke-linecap:round;stroke:var(--link)}
+.ring .rv.ok{stroke:var(--ok)}.ring .rv.warn{stroke:var(--warn)}.ring .rv.bad{stroke:var(--bad)}
+.hl .hx{min-width:0}.hl b{display:block;font-size:.95rem}.hl .hx span{font-size:.85rem;color:var(--muted)}
+.hl .dt0{width:10px;height:10px;border-radius:50%;background:var(--nt);flex:none;margin:0 4px}
+.d-home .tag{font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;margin-inline-start:auto;flex:none}
+.d-home .tag.warn{background:var(--warn-bg);color:var(--warn)}.d-home .tag.bad{background:var(--bad-bg);color:var(--bad)}.d-home .tag.ok{background:var(--ok-bg);color:var(--ok)}
+.td{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.td:last-of-type{border-bottom:0}
+.td .dt{flex:none;background:var(--ys);color:var(--fg);border-radius:8px;padding:2px 8px;font-weight:700;font-size:.8rem;min-width:4.8em;text-align:center;white-space:nowrap}
+.td .w{min-width:0}.td .w small{display:block;color:var(--muted);font-size:.8rem}
+.d-fresh{margin:2px 0 0;font-size:.8rem;color:var(--fa)}
+.d-none{margin:0;color:var(--muted);font-size:.92rem}
+.d-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:.92rem;color:var(--muted)}
+.d-home .d-crumb a{color:var(--link);font-weight:600}
+.d-dhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:20px 22px}
+.d-big{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding-inline-end:22px;border-inline-end:1px solid var(--line);min-width:200px}
+.d-big .l{font-size:.95rem;font-weight:700;display:flex;gap:7px;align-items:center}
+.d-big .v{font-size:3rem;font-weight:800;letter-spacing:-.02em;line-height:1}
+.d-big .v small{font-size:.95rem;font-weight:400;color:var(--muted);margin-inline-start:6px;letter-spacing:0}
+.d-big .k-goal{width:100%}
+.d-ins{margin:0;font-size:1.08rem;line-height:1.5;max-width:62ch}
+.d-ins small{display:block;color:var(--muted);font-size:.88rem;margin-top:6px}
+.d-ins ul{margin:0;padding:0;list-style:none}.d-ins li{padding:2px 0}.d-ins li b{font-weight:700}
+.d-dr{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
+.d-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.d-dr .d-lc{gap:12px}
+.wb{position:relative;height:200px;display:flex;align-items:flex-end;gap:12px;padding-bottom:24px;margin-top:6px}
+.wb-c{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;position:relative;min-width:0}
+.wb-b{flex:none;display:block;width:100%;max-width:64px;border-radius:7px 7px 3px 3px;background:var(--bm);opacity:.55}
+.wb-c.cur .wb-b{background:var(--link);opacity:1}
+.wb-v{font-size:.85rem;font-weight:600;color:var(--muted);background:var(--card);padding:0 3px;border-radius:4px;position:relative;z-index:2;white-space:nowrap}
+.wb-c.cur .wb-v{color:var(--fg);font-weight:800}
+.wb-x{position:absolute;bottom:-22px;font-size:.8rem;color:var(--muted);white-space:nowrap}
+.wb-g{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink3);z-index:1}
+.wb-g span{position:absolute;left:0;top:-11px;background:var(--ys);color:var(--fg);font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.srow{display:grid;grid-template-columns:7.6em minmax(0,1fr) 3.2em 3.8em;gap:9px;align-items:center;font-size:.9rem;padding:5px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow .tr i{background:var(--link);opacity:.85}
+.srow .c{font-weight:700;text-align:left}.srow .chip{justify-self:start}
+.split{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px}.split i{display:block;height:100%}
+.split-l{display:flex;justify-content:space-between;font-size:.88rem;color:var(--muted)}.split-l b{color:var(--fg)}
+.d-home a.lv3{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:.9rem;color:var(--muted);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lv3 b{color:var(--link);font-weight:600;white-space:nowrap}
+.d-home .qdet{border-top:1px solid var(--line);margin-top:0;padding-top:10px}
+.d-home .qsubs{margin:0}.d-home .qsub{padding:9px 0}.d-home .qsub:last-child{border-bottom:0}
+.d-home .qnote{margin:0}.d-home .qsec{margin:4px 0 0}
+.d-tasks .d-lc>h2{margin:0;font-size:1.35rem;font-weight:800}
+.d-tasks .btns a,.d-tasks .card a,.d-tasks summary a{color:var(--link)}
+html.v3 main.qm .d-tasks .todo{margin-top:0}html.v3 main.qm .d-tasks .todo li:last-child{border-bottom:0}
+html.v3 main.qm .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:15px 16px;margin-top:0}
+html.v3 .foot{max-width:1180px;border-top:1px solid var(--line);padding-top:12px;margin-top:10px}
+@media(min-width:721px) and (max-width:979px){.d-path{grid-template-columns:repeat(3,minmax(0,1fr))}.d-low{grid-template-columns:1fr 1fr}.d-low:not(.k2)>.d-wt{grid-column:1/-1}}
+@media(max-width:720px){
+ html.v3 .top{padding-top:14px}
+ html.v3 main.qm,.d-home{gap:14px}
+ .d-hero{grid-template-columns:1fr;padding:18px 18px 18px 16px;gap:14px}
+ .d-hero h2{font-size:1.4rem}
+ .d-plate-w{align-items:center;flex-direction:row;gap:12px}
+ .d-plate{height:52px}.d-plate .num{font-size:1.9rem;padding:0 12px}
+ .d-plate-cap{text-align:right}
+ .d-path{grid-template-columns:1fr;gap:8px}
+ .d-kpi{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-template-areas:"l sp" "r sp" "g g";column-gap:12px;row-gap:2px;padding:9px 12px 10px;border-radius:13px}
+ .d-kpi .k-l{grid-area:l;font-size:.9rem}.d-kpi .k-row{grid-area:r}.d-kpi .k-goal,.d-kpi .k-gn{grid-area:g}.d-kpi .k-sp{grid-area:sp;height:36px;align-self:center}
+ .d-kpi .k-goal{flex-direction:row;align-items:center;gap:8px;margin-top:4px}.d-kpi .k-goal .bar{flex:1;height:5px}.d-kpi .k-goal .k-gt{white-space:nowrap;font-size:.76rem}
+ .d-kpi .k-v{font-size:1.45rem}
+ .d-hero .d-link,.d-path-h span,.k-more{display:none}
+ .d-low,.d-low.k2,.d-dr{grid-template-columns:1fr}
+ .d-col{display:contents}.d-dr .o1{order:1}.d-dr .o2{order:2}.d-dr .o3{order:3}.d-dr .o4{order:4}.d-dr .o5{order:5}
+ .d-dr{display:flex;flex-direction:column;align-items:stretch}
+ .d-dhead{grid-template-columns:1fr;gap:14px;padding:16px}
+ .d-big{border-inline-end:0;padding-inline-end:0;border-bottom:1px solid var(--line);padding-bottom:14px;min-width:0;width:100%}
+ .d-big .v{font-size:2.5rem}
+ .wb{height:170px;gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.d-kpi,.k-more{transition:none}.d-kpi:hover{transform:none}}
 </style></head><body>
 <header class="top">
- <div class="brand"><span class="pl">לוחית</span><h1>מצב העסק</h1></div>
+ <div class="brand"><img class="lg" src="https://luchit.app/icon-192.png" alt="" width="38" height="38"><div class="bt"><span class="pl">לוחית</span><h1>מצב העסק</h1></div></div>
+ <div class="per" id="per"></div>
  <span class="onl" id="onl" hidden></span>
  <span class="meta" id="meta"><span class="dot"></span>טוען</span>
  <select id="win" class="wsel" aria-label="חלון זמן"><option value="week">שבוע</option><option value="m28">28 ימים</option><option value="today">היום</option></select>
@@ -2722,27 +2868,8 @@ function lead(C){const h=M(C,"health"),a=w5(C,"check");
  const t=!big?"מספר הבדיקות כמעט לא השתנה השבוע.":(down?"פחות":"יותר")+" אנשים בודקים רכב"+(st>=2?", שבוע "+(ORD[st]||n(st))+" ברצף.":" משבוע שעבר.");
  const w="<b>"+n(cur)+"</b> בדיקות, "+qpc(c)+(down?" פחות":" יותר")+" משבוע שעבר."+(big?" "+cause(C,down):"");
  return {t,w}}
-function qspark(a){if(!a)return '<span class="qsp"></span>';const vs=a.map(o=>o.v),mx=Math.max.apply(null,vs),mn=Math.min.apply(null,vs),k=mx-mn||1,X=i=>2+i*60/(a.length-1),Y=v=>20-(v-mn)/k*17;
- return '<svg class="qsp" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="'+a.map((o,i)=>X(i).toFixed(1)+","+Y(o.v).toFixed(1)).join(" ")+'"/><circle cx="'+X(a.length-1).toFixed(1)+'" cy="'+Y(vs[vs.length-1]).toFixed(1)+'" r="2.4"/></svg>'}
-// five weeks as qbars, the goal of this week dashed (time runs left to right, as in every chart here)
-function qbars(g,a,goal){const fm=QS[g].per?f1:n,mx=Math.max.apply(null,a.map(o=>o.v).concat(goal?[goal]:[]))||1,bw=42,gp=(330-a.length*bw)/(a.length+1),Y=v=>114-v/mx*96;
- let h='<svg class="qch" viewBox="0 0 330 132" role="img" aria-label="'+esc(QS[g].name)+' בחמשת השבועות האחרונים">';
- if(goal)h+='<line x1="0" x2="330" y1="'+Y(goal).toFixed(1)+'" y2="'+Y(goal).toFixed(1)+'"/>';
- a.forEach((o,i)=>{const x=gp+i*(bw+gp),y=Y(o.v),last=i===a.length-1,cx=(x+bw/2).toFixed(1),inside=last&&114-y>24;
-  h+='<rect'+(last?' class="now"':"")+' x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw+'" height="'+(114-y).toFixed(1)+'" rx="3"/>';
-  h+='<text class="'+(inside?"in":"v")+'" x="'+cx+'" y="'+(inside?y+16:y-5).toFixed(1)+'" text-anchor="middle">'+fm(o.v)+"</text>";
-  h+='<text x="'+cx+'" y="128" text-anchor="middle">'+(i?"":"עד ")+dm(o.e)+"</text>"});
- return h+"</svg>"+(goal?'<p class="qnote">הקו המקווקו הוא היעד של השבוע, '+fm(goal)+".</p>":"")}
-// one station on the path: its number, its change from last week, five weeks, a dot for its goal
-function stRow(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const a=w5(C,g),x=chs(g,a,false);
- return '<a class="qst s-'+qsc(r.s)+'" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="nm">'+esc(s.name)+"<small>"+qgt(g,r)+'</small></span><span class="v">'+r.big
-  +(x?'<small class="'+(x.up?"up":"dn")+'">'+x.t+"</small>":s.u||r.unit?'<small class="mu">'+esc(s.u||r.unit)+"</small>":"")+"</span>"+qspark(a)+"</a>"}
 // the service and income lines: a dot for the worst of the station's numbers, and one sentence
 function worst(C,g){const rs=[QS[g].key].concat(sIds(C,g)).map(i=>M(C,i)).filter(Boolean);return rs.find(r=>r.s==="bad")?"bad":rs.find(r=>r.s==="warn")?"warn":rs.find(r=>r.s==="ok")?"ok":"nt"}
-function sideRow(C,g){const r=M(C,QS[g].key);if(!r)return "";let t;
- if(g==="health"){const b=QS.health.ids.map(i=>M(C,i)).filter(x=>x&&x.s==="bad");t=r.s==="ok"&&b.length?esc(ROWN[QS.health.ids.find(i=>M(C,i)===b[0])]||b[0].name)+": "+b[0].big:r.big+" "+esc(r.unit||"")+(r.tt?", "+qgt(g,r):"")}
- else{const sb=M(C,"subs");t=r.v>0?n(r.v)+" פניות עסקיות השבוע":"עדיין אין פניות עסקיות"+(sb&&sb.v>0?", "+n(sb.v)+(sb.v===1?" נרשם":" נרשמים")+" למגזין":"")}
- return '<a class="qrow s-'+worst(C,g)+'" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="k"><i class="qdot"></i>'+esc(QS[g].name)+"</span><span>"+t+'</span><span class="go">‹</span></a>'}
 // what waits for Dudu: his items from the board, the nearest first; an answered decision no longer waits
 function qmine(C){const Cl=C.d.cal,td=C.td;if(!Cl)return null;
  const gp=(C.LG&&C.LG.props||[]).filter(p=>!C.acts[p.id]).map(p=>({id:p.id,d:"",what:"להחליט על היעד של «"+p.name+"»"}));
@@ -2757,21 +2884,6 @@ const asOf=C=>C.d&&C.d.at?hm(C.d.at):"";
 function leadT(C){const r=M(C,"checks"),t=tday(C,"checks");if(!t)return {t:"עדיין אין נתונים להיום.",w:""};
  const y=yday(t),rt=t.lines.map(l=>/30 הדקות האחרונות: <b>([^<]+)<\/b>/.exec(l)).find(Boolean);
  return {t:t.big+" בדיקות רכב היום, עד "+asOf(C)+".",w:(y?"אתמול, יום שלם: <b>"+y+"</b>.":"")+(rt?" ב-30 הדקות האחרונות: "+rt[1]+".":"")+'<span class="qfn">ההיום עוד לא נגמר, ולכן אין כאן השוואה ליעד. גוגל אנליטיקס מוסר את היום באיחור של כמה שעות, ועד אז הספירה היא בזמן אמת.</span>'}}
-// a station's row for today: the number so far and yesterday's full day; no goal, since a day is not judged against a week
-function stRowT(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const t=tday(C,s.key),y=yday(t);
- return '<a class="qst s-nt" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="nm">'+esc(s.name)+"<small>"+(t?y?"אתמול: "+y:esc(t.unit||s.u||""):"נספר רק לשבוע")+'</small></span><span class="v">'+(t?t.big:'<span class="mu">—</span>')
-  +(t&&t.unit&&y?'<small class="mu">'+esc(t.unit)+"</small>":"")+'</span><span class="qsp"></span></a>'}
-function sideRowT(C,g){const r=M(C,QS[g].key);if(!r)return "";const t=tday(C,QS[g].key);
- return '<a class="qrow s-nt" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="k"><i class="qdot"></i>'+esc(QS[g].name)+"</span><span>"+(t?g==="health"&&t.big==="1"?"בדיקה אחת נכשלה היום":t.big+" "+esc(t.unit||""):'<span class="mu">נספר רק לשבוע</span>')+'</span><span class="go">‹</span></a>'}
-function renderHome(C){if(TD())return renderHomeT(C);if(MO())return renderHomeM(C);const L=lead(C),my=qmine(C),wr=C.W&&C.W.W?rs(C.W.W):"";
- let h='<div class="qhome"><div class="qtop"><span>שבוע '+wr+"</span>"+qseg()+"</div>";
- h+='<p class="qlead">'+esc(L.t)+"</p>"+(L.w?'<p class="qwhy">'+L.w+"</p>":"");
- h+='<nav class="qroute" aria-label="המסלול של משתמש">'+ROUTE.map(g=>stRow(C,g)).join("")+"</nav>";
- h+='<div class="qside">'+sideRow(C,"health")+sideRow(C,"money")+"</div>";
- h+=qwaitH(C,my);
- return h}
-function qwaitH(C,my){return '<section class="qwait"><h2><span>מחכה לך</span>'+(my&&my.length?'<a href="'+href({v:"tasks",g:null,m:null})+'" data-v="tasks">הכול ('+n(my.length)+") ‹</a>":"")+"</h2>"
-  +(!my?'<p class="qnote">היומן עוד לא זמין.</p>':my.length?my.slice(0,3).map(o=>'<a class="qwi" href="'+href({v:"tasks",g:null,m:null})+'" data-v="tasks"><span class="t">'+whenL(C,o)+"</span><span>"+esc(o.what)+"</span></a>").join(""):'<p class="qnote">שום דבר לא מחכה לך.</p>')+"</section></div>"}
 const tmo=(C,id)=>{const r=M(C,id);return r&&r.m28?r.m28:null};
 const mwin=C=>C.W&&C.W.M?dm(C.W.M[0])+" עד "+dm(C.W.M[1]):"";
 const w4=(C,g)=>{const a=w5(C,g);return a&&a.length>=4?a.slice(-4):null};
@@ -2780,23 +2892,6 @@ function leadM(C){const t=tmo(C,"checks"),a=w4(C,"check");if(!t)return {t:"עד�
  if(a){const avg=a.reduce((x,o)=>x+o.v,0)/4,last=a[3].v,d=avg?(last-avg)/avg:0;
   w+=" בשבוע האחרון: <b>"+n(last)+"</b>, "+(Math.abs(d)<.05?"קרוב לממוצע השבועי של החודש":qpc(d)+(d<0?" פחות":" יותר")+" מהממוצע השבועי של החודש")+" ("+n(Math.round(avg))+")."}
  return {t:t.big+" בדיקות רכב ב-28 הימים האחרונים.",w}}
-function stRowM(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const t=tmo(C,s.key),a=t?w4(C,g):null;
- return '<a class="qst s-nt" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="nm">'+esc(s.name)+"<small>"+(t?esc(t.lines[0]||s.u||""):"נספר רק לשבוע")+'</small></span><span class="v">'+(t?t.big:'<span class="mu">—</span>')
-  +(t&&(t.unit||s.u)?'<small class="mu">'+esc(t.unit||s.u)+"</small>":"")+"</span>"+(a?qspark(a):'<span class="qsp"></span>')+"</a>"}
-function sideRowM(C,g){const r=M(C,QS[g].key);if(!r)return "";const t=tmo(C,QS[g].key);
- return '<a class="qrow s-nt" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="k"><i class="qdot"></i>'+esc(QS[g].name)+"</span><span>"+(t?t.big+" "+esc(t.unit||""):'<span class="mu">נספר רק לשבוע</span>')+'</span><span class="go">‹</span></a>'}
-function renderHomeM(C){const L=leadM(C);
- let h='<div class="qhome qtd"><div class="qtop"><span>28 ימים, '+mwin(C)+"</span>"+qseg()+"</div>";
- h+='<p class="qlead">'+L.t+"</p>"+(L.w?'<p class="qwhy">'+L.w+"</p>":"");
- h+='<nav class="qroute" aria-label="המסלול של משתמש">'+ROUTE.map(g=>stRowM(C,g)).join("")+"</nav>";
- h+='<div class="qside">'+sideRowM(C,"health")+sideRowM(C,"money")+"</div>";
- return h+qwaitH(C,qmine(C))}
-function renderHomeT(C){const L=leadT(C);
- let h='<div class="qhome qtd"><div class="qtop"><span>עד '+asOf(C)+"</span>"+qseg()+"</div>";
- h+='<p class="qlead">'+L.t+"</p>"+(L.w?'<p class="qwhy">'+L.w+"</p>":"");
- h+='<nav class="qroute" aria-label="המסלול של משתמש">'+ROUTE.map(g=>stRowT(C,g)).join("")+"</nav>";
- h+='<div class="qside">'+sideRowT(C,"health")+sideRowT(C,"money")+"</div>";
- return h+qwaitH(C,qmine(C))}
 // the 31.3 gate has a money part too (Dudu 20.11): one live revenue line at the monthly amount he set; the amount is kept off this public page's code
 const revSt=R=>R&&R.ils>0?"קו פעיל: "+n(R.ils)+" ₪ בחודש"+(R.y?" מתוך כ-"+n(R.y)+" ₪ (הערכה)":""):"עדיין אין קו הכנסה פעיל";
 const revSub=R=>"קודי עסק שנשלחו "+(R&&R.keys!=null?n(R.keys):"—")+" · סוחרים פעילים השבוע "+(R&&R.active!=null?n(R.active):"—")+" · משלמים "+n(R?R.paying:0);
@@ -2805,47 +2900,109 @@ const qgateM=C=>{const R=C&&C.d&&C.d.rev;return '<h3 class="qsec">השער של 
 const qback='<a class="qback" href="?v=home" data-v="home">‹ חזרה</a>';
 function subRow(C,id){const r=M(C,id);if(!r)return "";const nm=ROWN[id]||r.name,un=r.unit&&nm.indexOf(r.unit)<0?r.unit:"";
  return '<a class="qsub s-'+qsc(r.s)+'" href="'+href({m:id})+'" data-m="'+id+'"><span class="l">'+esc(nm)+(r.tt&&r.tt!=="אין יעד"?"<small>"+esc(r.tt)+"</small>":"")+'</span><span class="r"><b>'+r.big+"</b>"+(un?"<small>"+esc(un)+"</small>":"")+'</span><i class="qdot"></i></a>'}
-const qbk=()=>'<div class="qbk">'+qback+qseg()+"</div>";
-function renderStation(C,g){const s=QS[g],r=M(C,s.key);if(!r)return qback+'<p class="qnote">אין נתון.</p>';if(TD())return renderStationT(C,g);if(MO())return renderStationM(C,g);const a=w5(C,g),x=chs(g,a,true),m=r.m,wr=C.W&&C.W.W?rs(C.W.W):"";
- let h='<div class="qstn">'+qbk()+'<div class="qa"><p class="qdt">'+esc(s.name)+(wr?", בשבוע "+wr:"")+'</p><p class="qbig">'+r.big+(r.unit||s.u?"<small>"+esc(r.unit||s.u)+"</small>":"")+"</p>";
- const gl=r.gl||(r.tt&&r.tt!=="אין יעד"?esc(r.tt):"");
- h+='<p class="qchg">'+(x?'<span class="'+(x.up?"up":"dn")+'">'+x.t+".</span> ":"")+(gl?'<span class="mu">'+gl+".</span>":"")+"</p>";
- if(a)h+=qbars(g,a,r.tg||null);
- h+='</div><div class="qb">';
- if(g==="check"){const R=srcRows(C);if(R){R.sort((p,q)=>p.d-q.d);h+='<h3 class="qsec">מאיפה באו הבדיקות, מול שבוע שעבר</h3><table class="qtb">'+R.map(o=>"<tr><td>"+o.nm[0]+'</td><td class="n">'+n(o.cur)+'</td><td class="d '+(o.d<0?"dn":o.d>0?"up":"mu")+'">'+(o.d>0?"+":o.d<0?"−":"")+n(Math.abs(o.d))+"</td></tr>").join("")+"</table>"}}
- if(g==="money")h+=qgateM(C);
- const LH=g==="health"&&C.LG&&C.LG.items?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
- h+='<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRow(C,id)).join("")+(LH.length?'<div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div>":"")+"</div>";
- h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
- const why=LGR[s.key]&&C.LG&&C.LG.last&&lgItem(C,LGR[s.key])?lgWhy(C,lgItem(C,LGR[s.key])):"";
- h+='<details class="qdet"><summary>מה סופרים'+(why?" ולמה זה היעד":"")+"</summary><p>"+esc(m.def)+"</p>"+(why?"<div>"+why+"</div>":"")+'<p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
- if(g==="check")h+='<details class="qdet"><summary>איך נקבעים כל היעדים</summary>'+goalsMethod(C).replace('<section class="card" id="goals">','<div id="goals">').replace(/<\/section>$/,"</div>")+"</details>";
- return h+"</div></div>"}
 function subRowT(C,id){const r=M(C,id);if(!r)return "";const t=MO()?tmo(C,id):tday(C,id),nm=ROWN[id]||r.name,v=t||r,un=v.unit&&nm.indexOf(v.unit)<0?v.unit:"";
  return '<a class="qsub s-nt" href="'+href({m:id})+'" data-m="'+id+'"><span class="l">'+esc(nm)+'</span><span class="r"><b>'+v.big+"</b><small>"+(t?esc(un):"בשבוע"+(un?", "+esc(un):""))+'</small></span><i class="qdot"></i></a>'}
-function renderStationM(C,g){const s=QS[g],r=M(C,s.key),t=tmo(C,s.key),m=r.m,a=t?w4(C,g):null;
- let h='<div class="qstn">'+qbk()+'<div class="qa"><p class="qdt">'+esc(s.name)+", ב-28 הימים "+mwin(C)+"</p>";
- if(t){h+='<p class="qbig">'+t.big+(t.unit||s.u?"<small>"+esc(t.unit||s.u)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>";
-  if(a)h+=qbars(g,a,null)+'<p class="qnote">ארבעת השבועות שבתוך החודש.</p>'}
- else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM(C):"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
- h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
- h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
- return h+"</div></div>"}
-function renderStationT(C,g){const s=QS[g],r=M(C,s.key),t=r.today,m=r.m;
- let h='<div class="qstn">'+qbk()+'<div class="qa"><p class="qdt">'+esc(s.name)+", היום עד "+asOf(C)+"</p>";
- if(t)h+='<p class="qbig">'+t.big+(t.unit?"<small>"+esc(t.unit)+"</small>":"")+'</p><ul class="qtl">'+t.lines.map(l=>"<li>"+l+"</li>").join("")+"</ul>";
- else h+='<p class="qnote" style="margin:10px 0 16px">את «'+esc(s.name)+'» סופרים רק לשבוע שלם. <a href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a></p>';
- h+='</div><div class="qb">'+(g==="money"?qgateM(C):"")+'<h3 class="qsec">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>subRowT(C,id)).join("")+"</div>";
- h+='<a class="qlnk" href="'+href({m:s.key})+'" data-m="'+s.key+'">כל הנתונים על «'+esc(s.name)+"»</a>";
- h+='<details class="qdet"><summary>מה סופרים</summary><p>'+esc(m.def)+'</p><p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
- return h+"</div></div>"}
-function renderTasks(C){const T=todo(C,null),Cl=C.d.cal,td=C.td;
- let h='<div class="qtasks">'+qback+'<p class="qlead">מחכה לך</p>'+T.html;
+// v4 look (Dudu 1.12.2026: pleasant colour, not noise, the לוחית logo, an overview with a drill down): cards on a soft ground, the week's checks on a plate
+const SVG=p=>'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+"</svg>";
+const ICN={visit:SVG('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>'),check:SVG('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>'),
+ inst:SVG('<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10"/>'),ret:SVG('<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5"/>'),
+ share:SVG('<circle cx="12" cy="3.5" r="1.8"/><circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="12.5" r="1.8"/><path d="m5.6 7.1 4.8-2.7M5.6 8.9l4.8 2.7"/>'),
+ health:SVG('<path d="M1.5 8.5h3l1.8-4 3.4 7 1.8-3H14.5"/>'),money:SVG('<circle cx="8" cy="8" r="6"/><path d="M8 4.8v6.4M10 6.2C9.6 5.6 8.9 5.3 8 5.3c-1.2 0-2 .6-2 1.4 0 1.9 4 1 4 2.9 0 .8-.8 1.4-2 1.4-.9 0-1.7-.3-2.1-.9"/>')};
+const FLAG='<svg viewBox="0 0 18 13" aria-hidden="true"><rect width="18" height="13" rx="1.5" fill="#fff"/><rect y="2" width="18" height="1.6" fill="#1F4FB4"/><rect y="9.4" width="18" height="1.6" fill="#1F4FB4"/><path d="M9 4.2 11 7.6H7zM9 8.8 7 5.4h4z" fill="none" stroke="#1F4FB4" stroke-width=".8"/></svg>';
+const SRCS={app:"האפליקציה",facebook:"פייסבוק",ai:"צ׳אטבוטים",direct:"ישירות לאתר",google:"גוגל",whatsapp:"ווטסאפ",rest:"שאר המקורות"};
+const sgn=d=>(d>0?"+":d<0?"−":"")+n(Math.abs(d));
+// a station's goal this week: how far it got (more is better on every station of the path) and the goal in its own unit
+function qgoal(r){if(!r||!r.tt||r.tt==="אין יעד")return null;const t=String(r.tt).split(" · ")[0],gv=r.tg||parseFloat(t.replace(/[^0-9.]/g,""))||null,p=r.gp!=null?r.gp:gv?r.v/gv:null;
+ if(p==null||!isFinite(p))return null;return {pc:Math.round(p*100),gv,txt:esc(t.replace(/^היעד /,"").replace(/ בשבוע$/,"").replace(/ ומעלה$/,""))}}
+function gbar(G){if(!G)return '<span class="k-goal"><span class="bar"><i style="width:0"></i></span><span class="k-gt">אין יעד לתחנה הזו</span></span>';
+ return '<span class="k-goal"><span class="bar'+(G.pc>=100?" good":"")+'"><i style="width:'+Math.min(G.pc,100)+'%"></i></span><span class="k-gt">'+G.pc+"% מהיעד, "+G.txt+"</span></span>"}
+const kchip=x=>x?'<span class="chip '+(x.up?"up":"dn")+'">'+x.t+"</span>":"";
+// five weeks as a small line, time left to right, the last week a dot
+function kspark(a){if(!a||a.length<2)return "";const W=120,H=34,vs=a.map(o=>o.v),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs),k=mx-mn||1;
+ const P=a.map((o,i)=>[(i*W/(a.length-1)).toFixed(1),(H-4-(o.v-mn)/k*(H-10)).toFixed(1)]),p=P.map(q=>q.join(",")).join(" "),L=P[P.length-1];
+ return '<svg viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="sa" points="0,'+H+" "+p+" "+W+","+H+'"/><polyline class="sl" vector-effect="non-scaling-stroke" points="'+p+'"/><path class="se1" vector-effect="non-scaling-stroke" d="M'+L[0]+" "+L[1]+'h0"/><path class="se2" vector-effect="non-scaling-stroke" d="M'+L[0]+" "+L[1]+'h0"/></svg>'}
+// one station of the path as a card: its number, its change, its goal, five weeks; a press opens it
+function kcard(g,o){return '<a class="d-card d-kpi" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="k-l"><span class="k-ic">'+ICN[g]+"</span>"+esc(QS[g].name)+'</span><span class="k-row"><span class="k-v">'+o.big+"</span>"+(o.chip||"")+(o.unit?'<span class="k-u">'+esc(o.unit)+"</span>":"")+"</span>"+o.goal+'<span class="k-sp">'+(o.spark||"")+'</span><span class="k-more">לפרטים ‹</span></a>'}
+function kW(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const a=w5(C,g);return kcard(g,{big:r.big,chip:kchip(chs(g,a,false)),unit:s.u||r.unit||"",goal:gbar(qgoal(r)),spark:kspark(a)})}
+function kT(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const t=tday(C,s.key),y=yday(t);
+ return kcard(g,{big:t?t.big:'<span class="mu">—</span>',unit:t&&t.unit||"",goal:'<span class="k-gt k-gn">'+(t?y?"אתמול, יום שלם: "+y:"":"נספר רק לשבוע")+"</span>"})}
+function kM(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const t=tmo(C,s.key),a=t?w4(C,g):null;
+ return kcard(g,{big:t?t.big:'<span class="mu">—</span>',unit:t?t.unit||s.u||"":"",goal:'<span class="k-gt k-gn">'+(t?esc(t.lines[0]||""):"נספר רק לשבוע")+"</span>",spark:kspark(a)})}
+// the top card: the headline, why, and the main number on an Israeli plate
+function plate(num,cap,al){return '<div class="d-plate-w"><div class="d-plate" role="img" aria-label="'+esc(al)+'"><span class="il">'+FLAG+'IL</span><span class="num">'+num+"</span></div>"+(cap?'<p class="d-plate-cap">'+cap+"</p>":"")+"</div>"}
+function hero(o){return '<section class="d-card d-hero"><div><p class="d-wk">'+o.wk+"</p><h2>"+esc(o.t)+"</h2>"+(o.w?'<p class="d-why">'+o.w+"</p>":"")+(o.link?'<a class="d-link" href="'+href({v:"st",g:"check",m:null})+'" data-st="check">'+o.link+"</a>":"")+"</div>"+(o.num?plate(o.num,o.cap,o.al):"")+"</section>"}
+const wkL=C=>C.W&&C.W.W?"השבוע: "+dm(C.W.W[0])+" עד "+dm(C.W.W[1]):"";
+function heroW(C){const L=lead(C),h=M(C,"health"),svc=h&&h.s==="bad",r=M(C,"checks"),a=w5(C,"check"),c=chg(a),G=qgoal(r),down=c!=null&&c<0,why=svc?L.w:c!=null&&Math.abs(c)>=.1?cause(C,down):"";
+ const ch=c!=null?qpc(c)+(down?" פחות":" יותר")+" משבוע שעבר":"",cap="<b>בדיקות רכב השבוע</b>"+(ch||G?"<br>"+[ch,G?G.pc+"% מהיעד":""].filter(Boolean).join(", "):"");
+ return hero({wk:wkL(C),t:L.t,w:why,link:why&&!svc?"למה זה קרה ‹":"",num:r&&r.v!=null?r.big:"",cap,al:(r?r.big:"")+" בדיקות רכב השבוע"})}
+function heroT(C){const L=leadT(C),t=tday(C,"checks");return hero({wk:"היום, עד "+asOf(C),t:L.t,w:L.w,num:t?t.big:"",cap:"<b>בדיקות רכב היום</b><br>עד "+asOf(C),al:(t?t.big:"")+" בדיקות רכב היום"})}
+function heroM(C){const L=leadM(C),t=tmo(C,"checks");return hero({wk:"28 ימים, "+mwin(C),t:L.t,w:L.w,num:t?t.big:"",cap:"<b>בדיקות רכב ב-28 ימים</b>",al:(t?t.big:"")+" בדיקות רכב ב-28 ימים"})}
+const pathH=k=>'<div class="d-path-h"><h3>המסלול של משתמש</h3><span>'+(k?"5 התחנות, מול היעד של השבוע. לחיצה פותחת את התחנה.":"5 התחנות. לחיצה פותחת את התחנה.")+"</span></div>";
+// what moved the checks this week: the five sources that changed most
+function movedH(C){const R=srcRows(C);if(!R)return "";const T=R.filter(x=>x.d).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d)).slice(0,5);if(!T.length)return "";const mx=Math.abs(T[0].d)||1;
+ return '<div class="d-card d-lc"><h3 class="d-h">מה הזיז את הבדיקות השבוע <small>מול שבוע שעבר</small></h3>'+T.map(x=>'<div class="mv '+(x.d<0?"neg":"pos")+'"><span class="t">'+(SRCS[x.k]||esc(x.nm[0]))+'</span><span class="tr"><i style="width:'+Math.max(4,Math.abs(x.d)/mx*100).toFixed(0)+'%"></i></span><span class="n">'+sgn(x.d)+"</span></div>").join("")
+  +'<a class="d-link" href="'+href({v:"st",g:"check",m:null})+'" data-st="check">כל המקורות ‹</a></div>'}
+// the service and income: a ring for how far each got, one sentence, and its state in words
+function ring(p,cls){const R=19,L=2*Math.PI*R,f=Math.max(0,Math.min(1,p||0));return '<svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle class="rt" cx="23" cy="23" r="'+R+'"/>'+(f>0?'<circle class="rv '+cls+'" cx="23" cy="23" r="'+R+'" stroke-dasharray="'+(L*f).toFixed(1)+" "+L.toFixed(1)+'" transform="rotate(-90 23 23)"/>':"")+"</svg>"}
+const TAGS={ok:["ok","תקין"],warn:["warn","קצת מתחת ליעד"],bad:["bad","מתחת ליעד"]};
+function svcRow(C,g,mode){const r=M(C,QS[g].key);if(!r)return "";const wk=!mode,st=wk?worst(C,g):"nt";let b,sub="",p=null,tg=wk?TAGS[st]:null;
+ if(mode){const t=mode==="t"?tday(C,QS[g].key):tmo(C,QS[g].key);b=t?g==="health"&&mode==="t"&&t.big==="1"?"בדיקה אחת נכשלה היום":t.big+" "+esc(t.unit||""):"נספר רק לשבוע";sub=QS[g].name}
+ else if(g==="health"){const bd=QS.health.ids.map(i=>M(C,i)).filter(x=>x&&x.s==="bad");b=r.s==="ok"&&bd.length?esc(ROWN[QS.health.ids.find(i=>M(C,i)===bd[0])]||bd[0].name)+": "+bd[0].big:r.big+" "+esc(r.unit||"");sub=r.tt?esc(r.tt):"";p=r.v!=null&&r.unit?(100-r.v)/100:null}
+ else{const sb=M(C,"subs"),R=C.d.rev;b=r.v>0?n(r.v)+" פניות עסקיות השבוע":"עדיין אין פניות עסקיות";sub=R&&R.ils>0?esc(revSt(R)):sb&&sb.v>0?(sb.v===1?"נרשם אחד למגזין":n(sb.v)+" נרשמים למגזין"):"";p=R&&R.y?R.ils/R.y:0;if(!(r.v>0)&&!(R&&R.ils>0))tg=["bad","עוד לא התחיל"]}
+ return '<a class="hl" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'">'+(wk?ring(p,st):'<i class="dt0"></i>')+'<span class="hx"><b>'+b+"</b>"+(sub?"<span>"+sub+"</span>":"")+"</span>"+(tg?'<span class="tag '+tg[0]+'">'+tg[1]+"</span>":"")+"</a>"}
+const svcH=(C,mode)=>'<div class="d-card d-lc"><h3 class="d-h">השירות וההכנסה</h3>'+svcRow(C,"health",mode)+svcRow(C,"money",mode)+"</div>";
+// what waits for Dudu, live: the board's items for him (a «בוצע» press or a button answer drops one at once) and what the project's threads wait on him for
+function waitH(C){const my=qmine(C),Cl=C.d.cal,sy=Cl&&Cl.sync?hm(Cl.sync):"";
+ return '<div class="d-card d-lc d-wt"><h3 class="d-h">מחכה לך'+(my&&my.length?'<a href="'+href({v:"tasks",g:null,m:null})+'" data-v="tasks">הכול, '+n(my.length)+" ‹</a>":"")+"</h3>"
+  +(!my?'<p class="d-none">היומן עוד לא זמין.</p>':my.length?my.slice(0,4).map(o=>'<a class="td" href="'+href({v:"tasks",g:null,m:null})+'" data-v="tasks"><span class="dt">'+whenL(C,o)+'</span><span class="w">'+esc(o.what)+(o.owner?"<small>"+esc(o.owner)+"</small>":"")+"</span></a>").join(""):'<p class="d-none">שום דבר לא מחכה לך.</p>')
+  +(sy?'<p class="d-fresh">נבדק מול השרשורים ב-'+sy+"</p>":"")+"</div>"}
+function renderHome(C){const mode=TD()?"t":MO()?"m":"";
+ let h='<div class="d-home">'+(mode==="t"?heroT(C):mode==="m"?heroM(C):heroW(C))+pathH(!mode);
+ h+='<nav class="d-path" aria-label="המסלול של משתמש">'+ROUTE.map(g=>mode==="t"?kT(C,g):mode==="m"?kM(C,g):kW(C,g)).join("")+"</nav>";
+ const mv=mode?"":movedH(C);
+ return h+'<section class="d-low'+(mv?"":" k2")+'">'+mv+svcH(C,mode)+waitH(C)+"</section></div>"}
+// a station's screen: where am I, the number and one sentence, then its weeks, where it came from, its parts, and the data itself
+const crumb=t=>'<nav class="d-crumb" aria-label="איפה אני"><a href="?v=home" data-v="home">מצב העסק</a><span aria-hidden="true">‹</span><b>'+esc(t)+"</b></nav>";
+function wkbars(g,a,goal){const fm=QS[g].per?f1:n,mx=Math.max.apply(null,a.map(o=>o.v).concat(goal?[goal]:[]))*1.15||1;
+ let h='<div class="wb" dir="ltr" role="img" aria-label="'+esc(QS[g].name)+" בשבועות האחרונים: "+a.map(o=>dm(o.e)+" "+fm(o.v)).join(", ")+(goal?". היעד "+fm(goal):"")+'">';
+ a.forEach((o,i)=>{h+='<div class="wb-c'+(i===a.length-1?" cur":"")+'"><span class="wb-v">'+fm(o.v)+'</span><span class="wb-b" style="height:'+(o.v/mx*100).toFixed(1)+'%"></span><span class="wb-x">'+(i?"":"עד ")+dm(o.e)+"</span></div>"});
+ if(goal)h+='<div class="wb-g" style="bottom:calc(24px + (100% - 24px) * '+(goal/mx).toFixed(3)+')"><span>יעד '+fm(goal)+"</span></div>";
+ return h+"</div>"}
+function srcH(C){const R=srcRows(C);if(!R)return "";R.sort((p,q)=>q.cur-p.cur);const mx=Math.max.apply(null,R.map(x=>x.cur))||1;
+ return '<div class="d-card d-lc o2"><h3 class="d-h">מאיפה באו הבדיקות <small>מול שבוע שעבר</small></h3><div>'+R.map(x=>'<div class="srow"><span>'+(SRCS[x.k]||esc(x.nm[0]))+'</span><span class="tr"><i style="width:'+Math.max(3,x.cur/mx*100).toFixed(0)+'%"></i></span><span class="c">'+n(x.cur)+'</span><span class="chip '+(x.d<0?"dn":x.d>0?"up":"")+'">'+sgn(x.d)+"</span></div>").join("")+"</div></div>"}
+function splitH(C){const A=M(C,"checksApp"),S=M(C,"siteChecks"),a=A&&A.v,s=S&&S.v;if(!(a>=0&&s>=0)||!(a+s))return "";const pa=a/(a+s)*100;
+ return '<div class="d-card d-lc o3"><h3 class="d-h">באפליקציה ובאתר</h3><div class="split" role="img" aria-label="'+n(a)+" באפליקציה, "+n(s)+' באתר"><i style="width:'+pa.toFixed(1)+'%;background:var(--link)"></i><i style="width:'+(100-pa).toFixed(1)+'%;background:var(--bm)"></i></div><div class="split-l"><span><b>'+n(a)+"</b> באפליקציה</span><span><b>"+n(s)+"</b> באתר</span></div></div>"}
+function partsH(C,g,row){const LH=g==="health"&&C.LG&&C.LG.items&&!row?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
+ return '<div class="d-card d-lc o4"><h3 class="d-h">עוד כאן</h3><div class="qsubs">'+sIds(C,g).map(id=>(row||subRow)(C,id)).join("")+(LH.length?'<div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div>":"")+"</div></div>"}
+function dataH(C,g,goals){const s=QS[g],m=M(C,s.key).m,why=goals&&LGR[s.key]&&C.LG&&C.LG.last&&lgItem(C,LGR[s.key])?lgWhy(C,lgItem(C,LGR[s.key])):"";
+ let h='<div class="d-card d-lc o5"><h3 class="d-h">הנתונים עצמם</h3><a class="lv3" href="'+href({m:s.key})+'" data-m="'+s.key+'"><span>כל המספרים של «'+esc(s.name)+"», איך סופרים ומאיפה זה מגיע</span><b>הצגה ‹</b></a>";
+ h+='<details class="qdet"><summary>מה סופרים'+(why?" ולמה זה היעד":"")+"</summary><p>"+esc(m.def)+"</p>"+(why?"<div>"+why+"</div>":"")+'<p class="qnote">המקור: '+esc(m.src)+". האחריות: "+esc(m.owner)+".</p></details>";
+ if(goals&&g==="check")h+='<details class="qdet"><summary>איך נקבעים כל היעדים</summary>'+goalsMethod(C).replace('<section class="card" id="goals">','<div id="goals">').replace(/<\/section>$/,"</div>")+"</details>";
+ return h+"</div>"}
+const gateH=C=>'<div class="d-card d-lc o2">'+qgateM(C).replace('<h3 class="qsec">','<h3 class="d-h">')+"</div>";
+function headH(C,g,big,unit,chipH,goalH,ins,sm){const s=QS[g];
+ return '<section class="d-card d-dhead"><div class="d-big"><span class="l"><span class="k-ic">'+ICN[g]+"</span>"+esc(s.name)+'</span><span class="v">'+big+(unit?"<small>"+esc(unit)+"</small>":"")+"</span>"+(chipH||"")+(goalH||"")+'</div><div class="d-ins">'+ins+(sm?"<small>"+sm+"</small>":"")+"</div></section>"}
+function renderStation(C,g){const s=QS[g],r=M(C,s.key);if(!r)return crumb(s.name)+'<p class="qnote">אין נתון.</p>';if(TD())return renderStationT(C,g);if(MO())return renderStationM(C,g);
+ const a=w5(C,g),x=chs(g,a,true),G=ROUTE.indexOf(g)>=0?qgoal(r):null,down=x&&!x.up,gv=r.tg||(G&&G.gv)||null;
+ const ins=(x?x.t+".":"")+(g==="check"&&x?" "+cause(C,down):"")||(g==="money"?r.v>0?n(r.v)+" פניות עסקיות השבוע.":"עדיין אין פניות עסקיות השבוע.":r.gl||r.tt&&r.tt!=="אין יעד"?esc(r.gl||r.tt)+".":"");
+ let h='<div class="d-home d-st">'+crumb(s.name)+headH(C,g,r.big,r.unit||s.u||"",kchip(chs(g,a,false)),G?gbar(G):"",ins,[wkL(C),G?"":r.gl&&ins.indexOf(r.gl)<0?r.gl:""].filter(Boolean).join(". "));
+ h+='<section class="d-dr"><div class="d-col">'+(a?'<div class="d-card d-lc o1"><h3 class="d-h">חמשת השבועות האחרונים'+(gv?" <small>הקו המקווקו הוא היעד</small>":"")+"</h3>"+wkbars(g,a,gv)+"</div>":"")+(g==="check"?splitH(C):"")+dataH(C,g,true)+"</div>";
+ h+='<div class="d-col">'+(g==="check"?srcH(C):g==="money"?gateH(C):"")+partsH(C,g)+"</div></section>";
+ return h+"</div>"}
+function renderStationM(C,g){const s=QS[g],r=M(C,s.key),t=tmo(C,s.key),a=t?w4(C,g):null;
+ let h='<div class="d-home d-st">'+crumb(s.name)+headH(C,g,t?t.big:"—",t?t.unit||s.u||"":"","","",t?"<ul>"+t.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>":"את «"+esc(s.name)+'» סופרים רק לשבוע שלם. <a class="d-link" href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a>',"28 ימים, "+mwin(C));
+ h+='<section class="d-dr"><div class="d-col">'+(a?'<div class="d-card d-lc o1"><h3 class="d-h">ארבעת השבועות שבתוך החודש</h3>'+wkbars(g,a,null)+"</div>":"")+dataH(C,g,false)+"</div>";
+ return h+'<div class="d-col">'+(g==="money"?gateH(C):"")+partsH(C,g,subRowT)+"</div></section></div>"}
+function renderStationT(C,g){const s=QS[g],r=M(C,s.key),t=r.today;
+ let h='<div class="d-home d-st">'+crumb(s.name)+headH(C,g,t?t.big:"—",t&&t.unit||"","","",t?"<ul>"+t.lines.map(l=>"<li>"+l+"</li>").join("")+"</ul>":"את «"+esc(s.name)+'» סופרים רק לשבוע שלם. <a class="d-link" href="'+href({w:"week"})+'" data-w="week">לראות את השבוע</a>',"היום, עד "+asOf(C));
+ h+='<section class="d-dr"><div class="d-col">'+dataH(C,g,false)+"</div>";
+ return h+'<div class="d-col">'+(g==="money"?gateH(C):"")+partsH(C,g,subRowT)+"</div></section></div>"}
+function renderTasks(C){const T=todo(C,null),Cl=C.d.cal,td=C.td,sy=Cl&&Cl.sync?hm(Cl.sync):"";
+ let h='<div class="d-home d-tasks">'+crumb("מחכה לך")+'<section class="d-card d-lc"><h2>מחכה לך</h2>'+T.html+(sy?'<p class="d-fresh">נבדק מול השרשורים ב-'+sy+"</p>":"")+"</section>";
  const it=Cl?(Cl.items||[]).filter(o=>!o.me&&o.d>=td&&o.d<=addD(td,14)&&!C.done[o.id]).sort((x,y)=>(x.d+(x.t||"99"))<(y.d+(y.t||"99"))?-1:1):[];
- if(it.length)h+='<details class="qdet"><summary>מה נעשה בלי לערב אותך, בשבועיים הקרובים ('+n(it.length)+')</summary><ul class="kv">'+it.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+whenL(C,o)+"</b></li>").join("")+"</ul></details>";
+ if(it.length)h+='<section class="d-card d-lc"><details class="qdet" style="border:0;padding:0"><summary>מה נעשה בלי לערב אותך, בשבועיים הקרובים ('+n(it.length)+')</summary><ul class="kv">'+it.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+whenL(C,o)+"</b></li>").join("")+"</ul></details></section>";
  const wk=(Cl&&Cl.weekly)||[];
- if(wk.length)h+='<details class="qdet"><summary>קבוע, כל שבוע ('+n(wk.length)+')</summary><ul class="kv">'+wk.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+esc(o.when)+"</b></li>").join("")+"</ul></details>";
+ if(wk.length)h+='<section class="d-card d-lc"><details class="qdet" style="border:0;padding:0"><summary>קבוע, כל שבוע ('+n(wk.length)+')</summary><ul class="kv">'+wk.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+esc(o.when)+"</b></li>").join("")+"</ul></details></section>";
  return h+pubCard(C)+"</div>"}
 // the state in the address: v = the lens (ceo, a division or a department), w = the window, m = an open metric
 const S={v:NEW?"home":"ceo",w:"week",m:null,g:null};
@@ -2862,7 +3019,7 @@ function renderNav(C){if(NEW){$("btm").hidden=true;$("win").hidden=true;return}
  $("btm").innerHTML=[["ceo","מנכ״ל"],["growth","צמיחה"],["product","מוצר"],["business","עסקים"]].map(x=>'<a href="'+href({v:x[0],m:null})+'" data-v="'+x[0]+'"'+(dv===x[0]?' class="on" aria-current="page"':"")+">"+x[1]+"</a>").join("");
  $("win").innerHTML=[["week","שבוע"+(W&&W.W?" "+rs(W.W):"")],["m28","28 ימים"],["today","היום"]].map(x=>'<option value="'+x[0]+'"'+(S.w===x[0]?" selected":"")+">"+x[1]+"</option>").join("")}
 let pendScroll=true;
-function render(){const d=window.LVD;if(!d)return;const C=ctx(d);window.LVC=C;renderNav(C);
+function render(){const d=window.LVD;if(!d)return;const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"?qseg():"";
  let h;try{h=NEW?(S.v==="st"?renderStation(C,S.g):S.v==="tasks"?renderTasks(C):renderHome(C)):S.v==="ceo"?renderCeo(C):S.v==="all"?renderAll(C):renderDiv(C,DIVS[S.v]?S.v:DEPTS[S.v].div)}catch(e){h='<section class="card"><p>המסך לא הצליח להיבנות: '+esc(e&&e.message||e)+"</p></section>"}
  const L=C.LG;$("main").className=NEW?"narrow qm":S.v==="ceo"||S.v==="all"?"narrow":"";
  $("main").innerHTML=h+'<footer class="foot"><span>גרסה '+esc(d.build||"")+'</span><span>'+(d.at?"הנתונים מ-"+hm(d.at):"")+'</span><span>כל השעות בשעון ישראל. השבוע: 7 ימים עד אתמול. היעדים: '+(L&&L.start?"היעדים החיים, מ-"+dm(L.start):"תוכנית השיווק כפול שבוע הבסיס")+'.</span>'+(NEW?'<a href="/live/v2" rel="nofollow">המסך הקודם</a>':'<a href="/live/v1" rel="nofollow">המסך הקודם</a>')+'</footer>';
