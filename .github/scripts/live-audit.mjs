@@ -11,7 +11,7 @@ const E = process.env;
 const WJS = fs.readFileSync(E.W_JS || "worker/live/worker.js", "utf8");
 const WORK = /const work = \(async \(\) => (\(\{[\s\S]*?\}\))\)\(\);/.exec(WJS);
 if (!WORK) throw new Error("liveData's work line changed: update live-audit.mjs");
-const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, collect, onlineNow };\n";
+const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, collect, onlineNow, realtime, report, cfQuery, ilDay, addDays, REAL };\n";
 const tmp = E.W_TMP || "/tmp/live-audit-worker.mjs";
 fs.writeFileSync(tmp, src);
 const toml = fs.existsSync(E.W_TOML || "") ? fs.readFileSync(E.W_TOML, "utf8") : "";
@@ -36,6 +36,18 @@ await part("snap", () => W.__snap(env));
 await part("online", () => W.onlineNow(env));
 await part("kvgoals", () => ALERTS.get("lv:goals", "json"));   // 19.11: the goals state as the cron stored it, to check the re-anchor of live-60
 await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
+// 1.12.2026 (Dudu: rework every /live screen from research and checks): can the today view compare with yesterday up to the same hour, how far
+// apart are the two visit counts day by day, and is a per-minute "online now" line available. Read-only reports, encrypted with the rest.
+{ const today = W.ilDay(Date.now()), yday = W.addDays(today, -1), EV = ["car_lookup", "first_open", "web_visit", "share"];
+  await part("xHourly", () => W.report(env, { dateRanges: [{ startDate: "yesterday", endDate: "today" }], dimensions: [{ name: "date" }, { name: "hour" }, { name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [W.REAL, { filter: { fieldName: "eventName", inListFilter: { values: EV } } }] } }, limit: 1000 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, x.dimensionValues[2].value, +x.metricValues[0].value])));
+  await part("xCfHourly", () => W.cfQuery(env, yday, "datetimeHour", 60, today, "datetimeHour_ASC").then(g => g && g.map(x => [x.dimensions.datetimeHour, Math.round(x.sum.visits), x.count])));
+  await part("xCfDaily", () => W.cfQuery(env, W.addDays(today, -14), "date", 20, yday, "date_ASC").then(g => g && g.map(x => [x.dimensions.date, Math.round(x.sum.visits), x.count])));
+  await part("xGaDaily", () => W.report(env, { dateRanges: [{ startDate: "14daysAgo", endDate: "yesterday" }], dimensions: [{ name: "date" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "web_visit" } } }, limit: 30 }).then(r => r.map(x => [x.dimensionValues[0].value, +x.metricValues[0].value])));
+  await part("xRtMinutes", () => W.realtime(env, { dimensions: [{ name: "minutesAgo" }, { name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: W.REAL, limit: 200 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, +x.metricValues[0].value])));
+  await part("xRtScreens", () => W.realtime(env, { dimensions: [{ name: "unifiedScreenName" }, { name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: W.REAL, limit: 15 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, +x.metricValues[0].value])));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -50,3 +62,4 @@ console.log("written, encrypted; parts with errors:", Object.keys(P).filter(k =>
 // run 2026-11-20 09:30: /live desktop layout released (live-63, Dudu "שחרר" 20.11 09:26 UTC)
 // probe: live audit after the week/today switch release (live-64)
 // probe: live audit after the month and gate release (live-66)
+// run 2026-12-01 14:30: hourly, per-minute and two-source visit checks for the /live rework
