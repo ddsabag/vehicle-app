@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-73";   // shown in /live/data so the running version is visible
+const BUILD = "live-74";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -124,6 +124,14 @@ async function cfQuery(env, day, dim, limit, lastDay = day, order = "sum_visits_
   const j = await r.json().catch(() => null);
   if (!r.ok || !j || j.errors) throw new Error("cloudflare " + r.status + " " + JSON.stringify(j?.errors || j).slice(0, 140));
   return j?.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || [];
+}
+// yesterday's full count does not change once the day is over: kept for the rest of today after one answer (asked again only if that answer came
+// in the first half hour after midnight), so a slow or refused Cloudflare call no longer leaves the "yesterday" line empty (Dudu 1.12.2026)
+let vyKeep = null;
+async function cfYesterday(env, day) {
+  if (vyKeep && vyKeep.day === day && vyKeep.at - Date.parse(ilStart(addDays(day, 1))) >= 1800e3) return vyKeep.v;
+  try { const v = await cfVisits(env, day); if (v) vyKeep = { day, v, at: Date.now() }; return v; }
+  catch (e) { if (vyKeep && vyKeep.day === day) return vyKeep.v; throw e; }
 }
 async function cfVisits(env, day) {
   const g = await cfQuery(env, day, "", 1); if (g == null) return null;
@@ -1137,7 +1145,7 @@ async function collect(env) {
     safe(realtime(env, { dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 250 }), "events"),
     safe(realtime(env, { dimensions: [{ name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: REAL }), "platforms"),
     safe(onlineNow(env), "online"),
-    safe(cfVisits(env, today), "visitsToday"), safe(cfVisits(env, yday), "visitsYesterday"), safe(collectDaily(env), "daily"), safe(collectSeo(env, today), "seo"),
+    safe(cfVisits(env, today), "visitsToday"), safe(cfYesterday(env, yday), "visitsYesterday"), safe(collectDaily(env), "daily"), safe(collectSeo(env, today), "seo"),
     safe(collectWeekly(env, today), "weekly"), playStatus(), safe(rtToday(env, today), "today"), safe(rtKept(env, yday), "yesterday tally")]);
   // the side Google sources (cached for hours, so usually no call at all) go after the GA4 batch: started with it, they waited for one of the
   // 6 connections a Worker opens at a time and ran out of time without the source being slow (26.10)
@@ -1154,7 +1162,7 @@ async function collect(env) {
     activeUsers: plat("Android"),
     online: online ?? (quota ? prev.online ?? null : null),
     events: events ? events.map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)]).sort((a, b) => b[1] - a[1]) : (quota ? prev.events ?? null : null),
-    rtToday: rt ?? (quota ? prev.rtToday ?? null : null), rtYday: rty ?? prev.rtYday ?? null, visitsToday: vToday?.visits ?? null, visitsYesterday: vYday?.visits ?? null,
+    rtToday: rt ?? (quota ? prev.rtToday ?? null : null), rtYday: rty ?? prev.rtYday ?? null, visitsToday: vToday?.visits ?? (prev.at && ilDay(Date.parse(prev.at)) === today ? prev.visitsToday ?? null : null), visitsYesterday: vYday?.visits ?? null,
     // a collector that failed as a whole (no token) falls back to the last numbers it had; each carries its own dates
     seo: strip(sc || seo), daily: strip(dly || daily), weekly: strip(wk || weekly), play: ps, playAt: playSeen, release: rl, stats: pls, rating: rat, gaTz: tz };
   cacheAt = Date.now(); return cache;
@@ -2451,7 +2459,7 @@ REG.visits={name:"כניסות לאתר בשבוע",dept:"marketing",def:"כמה
   return {s:ev?"ref":"nodata",v,big:n(v),dl:delta(v,p),lines:[ev?"":"גוגל אנליטיקס לא ענה",tot!=null?"לפי Cloudflare, כל דפי האתר: <b>"+n(tot)+"</b> ביקורים ("+rng(W.CW)+")":"",C.d.visitsToday!=null?"היום עד עכשיו: <b>"+n(C.d.visitsToday)+"</b> ביקורים (Cloudflare)":""],win:rng(W&&W.W),foot:"גוגל אנליטיקס",
    chart:C.ENDS.length&&C.SR&&C.SR.web_visit?bars(C.ENDS.map(e=>({l:dm(e),v:addD(e,-6)<SITE_FROM?null:C.wsum("web_visit",e)}))):"",
    m28:ev?{big:n(ge(E2,"web_visit")),lines:[n1(ge(E2,"web_visit")/28)+" ביום בממוצע"],win:rng(W.M)}:null,
-   today:C.d.visitsToday!=null||C.Ed?{big:n(C.d.visitsToday!=null?C.d.visitsToday:C.sofar("web_visit")),lines:[C.d.visitsToday!=null?"ביקורים לפי Cloudflare. אתמול, יום שלם: <b>"+n(C.d.visitsYesterday)+"</b>":"כניסות לפי גוגל אנליטיקס","30 הדקות האחרונות: <b>"+n(C.rt("web_visit"))+"</b> נכנסו, "+n(C.rt("link_landing"))+" מהם מקישור"]}:null,
+   today:C.d.visitsToday!=null||C.Ed?{big:n(C.d.visitsToday!=null?C.d.visitsToday:C.sofar("web_visit")),lines:[C.d.visitsToday!=null?"ביקורים לפי Cloudflare. אתמול, יום שלם: <b>"+n(C.d.visitsYesterday)+"</b>":"כניסות לפי גוגל אנליטיקס. אתמול, יום שלם: <b>"+n(C.yfull("web_visit"))+"</b>","30 הדקות האחרונות: <b>"+n(C.rt("web_visit"))+"</b> נכנסו, "+n(C.rt("link_landing"))+" מהם מקישור"]}:null,
    drill:[s7?{h:"מאיפה הגיעו לאתר, 7 הימים האחרונים (כולל היום)",html:tbl(["מקור","נכנסו"],Object.entries(s7).sort((a,b)=>b[1]-a[1]).map(e=>[esc(SL[e[0]]||e[0]),n(e[1])]))+note("לפי המקור שהדף מוסר (מ-20.10). וואטסאפ לרוב לא מוסר מאיפה הגיעו, ולכן קישור רגיל נספר כ«בלי מקור מזוהה»; הקישור luchit.app/go/wa נספר בוודאות.")}:null,
     S7?{h:"ביקורים לפי אתר מפנה, לפי Cloudflare ("+rng(W.CW)+")",html:tbl(["מקור","ביקורים"],agg(S7,SRC).filter(r=>r[1]>0).map(r=>[esc(r[0]),n(r[1])]))}:null,
     W&&W.pages?{h:"הדפים שהכי נצפו",html:tbl(["דף","צפיות"],W.pages.slice(0,8).map(r=>[PG(r[0]),n(r[2])]))+note("Cloudflare סופר במדגם, ולכן המספרים מעוגלים לעשרות.")}:null]}}};
