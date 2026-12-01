@@ -1063,7 +1063,7 @@ async function actMark(req, env) {
   return json({ ok: true, acts: out });
 }
 const optsOf = a => Array.isArray(a) ? a.slice(0, 4).map(x => cut(x, 40)).filter(Boolean) : undefined;   // a decision item's own answers, when the calendar gives them
-const isoAt = v => typeof v === "string" && /^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(v) ? v : null;
+const isoAt = v => typeof v === "string" && /^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(v) && isFinite(Date.parse(v)) ? v : null;
 const slimCal = c => c && typeof c === "object" ? { at: c.at, sync: typeof c.sync === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(c.sync) ? c.sync : null,
   open: (Array.isArray(c.open) ? c.open : []).slice(0, 20).map(o => ({ id: calId(o.id), what: cut(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cut(o.ask, 200), opts: optsOf(o.opts), since: isoAt(o.since) })),
   // what was closed lately, of the things that waited for Dudu: the tasks screen shows it so that an answer he gave in a thread is seen as recorded
@@ -1111,8 +1111,9 @@ async function rtToday(env, today) {
   if (failed && !Object.keys(seen).length) throw failed;
   const o = {}; RT_KEYS.forEach((k, i) => { o[k] = Object.values(seen).reduce((t, v) => t + (Number(v[i]) || 0), 0); });
   // the same tally by hour of the Israel day, for the hours Google Analytics has not processed yet (the "today against yesterday" chart)
-  const d0 = Date.parse(ilStart(today)); o.h = {}; RT_KEYS.forEach(k => { o.h[k] = Array(24).fill(0); });
-  for (const [m, v] of Object.entries(seen)) { const h = Math.floor((m * 6e4 - d0) / 36e5); if (h >= 0 && h < 24) RT_KEYS.forEach((k, i) => { o.h[k][h] += Number(v[i]) || 0; }); }
+  const hf = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" }); o.h = {}; RT_KEYS.forEach(k => { o.h[k] = Array(24).fill(0); });
+  for (const [m, v] of Object.entries(seen)) { const p = {}; hf.formatToParts(m * 6e4).forEach(x => { p[x.type] = x.value; }); const h = Number(p.hour);
+    if (p.year + "-" + p.month + "-" + p.day === today && h >= 0 && h < 24) RT_KEYS.forEach((k, i) => { o.h[k][h] += Number(v[i]) || 0; }); }
   return o;
 }
 
@@ -3087,7 +3088,8 @@ const DAYN=["ראשון","שני","שלישי","רביעי","חמישי","שיש
 const wkS=C=>C.W&&C.W.W?rng(C.W.W):"";
 const num0=t=>{const x=parseInt(String(t==null?"":t).replace(/<[^>]+>/g,"").replace(/[^0-9]/g,""),10);return isFinite(x)?x:null};
 // ---- today: Google Analytics hands today over a few hours late, so each hour is the larger of its count and the live tally's
-const hmN=C=>{const p=asOf(C).split(" ").pop().split(":");return [Number(p[0])||0,Number(p[1])||0]};
+const ild=ts=>{const t=new Date(ts);return isNaN(t)?String(ts).slice(0,10):t.toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"})};
+const hmN=C=>{if(!C.d||!C.d.at||ild(C.d.at)!==C.td)return [0,0];const p=asOf(C).split(" ").pop().split(":");return [Number(p[0])||0,Number(p[1])||0]};
 function hrsT(C,k){const d=C.d,H=d.hourly&&d.hourly.day===C.td?d.hourly:null,rh=d.rtToday&&d.rtToday.h&&d.rtToday.h[k];if(!H&&!rh)return null;
  const a=[];for(let h=0;h<24;h++)a.push(Math.max(H&&H.t&&H.t[k]?H.t[k][h]||0:0,rh?rh[h]||0:0));return a}
 function tnow(C,k){const a=hrsT(C,k),s=a?a.reduce((x,y)=>x+y,0):0,f=k==="first_open"?C.instToday:C.sofar(k);return f==null&&!a?null:Math.max(f||0,s)}
@@ -3117,7 +3119,7 @@ function wser(C,g){const s=QS[g];if(!s.ser||!C.ENDS||!C.SR||!C.SR[s.ser])return 
 function wchip(C,g){const a=wser(C,g);if(!a)return "";const c=a[a.length-1]-a[a.length-2],u=usual(a),p=a[a.length-2],big=u!=null?Math.abs(c)>1.5*u:p?Math.abs(c/p)>=.1:c!==0;
  return '<span class="chip '+(big?(c>0?"up":"dn"):"nt")+'">'+(QS[g].per?sgn1(c):sgn(c))+"</span>"+(big?"":'<span class="k-gn">בטווח הרגיל</span>')}
 // a station's goal this week: how far it got (more is better on every station of the path) and the goal in its own unit
-function qgoal(r){if(!r||!r.tt||r.tt==="אין יעד")return null;const t=String(r.tt).split(" · ")[0],gv=r.tg||parseFloat(t.replace(/[^0-9.]/g,""))||null,p=r.gp!=null?r.gp:gv?r.v/gv:null;
+function qgoal(r){if(!r||!r.tt||r.tt==="אין יעד"||r.v==null||r.s==="nodata"||r.big==="-")return null;const t=String(r.tt).split(" · ")[0],gv=r.tg||parseFloat(t.replace(/[^0-9.]/g,""))||null,p=r.gp!=null?r.gp:gv?r.v/gv:null;
  if(p==null||!isFinite(p))return null;return {pc:Math.round(p*100),gv,txt:esc(t.replace(/^היעד /,"").replace(/ בשבוע$/,"").replace(/ ומעלה$/,""))}}
 const gbar=(G,extra)=>'<span class="k-goal"><span class="bar'+(G.pc>=100?" good":"")+'"><i style="width:'+Math.max(0,Math.min(G.pc,100))+'%"></i></span><span class="k-gt">'+G.pc+"% מהיעד, "+G.txt+(extra||"")+"</span></span>";
 const pbar=(p,good)=>'<span class="k-goal pb5"><span class="bar'+(good?" good":"")+'"><i style="width:'+Math.max(2,Math.min(p||0,100)).toFixed(0)+'%"></i></span></span>';
@@ -3132,7 +3134,7 @@ function kW(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const a=w5(C,g),G=qg
  if(G)goal=gbar(G,g==="share"&&C.end?". "+n(C.wsum("share",C.end))+" שיתופים":"");
  else if(a&&a.length>2){const p=a.slice(0,-1).slice(-4);goal='<span class="k-goal"><span class="k-gt">אין יעד לתחנה. ממוצע '+(p.length===4?"4 השבועות הקודמים":"השבועות הקודמים")+": "+n(p.reduce((x,o)=>x+o.v,0)/p.length)+"</span></span>"}
  else goal='<span class="k-goal"><span class="k-gt">אין יעד לתחנה</span></span>';
- return kcard(g,{big:r.big,chip:wchip(C,g),unit:s.u||r.unit||"",goal:goal+(r.win&&wk&&r.win!==wk?ktag("שבוע "+esc(r.win)):""),spark:kspark(a)})}
+ return kcard(g,{big:r.big,chip:wchip(C,g),unit:r.v==null?r.unit||"":s.u||r.unit||"",goal:goal+(r.win&&wk&&r.win!==wk?ktag("שבוע "+esc(r.win)):""),spark:kspark(a)})}
 function kT(C,g){const s=QS[g];if(!s.ser){const r=M(C,s.key);return kcard(g,{big:'<span class="mu5">'+(r?r.big:"—")+"</span>",goal:ktag("נמדד פעם בשבוע")})}
  const tN=tnow(C,s.ser),Y=yst(C,s.ser),yf=C.yfull(s.ser);if(tN==null)return kcard(g,{big:'<span class="mu5">—</span>',goal:'<span class="k-gn">עוד אין נתון להיום</span>'});
  return kcard(g,{big:n(tN),unit:g==="inst"&&C.instTodayMin?"לפחות":g==="share"?"שיתופים":"",chip:Y?'<span class="chip nt">'+sgn(tN-Y.same)+"</span>":"",goal:'<span class="k-gn">'+(Y?"אתמול באותה שעה: "+n(Y.same):yf!=null?"אתמול, יום שלם: "+n(yf):"")+"</span>"})}
@@ -3204,7 +3206,8 @@ const crumb=t=>'<nav class="d-crumb" aria-label="איפה אני"><a href="?v=ho
 const headS=(g,big,unit,mid,ins,sm)=>'<section class="d-card d-dhead"><div class="d-big"><span class="l"><span class="k-ic">'+ICN[g]+"</span>"+esc(QS[g].name)+'</span><span class="v">'+big+(unit?"<small>"+esc(unit)+"</small>":"")+"</span>"+(mid||"")+'</div><div class="d-ins">'+ins+(sm?"<small>"+sm+"</small>":"")+"</div></section>";
 const card=(o,t,sm,body)=>'<div class="d-card d-lc '+o+'"><h3 class="d-h">'+t+(sm?" <small>"+sm+"</small>":"")+"</h3>"+body+"</div>";
 // an opened line stays open when the minute's refresh redraws the screen (GOPEN, by screen and title)
-const gk=t=>{const k=(S.v+"|"+(S.g||"")+"|"+S.w+"|"+String(t).replace(/<[^>]+>/g,"")).slice(0,110);return ' data-gk="'+esc(k)+'"'+(GOPEN.has(k)?" open":"")};
+let GKN={};
+const gk=t=>{let k=(S.v+"|"+(S.g||"")+"|"+S.w+"|"+String(t).replace(/<[^>]+>/g,"")).slice(0,110);const c=GKN[k]=(GKN[k]||0)+1;if(c>1)k+="#"+c;return ' data-gk="'+esc(k)+'"'+(GOPEN.has(k)?" open":"")};
 const det=(t,body)=>body?'<details class="d5"'+gk(t)+"><summary>"+t+'</summary><div class="d5b">'+body+"</div></details>":"";
 const drh=(r,re)=>{const x=r&&(r.drill||[]).filter(Boolean).find(y=>re.test(y.h));return x?x.html:""};
 const drAll=(r,skip)=>r?(r.drill||[]).filter(Boolean).filter(y=>!skip||!skip.test(y.h)).map(y=>det(y.h,y.html)).join(""):"";
@@ -3259,7 +3262,7 @@ function stRet(C){const r=M(C,"d1"),G=qgoal(r),s1=M(C,"save1"),sv=M(C,"saves"),s
  h+='<section class="d-dr"><div class="d-col">'+card("o1","מה מזיז את החזרה","",rows)+"</div><div class=\"d-col\">"+oqReturn(C);
  return h+fresh(["גוגל אנליטיקס, עד אתמול","חזרה לפי קבוצות התקנה, מחושב פעם ביום","אחראי: "+thr("מוצר")])+"</div></section>"}
 function stShare(C){const r=M(C,"shares"),a=w5(C,"share"),G=qgoal(r),c=chgW(a),so=M(C,"shareOpen"),dep=/תלוי בשינוי במוצר/.test(r.tt||"");
- let h=headS("share",r.big,"ל-100 בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"share")+"</span>",[r.lines[1],r.lines[2]].filter(Boolean).join(". ")+".","השבוע: "+wkS(C)+"."+(dep?" היעד תלוי בשינוי במוצר.":""));
+ let h=headS("share",r.big,r.v==null?r.unit||"":"ל-100 בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"share")+"</span>",r.lines.filter(l=>/^(השבוע:|נכנסו מקישור|גוגל אנליטיקס לא ענה)/.test(l)).concat(r.v==null&&r.s==="early"?["עוד מעט מדי בדיקות כדי לחשב כמה שיתופים יש לכל 100"]:[]).join(". ")+".","השבוע: "+wkS(C)+"."+(dep?" היעד תלוי בשינוי במוצר.":""));
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","שיתופים לכל 100 בדיקות",wkbars(a,G&&G.gv,f1,{al:"שיתופים לכל 100 בדיקות בשבועות האחרונים"})):"")+card("o3","קישורים ששותפו והביאו אנשים","",drh(r,/קישורים ששותפו/)+det("מה סופרים, ואיך",evid(C,"shares")))+"</div>";
  h+='<div class="d-col">'+(so&&so.s!=="nodata"?'<div class="oq o2"><span class="q">שאלה פתוחה · אחראי: '+thr("מוצר")+"</span><h4>איפה נשבר השיתוף?</h4><p><b>"+so.big+"</b> "+esc(so.unit||"")+". "+(so.lines[0]||"")+".</p>"+(so.read?"<p>"+so.read+"</p>":"")+drh(so,/שלבי/)+det("מה סופרים, ואיך",evid(C,"shareOpen"))+"</div>":"");
  return h+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","נמשך "+asOf(C),"אחראי: "+thr("שיווק")])+"</div></section>"}
@@ -3267,10 +3270,10 @@ function stShare(C){const r=M(C,"shares"),a=w5(C,"share"),G=qgoal(r),c=chgW(a),s
 function failsCard(C){const fk=C.W&&C.W.fails?C.W.fails[0]:null;if(!fk)return "";const T=["source_down","offline","net_err","js_err"].filter(k=>fk[k]),O=Object.keys(fk).filter(k=>T.indexOf(k)<0&&fk[k]&&k!=="not_found"&&k!=="devoff");
  return card("o3","למה נכשלו בדיקות השבוע","",T.map(k=>irow(esc(KIND[k]||k),"נחשב כשל",n(fk[k]))).join("")+(fk.not_found?irow("מספר שלא נמצא במאגר","טעות הקלדה, רכב חדש שעוד לא נכנס, או רכב שלא מתפרסם. לא נחשב כשל.",n(fk.not_found)):"")+(fk.devoff?irow("הטלפון היה בלי רשת","לא נחשב כשל, ולא נספר ביעד",n(fk.devoff)):"")+O.map(k=>irow(esc(KIND[k]||k),"",n(fk[k]))).join("")||'<p class="d-none">אף בדיקה לא נכשלה השבוע.</p>')}
 function stHealth(C){const hl=M(C,"health"),q=qsc(hl.s),ra=M(C,"rating"),st=M(C,"store"),au=M(C,"auto"),bo=M(C,"bots"),a24=M(C,"alerts24"),LH=C.LG&&C.LG.items?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
- const left=ra&&ra.lines.find(l=>/חסרים עוד/.test(l)),last=ra&&ra.lines.find(l=>/^נתון אחרון/.test(l));
+ const left=ra&&ra.lines.find(l=>/חסרים עוד/.test(l)),lm=left&&/חסרים עוד\D*([\d,]+)/.exec(left.replace(/<[^>]+>/g,"")),last=ra&&ra.lines.find(l=>/^נתון אחרון/.test(l));
  let h=headS("health",hl.big,hl.unit||"",TAGS[q]?'<span class="tag '+q+' t0">'+TAGS[q][1]+"</span>":"",[hl.lines[0],hl.gl?esc(hl.gl):""].filter(Boolean).join(". ")+".","השבוע: "+wkS(C)+". מספר שלא נמצא במאגר לא נחשב כשל.");
  h+='<section class="d-dr"><div class="d-col">'+card("o1","השירות למשתמשים","",mrow(C,"health",{nm:"בדיקות שקיבלו תשובה",sub:hl.tt?esc(hl.tt):""})+mrow(C,"slow",{nm:"בדיקות איטיות",sub:"יותר מ-5 שניות"+(M(C,"slow")&&M(C,"slow").tt?" · "+esc(M(C,"slow").tt):"")})+mrow(C,"crashes",{nm:"קריסות של האפליקציה"})
-   +(st?mrow(C,"store",{nm:"האפליקציה בחנות",sub:st.lines.join(" · "),vsub:esc(st.w||st.unit||"")}):"")+(ra?mrow(C,"rating",{nm:"דירוג בחנות",sub:[ra.lines[0],"היעד ל-31.3: 4.5 ומעלה מ-60 דירוגים"].filter(Boolean).join(" · "),vsub:left?"חסרים "+num0(left.replace(/31\.3|4\.5|60/g,"")):stw(ra.s),extra:last?'<span class="tg"><span class="ptag">'+last+"</span></span>":""}):"")
+   +(st?mrow(C,"store",{nm:"האפליקציה בחנות",sub:st.lines.join(" · "),vsub:esc(st.w||st.unit||"")}):"")+(ra?mrow(C,"rating",{nm:"דירוג בחנות",sub:[ra.lines[0],"היעד ל-31.3: 4.5 ומעלה מ-60 דירוגים"].filter(Boolean).join(" · "),vsub:lm?"חסרים "+lm[1]:stw(ra.s),extra:last?'<span class="tg"><span class="ptag">'+last+"</span></span>":""}):"")
    +(LH.length?det("עוד מדדי בריאות",'<div class="qsubs"><div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div></div>"):""))+"</div>";
  h+='<div class="d-col">'+card("o2","מאחורי הקלעים","רק מה שחורג",alertsRow(C)+botsRow(C)+(au&&au.s!=="nodata"?sr("nt","אוטופיילוט: "+au.big+" "+esc(au.unit||""),au.lines[1]||""):"")+drAll(a24)+drAll(bo)+drAll(au))+failsCard(C);
  return h+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","לוח הבוטים: כל חצי שעה","אחראים: "+thr("נתונים")+", "+thr("תפעול")])+"</div></section>"}
@@ -3324,8 +3327,11 @@ function renderTasks(C){const Cl=C.d.cal,td=C.td,sy=Cl&&Cl.sync?hm(Cl.sync):"",d
  const all=Cl?[...(Cl.open||[]),...(Cl.items||[]).filter(o=>o.d>=td)]:[],mine=all.filter(o=>o.me&&o.id&&!C.done[o.id]&&!C.acts[o.id]).sort((x,y)=>(x.d||"0")+(x.t||"")<(y.d||"0")+(y.t||"")?-1:1),fin=all.filter(o=>o.me&&o.id&&(C.done[o.id]||C.acts[o.id]));
  const gps=C.LG&&C.LG.props?C.LG.props.map(p=>{const i=lgItem(C,p.k);return {id:p.id,gp:1,owner:i?i.owner:"",what:"להוריד את היעד של «"+p.name+"» מ-"+gF(p.u,i&&i.now!=null?i.now:p.from)+" ל-"+gF(p.u,i&&i.now!=null&&p.from?i.now*p.to/p.from:p.to)+"?",ask:p.why+". «מאשר» מוריד אותו, «להשאיר» משאיר כמו שהוא. כל תשובה נרשמת ביומן היעדים.",opts:["מאשר","להשאיר"]}}):[];
  const now=gps.filter(o=>!C.acts[o.id]).concat(mine.filter(o=>!o.d)),soon=mine.filter(o=>o.d),gfin=gps.filter(o=>C.acts[o.id]),wait=o=>/^wait-/.test(o.id||"");
- const since=o=>{if(o.d)return "";if(/T/.test(o.since||"")){const t=hm(o.since),p=t.split(" ");return "מחכה מ"+(p.length>1?"-"+p[0]:"היום, "+t)}const s=/^(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d))?/.exec(o.since||""),m=/-(\d\d)(\d\d)$/.exec(o.id||""),day=s?s[1]:m&&wait(o)?td.slice(0,5)+m[2]+"-"+m[1]:"";if(!day)return "";
-  const dd=day>td?addD(day,-365):day;return "מחכה מ"+(dd===td?"היום"+(s&&s[2]?", "+s[2]:""):"-"+dm(dd))};
+ const okD=x=>{const t=Date.parse(x+"T12:00:00Z");return isFinite(t)&&new Date(t).toISOString().slice(0,10)===x};
+ const since=o=>{if(o.d)return "";const sv=typeof o.since==="string"?o.since:"";
+  if(/T/.test(sv)&&isFinite(Date.parse(sv))){const t=hm(sv),p=t.split(" ");return "מחכה מ"+(p.length>1?"-"+p[0]:"היום, "+t)}
+  const m=/-(\d\d)(\d\d)$/.exec(o.id||""),y=+td.slice(0,4),day=/^\d{4}-\d\d-\d\d$/.test(sv)&&okD(sv)?sv:m&&wait(o)?[y,y-1].map(k=>k+"-"+m[2]+"-"+m[1]).find(x=>okD(x)&&x<=td)||"":"";
+  return !day||day>td?"":"מחכה מ"+(day===td?"היום":"-"+dm(day))};
  const lbl=o=>{if(!o.d)return "עכשיו";const x=new Date(o.d+"T12:00:00Z"),k=days(o.d);return (k===0?"היום":k===1?"מחר":"יום "+DAYN[x.getUTCDay()]+" "+dm(o.d))+(o.t?" "+o.t:"")};
  const btns=o=>{const opts=Array.isArray(o.opts)?o.opts:[],dec=o.gp||opts.length>0;
   return (dec?(opts.map((x,i)=>'<button type="button" class="btn'+(i?" sec":"")+'" data-act="'+o.id+'" data-c="'+esc(x)+'">'+esc(x)+"</button>").join("")+(o.gp?"":'<button type="button" class="btn sec" data-done="'+o.id+'">✓ בוצע</button>')):'<button type="button" class="btn" data-done="'+o.id+'">✓ בוצע</button>')
@@ -3336,7 +3342,7 @@ function renderTasks(C){const Cl=C.d.cal,td=C.td,sy=Cl&&Cl.sync?hm(Cl.sync):"",d
  h+='<section class="d-card d-lc"><h3 class="d-h">בקרוב <small>'+(soon.length?(soon.length===1?"דבר אחד עם תאריך":n(soon.length)+" דברים עם תאריך"):"")+"</small></h3>"+(soon.length?soon.slice(0,5).map(tk).join("")+(soon.length>5?det("עוד "+n(soon.length-5),soon.slice(5).map(tk).join("")):""):'<p class="d-none">אין דבר עם תאריך שמחכה לך.</p>')+"</section>";
  const ar=Cl&&Cl.arch||[];
  if(fin.length||gfin.length||ar.length)h+='<section class="d-card d-lc"><h3 class="d-h">נסגר לאחרונה <small>כדי לראות שמה שעשית נרשם</small></h3>'+gfin.concat(fin).map(o=>{const a=C.acts[o.id];return '<div class="tk done"><span class="w"><b>'+esc(o.what)+"</b><small>"+(a?"ענית: "+esc(a.c)+" · נרשם "+hm(a.at):"סימנת שבוצע")+'</small></span><span class="bt"><button type="button" class="btn sec" '+(a?"data-unact":"data-undo")+'="'+o.id+'">ביטול</button></span></div>'}).join("")
-  +ar.map(a=>'<div class="tk done"><span class="w"><b>'+esc(a.what)+"</b>"+(a.why?"<small>"+esc(a.why)+"</small>":"")+'</span><span class="dn">✓ '+(a.at?dm(a.at):"")+"</span></div>").join("")+"</section>";
+  +ar.map(a=>'<div class="tk done"><span class="w"><b>'+esc(a.what)+"</b>"+(a.why?"<small>"+esc(a.why)+"</small>":"")+'</span><span class="dn">✓ '+(a.at?dm(ild(a.at)):"")+"</span></div>").join("")+"</section>";
  const it=Cl?(Cl.items||[]).filter(o=>!o.me&&o.d>=td&&o.d<=addD(td,14)&&!C.done[o.id]).sort((x,y)=>(x.d+(x.t||"99"))<(y.d+(y.t||"99"))?-1:1):[],wk=(Cl&&Cl.weekly)||[];
  if(it.length||wk.length)h+='<section class="d-card d-lc"><h3 class="d-h">מה נעשה בלי לערב אותך</h3>'+(it.length?det("בשבועיים הקרובים ("+n(it.length)+")",'<ul class="kv">'+it.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+whenL(C,o)+"</b></li>").join("")+"</ul>"):"")
   +(wk.length?det("קבוע, כל שבוע ("+n(wk.length)+")",'<ul class="kv">'+wk.map(o=>"<li><span>"+esc(o.what)+"<small>"+esc(o.owner||"")+'</small></span><b class="rt">'+esc(o.when)+"</b></li>").join("")+"</ul>"):"")+"</section>";
@@ -3356,7 +3362,7 @@ function renderNav(C){if(NEW){$("btm").hidden=true;$("win").hidden=true;return}
  $("btm").innerHTML=[["ceo","מנכ״ל"],["growth","צמיחה"],["product","מוצר"],["business","עסקים"]].map(x=>'<a href="'+href({v:x[0],m:null})+'" data-v="'+x[0]+'"'+(dv===x[0]?' class="on" aria-current="page"':"")+">"+x[1]+"</a>").join("");
  $("win").innerHTML=[["week","שבוע"+(W&&W.W?" "+rs(W.W):"")],["m28","28 ימים"],["today","היום"]].map(x=>'<option value="'+x[0]+'"'+(S.w===x[0]?" selected":"")+">"+x[1]+"</option>").join("")}
 let pendScroll=true;
-function render(){const d=window.LVD;if(!d)return;const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"&&S.v!=="live"&&!(S.v==="st"&&S.g==="money")?qseg():"";if(NEW)$("onl").hidden=!window.lastOnl||S.v==="home"||S.v==="live";
+function render(){const d=window.LVD;if(!d)return;GKN={};const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"&&S.v!=="live"&&!(S.v==="st"&&S.g==="money")?qseg():"";if(NEW)$("onl").hidden=!window.lastOnl||S.v==="home"||S.v==="live";
  let h;try{h=NEW?(S.v==="st"?renderStation(C,S.g):S.v==="tasks"?renderTasks(C):S.v==="live"?renderLive(C):renderHome(C)):S.v==="ceo"?renderCeo(C):S.v==="all"?renderAll(C):renderDiv(C,DIVS[S.v]?S.v:DEPTS[S.v].div)}catch(e){h='<section class="card"><p>המסך לא הצליח להיבנות: '+esc(e&&e.message||e)+"</p></section>"}
  const L=C.LG;$("main").className=NEW?"narrow qm":S.v==="ceo"||S.v==="all"?"narrow":"";
  $("main").innerHTML=h+'<footer class="foot"><span>גרסה '+esc(d.build||"")+'</span><span>'+(d.at?"הנתונים מ-"+hm(d.at):"")+'</span><span>כל השעות בשעון ישראל. השבוע: 7 ימים עד אתמול. היעדים: '+(L&&L.start?"היעדים החיים, מ-"+dm(L.start):"תוכנית השיווק כפול שבוע הבסיס")+'.</span>'+(NEW?'<a href="/live/v2" rel="nofollow">המסך הקודם</a>':'<a href="/live/v1" rel="nofollow">המסך הקודם</a>')+'</footer>';
