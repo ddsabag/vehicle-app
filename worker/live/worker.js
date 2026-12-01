@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-74";   // shown in /live/data so the running version is visible
+const BUILD = "live-75";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -1081,7 +1081,8 @@ const slimAuto = a => a && typeof a === "object" ? { at: a.at, modes: a.modes ||
 // minutes). On 20.10 the cache alone lost the day's count while the screen was closed for an hour (Cloudflare may drop a cached item nobody
 // reads) and installed-now fell by about half. Minutes older than the realtime window keep the larger count of the two copies; the last 30
 // minutes are always realtime's own. A failed realtime call still answers with what was kept.
-const RT_KEYS = ["first_open", "car_lookup"], RT_KV_EVERY = 300e3;
+// live-75: web_visit and share join the tally, so "today" on every station comes from one source (Dudu 1.12). Minutes kept before live-75 hold two numbers; the missing ones read as 0.
+const RT_KEYS = ["first_open", "car_lookup", "web_visit", "share"], RT_KV_EVERY = 300e3, rt0 = () => RT_KEYS.map(() => 0);
 async function rtToday(env, today) {
   const t1 = Date.now(), key = "https://luchit.app/live/_rt/" + today, kvKey = "lv:rt:" + today;
   let failed = null;
@@ -1091,13 +1092,13 @@ async function rtToday(env, today) {
     caches.default.match(key).then(r => (r ? r.json() : null)).catch(() => null),
     env.ALERTS ? env.ALERTS.get(kvKey, "json").catch(() => null) : null]);
   const now = Math.floor(Date.now() / 6e4), seen = {};
-  for (const src of [local, kept && kept.m]) for (const [m, v] of Object.entries(src || {})) { const s = (seen[m] ||= [0, 0]); RT_KEYS.forEach((_, i) => { s[i] = Math.max(s[i], Number(v[i]) || 0); }); }
+  for (const src of [local, kept && kept.m]) for (const [m, v] of Object.entries(src || {})) { const s = (seen[m] ||= rt0()); RT_KEYS.forEach((_, i) => { s[i] = Math.max(s[i] || 0, Number(v[i]) || 0); }); }
   // a call that crossed a minute boundary cannot tell which minute "00" was, so it only reads what was kept
   if (rows && Math.floor(t1 / 6e4) === now) {
     for (let a = 0; a < 30; a++) delete seen[now - a];
     for (const r of rows) {
       const m = now - Number(r.dimensionValues[0].value), i = RT_KEYS.indexOf(r.dimensionValues[1].value);
-      if (i >= 0 && ilDay(m * 6e4) === today) (seen[m] ||= [0, 0])[i] += Number(r.metricValues[0].value);
+      if (i >= 0 && ilDay(m * 6e4) === today) (seen[m] ||= rt0())[i] += Number(r.metricValues[0].value);
     }
     const body = JSON.stringify(seen);
     try { await caches.default.put(key, new Response(body, { headers: { "content-type": "application/json", "cache-control": "max-age=172800" } })); } catch {}
@@ -1105,7 +1106,38 @@ async function rtToday(env, today) {
       await Promise.race([env.ALERTS.put(kvKey, JSON.stringify({ at: Date.now(), m: seen }), { expirationTtl: 172800 }), new Promise(r => setTimeout(r, 3e3))]).catch(() => {});
   }
   if (failed && !Object.keys(seen).length) throw failed;
-  const o = {}; RT_KEYS.forEach((k, i) => { o[k] = Object.values(seen).reduce((t, v) => t + v[i], 0); }); return o;
+  const o = {}; RT_KEYS.forEach((k, i) => { o[k] = Object.values(seen).reduce((t, v) => t + (Number(v[i]) || 0), 0); });
+  // the same tally by hour of the Israel day, for the hours Google Analytics has not processed yet (the "today against yesterday" chart)
+  const d0 = Date.parse(ilStart(today)); o.h = {}; RT_KEYS.forEach(k => { o.h[k] = Array(24).fill(0); });
+  for (const [m, v] of Object.entries(seen)) { const h = Math.floor((m * 6e4 - d0) / 36e5); if (h >= 0 && h < 24) RT_KEYS.forEach((k, i) => { o.h[k][h] += Number(v[i]) || 0; }); }
+  return o;
+}
+
+// yesterday and today by hour, for "today against yesterday up to the same hour" (Dudu 1.12: a part of a day was shown beside a whole day).
+// Google Analytics processes today a few hours late, so `last` is the last hour of today it has; the live tally covers the hours after it.
+const HR_KEYS = ["car_lookup", "first_open", "web_visit", "share"];
+let hrC = null, hrAt = 0;
+async function hourly(env, today, yday) {
+  if (hrC && hrC.day === today && Date.now() - hrAt < 600e3) return hrC;
+  const rows = await report(env, { dateRanges: [{ startDate: yday, endDate: today }], dimensions: [{ name: "date" }, { name: "hour" }, { name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [REAL, { filter: { fieldName: "eventName", inListFilter: { values: HR_KEYS } } }] } }, limit: 500 });
+  const o = { day: today, y: {}, t: {}, last: -1 }, td = today.replace(/-/g, "");
+  HR_KEYS.forEach(k => { o.y[k] = Array(24).fill(0); o.t[k] = Array(24).fill(0); });
+  for (const r of rows) {
+    const [d, h, k] = r.dimensionValues.map(x => x.value), v = Number(r.metricValues[0].value) || 0, hh = Number(h);
+    if (!o.y[k] || !(hh >= 0 && hh < 24)) continue;
+    if (d === td) { o.t[k][hh] += v; if (hh > o.last) o.last = hh; } else o.y[k][hh] += v;
+  }
+  hrC = o; hrAt = Date.now(); return o;
+}
+// who was on in each of the last 30 minutes, the app and the site apart (the "online now" screen). Asked once a minute with the rest of the data.
+let mnC = null, mnAt = 0;
+async function minutes30(env) {
+  if (mnC && (Date.now() - mnAt < 55e3 || Date.now() < backoffUntil)) return mnC;
+  const rows = await realtime(env, { dimensions: [{ name: "minutesAgo" }, { name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: REAL, limit: 120 });
+  const a = Array.from({ length: 30 }, () => [0, 0]);
+  for (const r of rows) { const m = Number(r.dimensionValues[0].value), p = r.dimensionValues[1].value, i = p === "Android" ? 0 : p === "web" ? 1 : -1; if (i >= 0 && m >= 0 && m < 30) a[m][i] += Number(r.metricValues[0].value) || 0; }
+  mnC = a; mnAt = Date.now(); return a;
 }
 
 // yesterday's tally as kept in KV: GA4's report of yesterday is still incomplete for hours after midnight (on 21.10 it read 44 first opens
@@ -1141,12 +1173,13 @@ async function collect(env) {
   // a Worker request may make only 50 outside calls: get the token once, before the parallel calls, or each of them fetches its own
   await googleToken(env).catch(() => {});
   // realtime: events, and active users by platform (the app's devices in Israel, and the site, where every opening of the page is its own "user")
-  const [events, plats, online, vToday, vYday, dly, sc, wk, ps, rt, rty] = await Promise.all([
+  const [events, plats, online, vToday, vYday, dly, sc, wk, ps, rt, rty, hr, mn] = await Promise.all([
     safe(realtime(env, { dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: REAL, limit: 250 }), "events"),
     safe(realtime(env, { dimensions: [{ name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: REAL }), "platforms"),
     safe(onlineNow(env), "online"),
     safe(cfVisits(env, today), "visitsToday"), safe(cfYesterday(env, yday), "visitsYesterday"), safe(collectDaily(env), "daily"), safe(collectSeo(env, today), "seo"),
-    safe(collectWeekly(env, today), "weekly"), playStatus(), safe(rtToday(env, today), "today"), safe(rtKept(env, yday), "yesterday tally")]);
+    safe(collectWeekly(env, today), "weekly"), playStatus(), safe(rtToday(env, today), "today"), safe(rtKept(env, yday), "yesterday tally"),
+    safe(hourly(env, today, yday), "hourly"), safe(minutes30(env), "minutes")]);
   // the side Google sources (cached for hours, so usually no call at all) go after the GA4 batch: started with it, they waited for one of the
   // 6 connections a Worker opens at a time and ran out of time without the source being slow (26.10)
   const [rl, pls, tz, rat] = await Promise.all([playRelease(env), playStats(env, today), gaTimeZone(env), playRatings(env, today)]);
@@ -1163,6 +1196,7 @@ async function collect(env) {
     online: online ?? (quota ? prev.online ?? null : null),
     events: events ? events.map(r => [r.dimensionValues[0].value, Number(r.metricValues[0].value)]).sort((a, b) => b[1] - a[1]) : (quota ? prev.events ?? null : null),
     rtToday: rt ?? (quota ? prev.rtToday ?? null : null), rtYday: rty ?? prev.rtYday ?? null, visitsToday: vToday?.visits ?? (prev.at && ilDay(Date.parse(prev.at)) === today ? prev.visitsToday ?? null : null), visitsYesterday: vYday?.visits ?? null,
+    hourly: hr ?? (prev.hourly && prev.hourly.day === today ? prev.hourly : null), mins: mn ?? (quota ? prev.mins ?? null : null),
     // a collector that failed as a whole (no token) falls back to the last numbers it had; each carries its own dates
     seo: strip(sc || seo), daily: strip(dly || daily), weekly: strip(wk || weekly), play: ps, playAt: playSeen, release: rl, stats: pls, rating: rat, gaTz: tz };
   cacheAt = Date.now(); return cache;
