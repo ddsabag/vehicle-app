@@ -671,6 +671,12 @@ const cut = (x, k) => String(x || "").slice(0, k);
 const calId = x => /^[a-z0-9-]{1,60}$/.test(x || "") ? x : "";
 // ==== live goals engine (begin) ====
 // Live goals (CEO spec 5.11.2026, reports/live-goals/spec-2026-11-05.html in the project files; Dudu 5.11 18:42 "יעדים חיים ... יתעדכנו לבד").
+// Since live-75 (Dudu 1.12.2026: "לבחון ולחקור לעניין היעדים, אם נחוץ בכלל, מה נחוץ ואיפה ... במקומות שנדרש היעד - לבצע") a number carries a
+// goal only where a decision hangs on it, its owner can move it inside the week it is judged on, and the week is big enough to tell a move
+// from noise. That leaves three kinds of line. The road (road): the weekly car checks against the line that leads to the 31.3 gate. A
+// standard (health): a fixed bar from outside (Play vitals, Core Web Vitals) or our own rule, crossed or not. A decision line (line). Every
+// other number is watched (watch): its value and its 90% interval are kept, with no target, no colour and no proposal. The rules for a
+// monthly goal (anchor, floor, cap, proposal) stay for a record that is given a goal again, as after the 31.3 decision.
 // Level from our data (the median of the last 4 whole weeks), slope from the plan, health lines from outside standards. A goal is set once a
 // month (the first Sunday) and judged every Sunday on the week Sunday to Saturday that ended the day before. It rises by itself and never
 // falls by itself: a lower goal is a proposal that waits for Dudu ("מאשר" / "להשאיר" on the page, through lv:act). Pure code, no I/O:
@@ -694,15 +700,16 @@ const G_RE = [{ id: "re-1911", keys: ["checks", "installs"], w: "2026-11-08", ra
 // the 31.3 gate's decision lines for weekly car checks (strategy, autopilot-rules.md): at or above go on, under the second change course
 const G_GATEL = { checks: { go: 3000, turn: 1700 } };
 // t: growth (a weekly count), ratio (a share of something, x of n), line (a fixed decision line), health (a fixed outside bar), track (no goal)
+// road: the growth goal is the line from the month's level to that gate line (G_GATEL). watch: counted and kept, never judged against a goal
 // lens 1: one of the 8 judged on the CEO lens. lag 1: judged a week late, once the data is whole (day 1 and day 7 returns, Search Console)
 const G_REC = [
-  { k: "checks", t: "growth", lens: 1, plan: "weekly_checks", u: "n", owner: "שיווק", name: "בדיקות רכב בשבוע", src: "התוכנית, 5% עד 7% בשבוע הוא קצב טוב לחברה צעירה (Paul Graham, Startup = Growth)" },
-  { k: "installs", t: "growth", lens: 1, plan: "installs_week", u: "n", owner: "שיווק", name: "התקנות בשבוע (ישראל)", src: "צורת התוכנית" },
-  { k: "d1", t: "ratio", lens: 1, lag: 1, bench: 22.5, u: "pct", owner: "מוצר", name: "חזרה למחרת, משתמשים חדשים", src: "אנדרואיד: 20% עד 25% (AppsFlyer 2025, Adjust, Phiture); האמצע, 22.5%" },
-  { k: "save1", t: "ratio", lens: 1, plus: 1, u: "pct", owner: "מוצר", name: "שמירת רכב ביום ההתקנה", src: "אין רף מקובל: השיא שלנו ועוד נקודה בחודש" },
+  { k: "checks", t: "growth", road: "checks", lens: 1, plan: "weekly_checks", u: "n", owner: "שיווק", name: "בדיקות רכב בשבוע", src: "5% עד 7% בשבוע הוא קצב טוב לחברה צעירה, 10% יוצא דופן (Paul Graham, Startup = Growth)" },
+  { k: "installs", t: "growth", watch: 1, lens: 1, plan: "installs_week", u: "n", owner: "שיווק", name: "התקנות בשבוע (ישראל)", src: "בלי יעד: ההתקנות אינן תנאי ב-31.3, ושבוע של כמה עשרות התקנות זז גם בלי סיבה. נבחן מול הטווח הרגיל שלו" },
+  { k: "d1", t: "ratio", watch: 1, lens: 1, lag: 1, bench: 22.5, u: "pct", owner: "מוצר", name: "חזרה למחרת, משתמשים חדשים", src: "בלי יעד שבועי: מכמה עשרות התקנות בשבוע טווח הטעות רחב מכל יעד סביר, והמספר זז רק כשהאפליקציה משתנה. נשפט בכל גרסה חדשה. לשם השוואה, באנדרואיד: 20% עד 25% (AppsFlyer 2025, Adjust, Phiture)" },
+  { k: "save1", t: "ratio", watch: 1, lens: 1, plus: 1, u: "pct", owner: "מוצר", name: "שמירת רכב ביום ההתקנה", src: "בלי יעד שבועי: אין רף מקובל, והמספר זז רק כשהאפליקציה משתנה. נשפט בכל גרסה חדשה" },
   { k: "ret7x", t: "line", lens: 1, lag: 1, line: 3, u: "x", owner: "אסטרטגיה", name: "חזרה תוך 7 ימים: שומרים מול לא שומרים", src: "קו החלטה, לא יעד: מתחת לקו ההחלטות שכבר התקבלו נשארות. פי 3 לאפליקציית אייפון; לתיק הרכב הקו הוא פי 1.5" },
-  { k: "share", t: "ratio", lens: 1, bench: 3, cnt: 1, u: "per100", owner: "מוצר", name: "שיתופים ל-100 בדיקות", src: "התוכנית: 3 ל-100 בדיקות", dep: "תלוי בשינוי במוצר: בלי שינוי בדרך לשתף, היעד לא צפוי לזוז" },
-  { k: "google", t: "growth", lens: 1, lag: 1, plan: "google_clicks_week", u: "n", owner: "חיפוש (SEO)", name: "קליקים מגוגל בשבוע", src: "צורת תוכנית החיפוש" },
+  { k: "share", t: "ratio", watch: 1, lens: 1, bench: 3, cnt: 1, u: "per100", owner: "מוצר", name: "שיתופים ל-100 בדיקות", src: "בלי יעד: בשבוע יש שיתופים בודדים, ולכן המספר קופץ מעצמו. מוצג כשאלה פתוחה", dep: "תלוי בשינוי במוצר: בלי שינוי בדרך לשתף, המספר לא צפוי לזוז" },
+  { k: "google", t: "growth", watch: 1, lens: 1, lag: 1, plan: "google_clicks_week", u: "n", owner: "חיפוש (SEO)", name: "קליקים מגוגל בשבוע", src: "בלי יעד שבועי: חיפוש נבנה בחודשים, ושבוע של כמה עשרות קליקים זז גם בלי סיבה. נבחן בשאלה אם אנשים מגיעים בלי דחיפה" },
   { k: "fail", t: "health", lens: 1, warn: 2, bad: 3, lower: 1, min: 100, u: "pct", owner: "נתונים", name: "בדיקות שנכשלו", src: "הכלל שלנו: עד 2%; התרחיש הזהיר של התוכנית: 3%" },
   { k: "crash", t: "health", warn: 1, bad: 1.09, lower: 1, min: 50, u: "pct", owner: "מוצר", name: "קריסות באפליקציה", src: "Google Play, Android vitals: 1.09%" },
   { k: "anr", t: "health", warn: .43, bad: .47, lower: 1, min: 50, u: "pct", owner: "מוצר", name: "האפליקציה לא מגיבה (ANR)", src: "Google Play, Android vitals: 0.47%" },
@@ -710,10 +717,10 @@ const G_REC = [
   { k: "weberr", t: "health", warn: 1.5, bad: 3, lower: 1, cnt: 1, min: 100, u: "per100", owner: "מוצר", name: "שגיאות בקוד שלנו באתר ל-100 בדיקות", src: "הרמה שלנו לפני 1.38: 1.5; שגיאות בלי קובץ או מסקריפט שהוזרק (שורה 1) לא נספרות" },
   { k: "slow", t: "health", warn: 10, bad: null, lower: 1, min: 100, u: "pct", owner: "נתונים", name: "בדיקות איטיות (מעל 5 שניות)", src: "הכלל שלנו: תשומת לב מעל 10%. בצד המקור, בלי ידית שלנו, לכן לעולם לא אדום" },
   { k: "rating", t: "health", warn: 4.5, bad: 4.5, lower: 0, fixed: 1, need: 60, u: "stars", owner: "מוצר", name: "דירוג ב-Play", src: "השער של 31.3: לפחות 4.5, עם 60 דירוגים (לבקשתך, 19.11)" },
-  { k: "uninst", t: "track", u: "pct", owner: "מוצר", name: "הסרות מתוך התקנות", src: "מקבל יעד אחרי 4 שבועות של נתוני Play" },
-  { k: "file", t: "track", u: "pct", owner: "מוצר", name: "\"תיק חי\" מתוך ההתקנות", src: "קו בסיס מ-22.11, יעד אחרי 4 שבועות" },
+  { k: "uninst", t: "track", u: "pct", owner: "מוצר", name: "הסרות מתוך התקנות", src: "מעקב בלי יעד: אין החלטה שתלויה בו" },
+  { k: "file", t: "track", u: "pct", owner: "מוצר", name: "\"תיק חי\" מתוך ההתקנות", src: "מעקב בלי יעד: תיק הרכב נבחן בקו ההחלטה שלו, החזרה של מי ששמר רכב" },
   { k: "leads", t: "track", u: "n", owner: "אסטרטגיה", name: "פניות עסקיות", src: "יעד רק כשמתחילה פנייה לסוחרים" },
-  { k: "pages", t: "track", u: "n", owner: "חיפוש (SEO)", name: "עמודים באינדקס של גוגל", src: "קו התוכנית, עולה בלבד" }];
+  { k: "pages", t: "track", u: "n", owner: "חיפוש (SEO)", name: "עמודים באינדקס של גוגל", src: "מעקב בלי יעד: המספר נקבע במה שמתפרסם" }];
 const G_BY = Object.fromEntries(G_REC.map(r => [r.k, r]));
 const gAdd = (d, k) => new Date(Date.parse(d + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10);
 const gDays = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
@@ -760,20 +767,21 @@ function gJudge(st, r, J) {
   if (w < G_LAUNCH || !row || gVal(r, row[r.k]) == null) return;
   let v = gVal(r, row[r.k]), tgt = null, lo = null, hi = null, s = "early", pooled = 0;
   if (r.t === "growth") {
-    tgt = gTarget(g, r, w);
-    if (tgt != null) { [lo, hi] = gPois(v); s = v >= tgt ? "ok" : v >= .9 * tgt || hi >= tgt ? "warn" : "bad"; } else s = "cal";
+    tgt = r.watch ? null : gTarget(g, r, w);
+    if (r.watch) { [lo, hi] = gPois(v); s = "ref"; }
+    else if (tgt != null) { [lo, hi] = gPois(v); s = v >= tgt ? "ok" : v >= .9 * tgt || hi >= tgt ? "warn" : "bad"; } else s = "cal";
   } else if (r.t === "ratio" || r.t === "line") {
     let o = row[r.k];
     const size = r.t === "line" ? (o.ns || 0) + (o.nn || 0) : o.n || 0;
     if (size < 100) { o = gPool(st, r, w, 4).o; pooled = 1; v = gVal(r, o); }
-    tgt = r.t === "line" ? r.line : g.T != null && g.ps && w >= g.ps ? g.T : null;
+    tgt = r.t === "line" ? r.line : !r.watch && g.T != null && g.ps && w >= g.ps ? g.T : null;
     const big = r.t === "line" ? (o.ns || 0) >= 10 && (o.nn || 0) >= 10 && o.xs > 0 && o.xn > 0 : (o.n || 0) >= 30;
     if (v == null || !big) s = "early";
     else {
       if (r.t === "line") { const se = Math.sqrt(1 / o.xs - 1 / o.ns + 1 / o.xn - 1 / o.nn); lo = v * Math.exp(-GZ * se); hi = v * Math.exp(GZ * se); }
       else if (r.cnt) { const [a, b] = gPois(o.x); lo = 100 * a / o.n; hi = 100 * b / o.n; }
       else { const [a, b] = gWilson(o.x, o.n); lo = 100 * a; hi = 100 * b; }
-      s = tgt == null ? "cal" : v >= tgt ? "ok" : hi >= tgt ? "warn" : "bad";
+      s = r.watch ? "ref" : tgt == null ? "cal" : v >= tgt ? "ok" : hi >= tgt ? "warn" : "bad";
       // a decision line is not a growth target (strategy 29.11): under it the decisions already made hold, so it reads neutral, never red
       if (r.t === "line" && s !== "ok" && s !== "cal") s = "ref";
     }
@@ -793,28 +801,34 @@ function gJudge(st, r, J) {
 }
 // after judging: a growth goal that was green 3 weeks of the last 4 moves up a band at the next month; 3 red of 4 tells the owner's thread
 function gLearn(st, r, J) {
-  const g = st.g[r.k]; if (!g || !g.j) return;
+  const g = st.g[r.k]; if (!g || !g.j || r.watch) return;
   const last = Object.keys(g.j).sort().slice(-4).map(w => g.j[w][2]), ok = last.filter(s => s === "ok").length, bad = last.filter(s => s === "bad").length;
   if (r.t === "growth" && last.length === 4 && ok >= 3 && g.b !== "opt" && !g.nb && !(g.rate && J <= (g.until || G_MAR))) { g.nb = G_BAND[G_BAND.indexOf(g.b) + 1]; gLog(st, J, r.k, "band", "3 מתוך 4 השבועות האחרונים בירוק: מהחודש הבא השיפוע עולה לתרחיש " + G_BANDN[g.nb] + " של התוכנית"); }
   const red = last.length === 4 && bad >= 3;
-  if (red && !g.red) { g.red = J; gLog(st, J, r.k, "red", "3 מתוך 4 השבועות האחרונים באדום: השרשור של " + r.owner + " מתבקש לבדוק אם הבעיה בתוכנית או ביעד"); }
+  if (red && !g.red) { g.red = J; gLog(st, J, r.k, "red", r.road ? "3 מתוך 4 השבועות האחרונים מתחת לקו ל-31.3: השרשור של " + r.owner + " מתבקש לבדוק מה משנים בתוכנית (הקו עצמו לא זז)" : "3 מתוך 4 השבועות האחרונים באדום: השרשור של " + r.owner + " מתבקש לבדוק מה גורם לזה"); }
   if (!red && g.red) delete g.red;
 }
-// health lines tighten by themselves: 8 judged weeks in a row with half the bar to spare move the warning line halfway to where we are; never back
-function gTighten(st, r, J) {
-  const g = st.g[r.k]; if (!g || !g.j || r.fixed || !r.lower) return;
-  const bar = r.bad ?? r.warn, warn = g.warn ?? r.warn, ws = Object.keys(g.j).sort().filter(w => !g.tw || w > g.tw).slice(-8), vs = ws.map(w => g.j[w]).filter(x => x[2] !== "early").map(x => x[0]);
-  if (ws.length < 8 || vs.length < 8 || vs.some(v => v > bar / 2)) return;
-  const nw = gR((warn + gMed(vs)) / 2, 2); if (!(nw < warn)) return;
-  g.warn = nw; g.tw = ws[ws.length - 1];
-  gLog(st, J, r.k, "tight", "8 שבועות עם מרווח של חצי מהרף: קו האזהרה זז חצי דרך לכיוון המצב בפועל, מ-" + warn + " ל-" + nw);
-}
+// The health lines are standards, and they stay where the standard put them. Until live-75 a line moved halfway to where we were after 8
+// calm weeks; such a line follows the noise, and the next ordinary week reads as a fault. A line a past run moved (g.warn) is still honoured.
 // a new month (or the first live Sunday): growth anchors and ratio targets from the weeks so far
 function gMonth(st, r, J) {
+  if (r.watch) return;
   const g = st.g[r.k] ||= {}, w = gWeekOf(r, J), first = g.ps == null;
   if (r.t === "growth") {
     const H = gHist(st, r, w).slice(-4); if (H.length < 2) return;
     const vs = H.map(([, o]) => gVal(r, o)), med = gMed(vs), prev = g.a;
+    // the road: from the level of the last weeks to the gate's go-on line, by the week of the gate. No floor, no cap and no proposal: the
+    // gate does not move, so what moves is the weekly growth the line asks for, and that number is the one to read
+    const go = r.road && G_GATEL[r.road] ? G_GATEL[r.road].go : null, left = go ? Math.round(gDays(w, gSun(G_GATE)) / 7) : 0;
+    if (go && left >= 1 && med > 0) {
+      const over = med >= go, rate = over ? 1 : Math.pow(go / med, 1 / left);
+      for (const p of st.props) if (p.k === r.k && p.st === "open") { p.st = "re"; p.ans = J; }
+      delete g.nb; g.b ||= "base";
+      Object.assign(g, { a: over ? go : med, aw: w, aws: H.map(([x, o]) => [x, gR(gVal(r, o), 1)]), med: gR(med, 1), ps: J, rate, until: G_GATE, flat: null,
+        why: over ? "הרמה שלנו כבר מעל קו ההמשך: הקו הוא קו ההמשך עצמו" : "הקו ל-31.3: מחציון " + H.length + " השבועות האחרונים עד קו ההמשך של ההכרעה" });
+      gLog(st, J, r.k, first ? "set" : "month", over ? "הקו ל-31.3: הרמה שלנו מעל קו ההמשך" : "הקו ל-31.3 צויר מחדש מחציון " + H.length + " השבועות האחרונים: נדרשים " + gR((rate - 1) * 100, 1) + "% בשבוע");
+      return;
+    }
     let a = med, why = "חציון של " + H.length + " השבועות האחרונים";
     if (!first && prev != null) {
       if (med < .9 * prev) { a = .9 * prev; why = "החציון נמוך מ-90% מהעוגן הקודם, לכן היעד לא יורד לבד: העוגן נשאר על 90%"; if (med < .95 * a) gPropose(st, r, J, a, med, "4 שבועות מתחת לקצב: החציון של השבועות האחרונים נמוך ביותר מ-10% מהעוגן הקודם"); }
@@ -884,6 +898,23 @@ function gAnswers(st, acts, today) {
     p.ans = today;
   }
 }
+// a number that is now only watched drops what its goal left behind (the anchor or the target, the red mark, an open proposal). Once, logged
+function gUnset(st, today) {
+  for (const r of G_REC) {
+    const g = st.g[r.k]; if (!r.watch || !g || (g.ps == null && g.a == null && g.T == null && !g.red)) continue;
+    for (const f of ["a", "aw", "aws", "med", "b", "nb", "rate", "until", "flat", "T", "best", "cur", "cws", "ps", "why", "red"]) delete g[f];
+    for (const p of st.props) if (p.k === r.k && p.st === "open") { p.st = "re"; p.ans = today; }
+    gLog(st, today, r.k, "watch", "בלי יעד מעכשיו: המספר נבחן מול הטווח הרגיל שלו");
+  }
+}
+// the weekly growth the road asks for from the level of the last 4 judged weeks (their median), and the weeks left to the gate's week
+function gNeed(st, r, cw) {
+  const go = r.road && G_GATEL[r.road] ? G_GATEL[r.road].go : null, g = st.g[r.k]; if (!go || !g || !g.j) return null;
+  const ws = Object.keys(g.j).sort().slice(-4), med = gMed(ws.map(w => g.j[w][0])), left = Math.round(gDays(ws[ws.length - 1], gSun(G_GATE)) / 7);
+  if (!ws.length || !(med > 0) || left < 1) return null;
+  const end = g.a != null ? gTarget(g, r, gSun(G_GATE)) : null;   // where the line now in force gets by the gate's week (a line set before the road ends near the gate line, not on it)
+  return { go, need: med >= go ? 0 : gR((Math.pow(go / med, 1 / left) - 1) * 100, 1), weeks: left, line: g.rate && cw <= (g.until || G_MAR) ? gR((g.rate - 1) * 100, 1) : null, end: end != null ? Math.round(end) : null };
+}
 // a forecast to the 31.3 gate: at the pace of the last 4 weeks (a straight line on the log scale), where the weekly count gets by then
 function gForecast(st, r, J) {
   const H = gHist(st, r, gWeekOf(r, J)).slice(-4); if (H.length < 4) return null;   // the pace of 4 whole weeks, or none yet
@@ -892,7 +923,7 @@ function gForecast(st, r, J) {
   return { pace: gR((Math.exp(sl) - 1) * 100, 1), x: Math.round(Math.exp(my + sl * (xs.length - 1 - mx + k))), from: last, weeks: k };
 }
 // one step: every Sunday from the last one done to today (a Sunday counts once the caller says its week is whole). mode "fixed" freezes the
-// goals (no new anchors, no band, no tightening; growth targets stay where they are) while judging goes on
+// goals (no new anchors, no band; growth targets stay where they are) while judging goes on
 // upTo: the last Sunday to judge (default today); between Sundays the page passes the last judged one, so an answer or a switch is logged today
 function gTick(prev, rows, today, acts, mode, upTo, re = G_RE) {
   const st = prev && prev.v === 1 ? JSON.parse(JSON.stringify(prev)) : { v: 1, mode: "live", rows: {}, g: {}, props: [], log: [], last: null };
@@ -901,12 +932,12 @@ function gTick(prev, rows, today, acts, mode, upTo, re = G_RE) {
   if (m !== st.mode) { gLog(st, today, "", "mode", m === "fixed" ? "יעדים קבועים: היעדים הוקפאו על מה שהיה בתוקף" : "היעדים חוזרים להתעדכן לבד"); if (m === "fixed") for (const r of G_REC) if (r.t === "growth" && st.g[r.k]) st.g[r.k].flat = gR(gTarget(st.g[r.k], r, gSun(today)), 1); else if (r.t === "growth" && st.g[r.k]) st.g[r.k].flat = null; st.mode = m; }
   if (m === "live") for (const r of G_REC) if (r.t === "growth" && st.g[r.k] && st.g[r.k].flat != null) st.g[r.k].flat = null;
   gAnswers(st, acts, today);
+  gUnset(st, today);
   for (let J = st.last ? gAdd(st.last, 7) : G_START; J <= (upTo || today); J = gAdd(J, 7)) {
     gRe1(st, J, re);                          // a re-anchor whose week is whole sets the goal before this Sunday judges
     for (const r of G_REC) gJudge(st, r, J);
     gRe2(st, J, re);
     for (const r of G_REC) gLearn(st, r, J);
-    if (st.mode === "live") for (const r of G_REC) if (r.t === "health") gTighten(st, r, J);
     if (J === G_START || (st.mode === "live" && gFirstSun(J))) for (const r of G_REC) gMonth(st, r, J);
     st.fc = { checks: gForecast(st, G_BY.checks, J), installs: gForecast(st, G_BY.installs, J) };
     st.last = J;
@@ -922,13 +953,13 @@ function gView(st, today) {
   const cw = gSun(today), out = { mode: st.mode, last: st.last, start: G_START, oldUntil: G_OLD_UNTIL, gate: G_GATE, gl: G_GATEL, fc: st.fc || {}, props: st.props.filter(p => p.st === "open").map(p => ({ ...p, name: G_BY[p.k].name, u: G_BY[p.k].u })), log: st.log.slice(0, 40), items: [] };
   for (const r of G_REC) {
     const g = st.g[r.k] || {}, js = Object.keys(g.j || {}).sort(), lw = js[js.length - 1] || null, lj = lw ? g.j[lw] : null;
-    const now = r.t === "growth" ? gR(gTarget(g, r, cw), 1) : r.t === "ratio" ? gR(g.ps ? g.T : null, 2) : r.t === "line" ? r.line : r.t === "health" ? (g.warn ?? r.warn) : null;
-    out.items.push({ k: r.k, t: r.t, lens: r.lens || 0, lag: r.lag || 0, u: r.u, name: r.name, owner: r.owner, src: r.src, bad: r.bad ?? null, lower: r.lower ?? null,
-      wk: lw, v: lj ? lj[0] : null, tgt: lj ? lj[1] : null, s: lj ? lj[2] : r.t === "track" ? "ref" : "early", lo: lj ? lj[3] : null, hi: lj ? lj[4] : null, pooled: lj ? lj[5] : 0,
+    const now = r.watch ? null : r.t === "growth" ? gR(gTarget(g, r, cw), 1) : r.t === "ratio" ? gR(g.ps ? g.T : null, 2) : r.t === "line" ? r.line : r.t === "health" ? (g.warn ?? r.warn) : null;
+    out.items.push({ k: r.k, t: r.t, watch: r.watch ? 1 : 0, road: gNeed(st, r, cw), lens: r.lens || 0, lag: r.lag || 0, u: r.u, name: r.name, owner: r.owner, src: r.src, bad: r.bad ?? null, lower: r.lower ?? null,
+      wk: lw, v: lj ? lj[0] : null, tgt: lj && !r.watch ? lj[1] : null, s: lj ? (r.watch && lj[2] !== "early" ? "ref" : lj[2]) : r.t === "track" ? "ref" : "early", lo: lj ? lj[3] : null, hi: lj ? lj[4] : null, pooled: lj ? lj[5] : 0,
       now, cw, a: g.a != null ? gR(g.a, 1) : null, aw: g.aw || null, aws: g.aws || null, med: g.med ?? null, b: g.b || null, nb: g.nb || null, rate: r.plan && g.b ? gR((gSlope(g, r, gAdd(cw, 6)) - 1) * 100, 1) : null, fix: g.rate && cw <= (g.until || G_MAR) ? 1 : 0,
       c: g.c ?? null, need: r.need ?? null, pace: g.pace ?? null, dep: r.dep || "",
       T: g.T != null ? gR(g.T, 2) : null, best: g.best != null ? gR(g.best, 2) : null, cur: g.cur ?? null, bench: r.bench ?? null, why: g.why || "", ps: g.ps || null, red: g.red || null,
-      hist: js.slice(-8).map(w => [w, ...g.j[w].slice(0, 3)]),
+      hist: js.slice(-8).map(w => r.watch ? [w, g.j[w][0], null, g.j[w][2] === "early" ? "early" : "ref"] : [w, ...g.j[w].slice(0, 3)]),
       // a growth goal's target by week (8 weeks back, 4 ahead), for the tiles' charts and their target lines
       tw: r.t === "growth" && g.a != null ? Object.fromEntries(Array.from({ length: 13 }, (_, i) => gAdd(cw, 7 * (i - 8))).map(w => [w, gR(gTarget(g, r, w), 1)]).filter(([, t]) => t != null)) : null });
   }
@@ -1016,7 +1047,9 @@ async function goalsTick(env, opts = {}) {
   const mode = goalsMode(env, acts), weekDue = !!opts.week && J >= G_START && (!prev || !prev.last || prev.last < J) && (today > J || hour >= 9);
   const answered = prev && prev.props && prev.props.some(p => p.st === "open" && acts[p.id]), switched = prev && prev.mode !== mode;
   const reDue = !!(prev && prev.last && G_RE.some(R => !(prev.re || {})[R.id]));   // a re-anchor that arrived with a release applies at once
-  if (!weekDue && !answered && !switched && !reDue) return prev;
+  // a number that is only watched from this release on and still carries its old goal: cleaned on the first run, not next Sunday
+  const unsetDue = !!(prev && prev.last && G_REC.some(r => { const g = r.watch && prev.g && prev.g[r.k]; return g && (g.ps != null || g.a != null || g.T != null || g.red); }));
+  if (!weekDue && !answered && !switched && !reDue && !unsetDue) return prev;
   if (weekDue && err && now - Date.parse(err.at || 0) < 1800e3) return prev;
   goalsBusy = true;
   try {
@@ -2553,7 +2586,7 @@ function M(C,id){if(C.R[id])return C.R[id];const m=REG[id];if(!m)return null;let
 // the registry: every number on the screen is one of these, with its definition, how it is computed, its source, its owner and its status rule.
 // calc(C) returns {s, w, big, unit, dl, gl, gp, gn, lines, win, foot, chart, att, m28, today, drill}
 const REG={};
-REG.checks={name:"בדיקות רכב בשבוע",dept:null,def:"כמה בדיקות רכב נעשו באפליקציה ובאתר יחד בשבוע שהסתיים אתמול. זה המדד הראשי של לוחית.",how:"גוגל אנליטיקס, האירוע car_lookup, אפליקציה ואתר, 7 ימים עד אתמול (היום לא נספר, כי גוגל מסיים לספור אותו רק למחרת). האתר נספר מ-15.10. עד 8.11 היעד: תוכנית השיווק כפול היחס של שבוע הבסיס 26.10 עד 1.11. מ-8.11 היעד הוא היעד החי של אותו שבוע, וב«למה היעד הזה» כתוב איך נקבע.",src:"גוגל אנליטיקס",owner:"מדידה",
+REG.checks={name:"בדיקות רכב בשבוע",dept:null,def:"כמה בדיקות רכב נעשו באפליקציה ובאתר יחד בשבוע שהסתיים אתמול. זה המדד הראשי של לוחית.",how:"גוגל אנליטיקס, האירוע car_lookup, אפליקציה ואתר, 7 ימים עד אתמול (היום לא נספר, כי גוגל מסיים לספור אותו רק למחרת). האתר נספר מ-15.10. זה המספר היחיד עם יעד שבועי, כי לפיו מחליטים ב-31.3: הקו שמוביל מהרמה שלנו בתחילת החודש אל קו ההמשך של ההכרעה. הקו מצויר מחדש בתחילת כל חודש.",src:"גוגל אנליטיקס",owner:"מדידה",
  calc(C){const ev=C.ev,E0=C.E0,E1=C.E1,E2=C.E2,end=C.end,cal=C.cal,W=C.W,ge=C.ge,wsum=C.wsum,week=C.week,CB=C.CB;const L=ev?ge(E0,"car_lookup"):null,Lp=ev?ge(E1,"car_lookup"):null,G=end?C.nsGoal(end):null,tg=G?G[1]:null;let s;
   const BS=W&&W.bySource,La=BS&&BS[0].app?BS[0].app[1]:null,Lpa=BS&&BS[1].app?BS[1].app[1]:null,app1=C.mix&&La!=null&&Lpa!=null;
   if(!ev)s="nodata";else if(cal)s="cal";else{s=band(L,G,false,true);if(s==="ok"&&(app1?Lpa>=30&&La<.8*Lpa:Lp>=30&&L<.8*Lp))s="warn"}
@@ -2566,16 +2599,17 @@ REG.checks={name:"בדיקות רכב בשבוע",dept:null,def:"כמה בדיק
   const pv=k=>k==="app"?(BS[1][k]||[0,0])[1]:!pSite||(k!=="unknown"&&!seen[1])?null:(BS[1][k]||[0,0])[1];
   // the cause line under the verdict: the source whose checks moved most from the week before
   let CAU="";if(BS){let bk=null,bd=0;by.forEach(k=>{const p=pv(k);if(p==null)return;const x=(BS[0][k]||[0,0])[1]-p;if(Math.abs(x)>Math.abs(bd)){bd=x;bk=k}});if(bk&&Math.abs(bd)>=10)CAU=(bk==="app"?"באפליקציה":"באתר, "+(SL[bk]||bk))+": "+(bd>0?n(bd)+" בדיקות יותר":n(-bd)+" בדיקות פחות")+" ("+n((BS[0][bk]||[0,0])[1])+" מול "+n(pv(bk))+")"}
-  return {s,v:L,L,Lp,tg,tt:tg?"היעד "+n(tg):"",cause:CAU,big:n(L),dl,gl:tg?n(L/tg*100)+"% מהיעד השבועי ("+n(tg)+")":"",gp:tg?L/tg:0,gn:!tg&&ev?"היעד השבועי ייקבע לפי שבוע הבסיס, "+rng([addD(CB.end,-6),CB.end]):"",
+  const RI=lgItem(C,"checks"),road=RI&&RI.road&&C.LG.gate?Object.assign({dt:dm(C.LG.gate)},RI.road):null;
+  return {s,v:L,L,Lp,tg,road,tt:tg?"היעד "+n(tg):"",cause:CAU,big:n(L),dl,gl:tg?n(L/tg*100)+"% מהיעד השבועי ("+n(tg)+")":"",gp:tg?L/tg:0,gn:!tg&&ev?"היעד השבועי ייקבע לפי שבוע הבסיס, "+rng([addD(CB.end,-6),CB.end]):"",
    lines:[l1,app!=null?"באפליקציה <b>"+n(app)+"</b>"+(SV&&SV.car_lookup?" (מ-"+n(SV.car_lookup)+" מכשירים)":"")+", באתר <b>"+n(site)+"</b>":""],win:rng(W&&W.W),foot:"אפליקציה ואתר",chart,
    att:{prio:1,ratio:tg?L/tg:1,text:"בדיקות רכב: "+n(L)+(tg?", היעד "+n(tg):""),short:s==="nodata"?"חסר נתון מגוגל אנליטיקס":"הבדיקות מתחת ליעד"},
    m28:ev?{big:n(a28),lines:[n1(a28/28)+" ביום בממוצע",s28!=null?"באפליקציה "+n(Math.max(0,(wsum("car_lookup",end,28)||0)-s28))+", באתר "+n(s28):""],win:rng(W.M)}:null,
    today:C.ck!=null?{big:n(C.ck),lines:["אתמול, יום שלם: <b>"+n(C.yfull("car_lookup"))+"</b>","30 הדקות האחרונות: <b>"+n(C.rt("car_lookup"))+"</b>","גוגל אנליטיקס מוסר את היום באיחור של כמה שעות; עד אז הספירה בזמן אמת, כל 10 דקות"]}:null,
    drill:[BS?{h:"לפי מקור ("+rng(W.W)+")",html:tbl(["מקור","בדיקות","חלק","שבוע קודם"],by.map(k=>{const a=BS[0][k]||[0,0];return [k==="app"?"באפליקציה":"באתר: "+esc(SL[k]||k),n(a[1]),tc?Math.round(a[1]*100/tc)+"%":"-",n(pv(k))]}).concat([["<b>סך הכול</b>","<b>"+n(tc)+"</b>","",n(pSite?by.reduce((a,k)=>a+(BS[1][k]||[0,0])[1],0):null)]]))+note("באפליקציה אין מקור לכל פתיחה, ולכן היא שורה אחת. האתר מוסר מקור מ-20.10.")}:null,
     C.SR&&C.SR.car_lookup&&end?{h:"יום אחרי יום, 28 ימים",html:spark(C.D28.map(x=>C.SR.car_lookup[x]||0),C.D28.map(dm))}:null]}}};
-REG.installs={name:"התקנות חדשות בשבוע",dept:"marketing",def:"כמה מכשירים בישראל פתחו את האפליקציה בפעם הראשונה בשבוע (התקנה חדשה).",how:"גוגל אנליטיקס, משתמשים חדשים בישראל, 7 ימים עד אתמול. עדכון גרסה לא נספר; התקנה מחדש כן. עד 8.11 היעד: תוכנית השיווק כפול היחס של שבוע הבסיס. מ-8.11 היעד הוא היעד החי של אותו שבוע, וב«למה היעד הזה» כתוב איך נקבע. Google Play סופר אחרת: כל התקנה לפי מכשיר, גם אם האפליקציה עוד לא נפתחה, ובגרף «סך ההתקנות» גם מחו״ל ובלי להוריד הסרות.",src:"גוגל אנליטיקס, Google Play",owner:"שיווק",
+REG.installs={name:"התקנות חדשות בשבוע",dept:"marketing",def:"כמה מכשירים בישראל פתחו את האפליקציה בפעם הראשונה בשבוע (התקנה חדשה).",how:"גוגל אנליטיקס, משתמשים חדשים בישראל, 7 ימים עד אתמול. עדכון גרסה לא נספר; התקנה מחדש כן. בלי יעד שבועי: ההתקנות אינן תנאי ב-31.3, ושבוע של כמה עשרות התקנות זז גם בלי סיבה. Google Play סופר אחרת: כל התקנה לפי מכשיר, גם אם האפליקציה עוד לא נפתחה, ובגרף «סך ההתקנות» גם מחו״ל ובלי להוריד הסרות.",src:"גוגל אנליטיקס, Google Play",owner:"שיווק",
  calc(C){const W=C.W,A=W&&W.app,a=A?A[0].newUsers:null,ap=A?A[1].newUsers:null,live=C.live,end=C.end,cal=C.cal,GI=C.RI==null?null:tgoal(C,"installs_week",end,C.RI),tg=live&&!cal&&GI?GI[1]:null,GP=C.GP,PS=C.PS;let s;
-  if(a==null)s="nodata";else if(!live)s="early";else if(cal)s="cal";else s=band(a,GI,false,true);
+  if(a==null)s="nodata";else if(!live)s="early";else if(cal)s="cal";else s=GI?band(a,GI,false,true):"ref";
   const AS=W&&W.appSrc,fam=k=>{const i=k.indexOf("|");return /^fbg_[a-z]{1,20}$/.test(k.slice(i+1))?k.slice(0,i)+"|fb_groups":k},camp=AS&&AS[0].camp?Object.entries(AS[0].camp).reduce((m,e)=>{const k=fam(e[0]);m[k]=(m[k]||0)+e[1];return m},{}):null;
   const nm2=linkNm;
   return {s,v:a,tg,tt:tg?"היעד "+n(tg):"",big:n(a),dl:delta(a,ap),gl:tg?n(a/tg*100)+"% מהיעד השבועי ("+n(tg)+")":"",gp:tg?a/tg:0,gn:!live?"עד שהאפליקציה בחנות, מתקינים רק בודקים":GP.s!=="ok"||GP.txt.indexOf("·")>=0?"Google Play: "+GP.txt:"",
@@ -2586,22 +2620,22 @@ REG.installs={name:"התקנות חדשות בשבוע",dept:"marketing",def:"כ
    today:C.instToday!=null?{big:(C.instTodayMin&&C.instToday>0?"לפחות ":"")+n(C.instToday),lines:["אתמול, יום שלם: <b>"+n(C.yfull("first_open"))+"</b>","30 הדקות האחרונות: <b>"+n(C.rt("first_open"))+"</b>"]}:null,
    drill:[AS?{h:"מאיפה הגיעו ההתקנות ("+rng(W.W)+")",html:'<ul class="kv">'+kv("מצאו את האפליקציה בחנות",n(AS[0].store)+' <small class="flat">(שבוע קודם '+n(AS[1].store)+")</small>","Google Play, חיפוש ודפדוף בחנות")+kv("כל ההתקנות בישראל",n(AS[0].all))+"</ul>"+(camp&&Object.keys(camp).length?tbl(["קישור ונושא","התקינו"],Object.entries(camp).filter(e=>e[1]).sort((a,b)=>b[1]-a[1]).slice(0,10).map(e=>[nm2(e[0]),n(e[1])])):"")}:null,
     PS?{h:"לפי Google Play: המספרים המדויקים, עד "+dm(PS.last),html:'<ul class="kv">'+(PS.active!=null?kv("מכשירים בישראל שהאפליקציה מותקנת בהם, ב-"+dm(PS.activeDay),n(PS.active)):"")+kv("התקנות חדשות, "+rng(PS.W),n(PS.cur.users)+' <small class="flat">(שבוע קודם '+n(PS.prev.users)+")</small>","בישראל, לפי חשבון גוגל")+(PS.cur.dev!=null?kv("התקנות לפי מכשיר, "+rng(PS.W),n(PS.cur.dev)+' <small class="flat">(שבוע קודם '+n(PS.prev.dev)+")</small>","בכל המדינות, כמו בגרפים של Play Console"):"")+(PS.cum!=null?kv("סך ההתקנות מאז "+dm(PS.cumFrom),n(PS.cum),"המספר בגרף «סך ההתקנות» ב-Play Console: לפי מכשיר, בכל המדינות, ולא יורד בהסרה"):"")+kv("הסרות, "+rng(PS.W),n(PS.cur.uninstalls)+' <small class="flat">(שבוע קודם '+n(PS.prev.uninstalls)+")</small>")+(PS.store&&(PS.cur.visitors||PS.prev.visitors)?kv("ביקרו בדף האפליקציה בחנות",n(PS.cur.visitors)+' <small class="flat">(שבוע קודם '+n(PS.prev.visitors)+")</small>"):"")+"</ul>"+note("Google Play סופר כל מי שהתקין, גם אם עוד לא פתח, ומוסר את המספרים באיחור של כמה ימים. הכרטיס סופר רק פתיחה ראשונה בישראל, ולכן הוא נמוך יותר.")}:null]}}};
-REG.shares={name:"שיתופים לכל 100 בדיקות",dept:"marketing",def:"כמה שיתופים (דוח רכב או השוואה) היו על כל 100 בדיקות. אם אנשים מעבירים הלאה, לוחית צומחת בלי פרסום.",how:"גוגל אנליטיקס: האירוע share חלקי car_lookup, כפול 100. נספר מהשבוע כשיש בו 100 בדיקות, אחרת מ-28 ימים. עד 8.11 היעד מתוכנית השיווק. מ-8.11 היעד הוא היעד החי של אותו שבוע, וב«למה היעד הזה» כתוב איך נקבע.",src:"גוגל אנליטיקס",owner:"שיווק",
+REG.shares={name:"שיתופים לכל 100 בדיקות",dept:"marketing",def:"כמה שיתופים (דוח רכב או השוואה) היו על כל 100 בדיקות. אם אנשים מעבירים הלאה, לוחית צומחת בלי פרסום.",how:"גוגל אנליטיקס: האירוע share חלקי car_lookup, כפול 100. נספר מהשבוע כשיש בו 100 בדיקות, אחרת מ-28 ימים. בלי יעד: בשבוע יש שיתופים בודדים, ולכן המספר קופץ מעצמו.",src:"גוגל אנליטיקס",owner:"שיווק",
  calc(C){const ev=C.ev,E0=C.E0,E1=C.E1,E2=C.E2,W=C.W,ge=C.ge,cal=C.cal,GS=tgoal(C,"share_per_100",C.end||C.td),Lw=ge(E0,"car_lookup"),Sw=ge(E0,"share"),Lm=ge(E2,"car_lookup"),Sm=ge(E2,"share"),sh=W&&W.shared;let rate=null,win="",s;
   if(!ev)s="nodata";else{if(Lw>=100){rate=Sw/Lw*100;win=rng(W.W)}else if(Lm>=100){rate=Sm/Lm*100;win=rng(W.M)+" (28 ימים, עד שיש 100 בדיקות בשבוע)"}
-   if(rate==null)s="early";else if(cal)s="cal";else s=band(rate,GS,false,false)}
+   if(rate==null)s="early";else if(cal)s="cal";else s=GS?band(rate,GS,false,false):"ref"}
   const arr=sh?sh[0].web+sh[0].app:null,arrp=sh?sh[1].web+sh[1].app:null,Lp1=ge(E1,"car_lookup"),rp=Lp1>=100?ge(E1,"share")/Lp1*100:null;
   const rw=C.ENDS.map(e=>{const l=C.wsum("car_lookup",e),x=C.wsum("share",e);return l>=30&&x!=null?x/l*100:null});
-  return {s,v:rate,tt:GS?"היעד "+n1(GS[1])+" · תלוי בשינוי במוצר":"",big:!ev?"-":rate!=null?(rate>=10?n(rate):n1(rate)):n(Sw),unit:!ev||rate!=null?"":"שיתופים",dl:delta1(rate,rp),gl:rate!=null&&!cal?n(rate/GS[1]*100)+"% מהיעד ("+n1(GS[1])+")":"",gp:rate!=null?rate/GS[1]:0,gn:rate==null&&ev?"עוד מעט מדי בדיקות כדי לחשב: "+n(Sw)+" שיתופים מתוך "+n(Lw)+" בדיקות":rate!=null&&cal?"היעד "+n1(GS[1])+" לכל 100 בדיקות":"",
+  return {s,v:rate,tt:GS?"היעד "+n1(GS[1])+" · תלוי בשינוי במוצר":"",big:!ev?"-":rate!=null?(rate>=10?n(rate):n1(rate)):n(Sw),unit:!ev||rate!=null?"":"שיתופים",dl:delta1(rate,rp),gl:rate!=null&&!cal&&GS?n(rate/GS[1]*100)+"% מהיעד ("+n1(GS[1])+")":"",gp:rate!=null&&GS?rate/GS[1]:0,gn:rate==null&&ev?"עוד מעט מדי בדיקות כדי לחשב: "+n(Sw)+" שיתופים מתוך "+n(Lw)+" בדיקות":rate!=null&&cal&&GS?"היעד "+n1(GS[1])+" לכל 100 בדיקות":"",
    lines:[!ev?"גוגל אנליטיקס לא ענה":rate!=null?gtxt(GS):"","השבוע: <b>"+n(Sw)+"</b> שיתופים על "+n(Lw)+" בדיקות",sh?"נכנסו מקישור ששותף: <b>"+n(arr)+"</b>"+(arrp!=null?" (שבוע קודם "+n(arrp)+")":""):"",sh&&sh[0].inst?"התקינו את האפליקציה מקישור ששותף: <b>"+n(sh[0].inst)+"</b>":""],win:win||rng(W&&W.W),foot:"אפליקציה ואתר",
    chart:C.ENDS.length?bars(C.ENDS.map((e,i)=>({l:dm(e),v:rw[i]})),{fmt:n1}):"",
-   att:{prio:4,ratio:rate!=null?rate/GS[1]:1,text:"שיתופים: "+n1(rate)+" לכל 100 בדיקות, היעד "+n1(GS[1]),short:s==="nodata"?"חסר נתון על שיתופים":"מעט שיתופים"},
+   att:{prio:4,ratio:rate!=null&&GS?rate/GS[1]:1,text:"שיתופים: "+n1(rate)+" לכל 100 בדיקות"+(GS?", היעד "+n1(GS[1]):""),short:s==="nodata"?"חסר נתון על שיתופים":"מעט שיתופים"},
    m28:ev?{big:Lm>=100?n1(Sm/Lm*100):n(Sm),unit:Lm>=100?"":"שיתופים",lines:[n(Sm)+" שיתופים על "+n(Lm)+" בדיקות"],win:rng(W.M)}:null,
    today:C.Ed?{big:n(C.sofar("share")),unit:"שיתופים",lines:["על "+n(C.ck)+" בדיקות היום עד עכשיו"]}:null,
    drill:[sh?{h:"קישורים ששותפו והביאו אנשים, לפי סוג",html:'<ul class="kv">'+(Object.entries(sh[0].by||{}).map(e=>kv(VIA[e[0]]||esc(e[0]),n(e[1]))).join("")||kv("עדיין אין כניסות מקישור ששותף",""))+"</ul>"+(sh[0].bar?note("ועוד "+n(sh[0].bar)+' פתיחות מהבר "פתחו באפליקציה" או מהעתקת הקישור בדף שכבר היה פתוח: אותו ביקור, לא נספרות כהגעה מקישור.'):"")}:null]}}};
-REG.google={name:"כניסות מגוגל בשבוע",dept:"seo",def:"כמה אנשים הגיעו לאתר מתוצאות חיפוש בגוגל בשבוע.",how:"Search Console, לחיצות, 7 ימים עד לפני 3 ימים (גוגל מוסר באיחור). עד 8.11 היעד מתוכנית השיווק, לפי היום האחרון בחלון. מ-8.11 היעד הוא היעד החי של אותו שבוע, וב«למה היעד הזה» כתוב איך נקבע.",src:"Search Console",owner:"SEO",
+REG.google={name:"כניסות מגוגל בשבוע",dept:"seo",def:"כמה אנשים הגיעו לאתר מתוצאות חיפוש בגוגל בשבוע.",how:"Search Console, לחיצות, 7 ימים עד לפני 3 ימים (גוגל מוסר באיחור). בלי יעד שבועי: חיפוש נבנה בחודשים, ושבוע של כמה עשרות כניסות זז גם בלי סיבה.",src:"Search Console",owner:"SEO",
  calc(C){const S=C.d.seo,c=S&&S.cur,a=c?Math.round(c.clicks):null,sd=S&&S.range?S.range[1]:null,GC=tgoal(C,"google_clicks_week",sd),exp=GC?GC[1]:null,cal=C.cal;let s;
-  if(!c)s="nodata";else if(cal)s="cal";else if(exp<2)s="early";else s=band(a,GC,false,true);
+  if(!c)s="nodata";else if(cal)s="cal";else if(!GC)s="ref";else if(exp<2)s="early";else s=band(a,GC,false,true);
   const ap2=S&&S.prev?Math.round(S.prev.clicks):null,gd=S&&S.days?S.days:[],gw=[];if(sd)for(let i=3;i>=0;i--){const e=addD(sd,-7*i);let v=0,any=false;gd.forEach(r=>{if(r[0]<=e&&r[0]>addD(e,-7)){v+=r[1];any=true}});if(any)gw.push([e,v])}
   const qs=S&&S.queries||[],c28=gd.slice(-28).reduce((x,r)=>x+r[1],0);
   return {s,v:a,tt:exp!=null?"היעד "+(exp>=1?n(exp):n1(exp))+" בשבוע":"",big:n(a),dl:c?delta(a,ap2):"",gl:exp>=1?n(a/exp*100)+"% מהיעד השבועי ("+n(exp)+")":"",gp:exp>=1?a/exp:0,gn:c&&exp<1?gtxtN("google_clicks_week",GC,sd):"",
@@ -2618,13 +2652,12 @@ REG.impressions={name:"הופעות בחיפוש גוגל",dept:"seo",def:"כמ�
   return {s:c?"ref":"nodata",v:a,big:n(a),dl:delta(a,ap),lines:[c?"מקום ממוצע בתוצאות: <b>"+n1(c.pos)+"</b>"+(S.prev?" (שבוע קודם "+n1(S.prev.pos)+")":""):"Search Console לא ענה",c?"שיעור הלחיצה: "+n1(c.ctr*100)+"%":""],win:S&&S.range?rng(S.range):"",foot:"גוגל מוסר באיחור של 3 ימים",
    m28:gd.length?{big:n(i28),lines:[n1(i28/28)+" ביום בממוצע"],win:dm(gd[Math.max(0,gd.length-28)][0])+" עד "+dm(gd[gd.length-1][0])}:null,today:null,
    drill:[gd.length?{h:"הופעות לפי יום, 28 ימים",html:spark(gd.slice(-28).map(x=>x[2]),gd.slice(-28).map(x=>dm(x[0])))}:null]}}};
-REG.pages={name:"דפים שמופיעים בגוגל",dept:"seo",def:"כמה מדפי האתר נמצאים באינדקס של גוגל ויכולים להופיע בתוצאות. יותר דפים בגוגל מביאים עם הזמן יותר כניסות בלי פרסום.",how:"בדיקת האינדוקס היומית של Search Console (צילום נתוני SEO), מול יעד תוכנית השיווק להיום. כמה דפים מתחת לקו (3, או 5%) זה צהוב, כי גוגל מכניס דפים בקבוצות.",src:"Search Console",owner:"SEO",
- calc(C){const X=C.d.metrics&&C.d.metrics.index,GP2=goal("pages_indexed",C.td),pexp=GP2[1];let ps;
-  if(!X||X.indexed==null||Date.now()-Date.parse(X.at)>48*3600e3)ps="nodata";else{ps=band(X.indexed,GP2,false,false);if(ps==="bad"&&X.indexed>=pexp-Math.max(3,pexp*.05))ps="warn"}
+REG.pages={name:"דפים שמופיעים בגוגל",dept:"seo",def:"כמה מדפי האתר נמצאים באינדקס של גוגל ויכולים להופיע בתוצאות. יותר דפים בגוגל מביאים עם הזמן יותר כניסות בלי פרסום.",how:"בדיקת האינדוקס היומית של Search Console (צילום נתוני SEO). בלי יעד: המספר נקבע במה שמתפרסם ובקצב שבו גוגל מכניס דפים.",src:"Search Console",owner:"SEO",
+ calc(C){const X=C.d.metrics&&C.d.metrics.index,ps=!X||X.indexed==null||Date.now()-Date.parse(X.at)>48*3600e3?"nodata":"ref";
   const S=C.d.seo;
-  return {s:ps,v:X?X.indexed:null,big:X?n(X.indexed):"-",unit:X?"מתוך "+n(X.total||X.inspected):"",gl:X&&pexp?n(X.indexed/pexp*100)+"% מהיעד להיום ("+n(pexp)+")":"",gp:X&&pexp?X.indexed/pexp:0,
-   lines:[X?"גוגל ראה ועוד לא הכניס לתוצאות: <b>"+n(X.crawledNotIndexed)+"</b>":"אין עדיין צילום של האינדוקס",X?"נבדק "+hm(X.at):"","היעד "+n(pexp)+" (טווח "+n(GP2[0])+" עד "+n(GP2[2])+")"],win:"היום",foot:"רמה, לא זרם: המספר נמדד להיום",
-   att:{prio:3,ratio:X&&pexp?X.indexed/pexp:1,text:"דפים שמופיעים בגוגל: "+(X?n(X.indexed):"-")+", היעד "+n(pexp),short:ps==="nodata"?"חסר נתון על הדפים בגוגל":"פחות דפים בגוגל מהיעד"},
+  return {s:ps,v:X?X.indexed:null,big:X?n(X.indexed):"-",unit:X?"מתוך "+n(X.total||X.inspected):"",gl:"",gp:0,
+   lines:[X?"גוגל ראה ועוד לא הכניס לתוצאות: <b>"+n(X.crawledNotIndexed)+"</b>":"אין עדיין צילום של האינדוקס",X?"נבדק "+hm(X.at):""],win:"היום",foot:"רמה, לא זרם: המספר נמדד להיום",
+   att:{prio:3,ratio:1,text:"דפים שמופיעים בגוגל: "+(X?n(X.indexed):"-"),short:ps==="nodata"?"חסר נתון על הדפים בגוגל":""},
    drill:[S&&S.sitemaps&&S.sitemaps.length?{h:"מפת האתר",html:'<ul class="kv">'+S.sitemaps.map(r=>kv('<bdi dir="ltr">'+esc(r.path.replace(/^https?:\/\/[^/]+/,""))+"</bdi>",n(r.submitted)+" דפים"+(r.errors?", "+n(r.errors)+" שגיאות":"")+(r.warnings?", "+n(r.warnings)+" אזהרות":""),r.last?"נקראה "+hm(r.last):"")).join("")+"</ul>"}:null]}}};
 REG.googleChecks={name:"בדיקות באתר שהגיעו מחיפוש",dept:"seo",def:"בדיקות רכב באתר שנעשו בכניסה שהגיעה מגוגל או ממנוע חיפוש אחר.",how:"גוגל אנליטיקס: בדיקות באתר לפי מקור הכניסה (google, search), 7 ימים עד אתמול.",src:"גוגל אנליטיקס",owner:"SEO",
  calc(C){const B=C.W&&C.W.bySource,v=B?((B[0].google||[0,0])[1]+(B[0].search||[0,0])[1]):null,p=B?((B[1].google||[0,0])[1]+(B[1].search||[0,0])[1]):null,vis=B?((B[0].google||[0,0])[0]+(B[0].search||[0,0])[0]):null;
@@ -2682,23 +2715,23 @@ REG.store={name:"Google Play",dept:"release",def:"האם אפשר להתקין �
    drill:[RL&&RL.list&&RL.list.length?{h:"גרסאות בקונסול",html:'<ul class="kv">'+RL.list.map(r=>kv(esc(r.name||"")+(r.code?' <small class="flat">('+n(r.code)+")</small>":""),(RS[r.state]||[esc(r.state||"")])[0])).join("")+"</ul>"}:null]}}};
 REG.rating={name:"דירוג בחנות",dept:"release",def:"הדירוג הממוצע ב-Google Play ומספר הדירוגים, מאז ההשקה.",how:"דוחות Google Play (באיחור של כמה ימים). תקין: 4.5 ומעלה; נשפט מ-5 דירוגים. היעד של 31.3 (לבקשתך, 19.11): 4.5 ומעלה עם 60 דירוגים.",src:"Google Play",owner:"מוצר ושחרורים",
  calc(C){const RA=C.d.rating&&C.d.rating.ok?C.d.rating:null,s=!RA?"nodata":RA.n<5?"early":RA.avg>=4.5?"ok":"warn",left=RA?Math.max(0,60-RA.n):60;
-  return {s,w:s==="warn"?"מתחת ל-4.5":"",tt:"היעד 4.5 ומעלה, 60 דירוגים עד 31.3",v:RA?RA.avg:null,big:RA&&RA.avg!=null?n1(RA.avg):"-",unit:RA?"★ מתוך 5":"",gl:RA?n(Math.min(100,RA.n/60*100))+"% מהדרך ל-60 דירוגים":"",gp:RA?RA.n/60:0,
+  return {s,w:s==="warn"?"מתחת ל-4.5":"",tt:"התנאי ל-31.3: 4.5 ומעלה ו-60 דירוגים",v:RA?RA.avg:null,big:RA&&RA.avg!=null?n1(RA.avg):"-",unit:RA?"★ מתוך 5":"",gl:RA?n(Math.min(100,RA.n/60*100))+"% מהדרך ל-60 דירוגים":"",gp:RA?RA.n/60:0,
    lines:[RA?"<b>"+n(RA.n)+"</b> דירוגים, "+n(RA.txt)+" מהם עם ביקורת כתובה":"עוד אין דירוגים בדוחות של Google Play. הם מתעדכנים פעם ביום, באיחור של כמה ימים.",RA?(left?"עד היעד של 31.3 (דירוג 4.5 ומעלה ו-60 דירוגים) חסרים עוד <b>"+n(left)+"</b>":"יש מספיק דירוגים ליעד של 31.3 (60)"):"",RA&&RA.own?"הממוצע מחושב מהביקורות":"",RA&&RA.last?"נתון אחרון מ-"+dm(RA.last):""],win:"מאז ההשקה",foot:"Google Play, באיחור של כמה ימים",
    drill:[]}}};
 REG.crashes={name:"קריסות של האפליקציה",dept:"release",def:"כמה פעמים האפליקציה קרסה בשבוע, ובאיזה חלק מהמכשירים שפתחו אותה.",how:"גוגל אנליטיקס, האירוע app_exception: מכשירים שקרסו חלקי המכשירים שפתחו את האפליקציה בשבוע. תקין: עד 1% מהמכשירים; צהוב: עד 2%; אדום: מעל 2%. נשפט מ-50 מכשירים. אחרי שחרור גרסה שומר הקריסות משווה ל-7 הימים שלפניו.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
  calc(C){const ev=C.ev,E0=C.E0,E1=C.E1,ge=C.ge,A=C.W&&C.W.app,cr=ev?ge(E0,"app_exception"):null,cu=ev?ge(E0,"app_exception",1):null,crp=ev?ge(E1,"app_exception"):null,tot=A?A[0].totalUsers:null,rate=cu!=null&&tot?cu/tot*100:null;
   const s=!ev?"nodata":!tot||tot<50?"early":rate<=1?"ok":rate<=2?"warn":"bad";
-  return {s,tt:"היעד עד 1% מהמכשירים",w:s==="bad"?"הרבה קריסות":s==="warn"?"מעט יותר מהרגיל":"",v:cr,big:n(cr),unit:cr===1?"קריסה":"קריסות",dl:delta(cr,crp),lines:[rate!=null?"<b>"+pc(rate)+"</b> מהמכשירים שפתחו את האפליקציה ("+n(cu)+" מתוך "+n(tot)+")":ev?"אין עדיין מספיק מכשירים כדי לשפוט":"גוגל אנליטיקס לא ענה","תקין: עד 1% מהמכשירים"],win:rng(C.W&&C.W.W),foot:"גוגל אנליטיקס",
+  return {s,tt:"הרף: עד 1% מהמכשירים",w:s==="bad"?"הרבה קריסות":s==="warn"?"מעט יותר מהרגיל":"",v:cr,big:n(cr),unit:cr===1?"קריסה":"קריסות",dl:delta(cr,crp),lines:[rate!=null?"<b>"+pc(rate)+"</b> מהמכשירים שפתחו את האפליקציה ("+n(cu)+" מתוך "+n(tot)+")":ev?"אין עדיין מספיק מכשירים כדי לשפוט":"גוגל אנליטיקס לא ענה","תקין: עד 1% מהמכשירים"],win:rng(C.W&&C.W.W),foot:"גוגל אנליטיקס",
    chart:C.W&&C.W.e28&&C.W.e28.app_exception?spark(C.W.e28.app_exception.a.map((x,i)=>x+C.W.e28.app_exception.w[i]),C.D28.map(dm)):"",
    att:{prio:6,ratio:rate!=null?1/Math.max(rate,.01):1,text:"קריסות: "+n(cr)+" בשבוע, "+pc(rate)+" מהמכשירים",short:s==="bad"?"הרבה קריסות באפליקציה":"קצת יותר קריסות"},
    today:C.Ed?{big:n(C.sofar("app_exception")),unit:"קריסות היום",lines:["30 הדקות האחרונות: <b>"+n(C.rt("app_exception"))+"</b>"]}:null}}};
-REG.saves={name:"שמירת רכב אחרי בדיקה",dept:"release",def:"איזה חלק מהמכשירים באפליקציה שבדקו רכב השבוע שמרו אותו ברשימה. שמירה היא הרגע שמחזיר אנשים.",how:"גוגל אנליטיקס: מכשירים ששמרו רכב (car_save) חלקי מכשירים שבדקו (car_lookup), 7 ימים עד אתמול. היעד 15%; צהוב מ-10%; נשפט מ-50 מכשירים.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
+REG.saves={name:"שמירת רכב אחרי בדיקה",dept:"release",def:"איזה חלק מהמכשירים באפליקציה שבדקו רכב השבוע שמרו אותו ברשימה. שמירה היא הרגע שמחזיר אנשים.",how:"גוגל אנליטיקס: מכשירים ששמרו רכב (car_save) חלקי מכשירים שבדקו (car_lookup), 7 ימים עד אתמול. בלי יעד: המספר זז כשהאפליקציה משתנה, ולכן נשפט בכל גרסה חדשה. אחוז מחושב מ-50 מכשירים ומעלה.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
  calc(C){const SV=C.W&&C.W.savers,SP=C.W&&C.W.saversP,Lu=SV?SV.car_lookup||0:null,Su=SV?SV.car_save||0:null,r=Lu>=50?Su/Lu*100:null,rp=SP&&SP.car_lookup>=50?(SP.car_save||0)/SP.car_lookup*100:null;
-  const s=!SV?"nodata":Lu<50?"early":r>=15?"ok":r>=10?"warn":"bad",D=C.W&&C.W.door,g=(k,i)=>D&&D[k]?D[k][i]:0;
-  return {s,w:s==="warn"?"מתחת ל-15%":s==="bad"?"מתחת ל-10%":"",v:r,big:r!=null?pc(r):SV?n(Su):"-",unit:r!=null?"מהבודקים":SV?"שמרו":"",dl:delta1(r,rp),gl:r!=null?n(r/15*100)+"% מהיעד (15%)":"",gp:r!=null?r/15:0,gn:SV&&r==null?"מעט מדי מכשירים בדקו רכב השבוע כדי לחשב אחוז: "+n(Su)+" שמרו מתוך "+n(Lu):"",
+  const s=!SV?"nodata":Lu<50?"early":"ref",D=C.W&&C.W.door,g=(k,i)=>D&&D[k]?D[k][i]:0;
+  return {s,w:"",v:r,big:r!=null?pc(r):SV?n(Su):"-",unit:r!=null?"מהבודקים":SV?"שמרו":"",dl:delta1(r,rp),gl:"",gp:0,gn:SV&&r==null?"מעט מדי מכשירים בדקו רכב השבוע כדי לחשב אחוז: "+n(Su)+" שמרו מתוך "+n(Lu):"",
    lines:[SV?"<b>"+n(Su)+"</b> מכשירים שמרו, מתוך "+n(Lu)+" שבדקו":"אין נתון מגוגל אנליטיקס על מכשירים ששמרו רכב"],win:rng(C.W&&C.W.W),foot:"מכשירים באפליקציה",
    chart:C.ENDS.length&&C.SR&&C.SR.car_save?bars(C.ENDS.map(e=>({l:dm(e),v:C.wsum("car_save",e)}))):"",
-   att:{prio:6,ratio:r!=null?r/15:1,text:"שמירת רכב: "+pc(r)+" מהבודקים, היעד 15%",short:"מעט שומרים רכב אחרי בדיקה"},
+   att:{prio:6,ratio:r!=null?r/15:1,text:"שמירת רכב: "+pc(r)+" מהבודקים",short:"מעט שומרים רכב אחרי בדיקה"},
    drill:[D&&(D.shown||D.overview||D.menu||D.home)?{h:"תיק הרכב: הדלת בסקירה (מ-1.38)",html:'<ul class="kv">'+kv("הצגת השורה «פתיחת תיק»",n(g("shown",0)),"שבוע קודם "+n(g("shown",1)))+kv("תיקים שנפתחו מהשורה",n(g("overview",0)),"שבוע קודם "+n(g("overview",1)))+kv("תיקים שנפתחו מהתפריט",n(g("menu",0)))+kv("תיקים שנפתחו ממסך הבית",n(g("home",0)))+"</ul>"+note(g("shown",0)>=20?"מתוך מי שראה את השורה, "+n1(g("overview",0)/Math.max(1,g("shown",0))*100)+"% פתחו תיק.":"עדיין מעט הצגות של השורה כדי לחשב אחוז.")}:null]}}};
 REG.return7={name:"רכב שמור מחזיר אנשים?",dept:"release",def:"פי כמה חוזרים בשבוע הראשון מי ששמרו רכב ביום ההתקנה, לעומת מי שלא שמרו. שאלה 2 של החודש.",how:"גוגל אנליטיקס, התקנות מ-1.36 (מ-21.10) שעבר עליהן שבוע שלם: חזרה בימים 1 עד 7. הסף: פי 3. ההחלטה נחשבת רק מ-40 ששמרו, ש-5 מהם חזרו, ו-20 לפחות שלא שמרו.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
  calc(C){const W=C.W,end=C.end,Cq=W&&W.coh,mat=end?addD(end,-7):null;let I=0,Sv=0,N1=0,N0=0,R1=0,R0=0,Est=0;
@@ -2709,7 +2742,7 @@ REG.return7={name:"רכב שמור מחזיר אנשים?",dept:"release",def:"�
   else if(N1<40||R1<5||N0<20){s="early";r="מעט נתונים עדיין: "+n(N1)+" ששמרו ו-"+n(R1)+" שחזרו, מתוך מי שעבר עליו שבוע שלם. ההחלטה נחשבת מ-40 ששמרו, 5 שחזרו ו-20 שלא שמרו; אחרת היא עוברת מ-22.11 ל-6.12."}
   else if(x>=3){s="ok";w="השמירה מחזירה";r="מי ששמר רכב חוזר פי 3 או יותר: השמירה היא המנוף, וכדאי לחזק את רגע השמירה אחרי בדיקה."}
   else{s="warn";w="פחות מפי 3";r="השמירה לא מחזירה מספיק: אם זה יישאר כך, מפסיקים לדחוף התקנות, ולוחית היא כלי אתר לשימוש חד-פעמי."}
-  return {s,w,v:x,big:x==null?"-":x===Infinity?"∞":"פי "+n1(x),unit:x==null?"":x>=1?"שומרים חוזרים יותר":"שומרים חוזרים פחות",tt:"היעד פי 3",read:r,lines:[r1!=null?"חזרו: <b>"+pc(r1)+"</b> ממי ששמרו, <b>"+pc(r0)+"</b> ממי שלא":"",s==="early"||s==="wait"?"":"הסף: פי 3"],win:"התקנות מ-"+dm(QF)+(mat?" עד "+dm(mat):""),foot:"עד 22.11, אחרת 6.12",
+  return {s,w,v:x,big:x==null?"-":x===Infinity?"∞":"פי "+n1(x),unit:x==null?"":x>=1?"שומרים חוזרים יותר":"שומרים חוזרים פחות",tt:"קו ההחלטה: פי 3",read:r,lines:[r1!=null?"חזרו: <b>"+pc(r1)+"</b> ממי ששמרו, <b>"+pc(r0)+"</b> ממי שלא":"",s==="early"||s==="wait"?"":"הסף: פי 3"],win:"התקנות מ-"+dm(QF)+(mat?" עד "+dm(mat):""),foot:"עד 22.11, אחרת 6.12",
    drill:[s==="wait"||!Cq?null:{h:"המספרים",html:'<ul class="kv">'+kv("התקנות חדשות מ-1.36",n(I),"מ-"+dm(QF)+" עד "+(end?dm(end):"-")+", בישראל")+kv("שמרו רכב ביום ההתקנה",n(Sv)+(I?' <small class="flat">('+pc(Sv/I*100)+")</small>":""),"אחוז השומרים מתוך המתקינים")+kv("חזרו בתוך 7 ימים, מי ששמר",N1?n(R1)+" מתוך "+n(N1)+' <small class="flat">('+pc(r1)+")</small>":"-","התקנות שעבר עליהן שבוע שלם"+(mat&&mat>=QF?" (עד "+dm(mat)+")":""))+kv("חזרו בתוך 7 ימים, מי שלא שמר",N0?n(R0)+" מתוך "+n(N0)+' <small class="flat">('+pc(r0)+")</small>":"-","")+kv("פי כמה חוזרים מי ששמרו",x==null?"-":x===Infinity?"רק הם חזרו":"פי "+n1(x),"הסף: פי 3")+"</ul>"+(Est?note("הערכה: האפליקציה לא שולחת כרגע את יום ההתקנה, ולכן "+n(Est)+" שמירות וחזרות שויכו לפי התאריך שלהן."):"")}]}}};
 // the save plan (CEO 24.11.2026): saves by door per 100 checks, alerts by kind, and saver return at 7, 30 and 60 days. Context rows: no goal,
 // no colour judgement; numbers show from the first answer (strategy: x1.5 at 30 days stands beside the 7-day line, the line itself unchanged)
@@ -2730,10 +2763,10 @@ REG.retWin={name:"שומרים מול לא שומרים: חזרה ב-7, 30 ו-60
   const v30=x(30);return {s:v30!=null?"ok":"early",v:v30,big:v30!=null?"פי "+n1(v30):"-",unit:"ב-30 יום",tt:"קו תיק הרכב: פי 1.5",lines:L,win:"התקנות מ-"+dm("2026-10-21"),foot:"שורת הקשר, בלי יעד"}}};
 // live goals that only the server computes (day-1 return, a save on install day): the week it last judged and the target now
 function lgReg(k){return C=>{const i=lgItem(C,k);if(!i)return {s:"nodata",lines:["היעדים החיים עוד לא חושבו"]};const f=x=>gF(i.u,x),wk=i.wk?[i.wk,addD(i.wk,6)]:null;
- return {s:i.v==null?"nodata":i.tgt==null&&i.s==="cal"?"cal":i.s,v:i.v,big:f(i.v),tt:i.T!=null?"היעד "+f(i.T):i.now!=null?"היעד "+f(i.now):"",gl:i.tgt!=null?"באותו שבוע: "+f(i.v)+" מול "+f(i.tgt):"",
-  lines:[wk?"השבוע שנשפט: "+rng(wk)+(i.lag?" (שבוע אחרי, כשהנתון שלם)":""):"",i.cur!=null?"הנוכחי: "+f(i.cur):""],win:wk?rng(wk):"",foot:"מחושב בשרת עם היעדים החיים, ונשפט כל יום ראשון"}}}
-REG.d1={name:"חזרה למחרת, משתמשים חדשים",dept:"release",def:"איזה חלק מהמשתמשים החדשים באפליקציה חזרו אליה למחרת היום הראשון.",how:"גוגל אנליטיקס, קבוצות לפי יום הפתיחה הראשונה: מי שהיה פעיל ביום שאחרי, חלקי מי שפתח בפעם הראשונה. מחושב בשרת עם היעדים החיים, ונשפט שבוע אחרי, כשהנתון שלם.",src:"גוגל אנליטיקס",owner:"מוצר",calc:lgReg("d1")};
-REG.save1={name:"שמירת רכב ביום ההתקנה",dept:"release",def:"איזה חלק מההתקנות החדשות שמרו רכב כבר ביום ההתקנה.",how:"גוגל אנליטיקס: התקנות שבהן נשמר רכב ביום ההתקנה, חלקי כל ההתקנות של השבוע. מחושב בשרת עם היעדים החיים.",src:"גוגל אנליטיקס",owner:"מוצר",calc:lgReg("save1")};
+ return {s:i.v==null?"nodata":i.watch?(i.s==="early"?"early":"ref"):i.tgt==null&&i.s==="cal"?"cal":i.s,v:i.v,big:f(i.v),watch:i.watch,err90:i.lo!=null&&i.hi!=null?[f(i.lo),f(i.hi)]:null,pooled:i.pooled,tt:i.watch?"":i.T!=null?"היעד "+f(i.T):i.now!=null?"היעד "+f(i.now):"",gl:i.tgt!=null?"באותו שבוע: "+f(i.v)+" מול "+f(i.tgt):"",
+  lines:[wk?(i.watch?"השבוע שנמדד: ":"השבוע שנשפט: ")+rng(wk)+(i.lag?" (שבוע אחרי, כשהנתון שלם)":""):"",i.cur!=null?"הנוכחי: "+f(i.cur):""],win:wk?rng(wk):"",foot:i.watch?"מחושב בשרת פעם בשבוע, בלי יעד":"מחושב בשרת עם היעדים החיים, ונשפט כל יום ראשון"}}}
+REG.d1={name:"חזרה למחרת, משתמשים חדשים",dept:"release",def:"איזה חלק מהמשתמשים החדשים באפליקציה חזרו אליה למחרת היום הראשון.",how:"גוגל אנליטיקס, קבוצות לפי יום הפתיחה הראשונה: מי שהיה פעיל ביום שאחרי, חלקי מי שפתח בפעם הראשונה. מחושב בשרת פעם בשבוע, שבוע אחרי, כשהנתון שלם. בלי יעד שבועי: מכמה עשרות התקנות טווח הטעות רחב, והמספר נשפט בכל גרסה חדשה של האפליקציה.",src:"גוגל אנליטיקס",owner:"מוצר",calc:lgReg("d1")};
+REG.save1={name:"שמירת רכב ביום ההתקנה",dept:"release",def:"איזה חלק מההתקנות החדשות שמרו רכב כבר ביום ההתקנה.",how:"גוגל אנליטיקס: התקנות שבהן נשמר רכב ביום ההתקנה, חלקי כל ההתקנות של השבוע. מחושב בשרת פעם בשבוע. בלי יעד שבועי: המספר נשפט בכל גרסה חדשה של האפליקציה.",src:"גוגל אנליטיקס",owner:"מוצר",calc:lgReg("save1")};
 REG.shareOpen={name:"איפה נשבר השיתוף?",dept:"release",def:"כמה מהדוחות שהוצגו פתחו את חלון השיתוף, כמה מהפתיחות הפכו לשיתוף, וכמה שיתופים הביאו מישהו. שאלה 3 של החודש.",how:"גוגל אנליטיקס: share_open חלקי car_lookup, share חלקי share_open, ונכנסו מקישור ששותף חלקי share. 7 ימים עד אתמול. ספים: 2% פותחים, 30% משלימים, כניסה אחת לכל 10 שיתופים. נשפט מ-200 בדיקות.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
  calc(C){const ev=C.ev,E0=C.E0,ge=C.ge,W=C.W,Lw=ge(E0,"car_lookup"),Ow=ge(E0,"share_open"),Sw=ge(E0,"share"),sh=W&&W.shared,Aw=sh?sh[0].web+sh[0].app:null,part=W&&W.W&&W.W[0]<QF;
   const o=Lw?Ow/Lw*100:null,c=Ow?Sw/Ow*100:null,a=Sw&&Aw!=null?Aw/Sw:null;let s,w,r;
@@ -2766,19 +2799,19 @@ REG.inspectDoor={name:"בדיקה במכון: יש ביקוש?",dept:"strategy",
    win:on?"מ-"+dm(F.first)+" עד "+dm(F.end):"מ-23.11",foot:"פסק דין ביום ה-16",
    drill:[on?{h:"המספרים",html:'<ul class="kv">'+kv("ראו את הכפתור",n(F.view[1])+" מכשירים",n(F.view[0])+" הצגות")+kv("לחצו",n(k)+" מכשירים",n(F.tap[0])+" לחיצות · צריך לפחות 30")+kv("מהרואים לחצו",x1==null?"-":n1(x1)+"%",(A[1]!=null?"טווח 90%: "+n1(A[1])+" עד "+n1(A[2])+" · ":"")+"הסף 3%")+kv("בדקו רכב שאינו שלהם",n(F.devices)+" מכשירים",n(F.checks)+" בדיקות")+kv("לחצו מכל 100 שבדקו",n1(x2),(B[1]!=null?"טווח 90%: "+n1(B[1])+" עד "+n1(B[2])+" · ":"")+"הסף 2")+kv("לחיצות ל-100 בדיקות",F.checks?n1(F.tap[0]/F.checks*100):"-","לפי אירועים, להקשר בלבד")+"</ul>"+note("כפתור ניסיוני: מי שלוחץ רואה שהשירות עוד לא פתוח. לחיצה היא סימן לעניין, לא הזמנה.")}:null,
     on?{h:"לפי מקום ולפי סוג הרכב",html:tbl(["","ראו","לחצו","% מהרואים"],Object.keys(PN).map(p=>[PN[p],n(g(F.place[p],"view",1)),n(g(F.place[p],"tap",1)),rt(g(F.place[p],"tap",1),g(F.place[p],"view",1))]))+tbl(["","בדקו","לחצו","מכל 100","% מהרואים"],Object.keys(RN).map(o=>{const x=F.role&&F.role[o];return [RN[o],n(g(x,"chk",1)),n(g(x,"tap",1)),rt(g(x,"tap",1),g(x,"chk",1)),rt(g(x,"tap",1),g(x,"view",1))]}))+note("מכשיר אחד יכול להופיע בשני המקומות או בשני סוגי הרכב, ולכן השורות לא מסתכמות לסך הכול.")}:null]}}};
-REG.health={name:"תקינות השירות",dept:"data",def:"אחוז הבדיקות שקיבלו תשובה. כשל הוא רק כשמשרד התחבורה לא ענה או שלא התקבלה תשובה; מספר שלא נמצא במאגר אינו כשל.",how:"גוגל אנליטיקס: בדיקות שנכשלו מסיבה טכנית (משרד התחבורה לא ענה, בלי תשובה, חיבור, קוד) חלקי כל ניסיונות הבדיקה, 7 ימים עד אתמול. היעד: עד 2% כשלים (צהוב עד 3%). נשפט מ-50 ניסיונות; פחות מ-5 כשלים אדומים נחשבים צהוב.",src:"גוגל אנליטיקס",owner:"נתונים",
+REG.health={name:"תקינות השירות",dept:"data",def:"אחוז הבדיקות שקיבלו תשובה. כשל הוא רק כשמשרד התחבורה לא ענה או שלא התקבלה תשובה; מספר שלא נמצא במאגר אינו כשל.",how:"גוגל אנליטיקס: בדיקות שנכשלו מסיבה טכנית (משרד התחבורה לא ענה, בלי תשובה, חיבור, קוד) חלקי כל ניסיונות הבדיקה, 7 ימים עד אתמול. הרף: עד 2% כשלים (צהוב עד 3%). נשפט מ-50 ניסיונות; פחות מ-5 כשלים אדומים נחשבים צהוב.",src:"גוגל אנליטיקס",owner:"נתונים",
  calc(C){const W=C.W,ev=C.ev,E0=C.E0,ge=C.ge,fk=W&&W.fails?W.fails[0]:null,tech=fk?(fk.source_down||0)+(fk.offline||0)+(fk.net_err||0)+(fk.js_err||0):null,att2=ev?ge(E0,"car_lookup")+ge(E0,"lookup_failed"):null,GF=tgoal(C,"failures_pct",C.end||C.td);let s,r=null;
   if(!fk||!ev)s="nodata";else if(att2<50)s="early";else{r=tech/att2*100;s=band(r,GF,true);if(s==="bad"&&tech<5)s="warn"}
   const d=C.d,PS=C.PS;
-  return {s,tt:GF?"היעד "+n1(100-GF[1])+"% ומעלה":"",w:s==="bad"?"יותר מדי כשלים":s==="warn"?"מעט יותר כשלים":"",v:r,big:r!=null?n1(100-r)+"%":"-",unit:r!=null?"קיבלו תשובה":"",gl:r!=null?"כשלים: "+n1(r)+"%, היעד עד "+n1(GF[1])+"%":"",gp:r!=null?Math.min(1,GF[1]/Math.max(r,.01)):0,
-   lines:[r!=null?"נכשלו <b>"+n(tech)+"</b> מתוך "+n(att2)+" ניסיונות":ev&&fk?"אין עדיין מספיק בדיקות כדי לשפוט":"אין נתון מגוגל אנליטיקס","מספר שלא נמצא במאגר לא נחשב כשל"],win:rng(W&&W.W),foot:"היעד: עד 2% כשלים",
-   att:{prio:0,ratio:r!=null?GF[1]/Math.max(r,.01):1,text:"בדיקות שנכשלו: "+n1(r)+"%, היעד עד "+n1(GF[1])+"%",short:"",w:s==="bad"?"יותר מדי כשלים":s==="warn"?"מעט יותר כשלים":""},
+  return {s,tt:GF?"הרף: "+n1(100-GF[1])+"% ומעלה":"",w:s==="bad"?"יותר מדי כשלים":s==="warn"?"מעט יותר כשלים":"",v:r,big:r!=null?n1(100-r)+"%":"-",unit:r!=null?"קיבלו תשובה":"",gl:r!=null?"כשלים: "+n1(r)+"%, הרף עד "+n1(GF[1])+"%":"",gp:r!=null?Math.min(1,GF[1]/Math.max(r,.01)):0,
+   lines:[r!=null?"נכשלו <b>"+n(tech)+"</b> מתוך "+n(att2)+" ניסיונות":ev&&fk?"אין עדיין מספיק בדיקות כדי לשפוט":"אין נתון מגוגל אנליטיקס","מספר שלא נמצא במאגר לא נחשב כשל"],win:rng(W&&W.W),foot:"הרף: עד 2% כשלים",
+   att:{prio:0,ratio:r!=null?GF[1]/Math.max(r,.01):1,text:"בדיקות שנכשלו: "+n1(r)+"%, הרף עד "+n1(GF[1])+"%",short:"",w:s==="bad"?"יותר מדי כשלים":s==="warn"?"מעט יותר כשלים":""},
    today:C.Ed?{big:n(C.sofar("lookup_failed")),unit:"בדיקות שנכשלו היום",lines:["מכל הסיבות, גם מספר שלא נמצא במאגר","30 הדקות האחרונות: <b>"+n(C.rt("lookup_failed"))+"</b> נכשלו, "+n(C.rt("app_exception"))+" קריסות"]}:null,
    drill:[{h:"בדיקות שלא החזירו תוצאה, לפי סיבה ("+rng(W&&W.W)+")",html:fk?'<ul class="kv">'+(Object.entries(fk).sort((a,b)=>b[1]-a[1]).map(e=>kv(KIND[e[0]]||esc(e[0]),n(e[1]))).join("")||kv("אין","0"))+"</ul>":note("אין נתון")},
     {h:"מקורות הנתונים של המסך",html:'<ul class="kv">'+(Object.entries(d.errors||{}).map(e=>kv(esc(e[0]),'<span style="font-weight:400">'+esc(whyT(e[1]))+"</span>")).join("")||kv("כל המקורות ענו","✓"))+kv("אזור הזמן של גוגל אנליטיקס",!d.gaTz?"לא נבדק":d.gaTz.ok?(d.gaTz.tz==="Asia/Jerusalem"?"שעון ישראל ✓":esc(d.gaTz.tz||"לא ידוע")):"לא נבדק")+kv("דוחות Google Play",PS?"מחובר, עד "+dm(PS.last):"לא מחובר")+kv("Play Console",d.release&&d.release.ok?"מחובר":"לא מחובר")+"</ul>"}]}}};
 REG.slow={name:"בדיקות איטיות",dept:"data",def:"איזה חלק מהבדיקות לקחו יותר מ-5 שניות. מעל 10% זה דורש תשומת לב; הבעיה בדרך כלל אצל משרד התחבורה.",how:"גוגל אנליטיקס, משך הבדיקה בקבוצות (עד 2, 2 עד 5, 5 עד 10, מעל 10 שניות), 7 ימים עד אתמול. נשפט מ-50 בדיקות עם משך ידוע.",src:"גוגל אנליטיקס",owner:"נתונים",
  calc(C){const DU=C.W&&C.W.dur,sl=o=>{const k=(o.lt2||0)+(o["2to5"]||0)+(o["5to10"]||0)+(o.gt10||0);return k?{k,p:((o["5to10"]||0)+(o.gt10||0))/k*100,p10:(o.gt10||0)/k*100}:null},c=DU?sl(DU[0]):null,p=DU?sl(DU[1]):null,s=!c?"nodata":c.k<50?"early":c.p>10?"warn":"ok";
-  return {s,tt:"היעד עד 10%",w:s==="warn"?"מעל 10%":"",v:c?c.p:null,big:c?pc(c.p):"-",unit:c?"לקחו יותר מ-5 שניות":"",dl:c&&p?delta1(c.p,p.p):"",lines:[c?"מתוך "+n(c.k)+" בדיקות. יותר מ-10 שניות: <b>"+pc(c.p10)+"</b>":"אין נתון על משך הבדיקות","עד 10% זה תקין"],win:rng(C.W&&C.W.W),foot:"גוגל אנליטיקס",
+  return {s,tt:"הרף: עד 10%",w:s==="warn"?"מעל 10%":"",v:c?c.p:null,big:c?pc(c.p):"-",unit:c?"לקחו יותר מ-5 שניות":"",dl:c&&p?delta1(c.p,p.p):"",lines:[c?"מתוך "+n(c.k)+" בדיקות. יותר מ-10 שניות: <b>"+pc(c.p10)+"</b>":"אין נתון על משך הבדיקות","עד 10% זה תקין"],win:rng(C.W&&C.W.W),foot:"גוגל אנליטיקס",
    att:s==="warn"?{prio:6,ratio:10/c.p,text:"בדיקות איטיות: "+n1(c.p)+"% מהבדיקות לקחו יותר מ-5 שניות",short:"",w:"מעל 10%"}:null,
    drill:[DU?{h:"לפי משך ("+rng(C.W.W)+")",html:'<ul class="kv">'+[["lt2","עד 2 שניות"],["2to5","2 עד 5 שניות"],["5to10","5 עד 10 שניות"],["gt10","יותר מ-10 שניות"]].map(x=>kv(x[1],n(DU[0][x[0]]||0)+(DU[1]?' <small class="flat">(שבוע קודם '+n(DU[1][x[0]]||0)+")</small>":""))).join("")+"</ul>"}:null]}}};
 REG.bots={name:"הבוטים",dept:"ops",def:"כל המשימות האוטומטיות: כמה רצו כמו שצריך מתוך כולן. בוט שנכשל מטופל אוטומטית; כאן רואים שזה קרה.",how:"לוח הבוטים שכותב שומר הדשבורד כל חצי שעה: הריצה האחרונה של כל משימה מתוזמנת ב-main. באיחור: לא רצה זמן ארוך מהרגיל שלה (ועוד רבע). רץ עכשיו: ריצה בעיצומה, לא באיחור.",src:"GitHub Actions",owner:"תפעול",
@@ -2802,14 +2835,13 @@ REG.auto={name:"מה השתנה לבד",dept:"ops",def:"האזורים שבהם 
   return {s:A?"ref":"nodata",v:on,big:A?n(on):"-",unit:A?"אזורים פועלים מתוך "+n(Object.keys(ZN).length):"",lines:[A?Object.keys(ZN).filter(z=>(A.modes||{})[z]==="on").map(z=>ZN[z]).join(", ")||"אף אזור לא פועל":"אין עדיין יומן שינויים",A&&A.rows&&A.rows.length?"שינוי אחרון: "+esc(A.rows[0].x||"").slice(0,100):""],win:A&&A.at?"עודכן "+dm(String(A.at).slice(0,10)):"",foot:"אוטופיילוט",
    drill:[A?{h:"מצב כל אזור",html:'<ul class="kv">'+Object.keys(ZN).map(z=>{const m=MD[(A.modes||{})[z]]||MD.off;return kv(ZN[z],chip(m[0],z==="E"&&(A.modes||{})[z]!=="on"?"לא אושר עדיין":m[1]))}).join("")+"</ul>"}:null,
     A?{h:"שינויים אחרונים",html:(A.rows||[]).length?'<ul class="kv">'+A.rows.slice(0,12).map(r=>kv("<b>"+esc(ZN[r.z]||r.z||"")+":</b> "+(r.m==="observe"?"היה משנה: ":r.m==="on"?"שינה: ":"")+esc(r.x||"")+(RSx[r.r]?' <span class="note">('+RSx[r.r]+")</span>":""),r.d?dm(r.d):"")).join("")+"</ul>":note("עוד לא היו שינויים.")}:null]}}};
-REG.active28={name:"משתמשים באפליקציה ב-28 ימים",dept:"strategy",def:"כמה מכשירים בישראל השתמשו באפליקציה ב-28 הימים האחרונים.",how:"גוגל אנליטיקס, משתמשים פעילים בישראל, 28 ימים עד אתמול, מול יעד תוכנית השיווק להיום.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
- calc(C){const A=C.W&&C.W.app,mau=A?A[2].activeUsers:null,GA=goal("app_active_28d",C.td),s=mau==null?"nodata":C.cal?"cal":band(mau,GA,false,true);
-  return {s,v:mau,big:n(mau),unit:"",gl:mau!=null?n(mau/GA[1]*100)+"% מהיעד להיום ("+n(GA[1])+")":"",gp:mau!=null?mau/GA[1]:0,lines:["היעד להיום: "+n(GA[1])+" (טווח "+n(GA[0])+" עד "+n(GA[2])+")",A?"מכשירים בחו\"ל, לא נספרים: "+n(A[2].abroadActive):""],win:rng(C.W&&C.W.M),foot:"גוגל אנליטיקס",
-   meter:mau!=null?'<div class="meter s-'+s+'"><i style="width:'+Math.max(1,Math.min(100,mau/GA[1]*100))+'%"></i></div>':"",
+REG.active28={name:"משתמשים באפליקציה ב-28 ימים",dept:"strategy",def:"כמה מכשירים בישראל השתמשו באפליקציה ב-28 הימים האחרונים.",how:"גוגל אנליטיקס, משתמשים פעילים בישראל, 28 ימים עד אתמול. בלי יעד: המספר נגזר מההתקנות ומהחזרה.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
+ calc(C){const A=C.W&&C.W.app,mau=A?A[2].activeUsers:null,s=mau==null?"nodata":"ref";
+  return {s,v:mau,big:n(mau),unit:"",gl:"",gp:0,lines:[A?"מכשירים בחו\"ל, לא נספרים: "+n(A[2].abroadActive):""],win:rng(C.W&&C.W.M),foot:"גוגל אנליטיקס",
    drill:[A?{h:"לפי גוגל אנליטיקס",html:'<ul class="kv">'+kv("משתמשים ב-28 ימים",n(A[2].activeUsers))+kv("משתמשים השבוע",n(A[0].activeUsers)+' <small class="flat">(שבוע קודם '+n(A[1].activeUsers)+")</small>")+kv("פתחו את האפליקציה השבוע (מכשירים)",n(A[0].totalUsers))+"</ul>"}:null]}}};
-REG.subs={name:"נרשמים למגזין",dept:"strategy",def:"כמה אנשים נרשמו למגזין של לוחית מאז 1.10.",how:"גוגל אנליטיקס, אישורי הרשמה (newsletter_confirm) מ-1.10, מול יעד תוכנית השיווק להיום.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
- calc(C){const mo=C.W&&C.W.money,v=mo?mo.subscribers:null,GN=goal("subscribers_total",C.td),s=v==null?"nodata":C.cal?"cal":band(v,GN,false,true);
-  return {s,v,big:n(v),unit:v!=null?"נרשמים":"",gl:v!=null?n(v/GN[1]*100)+"% מהיעד להיום ("+n(GN[1])+")":"",gp:v!=null?v/GN[1]:0,lines:["היעד להיום: "+n(GN[1])+" (טווח "+n(GN[0])+" עד "+n(GN[2])+")","עד 7.11 טופס המגזין דחה כל כתובת עם האות s, לכן ההרשמות לפני 7.11 נמוכות מהאמת","הרשמת הבדיקה של 7.11 לא נספרת"],win:"מ-1.10",foot:"גוגל אנליטיקס"}}};
+REG.subs={name:"נרשמים למגזין",dept:"strategy",def:"כמה אנשים נרשמו למגזין של לוחית מאז 1.10.",how:"גוגל אנליטיקס, אישורי הרשמה (newsletter_confirm) מ-1.10. בלי יעד: אין החלטה שתלויה במספר הזה.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
+ calc(C){const mo=C.W&&C.W.money,v=mo?mo.subscribers:null,s=v==null?"nodata":"ref";
+  return {s,v,big:n(v),unit:v!=null?"נרשמים":"",gl:"",gp:0,lines:["עד 7.11 טופס המגזין דחה כל כתובת עם האות s, לכן ההרשמות לפני 7.11 נמוכות מהאמת","הרשמת הבדיקה של 7.11 לא נספרת"],win:"מ-1.10",foot:"גוגל אנליטיקס"}}};
 REG.leads={name:"פניות עסקיות",dept:"strategy",def:"כמה פניות עסקיות הגיעו מהאתר מאז 1.10. לפניות אין יעד עד שמתחילים למכור.",how:"גוגל אנליטיקס, האירוע b2b_lead_submit מ-1.10.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
  calc(C){const mo=C.W&&C.W.money,v=mo?mo.leads:null;return {s:v==null?"nodata":"ref",v,tt:"אין יעד",big:n(v),unit:v!=null?"פניות":"",lines:["אין יעד עד שמתחילים למכור","4 פניות הבדיקה של 7.11 לא נספרות"],win:"מ-1.10",foot:"גוגל אנליטיקס"}}};
 REG.installedNow={name:"מותקנת עכשיו",dept:"strategy",def:"על כמה מכשירים בישראל האפליקציה מותקנת עכשיו (הערכה).",how:"Google Play מוסר את מספר המכשירים ביום האחרון שדוחותיו הגיעו; מאז נוספות ההתקנות החדשות פחות ההסרות לפי גוגל אנליטיקס.",src:"Google Play, גוגל אנליטיקס",owner:"אסטרטגיה",
@@ -2871,38 +2903,48 @@ const sunOf=d=>addD(d,-new Date(d+"T12:00:00Z").getUTCDay());
 const gF=(u,x)=>x==null||!isFinite(x)?"-":u==="pct"?n1(x)+"%":u==="per100"?(Math.round(x*100)/100).toLocaleString("en-US"):u==="x"?"פי "+n1(x):u==="s"?n1(x)+" שנ'":u==="stars"?(Math.round(x*100)/100).toFixed(2):n(x);
 const lgItem=(C,k)=>C.LG&&C.LG.items?C.LG.items.find(i=>i.k===k)||null:null;
 // a tile's target: the live goal of that day's week once live goals exist for it, otherwise the plan's (as before)
-function tgoal(C,key,day,r){const L=C.LG,i=L&&L.last?lgItem(C,LGK[key]):null;
+const NOGOAL={installs_week:1,google_clicks_week:1,share_per_100:1};   // watched without a goal (the engine's "watch"), also when its state did not arrive
+function tgoal(C,key,day,r){if(NOGOAL[key])return null;const L=C.LG,i=L&&L.last?lgItem(C,LGK[key]):null;
  if(i&&day&&day>=L.start){if(i.t==="growth"){const t=i.tw&&i.tw[sunOf(day)];if(t!=null)return [t*.9,t,t*1.1]}
   else if(i.t==="ratio"&&i.T!=null)return [i.T*.75,i.T,i.T*1.25];else if(i.t==="health"&&i.now!=null)return [i.bad!=null?i.bad:i.now,i.now,i.now*.75]}
  return goal(key,day,r)}
 // "למה היעד הזה": the week judged, the noise, the recipe with its numbers, where the bar comes from, the last changes and the last weeks
+const lgChip=i=>chip(i.s,i.road?({ok:"על הקו או מעליו",warn:"קצת מתחת לקו",bad:"מתחת לקו"})[i.s]:i.t==="health"?({ok:"עומד ברף",warn:"חורג מעט מהרף",bad:"לא עומד ברף"})[i.s]:i.t==="line"?({ok:"מעל קו ההחלטה",warn:"קרוב לקו ההחלטה",bad:"מתחת לקו ההחלטה"})[i.s]:"");
 function lgWhy(C,i){const L=C.LG,f=x=>gF(i.u,x),li=[];
- if(i.wk)li.push("<li><span>השבוע שנשפט"+(i.lag?", שבוע אחרי, כשהנתון שלם":"")+"<small>"+rng([i.wk,addD(i.wk,6)])+"</small></span><b>"+f(i.v)+(i.tgt!=null?" מול "+f(i.tgt):"")+" "+(i.tgt==null&&i.s==="cal"?chip("cal","לא נשפט, לפני היעד הראשון"):chip(i.s))+"</b></li>");
- if(i.lo!=null)li.push(kv("טווח הטעות (90%)",f(i.lo)+" עד "+f(i.hi),i.pooled?"נשפט על 4 שבועות יחד, כי בשבוע היו פחות מ-100":"כשהיעד בתוך הטווח הצבע צהוב, לא אדום"));
+ if(i.wk)li.push("<li><span>השבוע שנשפט"+(i.lag?", שבוע אחרי, כשהנתון שלם":"")+"<small>"+rng([i.wk,addD(i.wk,6)])+"</small></span><b>"+f(i.v)+(i.tgt!=null?" מול "+f(i.tgt):"")+" "+(i.tgt==null&&i.s==="cal"?chip("cal","לא נשפט, לפני הקו הראשון"):lgChip(i))+"</b></li>");
+ if(i.lo!=null)li.push(kv("טווח הטעות (90%)",f(i.lo)+" עד "+f(i.hi),i.pooled?"נשפט על 4 שבועות יחד, כי בשבוע היו פחות מ-100":i.watch?"המספר האמיתי נמצא כנראה בטווח הזה; שינוי בתוכו הוא תנודה רגילה":(i.road?"כשהקו":i.t==="line"?"כשקו ההחלטה":"כשהרף")+" בתוך הטווח הצבע צהוב, לא אדום"));
  let r="";
- if(i.t==="growth"&&i.a!=null)r="עוגן "+f(i.a)+": "+esc(i.why)+(i.aws?" ("+i.aws.map(x=>dm(x[0])+": "+f(x[1])).join(", ")+")":"")+". שיפוע "+n1(i.rate)+"% בשבוע"+(i.fix?" עד 31.3, לבקשתך מ-19.11":", מהתרחיש "+(BANDN[i.b]||"")+" של התוכנית")+(i.nb?"; מהחודש הבא הוא עולה לתרחיש הגבוה":"")+". היעד לשבוע הזה: "+f(i.now)+".";
+ if(i.watch)r="בלי יעד: המספר נבחן מול הטווח הרגיל שלו.";
+ else if(i.road&&i.a!=null)r="הקו מתחיל ב-"+f(i.a)+" ("+esc(i.why)+") ועולה "+n1(i.road.line!=null?i.road.line:i.rate)+"% בכל שבוע, עד "+n(i.road.end!=null?i.road.end:i.road.go)+" בשבוע של "+(L&&L.gate?dm(L.gate):"31.3")+(i.road.end!=null&&i.road.end!==i.road.go?" (קו ההמשך של ההכרעה: "+n(i.road.go)+")":"")+". הקו לשבוע הזה: "+f(i.now)+". מהרמה של 4 השבועות האחרונים נדרשים עכשיו "+n1(i.road.need)+"% בכל שבוע. הקו מצויר מחדש בתחילת כל חודש, מהרמה שלנו אז; קו ההמשך עצמו לא זז.";
+ else if(i.t==="growth"&&i.a!=null)r="עוגן "+f(i.a)+": "+esc(i.why)+(i.aws?" ("+i.aws.map(x=>dm(x[0])+": "+f(x[1])).join(", ")+")":"")+". שיפוע "+n1(i.rate)+"% בשבוע"+(i.fix?" עד 31.3, לבקשתך מ-19.11":", מהתרחיש "+(BANDN[i.b]||"")+" של התוכנית")+(i.nb?"; מהחודש הבא הוא עולה לתרחיש הגבוה":"")+". היעד לשבוע הזה: "+f(i.now)+".";
  else if(i.t==="ratio"&&i.T!=null)r="יעד החודש "+f(i.T)+": "+esc(i.why)+". הנוכחי "+f(i.cur)+(i.best!=null?", השיא שהוחזק "+f(i.best):"")+(i.bench!=null?", הרף "+f(i.bench):"")+".";
  else if(i.t==="line")r="קו החלטה קבוע: "+f(i.now)+".";
- else if(i.t==="health")r="קו האזהרה "+f(i.now)+(i.bad!=null&&i.bad!==i.now?", הרף "+f(i.bad):"")+(i.need?". ועוד "+n(i.need)+" דירוגים עד 31.3: עכשיו "+(i.c!=null?n(i.c):"-")+(i.pace!=null?", ובקו ישר מההשקה צריך כבר "+n(i.pace)+". דירוג טוב מתחת לקו הזה צהוב":"")+".":". אחרי 8 שבועות עם מרווח של חצי מהרף, קו האזהרה זז חצי דרך לכיוון המצב בפועל, ואף פעם לא מתרופף לבד.");
+ else if(i.t==="health")r="קו האזהרה "+f(i.now)+(i.bad!=null&&i.bad!==i.now?", הרף "+f(i.bad):"")+(i.need?". ועוד "+n(i.need)+" דירוגים עד 31.3: עכשיו "+(i.c!=null?n(i.c):"-")+(i.pace!=null?", ובקו ישר מההשקה צריך כבר "+n(i.pace)+". דירוג טוב מתחת לקו הזה צהוב":"")+".":". הרף קבוע: הוא לא מתהדק ולא מתרופף לבד.");
  else if(i.t==="track")r="מעקב בלי יעד.";
  else r="היעד ייקבע כשיהיו 2 שבועות שלמים של נתונים.";
  const lg=((L&&L.log)||[]).filter(x=>x.k===i.k).slice(0,3);
- return '<div class="lgw"><ul class="kv">'+li.join("")+"</ul>"+(i.dep?"<p class='note'>"+esc(i.dep)+".</p>":"")+"<p class='help'>"+r+" מקור הרף: "+esc(i.src)+". אחראי: "+esc(i.owner)+".</p>"
-  +(i.red?"<p class='note' style='color:var(--bad)'>3 מתוך 4 השבועות האחרונים באדום: השרשור של "+esc(i.owner)+" מתבקש לבדוק אם הבעיה בתוכנית או ביעד.</p>":"")
+ return '<div class="lgw"><ul class="kv">'+li.join("")+"</ul>"+(i.dep?"<p class='note'>"+esc(i.dep)+".</p>":"")+"<p class='help'>"+r+(i.watch||i.road||i.t==="track"?" ":" מקור הרף: ")+esc(i.src)+". אחראי: "+esc(i.owner)+".</p>"
+  +(i.red?"<p class='note' style='color:var(--bad)'>3 מתוך 4 השבועות האחרונים "+(i.road?"מתחת לקו ל-31.3":"באדום")+": השרשור של "+esc(i.owner)+" מתבקש לבדוק "+(i.road?"מה משנים בתוכנית (הקו עצמו לא זז)":"מה גורם לזה")+".</p>":"")
   +(lg.length?'<ul class="kv">'+lg.map(x=>"<li><span>"+esc(x.txt)+"</span><b>"+dm(x.at)+"</b></li>").join("")+"</ul>":"")
   +(i.hist&&i.hist.length>1?'<p class="note">השבועות האחרונים: '+i.hist.map(h=>dm(h[0])+": "+f(h[1])+(h[2]!=null?" מול "+f(h[2])+" "+(ST[h[3]]||["",""])[1]:"")).join(" · ")+"</p>":"")+"</div>"}
-function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:""};let h='<section class="card" id="goals"><div class="ch"><h2>איך נקבעים היעדים</h2>';
- if(!L||!L.last)return h+"</div>"+note("היעדים החיים עוד לא חושבו. עד אז היעדים הם של תוכנית השיווק.")+(L&&L.err?'<p class="note" title="'+esc(L.err)+'">הריצה האחרונה לא הצליחה, והיא תנסה שוב בעוד חצי שעה.</p>':"")+"</section>";
+function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:""};let h='<section class="card" id="goals"><div class="ch"><h2>איפה יש יעד, ולמה</h2>';
+ if(!L||!L.last)return h+"</div>"+note("היעדים עוד לא חושבו.")+(L&&L.err?'<p class="note" title="'+esc(L.err)+'">הריצה האחרונה לא הצליחה, והיא תנסה שוב בעוד חצי שעה.</p>':"")+"</section>";
  h+="<small>"+esc((L.mode==="fixed"?"קבועים · ":"")+"נשפטו לאחרונה ב-"+dm(L.last))+"</small></div>";
  if(L.err)h+=note("החישוב של השבוע עוד לא הצליח, והוא ינסה שוב בעוד חצי שעה. עד אז מוצג השבוע הקודם.");
- const fc=L.fc||{},GL=L.gl||{},fl=["checks","installs"].map(k=>{const x=fc[k],g=GL[k];return x?"בקצב של 4 השבועות האחרונים ("+(x.pace>0?"+":"")+n1(x.pace)+"% בשבוע), ב-31.3 נגיע לכ-"+n(x.x)+(k==="checks"?" בדיקות":" התקנות")+" בשבוע."+(g?" השער של 31.3: "+n(g.go)+" בדיקות בשבוע וממשיכים, מתחת ל-"+n(g.turn)+" משנים כיוון, ובנוסף צריך שורת הכנסה חיה אחת ביעד החודשי שנקבע ב-20.11. בקצב הזה: "+(x.x>=g.go?"ממשיכים":x.x<g.turn?"משנים כיוון":"באמצע, בין שני הקווים")+".":""):""}).filter(Boolean);
- h+=note(fl.length?fl.join(" "):"התחזית לשער של 31.3 תופיע אחרי 4 שבועות שלמים.");
- const rest=L.items.filter(i=>(i.t==="track"||i.t==="health")&&i.v==null);
- if(rest.length)h+='<details><summary class="note" style="cursor:pointer">מדדים בלי יעד או עוד בלי נתון ('+n(rest.length)+')</summary><ul class="kv">'+rest.map(i=>kv(esc(i.name),esc(i.owner))).join("")+"</ul></details>";
+ const dt=L.gate?dm(L.gate):"31.3",ck=lgItem(C,"checks"),rd=ck&&ck.road,fc=(L.fc||{}).checks,g=(L.gl||{}).checks;
+ h+='<p class="note"><b>הכלל:</b> מספר מקבל יעד רק כשמחליטים לפיו, כשמי שאחראי עליו יכול להזיז אותו בתוך השבוע, וכשיש בשבוע מספיק מקרים כדי להבדיל בין שינוי אמיתי לרעש. יעד על מספר שלא עומד בזה נצבע באדום שבוע אחרי שבוע ולא מלמד דבר.</p>';
+ h+='<ul class="kv">'+kv("יעד: הדרך ל-"+dt,"3 תנאים","בדיקות רכב בשבוע, קו הכנסה פעיל אחד, ו-60 דירוגים ב-4.5 ומעלה. לפיהם מחליטים אם ממשיכים")
+  +kv("יעד שבועי: בדיקות רכב",rd&&ck.now!=null?n(ck.now)+" השבוע":"-","הקו שמוביל מהרמה שלנו בתחילת החודש ל-"+(g?n(g.go):"קו ההמשך")+" בשבוע של "+dt+(rd?". מהרמה של היום נדרשים "+n1(rd.need)+"% בכל שבוע; 5% עד 7% נחשב קצב טוב לחברה צעירה, ו-10% יוצא דופן":""))
+  +kv("רף, לא יעד: תקינות השירות","קבוע","כשלים, קריסות, אפליקציה שלא מגיבה, מהירות האתר. הרף מגיע מ-Google Play ומ-Core Web Vitals או מהכלל שלנו, והוא לא מתהדק לבד. חוצים אותו או לא")
+  +kv("קו החלטה: שאלות פתוחות","לפי תאריך","רכב שמור מחזיר אנשים? אנשים מגיעים בלי דחיפה? לכל שאלה כלל ותאריך הכרעה, בכרטיס המקווקו שלה")
+  +kv("בלי יעד: כל השאר","מול הטווח הרגיל","כניסות, התקנות, חזרה למחרת, שמירת רכב, שיתופים, כניסות מגוגל. מושווים לשבועות הקודמים שלהם, וצבע מופיע רק כשהשינוי חורג מהתנודה הרגילה")+"</ul>";
+ if(fc&&g)h+=note("אם הקצב של 4 השבועות האחרונים יימשך ("+(fc.pace>0?"+":"")+n1(fc.pace)+"% בשבוע), ב-"+dt+" יהיו כ-"+n(fc.x)+" בדיקות בשבוע: "+(fc.x>=g.go?"מעל קו ההמשך":fc.x<g.turn?"מתחת לקו של שינוי הכיוון":"בין שני הקווים")+". זו הארכה של הקצב הנוכחי, לא תחזית.");
+ const wt=L.items.filter(i=>i.watch||i.t==="track");
+ if(wt.length)h+='<details><summary class="note" style="cursor:pointer">למה אין יעד, מספר אחר מספר ('+n(wt.length)+')</summary><ul class="kv">'+wt.map(i=>"<li><span>"+esc(i.name)+"<small>"+esc(i.src)+"</small></span><b>"+esc(i.owner)+"</b></li>").join("")+"</ul></details>";
  h+='<details><summary class="note" style="cursor:pointer">יומן היעדים ('+n((L.log||[]).length)+')</summary><ul class="kv">'+(L.log||[]).map(x=>"<li><span>"+esc(x.txt)+(x.k?"<small>"+esc(GN(x.k))+"</small>":"")+"</span><b>"+dm(x.at)+"</b></li>").join("")+"</ul></details>";
  const a=C.acts["goals-mode"],fx=a?/קבוע/.test(a.c):L.mode==="fixed";
- h+='<div class="btns gsw" style="display:flex;gap:8px">'+(fx?'<button type="button" class="btn sec" data-act="goals-mode" data-c="חיים">להחזיר את היעדים להתעדכן לבד</button><small class="note">היעדים קבועים: לא נקבע עוגן חדש, השיפוט ממשיך.</small>':'<button type="button" class="btn sec" data-act="goals-mode" data-c="קבועים">יעדים קבועים</button><small class="note">מקפיא את היעדים כמו שהם עכשיו. כל שינוי נרשם ביומן.</small>')+"</div>";
- return h+'<p class="note">הרמה מהנתונים שלנו (חציון 4 השבועות האחרונים), השיפוע מהתוכנית (בבדיקות ובהתקנות 5% בשבוע עד 31.3, לבקשתך מ-19.11), ורפי הבריאות מבחוץ. נקבע פעם בחודש ונשפט כל יום ראשון. עולה לבד; הורדה רק באישור שלך, ב«מחכה לך». למה כל יעד הוא מה שהוא: בלחיצה על המספר.</p></section>'}
+ h+='<div class="btns gsw" style="display:flex;gap:8px">'+(fx?'<button type="button" class="btn sec" data-act="goals-mode" data-c="חיים">להחזיר את הקו להתעדכן כל חודש</button><small class="note">הקו קבוע: הוא לא מצויר מחדש בתחילת החודש, והשיפוט ממשיך.</small>':'<button type="button" class="btn sec" data-act="goals-mode" data-c="קבועים">לקבע את הקו</button><small class="note">מקפיא את הקו לבדיקות כמו שהוא עכשיו. כל שינוי נרשם ביומן.</small>')+"</div>";
+ return h+'<p class="note">המקורות: מחקר קביעת היעדים של Locke ו-Latham (יעד עוזר כשהדרך להזיז את המספר ידועה; כשהיא לא ידועה, עדיף לשאול שאלה), Wheeler על הבחנה בין שינוי אמיתי לרעש, Paul Graham על קצב שבועי אחד לחברה צעירה, והרפים של Google Play ושל Core Web Vitals.</p></section>'}
 function todo(C,scope,lim){const d=C.d,Cl=d.cal,td=C.td,DN=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"],days=x=>Math.round((Date.parse(x+"T12:00:00Z")-Date.parse(td+"T12:00:00Z"))/864e5);
  const when=o=>{if(!o.d)return "אפשר כבר עכשיו";const x=new Date(o.d+"T12:00:00Z"),k=days(o.d),s=x.getUTCDate()+"."+(x.getUTCMonth()+1);return (k===0?"היום":k===1?"מחר":k<0?"מ-"+s:"יום "+DN[x.getUTCDay()]+" "+s)+(o.t?" ב-"+o.t:"")};
  const gcal=o=>{const st=o.d.replace(/-/g,"")+(o.t?"T"+o.t.replace(":","")+"00":""),en=o.t?(()=>{const m=+o.t.slice(0,2)*60+ +o.t.slice(3)+30;return o.d.replace(/-/g,"")+"T"+String(Math.floor(m/60)%24).padStart(2,"0")+String(m%60).padStart(2,"0")+"00"})():addD(o.d,1).replace(/-/g,"");
@@ -2968,7 +3010,7 @@ function renderCeo(C){const V=verdict(C),t1=C.R.checks,w=S.w,T=todo(C,null),B=pu
 // "כל המספרים": the funnel, the sources, health, the publishing line, the divisions and how the targets are set
 const HREG={fail:1,crash:1,slow:1,rating:1};
 function lgRow(C,i){const f=x=>gF(i.u,x),hi=i.k==="rating";
- return '<div><span class="l"><b>'+esc(i.name)+"</b><small>"+[i.now!=null?"היעד "+(hi?f(i.now)+" ומעלה":"עד "+f(i.now)):"",i.need&&i.c!=null?n(i.c)+" מתוך "+n(i.need)+" דירוגים":"",i.dep?"תלוי בשינוי במוצר":"",i.wk?"שבוע "+rng([i.wk,addD(i.wk,6)]):""].filter(Boolean).join(" · ")+'</small></span><span class="r"><span class="v">'+f(i.v)+"</span>"+chip(i.s,i.s==="bad"?"לא ביעד":"")+"</span></div>"}
+ return '<div><span class="l"><b>'+esc(i.name)+"</b><small>"+[i.now!=null?(hi?"התנאי ל-31.3: "+f(i.now)+" ומעלה":"הרף: עד "+f(i.now)):"",i.need&&i.c!=null?n(i.c)+" מתוך "+n(i.need)+" דירוגים":"",i.dep?"תלוי בשינוי במוצר":"",i.wk?"שבוע "+rng([i.wk,addD(i.wk,6)]):""].filter(Boolean).join(" · ")+'</small></span><span class="r"><span class="v">'+f(i.v)+"</span>"+chip(i.s,i.s==="bad"?"מעל הרף":"")+"</span></div>"}
 function renderAll(C){const w=S.w,wr=rng(C.W&&C.W.W),LH=C.LG&&C.LG.items?C.LG.items.filter(i=>i.t==="health"&&i.v!=null&&!HREG[i.k]):[];
  let h='<section class="card"><div class="ch"><h2>המשפך השבועי</h2><small class="win">'+wr+"</small></div>"+funnel(C)+"</section>";
  h+='<section class="card"><div class="ch"><h2>מאיפה הגיעו הבדיקות באתר</h2><small class="win">'+wr+"</small></div>"+srcBars(C)+'<p class="note">הפירוט לפי רשת וקישור בשיווק ותוכן, באגף צמיחה.</p></section>';
@@ -3043,7 +3085,7 @@ function cause(C,down){const R=srcRows(C);if(!R)return "";const tot=R.reduce((s,
  return most?"רוב "+(down?"הירידה":"העלייה")+" באה "+top.map(part).join(" ו")+".":(down?"הירידה":"העלייה")+" הגדולה ביותר באה "+part(top[0])+"."}
 // the first lines: what moved most this week and why (the service first when it fails)
 function lead(C){const h=M(C,"health"),a=w5(C,"check");
- if(h&&h.s==="bad")return {t:"השירות לא עובד כמו שצריך.",w:"רק "+h.big+" מהבדיקות קיבלו תשובה"+(h.tt?", "+esc(h.tt.replace(/^היעד /,"היעד ").replace(/ ומעלה$/,"")):"")+"."};
+ if(h&&h.s==="bad")return {t:"השירות לא עובד כמו שצריך.",w:"רק "+h.big+" מהבדיקות קיבלו תשובה"+(h.tt?", "+esc(h.tt.replace(/ ומעלה$/,"")):"")+"."};
  if(!a)return {t:"עדיין אין מספיק שבועות כדי לראות כיוון.",w:""};
  const c=chg(a),cur=a[a.length-1].v,ORD=["","","שני","שלישי","רביעי","חמישי","שישי","שביעי","שמיני"];
  if(c==null)return {t:n(cur)+" בדיקות רכב השבוע.",w:""};
@@ -3120,8 +3162,11 @@ function wchip(C,g){const a=wser(C,g);if(!a)return "";const c=a[a.length-1]-a[a.
  return '<span class="chip '+(big?(c>0?"up":"dn"):"nt")+'">'+(QS[g].per?sgn1(c):sgn(c))+"</span>"+(big?"":'<span class="k-gn">בטווח הרגיל</span>')}
 // a station's goal this week: how far it got (more is better on every station of the path) and the goal in its own unit
 function qgoal(r){if(!r||!r.tt||r.tt==="אין יעד"||r.v==null||r.s==="nodata"||r.big==="-")return null;const t=String(r.tt).split(" · ")[0],gv=r.tg||parseFloat(t.replace(/[^0-9.]/g,""))||null,p=r.gp!=null?r.gp:gv?r.v/gv:null;
- if(p==null||!isFinite(p))return null;return {pc:Math.round(p*100),gv,txt:esc(t.replace(/^היעד /,"").replace(/ בשבוע$/,"").replace(/ ומעלה$/,""))}}
-const gbar=(G,extra)=>'<span class="k-goal"><span class="bar'+(G.pc>=100?" good":"")+'"><i style="width:'+Math.max(0,Math.min(G.pc,100))+'%"></i></span><span class="k-gt">'+G.pc+"% מהיעד, "+G.txt+(extra||"")+"</span></span>";
+ if(p==null||!isFinite(p))return null;return {pc:Math.round(p*100),gv,road:r.road||null,txt:esc(t.replace(/^היעד /,"").replace(/ בשבוע$/,"").replace(/ ומעלה$/,""))}}
+const gbar=(G,extra)=>'<span class="k-goal"><span class="bar'+(G.pc>=100?" good":"")+'"><i style="width:'+Math.max(0,Math.min(G.pc,100))+'%"></i></span><span class="k-gt">'+gof(G)+", "+G.txt+(extra||"")+"</span></span>";
+// how a goal is named: the car checks' goal is the road to the gate (the line from the month's level to the go-on line of 31.3)
+const gof=G=>G.pc+"% "+(G.road?"מהקו ל-"+G.road.dt:"מהיעד"),gln=G=>G&&G.road?"הקו ל-"+G.road.dt:"היעד של השבוע";
+const needT=G=>G&&G.road&&G.road.need!=null?(G.road.need>0?"כדי להגיע ל-"+n(G.road.go)+" בשבוע עד "+G.road.dt+" צריך מעכשיו <bdi dir=\"ltr\">+"+n1(G.road.need)+"%</bdi> בכל שבוע":"הרמה של השבועות האחרונים כבר מעל "+n(G.road.go)+" בשבוע"):"";
 const pbar=(p,good)=>'<span class="k-goal pb5"><span class="bar'+(good?" good":"")+'"><i style="width:'+Math.max(2,Math.min(p||0,100)).toFixed(0)+'%"></i></span></span>';
 // five weeks as a small line, time left to right, the last week a dot
 function kspark(a){if(!a||a.length<2)return "";const W=120,H=34,vs=a.map(o=>o.v),mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs),k=mx-mn||1;
@@ -3131,9 +3176,10 @@ function kspark(a){if(!a||a.length<2)return "";const W=120,H=34,vs=a.map(o=>o.v)
 function kcard(g,o){return '<a class="d-card d-kpi" href="'+href({v:"st",g,m:null})+'" data-st="'+g+'"><span class="k-l"><span class="k-ic">'+ICN[g]+"</span>"+esc(QS[g].name)+'</span><span class="k-row"><span class="k-v">'+o.big+"</span>"+(o.chip||"")+(o.unit?'<span class="k-u">'+esc(o.unit)+"</span>":"")+'</span><span class="k-g">'+(o.goal||"")+"</span>"+(o.spark?'<span class="k-sp">'+o.spark+"</span>":"")+"</a>"}
 const ktag=t=>'<span class="k-gn"><span class="ptag">'+t+"</span></span>";
 function kW(C,g){const s=QS[g],r=M(C,s.key);if(!r)return "";const a=w5(C,g),G=qgoal(r),wk=wkS(C);let goal;
- if(G)goal=gbar(G,g==="share"&&C.end?". "+n(C.wsum("share",C.end))+" שיתופים":"");
- else if(a&&a.length>2){const p=a.slice(0,-1).slice(-4);goal='<span class="k-goal"><span class="k-gt">אין יעד לתחנה. ממוצע '+(p.length===4?"4 השבועות הקודמים":"השבועות הקודמים")+": "+n(p.reduce((x,o)=>x+o.v,0)/p.length)+"</span></span>"}
- else goal='<span class="k-goal"><span class="k-gt">אין יעד לתחנה</span></span>';
+ const cnt=g==="share"&&C.end&&r.v!=null?n(C.wsum("share",C.end))+" שיתופים השבוע. ":"";
+ if(G)goal=gbar(G);
+ else if(a&&a.length>2){const p=a.slice(0,-1).slice(-4);goal='<span class="k-goal"><span class="k-gt">'+cnt+"ממוצע "+(p.length===4?"4 השבועות הקודמים":"השבועות הקודמים")+": "+(s.per?f1:n)(p.reduce((x,o)=>x+o.v,0)/p.length)+"</span></span>"}
+ else goal=cnt?'<span class="k-goal"><span class="k-gt">'+cnt+"</span></span>":"";
  return kcard(g,{big:r.big,chip:wchip(C,g),unit:r.v==null?r.unit||"":s.u||r.unit||"",goal:goal+(r.win&&wk&&r.win!==wk?ktag("שבוע "+esc(r.win)):""),spark:kspark(a)})}
 function kT(C,g){const s=QS[g];if(!s.ser){const r=M(C,s.key);return kcard(g,{big:'<span class="mu5">'+(r?r.big:"—")+"</span>",goal:ktag("נמדד פעם בשבוע")})}
  const tN=tnow(C,s.ser),Y=yst(C,s.ser),yf=C.yfull(s.ser);if(tN==null)return kcard(g,{big:'<span class="mu5">—</span>',goal:'<span class="k-gn">עוד אין נתון להיום</span>'});
@@ -3150,8 +3196,8 @@ function wkbars(a,goal,fm,o){fm=fm||n;o=o||{};const mx=Math.max.apply(null,a.map
  if(o.g2)h+='<div class="wb-g g2" style="bottom:calc(24px + (100% - 24px) * '+(o.g2/mx).toFixed(3)+')"><span>'+o.g2l+" "+fm(o.g2)+"</span></div>";
  return h+"</div>"}
 function heroW(C){const L=lead(C),r=M(C,"checks"),a=w5(C,"check"),G=qgoal(r),c=a?a[a.length-1].v-a[a.length-2].v:null,gv=r&&(r.tg||(G&&G.gv))||null;
- return hero(wkS(C)?"השבוע: "+wkS(C):"השבוע",esc(L.t),L.w?'<p class="d-why">'+L.w+"</p>":"",r&&r.v!=null?plate(r.big,"<b>בדיקות רכב השבוע</b>"+(c!=null||G?"<br>"+[c!=null?sgb(c)+" משבוע שעבר":"",G?G.pc+"% מהיעד":""].filter(Boolean).join(", "):""),r.big+" בדיקות רכב השבוע"):"",
-  a?'<div class="cum hw"><p class="k-gn">בדיקות רכב בחמשת השבועות האחרונים'+(gv?", מול היעד של השבוע":"")+"</p>"+wkbars(a,gv,null,{sm:1,al:"בדיקות רכב בשבועות האחרונים"})+"</div>":"")}
+ return hero(wkS(C)?"השבוע: "+wkS(C):"השבוע",esc(L.t),L.w?'<p class="d-why">'+L.w+"</p>":"",r&&r.v!=null?plate(r.big,"<b>בדיקות רכב השבוע</b>"+(c!=null||G?"<br>"+[c!=null?sgb(c)+" משבוע שעבר":"",G?gof(G):""].filter(Boolean).join(", "):""),r.big+" בדיקות רכב השבוע"):"",
+  a?'<div class="cum hw"><p class="k-gn">בדיקות רכב בחמשת השבועות האחרונים'+(gv?", מול "+gln(G):"")+(needT(G)?". "+needT(G):"")+".</p>"+wkbars(a,gv,null,{sm:1,gl:G&&G.road?"הקו":"יעד",al:"בדיקות רכב בשבועות האחרונים"})+"</div>":"")}
 function heroT(C){const tN=tnow(C,"car_lookup"),Y=yst(C,"car_lookup"),tm=asOf(C),yf=C.yfull("car_lookup");let t,w="";
  if(tN==null)t="עדיין אין נתונים להיום.";
  else if(Y){const df=tN-Y.same,k=Math.abs(df);t=!df?"אותו מספר בדיקות כמו אתמול באותה שעה":(k===1?"בדיקה אחת ":n(k)+" בדיקות ")+(df<0?"פחות":"יותר")+" מאתמול באותה שעה";w="אתמול באותה שעה היו <b>"+n(Y.same)+"</b>, ובסוף היום <b>"+n(Y.full)+"</b>."}
@@ -3160,13 +3206,13 @@ function heroT(C){const tN=tnow(C,"car_lookup"),Y=yst(C,"car_lookup"),tm=asOf(C)
   tN!=null?plate(n(tN),"<b>בדיקות רכב היום</b><br>עד "+tm,n(tN)+" בדיקות רכב היום"):"",cumH(C,"car_lookup",tN))}
 function heroM(C){const L=leadM(C),t=tmo(C,"checks"),a=w4(C,"check");
  return hero("28 ימים, "+mwin(C),esc(L.t),L.w?'<p class="d-why">'+L.w+"</p>":"",t?plate(t.big,"<b>בדיקות רכב ב-28 ימים</b>",t.big+" בדיקות רכב ב-28 ימים"):"",a?'<div class="cum hw"><p class="k-gn">בדיקות רכב בארבעת השבועות שבתוך החודש</p>'+wkbars(a,null,null,{sm:1,al:"בדיקות רכב בארבעת השבועות"})+"</div>":"")}
-const pathH=(C,mode)=>'<div class="d-path-h"><h3>המסלול של משתמש</h3><span>'+(mode==="t"?"היום עד "+asOf(C)+", מול אתמול באותה שעה. לחיצה פותחת את התחנה.":mode==="m"?"28 ימים, "+mwin(C)+". לחיצה פותחת את התחנה.":"5 התחנות, מול היעד של השבוע. צבע מופיע רק כשהשינוי חורג מהתנודה הרגילה.")+"</span></div>";
+const pathH=(C,mode)=>'<div class="d-path-h"><h3>המסלול של משתמש</h3><span>'+(mode==="t"?"היום עד "+asOf(C)+", מול אתמול באותה שעה. לחיצה פותחת את התחנה.":mode==="m"?"28 ימים, "+mwin(C)+". לחיצה פותחת את התחנה.":"יעד שבועי יש רק לבדיקות, כי לפיהן מחליטים ב-31.3. צבע מופיע רק כשהשינוי חורג מהתנודה הרגילה.")+"</span></div>";
 // what moved the checks this week: the five sources that changed most
 function movedRows(C){const R=srcRows(C);if(!R)return "";const T=R.filter(x=>x.d).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d)).slice(0,5);if(!T.length)return "";const mx=Math.abs(T[0].d)||1;
  return T.map(x=>'<div class="mv '+(x.d<0?"neg":"pos")+'"><span class="t">'+(SRCS[x.k]||esc(x.nm[0]))+'</span><span class="tr"><i style="width:'+Math.max(4,Math.abs(x.d)/mx*100).toFixed(0)+'%"></i></span><span class="n">'+sgn(x.d)+"</span></div>").join("")}
 function movedCard(C){const m=movedRows(C);return m?'<div class="d-card d-lc"><h3 class="d-h">מה הזיז את הבדיקות השבוע <small>מול שבוע שעבר</small></h3>'+m+'<a class="more" href="'+href({v:"st",g:"check",m:null})+'" data-st="check">כל המקורות ‹</a></div>':""}
 // a state row: a dot with a shape (not only a colour), one sentence, and a tag when it is off its goal
-const SD={ok:["ok","✓"],warn:["warn","!"],bad:["bad","!"],nt:["nt",""]},TAGS={ok:["ok","תקין"],warn:["warn","קצת מתחת ליעד"],bad:["bad","מתחת ליעד"]};
+const SD={ok:["ok","✓"],warn:["warn","!"],bad:["bad","!"],nt:["nt",""]},TAGS={ok:["ok","תקין"],warn:["warn","חורג מעט מהרף"],bad:["bad","לא עומד ברף"]};
 const sr=(st,b,sub,tag)=>'<div class="sr"><span class="sd '+SD[st][0]+'" aria-hidden="true">'+SD[st][1]+'</span><span class="x"><b>'+b+"</b>"+(sub?"<span>"+sub+"</span>":"")+"</span>"+(tag?'<span class="tag '+tag[0]+'">'+tag[1]+"</span>":"")+"</div>";
 // the bots: a bot switched off on purpose, or one that skipped because there was nothing to do, is not a fault
 function botsRow(C){const BL=C.BL;if(!BL)return "";const ok=BL.filter(o=>o.st[0]==="ok").length,off=BL.filter(o=>o.s==="off").length,skip=BL.filter(o=>o.s!=="off"&&o.c==="skipped").length,f=BL.filter(o=>o.st[0]==="bad"||o.st[0]==="warn");
@@ -3213,7 +3259,7 @@ const drh=(r,re)=>{const x=r&&(r.drill||[]).filter(Boolean).find(y=>re.test(y.h)
 const drAll=(r,skip)=>r?(r.drill||[]).filter(Boolean).filter(y=>!skip||!skip.test(y.h)).map(y=>det(y.h,y.html)).join(""):"";
 const fresh=a=>'<div class="d-card d-lc of"><p class="fresh">'+a.filter(Boolean).map(x=>"<span>"+x+"</span>").join("")+"</p></div>";
 const tb5=(heads,rows,foot)=>'<table class="tb"><tr>'+heads.map((h,i)=>"<th"+(i?' class="r"':"")+">"+h+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map((c,i)=>"<td"+(i?' class="r"':"")+">"+(i===1?"<b>"+c+"</b>":c)+"</td>").join("")+"</tr>").join("")+(foot?'<tr class="sum">'+foot.map((c,i)=>"<td"+(i?' class="r"':"")+"><b>"+c+"</b></td>").join("")+"</tr>":"")+"</table>";
-const stw=s=>s==="ok"?"עומד ביעד":s==="warn"?"קצת מתחת ליעד":s==="bad"?"מתחת ליעד":"";
+const stw=s=>s==="ok"?"עומד ברף":s==="warn"?"חורג מעט מהרף":s==="bad"?"לא עומד ברף":"";
 const ptg=(C,r)=>r&&r.win&&/\d+\.\d+ עד \d/.test(r.win)&&r.win!==wkS(C)?' <span class="ptag">'+esc(r.win)+"</span>":"";
 // the evidence of a number, opened in place: what is counted, how, the source, when the data was pulled, who owns it
 function evid(C,id,extra){const r=M(C,id);if(!r)return "";const m=r.m;
@@ -3227,7 +3273,7 @@ function mrow(C,id,o){const r=M(C,id);if(!r)return "";o=o||{};
 const chgW=a=>a&&a.length>1?a[a.length-1].v-a[a.length-2].v:null;
 function stVisit(C){const r=M(C,"visits"),a=w5(C,"visit"),g=M(C,"google"),im=M(C,"impressions"),pg=M(C,"pages"),cp=M(C,"campChecks"),c=chgW(a);
  const ctr=im&&im.lines.find(l=>/שיעור הלחיצה/.test(l)),LR=(cp&&cp.rows||[]).slice().sort((x,y)=>y.vi-x.vi||y.ck-x.ck),top=LR.slice(0,6),rest=LR.slice(6),sum=(A,k)=>A.reduce((x,o)=>x+o[k],0);
- let h=headS("visit",r.big,"כניסות",'<span class="cmp">'+wchip(C,"visit")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם."+(cp&&cp.v?" מהקישורים שלנו נכנסו <b>"+n(sum(LR,"vi"))+"</b>.":""):"השבוע."),"השבוע: "+wkS(C)+". לתחנה הזו אין יעד, ולכן היא מושווית לשבועות הקודמים.");
+ let h=headS("visit",r.big,"כניסות",'<span class="cmp">'+wchip(C,"visit")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם."+(cp&&cp.v?" מהקישורים שלנו נכנסו <b>"+n(sum(LR,"vi"))+"</b>.":""):"השבוע."),"השבוע: "+wkS(C)+". בלי יעד: הכניסות מושוות לשבועות הקודמים שלהן.");
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","",wkbars(a,null,null,{al:"כניסות לאתר בשבועות האחרונים"})):"");
  if(g&&g.s!=="nodata")h+=card("o4","חיפוש בגוגל"+ptg(C,g),"",'<div class="st4"><div><b>'+g.big+"</b><span>כניסות"+(g.gl?", "+esc(g.gl):"")+"</span></div>"+(im?"<div><b>"+im.big+"</b><span>הופעות בתוצאות</span></div>":"")+(ctr?"<div><b>"+ctr.split(": ").pop()+"</b><span>לחצו, מתוך מי שראה</span></div>":"")+(pg?"<div><b>"+pg.big+"</b><span>דפים בגוגל"+(pg.unit?", "+esc(pg.unit):"")+"</span></div>":"")+'</div><p class="k-gn">גוגל מוסר את נתוני החיפוש באיחור של 3 ימים, ולכן השבוע כאן מוקדם יותר.</p>'+drAll(g)+drAll(im)+drAll(pg));
  h+=card("o6","איך סופרים כניסה","",evid(C,"visits",r.lines[0]?"<b>לצד זה:</b> "+r.lines[0]+". Cloudflare סופר כל פתיחה של כל דף, גם חוזרות וגם בוטים, ולכן הוא מוצג רק כאן.":""))+"</div>";
@@ -3238,16 +3284,16 @@ function oqOrganic(C){const r=M(C,"organic");if(!r||r.s==="nodata")return "";
  return '<div class="oq o5"><span class="q">שאלה פתוחה · אחראים: שיווק ואסטרטגיה</span><h4>צמיחה בלי דחיפה: אנשים מגיעים גם בלי הפוסטים שלנו?</h4><p><b>'+r.big+"</b> מבדיקות האתר הגיעו לא מקישורים שלנו"+(r.lines[0]?": "+r.lines[0]:"")+".</p><p>הכלל: מעל 25%, ועלייה של 20% בשבוע."+(r.dl?" השבוע: "+r.dl+".":"")+"</p><p>ההכרעה ב-22.11 הייתה «עוד לא», ולכן החודש מוקדש להפצה. <b>ההכרעה הבאה: 22.12</b>, לפי אותו כלל.</p>"+drAll(r)+"</div>"}
 function stCheck(C){const r=M(C,"checks"),a=w5(C,"check"),G=qgoal(r),A=M(C,"checksApp"),S=M(C,"siteChecks"),c=chgW(a),gv=r.tg||(G&&G.gv)||null,m=movedRows(C),av=A&&A.v,sv=S&&S.v,pa=av>=0&&sv>=0&&av+sv?av/(av+sv)*100:null;
  const why=LGR.checks&&C.LG&&C.LG.last&&lgItem(C,LGR.checks)?lgWhy(C,lgItem(C,LGR.checks)):"";
- let h=headS("check",r.big,"בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"check")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם"+(G?", "+G.pc+"% מהיעד":"")+". ":"")+(c?cause(C,c<0):""),"השבוע: "+wkS(C)+"."+(G?" היעד השבועי "+G.txt+". הוא נקבע פעם בחודש ונשפט כל יום ראשון.":""));
- h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים",gv?"מול היעד של השבוע":"",wkbars(a,gv,null,{al:"בדיקות רכב בשבועות האחרונים"})):"")+(m?card("o3","מה הזיז את המספר","מול שבוע שעבר",m):"");
- h+=card("o6","עוד על הבדיקות","נפתח בלחיצה",drAll(r,/לפי מקור/)+det("המשפך השבועי",funnel(C))+det("כל הפעולות באפליקציה ובאתר",usageTable(C))+det("למה זה היעד",why)+det("איך נקבעים כל היעדים",goalsMethod(C).replace('<section class="card" id="goals">','<div id="goals">').replace(/<\/section>$/,"</div>"))+det("מה סופרים, ואיך",evid(C,"checks")))+"</div>";
+ let h=headS("check",r.big,"בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"check")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם"+(G?", "+gof(G):"")+". ":"")+(c?cause(C,c<0):""),"השבוע: "+wkS(C)+"."+(G?" "+gln(G)+" עומד השבוע על "+G.txt+"."+(needT(G)?" "+needT(G)+"; 5% עד 7% בשבוע נחשב קצב טוב לחברה צעירה, ו-10% יוצא דופן.":""):""));
+ h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים",gv?"מול "+gln(G):"",wkbars(a,gv,null,{gl:G&&G.road?"הקו":"יעד",al:"בדיקות רכב בשבועות האחרונים"})):"")+(m?card("o3","מה הזיז את המספר","מול שבוע שעבר",m):"");
+ h+=card("o6","עוד על הבדיקות","נפתח בלחיצה",drAll(r,/לפי מקור/)+det("המשפך השבועי",funnel(C))+det("כל הפעולות באפליקציה ובאתר",usageTable(C))+det(G&&G.road?"איך נקבע הקו ל-"+G.road.dt:"למה זה היעד",why)+det("איפה יש יעד, ולמה",goalsMethod(C).replace('<section class="card" id="goals">','<div id="goals">').replace(/<\/section>$/,"</div>"))+det("מה סופרים, ואיך",evid(C,"checks")))+"</div>";
  h+='<div class="d-col">'+(pa!=null?card("o2","איפה בדקו","",'<div class="split" role="img" aria-label="'+n(av)+" באפליקציה, "+n(sv)+' באתר"><i style="width:'+pa.toFixed(1)+'%;background:var(--link)"></i><i style="width:'+(100-pa).toFixed(1)+'%;background:var(--bm)"></i></div>'+irow("באפליקציה",A.lines.join(" · "),A.big,A.dl||"")+irow("באתר",S.lines[0]||"",S.big,S.dl||"")):"");
  h+=S?card("o4","מאיפה הגיעו הבדיקות באתר","",drh(S,/לפי מקור/)+'<p class="k-gn">באפליקציה אין מקור לכל פתיחה, ולכן היא לא מתחלקת כאן.</p>'):"";
  return h+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","נמשך "+asOf(C),"אחראי: "+thr("מדידה")])+"</div></section>"}
 function stInst(C){const r=M(C,"installs"),a=w5(C,"inst"),G=qgoal(r),c=chgW(a),gv=r.tg||(G&&G.gv)||null,IN=M(C,"installedNow"),A28=M(C,"active28");
- let h=headS("inst",r.big,"התקנות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"inst")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם"+(G?", "+G.pc+"% מהיעד":"")+".":"השבוע."),"השבוע: "+wkS(C)+". התקנה היא פתיחה ראשונה של האפליקציה בישראל.");
+ let h=headS("inst",r.big,"התקנות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"inst")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם"+(G?", "+gof(G):"")+".":"השבוע."),"השבוע: "+wkS(C)+". התקנה היא פתיחה ראשונה של האפליקציה בישראל."+(G?"":" בלי יעד שבועי: ההתקנות אינן תנאי ב-31.3, ושבוע של כמה עשרות התקנות זז גם בלי סיבה."));
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים",gv?"מול היעד של השבוע":"",wkbars(a,gv,null,{al:"התקנות חדשות בשבועות האחרונים"})):"")+card("o3","מאיפה הגיעו ההתקנות","",drh(r,/מאיפה הגיעו/)+drAll(r,/מאיפה הגיעו/)+det("מה סופרים, ואיך",evid(C,"installs")))+"</div>";
- h+='<div class="d-col">'+card("o2","כמה משתמשים יש","",(IN?mrow(C,"installedNow",{sub:"הערכה, כולל הטלפונים שלך ושל הבודקים",vsub:esc(IN.unit||""),ev:IN.lines[0]?"<b>החשבון:</b> "+IN.lines[0]:""}):"")+(A28?mrow(C,"active28",{nm:"משתמשים פעילים ב-28 ימים",sub:esc(A28.win||"")+" · בלי יעד עד שייקבע יעד חדש",vsub:"מכשירים",ev:A28.lines[1]||""}):""));
+ h+='<div class="d-col">'+card("o2","כמה משתמשים יש","",(IN?mrow(C,"installedNow",{sub:"הערכה, כולל הטלפונים שלך ושל הבודקים",vsub:esc(IN.unit||""),ev:IN.lines[0]?"<b>החשבון:</b> "+IN.lines[0]:""}):"")+(A28?mrow(C,"active28",{nm:"משתמשים פעילים ב-28 ימים",sub:"",vsub:"מכשירים",ev:A28.lines[0]||""}):""));
  return h+fresh(["גוגל אנליטיקס ו-Google Play","נמשך "+asOf(C),"אחראי: "+thr("שיווק")])+"</div></section>"}
 // "does a saved car bring people back": one question, the three windows side by side, and the two rules that are in force, each by its own name (strategy, 1.12)
 function oqReturn(C){const R=C.W&&C.W.retWin,r7=M(C,"return7");if(!R)return "";
@@ -3256,13 +3302,13 @@ function oqReturn(C){const R=C.W&&C.W.retWin,r7=M(C,"return7");if(!R)return "";
  return '<div class="oq o2"><span class="q">שאלה פתוחה · אחראי: '+thr("אסטרטגיה")+'</span><h4>רכב שמור מחזיר אנשים?</h4><table class="tb"><tr><th>חלון</th><th class="r">שמרו, וחזרו</th><th class="r">לא שמרו, וחזרו</th><th class="r">יחס</th></tr>'+[7,30,60].map(row).join("")+'</table><p class="k-gn">מי ששמר רכב ביום ההתקנה מול מכשיר חדש שבדק ולא שמר, בכל שבועות ההתקנה מ-21.10 שהחלון כבר עבר עליהם.</p>'
   +"<p><b>קו תיק הרכב (בתוקף):</b> מי ששמר חוזר בתוך 7 ימים לפחות פי 1.5. חלון של 30 יום הוא רק הצעה, והיא תוכרע בכרטיס האסטרטגיה ב-6.12.</p><p><b>כלל האייפון:</b> פי 3 בתוך 7 ימים, וגם שליש מהבדיקות מאייפון. נבדק שוב ב-6.12.</p>"+drAll(r7)+"</div>"}
 function stRet(C){const r=M(C,"d1"),G=qgoal(r),s1=M(C,"save1"),sv=M(C,"saves"),sd=M(C,"saveDoor"),al=M(C,"alerts"),cur=r.lines.find(l=>/^הנוכחי: /.test(l));
- let h=headS("ret",r.big,"מהמשתמשים החדשים",G?gbar(G):"","מתוך מי שהתקין בשבוע שנשפט, <b>"+r.big+"</b> חזרו למחרת."+(G?" היעד "+G.txt+".":""),(r.win?'<span class="ptag">השבוע שנשפט: '+esc(r.win)+"</span> ":"")+"חזרה למחרת נשפטת שבוע אחרי, כשהנתון שלם."+(cur?" השבוע הנוכחי, עוד לא שלם: "+cur.replace(/^הנוכחי: /,"")+".":""));
+ let h=headS("ret",r.big,"מהמשתמשים החדשים",G?gbar(G):"","מתוך מי שהתקין בשבוע "+(r.watch?"שנמדד":"שנשפט")+", <b>"+r.big+"</b> חזרו למחרת."+(G?" היעד "+G.txt+".":r.err90?" טווח הטעות"+(r.pooled?", על 4 שבועות יחד":"")+": "+r.err90[0]+" עד "+r.err90[1]+".":""),(r.win?'<span class="ptag">'+(r.watch?"השבוע שנמדד: ":"השבוע שנשפט: ")+esc(r.win)+"</span> ":"")+"חזרה למחרת נמדדת שבוע אחרי, כשהנתון שלם."+(r.watch?" בלי יעד שבועי: מכמה עשרות התקנות טווח הטעות רחב, והמספר זז רק כשהאפליקציה משתנה, ולכן הוא נשפט בכל גרסה חדשה. לשם השוואה, באפליקציות אנדרואיד חוזרים למחרת 20% עד 25%.":"")+(cur?" השבוע הנוכחי, עוד לא שלם: "+cur.replace(/^הנוכחי: /,"")+".":""));
  let rows=(s1?mrow(C,"save1",{sub:s1.tt?esc(s1.tt):""}):"")+(sv?mrow(C,"saves",{sub:[sv.lines[0],sv.gl?esc(sv.gl):""].filter(Boolean).join(" · "),ev:sd&&sd.lines.length?"<b>לפי כפתור:</b> "+sd.lines.join(". "):""}):"");
  if(al&&al.sent!=null)rows+=irow("התראות על רכב שמור",al.sent?n(al.sent)+" נשלחו ב-4 שבועות: "+al.kinds.map(k=>esc(k[0])+" "+n(k[1])).join(", "):"עוד לא נשלחו התראות",al.sent?n(al.opened)+" נפתחו":"-",al.sent?"מתוך "+n(al.sent):"",al.sent&&al.sent<30?'<span class="tg"><span class="early">מעט מדי כדי לשפוט: בלי אחוז ובלי צבע עד 30 התראות</span></span>':"",evid(C,"alerts"));
  h+='<section class="d-dr"><div class="d-col">'+card("o1","מה מזיז את החזרה","",rows)+"</div><div class=\"d-col\">"+oqReturn(C);
  return h+fresh(["גוגל אנליטיקס, עד אתמול","חזרה לפי קבוצות התקנה, מחושב פעם ביום","אחראי: "+thr("מוצר")])+"</div></section>"}
 function stShare(C){const r=M(C,"shares"),a=w5(C,"share"),G=qgoal(r),c=chgW(a),so=M(C,"shareOpen"),dep=/תלוי בשינוי במוצר/.test(r.tt||"");
- let h=headS("share",r.big,r.v==null?r.unit||"":"ל-100 בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"share")+"</span>",r.lines.filter(l=>/^(השבוע:|נכנסו מקישור|גוגל אנליטיקס לא ענה)/.test(l)).concat(r.v==null&&r.s==="early"?["עוד מעט מדי בדיקות כדי לחשב כמה שיתופים יש לכל 100"]:[]).join(". ")+".","השבוע: "+wkS(C)+"."+(dep?" היעד תלוי בשינוי במוצר.":""));
+ let h=headS("share",r.big,r.v==null?r.unit||"":"ל-100 בדיקות",(G?gbar(G):"")+'<span class="cmp">'+wchip(C,"share")+"</span>",r.lines.filter(l=>/^(השבוע:|נכנסו מקישור|גוגל אנליטיקס לא ענה)/.test(l)).concat(r.v==null&&r.s==="early"?["עוד מעט מדי בדיקות כדי לחשב כמה שיתופים יש לכל 100"]:[]).join(". ")+".","השבוע: "+wkS(C)+"."+(G?(dep?" היעד תלוי בשינוי במוצר.":""):" בלי יעד: בשבוע יש שיתופים בודדים, והמספר לא צפוי לזוז בלי שינוי בדרך לשתף."));
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","שיתופים לכל 100 בדיקות",wkbars(a,G&&G.gv,f1,{al:"שיתופים לכל 100 בדיקות בשבועות האחרונים"})):"")+card("o3","קישורים ששותפו והביאו אנשים","",drh(r,/קישורים ששותפו/)+det("מה סופרים, ואיך",evid(C,"shares")))+"</div>";
  h+='<div class="d-col">'+(so&&so.s!=="nodata"?'<div class="oq o2"><span class="q">שאלה פתוחה · אחראי: '+thr("מוצר")+"</span><h4>איפה נשבר השיתוף?</h4><p><b>"+so.big+"</b> "+esc(so.unit||"")+". "+(so.lines[0]||"")+".</p>"+(so.read?"<p>"+so.read+"</p>":"")+drh(so,/שלבי/)+det("מה סופרים, ואיך",evid(C,"shareOpen"))+"</div>":"");
  return h+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","נמשך "+asOf(C),"אחראי: "+thr("שיווק")])+"</div></section>"}
@@ -3273,7 +3319,7 @@ function stHealth(C){const hl=M(C,"health"),q=qsc(hl.s),ra=M(C,"rating"),st=M(C,
  const left=ra&&ra.lines.find(l=>/חסרים עוד/.test(l)),lm=left&&/חסרים עוד\D*([\d,]+)/.exec(left.replace(/<[^>]+>/g,"")),last=ra&&ra.lines.find(l=>/^נתון אחרון/.test(l));
  let h=headS("health",hl.big,hl.unit||"",TAGS[q]?'<span class="tag '+q+' t0">'+TAGS[q][1]+"</span>":"",[hl.lines[0],hl.gl?esc(hl.gl):""].filter(Boolean).join(". ")+".","השבוע: "+wkS(C)+". מספר שלא נמצא במאגר לא נחשב כשל.");
  h+='<section class="d-dr"><div class="d-col">'+card("o1","השירות למשתמשים","",mrow(C,"health",{nm:"בדיקות שקיבלו תשובה",sub:hl.tt?esc(hl.tt):""})+mrow(C,"slow",{nm:"בדיקות איטיות",sub:"יותר מ-5 שניות"+(M(C,"slow")&&M(C,"slow").tt?" · "+esc(M(C,"slow").tt):"")})+mrow(C,"crashes",{nm:"קריסות של האפליקציה"})
-   +(st?mrow(C,"store",{nm:"האפליקציה בחנות",sub:st.lines.join(" · "),vsub:esc(st.w||st.unit||"")}):"")+(ra?mrow(C,"rating",{nm:"דירוג בחנות",sub:[ra.lines[0],"היעד ל-31.3: 4.5 ומעלה מ-60 דירוגים"].filter(Boolean).join(" · "),vsub:lm?"חסרים "+lm[1]:stw(ra.s),extra:last?'<span class="tg"><span class="ptag">'+last+"</span></span>":""}):"")
+   +(st?mrow(C,"store",{nm:"האפליקציה בחנות",sub:st.lines.join(" · "),vsub:esc(st.w||st.unit||"")}):"")+(ra?mrow(C,"rating",{nm:"דירוג בחנות",sub:[ra.lines[0],"התנאי ל-31.3: 4.5 ומעלה מ-60 דירוגים"].filter(Boolean).join(" · "),vsub:lm?"חסרים "+lm[1]:ra.s==="ok"?"עומד בתנאי":ra.s==="warn"||ra.s==="bad"?"לא עומד בתנאי":"",extra:last?'<span class="tg"><span class="ptag">'+last+"</span></span>":""}):"")
    +(LH.length?det("עוד מדדי בריאות",'<div class="qsubs"><div class="sb">'+LH.map(i=>lgRow(C,i)).join("")+"</div></div>"):""))+"</div>";
  h+='<div class="d-col">'+card("o2","מאחורי הקלעים","רק מה שחורג",alertsRow(C)+botsRow(C)+(au&&au.s!=="nodata"?sr("nt","אוטופיילוט: "+au.big+" "+esc(au.unit||""),au.lines[1]||""):"")+drAll(a24)+drAll(bo)+drAll(au))+failsCard(C);
  return h+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","לוח הבוטים: כל חצי שעה","אחראים: "+thr("נתונים")+", "+thr("תפעול")])+"</div></section>"}
@@ -3285,7 +3331,7 @@ function stMoney(C){const D=gateD(C),g=D.g,ra=D.ra,R=D.R,p=g&&D.cur!=null?D.cur/
    (g?cond(p>=100?"ok":"nt",n(g.go)+" בדיקות רכב בשבוע","ממשיכים מ-"+n(g.go)+". מתחת ל-"+n(g.turn)+" משנים כיוון, ובאמצע בוחנים מחדש",D.cur!=null?n(D.cur):"-",p!=null?"השבוע, "+n(p)+"% מהדרך":"",pbar(p,p>=100)):"")
    +cond(R&&R.ils>0?(R.y&&R.ils>=R.y?"ok":"nt"):"bad","קו הכנסה פעיל אחד",(R&&R.y?"כ-"+n(R.y)+" ₪ בחודש":"הסכום החודשי שקבעת")+", מתשלומי סוחרים או מעמלות שותפים. פרסום לא נספר",R&&R.ils>0?n(R.ils)+" ₪":"0 ₪",R&&R.ils>0?"בחודש":"עוד לא התחיל",R&&R.ils>0&&R.y?pbar(R.ils/R.y*100,R.ils>=R.y):"",[R&&R.keys!=null?"קודי עסק שנשלחו: "+n(R.keys):"",R&&R.active!=null?"סוחרים פעילים השבוע: "+n(R.active):"","משלמים: "+n(R?R.paying:0)].filter(Boolean).join(", ")+(R&&R.note?"<br>"+esc(R.note):""))
    +cond(ra&&ra.avg>=4.5&&ra.n>=60?"ok":"nt","דירוג 4.5 ומעלה, מ-60 דירוגים",ra?(ra.avg>=4.5?"הדירוג עומד בתנאי":"הדירוג מתחת ל-4.5")+(ra.n<60?". חסרים "+n(60-ra.n)+" דירוגים":""):"עוד אין דירוגים בדוחות של Google Play",ra?n1(ra.avg):"-",ra?n(ra.n)+" דירוגים":"",ra?pbar(ra.n/60*100,ra.n>=60&&ra.avg>=4.5):""));
- if(a&&g)h+=card("o3","בדיקות רכב בשבוע, מול שני הקווים","",wkbars(a,g.go,null,{gl:"ממשיכים",g2:g.turn,g2l:"משנים כיוון",gut:132,al:"בדיקות רכב בשבועות האחרונים"})+(fc?'<p class="k-gn">אם הקצב של 4 השבועות האחרונים יימשך (<bdi dir="ltr">'+(fc.pace>0?"+":fc.pace<0?"−":"")+n1(Math.abs(fc.pace))+"%</bdi> בשבוע), ב-"+D.dt+" יהיו כ-"+n(fc.x)+" בדיקות בשבוע: "+(fc.x>=g.go?"מעל הקו של «ממשיכים»":fc.x<g.turn?"מתחת לקו של «משנים כיוון»":"בין שני הקווים")+". זו הארכה של הקצב הנוכחי, לא תחזית.</p>":'<p class="k-gn">התחזית ל-'+D.dt+" תופיע אחרי 4 שבועות שלמים.</p>"));
+ if(a&&g)h+=card("o3","בדיקות רכב בשבוע, מול שני הקווים","",wkbars(a,g.go,null,{gl:"ממשיכים",g2:g.turn,g2l:"משנים כיוון",gut:132,al:"בדיקות רכב בשבועות האחרונים"})+(needT({road:(M(C,"checks")||{}).road})?'<p class="k-gn">'+needT({road:(M(C,"checks")||{}).road})+"; 5% עד 7% בשבוע נחשב קצב טוב לחברה צעירה, ו-10% יוצא דופן.</p>":"")+(fc?'<p class="k-gn">אם הקצב של 4 השבועות האחרונים יימשך (<bdi dir="ltr">'+(fc.pace>0?"+":fc.pace<0?"−":"")+n1(Math.abs(fc.pace))+"%</bdi> בשבוע), ב-"+D.dt+" יהיו כ-"+n(fc.x)+" בדיקות בשבוע: "+(fc.x>=g.go?"מעל הקו של «ממשיכים»":fc.x<g.turn?"מתחת לקו של «משנים כיוון»":"בין שני הקווים")+". זו הארכה של הקצב הנוכחי, לא תחזית.</p>":'<p class="k-gn">התחזית ל-'+D.dt+" תופיע אחרי 4 שבועות שלמים.</p>"));
  h+='</div><div class="d-col">'+(fd&&fd.s!=="nodata"?'<div class="oq o2"><span class="q">ניסוי פתוח · אחראי: '+esc(thr(fd.m.owner))+"</span><h4>"+esc(fd.name)+"</h4><p><b>"+fd.big+" "+esc(fd.unit||"")+"</b>. "+fd.lines.join(". ")+".</p>"+(fd.read?"<p>"+fd.read+"</p>":"")+drAll(fd)+"</div>":"");
  h+=card("o4","מה עוד נספר בדרך להכנסה","",(ld?mrow(C,"leads",{sub:[ld.lines[0],esc(ld.win||"")].filter(Boolean).join(" · "),vsub:""}):"")+(sb?mrow(C,"subs",{sub:[sb.gl?esc(sb.gl):"",esc(sb.win||"")].filter(Boolean).join(" · "),vsub:""}):""));
  return h+fresh(["התנאים: החלטות 19.11 ו-20.11","אחראי: "+thr("אסטרטגיה")])+"</div></section>"}
@@ -3304,7 +3350,7 @@ function stToday(C,g){const s=QS[g],tm=asOf(C),o=C.d.online,wk='<a class="more" 
 // a station over 28 days: its number, the four weeks inside the month, and its parts (a part counted only by the week says so)
 function stMonth(C,g){const s=QS[g],t=tmo(C,s.key),a=t?w4(C,g):null,wk='<a class="more" href="'+href({w:"week"})+'" data-w="week">לראות את השבוע ‹</a>';
  const row=id=>{const r=M(C,id);if(!r)return "";const m=tmo(C,id),un=(m||r).unit||"";return irow(esc(ROWN[id]||r.name),m?esc(m.lines[0]||""):'<span class="ptag">נספר לשבוע'+(r.win&&/\d+\.\d+ עד \d/.test(r.win)?": "+esc(r.win):"")+"</span>",(m||r).big,esc(un),"",evid(C,id))};
- let h=headS(g,t?t.big:"—",t?t.unit||s.u||"":"","",t?t.lines.map(l=>esc(l)).join(". ")+".":"את «"+esc(s.name)+"» סופרים רק לשבוע שלם.","28 ימים, "+mwin(C)+". בחודש אין יעד ואין צבע: היעדים שבועיים.");
+ let h=headS(g,t?t.big:"—",t?t.unit||s.u||"":"","",t?t.lines.map(l=>esc(l)).join(". ")+".":"את «"+esc(s.name)+"» סופרים רק לשבוע שלם.","28 ימים, "+mwin(C)+". בחודש אין יעד ואין צבע.");
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","ארבעת השבועות שבתוך החודש","",wkbars(a,null,s.per?f1:n,{al:esc(s.name)+" בארבעת השבועות"})):card("o1","אין כאן מספר לחודש","",'<p class="d-none">המדד הזה נשפט שבוע אחרי שבוע.</p>'+wk))+"</div>";
  return h+'<div class="d-col">'+card("o2","עוד בתחנה","",sIds(C,g).map(row).join("")+det("מה סופרים, ואיך",evid(C,s.key)))+fresh(["גוגל אנליטיקס, 28 ימים עד אתמול","נמשך "+asOf(C)])+"</div></section>"}
 const STW={visit:stVisit,check:stCheck,inst:stInst,ret:stRet,share:stShare,health:stHealth,money:stMoney};
@@ -3365,7 +3411,7 @@ let pendScroll=true;
 function render(){const d=window.LVD;if(!d)return;GKN={};const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"&&S.v!=="live"&&!(S.v==="st"&&S.g==="money")?qseg():"";if(NEW)$("onl").hidden=!window.lastOnl||S.v==="home"||S.v==="live";
  let h;try{h=NEW?(S.v==="st"?renderStation(C,S.g):S.v==="tasks"?renderTasks(C):S.v==="live"?renderLive(C):renderHome(C)):S.v==="ceo"?renderCeo(C):S.v==="all"?renderAll(C):renderDiv(C,DIVS[S.v]?S.v:DEPTS[S.v].div)}catch(e){h='<section class="card"><p>המסך לא הצליח להיבנות: '+esc(e&&e.message||e)+"</p></section>"}
  const L=C.LG;$("main").className=NEW?"narrow qm":S.v==="ceo"||S.v==="all"?"narrow":"";
- $("main").innerHTML=h+'<footer class="foot"><span>גרסה '+esc(d.build||"")+'</span><span>'+(d.at?"הנתונים מ-"+hm(d.at):"")+'</span><span>כל השעות בשעון ישראל. השבוע: 7 ימים עד אתמול. היעדים: '+(L&&L.start?"היעדים החיים, מ-"+dm(L.start):"תוכנית השיווק כפול שבוע הבסיס")+'.</span>'+(NEW?'<a href="/live/v2" rel="nofollow">המסך הקודם</a>':'<a href="/live/v1" rel="nofollow">המסך הקודם</a>')+'</footer>';
+ $("main").innerHTML=h+'<footer class="foot"><span>גרסה '+esc(d.build||"")+'</span><span>'+(d.at?"הנתונים מ-"+hm(d.at):"")+'</span><span>כל השעות בשעון ישראל. השבוע: 7 ימים עד אתמול. יעד שבועי יש רק לבדיקות רכב, לפי הקו ל-31.3.</span>'+(NEW?'<a href="/live/v2" rel="nofollow">המסך הקודם</a>':'<a href="/live/v1" rel="nofollow">המסך הקודם</a>')+'</footer>';
  if(pendScroll){pendScroll=false;const el=!NEW&&DEPTS[S.v]?$("d-"+S.v):null;if(el)el.scrollIntoView({block:"start"})}
  if(S.m)openDrill(C,S.m)}
 async function go(){const meta=$("meta");try{const r=await fetch("/live/data",{cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(35e3):undefined});if(!r.ok)throw r.status;const d=await r.json();window.LVD=d;render();
