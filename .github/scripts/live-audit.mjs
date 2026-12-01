@@ -48,6 +48,26 @@ await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
   await part("xRtMinutes", () => W.realtime(env, { dimensions: [{ name: "minutesAgo" }, { name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: W.REAL, limit: 200 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, +x.metricValues[0].value])));
   await part("xRtScreens", () => W.realtime(env, { dimensions: [{ name: "unifiedScreenName" }, { name: "platform" }], metrics: [{ name: "activeUsers" }], dimensionFilter: W.REAL, limit: 15 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, +x.metricValues[0].value])));
 }
+// 1.12.2026 evening (Dudu: is today's site-visits number right; it looked higher before the dashboard update): one finished day, 1.12, from
+// every source the old and the new page used: Google Analytics by hour and as a day, the live tally as kept in KV, Cloudflare by hour and by page.
+{ const D = "2026-12-01", EV = ["car_lookup", "first_open", "web_visit", "share"], wv = { filter: { fieldName: "eventName", stringFilter: { value: "web_visit" } } };
+  const hf = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const il = m => { const p = {}; hf.formatToParts(m * 6e4).forEach(x => { p[x.type] = x.value; }); return p; };
+  await part("dRtKv", async () => { const k = await ALERTS.get("lv:rt:" + D, "json"); if (!k) return null; const h = EV.map(() => Array(24).fill(0)), tot = EV.map(() => 0), first = EV.map(() => null), ms = Object.keys(k.m || {}).map(Number).sort((a, b) => a - b);
+    for (const m of ms) { const v = k.m[m], p = il(m); if (p.year + "-" + p.month + "-" + p.day !== D) continue; ["first_open", "car_lookup", "web_visit", "share"].forEach((key, i) => { const n = Number(v[i]) || 0, j = EV.indexOf(key); h[j][Number(p.hour)] += n; tot[j] += n; if (n > 0 && !first[j]) first[j] = p.hour + ":" + p.minute; }); }
+    return { at: new Date(k.at).toISOString(), minutes: ms.length, keys: EV, h, tot, first }; });
+  await part("dGaHour", () => W.report(env, { dateRanges: [{ startDate: D, endDate: D }], dimensions: [{ name: "hour" }, { name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [W.REAL, { filter: { fieldName: "eventName", inListFilter: { values: EV } } }] } }, limit: 200 }).then(r => r.map(x => [x.dimensionValues[0].value, x.dimensionValues[1].value, +x.metricValues[0].value])));
+  await part("dGaDay", () => W.report(env, { dateRanges: [{ startDate: D, endDate: D }], dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }],
+    dimensionFilter: { andGroup: { expressions: [W.REAL, wv] } }, limit: 5 }).then(r => r.map(x => [x.dimensionValues[0].value, +x.metricValues[0].value, +x.metricValues[1].value])));
+  await part("dGaDayAll", () => W.report(env, { dateRanges: [{ startDate: D, endDate: D }], dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }],
+    dimensionFilter: wv, limit: 5 }).then(r => r.map(x => [x.dimensionValues[0].value, +x.metricValues[0].value, +x.metricValues[1].value])));
+  await part("dGaWeb", () => W.report(env, { dateRanges: [{ startDate: D, endDate: D }], dimensions: [{ name: "platform" }], metrics: [{ name: "sessions" }, { name: "totalUsers" }, { name: "screenPageViews" }], limit: 5 })
+    .then(r => r.map(x => [x.dimensionValues[0].value, +x.metricValues[0].value, +x.metricValues[1].value, +x.metricValues[2].value])));
+  await part("dCfDay", () => W.cfQuery(env, D, "", 1).then(g => g && g.map(x => [Math.round(x.sum.visits), x.count])));
+  await part("dCfHour", () => W.cfQuery(env, D, "datetimeHour", 30, D, "datetimeHour_ASC").then(g => g && g.map(x => [x.dimensions.datetimeHour, Math.round(x.sum.visits), x.count])));
+  await part("dCfPaths", () => W.cfQuery(env, D, "requestPath", 15).then(g => g && g.map(x => [x.dimensions.requestPath, Math.round(x.sum.visits), x.count])));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -63,3 +83,4 @@ console.log("written, encrypted; parts with errors:", Object.keys(P).filter(k =>
 // probe: live audit after the week/today switch release (live-64)
 // probe: live audit after the month and gate release (live-66)
 // run 2026-12-01 14:30: hourly, per-minute and two-source visit checks for the /live rework
+// run 2026-12-01 22:05: one finished day (1.12) of site visits from every source, old page against new page
