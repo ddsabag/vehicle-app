@@ -216,7 +216,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      # an artifact uploaded seconds before this job starts can be listed yet not found ("No artifacts found for ID", 1.12 03:27):
+      # one more try a little later, so the race does not turn a green night red
+      - id: dl
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: app-real-api*
+          merge-multiple: true
+          path: app-real
+      - if: steps.dl.outcome == 'failure'
+        run: sleep 20
+      - if: steps.dl.outcome == 'failure'
+        uses: actions/download-artifact@v4
         with:
           pattern: app-real-api*
           merge-multiple: true
