@@ -1,4 +1,5 @@
 // One-off (probe-perf branch, not for main), 3.11.2026 for the measurement thread: the whole /live/data answer as the Worker builds it, plus
+// rerun 1.12.2026: Dudu asked why the today view shows no full yesterday for site visits
 // (12.11: the answer is now built with liveData()'s own expression, copied from main's source, so new parts such as goals and acts come along;
 // for the CEO thread's phone screenshots of the current build, Dudu 12.11 "תעבור עם אמולטור על הדשבורד לייב")
 // the /live/now line, so every item on the dashboard can be checked for data (Dudu's ask: "שכל דבר שנמצא בדשבורד באמת מקבל נתון"). The
