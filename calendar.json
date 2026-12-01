@@ -1,5 +1,5 @@
 {
- "at": "2026-12-01T05:42:04Z",
+ "at": "2026-12-01T07:21:45Z",
  "open": [
   {
    "id": "whatsapp-2611",
@@ -443,27 +443,6 @@
   }
  ],
  "pubs": [
-  {
-   "d": "2026-11-29",
-   "t": "08:30",
-   "ch": [
-    "facebook",
-    "instagram"
-   ],
-   "what": "פוסט מהערכה השבועית",
-   "src": "auto",
-   "st": {
-    "facebook": "done",
-    "instagram": "done"
-   },
-   "link": {
-    "facebook": "https://www.facebook.com/1424085817452110_122116013379516900",
-    "instagram": "https://www.instagram.com/p/DgUNaEnDgmz/"
-   },
-   "q": [
-    "2026-11-26/k8-post"
-   ]
-  },
   {
    "d": "2026-12-02",
    "t": "19:30",
