@@ -43,7 +43,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   launch:
-    if: ${{ vars.MAGAZINE_LAUNCH != '0' }}
+    # format() keeps an unset variable a string: GitHub compares null and '0' as numbers (both 0), so a bare vars.X != '0' skipped every run
+    if: ${{ format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
