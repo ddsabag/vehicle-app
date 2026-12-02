@@ -1,0 +1,85 @@
+{
+ "slug": "mazda-cx-6e",
+ "at": "2026-12-02T08:22:07.802Z",
+ "dry": true,
+ "result": "held",
+ "reason": "review: the second reading: המשפט \"המגרש: XPeng G6 וטסלה MODEL Y מינואר עד אוקטובר 2026 נמסרו 5,341 רכבי XPeng G6 , בכל אחד מ-10 החודשים\" מדביק כותרת לגוף המשפט, ויש בו רווח מיותר לפני הפסיק ותחביר שבור. | \"ואין ביניהם רכבים עם ריקול פתוח ברשימה\" חזק מהנתון, שהוא 0 ריקולים פתוחים לכל 1,000 רכבים ועשוי להיות מעוגל. | \"מה נבדוק בהמשך כשהמסירות הראשונות של מאזדה CX-6e יופיעו במאגרי משרד התחבורה\" הוא ניסוח שבור שמדביק כותרת לטקסט, וצופה שהמסירות יופיעו. | המשפט על מחיר 179,900 ₪ וההשקה, ועל הטווח של 484 ק״מ, חוזר כמעט במילים זהות בפתיחה, בפסקת הסיכום ובגוף הכתבה, וגם רשימת העובדות חוזרת בגוף הטקסט, וקורא ייתקל בכפילות מגושמת",
+ "data_as_of": {
+  "year": 2026,
+  "month": 10,
+  "label": "אוקטובר 2026",
+  "through": "מינואר עד אוקטובר 2026",
+  "market_updated": "2026-11-05",
+  "stats_updated": "2026-11-06",
+  "definitions": {
+   "deliveries": "new private cars delivered in Israel (first registration in the Ministry of Transport registers); every share is of all those deliveries",
+   "by_year": "each year counts the same months, January to אוקטובר, so the years compare",
+   "recalls_open_per_1000": "cars on the road with an open recall, per 1,000 active cars of the model"
+  }
+ },
+ "data_note": "the data part uses the latest month in market.json, אוקטובר 2026; נובמבר 2026 is not out yet (the page says \"נכון לאוקטובר 2026\")",
+ "gates": [
+  {
+   "gate": "kill-switch",
+   "ok": true,
+   "detail": "SEO zone on"
+  },
+  {
+   "gate": "cap",
+   "ok": true,
+   "detail": "0 launch piece(s) this month, the cap is 3"
+  },
+  {
+   "gate": "source",
+   "ok": true,
+   "detail": "fetched www.mazda.co.il"
+  },
+  {
+   "gate": "ai",
+   "ok": true,
+   "detail": "Claude available"
+  },
+  {
+   "gate": "facts",
+   "ok": true,
+   "detail": "11 facts kept, 0 dropped (quote or number not in the release)"
+  },
+  {
+   "gate": "draft",
+   "ok": true,
+   "detail": "Claude's draft passed the text checks"
+  },
+  {
+   "gate": "numbers",
+   "ok": true,
+   "detail": "every number is in the fact sheet or our data"
+  },
+  {
+   "gate": "words",
+   "ok": true,
+   "detail": "no forbidden or judgmental wording"
+  },
+  {
+   "gate": "review",
+   "ok": false,
+   "detail": "the second reading: המשפט \"המגרש: XPeng G6 וטסלה MODEL Y מינואר עד אוקטובר 2026 נמסרו 5,341 רכבי XPeng G6 , בכל אחד מ-10 החודשים\" מדביק כותרת לגוף המשפט, ויש בו רווח מיותר לפני הפסיק ותחביר שבור. | \"ואין ביניהם רכבים עם ריקול פתוח ברשימה\" חזק מהנתון, שהוא 0 ריקולים פתוחים לכל 1,000 רכבים ועשוי להיות מעוגל. | \"מה נבדוק בהמשך כשהמסירות הראשונות של מאזדה CX-6e יופיעו במאגרי משרד התחבורה\" הוא ניסוח שבור שמדביק כותרת לטקסט, וצופה שהמסירות יופיעו. | המשפט על מחיר 179,900 ₪ וההשקה, ועל הטווח של 484 ק״מ, חוזר כמעט במילים זהות בפתיחה, בפסקת הסיכום ובגוף הכתבה, וגם רשימת העובדות חוזרת בגוף הטקסט, וקורא ייתקל בכפילות מגושמת",
+   "issues": [
+    "המשפט \"המגרש: XPeng G6 וטסלה MODEL Y מינואר עד אוקטובר 2026 נמסרו 5,341 רכבי XPeng G6 , בכל אחד מ-10 החודשים\" מדביק כותרת לגוף המשפט, ויש בו רווח מיותר לפני הפסיק ותחביר שבור.",
+    "\"ואין ביניהם רכבים עם ריקול פתוח ברשימה\" חזק מהנתון, שהוא 0 ריקולים פתוחים לכל 1,000 רכבים ועשוי להיות מעוגל.",
+    "\"מה נבדוק בהמשך כשהמסירות הראשונות של מאזדה CX-6e יופיעו במאגרי משרד התחבורה\" הוא ניסוח שבור שמדביק כותרת לטקסט, וצופה שהמסירות יופיעו.",
+    "המשפט על מחיר 179,900 ₪ וההשקה, ועל הטווח של 484 ק״מ, חוזר כמעט במילים זהות בפתיחה, בפסקת הסיכום ובגוף הכתבה, וגם רשימת העובדות חוזרת בגוף הטקסט, וקורא ייתקל בכפילות מגושמת.",
+    "בחלק \"המגרש\" הטבלאות והמשפטים מודבקים ברצף ללא מבנה, ושם עמודות ונתונים מופיעים כשורת טקסט אחת קשה לקריאה."
+   ]
+  },
+  {
+   "gate": "seo",
+   "ok": true,
+   "detail": "seo-check: 0 errors on the page"
+  },
+  {
+   "gate": "images",
+   "ok": true,
+   "detail": "no image outside the ledger (data card)"
+  }
+ ]
+}
