@@ -11,6 +11,10 @@ export const STIFF = [
   ["לסיכום", ""], ["בשורה התחתונה", ""], ["בסופו של דבר", ""], ["לא רק", "גם... וגם"], ["אין ספק", ""], ["נכון להיום", "כיום"], ["וזאת", ""], ["בעידן ה", ""],
   ["מגוון רחב", ""], ["חוויית נהיגה", ""], ["חווית נהיגה", ""], ["פורץ דרך", ""], ["פורצת דרך", ""], ["מהפכני", ""], ["עוצמתי", ""], ["אגרסיבי", ""], ["נוחת בישראל", ""], ["נוחתת בישראל", ""],
   ["לטלטל", ""], ["—", ","], ["–", ","]];
+// a model name as the press writes it: a long all-capitals word of the register becomes a capitalised one ("MODEL Y" is "Model Y");
+// short codes, anything with a digit and drive-train initials stay ("CX-5", "G6", "HEV", "PHEV", "RAV 4")
+const INITIALS = new Set(["PHEV", "MHEV", "FHEV", "TFSI"]);
+export const pretty = md => String(md).replace(/[A-Z]{4,}/g, w => INITIALS.has(w) ? w : w[0] + w.slice(1).toLowerCase());
 const HEB = "א-ת";
 const STIFF_RE = new RegExp(`(?<![${HEB}])(?:[והשבלכמ]{0,2})(${STIFF.map(x => x[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`);
 

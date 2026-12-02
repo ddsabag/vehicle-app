@@ -31,7 +31,7 @@ jobs:
       # the monthly article's prose from Claude (magazine-ai.mjs, offline through a fake API): a good draft is used with the data's title, a
       # rejected one is asked once more, and no key, an API error or a refusal leaves the template; ai:key only for the key or the credit
       - name: Magazine prose self-test
-        run: node .github/scripts/magazine-ai.mjs --selftest
+        run: node .github/scripts/magazine-ai.mjs --selftest && node .github/scripts/magazine-style.mjs --selftest
       - name: Model page summaries self-test
         run: node .github/scripts/model-answers.mjs --selftest
       - name: Weekly SEO analysis self-test

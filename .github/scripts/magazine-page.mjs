@@ -25,7 +25,7 @@ const ABOUT_UPDATED = "2026-11-29";   // the about page's own "updated" date: ch
 // the sections of the magazine home, in their order there; an article's section comes from its slug unless posts.json names one
 export const SECTIONS = [
   {id: "market", name: "שוק חודשי", home: "שוק חודשי", kind: "market"},
-  {id: "launch", name: "השקה בנתונים", home: "השקה בנתונים", kind: "launch"},
+  {id: "launch", name: "השקות", home: "השקות", kind: "launch"},
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
   {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},

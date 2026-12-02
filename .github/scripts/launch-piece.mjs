@@ -36,7 +36,8 @@ import {MODEL, EFFORT, FORBIDDEN_WORDS, allowedNumbers, unknownNumber, misplaced
 import {client, ask, answer} from "./claude.mjs";
 import {load, save, CAL} from "./launch-detect.mjs";
 import {byNewest} from "./posts-order.mjs";
-import {STYLE_RULES, styleCheck} from "./magazine-style.mjs";
+import {STYLE_RULES, styleCheck, pretty} from "./magazine-style.mjs";
+export {pretty};
 
 export const CAP = 3;
 // beyond FORBIDDEN_WORDS: words that judge a maker, importer or dealer, hype, and "זכאי" (an entitlement only an authority grants: "ייתכן")
@@ -46,9 +47,6 @@ const fmt = n => Math.round(n).toLocaleString("en-US");
 const pct1 = x => Math.round(x * 10) / 10;
 const norm = s => String(s || "").replace(/[\s\-]/g, "").toUpperCase();
 
-// a model name as the press writes it: a long all-capitals word of the register becomes a capitalised one ("MODEL Y" is "Model Y"); short
-// codes and anything with a digit stay ("CX-5", "G6", "HEV", "RAV 4")
-export const pretty = md => String(md).replace(/[A-Z]{4,}/g, w => w[0] + w.slice(1).toLowerCase());
 // ---- the data part, from market.json and model/stats.json only
 export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   const keys = Object.keys(M.months).sort(), last = keys[keys.length - 1], Y = +last.slice(0, 4), L = +last.slice(4);
@@ -208,7 +206,7 @@ export function numbersCheck(texts, facts, data, prose = texts, full = data) {
 }
 
 // ---- the page
-const paras = t => String(t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("");
+const paras = t => String(t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p>${prPlain(x)}</p>`).join("");
 const prPlain = t => esc(t).replace(/(?<![\d.])1%/g, "אחוז אחד").replace(/(\d+(?:\.\d+)?)%/g, "$1 אחוזים");
 const pctHe = n => +n === 1 ? "אחוז אחד" : `${n} אחוזים`;
 // the closing line: what the magazine will follow once the first deliveries are in the registers. The piece carries no table: the monthly
@@ -235,7 +233,7 @@ export function page(row, d, facts, draft, {published, updated} = {}) {
   const importer = facts && (facts.importer || row.importer) || row.importer || "היבואן";
   const src = row.source_url ? `${row.source_kind === "model_page" ? "עמוד הדגם באתר" : "הודעת"} ${esc(importer)}, <a href="${esc(row.source_url)}" rel="nofollow noopener">${esc(new URL(row.source_url).hostname.replace(/^www\./, ""))}</a>${facts && facts.release_date ? ` (${facts.release_date.split("-").reverse().join(".")})` : ""}. נתוני המסירות: מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`
     : `מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`;
-  const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(x => esc(x)), body, source: src});
+  const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(prPlain), body, source: src});
   return {html, title: a.title, dek: a.dek, text: [`[כותרת] ${a.title}`, `[כותרת משנה] ${a.dek}`, "[תיבת סיכום \"בקצרה\"]", ...a.tldr, ...(picked.length ? ["[כרטיסי עובדות]", ...picked.map(f => `${f.label}: ${f.value}`)] : []), "[גוף הכתבה]", a.lead_p,
     a.drive_p && a.drive_h, a.drive_p && a.drive_p.replace(/\n\s*\n/g, "\n"), a.equip_p && "אבזור ואחריות", a.equip_p, a.segment_p && "לאן הוא נכנס", a.segment_p, a.maker_p, draft ? plainOf(dataHtml(row, d)) : ""].filter(Boolean).join("\n")};
 }
