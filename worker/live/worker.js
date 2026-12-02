@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-75";   // shown in /live/data so the running version is visible
+const BUILD = "live-76";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -268,7 +268,7 @@ async function collectWeekly(env, today) {
     // on days 1 to 7, both by install day (kind); and new app devices by the link that brought them to the store (google-play = found in the store)
     end >= Q_FROM ? safe(report(env, { dateRanges: [{ startDate: Q_FROM, endDate: end }], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }],
       dimensionFilter: { andGroup: { expressions: [APP, any(["first_open", "first_save", "app_return"])] } }, limit: 5000 }), "ga4 return") : null,
-    safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "firstUserSource" }, { name: "firstUserCampaignName" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 1000 }), "ga4 app sources"),
+    safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "firstUserSource" }, { name: "firstUserCampaignName" }, { name: "firstUserManualAdContent" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 1000 }), "ga4 app sources"),
     // the app opened by a tagged link with a topic (link_open kind campaign, via = the network, camp = the topic; the app sends it from 1.38)
     safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "customEvent:kind" }, { name: "customEvent:via" }, { name: "customEvent:camp" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(only("link_open")), limit: 1000 }), "ga4 app campaign opens"),
     // how long car checks took, by the bucket the site and every app version send alike (dur: lt2, 2to5, 5to10, gt10)
@@ -336,9 +336,12 @@ async function collectWeekly(env, today) {
     if (name !== "first_open" && !md) o[4] += c;
     if (name === "first_open") { if (v136(ver)) o[0] += c; } else if (name === "first_save") o[1] += c; else o[nv === "1" ? 2 : 3] += c; }
   // new app devices by the link that brought them to the store: all, found in the store (google-play), and by tagged link and topic ("source|topic")
-  const aSrc = [{ store: 0, all: 0, camp: {} }, { store: 0, all: 0, camp: {} }];
-  for (const r of appS || []) { const o = aSrc[ri(r)], c = Number(r.metricValues[0].value), so = String(r.dimensionValues[0].value).toLowerCase(), cp = String(r.dimensionValues[1].value).toLowerCase();
-    o.all += c; if (so === "google-play") o.store += c; else if (tagged(so) && so !== "(direct)" && so !== "luchit.app" && tagged(cp) && cp !== "(direct)" && cp !== "(organic)" && cp !== "car_share") o.camp[so + "|" + cp] = (o.camp[so + "|" + cp] || 0) + c; }
+  // site = installed through a store button on the site (live-76, Dudu 2.12: "ההמרה של מי שמגיע לאתר ומוריד את האפליקציה"): every such button
+  // sends the store utm_source=luchit.app, or the campaign the visit came with plus utm_content = the button (index.html playWeb, lib/cfb.js);
+  // our go/ links and shared reports carry no utm_content. Only installs that kept the store's referrer are seen, so it is a lower bound.
+  const aSrc = [{ store: 0, all: 0, site: 0, camp: {} }, { store: 0, all: 0, site: 0, camp: {} }];
+  for (const r of appS || []) { const o = aSrc[ri(r)], c = Number(r.metricValues[0].value), so = String(r.dimensionValues[0].value).toLowerCase(), cp = String(r.dimensionValues[1].value).toLowerCase(), ct = String(r.dimensionValues[2].value).toLowerCase();
+    o.all += c; if (so === "luchit.app" || so === "luchitapp" || /^[a-z][a-z0-9_]{1,30}$/.test(ct)) o.site += c; if (so === "google-play") o.store += c; else if (tagged(so) && so !== "(direct)" && so !== "luchit.app" && tagged(cp) && cp !== "(direct)" && cp !== "(organic)" && cp !== "car_share") o.camp[so + "|" + cp] = (o.camp[so + "|" + cp] || 0) + c; }
   // app opens by tagged link and topic: { "source|topic": opens } (a link without a topic counts under the network's default, as the go/ link sets it)
   const aOpen = [{}, {}];
   for (const r of appC || []) { const [kind, via, cp] = r.dimensionValues.map(x => String(x.value).toLowerCase()), c = Number(r.metricValues[0].value);
@@ -2975,11 +2978,12 @@ const tiles=(C,ids,win)=>'<div class="tiles'+(ids.length<=3?" k3":ids.length===4
 // the weekly funnel, site and app (as the old page)
 function funnel(C){const ev=C.ev;if(!ev)return note("גוגל אנליטיקס לא ענה.");const W=C.W,E0=C.E0,E1=C.E1,ge=C.ge,end=C.end,E28=W.e28,or=(a,b)=>a==null?b:a,pw=(k,i)=>{const o=E28&&E28[k];return o?o.w.slice(i?14:21,i?21:28).reduce((x,y)=>x+y,0):null};
  const site=C.wsum("site_lookup",end),siteP=C.wsum("site_lookup",addD(end,-7)),A=W.app,SV=W.savers||{},SP=W.saversP||{};
- const Sx=[["כניסות לאתר",or(pw("web_visit",0),ge(E0,"web_visit")),or(pw("web_visit",1),ge(E1,"web_visit"))],["בדיקות רכב באתר",or(pw("car_lookup",0),site),or(pw("car_lookup",1),siteP)],["לחיצות «להתקנה»",or(pw("web_install_click",0),ge(E0,"web_install_click")),or(pw("web_install_click",1),ge(E1,"web_install_click"))]];
+ const Sx=[["כניסות לאתר",or(pw("web_visit",0),ge(E0,"web_visit")),or(pw("web_visit",1),ge(E1,"web_visit"))],["בדיקות רכב באתר",or(pw("car_lookup",0),site),or(pw("car_lookup",1),siteP)],["לחיצות «להתקנה»",or(pw("web_install_click",0),ge(E0,"web_install_click")),or(pw("web_install_click",1),ge(E1,"web_install_click"))]],AS=W.appSrc;
+ if(AS&&AS[0].site!=null)Sx.push(["התקינו מהאתר",AS[0].site,AS[1]?AS[1].site:null]);
  const AP=[["פתחו את האפליקציה",A?A[0].totalUsers||null:null,A?A[1].totalUsers||null:null],["בדקו רכב",SV.car_lookup||null,SP.car_lookup||null],["שמרו רכב",SV.car_save||0,SP.car_save||0]];
  const pcf=(a,b)=>a==null||!b?"":a>b?"פי "+n1(a/b):Math.round(a/b*100)+"%";
  const fun=(t,R,col)=>{const mx=Math.max(1,...R.map(r=>Math.max(r[1]||0,r[2]||0)));return '<div class="fun"><h4>'+t+"</h4>"+R.map((r,i)=>'<div class="fr"><span>'+r[0]+'</span><div class="bb"><i style="width:'+(r[1]?Math.max(1,r[1]/mx*100):0)+'%;--c:'+col+'" title="השבוע: '+n(r[1])+'"></i>'+(r[2]?'<i class="p" style="left:auto;right:'+Math.max(1,r[2]/mx*100)+'%" title="שבוע קודם: '+n(r[2])+'"></i>':"")+'</div><b>'+n(r[1])+'</b><span class="pc" title="מהשלב הקודם">'+(i?pcf(r[1],R[i-1][1]):"")+"</span></div>").join("")+"</div>"};
- return '<div class="g2">'+fun("באתר",Sx,"var(--site)")+fun("באפליקציה, מכשירים",AP,"var(--app)")+'</div><p class="note">האחוז הוא מהשלב הקודם; הקו האפור הוא השבוע הקודם. '+rng(W.W)+".</p>"}
+ return '<div class="g2">'+fun("באתר",Sx,"var(--site)")+fun("באפליקציה, מכשירים",AP,"var(--app)")+'</div><p class="note">האחוז הוא מהשלב הקודם; הקו האפור הוא השבוע הקודם. '+rng(W.W)+"."+(AS&&AS[0].site!=null?" «התקינו מהאתר»: פתיחה ראשונה של האפליקציה אחרי לחיצה על כפתור של האתר שמוביל ל-Google Play.":"")+"</p>"}
 // where the week's site checks came from
 function srcBars(C){const r=M(C,"siteChecks"),x=r.drill&&r.drill[0];return x?x.html:note("עוד אין השבוע בדיקות באתר עם מקור ידוע.")}
 // one scoreboard row: the number for the window shown, its target, its status in a word; a press opens the drill
@@ -3271,12 +3275,18 @@ function mrow(C,id,o){const r=M(C,id);if(!r)return "";o=o||{};
  const sub=o.sub!=null?o.sub:[r.tt&&r.tt!=="אין יעד"?esc(r.tt):"",r.lines[0]||""].filter(Boolean).join(" · ");
  return irow(esc(o.nm||ROWN[id]||r.name),sub+ptg(C,r),o.big||r.big,o.vsub!=null?o.vsub:stw(r.s),o.extra||"",evid(C,id,o.ev)+(o.nodrill?"":drAll(r)))}
 const chgW=a=>a&&a.length>1?a[a.length-1].v-a[a.length-2].v:null;
+// from a site visit to an app install (live-76, Dudu 2.12): installs through the site's store buttons per 100 visits, this week and last week
+function siteConv(C){const W=C.W,AS=W&&W.appSrc,ge=C.ge,v0=C.ev?ge(C.E0,"web_visit"):null,v1=C.ev?ge(C.E1,"web_visit"):null;if(!AS||AS[0].site==null||!v0)return "";
+ const s0=AS[0].site,s1=AS[1]?AS[1].site:null,pc=(a,b)=>a==null||!b?"-":(a/b*100).toFixed(a/b<.1?1:0)+"%",cl=C.ev?ge(C.E0,"web_install_click"):null;
+ return card("o7","מהאתר לאפליקציה","7 ימים",'<div class="st4"><div><b>'+pc(s0,v0)+"</b><span>מהכניסות לאתר הסתיימו בהתקנה</span></div><div><b>"+n(s0)+"</b><span>התקינו דרך כפתור באתר, מתוך "+n(v0)+" כניסות</span></div>"
+  +(s1!=null&&v1?"<div><b>"+pc(s1,v1)+"</b><span>בשבוע הקודם ("+n(s1)+" מתוך "+n(v1)+")</span></div>":"")+"</div>"
+  +'<p class="k-gn">נספר מי שלחץ באתר על כפתור שמוביל ל-Google Play ופתח את האפליקציה בפעם הראשונה. מי שנכנס לאתר ואחר כך חיפש את האפליקציה בחנות בעצמו לא נכלל, ולכן זה הרף התחתון. באייפון אין אפליקציה, אז חלק מהכניסות לא יכולות להסתיים בהתקנה.'+(cl!=null?" לחיצות שנספרו על כפתורי ההתקנה: "+n(cl)+" (חלק מהכפתורים באתר עוד לא סופרים לחיצה).":"")+"</p>")}
 function stVisit(C){const r=M(C,"visits"),a=w5(C,"visit"),g=M(C,"google"),im=M(C,"impressions"),pg=M(C,"pages"),cp=M(C,"campChecks"),c=chgW(a);
  const ctr=im&&im.lines.find(l=>/שיעור הלחיצה/.test(l)),LR=(cp&&cp.rows||[]).slice().sort((x,y)=>y.vi-x.vi||y.ck-x.ck),top=LR.slice(0,6),rest=LR.slice(6),sum=(A,k)=>A.reduce((x,o)=>x+o[k],0);
  let h=headS("visit",r.big,"כניסות",'<span class="cmp">'+wchip(C,"visit")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם."+(cp&&cp.v?" מהקישורים שלנו נכנסו <b>"+n(sum(LR,"vi"))+"</b>.":""):"השבוע."),"השבוע: "+wkS(C)+". בלי יעד: הכניסות מושוות לשבועות הקודמים שלהן.");
  h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","",wkbars(a,null,null,{al:"כניסות לאתר בשבועות האחרונים"})):"");
  if(g&&g.s!=="nodata")h+=card("o4","חיפוש בגוגל"+ptg(C,g),"",'<div class="st4"><div><b>'+g.big+"</b><span>כניסות"+(g.gl?", "+esc(g.gl):"")+"</span></div>"+(im?"<div><b>"+im.big+"</b><span>הופעות בתוצאות</span></div>":"")+(ctr?"<div><b>"+ctr.split(": ").pop()+"</b><span>לחצו, מתוך מי שראה</span></div>":"")+(pg?"<div><b>"+pg.big+"</b><span>דפים בגוגל"+(pg.unit?", "+esc(pg.unit):"")+"</span></div>":"")+'</div><p class="k-gn">גוגל מוסר את נתוני החיפוש באיחור של 3 ימים, ולכן השבוע כאן מוקדם יותר.</p>'+drAll(g)+drAll(im)+drAll(pg));
- h+=card("o6","איך סופרים כניסה","",evid(C,"visits",r.lines[0]?"<b>לצד זה:</b> "+r.lines[0]+". Cloudflare סופר כל פתיחה של כל דף, גם חוזרות וגם בוטים, ולכן הוא מוצג רק כאן.":""))+"</div>";
+ h+=card("o6","איך סופרים כניסה","",evid(C,"visits",r.lines[0]?"<b>לצד זה:</b> "+r.lines[0]+". Cloudflare סופר כל פתיחה של כל דף, גם חוזרות וגם בוטים, ולכן הוא מוצג רק כאן.":""))+siteConv(C)+"</div>";
  h+='<div class="d-col">'+card("o2","מאיפה הגיעו","7 ימים",drh(r,/מאיפה הגיעו/)+drAll(r,/מאיפה הגיעו/));
  if(cp&&cp.s!=="nodata")h+=card("o3","הקישורים שלנו","פוסטים, קבוצות, ביו ומגזין",LR.length?tb5(["קישור","נכנסו","בדקו רכב","התקינו"],top.map(o=>[o.nm,n(o.vi),n(o.ck),n(o.ins)]).concat(rest.length?[["עוד "+n(rest.length)+" קישורים",n(sum(rest,"vi")),n(sum(rest,"ck")),n(sum(rest,"ins"))]]:[]),["סך הכול",n(sum(LR,"vi")),n(sum(LR,"ck")),n(sum(LR,"ins"))])+'<p class="k-gn">התקינו: פתיחה ראשונה של האפליקציה אחרי הורדה דרך הקישור.</p>'+det("כל הקישורים, ומהאתר לעמודים שלנו ברשתות",drh(cp,/לפי קישור/)+drh(cp,/לעמודים שלנו/)):'<p class="d-none">עוד אין השבוע כניסות מקישור עם נושא.</p>');
  return h+oqOrganic(C)+fresh(["גוגל אנליטיקס, 7 ימים עד אתמול","נמשך "+asOf(C),"אחראי: "+thr("שיווק")])+"</div></section>"}
