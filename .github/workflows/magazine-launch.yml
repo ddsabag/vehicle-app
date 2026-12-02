@@ -92,7 +92,8 @@ jobs:
         id: due
         if: env.PART != 'detect'
         run: |
-          if [ "$PART" = dry ] || [ "$PART" = launch ]; then
+          # a slug is needed only for a run started by hand; a scheduled launch slot takes the rows that are due
+          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ "$GITHUB_EVENT_NAME" != schedule ]; }; then
             [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
             echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
           else
