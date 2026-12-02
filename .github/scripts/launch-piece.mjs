@@ -91,8 +91,7 @@ export function launchData(d) {
     competitors: d.competitors.map(c => ({name: c.name, deliveries_in_period: c.ytd,
       ...(c.latest_month ? {deliveries_latest_month: c.latest_month} : {}), ...(c.rank_latest_month && c.rank_latest_month <= 10 ? {rank_latest_month_among_all_models: RANKS[c.rank_latest_month]} : {})})),
     maker: d.maker ? {name: d.maker.name, deliveries_in_period: now.deliveries, share_percent: now.share_percent,
-      ...(first ? {same_months_earlier: {year: first.year, deliveries: first.deliveries, share_percent: first.share_percent}} : {}),
-      ...(d.maker.top_model ? {top_model: {name: d.maker.top_model.name, share_of_maker_percent: d.maker.top_model.share_of_maker_percent}} : {})} : null,
+      ...(first ? {same_months_earlier: {year: first.year, deliveries: first.deliveries, share_percent: first.share_percent}} : {})} : null,   // the maker's best-selling model is another car: off the subject of a launch piece, so the writer does not get it
     body_type: d.body ? {type: d.body.type, share_percent: d.body.share_percent} : null};
 }
 
