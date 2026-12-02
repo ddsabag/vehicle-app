@@ -18,7 +18,7 @@
 //   numbers       every number in the text is in the fact sheet or in our data (magazine-ai.mjs allowedNumbers/unknownNumber, and misplaced()
 //                 for the delivery counts by their names)
 //   words         none of magazine-ai.mjs FORBIDDEN_WORDS, nor the launch list below (judgmental words, "זכאי")
-//   review        a second, separate Claude call reads the draft against the fact sheet and the data: {ok, issues[]}, ok only with no issue
+//   review        a second, separate Claude call reads the draft against the fact sheet and the data: {ok, issues[{kind, text}]}; a fact, tone or language issue holds the piece, a style note goes back to the writer once
 //   seo           seo-check.mjs on the built page (--page)
 //   images        every <img> of the page is in magazine/images-ledger.json (no ledger image: a data card, as now)
 // No key, no SDK, AI=off, or any failed gate: the piece is held (launches.json status held, with the reason) and the workflow keeps the
@@ -162,7 +162,10 @@ export function draftRequest(row, facts, data, prev = "", old = null) {
   return {model: MODEL, max_tokens: 16000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: DRAFT_SCHEMA}}, system: DRAFT_SYSTEM,
     messages: [{role: "user", content: `The launch: ${row.maker_display || row.maker} ${row.model}${row.importer ? `, importer ${row.importer}` : ""}.\n<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>` + (old ? `\n\nYour draft below was read by the magazine's editor, who found these problems:\n${prev}\nFix each one, keep what was right, and return all the fields.\n<draft>\n${JSON.stringify(old, null, 1)}\n</draft>` : prev ? `\n\nYour previous draft was discarded by the automatic check: ${prev}. Write all the fields again and keep every rule.` : "")}]};
 }
-const REVIEW_SCHEMA = {type: "object", additionalProperties: false, required: ["ok", "issues"], properties: {ok: {type: "boolean"}, issues: {type: "array", items: {type: "string"}}}};
+const REVIEW_SCHEMA = {type: "object", additionalProperties: false, required: ["ok", "issues"], properties: {ok: {type: "boolean"}, issues: {type: "array", items: {type: "object", additionalProperties: false, required: ["kind", "text"], properties: {kind: {type: "string", enum: ["fact", "tone", "language", "style"]}, text: {type: "string"}}}}}};
+// a fact, tone or language problem holds the piece; a style note goes back to the writer once and does not hold it (the program checks the measurable style rules)
+export const blocking = issues => issues.filter(x => x.kind !== "style");
+const issueText = x => `${x.kind}: ${x.text}`;
 export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of the magazine of לוחית (luchit.app). You get the fact sheet of an official car launch release, the magazine's own data, and the full text of an article about to be published on its own, with no other person reading it first. Read every sentence and report:
 - a factual error: a claim, number or name that the fact sheet or the data does not support, or supports differently; a figure given to the wrong model; anything stated as fact that is not in either;
 - tone: any wording that judges, praises or criticises the maker, the importer or dealers (they are the magazine's partners), hype, causes or forecasts, "זכאי" where "ייתכן" belongs, or addressing the reader;
@@ -171,7 +174,12 @@ export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of th
 - a break of the magazine's writing rules, given below.
 The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given. The data's competitors are the car's direct competitors, as its competitors_basis says. The maker's standing in the market belongs in the piece when its sentence ties it to the launch, and so does a comparison with the same months of an earlier year inside that sentence. The closing part "מה נבדוק בהמשך" is the magazine's own fixed notice of what it will follow, not a claim about the car: do not report it.
 ${STYLE_RULES}
-Answer as JSON: ok is true only when there is no issue at all; issues lists each problem in one short Hebrew sentence that quotes the words at fault. Be strict: when in doubt, report it.`;
+Answer as JSON. issues lists each problem as {kind, text}: text is one short Hebrew sentence that quotes the words at fault, and kind is
+- "fact" for a factual error as described above, a figure with no support, or a sentence that misleads the reader about the car, its price or the market;
+- "tone" for judging, praise, criticism, hype, a cause or a forecast, "זכאי", or addressing the reader;
+- "language" for Hebrew that is wrong: a grammar or agreement error, a broken or unclear sentence, a sentence repeated word for word;
+- "style" for everything else: a break of the writing rules that leaves the text correct and clear (too many numbers in a sentence, a repeated sentence pattern, a number that could be left out, a detail that could be clearer).
+A piece with a fact, tone or language problem is not published; a style note goes back to the writer. Be strict about facts and tone: when in doubt, report it. ok is true only when no issue is of kind fact, tone or language.`;
 export function reviewRequest(facts, data, text) {
   return {model: MODEL, max_tokens: 8000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: REVIEW_SCHEMA}}, system: REVIEW_SYSTEM,
     messages: [{role: "user", content: `<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>\n<article>\n${text}\n</article>`}]};
@@ -310,11 +318,13 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
     for (let round = 0; round < 2; round++) {
       const r = await ask(api, reviewRequest(facts, slim, pg.text));
       let rv = null; if (!r.error) { const a = answer(r.msg); try { rv = a.text ? JSON.parse(a.text) : null; } catch {} }
-      if (!rv || typeof rv.ok !== "boolean" || !Array.isArray(rv.issues)) { review = {ok: false, detail: "the second reading gave no answer" + (r.error ? ` (${r.error.why})` : "")}; break; }
-      if (rv.ok && !rv.issues.length) { review = {ok: true, detail: round ? "the second reading found no issue after one revision" : "the second reading found no issue"}; break; }
-      review = {ok: false, detail: `the second reading${round ? ", after one revision" : ""}: ` + (rv.issues.join(" | ") || "not ok").slice(0, 900), issues: rv.issues};
+      if (!rv || !Array.isArray(rv.issues) || rv.issues.some(x => !x || typeof x.text !== "string")) { review = {ok: false, detail: "the second reading gave no answer" + (r.error ? ` (${r.error.why})` : "")}; break; }
+      const hard = blocking(rv.issues), after = round ? " after one revision" : "";
+      if (!rv.issues.length) { review = {ok: true, detail: "the second reading found no issue" + after}; break; }
+      review = hard.length ? {ok: false, detail: `the second reading${round ? ", after one revision" : ""}: ` + hard.map(issueText).join(" | ").slice(0, 900), issues: rv.issues}
+        : {ok: true, detail: `the second reading found no fact, tone or language problem${after}; style notes: ` + rv.issues.map(x => x.text).join(" | ").slice(0, 600), issues: rv.issues};
       if (round) break;
-      const w = await ask(api, draftRequest(row, facts, slim, rv.issues.map(x => "- " + x).join("\n"), draft)); if (w.error) break;
+      const w = await ask(api, draftRequest(row, facts, slim, rv.issues.map(x => "- " + x.text).join("\n"), draft)); if (w.error) break;
       const a = answer(w.msg); let j = null; try { j = a.text ? JSON.parse(a.text) : null; } catch {}
       if (!j || textCheck(j, facts, slim, data)) break;
       draft = j; pg = page(row, data, facts, draft, {published});
@@ -406,6 +416,8 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
   ok(capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-10-30"}, {slug: "2026-10", date: "2026-11-06"}], "x", new Date("2026-11-29T05:00Z")).ok
     && !capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-11-20"}], "x", new Date("2026-11-29T05:00Z")).ok, "cap: 3 launch pieces a month");
   ok(!imagesGate('<img src="https://x/a.jpg" alt="">', {images: []}).ok && imagesGate('<img src="https://x/a.jpg" alt="">', {images: [{url: "https://x/a.jpg"}]}).ok && imagesGate("<p>no image</p>", {images: []}).ok, "images: only the ledger's");
+  ok(blocking([{kind: "style", text: "a"}]).length === 0 && blocking([{kind: "style", text: "a"}, {kind: "fact", text: "b"}, {kind: "tone", text: "c"}, {kind: "language", text: "d"}]).length === 3
+    && REVIEW_SYSTEM.includes('"style"') && REVIEW_SYSTEM.includes('"fact"'), "the second reading: a style note does not hold the piece; fact, tone and language do");
   { const f = "out/.ap-test.json"; fs.mkdirSync("out", {recursive: true});
     fs.writeFileSync(f, JSON.stringify({modes: {SEO: "on"}})); const a = await killSwitch({AUTOPILOT_LOG: f});
     fs.writeFileSync(f, JSON.stringify({modes: {SEO: "observe"}})); const b = await killSwitch({AUTOPILOT_LOG: f});
