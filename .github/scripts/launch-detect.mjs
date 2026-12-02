@@ -151,6 +151,13 @@ export function sitemapUrls(xml) {
   }
   return out;
 }
+export function pageLinks(html, base) {
+  const out = [];
+  for (const m of String(html).matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["']/gi)) {
+    try { const u = new URL(m[1].replace(/&amp;/g, "&"), base); if (u.protocol === "https:") out.push({loc: u.href, lastmod: "", index: false}); } catch {}
+  }
+  return out;
+}
 export function pickOfficial(urls, model) {
   const key = norm(model); if (key.length < 2) return null;
   const hits = urls.filter(u => !u.index && norm(decodeURIComponent(new URL(u.loc).pathname)).includes(key));
@@ -171,8 +178,17 @@ export async function findOfficial(cal, r, fetcher, now = new Date()) {
       urls.push(...list.filter(x => !x.index)); break;
     }
   }
-  if (!tried.length) return {found: null, why: `no sitemap could be read on ${doms.slice(0, 6).join(", ")}`};
-  const pick = pickOfficial(urls, r.model);
+  // the links of each domain's home page too (a model page is often only in the menu, not in the sitemap), and a candidate already on the row
+  for (const d of doms.slice(0, 3)) {
+    for (const base of [`https://www.${d.replace(/^www\./, "")}/`, `https://${d.replace(/^www\./, "")}/`]) {
+      let html; try { html = await fetcher(base); } catch { continue; }
+      tried.push(base); urls.push(...pageLinks(html, base)); break;
+    }
+  }
+  if (r.source_candidate) urls.push({loc: r.source_candidate, lastmod: "", index: false});
+  if (!tried.length) return {found: null, why: `no sitemap or home page could be read on ${doms.slice(0, 6).join(", ")}`};
+  const ok = new Set(doms.map(d => d.replace(/^www\./, "")));
+  const pick = pickOfficial(urls.filter(u => { try { return ok.has(new URL(u.loc).hostname.replace(/^www\./, "")); } catch { return false; } }), r.model);
   if (!pick) return {found: null, why: `no page naming ${r.model} in the sitemaps of ${tried.map(t => new URL(t).hostname).join(", ")}`};
   let text = ""; try { text = String(await fetcher(pick.loc)).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "); } catch {}
   if (!norm(text).includes(norm(r.model))) return {found: null, why: `${pick.loc} does not name ${r.model} in its text`};
@@ -225,7 +241,7 @@ async function main(argv) {
   }
   if (cal.feeds.length) { const h = headlines(cal, items, await makerNames(cal), now); console.log(`headlines: ${items.length} titles read, ${h.length} new signal(s)${h.length ? ": " + h.join(", ") : ""}`); }
   // (d) the official source for rows that have none: at most 5 rows a run, newest first; a row is looked up again after 20 hours
-  const look = cal.launches.filter(r => !r.source_url && ["signal", "held"].includes(r.status) && !(r.official_tried && now - Date.parse(r.official_tried) < 20 * 36e5))
+  const look = cal.launches.filter(r => !r.source_url && ["signal", "held"].includes(r.status) && !(process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" && r.official_tried && now - Date.parse(r.official_tried) < 20 * 36e5))
     .sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 5);
   for (const r of look) {
     const {found, why} = await findOfficial(cal, r, u => fetchText(u, 20000), now).catch(e => ({found: null, why: String(e.message || e).slice(0, 80)}));
@@ -282,6 +298,9 @@ if (process.argv[1] && process.argv[1].endsWith("launch-detect.mjs") && process.
     applyOfficial(sig, f.found, now); ok(sig.source_url.endsWith("mazda-cx-6e") && sig.expected === ilDay(now) && sig.status === "planned" && sig.unplanned, "a ministry-listed model with its official page: planned for today, unplanned");
     const held = row({maker: "מזדה", model: "CX-6e", status: "held", now}); applyOfficial(held, f.found, now); ok(held.status === "held" && held.source_url && /hand check/.test(held.reason), "a held row gets the source and stays held");
     const none = await findOfficial({official_domains: {}}, row({maker: "קיה", model: "EV2", now}), fetcher, now); ok(!none.found && /no official domain/.test(none.why), "no official domain: not found, and says why");
+    const homeOnly = {"https://www.mazda.co.il/": '<a href="/model/1004/mazda-cx-6e">CX-6e</a><a href="https://other.example/cx-6e">x</a>', "https://www.mazda.co.il/model/1004/mazda-cx-6e": pages["https://www.mazda.co.il/model/1004/mazda-cx-6e"]};
+    const h = await findOfficial(cal, row({maker: "מזדה", model: "CX-6e", now}), async u => { if (u in homeOnly) return homeOnly[u]; throw new Error("404"); }, now);
+    ok(h.found && h.found.url === "https://www.mazda.co.il/model/1004/mazda-cx-6e", "find: from the home page's links when the sitemap has no such page, and only on an official domain");
     const wrong = await findOfficial(cal, row({maker: "מזדה", model: "CX-6e", now}), async u => u.endsWith("cx-6e") ? "<p>שגיאה</p>" : fetcher(u), now); ok(!wrong.found, "a page whose text does not name the model is not taken"); }
   console.log(bad ? `${bad} failed` : "selftest ok"); process.exit(bad ? 1 : 0);
 } else if (process.argv[1] && process.argv[1].endsWith("launch-detect.mjs")) process.exit(await main(process.argv.slice(2)));
