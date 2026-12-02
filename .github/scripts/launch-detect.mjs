@@ -8,6 +8,11 @@
 //   (b) headlines (optional): the public RSS feeds listed in launches.json "feeds" ([{name, url}]). Only an item's title and link are read,
 //       a row is added only when a title names a known maker next to a launch word, and the row keeps the link and the feed's name, never
 //       the item's text. Nothing later reads that title: the piece is written only from the official release.
+//   (d) the official source, found by itself (Dudu 2.12.2026: "אני רוצה אוטומציה בדבר הזה", no link asked of him): for a row with no
+//       source_url, findOfficial() reads the sitemaps of the maker's official domains (launches.json official_domains) and takes a page whose
+//       address names the model and whose text names it too: a press or news page first (newest), else the importer's own model page
+//       (source_kind "model_page": its prices and figures are the importer's own words). Same gates after it: the piece still fetches the
+//       page from an official domain, and every fact comes from it. A maker with no official domain stays a signal (reason says so).
 //   (c) importer press releases (later, by e-mail to a magazine address, only with Dudu's OK to subscribe): the hook is addRelease() below,
 //       and from a shell `node launch-detect.mjs --release <url> --maker <name> --model <name> [--importer <name>] [--date YYYY-MM-DD]`.
 //       It fills source_url and the date of a row (or adds one) and plans it.
@@ -135,6 +140,59 @@ export function addRelease(cal, {maker, model, importer = "", url, date = null, 
   return plan(r, now);
 }
 
+// ---- (d) the official source, from the official domains' sitemaps; fetcher(url) -> text (throws on an error)
+const PRESS_PATH = /news|press|newsroom|media|article|blog|hodaa|hodaot|updates?|%d7%97%d7%93%d7%a9%d7%95%d7%aa|%d7%94%d7%95%d7%93%d7%a2/i;
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]/g, "");
+export function sitemapUrls(xml) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<(url|sitemap)\b[\s\S]*?<\/\1>/g)) {
+    const loc = ((m[0].match(/<loc>\s*([^<\s]+)\s*<\/loc>/) || [])[1] || "").replace(/&amp;/g, "&"), last = (m[0].match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/) || [])[1] || "";
+    if (/^https:\/\//.test(loc)) out.push({loc, lastmod: last, index: m[1] === "sitemap"});
+  }
+  return out;
+}
+export function pickOfficial(urls, model) {
+  const key = norm(model); if (key.length < 2) return null;
+  const hits = urls.filter(u => !u.index && norm(decodeURIComponent(new URL(u.loc).pathname)).includes(key));
+  const press = hits.filter(u => PRESS_PATH.test(new URL(u.loc).pathname)).sort((a, b) => String(b.lastmod).localeCompare(String(a.lastmod)));
+  if (press.length) return {...press[0], kind: "release"};
+  const pages = hits.sort((a, b) => a.loc.length - b.loc.length);
+  return pages.length ? {...pages[0], kind: "model_page"} : null;
+}
+export async function findOfficial(cal, r, fetcher, now = new Date()) {
+  const doms = [...((cal.official_domains || {})[r.maker] || []), ...(r.official_domains || [])];
+  if (!doms.length) return {found: null, why: `no official domain known for ${r.maker} (launches.json official_domains)`};
+  const urls = [], tried = [];
+  for (const d of doms.slice(0, 6)) {
+    for (const base of [`https://www.${d.replace(/^www\./, "")}`, `https://${d.replace(/^www\./, "")}`]) {
+      let list; try { list = sitemapUrls(await fetcher(base + "/sitemap.xml")); } catch { continue; }
+      tried.push(base);
+      for (const s of list.filter(x => x.index).slice(0, 8)) { try { urls.push(...sitemapUrls(await fetcher(s.loc)).filter(x => !x.index)); } catch {} }
+      urls.push(...list.filter(x => !x.index)); break;
+    }
+  }
+  if (!tried.length) return {found: null, why: `no sitemap could be read on ${doms.slice(0, 6).join(", ")}`};
+  const pick = pickOfficial(urls, r.model);
+  if (!pick) return {found: null, why: `no page naming ${r.model} in the sitemaps of ${tried.map(t => new URL(t).hostname).join(", ")}`};
+  let text = ""; try { text = String(await fetcher(pick.loc)).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "); } catch {}
+  if (!norm(text).includes(norm(r.model))) return {found: null, why: `${pick.loc} does not name ${r.model} in its text`};
+  return {found: {url: pick.loc, kind: pick.kind, lastmod: pick.lastmod}, why: ""};
+}
+// fills a row from findOfficial(): its source, and a date when the page gives one (a press page's lastmod within 14 days) or when the
+// ministry already lists the model (registered cars: it is on the market, so today). A held row only gets the source: it stays held for a
+// person (the first piece is checked by hand, magazine plan 23.11).
+export function applyOfficial(r, found, now = new Date()) {
+  r.source_url = found.url; r.source_kind = found.kind; r.release_at = now.toISOString(); r.updated = now.toISOString();
+  r.signals.push({kind: "official", at: now.toISOString(), link: found.url, source_kind: found.kind});
+  if (r.status === "held") { r.reason = `official ${found.kind === "release" ? "release" : "model page"} found by itself: ${found.url}. Held for the hand check of this piece.`; return r; }
+  if (!r.expected) {
+    const lm = Date.parse(found.lastmod || ""), min = r.signals.find(s => s.kind === "ministry");
+    if (found.kind === "release" && lm && now - lm <= 14 * 864e5 && lm <= now) r.expected = ilDay(new Date(lm));
+    else if (min && now - Date.parse(min.at) <= 14 * 864e5) r.expected = ilDay(now);
+  }
+  r.reason = ""; return plan(r, now);
+}
+
 async function fetchText(url, ms = 20000) {
   const r = await fetch(url, {signal: AbortSignal.timeout(ms), headers: {"user-agent": "luchit-magazine/1 (+https://luchit.app/magazine/about/)"}});
   if (!r.ok) throw new Error("HTTP " + r.status); return await r.text();
@@ -166,6 +224,15 @@ async function main(argv) {
     catch (e) { console.log(`feed ${f.name || f.url}: skipped (${String(e.message || e).slice(0, 60)})`); }
   }
   if (cal.feeds.length) { const h = headlines(cal, items, await makerNames(cal), now); console.log(`headlines: ${items.length} titles read, ${h.length} new signal(s)${h.length ? ": " + h.join(", ") : ""}`); }
+  // (d) the official source for rows that have none: at most 5 rows a run, newest first; a row is looked up again after 20 hours
+  const look = cal.launches.filter(r => !r.source_url && ["signal", "held"].includes(r.status) && !(r.official_tried && now - Date.parse(r.official_tried) < 20 * 36e5))
+    .sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 5);
+  for (const r of look) {
+    const {found, why} = await findOfficial(cal, r, u => fetchText(u, 20000), now).catch(e => ({found: null, why: String(e.message || e).slice(0, 80)}));
+    r.official_tried = now.toISOString();
+    if (found) { applyOfficial(r, found, now); console.log(`official: ${r.slug}: ${found.kind} ${found.url}`); }
+    else { console.log(`official: ${r.slug}: not found (${why})`); if (r.status === "signal") r.reason = why; }
+  }
   for (const r of cal.launches) plan(r, now);
   if (JSON.stringify(cal) !== before) { save(cal); console.log("launches.json updated"); } else console.log("launches.json unchanged");
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `added=${m.added.length}\n`);
@@ -198,5 +265,23 @@ if (process.argv[1] && process.argv[1].endsWith("launch-detect.mjs") && process.
     const cal = {launches: []}, h = headlines(cal, it.map(x => ({feed: "news", ...x})), [{he: "מזדה", names: ["מזדה", "מאזדה", "MAZDA"]}], now);
     ok(h.length === 1 && cal.launches[0].model === "CX-6e" && cal.launches[0].signals[0].link === "https://news.example/a" && !JSON.stringify(cal).includes("נחתה"),
       "a launch headline naming a maker: one signal row with the link, and the title's text is not stored"); }
+  { const sm = `<sitemapindex><sitemap><loc>https://www.mazda.co.il/sm-models.xml</loc></sitemap><sitemap><loc>https://www.mazda.co.il/sm-news.xml</loc></sitemap></sitemapindex>`;
+    const models = `<urlset><url><loc>https://www.mazda.co.il/model/1004/mazda-cx-6e</loc><lastmod>2026-11-10</lastmod></url><url><loc>https://www.mazda.co.il/model/900/mazda-cx-60</loc></url></urlset>`;
+    const news = `<urlset><url><loc>https://www.mazda.co.il/news/cx-30-update</loc><lastmod>2026-11-20</lastmod></url></urlset>`;
+    const pages = {"https://www.mazda.co.il/sitemap.xml": sm, "https://www.mazda.co.il/sm-models.xml": models, "https://www.mazda.co.il/sm-news.xml": news,
+      "https://www.mazda.co.il/model/1004/mazda-cx-6e": "<html><script>x</script><h1>Mazda CX-6e</h1><p>מחיר</p></html>"};
+    const fetcher = async u => { if (u in pages) return pages[u]; throw new Error("HTTP 404"); };
+    ok(sitemapUrls(sm).every(x => x.index) && sitemapUrls(models).length === 2, "sitemap: index and url entries");
+    ok(pickOfficial(sitemapUrls(models), "CX-6e").loc.endsWith("mazda-cx-6e") && pickOfficial(sitemapUrls(models), "CX-6e").kind === "model_page" && !pickOfficial(sitemapUrls(news), "CX-6e"),
+      "pick: the page naming the model (cx-6e, not cx-60), a model page when there is no press page");
+    ok(pickOfficial(sitemapUrls(`<urlset><url><loc>https://x.co.il/news/cx-6e-launch</loc><lastmod>2026-11-28</lastmod></url><url><loc>https://x.co.il/model/cx-6e</loc></url></urlset>`), "CX-6e").kind === "release",
+      "pick: a press page first");
+    const cal = {official_domains: {"מזדה": ["mazda.co.il"]}, launches: []};
+    const sig = row({maker: "מזדה", model: "CX-6e", now, signal: {kind: "ministry", at: now.toISOString()}}); cal.launches.push(sig);
+    const f = await findOfficial(cal, sig, fetcher, now); ok(f.found && f.found.kind === "model_page" && f.found.url.endsWith("mazda-cx-6e"), "find: through the sitemap index, text checked");
+    applyOfficial(sig, f.found, now); ok(sig.source_url.endsWith("mazda-cx-6e") && sig.expected === ilDay(now) && sig.status === "planned" && sig.unplanned, "a ministry-listed model with its official page: planned for today, unplanned");
+    const held = row({maker: "מזדה", model: "CX-6e", status: "held", now}); applyOfficial(held, f.found, now); ok(held.status === "held" && held.source_url && /hand check/.test(held.reason), "a held row gets the source and stays held");
+    const none = await findOfficial({official_domains: {}}, row({maker: "קיה", model: "EV2", now}), fetcher, now); ok(!none.found && /no official domain/.test(none.why), "no official domain: not found, and says why");
+    const wrong = await findOfficial(cal, row({maker: "מזדה", model: "CX-6e", now}), async u => u.endsWith("cx-6e") ? "<p>שגיאה</p>" : fetcher(u), now); ok(!wrong.found, "a page whose text does not name the model is not taken"); }
   console.log(bad ? `${bad} failed` : "selftest ok"); process.exit(bad ? 1 : 0);
 } else if (process.argv[1] && process.argv[1].endsWith("launch-detect.mjs")) process.exit(await main(process.argv.slice(2)));
