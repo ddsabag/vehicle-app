@@ -125,7 +125,7 @@ export const DRAFT_SYSTEM = `You write the launch part of a "השקה בנתונ
 - dek: 1 or 2 sentences, at most 200 characters: what was launched and by whom, and what the data part shows.
 - launch_p: 2 to 4 sentences on the launch itself, from the fact sheet only (who launched it, the price, the key specification), saying "לפי היבואן" or "לפי הודעת היבואן" for the importer's figures.
 - field_p: 1 or 2 sentences that connect the launch to the data: the competitors' deliveries in the data, by their names.
-- tldr: exactly 3 short sentences, each under 200 characters, for a reader in a hurry.
+- tldr: exactly 3 short sentences, worded differently from launch_p, each under 200 characters, for a reader in a hurry.
 An automatic check discards the draft, without exceptions, when:
 1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Write ranks in words.
 2. A delivery count does not stand right by its own model's name.
@@ -139,7 +139,8 @@ const REVIEW_SCHEMA = {type: "object", additionalProperties: false, required: ["
 export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of the magazine of לוחית (luchit.app). You get the fact sheet of an official car launch release, the magazine's own data, and the full text of an article about to be published on its own, with no other person reading it first. Read every sentence and report:
 - a factual error: a claim, number or name that the fact sheet or the data does not support, or supports differently; a figure given to the wrong model; anything stated as fact that is not in either;
 - tone: any wording that judges, praises or criticises the maker, the importer or dealers (they are the magazine's partners), hype, causes or forecasts, "זכאי" where "ייתכן" belongs, or addressing the reader;
-- clumsy or wrong Hebrew that a reader would stumble on.
+- clumsy or wrong Hebrew that a reader would stumble on, and a sentence repeated almost word for word inside the body.
+The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given.
 Answer as JSON: ok is true only when there is no issue at all; issues lists each problem in one short Hebrew sentence that quotes the words at fault. Be strict: when in doubt, report it.`;
 export function reviewRequest(facts, data, text) {
   return {model: MODEL, max_tokens: 8000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: REVIEW_SCHEMA}}, system: REVIEW_SYSTEM,
@@ -181,7 +182,7 @@ export function dataHtml(row, d) {
     h += `<div class="dtw"><table class="dt"><thead><tr><th>חודש</th>${c.map(x => `<th>${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${c[0].monthly.map((_, i) => `<tr><td>${MONTHS[i]}</td>${c.map(x => `<td>${fmt(x.monthly[i])}</td>`).join("")}</tr>`).join("")}<tr><td><b>סך הכול</b></td>${c.map(x => `<td><b>${fmt(x.ytd)}</b></td>`).join("")}</tr></tbody></table></div>`;
     const st = c.filter(x => x.active != null);
     if (st.length) {
-      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : ", ואין ביניהם רכבים עם ריקול פתוח ברשימה"}.`).join(" ")}</p>`;
+      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : `, ושיעור הרכבים עם ריקול פתוח ביניהם מעוגל ל-0 לכל 1,000`}.`).join(" ")}</p>`;
       h += `<div class="dtw"><table class="dt"><thead><tr><th>דגם</th><th>רכבים פעילים</th><th>ריקול פתוח לכל 1,000</th></tr></thead><tbody>${st.map(x => `<tr><td>${link(x)}</td><td>${fmt(x.active)}</td><td>${x.recalls_open_per_1000}</td></tr>`).join("")}</tbody></table></div>`;
     }
   }
@@ -195,7 +196,8 @@ export function dataHtml(row, d) {
   return h;
 }
 // the plain text of the data part, for the review pass and the numbers gate
-export const plainOf = html => String(html).replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+// block tags end a line (a heading never runs into its paragraph); inline tags vanish (no space before a comma after a link)
+export const plainOf = html => String(html).replace(/<\/?(?:h[1-6]|p|li|tr|div|table|thead|tbody|br)\b[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/ *\n[\s|]*/g, "\n").trim();
 
 export function page(row, d, facts, draft, {published, updated} = {}) {
   const name = `${row.maker_display || row.maker} ${row.model}`;
@@ -209,7 +211,7 @@ export function page(row, d, facts, draft, {published, updated} = {}) {
   const src = row.source_url ? `${row.source_kind === "model_page" ? "עמוד הדגם באתר" : "הודעת"} ${esc(importer)}, <a href="${esc(row.source_url)}" rel="nofollow noopener">${esc(new URL(row.source_url).hostname.replace(/^www\./, ""))}</a>${facts && facts.release_date ? ` (${facts.release_date.split("-").reverse().join(".")})` : ""}. נתוני המסירות, הרכבים הפעילים והריקולים: מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`
     : `מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`;
   const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(prPlain), body, source: src});
-  return {html, title: a.title, dek: a.dek, text: [a.title, a.dek, ...(facts ? facts.facts.map(f => `${f.label}: ${f.value}`) : []), a.launch_p, a.field_p, ...a.tldr, plainOf(dataHtml(row, d))].filter(Boolean).join("\n")};
+  return {html, title: a.title, dek: a.dek, text: [`[כותרת] ${a.title}`, `[כותרת משנה] ${a.dek}`, "[תיבת סיכום \"בקצרה\"]", ...a.tldr, ...(facts ? ["[כרטיסי עובדות]", ...facts.facts.map(f => `${f.label}: ${f.value}`)] : []), "[גוף הכתבה]", a.launch_p, a.field_p, plainOf(dataHtml(row, d))].filter(Boolean).join("\n")};
 }
 
 // ---- the gates that read the outside world
