@@ -33,8 +33,8 @@
    "planned": null,
    "unplanned": true,
    "source_url": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
-   "status": "held",
-   "reason": "review: the second reading: המשפט \"האחריות לרכב היא שלוש שנים או 100,000 ק״מ, והאחריות לסוללה היא שמונה שנים או 160,000 ק״מ\" כולל ארבעה מספרים, ומותרים שניים לכל היותר. | המשפט \"מאזדה מגיעה להשקה עם 2,713 מסירות מתחילת השנה, לעומת 17,347 באותם חודשים ב-2022\" כולל שלושה מספרים, ומותרים שניים לכל היותר. | \"הטווח המוצהר מגיע עד 484 ק״מ\" ו\"הטווח המוצהר מגיע עד 468 ק״מ\" חוזרים כמעט מילה במילה באותה פסק",
+   "status": "published",
+   "reason": "",
    "signals": [
     {
      "kind": "manual",
@@ -49,7 +49,7 @@
     }
    ],
    "first_seen": "2026-11-23T20:00:00.000Z",
-   "updated": "2026-12-02T10:17:38.845Z",
+   "updated": "2026-12-02T10:51:58.754Z",
    "maker_display": "מאזדה",
    "maker_en": "Mazda",
    "segment": {
@@ -64,7 +64,8 @@
    "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing",
    "official_tried": "2026-12-02T08:14:40.891Z",
    "source_kind": "model_page",
-   "release_at": "2026-12-02T08:14:40.891Z"
+   "release_at": "2026-12-02T08:14:40.891Z",
+   "published": "2026-12-02T10:51:58.754Z"
   }
  ]
 }
