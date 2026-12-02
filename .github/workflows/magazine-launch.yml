@@ -131,7 +131,17 @@ jobs:
           for slug in $SLUGS; do
             : > /tmp/out.txt
             if [ "$PART" = dry ]; then
-              node .github/scripts/launch-piece.mjs "$slug" --dry
+              node .github/scripts/launch-piece.mjs "$slug" --dry || true
+              # the dry draft goes to its own branch, never main, so it can be read before anything is published
+              if [ -f "out/launch-$slug.html" ]; then
+                br="magazine/dry-$slug"; tmp=$(mktemp -d)
+                cp out/launch-"$slug"* "$tmp"/
+                git fetch -q origin "$br" 2>/dev/null && git checkout -q -B "$br" FETCH_HEAD || git checkout -q -B "$br" "$GITHUB_SHA"
+                mkdir -p "magazine-drafts/dry-$slug" && cp "$tmp"/* "magazine-drafts/dry-$slug/"
+                git add "magazine-drafts/dry-$slug"
+                git commit -q -m "Magazine: dry-run draft $slug (not published)" && git push -q origin "HEAD:$br" || true
+                git checkout -q "$GITHUB_SHA"
+              fi
               continue
             fi
             GITHUB_OUTPUT=/tmp/out.txt node .github/scripts/launch-piece.mjs "$slug"
