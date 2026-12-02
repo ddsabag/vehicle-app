@@ -8,14 +8,6 @@
    "me": 0,
    "ask": "אין תאריך. התשלום ממתין עד שתהיה יותר תנועה באפליקציה",
    "opts": []
-  },
-  {
-   "id": "wait-seo-sample3-0212",
-   "what": "«SEO»: שני תיקוני ניסוח אחרונים בכתבת השקה",
-   "owner": "SEO",
-   "me": 1,
-   "ask": "שחרר",
-   "since": "2026-12-02T08:27:56Z"
   }
  ],
  "items": [
@@ -535,6 +527,14 @@
    "owner": "SEO",
    "why": "Dudu tapped שחרר, merged",
    "at": "2026-12-02T08:25:53Z"
+  },
+  {
+   "id": "wait-seo-sample3-0212",
+   "d": null,
+   "what": "«SEO»: שני תיקוני ניסוח אחרונים בכתבת השקה",
+   "owner": "SEO",
+   "why": "the ask was dropped: Dudu asked for a wider rework of the writing",
+   "at": "2026-12-02T08:29:56Z"
   }
  ],
  "pubrules": [
