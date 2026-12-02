@@ -88,8 +88,8 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
 const RANKS = ["", "הנמסר ביותר", "השני", "השלישי", "הרביעי", "החמישי", "השישי", "השביעי", "השמיני", "התשיעי", "העשירי"];
 export function launchData(d) {
   const by = d.maker ? d.maker.by_year : [], now = by[by.length - 1], first = by.length > 1 ? by[0] : null;
-  return {as_of: {label: d.as_of.label, period: d.as_of.through}, definitions: {deliveries: d.as_of.definitions.deliveries, same_months_earlier: d.as_of.definitions.by_year},
-    competitors_basis: "the magazine's editors listed these models as the direct competitors of the new car, in its own segment",
+  return {as_of: {label: d.as_of.label, period: d.as_of.through, period_also_written: "מתחילת השנה"}, definitions: {deliveries: d.as_of.definitions.deliveries, same_months_earlier: d.as_of.definitions.by_year},
+    competitors_basis: "these models are the new car's direct competitors, in its own segment (a given: state it plainly, never say who listed them)",
     competitors: d.competitors.map(c => ({name: c.name, deliveries_in_period: c.ytd,
       ...(c.latest_month ? {deliveries_latest_month: c.latest_month} : {}), ...(c.rank_latest_month && c.rank_latest_month <= 10 ? {rank_latest_month_among_all_models: RANKS[c.rank_latest_month]} : {})})),
     maker: d.maker ? {name: d.maker.name, deliveries_in_period: now.deliveries, share_percent: now.share_percent,
@@ -157,6 +157,7 @@ An automatic check discards the draft, without exceptions, when:
 3. Any of these strings appears, even inside a longer word: ${[...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join(", ")}.
 4. A style rule below is broken: a repeated sentence, a sentence over 30 words, a sentence crowded with numbers, stiff wording.
 ${STYLE_RULES}
+The period of the data is written once in full and then varied ("מתחילת השנה", "השנה") without its year; a competitor gets its own sentence when two counts would crowd one. The maker's earlier-year figure appears only as a comparison inside the sentence that gives this year's figure ("לעומת 17,347 באותם חודשים ב-2022").
 Every figure names its own period in its own sentence ("באוקטובר", "מינואר עד אוקטובר"); never "באותה תקופה" after a sentence about another period. The car is "הדגם" or "הרכב", masculine, all through the piece.
 Also: write nothing the fact sheet or the data does not state, and nothing from your own knowledge of the car, the maker or the market. Past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention websites or how the text was written.`;
 export function draftRequest(row, facts, data, prev = "", old = null) {
@@ -170,7 +171,7 @@ export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of th
 - clumsy or wrong Hebrew that a reader would stumble on, and a sentence repeated almost word for word inside the body.
 - a number or a paragraph that does not serve the launch: data with no stated link to this car or the field it enters.
 - a break of the magazine's writing rules, given below.
-The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given. The data's competitors are the car's direct competitors, as its competitors_basis says. The maker's standing in the market belongs in the piece when its sentence ties it to the launch. The closing part "מה נבדוק בהמשך" is the magazine's own fixed notice of what it will follow, not a claim about the car: do not report it.
+The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given. The data's competitors are the car's direct competitors, as its competitors_basis says. The maker's standing in the market belongs in the piece when its sentence ties it to the launch, and so does a comparison with the same months of an earlier year inside that sentence. The closing part "מה נבדוק בהמשך" is the magazine's own fixed notice of what it will follow, not a claim about the car: do not report it.
 ${STYLE_RULES}
 Answer as JSON: ok is true only when there is no issue at all; issues lists each problem in one short Hebrew sentence that quotes the words at fault. Be strict: when in doubt, report it.`;
 export function reviewRequest(facts, data, text) {
