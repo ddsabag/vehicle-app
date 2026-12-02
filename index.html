@@ -5964,6 +5964,9 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.url) {
     if (b.dataset.copyfirst) { copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
     if (b.dataset.hint) track("web_hint_click", {where: b.dataset.hint});
+    // every store button counts as an install click, as the snack and the share bar do; before this only those two sent it, so the
+    // site's install-click step read far too low (measurement 2.12)
+    if (b.dataset.url.startsWith(PLAY_URL)) track("web_install_click", FT ? {via: FT.s} : {});
     track("link_out", {kind: (b.dataset.copyfirst ? "importer" : "other")}); openExternal(b.dataset.url); return;
   }
   if (b.dataset.open) { demoVia = b.closest(".try") ? "home" : "list"; run(b.dataset.open); return; }
