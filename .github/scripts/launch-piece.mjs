@@ -124,7 +124,7 @@ export const DRAFT_SYSTEM = `You write the launch part of a "השקה בנתונ
 - title: at most 60 characters, starting with the maker and model as named in the facts ("מאזדה CX-6e בישראל: ..."), then the data angle in a few plain words. No question, no hype.
 - dek: 1 or 2 sentences, at most 200 characters: what was launched and by whom, and what the data part shows.
 - launch_p: 2 to 4 sentences on the launch itself, from the fact sheet only (who launched it, the price, the key specification), saying "לפי היבואן" or "לפי הודעת היבואן" for the importer's figures.
-- field_p: 1 or 2 sentences that connect the launch to the data: the competitors' deliveries in the data, by their names.
+- field_p: 1 or 2 sentences that connect the launch to the data: name the competitors and the body type it joins. Give no delivery count: the data part right after it gives them in full, and a repeat reads badly.
 - tldr: exactly 3 short sentences, worded differently from launch_p, each under 200 characters, for a reader in a hurry.
 An automatic check discards the draft, without exceptions, when:
 1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Write ranks in words.
@@ -151,6 +151,7 @@ export function reviewRequest(facts, data, text) {
 export function textCheck(a, facts, data) {
   if (!a || typeof a !== "object") return "no draft";
   for (const f of ["title", "dek", "launch_p", "field_p"]) if (typeof a[f] !== "string" || !a[f].trim()) return "missing " + f;
+  if (/\d/.test(a.field_p.replace(/\b[A-Z]+[\w-]*\d[\w-]*\b/g, ""))) return "field_p gives a number; the data part gives the deliveries";
   if (!Array.isArray(a.tldr) || a.tldr.length !== 3 || a.tldr.some(x => typeof x !== "string" || !x.trim() || x.length > 220)) return "bad tldr";
   if (a.title.length > 60) return "title over 60 characters";
   if (a.dek.length > 200) return "dek over 200 characters";
@@ -182,7 +183,7 @@ export function dataHtml(row, d) {
     h += `<div class="dtw"><table class="dt"><thead><tr><th>חודש</th>${c.map(x => `<th>${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${c[0].monthly.map((_, i) => `<tr><td>${MONTHS[i]}</td>${c.map(x => `<td>${fmt(x.monthly[i])}</td>`).join("")}</tr>`).join("")}<tr><td><b>סך הכול</b></td>${c.map(x => `<td><b>${fmt(x.ytd)}</b></td>`).join("")}</tr></tbody></table></div>`;
     const st = c.filter(x => x.active != null);
     if (st.length) {
-      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : `, ושיעור הרכבים עם ריקול פתוח ביניהם מעוגל ל-0 לכל 1,000`}.`).join(" ")}</p>`;
+      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : `, ו-0 מכל 1,000 מהם עם ריקול פתוח`}.`).join(" ")}</p>`;
       h += `<div class="dtw"><table class="dt"><thead><tr><th>דגם</th><th>רכבים פעילים</th><th>ריקול פתוח לכל 1,000</th></tr></thead><tbody>${st.map(x => `<tr><td>${link(x)}</td><td>${fmt(x.active)}</td><td>${x.recalls_open_per_1000}</td></tr>`).join("")}</tbody></table></div>`;
     }
   }
@@ -355,7 +356,7 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
   ok(numbersCheck(["המחיר לפי היבואן 179,900 ₪, ו-100 רכבי XPeng G6 נמסרו"], facts, d) === "" && /unknown number 180,000/.test(numbersCheck(["המחיר 180,000 ₪"], facts, d)), "numbers: from the fact sheet or the data only");
   ok(/count 100 next to מאזדה|count/.test(numbersCheck(["מאזדה CX-5 עם 100 מסירות, ו-XPeng G6 עם 60"], facts, {...d, competitors: [...d.competitors, {name: "מאזדה CX-5", ytd: 8, peak: 5}]})), "numbers: a competitor's count by another name is caught");
   ok(wordsCheck("ייתכן שהמחיר ישתנה") === "" && wordsCheck("הקונים זכאים להנחה") === "forbidden wording זכאי" && wordsCheck("מחיר מאכזב") === "forbidden wording מאכזב", "words: ייתכן passes, זכאי and judgmental words do not");
-  const good = {title: "מאזדה CX-6e בישראל: מול XPeng G6", dek: "דלק מוטורס השיקה את מאזדה CX-6e. בדקנו את המתחרים במאגרים.", launch_p: "לפי היבואן, המחיר 179,900 ₪.", field_p: "מינואר עד פברואר נמסרו 100 רכבי XPeng G6.", tldr: ["א.", "ב.", "ג."]};
+  const good = {title: "מאזדה CX-6e בישראל: מול XPeng G6", dek: "דלק מוטורס השיקה את מאזדה CX-6e. בדקנו את המתחרים במאגרים.", launch_p: "לפי היבואן, המחיר 179,900 ₪.", field_p: "היא נכנסת למגרש של XPeng G6 ושל טסלה MODEL Y.", tldr: ["א.", "ב.", "ג."]};
   ok(textCheck(good, facts, d) === "" && textCheck({...good, title: "x".repeat(61)}, facts, d) === "title over 60 characters" && textCheck({...good, tldr: ["א."]}, facts, d) === "bad tldr", "textCheck: lengths and fields");
   ok(capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-10-30"}, {slug: "2026-10", date: "2026-11-06"}], "x", new Date("2026-11-29T05:00Z")).ok
     && !capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-11-20"}], "x", new Date("2026-11-29T05:00Z")).ok, "cap: 3 launch pieces a month");
