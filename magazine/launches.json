@@ -32,18 +32,24 @@
    "expected": "2026-11-18",
    "planned": null,
    "unplanned": true,
-   "source_url": "",
+   "source_url": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
    "status": "held",
-   "reason": "no official release reachable: the importer site (mazda.co.il) has a model page with prices and range but no press release or date; the release itself went to the press. Fill source_url with the release link (or confirm the model page as the source) and run the workflow by hand.",
+   "reason": "official model page found by itself: https://www.mazda.co.il/model/1004/mazda-cx-6e. Held for the hand check of this piece.",
    "signals": [
     {
      "kind": "manual",
      "at": "2026-11-23T20:00:00.000Z",
      "ref": "the magazine plan of 23.11.2026 (first launch piece)"
+    },
+    {
+     "kind": "official",
+     "at": "2026-12-02T08:14:40.891Z",
+     "link": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
+     "source_kind": "model_page"
     }
    ],
    "first_seen": "2026-11-23T20:00:00.000Z",
-   "updated": "2026-11-29T08:11:35.334Z",
+   "updated": "2026-12-02T08:14:40.891Z",
    "maker_display": "מאזדה",
    "maker_en": "Mazda",
    "segment": {
@@ -56,7 +62,9 @@
    ],
    "source_candidate": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
    "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing",
-   "official_tried": "2026-12-02T07:59:57.568Z"
+   "official_tried": "2026-12-02T08:14:40.891Z",
+   "source_kind": "model_page",
+   "release_at": "2026-12-02T08:14:40.891Z"
   }
  ]
 }
