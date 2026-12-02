@@ -58,7 +58,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # a dry run reads the branch it was started from, so a change to the writing can be read as a draft before it reaches main;
+          # every other part runs main only
+          ref: ${{ inputs.part == 'dry' && github.ref_name || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 20

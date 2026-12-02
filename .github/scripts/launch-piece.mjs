@@ -36,6 +36,7 @@ import {MODEL, EFFORT, FORBIDDEN_WORDS, allowedNumbers, unknownNumber, misplaced
 import {client, ask, answer} from "./claude.mjs";
 import {load, save, CAL} from "./launch-detect.mjs";
 import {byNewest} from "./posts-order.mjs";
+import {STYLE_RULES, styleCheck} from "./magazine-style.mjs";
 
 export const CAP = 3;
 // beyond FORBIDDEN_WORDS: words that judge a maker, importer or dealer, hype, and "זכאי" (an entitlement only an authority grants: "ייתכן")
@@ -45,6 +46,9 @@ const fmt = n => Math.round(n).toLocaleString("en-US");
 const pct1 = x => Math.round(x * 10) / 10;
 const norm = s => String(s || "").replace(/[\s\-]/g, "").toUpperCase();
 
+// a model name as the press writes it: a long all-capitals word of the register becomes a capitalised one ("MODEL Y" is "Model Y"); short
+// codes and anything with a digit stay ("CX-5", "G6", "HEV", "RAV 4")
+export const pretty = md => String(md).replace(/[A-Z]{4,}/g, w => w[0] + w.slice(1).toLowerCase());
 // ---- the data part, from market.json and model/stats.json only
 export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   const keys = Object.keys(M.months).sort(), last = keys[keys.length - 1], Y = +last.slice(0, 4), L = +last.slice(4);
@@ -56,12 +60,13 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   const nameOf = key => {
     const [mk0, md0] = key.split("|"), own = mk0 === r.maker, mk = own && r.maker_display ? r.maker_display : brandLabel(mk0);
     const en = own && r.maker_en ? r.maker_en.toUpperCase() : "", md = en && String(md0).toUpperCase().startsWith(en + " ") ? String(md0).slice(en.length + 1) : md0;
-    return [/^[A-Za-z]/.test(mk) && String(md).toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, md].filter(Boolean).join(" ");
+    return [/^[A-Za-z]/.test(mk) && String(md).toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, pretty(md)].filter(Boolean).join(" ");
   };
   const competitors = (r.competitors || []).filter(k => M.models[k]).map(k => {
     const per = months.map(m => M.models[k][m] || 0), ytd = per.reduce((a, b) => a + b, 0), peakI = per.indexOf(Math.max(...per));
     const sl = slugOf(k), st = sl ? statOf(sl) : null;
-    return {key: k, name: nameOf(k), slug: sl, monthly: per, ytd, peak: per[peakI], peak_month: MONTHS[peakI], months_with_deliveries: per.filter(x => x > 0).length,
+    const lastN = per[L - 1], rank = lastN ? Object.values(M.models).filter(v => (v[months[L - 1]] || 0) > lastN).length + 1 : null;
+    return {key: k, name: nameOf(k), slug: sl, monthly: per, ytd, latest_month: lastN, rank_latest_month: rank, peak: per[peakI], peak_month: MONTHS[peakI], months_with_deliveries: per.filter(x => x > 0).length,
       active: st ? st.act : null, recalls_open_per_1000: st ? st.rcPer : null};
   });
   const years = [...new Set(keys.map(k => +k.slice(0, 4)))].filter(y => y < Y && keys.includes(ym(y, L))).concat(Y);
@@ -77,6 +82,19 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   return {as_of: {year: Y, month: L, label: `${MONTHS[L - 1]} ${Y}`, through: `מינואר עד ${MONTHS[L - 1]} ${Y}`, market_updated: M.updated, stats_updated: S.updated,
       definitions: {deliveries: "new private cars delivered in Israel (first registration in the Ministry of Transport registers); every share is of all those deliveries", by_year: `each year counts the same months, January to ${MONTHS[L - 1]}, so the years compare`, recalls_open_per_1000: "cars on the road with an open recall, per 1,000 active cars of the model"}},
     total_ytd: sumOf(M.months, Y), recalls_per: 1000, competitors, maker, body, model_itself: own};
+}
+
+// what the writer and the second reading get: only the figures a launch piece may use (docs/magazine-writing-rules.md, section 5)
+const RANKS = ["", "הנמסר ביותר", "השני", "השלישי", "הרביעי", "החמישי", "השישי", "השביעי", "השמיני", "התשיעי", "העשירי"];
+export function launchData(d) {
+  const by = d.maker ? d.maker.by_year : [], now = by[by.length - 1], first = by.length > 1 ? by[0] : null;
+  return {as_of: {label: d.as_of.label, period: d.as_of.through}, definitions: {deliveries: d.as_of.definitions.deliveries, same_months_earlier: d.as_of.definitions.by_year},
+    competitors: d.competitors.map(c => ({name: c.name, deliveries_in_period: c.ytd,
+      ...(c.latest_month ? {deliveries_latest_month: c.latest_month} : {}), ...(c.rank_latest_month && c.rank_latest_month <= 10 ? {rank_latest_month_among_all_models: RANKS[c.rank_latest_month]} : {})})),
+    maker: d.maker ? {name: d.maker.name, deliveries_in_period: now.deliveries, share_percent: now.share_percent,
+      ...(first ? {same_months_earlier: {year: first.year, deliveries: first.deliveries, share_percent: first.share_percent}} : {}),
+      ...(d.maker.top_model ? {top_model: {name: d.maker.top_model.name, share_of_maker_percent: d.maker.top_model.share_of_maker_percent}} : {})} : null,
+    body_type: d.body ? {type: d.body.type, share_percent: d.body.share_percent} : null};
 }
 
 // ---- the release: fetched now, only from an official domain; its text is read here and never stored
@@ -118,19 +136,27 @@ export async function factSheet(api, {url, text, fetchedAt}) {
 }
 
 // ---- Claude's launch text, from the fact sheet and the data
-const DRAFT_SCHEMA = {type: "object", additionalProperties: false, required: ["title", "dek", "launch_p", "field_p", "tldr"], properties: {
-  title: {type: "string"}, dek: {type: "string"}, launch_p: {type: "string"}, field_p: {type: "string"}, tldr: {type: "array", items: {type: "string"}}}};
-export const DRAFT_SYSTEM = `You write the launch part of a "השקה בנתונים" article in the magazine of לוחית (luchit.app), an Israeli site that checks cars by licence plate and publishes data journalism on the Israeli car market. The page already shows fact cards from the release, and data sections built from the Ministry of Transport's open data (the competitors' monthly deliveries, active cars, open recalls, the maker's share of the market). You write only:
-- title: at most 60 characters, starting with the maker and model as named in the facts ("מאזדה CX-6e בישראל: ..."), then the data angle in a few plain words. No question, no hype.
-- dek: 1 or 2 sentences, at most 200 characters: what was launched and by whom, and what the data part shows.
-- launch_p: 2 to 4 sentences on the launch itself, from the fact sheet only (who launched it, the price, the key specification), saying "לפי היבואן" or "לפי הודעת היבואן" for the importer's figures.
-- field_p: 1 or 2 sentences that connect the launch to the data: name the competitors and the body type it joins. Give no delivery count: the data part right after it gives them in full, and a repeat reads badly.
-- tldr: exactly 3 short sentences, worded differently from launch_p, each under 200 characters, for a reader in a hurry.
+const DRIVE_H = ["מנוע, טווח וטעינה", "מנוע וצריכת דלק", "מנוע וביצועים"];
+const DRAFT_SCHEMA = {type: "object", additionalProperties: false, required: ["title", "dek", "lead_p", "cards", "drive_h", "drive_p", "equip_p", "segment_p", "maker_p", "tldr"], properties: {
+  title: {type: "string"}, dek: {type: "string"}, lead_p: {type: "string"}, cards: {type: "array", items: {type: "integer"}}, drive_h: {type: "string", enum: DRIVE_H},
+  drive_p: {type: "string"}, equip_p: {type: "string"}, segment_p: {type: "string"}, maker_p: {type: "string"}, tldr: {type: "array", items: {type: "string"}}}};
+export const DRAFT_SYSTEM = `You write a launch news piece for the magazine of לוחית (luchit.app), an Israeli site that checks cars by licence plate and publishes data journalism on the Israeli car market. A launch piece is about the car: what it is, what it costs, what it offers, as a motoring news desk would write it from the importer's official page, 350 to 600 words in all. The magazine's own data comes in once, in the paragraph on the segment the car enters. You get the fact sheet of the official page and a small set of figures from the Ministry of Transport's open data. Write:
+- title: at most 65 characters: the maker and model as named in the facts, "בישראל", and the entry price with at most one more key figure ("מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק״מ, מ-179,900 שקל"). No question, no hype.
+- dek: one sentence, at most 160 characters: who markets the car and what it is.
+- lead_p: 2 or 3 sentences: the importer and its role ("דלק מוטורס, יבואנית מאזדה"), what the car is, the entry price, extra fees when the fact sheet gives them, the number of trim levels.
+- cards: the positions (from 0) of up to 4 facts of the fact sheet to show as cards: the price first, then the declared range or fuel consumption, power, charging.
+- drive_h: the heading that fits the car. drive_p: 2 to 4 sentences on the motor, the declared range or consumption and charging, in two short paragraphs when long (a blank line between them).
+- equip_p: 1 to 3 sentences on equipment, safety and warranty, only what the fact sheet gives. An empty string when it gives nothing.
+- segment_p: 2 or 3 sentences: which segment the car joins and who is already there, with ONE figure from the data for each competitor, standing by its name (the deliveries in the period, or its rank and count in the latest month). This is the paragraph only this magazine can write: make each figure tell the reader something about the field the new car enters.
+- maker_p: 1 or 2 sentences on the maker in the market, from the data, as plain fact with no verdict. An empty string when the data has no maker.
+- tldr: exactly 3 sentences, each under 160 characters, three different points (the launch and price, the key specification, the field), none worded like a sentence of the body.
 An automatic check discards the draft, without exceptions, when:
-1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Write ranks in words.
+1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Ranks come from the data as words.
 2. A delivery count does not stand right by its own model's name.
 3. Any of these strings appears, even inside a longer word: ${[...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join(", ")}.
-Also: the importers, dealers and makers are the magazine's readers and partners: report, never judge them, their prices or their sales; no praise and no criticism. No causes and no forecasts, and no explanation of what a recall or a number means. Where a possibility has to be mentioned, use "ייתכן". Neutral forms (the plural) where people are mentioned; do not address the reader. Clear, correct Hebrew in a news register, past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention sources, websites or how the text was written.`;
+4. A style rule below is broken: a repeated sentence, a sentence over 30 words, a sentence crowded with numbers, stiff wording.
+${STYLE_RULES}
+Also: write nothing the fact sheet or the data does not state, and nothing from your own knowledge of the car, the maker or the market. Past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention websites or how the text was written.`;
 export function draftRequest(row, facts, data, prev = "") {
   return {model: MODEL, max_tokens: 16000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: DRAFT_SCHEMA}}, system: DRAFT_SYSTEM,
     messages: [{role: "user", content: `The launch: ${row.maker_display || row.maker} ${row.model}${row.importer ? `, importer ${row.importer}` : ""}.\n<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>` + (prev ? `\n\nYour previous draft was discarded by the automatic check: ${prev}. Write all the fields again and keep every rule.` : "")}]};
@@ -140,7 +166,10 @@ export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of th
 - a factual error: a claim, number or name that the fact sheet or the data does not support, or supports differently; a figure given to the wrong model; anything stated as fact that is not in either;
 - tone: any wording that judges, praises or criticises the maker, the importer or dealers (they are the magazine's partners), hype, causes or forecasts, "זכאי" where "ייתכן" belongs, or addressing the reader;
 - clumsy or wrong Hebrew that a reader would stumble on, and a sentence repeated almost word for word inside the body.
+- a number or a paragraph that does not serve the launch: data with no stated link to this car or the field it enters.
+- a break of the magazine's writing rules, given below.
 The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given.
+${STYLE_RULES}
 Answer as JSON: ok is true only when there is no issue at all; issues lists each problem in one short Hebrew sentence that quotes the words at fault. Be strict: when in doubt, report it.`;
 export function reviewRequest(facts, data, text) {
   return {model: MODEL, max_tokens: 8000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: REVIEW_SCHEMA}}, system: REVIEW_SYSTEM,
@@ -148,71 +177,64 @@ export function reviewRequest(facts, data, text) {
 }
 
 // ---- the text checks (the numbers and words gates), shared by the draft loop and the final gates
-export function textCheck(a, facts, data) {
+export function textCheck(a, facts, data, full = data) {
   if (!a || typeof a !== "object") return "no draft";
-  for (const f of ["title", "dek", "launch_p", "field_p"]) if (typeof a[f] !== "string" || !a[f].trim()) return "missing " + f;
-  if (/\d/.test(a.field_p.replace(/\b[A-Z]+[\w-]*\d[\w-]*\b/g, ""))) return "field_p gives a number; the data part gives the deliveries";
-  if (!Array.isArray(a.tldr) || a.tldr.length !== 3 || a.tldr.some(x => typeof x !== "string" || !x.trim() || x.length > 220)) return "bad tldr";
-  if (a.title.length > 60) return "title over 60 characters";
-  if (a.dek.length > 200) return "dek over 200 characters";
-  return wordsCheck([a.title, a.dek, a.launch_p, a.field_p, ...a.tldr].join(" ")) || numbersCheck([a.title, a.dek, a.launch_p, a.field_p, ...a.tldr], facts, data);
+  for (const f of ["title", "dek", "lead_p", "drive_p", "segment_p"]) if (typeof a[f] !== "string" || !a[f].trim()) return "missing " + f;
+  for (const f of ["equip_p", "maker_p"]) if (typeof a[f] !== "string") return "missing " + f;
+  if (!DRIVE_H.includes(a.drive_h)) return "bad drive_h";
+  if (!Array.isArray(a.cards) || a.cards.length > 4 || a.cards.some(i => !Number.isInteger(i) || !facts.facts[i]) || new Set(a.cards).size !== a.cards.length) return "bad cards";
+  if (!Array.isArray(a.tldr) || a.tldr.length !== 3 || a.tldr.some(x => typeof x !== "string" || !x.trim() || x.length > 180)) return "bad tldr";
+  if (a.title.length > 65) return "title over 65 characters";
+  if (a.dek.length > 160) return "dek over 160 characters";
+  const fields = proseOf(a);
+  return wordsCheck(fields.join(" ")) || numbersCheck(fields, facts, data, fields, full) || styleCheck(partsOf(a));
 }
+export const proseOf = a => [a.title, a.dek, a.lead_p, a.drive_p, a.equip_p, a.segment_p, a.maker_p, ...a.tldr].filter(Boolean);
+const partsOf = a => [{name: "tldr", text: a.tldr.join("\n")}, {name: "lead_p", text: a.lead_p}, {name: "drive_p", text: a.drive_p}, {name: "equip_p", text: a.equip_p}, {name: "segment_p", text: a.segment_p}, {name: "maker_p", text: a.maker_p}];
 const WORDS = new RegExp([...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join("|"));
 export const wordsCheck = t => { const m = String(t).match(WORDS); return m ? "forbidden wording " + m[0] : ""; };
 // texts: every number must be known; prose (Claude's fields, default texts): each delivery count also stands by its own name (the data
 // part's tables put counts of several models side by side, so they are not read for that)
-export function numbersCheck(texts, facts, data, prose = texts) {
+export function numbersCheck(texts, facts, data, prose = texts, full = data) {
   const allowed = allowedNumbers(facts && facts.facts, facts && facts.release_date, data);
   for (const t of texts) { const u = unknownNumber(t, allowed); if (u) return "unknown number " + u; }
   // the delivery counts stand by their own names: misplaced() of the monthly article, with the competitors as its "models"
-  const mp = {top_models: (data.competitors || []).flatMap(c => [{model: c.name, deliveries: c.ytd}, {model: c.name, deliveries: c.peak}]), top_makers: data.maker ? [{maker: data.maker.name, deliveries: data.maker.by_year[data.maker.by_year.length - 1].deliveries}] : [], top_body_types: []};
+  const mp = {top_models: (full.competitors || []).flatMap(c => [{model: c.name, deliveries: c.ytd ?? c.deliveries_in_period}, {model: c.name, deliveries: c.latest_month ?? c.deliveries_latest_month}].filter(x => x.deliveries)), top_makers: data.maker ? [{maker: data.maker.name, deliveries: data.maker.by_year ? data.maker.by_year[data.maker.by_year.length - 1].deliveries : data.maker.deliveries_in_period}] : [], top_body_types: []};
   for (const t of prose) { const w = misplaced(mp, t); if (w) return "count " + w; }
   return "";
 }
 
 // ---- the page
+const paras = t => String(t || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("");
 const prPlain = t => esc(t).replace(/(?<![\d.])1%/g, "אחוז אחד").replace(/(\d+(?:\.\d+)?)%/g, "$1 אחוזים");
 const pctHe = n => +n === 1 ? "אחוז אחד" : `${n} אחוזים`;
+// the closing line: what the magazine will follow once the first deliveries are in the registers. The piece carries no table: the monthly
+// figures, the recall rates and the multi-year shares belong to the data articles and the model pages (docs/magazine-writing-rules.md, section 5)
 export function dataHtml(row, d) {
-  const name = `${row.maker_display || row.maker} ${row.model}`, c = d.competitors, th = d.as_of.through;
-  const link = x => x.slug ? `<a href="${SITE}model/${x.slug}/">${esc(x.name)}</a>` : esc(x.name);
-  let h = "";
-  if (c.length) {
-    h += `<h2>המגרש: ${c.map(x => esc(x.name)).join(" ו")}</h2>`;
-    h += `<p>${c.map(x => `${th} נמסרו ${fmt(x.ytd)} רכבי ${link(x)}, ${x.months_with_deliveries === d.as_of.month ? `בכל אחד מ-${d.as_of.month} החודשים` : `ב-${x.months_with_deliveries} מתוך ${d.as_of.month} החודשים`}. החודש עם הכי הרבה מסירות היה ${x.peak_month}, עם ${fmt(x.peak)}.`).join(" ")}</p>`;
-    h += `<div class="dtw"><table class="dt"><thead><tr><th>חודש</th>${c.map(x => `<th>${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${c[0].monthly.map((_, i) => `<tr><td>${MONTHS[i]}</td>${c.map(x => `<td>${fmt(x.monthly[i])}</td>`).join("")}</tr>`).join("")}<tr><td><b>סך הכול</b></td>${c.map(x => `<td><b>${fmt(x.ytd)}</b></td>`).join("")}</tr></tbody></table></div>`;
-    const st = c.filter(x => x.active != null);
-    if (st.length) {
-      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : `, ו-0 מכל 1,000 מהם עם ריקול פתוח`}.`).join(" ")}</p>`;
-      h += `<div class="dtw"><table class="dt"><thead><tr><th>דגם</th><th>רכבים פעילים</th><th>ריקול פתוח לכל 1,000</th></tr></thead><tbody>${st.map(x => `<tr><td>${link(x)}</td><td>${fmt(x.active)}</td><td>${x.recalls_open_per_1000}</td></tr>`).join("")}</tbody></table></div>`;
-    }
-  }
-  if (d.maker) {
-    const by = d.maker.by_year, now = by[by.length - 1];
-    h += `<h2>${esc(d.maker.name)} בשוק</h2><p>${th} נמסרו ${fmt(now.deliveries)} רכבים חדשים של ${esc(d.maker.name)}, ${prPlain(now.share_percent + "%")} מהמסירות.${d.maker.top_model ? ` ${prPlain(d.maker.top_model.share_of_maker_percent + "%")} מהם היו ${esc(d.maker.top_model.name)}.` : ""} כדי להשוות שנה לשנה, הטבלה מראה את אותם חודשים בכל שנה.</p>`;
-    h += `<div class="dtw"><table class="dt"><thead><tr><th>שנה (ינואר עד ${MONTHS[d.as_of.month - 1]})</th><th>מסירות של ${esc(d.maker.name)}</th><th>חלק מהשוק</th></tr></thead><tbody>${by.map(x => `<tr><td>${x.year}</td><td>${fmt(x.deliveries)}</td><td>${pctHe(x.share_percent)}</td></tr>`).join("")}</tbody></table></div>`;
-  }
-  if (d.body) h += `<p>${th} רכבי ${esc(d.body.type)} היו ${prPlain(d.body.share_percent + "%")} מכל המסירות של רכבים פרטיים חדשים.</p>`;
-  h += `<h2>מה נבדוק בהמשך</h2><p>כשהמסירות הראשונות של ${esc(name)} יופיעו במאגרי משרד התחבורה, נבדוק כמה נמסרו בשלושת החודשים הראשונים, ואיך זה נראה מול ${c.length ? c.map(x => esc(x.name)).join(" ו") : "המתחרים"} באותם חודשים.</p>`;
-  return h;
+  const c = d.competitors;
+  return `<h2>מה נבדוק בהמשך</h2><p>כשהמסירות הראשונות יירשמו במאגרי משרד התחבורה, נעדכן כמה רכבי ${esc(row.model)} עלו לכביש${c.length ? ` ואיך הם עומדים מול ${c.map(x => esc(x.name)).join(" ו")}` : ""}.</p>`;
 }
+// the competitors' names in Claude's paragraph link to their model pages (the first mention of each)
+const linked = (htmlText, d) => d.competitors.reduce((h, c) => c.slug && h.includes(esc(c.name)) ? h.replace(esc(c.name), `<a href="${SITE}model/${c.slug}/">${esc(c.name)}</a>`) : h, htmlText);
 // the plain text of the data part, for the review pass and the numbers gate
 // block tags end a line (a heading never runs into its paragraph); inline tags vanish (no space before a comma after a link)
 export const plainOf = html => String(html).replace(/<\/?(?:h[1-6]|p|li|tr|div|table|thead|tbody|br)\b[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/ *\n[\s|]*/g, "\n").trim();
 
 export function page(row, d, facts, draft, {published, updated} = {}) {
   const name = `${row.maker_display || row.maker} ${row.model}`;
-  const a = draft || {title: `${name} בישראל: המגרש בנתונים`, dek: `${name} בישראל: המתחרים, המסירות שלהם והמותג בשוק, לפי מאגרי משרד התחבורה.`, launch_p: "", field_p: "",
-    tldr: [d.competitors[0] ? `${d.as_of.through} נמסרו ${fmt(d.competitors[0].ytd)} רכבי ${d.competitors[0].name}.` : `הנתונים נכונים ל${d.as_of.label}.`,
-      d.maker ? `${d.as_of.through} ${d.maker.name} החזיקה ${d.maker.by_year[d.maker.by_year.length - 1].share_percent}% מהמסירות.` : "", "פרטי ההשקה יתווספו מההודעה הרשמית של היבואן."].filter(Boolean)};
-  const cards = facts && facts.facts.length ? `<div class="facts">${facts.facts.slice(0, 6).map(f => `<div class="fact"><small>${esc(f.label)}</small><strong>${esc(f.value)}</strong></div>`).join("")}</div><p class="fnote">לפי ${esc(facts.importer || row.importer || "היבואן")}.</p>` : "";
-  const hero = d.competitors[0] ? `<div class="hero"><small>${esc(d.competitors[0].name)}: מסירות ${esc(d.as_of.through)}</small><strong>${fmt(d.competitors[0].ytd)}</strong><em>נתוני משרד התחבורה, נכון ל${esc(d.as_of.label)}</em></div>` : "";
-  const body = `\n${cards}${a.launch_p ? `<p>${prPlain(a.launch_p)}</p>` : ""}${a.field_p ? `<p>${prPlain(a.field_p)}</p>` : ""}\n${dataHtml(row, d)}\n`;
+  // with no draft there is no piece: the page is the bare frame and the draft gate holds it
+  const a = draft || {title: `${name} בישראל`, dek: `${name} בישראל: פרטי ההשקה לפי ההודעה הרשמית של היבואנית.`, lead_p: "", cards: [], drive_h: "", drive_p: "", equip_p: "", segment_p: "", maker_p: "", tldr: [`הנתונים נכונים ל${d.as_of.label}.`]};
+  const imp = facts && facts.importer || row.importer || "היבואנית";
+  const picked = facts ? (a.cards || []).map(i => facts.facts[i]).filter(Boolean) : [];
+  const cards = picked.length ? `<div class="facts">${picked.map(f => `<div class="fact"><small>${esc(f.label)}</small><strong>${esc(f.value)}</strong></div>`).join("")}</div><p class="fnote">לפי ${esc(imp)}.</p>` : "";
+  const hero = picked[0] ? `<div class="hero"><small>${esc(picked[0].label)}</small><strong>${esc(picked[0].value)}</strong><em>לפי ${esc(imp)}</em></div>` : "";
+  const body = `\n${paras(a.lead_p)}${cards}${a.drive_p ? `<h2>${esc(a.drive_h)}</h2>${paras(a.drive_p)}` : ""}${a.equip_p ? `<h2>אבזור ואחריות</h2>${paras(a.equip_p)}` : ""}${a.segment_p ? `<h2>לאן הוא נכנס</h2>${linked(paras(a.segment_p), d)}${paras(a.maker_p)}` : ""}\n${draft ? dataHtml(row, d) : ""}\n`;
   const importer = facts && (facts.importer || row.importer) || row.importer || "היבואן";
-  const src = row.source_url ? `${row.source_kind === "model_page" ? "עמוד הדגם באתר" : "הודעת"} ${esc(importer)}, <a href="${esc(row.source_url)}" rel="nofollow noopener">${esc(new URL(row.source_url).hostname.replace(/^www\./, ""))}</a>${facts && facts.release_date ? ` (${facts.release_date.split("-").reverse().join(".")})` : ""}. נתוני המסירות, הרכבים הפעילים והריקולים: מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`
+  const src = row.source_url ? `${row.source_kind === "model_page" ? "עמוד הדגם באתר" : "הודעת"} ${esc(importer)}, <a href="${esc(row.source_url)}" rel="nofollow noopener">${esc(new URL(row.source_url).hostname.replace(/^www\./, ""))}</a>${facts && facts.release_date ? ` (${facts.release_date.split("-").reverse().join(".")})` : ""}. נתוני המסירות: מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`
     : `מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`;
-  const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(prPlain), body, source: src});
-  return {html, title: a.title, dek: a.dek, text: [`[כותרת] ${a.title}`, `[כותרת משנה] ${a.dek}`, "[תיבת סיכום \"בקצרה\"]", ...a.tldr, ...(facts ? ["[כרטיסי עובדות]", ...facts.facts.map(f => `${f.label}: ${f.value}`)] : []), "[גוף הכתבה]", a.launch_p, a.field_p, plainOf(dataHtml(row, d))].filter(Boolean).join("\n")};
+  const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(x => esc(x)), body, source: src});
+  return {html, title: a.title, dek: a.dek, text: [`[כותרת] ${a.title}`, `[כותרת משנה] ${a.dek}`, "[תיבת סיכום \"בקצרה\"]", ...a.tldr, ...(picked.length ? ["[כרטיסי עובדות]", ...picked.map(f => `${f.label}: ${f.value}`)] : []), "[גוף הכתבה]", a.lead_p,
+    a.drive_p && a.drive_h, a.drive_p, a.equip_p && "אבזור ואחריות", a.equip_p, a.segment_p && "לאן הוא נכנס", a.segment_p, a.maker_p, draft ? plainOf(dataHtml(row, d)) : ""].filter(Boolean).join("\n")};
 }
 
 // ---- the gates that read the outside world
@@ -248,6 +270,7 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
   const M = JSON.parse(fs.readFileSync("market.json", "utf8")), S = JSON.parse(fs.readFileSync("model/stats.json", "utf8")), slugs = JSON.parse(fs.readFileSync("model/slugs.json", "utf8"));
   const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")), ledger = JSON.parse(fs.readFileSync("magazine/images-ledger.json", "utf8"));
   const data = dataPart(row, {M, S, slugs, brandLabel});
+  const slim = launchData(data);
   const gates = [], g = (gate, r) => { gates.push({gate, ...r}); return r.ok; };
   g("kill-switch", await killSwitch(env, fetcher));
   g("cap", capGate(posts, slug, now));
@@ -270,11 +293,11 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
   let draft = null, why = "";
   if (api && facts && facts.facts.length >= 3) {
     for (let t = 0; t < 2 && !draft; t++) {
-      const r = await ask(api, draftRequest(row, facts, data, why));
+      const r = await ask(api, draftRequest(row, facts, slim, why));
       if (r.error) { why = r.error.why; break; }
       const a = answer(r.msg); if (!a.text) { why = a.why; if (/^refusal/.test(why)) break; continue; }
       let j = null; try { j = JSON.parse(a.text); } catch { why = "not JSON"; continue; }
-      const bad = textCheck(j, facts, data); if (bad) { why = bad; continue; }
+      const bad = textCheck(j, facts, slim, data); if (bad) { why = bad; continue; }
       draft = j;
     }
     g("draft", draft ? {ok: true, detail: "Claude's draft passed the text checks"} : {ok: false, detail: "no usable draft: " + why});
@@ -282,11 +305,11 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
   const published = now.toISOString().slice(0, 10), pg = page(row, data, facts, draft, {published});
   // the final text checks run on the whole page text, the data part included
   const ft = pg.text.split("\n");
-  const nb = numbersCheck(ft, facts || {facts: []}, data, draft ? [draft.title, draft.dek, draft.launch_p, draft.field_p, ...draft.tldr] : []), wd = wordsCheck(pg.text);
+  const nb = numbersCheck(ft, facts || {facts: []}, slim, draft ? proseOf(draft) : [], data), wd = wordsCheck(pg.text);
   g("numbers", nb ? {ok: false, detail: nb} : {ok: true, detail: "every number is in the fact sheet or our data"});
   g("words", wd ? {ok: false, detail: wd} : {ok: true, detail: "no forbidden or judgmental wording"});
   if (draft && api) {
-    const r = await ask(api, reviewRequest(facts, data, pg.text));
+    const r = await ask(api, reviewRequest(facts, slim, pg.text));
     let rv = null; if (!r.error) { const a = answer(r.msg); try { rv = a.text ? JSON.parse(a.text) : null; } catch {} }
     g("review", rv && typeof rv.ok === "boolean" && Array.isArray(rv.issues) ? (rv.ok && !rv.issues.length ? {ok: true, detail: "the second reading found no issue"} : {ok: false, detail: "the second reading: " + (rv.issues.join(" | ") || "not ok").slice(0, 600), issues: rv.issues})
       : {ok: false, detail: "the second reading gave no answer" + (r.error ? ` (${r.error.why})` : "")});
@@ -356,8 +379,18 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
   ok(numbersCheck(["המחיר לפי היבואן 179,900 ₪, ו-100 רכבי XPeng G6 נמסרו"], facts, d) === "" && /unknown number 180,000/.test(numbersCheck(["המחיר 180,000 ₪"], facts, d)), "numbers: from the fact sheet or the data only");
   ok(/count 100 next to מאזדה|count/.test(numbersCheck(["מאזדה CX-5 עם 100 מסירות, ו-XPeng G6 עם 60"], facts, {...d, competitors: [...d.competitors, {name: "מאזדה CX-5", ytd: 8, peak: 5}]})), "numbers: a competitor's count by another name is caught");
   ok(wordsCheck("ייתכן שהמחיר ישתנה") === "" && wordsCheck("הקונים זכאים להנחה") === "forbidden wording זכאי" && wordsCheck("מחיר מאכזב") === "forbidden wording מאכזב", "words: ייתכן passes, זכאי and judgmental words do not");
-  const good = {title: "מאזדה CX-6e בישראל: מול XPeng G6", dek: "דלק מוטורס השיקה את מאזדה CX-6e. בדקנו את המתחרים במאגרים.", launch_p: "לפי היבואן, המחיר 179,900 ₪.", field_p: "היא נכנסת למגרש של XPeng G6 ושל טסלה MODEL Y.", tldr: ["א.", "ב.", "ג."]};
-  ok(textCheck(good, facts, d) === "" && textCheck({...good, title: "x".repeat(61)}, facts, d) === "title over 60 characters" && textCheck({...good, tldr: ["א."]}, facts, d) === "bad tldr", "textCheck: lengths and fields");
+  const sl = launchData(d);
+  ok(sl.competitors[0].deliveries_in_period === 100 && sl.competitors[0].deliveries_latest_month === 60 && sl.competitors[0].rank_latest_month_among_all_models === "הנמסר ביותר" && sl.maker.same_months_earlier.deliveries === 20 && !JSON.stringify(sl).includes("monthly") && !JSON.stringify(sl).includes("recalls_open"),
+    "the writer's data: one figure set per competitor and the maker, no monthly rows and no recall rates");
+  ok(pretty("MODEL Y") === "Model Y" && pretty("CX-5") === "CX-5" && pretty("RAV 4") === "RAV 4" && pretty("SPORTAGE HEV") === "Sportage HEV", "model names as the press writes them");
+  const good = {title: "מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק\"מ, מ-179,900 שקל", dek: "דלק מוטורס, יבואנית מאזדה, משווקת את הדגם החשמלי.", lead_p: "דלק מוטורס, יבואנית מאזדה, מציעה בישראל את מאזדה CX-6e. המחיר מתחיל ב-179,900 שקל.", cards: [0, 1], drive_h: "מנוע, טווח וטעינה",
+    drive_p: "לפי היבואנית, הטווח המוצהר מגיע ל-484 ק\"מ.\n\nהטעינה נעשית בעמדה מהירה.", equip_p: "האחריות לסוללה היא לשמונה שנים.", segment_p: "הדגם מצטרף לפלח שבו נמסרו 100 רכבי XPeng G6 מתחילת השנה.", maker_p: "",
+    tldr: ["דלק מוטורס משווקת את הדגם מ-179,900 שקל.", "הטווח המוצהר הוא עד 484 ק\"מ.", "בפלח הזה XPeng G6 הוא הדגם הנמסר ביותר."]};
+  ok(textCheck(good, facts, sl, d) === "" && textCheck({...good, title: "x".repeat(66)}, facts, sl, d) === "title over 65 characters" && textCheck({...good, tldr: ["א."]}, facts, sl, d) === "bad tldr" && textCheck({...good, cards: [7]}, facts, sl, d) === "bad cards"
+    && /repeats/.test(textCheck({...good, tldr: [good.lead_p.split(". ")[1], good.tldr[1], good.tldr[2]]}, facts, sl, d)) && /stiff/.test(textCheck({...good, equip_p: "האחריות מהווה יתרון."}, facts, sl, d)), "textCheck: fields, lengths, cards, a repeated sentence and stiff wording");
+  { const pg = page(row, d, facts, good, {published: "2026-12-02"});
+    ok(!/<table/.test(pg.html.split("<!--mag:body-->")[1].split("<!--/mag:body-->")[0]) && pg.html.includes("<h2>לאן הוא נכנס</h2>") && pg.html.includes('model/g6-1547/">XPeng G6</a>') && pg.html.includes("<h2>מה נבדוק בהמשך</h2>") && (pg.html.match(/class="fact"/g) || []).length === 2
+      && pg.text.includes("[גוף הכתבה]") && !pg.text.includes("ריקול"), "the page: the car first, one segment paragraph with linked rivals, two picked cards, no table and no recall rates"); }
   ok(capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-10-30"}, {slug: "2026-10", date: "2026-11-06"}], "x", new Date("2026-11-29T05:00Z")).ok
     && !capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-11-20"}], "x", new Date("2026-11-29T05:00Z")).ok, "cap: 3 launch pieces a month");
   ok(!imagesGate('<img src="https://x/a.jpg" alt="">', {images: []}).ok && imagesGate('<img src="https://x/a.jpg" alt="">', {images: [{url: "https://x/a.jpg"}]}).ok && imagesGate("<p>no image</p>", {images: []}).ok, "images: only the ledger's");
