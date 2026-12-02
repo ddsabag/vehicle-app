@@ -79,6 +79,16 @@ await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
   const td = W.ilDay(Date.now());
   await part("cCfOs", () => W.cfQuery(env, W.addDays(td, -7), "userAgentOS", 20, W.addDays(td, -1)).then(g => g && g.map(x => [x.dimensions.userAgentOS, Math.round(x.sum.visits), x.count])));
 }
+// 2.12.2026 for the marketing thread (Dudu asked it to re-spec the Facebook group posts): per link topic and day since 20.10, site visits and
+// car checks (web, customEvent:camp), app opens by a tagged link, and new app devices by the store campaign. Encrypted with the rest.
+{ const WEB = { filter: { fieldName: "platform", stringFilter: { value: "web" } } }, APPF = { andGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "Android" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
+  const rows = r => r.map(x => [...x.dimensionValues.map(v => v.value), +x.metricValues[0].value]);
+  await part("fWeb", () => W.report(env, { dateRanges: [{ startDate: "2026-10-20", endDate: "today" }], dimensions: [{ name: "date" }, { name: "customEvent:camp" }, { name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [WEB, { filter: { fieldName: "eventName", inListFilter: { values: ["web_visit", "car_lookup", "link_landing"] } } }] } }, limit: 10000 }).then(rows));
+  await part("fInst", () => W.report(env, { dateRanges: [{ startDate: "2026-10-20", endDate: "today" }], dimensions: [{ name: "date" }, { name: "firstUserCampaignName" }], metrics: [{ name: "newUsers" }], dimensionFilter: APPF, limit: 5000 }).then(rows));
+  await part("fOpen", () => W.report(env, { dateRanges: [{ startDate: "2026-10-20", endDate: "today" }], dimensions: [{ name: "date" }, { name: "customEvent:camp" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [APPF, { filter: { fieldName: "eventName", stringFilter: { value: "link_open" } } }] } }, limit: 5000 }).then(rows));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -96,3 +106,4 @@ console.log("written, encrypted; parts with errors:", Object.keys(P).filter(k =>
 // run 2026-12-01 14:30: hourly, per-minute and two-source visit checks for the /live rework
 // run 2026-12-01 22:05: one finished day (1.12) of site visits from every source, old page against new page
 // run 2026-12-02 06:05: site visit to app install conversion
+// run 2026-12-02 08:05: Facebook group tags by day, for the marketing thread
