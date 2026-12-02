@@ -89,6 +89,7 @@ const RANKS = ["", "הנמסר ביותר", "השני", "השלישי", "הרב�
 export function launchData(d) {
   const by = d.maker ? d.maker.by_year : [], now = by[by.length - 1], first = by.length > 1 ? by[0] : null;
   return {as_of: {label: d.as_of.label, period: d.as_of.through}, definitions: {deliveries: d.as_of.definitions.deliveries, same_months_earlier: d.as_of.definitions.by_year},
+    competitors_basis: "the magazine's editors listed these models as the direct competitors of the new car, in its own segment",
     competitors: d.competitors.map(c => ({name: c.name, deliveries_in_period: c.ytd,
       ...(c.latest_month ? {deliveries_latest_month: c.latest_month} : {}), ...(c.rank_latest_month && c.rank_latest_month <= 10 ? {rank_latest_month_among_all_models: RANKS[c.rank_latest_month]} : {})})),
     maker: d.maker ? {name: d.maker.name, deliveries_in_period: now.deliveries, share_percent: now.share_percent,
@@ -116,7 +117,7 @@ const FACTS_SCHEMA = {type: "object", additionalProperties: false, required: ["i
   importer: {type: "string"}, release_date: {type: "string"},
   facts: {type: "array", items: {type: "object", additionalProperties: false, required: ["label", "value", "quote"], properties: {label: {type: "string"}, value: {type: "string"}, quote: {type: "string"}}}}}};
 const FACTS_SYSTEM = `You read the official release of a car launch in Israel and list its facts for a data magazine. Only what the release itself states: price, trims, range, battery, charging, power, warranty, safety equipment, dates, who imports it, which models the release names as its competitors. No opinion, no marketing claims (no "the best", "revolutionary"), nothing from your own knowledge.
-For each fact give: label (2-4 Hebrew words, such as "מחיר", "טווח לפי WLTP", "אחריות לסוללה"), value (short, in Hebrew, with the numbers exactly as the release writes them and their units), and quote (the exact words of the release it comes from, copied character for character, at most 120 characters). A fact whose quote is not an exact copy is discarded by an automatic check, and so is a fact with a number that is not in its quote.
+For each fact give: label (1-3 Hebrew words, such as "מחיר התחלתי", "טווח מוצהר", "אחריות לסוללה"; a driving range is always labelled "טווח מוצהר", with the trim in the label when there are two), value (at most 30 characters, in Hebrew, with the numbers exactly as the release writes them and their units: "עד 484 ק״מ"), and quote (the exact words of the release it comes from, copied character for character, at most 120 characters). A fact whose quote is not an exact copy is discarded by an automatic check, and so is a fact with a number that is not in its quote.
 importer: the importer's name as the release gives it, or an empty string. release_date: the release's date as YYYY-MM-DD, or an empty string. At most 12 facts.`;
 export async function factSheet(api, {url, text, fetchedAt}) {
   const out = {url, fetched_at: fetchedAt, sha256: crypto.createHash("sha256").update(text).digest("hex"), importer: "", release_date: "", facts: [], dropped: 0, why: ""};
@@ -142,13 +143,13 @@ const DRAFT_SCHEMA = {type: "object", additionalProperties: false, required: ["t
   drive_p: {type: "string"}, equip_p: {type: "string"}, segment_p: {type: "string"}, maker_p: {type: "string"}, tldr: {type: "array", items: {type: "string"}}}};
 export const DRAFT_SYSTEM = `You write a launch news piece for the magazine of לוחית (luchit.app), an Israeli site that checks cars by licence plate and publishes data journalism on the Israeli car market. A launch piece is about the car: what it is, what it costs, what it offers, as a motoring news desk would write it from the importer's official page, 350 to 600 words in all. The magazine's own data comes in once, in the paragraph on the segment the car enters. You get the fact sheet of the official page and a small set of figures from the Ministry of Transport's open data. Write:
 - title: at most 65 characters: the maker and model as named in the facts, "בישראל", and the entry price with at most one more key figure ("מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק״מ, מ-179,900 שקל"). No question, no hype.
-- dek: one sentence, at most 160 characters: who markets the car and what it is.
+- dek: one sentence, at most 160 characters, for search results: what the car is and its two key figures. It is not worded like lead_p.
 - lead_p: 2 or 3 sentences: the importer and its role ("דלק מוטורס, יבואנית מאזדה"), what the car is, the entry price, extra fees when the fact sheet gives them, the number of trim levels.
 - cards: the positions (from 0) of up to 4 facts of the fact sheet to show as cards: the price first, then the declared range or fuel consumption, power, charging.
 - drive_h: the heading that fits the car. drive_p: 2 to 4 sentences on the motor, the declared range or consumption and charging, in two short paragraphs when long (a blank line between them).
 - equip_p: 1 to 3 sentences on equipment, safety and warranty, only what the fact sheet gives. An empty string when it gives nothing.
 - segment_p: 2 or 3 sentences: which segment the car joins and who is already there, with ONE figure from the data for each competitor, standing by its name (the deliveries in the period, or its rank and count in the latest month). This is the paragraph only this magazine can write: make each figure tell the reader something about the field the new car enters.
-- maker_p: 1 or 2 sentences on the maker in the market, from the data, as plain fact with no verdict. An empty string when the data has no maker.
+- maker_p: 1 or 2 sentences on where the maker stands as it launches this car, from the data, as plain fact with no verdict; its first words tie it to the launch ("מאזדה מגיעה להשקה עם..."). An empty string when the data has no maker.
 - tldr: exactly 3 sentences, each under 160 characters, three different points (the launch and price, the key specification, the field), none worded like a sentence of the body.
 An automatic check discards the draft, without exceptions, when:
 1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Ranks come from the data as words.
@@ -156,10 +157,11 @@ An automatic check discards the draft, without exceptions, when:
 3. Any of these strings appears, even inside a longer word: ${[...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join(", ")}.
 4. A style rule below is broken: a repeated sentence, a sentence over 30 words, a sentence crowded with numbers, stiff wording.
 ${STYLE_RULES}
+Every figure names its own period in its own sentence ("באוקטובר", "מינואר עד אוקטובר"); never "באותה תקופה" after a sentence about another period. The car is "הדגם" or "הרכב", masculine, all through the piece.
 Also: write nothing the fact sheet or the data does not state, and nothing from your own knowledge of the car, the maker or the market. Past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention websites or how the text was written.`;
-export function draftRequest(row, facts, data, prev = "") {
+export function draftRequest(row, facts, data, prev = "", old = null) {
   return {model: MODEL, max_tokens: 16000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: DRAFT_SCHEMA}}, system: DRAFT_SYSTEM,
-    messages: [{role: "user", content: `The launch: ${row.maker_display || row.maker} ${row.model}${row.importer ? `, importer ${row.importer}` : ""}.\n<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>` + (prev ? `\n\nYour previous draft was discarded by the automatic check: ${prev}. Write all the fields again and keep every rule.` : "")}]};
+    messages: [{role: "user", content: `The launch: ${row.maker_display || row.maker} ${row.model}${row.importer ? `, importer ${row.importer}` : ""}.\n<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>` + (old ? `\n\nYour draft below was read by the magazine's editor, who found these problems:\n${prev}\nFix each one, keep what was right, and return all the fields.\n<draft>\n${JSON.stringify(old, null, 1)}\n</draft>` : prev ? `\n\nYour previous draft was discarded by the automatic check: ${prev}. Write all the fields again and keep every rule.` : "")}]};
 }
 const REVIEW_SCHEMA = {type: "object", additionalProperties: false, required: ["ok", "issues"], properties: {ok: {type: "boolean"}, issues: {type: "array", items: {type: "string"}}}};
 export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of the magazine of לוחית (luchit.app). You get the fact sheet of an official car launch release, the magazine's own data, and the full text of an article about to be published on its own, with no other person reading it first. Read every sentence and report:
@@ -168,7 +170,7 @@ export const REVIEW_SYSTEM = `You are the fact checker and the tone editor of th
 - clumsy or wrong Hebrew that a reader would stumble on, and a sentence repeated almost word for word inside the body.
 - a number or a paragraph that does not serve the launch: data with no stated link to this car or the field it enters.
 - a break of the magazine's writing rules, given below.
-The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given.
+The article's parts are marked in [brackets]. The summary box and the fact cards restate the body's main facts by design: that is not a repetition. Each heading is on its own line. A zero in the data is the figure as given. The data's competitors are the car's direct competitors, as its competitors_basis says. The maker's standing in the market belongs in the piece when its sentence ties it to the launch. The closing part "מה נבדוק בהמשך" is the magazine's own fixed notice of what it will follow, not a claim about the car: do not report it.
 ${STYLE_RULES}
 Answer as JSON: ok is true only when there is no issue at all; issues lists each problem in one short Hebrew sentence that quotes the words at fault. Be strict: when in doubt, report it.`;
 export function reviewRequest(facts, data, text) {
@@ -190,7 +192,7 @@ export function textCheck(a, facts, data, full = data) {
   return wordsCheck(fields.join(" ")) || numbersCheck(fields, facts, data, fields, full) || styleCheck(partsOf(a));
 }
 export const proseOf = a => [a.title, a.dek, a.lead_p, a.drive_p, a.equip_p, a.segment_p, a.maker_p, ...a.tldr].filter(Boolean);
-const partsOf = a => [{name: "tldr", text: a.tldr.join("\n")}, {name: "lead_p", text: a.lead_p}, {name: "drive_p", text: a.drive_p}, {name: "equip_p", text: a.equip_p}, {name: "segment_p", text: a.segment_p}, {name: "maker_p", text: a.maker_p}];
+const partsOf = a => [{name: "dek", text: a.dek}, {name: "tldr", text: a.tldr.join("\n")}, {name: "lead_p", text: a.lead_p}, {name: "drive_p", text: a.drive_p}, {name: "equip_p", text: a.equip_p}, {name: "segment_p", text: a.segment_p}, {name: "maker_p", text: a.maker_p}];
 const WORDS = new RegExp([...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join("|"));
 export const wordsCheck = t => { const m = String(t).match(WORDS); return m ? "forbidden wording " + m[0] : ""; };
 // texts: every number must be known; prose (Claude's fields, default texts): each delivery count also stands by its own name (the data
@@ -234,7 +236,7 @@ export function page(row, d, facts, draft, {published, updated} = {}) {
     : `מאגרי משרד התחבורה ב-data.gov.il, נכון ל<bdi>${esc(d.as_of.label)}</bdi>.`;
   const html = article({slug: row.slug, section: "launch", title: a.title, desc: a.dek, published, updated, og: row.og || null, hero, tldr: a.tldr.map(x => esc(x)), body, source: src});
   return {html, title: a.title, dek: a.dek, text: [`[כותרת] ${a.title}`, `[כותרת משנה] ${a.dek}`, "[תיבת סיכום \"בקצרה\"]", ...a.tldr, ...(picked.length ? ["[כרטיסי עובדות]", ...picked.map(f => `${f.label}: ${f.value}`)] : []), "[גוף הכתבה]", a.lead_p,
-    a.drive_p && a.drive_h, a.drive_p, a.equip_p && "אבזור ואחריות", a.equip_p, a.segment_p && "לאן הוא נכנס", a.segment_p, a.maker_p, draft ? plainOf(dataHtml(row, d)) : ""].filter(Boolean).join("\n")};
+    a.drive_p && a.drive_h, a.drive_p && a.drive_p.replace(/\n\s*\n/g, "\n"), a.equip_p && "אבזור ואחריות", a.equip_p, a.segment_p && "לאן הוא נכנס", a.segment_p, a.maker_p, draft ? plainOf(dataHtml(row, d)) : ""].filter(Boolean).join("\n")};
 }
 
 // ---- the gates that read the outside world
@@ -302,18 +304,29 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
     }
     g("draft", draft ? {ok: true, detail: "Claude's draft passed the text checks"} : {ok: false, detail: "no usable draft: " + why});
   } else g("draft", {ok: false, detail: "not written: no fact sheet"});
-  const published = now.toISOString().slice(0, 10), pg = page(row, data, facts, draft, {published});
-  // the final text checks run on the whole page text, the data part included
+  const published = now.toISOString().slice(0, 10); let pg = page(row, data, facts, draft, {published});
+  // the second reading; when it finds problems, the writer gets them once and the revised draft is read again (the text checks hold for it too)
+  let review = {ok: false, detail: "not run: no draft"};
+  if (draft && api) {
+    for (let round = 0; round < 2; round++) {
+      const r = await ask(api, reviewRequest(facts, slim, pg.text));
+      let rv = null; if (!r.error) { const a = answer(r.msg); try { rv = a.text ? JSON.parse(a.text) : null; } catch {} }
+      if (!rv || typeof rv.ok !== "boolean" || !Array.isArray(rv.issues)) { review = {ok: false, detail: "the second reading gave no answer" + (r.error ? ` (${r.error.why})` : "")}; break; }
+      if (rv.ok && !rv.issues.length) { review = {ok: true, detail: round ? "the second reading found no issue after one revision" : "the second reading found no issue"}; break; }
+      review = {ok: false, detail: `the second reading${round ? ", after one revision" : ""}: ` + (rv.issues.join(" | ") || "not ok").slice(0, 900), issues: rv.issues};
+      if (round) break;
+      const w = await ask(api, draftRequest(row, facts, slim, rv.issues.map(x => "- " + x).join("\n"), draft)); if (w.error) break;
+      const a = answer(w.msg); let j = null; try { j = a.text ? JSON.parse(a.text) : null; } catch {}
+      if (!j || textCheck(j, facts, slim, data)) break;
+      draft = j; pg = page(row, data, facts, draft, {published});
+    }
+  }
+  // the final text checks run on the whole page text, the closing line included
   const ft = pg.text.split("\n");
   const nb = numbersCheck(ft, facts || {facts: []}, slim, draft ? proseOf(draft) : [], data), wd = wordsCheck(pg.text);
   g("numbers", nb ? {ok: false, detail: nb} : {ok: true, detail: "every number is in the fact sheet or our data"});
   g("words", wd ? {ok: false, detail: wd} : {ok: true, detail: "no forbidden or judgmental wording"});
-  if (draft && api) {
-    const r = await ask(api, reviewRequest(facts, slim, pg.text));
-    let rv = null; if (!r.error) { const a = answer(r.msg); try { rv = a.text ? JSON.parse(a.text) : null; } catch {} }
-    g("review", rv && typeof rv.ok === "boolean" && Array.isArray(rv.issues) ? (rv.ok && !rv.issues.length ? {ok: true, detail: "the second reading found no issue"} : {ok: false, detail: "the second reading: " + (rv.issues.join(" | ") || "not ok").slice(0, 600), issues: rv.issues})
-      : {ok: false, detail: "the second reading gave no answer" + (r.error ? ` (${r.error.why})` : "")});
-  } else g("review", {ok: false, detail: "not run: no draft"});
+  g("review", review);
   g("seo", seoGate(pg.html, slug));
   g("images", imagesGate(pg.html, ledger));
   const ok = gates.every(x => x.ok), failed = gates.filter(x => !x.ok);
