@@ -74,7 +74,8 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   }
   const body = r.segment && r.segment.body && M.bodies[r.segment.body] ? (() => { const n = sumOf(M.bodies[r.segment.body], Y), t = sumOf(M.months, Y); return {type: r.segment.body, ytd: n, share_percent: t ? Math.round(n / t * 100) : 0}; })() : null;
   const own = r.market_key && M.models[r.market_key] ? {name: nameOf(r.market_key), ytd: sumOf(M.models[r.market_key], Y)} : null;
-  return {as_of: {year: Y, month: L, label: `${MONTHS[L - 1]} ${Y}`, through: `מינואר עד ${MONTHS[L - 1]} ${Y}`, market_updated: M.updated, stats_updated: S.updated},
+  return {as_of: {year: Y, month: L, label: `${MONTHS[L - 1]} ${Y}`, through: `מינואר עד ${MONTHS[L - 1]} ${Y}`, market_updated: M.updated, stats_updated: S.updated,
+      definitions: {deliveries: "new private cars delivered in Israel (first registration in the Ministry of Transport registers); every share is of all those deliveries", by_year: `each year counts the same months, January to ${MONTHS[L - 1]}, so the years compare`, recalls_open_per_1000: "cars on the road with an open recall, per 1,000 active cars of the model"}},
     total_ytd: sumOf(M.months, Y), recalls_per: 1000, competitors, maker, body, model_itself: own};
 }
 
@@ -129,7 +130,7 @@ An automatic check discards the draft, without exceptions, when:
 1. A number in digits is not in the fact sheet or the data exactly as given (thousands commas allowed). Never compute anything new: no differences, sums, ratios or roundings that are not given. Write ranks in words.
 2. A delivery count does not stand right by its own model's name.
 3. Any of these strings appears, even inside a longer word: ${[...FORBIDDEN_WORDS, ...LAUNCH_WORDS].join(", ")}.
-Also: the importers, dealers and makers are the magazine's readers and partners: report, never judge them, their prices or their sales; no praise and no criticism. No causes and no forecasts. Where a possibility has to be mentioned, use "ייתכן". Neutral forms (the plural) where people are mentioned; do not address the reader. Clear, correct Hebrew in a news register, past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention sources, websites or how the text was written.`;
+Also: the importers, dealers and makers are the magazine's readers and partners: report, never judge them, their prices or their sales; no praise and no criticism. No causes and no forecasts, and no explanation of what a recall or a number means. Where a possibility has to be mentioned, use "ייתכן". Neutral forms (the plural) where people are mentioned; do not address the reader. Clear, correct Hebrew in a news register, past tense for what happened. No exclamation marks, no emoji, no English words other than names. Do not mention sources, websites or how the text was written.`;
 export function draftRequest(row, facts, data, prev = "") {
   return {model: MODEL, max_tokens: 16000, thinking: {type: "adaptive"}, output_config: {effort: EFFORT, format: {type: "json_schema", schema: DRAFT_SCHEMA}}, system: DRAFT_SYSTEM,
     messages: [{role: "user", content: `The launch: ${row.maker_display || row.maker} ${row.model}${row.importer ? `, importer ${row.importer}` : ""}.\n<fact_sheet>\n${JSON.stringify({importer: facts.importer, release_date: facts.release_date, facts: facts.facts}, null, 1)}\n</fact_sheet>\n<data>\n${JSON.stringify(data, null, 1)}\n</data>` + (prev ? `\n\nYour previous draft was discarded by the automatic check: ${prev}. Write all the fields again and keep every rule.` : "")}]};
@@ -180,7 +181,7 @@ export function dataHtml(row, d) {
     h += `<div class="dtw"><table class="dt"><thead><tr><th>חודש</th>${c.map(x => `<th>${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${c[0].monthly.map((_, i) => `<tr><td>${MONTHS[i]}</td>${c.map(x => `<td>${fmt(x.monthly[i])}</td>`).join("")}</tr>`).join("")}<tr><td><b>סך הכול</b></td>${c.map(x => `<td><b>${fmt(x.ytd)}</b></td>`).join("")}</tr></tbody></table></div>`;
     const st = c.filter(x => x.active != null);
     if (st.length) {
-      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : ", ואין ביניהם רכבים עם ריקול פתוח ברשימה"}.`).join(" ")} ריקול הוא תיקון שהיבואן מבצע בדרך כלל ללא עלות, ולכן מספר כזה אינו אומר שהדגם מסוכן.</p>`;
+      h += `<h2>על הכביש ובריקולים</h2><p>${st.map(x => `לפי מאגרי משרד התחבורה, ${fmt(x.active)} רכבי ${esc(x.name)} פעילים על הכביש${x.recalls_open_per_1000 ? `, ו-${String(x.recalls_open_per_1000)} מכל 1,000 מהם עם ריקול פתוח` : ", ואין ביניהם רכבים עם ריקול פתוח ברשימה"}.`).join(" ")}</p>`;
       h += `<div class="dtw"><table class="dt"><thead><tr><th>דגם</th><th>רכבים פעילים</th><th>ריקול פתוח לכל 1,000</th></tr></thead><tbody>${st.map(x => `<tr><td>${link(x)}</td><td>${fmt(x.active)}</td><td>${x.recalls_open_per_1000}</td></tr>`).join("")}</tbody></table></div>`;
     }
   }
@@ -258,6 +259,8 @@ export async function build(slug, {dry = false, env = process.env, api = null, f
   else if (api) g("ai", {ok: true, detail: "Claude available"});
   if (api && text) {
     facts = await factSheet(api, {url: row.source_url, text, fetchedAt: now.toISOString()});
+    // a model page often does not name the importer: launches.json keeps the importer by hand, so the draft and the review read the same name
+    if (!facts.importer && row.importer) { facts.importer = String(row.importer).slice(0, 60); facts.importer_from = "launches.json"; }
     g("facts", facts.facts.length >= 3 ? {ok: true, detail: `${facts.facts.length} facts kept, ${facts.dropped} dropped (quote or number not in the release)`} : {ok: false, detail: facts.why ? "fact sheet: " + facts.why : `only ${facts.facts.length} facts kept from the release (${facts.dropped} dropped)`});
   } else g("facts", {ok: false, detail: "no fact sheet"});
   // the draft: two tries, the second told why the first was discarded
