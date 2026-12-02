@@ -1,0 +1,86 @@
+{
+ "slug": "mazda-cx-6e",
+ "at": "2026-12-02T10:15:53.197Z",
+ "dry": false,
+ "result": "held",
+ "reason": "review: the second reading: המשפט \"האחריות לרכב היא שלוש שנים או 100,000 ק״מ, והאחריות לסוללה היא שמונה שנים או 160,000 ק״מ\" כולל ארבעה מספרים, ומותרים שניים לכל היותר. | המשפט \"מאזדה מגיעה להשקה עם 2,713 מסירות מתחילת השנה, לעומת 17,347 באותם חודשים ב-2022\" כולל שלושה מספרים, ומותרים שניים לכל היותר. | \"הטווח המוצהר מגיע עד 484 ק״מ\" ו\"הטווח המוצהר מגיע עד 468 ק״מ\" חוזרים כמעט מילה במילה באותה פסקה. | \"XPeng G6 הגיע ל-1,060 מסירות\" ו\"טסלה Model Y הגיעה ל-3,104 מסירות\" בנויים באותה תבנית משפט. | \"מאזדה CX-5 הוא הדגם המוביל שלה, עם 80% ממסירות היצרנית\" הוא נתון שאין לו קשר מוצהר להשקת CX-6e. | \"זמן הטעינה לפי היבואנית הוא כ-24 דקות\" לא מציין טעינה ממה ועד מה, ולכן הקורא יתקשה להבין את הנתון.",
+ "data_as_of": {
+  "year": 2026,
+  "month": 10,
+  "label": "אוקטובר 2026",
+  "through": "מינואר עד אוקטובר 2026",
+  "market_updated": "2026-11-05",
+  "stats_updated": "2026-11-06",
+  "definitions": {
+   "deliveries": "new private cars delivered in Israel (first registration in the Ministry of Transport registers); every share is of all those deliveries",
+   "by_year": "each year counts the same months, January to אוקטובר, so the years compare",
+   "recalls_open_per_1000": "cars on the road with an open recall, per 1,000 active cars of the model"
+  }
+ },
+ "data_note": "the data part uses the latest month in market.json, אוקטובר 2026; נובמבר 2026 is not out yet (the page says \"נכון לאוקטובר 2026\")",
+ "gates": [
+  {
+   "gate": "kill-switch",
+   "ok": true,
+   "detail": "SEO zone on"
+  },
+  {
+   "gate": "cap",
+   "ok": true,
+   "detail": "0 launch piece(s) this month, the cap is 3"
+  },
+  {
+   "gate": "source",
+   "ok": true,
+   "detail": "fetched www.mazda.co.il"
+  },
+  {
+   "gate": "ai",
+   "ok": true,
+   "detail": "Claude available"
+  },
+  {
+   "gate": "facts",
+   "ok": true,
+   "detail": "11 facts kept, 0 dropped (quote or number not in the release)"
+  },
+  {
+   "gate": "draft",
+   "ok": true,
+   "detail": "Claude's draft passed the text checks"
+  },
+  {
+   "gate": "numbers",
+   "ok": true,
+   "detail": "every number is in the fact sheet or our data"
+  },
+  {
+   "gate": "words",
+   "ok": true,
+   "detail": "no forbidden or judgmental wording"
+  },
+  {
+   "gate": "review",
+   "ok": false,
+   "detail": "the second reading: המשפט \"האחריות לרכב היא שלוש שנים או 100,000 ק״מ, והאחריות לסוללה היא שמונה שנים או 160,000 ק״מ\" כולל ארבעה מספרים, ומותרים שניים לכל היותר. | המשפט \"מאזדה מגיעה להשקה עם 2,713 מסירות מתחילת השנה, לעומת 17,347 באותם חודשים ב-2022\" כולל שלושה מספרים, ומותרים שניים לכל היותר. | \"הטווח המוצהר מגיע עד 484 ק״מ\" ו\"הטווח המוצהר מגיע עד 468 ק״מ\" חוזרים כמעט מילה במילה באותה פסקה. | \"XPeng G6 הגיע ל-1,060 מסירות\" ו\"טסלה Model Y הגיעה ל-3,104 מסירות\" בנויים באותה תבנית משפט. | \"מאזדה CX-5 הוא הדגם המוביל שלה, עם 80% ממסירות היצרנית\" הוא נתון שאין לו קשר מוצהר להשקת CX-6e. | \"זמן הטעינה לפי היבואנית הוא כ-24 דקות\" לא מציין טעינה ממה ועד מה, ולכן הקורא יתקשה להבין את הנתון.",
+   "issues": [
+    "המשפט \"האחריות לרכב היא שלוש שנים או 100,000 ק״מ, והאחריות לסוללה היא שמונה שנים או 160,000 ק״מ\" כולל ארבעה מספרים, ומותרים שניים לכל היותר.",
+    "המשפט \"מאזדה מגיעה להשקה עם 2,713 מסירות מתחילת השנה, לעומת 17,347 באותם חודשים ב-2022\" כולל שלושה מספרים, ומותרים שניים לכל היותר.",
+    "\"הטווח המוצהר מגיע עד 484 ק״מ\" ו\"הטווח המוצהר מגיע עד 468 ק״מ\" חוזרים כמעט מילה במילה באותה פסקה.",
+    "\"XPeng G6 הגיע ל-1,060 מסירות\" ו\"טסלה Model Y הגיעה ל-3,104 מסירות\" בנויים באותה תבנית משפט.",
+    "\"מאזדה CX-5 הוא הדגם המוביל שלה, עם 80% ממסירות היצרנית\" הוא נתון שאין לו קשר מוצהר להשקת CX-6e.",
+    "\"זמן הטעינה לפי היבואנית הוא כ-24 דקות\" לא מציין טעינה ממה ועד מה, ולכן הקורא יתקשה להבין את הנתון."
+   ]
+  },
+  {
+   "gate": "seo",
+   "ok": true,
+   "detail": "seo-check: 0 errors on the page"
+  },
+  {
+   "gate": "images",
+   "ok": true,
+   "detail": "no image outside the ledger (data card)"
+  }
+ ]
+}
