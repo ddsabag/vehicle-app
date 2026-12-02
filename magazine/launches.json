@@ -55,7 +55,8 @@
     "טסלה|MODEL Y"
    ],
    "source_candidate": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
-   "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing"
+   "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing",
+   "official_tried": "2026-12-02T07:59:57.568Z"
   }
  ]
 }
