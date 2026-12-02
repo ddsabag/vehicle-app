@@ -1,6 +1,6 @@
 {
  "slug": "mazda-cx-6e",
- "at": "2026-12-02T10:19:12.497Z",
+ "at": "2026-12-02T10:22:43.557Z",
  "dry": true,
  "result": "publish",
  "reason": "",
@@ -62,13 +62,7 @@
   {
    "gate": "review",
    "ok": true,
-   "detail": "the second reading found no fact, tone or language problem after one revision; style notes: המשפט \"80% מהן היו של מאזדה CX-5\" עוסק בדגם אחר ואינו קשור להשקת CX-6e, ואפשר להשמיט אותו.",
-   "issues": [
-    {
-     "kind": "style",
-     "text": "המשפט \"80% מהן היו של מאזדה CX-5\" עוסק בדגם אחר ואינו קשור להשקת CX-6e, ואפשר להשמיט אותו."
-    }
-   ]
+   "detail": "the second reading found no issue"
   },
   {
    "gate": "seo",

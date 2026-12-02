@@ -1,6 +1,6 @@
 # Launch piece mazda-cx-6e: publish (dry run)
 
-Run: 2026-12-02T10:19:12.497Z. Data: אוקטובר 2026 (market.json 2026-11-05, model/stats.json 2026-11-06).
+Run: 2026-12-02T10:22:43.557Z. Data: אוקטובר 2026 (market.json 2026-11-05, model/stats.json 2026-11-06).
 
 Note: the data part uses the latest month in market.json, אוקטובר 2026; נובמבר 2026 is not out yet (the page says "נכון לאוקטובר 2026").
 
@@ -14,8 +14,8 @@ Note: the data part uses the latest month in market.json, אוקטובר 2026; �
 | draft | pass | Claude's draft passed the text checks |
 | numbers | pass | every number is in the fact sheet or our data |
 | words | pass | no forbidden or judgmental wording |
-| review | pass | the second reading found no fact, tone or language problem after one revision; style notes: המשפט "80% מהן היו של מאזדה CX-5" עוסק בדגם אחר ואינו קשור להשקת CX-6e, ואפשר להשמיט אותו. |
+| review | pass | the second reading found no issue |
 | seo | pass | seo-check: 0 errors on the page |
 | images | pass | no image outside the ledger (data card) |
 
-Fact sheet: https://www.mazda.co.il/model/1004/mazda-cx-6e, fetched 2026-12-02T10:19:12.497Z, 12 facts.
+Fact sheet: https://www.mazda.co.il/model/1004/mazda-cx-6e, fetched 2026-12-02T10:22:43.557Z, 12 facts.
