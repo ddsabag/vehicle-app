@@ -68,6 +68,17 @@ await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
   await part("dCfHour", () => W.cfQuery(env, D, "datetimeHour", 30, D, "datetimeHour_ASC").then(g => g && g.map(x => [x.dimensions.datetimeHour, Math.round(x.sum.visits), x.count])));
   await part("dCfPaths", () => W.cfQuery(env, D, "requestPath", 15).then(g => g && g.map(x => [x.dimensions.requestPath, Math.round(x.sum.visits), x.count])));
 }
+// 2.12.2026 (Dudu: the conversion from a site visit to an app install): new app devices by store source and the site button's tag (utm_content),
+// 7 and 28 days, and the site's visits by operating system (Cloudflare), since only Android visitors can install.
+{ const APPF = { andGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "Android" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
+  for (const [nm, st] of [["cSrc7", "7daysAgo"], ["cSrc28", "28daysAgo"]])
+    await part(nm, () => W.report(env, { dateRanges: [{ startDate: st, endDate: "yesterday" }], dimensions: [{ name: "firstUserSource" }, { name: "firstUserManualAdContent" }, { name: "firstUserCampaignName" }], metrics: [{ name: "newUsers" }], dimensionFilter: APPF, limit: 500 })
+      .then(r => r.map(x => [...x.dimensionValues.map(v => v.value), +x.metricValues[0].value])));
+  await part("cWeb7", () => W.report(env, { dateRanges: [{ startDate: "7daysAgo", endDate: "yesterday" }], dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: ["web_visit", "web_install_click", "car_lookup"] } } }, limit: 10 }).then(r => r.map(x => [x.dimensionValues[0].value, +x.metricValues[0].value])));
+  const td = W.ilDay(Date.now());
+  await part("cCfOs", () => W.cfQuery(env, W.addDays(td, -7), "userAgentOS", 20, W.addDays(td, -1)).then(g => g && g.map(x => [x.dimensions.userAgentOS, Math.round(x.sum.visits), x.count])));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -84,3 +95,4 @@ console.log("written, encrypted; parts with errors:", Object.keys(P).filter(k =>
 // probe: live audit after the month and gate release (live-66)
 // run 2026-12-01 14:30: hourly, per-minute and two-source visit checks for the /live rework
 // run 2026-12-01 22:05: one finished day (1.12) of site visits from every source, old page against new page
+// run 2026-12-02 06:05: site visit to app install conversion
