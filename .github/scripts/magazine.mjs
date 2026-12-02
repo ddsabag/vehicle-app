@@ -32,7 +32,7 @@ if (before.length && M.months[ym] < 0.6 * before.reduce((a, b) => a + b, 0) / be
 const total = M.months[ym], prev = M.months[prevYm] || 0, chg = prev ? (total - prev) / prev * 100 : null;
 const rank = (obj, n) => Object.entries(obj).map(([k, v]) => [k, v[ym] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n);
 const models = rank(M.models, 5).map(([k, n]) => ({name: ((mk, md) => [/^[A-Za-z]/.test(mk) && md.toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, md].filter(Boolean).join(" "))(brandLabel(k.split("|")[0]), pretty(k.split("|").slice(1).join(" "))), key: k, n}));
-const makers = rank(M.makers, 5).map(([k, n]) => ({name: brandLabel(k), n}));
+const makers = rank(M.makers, 5).map(([k, n]) => ({name: pretty(brandLabel(k)), n}));
 const bodies = rank(M.bodies, 3).map(([k, n]) => ({name: k, n, pct: Math.round(n / total * 100)}));
 const sumYtd = y => Object.entries(M.months).filter(([k]) => k.startsWith(String(y)) && Number(k.slice(4)) <= mon).reduce((a, [, v]) => a + v, 0);
 const ytd = sumYtd(year), ytdPrev = sumYtd(year - 1), ytdChg = ytdPrev ? (ytd - ytdPrev) / ytdPrev * 100 : null;
@@ -142,7 +142,7 @@ const swingsHtml = (() => {
   const groups = [["supply_up", "היצע חדש גבוה מהרגיל"], ["supply_down", "היצע חדש נמוך מהרגיל"], ["fleet_wave", "רכבי ליסינג והשכרה לקראת השוק"]].map(([k, h]) => [h, pick(k)]).filter(([, l]) => l.length);
   if (!groups.length) return "";
   // one framing paragraph with the single hedge; each model then gets its figures only (the agent's own hedge after every model is dropped here)
-  const fig = x => String(x).split(/(?<=\.)\s+/).filter(t => !t.includes("ייתכן")).join(" ").trim();
+  const fig = x => String(x).split(/(?<=\.)\s+/).filter(t => !t.includes("ייתכן")).join(" ").trim().replace(/(?<![\d,.])\d{4,}(?![\d,.])/g, n => (+n < 1990 || +n > 2100) ? (+n).toLocaleString("en-US") : n);
   return `<h2>תנודות בהיצע של דגמים</h2><p>השוואה של המסירות ב-${swings.window.length} החודשים האחרונים לאותם חודשים אשתקד, מול השוק כולו. ייתכן שהיצע גבוה מהרגיל ילחץ על מחירי היד השנייה של הדגם, ושהיצע נמוך יתמוך בהם.</p>` + groups.map(([h, l]) => `<div class="card"><b>${esc(h)}</b>${l.map(t => `<p>${pr(dispName(t.m))}: ${plain(fig(t.x))}</p>`).join("")}</div>`).join("");
 })();
 // Claude writes the body only: the title always comes from the data (it names the leader), and numbers get thousands separators (never years)
