@@ -155,6 +155,8 @@ jobs:
               git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }
               gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
               tg "$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"כתבת השקה עלתה למגזין"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"כל הבדיקות עברו, כולל קריאה שנייה מול ההודעה של היבואן."$'\n'"להסרה: $unpub (Run workflow, slug: $slug)"$'\n'"👌 לא צריך לעשות כלום." true summary "mag:pub:$slug" "https://luchit.app/magazine/$slug/"
+              # a piece held before and now out (a hand run after a held one): its mag:fail item closes quietly, the publish notice above says it
+              SLUG="$slug" timeout 30 node --input-type=module -e 'const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); await r.resolve(["mag:fail:" + process.env.SLUG], { tell: false });' >/dev/null 2>&1 || true
               node .github/scripts/flash.mjs content info "המגזין פורסם: $title" "https://luchit.app/magazine/$slug/" || true
             else
               [ "$result" = publish ] && reason="seo-check on the whole site failed after the build"
