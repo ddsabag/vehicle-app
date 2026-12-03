@@ -60,6 +60,10 @@ for (const f of pages) {
     if (/מודל שפה/.test(main)) E(f, 'magazine article still has a "מודל שפה" sentence: the source line replaces it');
     if (/נבדק(?:ה|ו)?\s+ואושר/.test(main)) E(f, 'process note "נבדק ואושר" on a magazine article');
     for (const m of main.matchAll(/<img\b[^>]*>/g)) { const src = attr(m[0], "src") || ""; if (!LEDGER.has(src) && !LEDGER.has(norm(src))) E(f, `image not in magazine/images-ledger.json: ${src.slice(0, 80)}`); }
+    // Dudu 3.12.2026: "כל כתבה עולה עם תמונה מותאמת": the article's own image (magazine-page.mjs figureOf, from its ledger entry), and its file is in the repo
+    const fig = main.match(/<figure class="mimg"><img\b[^>]*>/);
+    if (!fig) E(f, "magazine article without its own image (every article goes up with one: an entry for its page in magazine/images-ledger.json)");
+    else { const n = norm(attr(fig[0], "src") || ""); if (n && n.startsWith(SITE) && !fs.existsSync(decodeURIComponent(n.slice(SITE.length)))) E(f, `the article's image file is not in the repo: ${n.slice(SITE.length, SITE.length + 80)}`); }
   }
   // JSON-LD
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {

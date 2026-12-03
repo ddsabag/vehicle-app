@@ -20,7 +20,8 @@
 //   words         none of magazine-ai.mjs FORBIDDEN_WORDS, nor the launch list below (judgmental words, "זכאי")
 //   review        a second, separate Claude call reads the draft against the fact sheet and the data: {ok, issues[{kind, text}]}; a fact, tone or language issue holds the piece, a style note goes back to the writer once
 //   seo           seo-check.mjs on the built page (--page)
-//   images        every <img> of the page is in magazine/images-ledger.json (no ledger image: a data card, as now)
+//   images        the article shows its own image (Dudu 3.12.2026: "כל כתבה עולה עם תמונה מותאמת"): a ledger entry for its page, and every
+//                 <img> of the page is in magazine/images-ledger.json. No image yet: the piece is held until the SEO thread adds one
 // No key, no SDK, AI=off, or any failed gate: the piece is held (launches.json status held, with the reason) and the workflow keeps the
 // draft on a branch and tells Dudu through alert.mjs. All gates passed: published like the other articles (posts.json, rebuildAll), and the
 // workflow's check-and-publish step pushes it and sends the silent notice with the unpublish link.
@@ -261,8 +262,13 @@ export function imagesGate(html, ledger) {
   // the article itself (its <main>, as seo-check reads it): the site header's logo is not an article image
   const main = (String(html).replace(/<script[\s\S]*?<\/script>/g, "").match(/<main\b[\s\S]*?<\/main>/) || [html])[0];
   const ok = new Set((ledger.images || []).map(x => x.url)), bad = [...main.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]).filter(u => !ok.has(u));
-  return bad.length ? {ok: false, detail: "images not in magazine/images-ledger.json: " + bad.join(", ").slice(0, 200)} : {ok: true, detail: "no image outside the ledger (data card)"};
+  if (bad.length) return {ok: false, detail: "images not in magazine/images-ledger.json: " + bad.join(", ").slice(0, 200)};
+  // Dudu 3.12.2026: every article goes up with its own image (the ledger entry whose page is the article: magazine-page.mjs photoOf)
+  return /<figure class="mimg"><img\b/.test(main) ? {ok: true, detail: "the article's own image, from the ledger"} : {ok: false, detail: "no image for this article yet (magazine/images-ledger.json has no entry for its page): every article goes up with its own image"};
 }
+// held only for its image (every other gate passed; seo-check's only errors are the missing image): the workflow sends the quiet "waits for its image" notice
+export const imageOnly = gates => { const f = gates.filter(x => !x.ok);
+  return f.length > 0 && f.some(x => x.gate === "images") && f.every(x => x.gate === "images" && /^no image for this article yet/.test(x.detail) || x.gate === "seo" && x.detail.replace(/^seo-check: /, "").split("; ").every(e => /without its own image/.test(e))); };
 export function seoGate(html, slug) {
   fs.mkdirSync("out", {recursive: true}); const f = `out/.seo-${slug}.html`; fs.writeFileSync(f, html);
   try { execFileSync("node", [".github/scripts/seo-check.mjs", "--page", f, "--as", `magazine/${slug}/index.html`], {stdio: "pipe"}); return {ok: true, detail: "seo-check: 0 errors on the page"}; }
@@ -381,7 +387,7 @@ async function main(argv) {
   const {report, page: pg} = await build(slug, {dry: argv.includes("--dry")});
   for (const x of report.gates) console.log(`${x.ok ? "pass" : "FAIL"}  ${x.gate.padEnd(11)} ${x.detail}`);
   console.log(`${slug}: ${report.result}${report.dry ? " (dry run: out/launch-" + slug + ".html and out/launch-" + slug + "-gates.json, no site file)" : ""}`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `result=${report.result}\ntitle=${pg.title.replace(/\n/g, " ")}\nreason=${report.reason.replace(/\n/g, " ").slice(0, 400)}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `result=${report.result}\ntitle=${pg.title.replace(/\n/g, " ")}\nreason=${report.reason.replace(/\n/g, " ").slice(0, 400)}\nimage_only=${imageOnly(report.gates) ? 1 : ""}\n`);
   return 0;
 }
 
@@ -414,7 +420,12 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
       && pg.text.includes("[גוף הכתבה]") && !pg.text.includes("ריקול"), "the page: the car first, one segment paragraph with linked rivals, two picked cards, no table and no recall rates"); }
   ok(capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-10-30"}, {slug: "2026-10", date: "2026-11-06"}], "x", new Date("2026-11-29T05:00Z")).ok
     && !capGate([{slug: "a", section: "launch", date: "2026-11-02"}, {slug: "b", section: "launch", date: "2026-11-09"}, {slug: "c", section: "launch", date: "2026-11-20"}], "x", new Date("2026-11-29T05:00Z")).ok, "cap: 3 launch pieces a month");
-  ok(!imagesGate('<img src="https://x/a.jpg" alt="">', {images: []}).ok && imagesGate('<img src="https://x/a.jpg" alt="">', {images: [{url: "https://x/a.jpg"}]}).ok && imagesGate("<p>no image</p>", {images: []}).ok, "images: only the ledger's");
+  ok(!imagesGate('<figure class="mimg"><img src="https://x/a.jpg" alt=""></figure>', {images: []}).ok && !imagesGate('<main><img src="https://x/a.jpg" alt=""></main>', {images: [{url: "https://x/a.jpg"}]}).ok
+    && imagesGate('<main><figure class="mimg"><img src="https://x/a.jpg" alt=""><figcaption>c</figcaption></figure></main>', {images: [{url: "https://x/a.jpg"}]}).ok
+    && !imagesGate("<p>no image</p>", {images: []}).ok, "images: only the ledger's, and no article without its own image");
+  { const noImg = imagesGate("<main><p>x</p></main>", {images: []}), seoImg = {gate: "seo", ok: false, detail: "seo-check: ERROR magazine/x/index.html: magazine article without its own image (every article goes up with one)"};
+    ok(imageOnly([{gate: "words", ok: true}, {gate: "images", ...noImg}, seoImg]) && !imageOnly([{gate: "words", ok: false, detail: "x"}, {gate: "images", ...noImg}])
+      && !imageOnly([{gate: "images", ...noImg}, {gate: "seo", ok: false, detail: "seo-check: ERROR a: without its own image; ERROR b: title missing"}]) && !imageOnly([{gate: "seo", ok: true}]), "held only for its image: the quiet notice, any other failure the usual one"); }
   ok(blocking([{kind: "style", text: "a"}]).length === 0 && blocking([{kind: "style", text: "a"}, {kind: "fact", text: "b"}, {kind: "tone", text: "c"}, {kind: "language", text: "d"}]).length === 3
     && REVIEW_SYSTEM.includes('"style"') && REVIEW_SYSTEM.includes('"fact"'), "the second reading: a style note does not hold the piece; fact, tone and language do");
   { const f = "out/.ap-test.json"; fs.mkdirSync("out", {recursive: true});

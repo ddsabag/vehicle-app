@@ -202,6 +202,24 @@ jobs:
           title=$(node -e 'console.log(require("./magazine/posts.json").find(p=>p.slug==="'$slug'").title)')
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Dudu 3.12.2026: "כל כתבה עולה עם תמונה מותאמת". No image of its own yet (no entry for its page in magazine/images-ledger.json): the
+          # article waits, and the SEO thread adds one (Canva). A data article is written again by the next weekly run and goes up once its image
+          # is in the ledger; the monthly one is kept on a branch with a PR. The router routes mag:img:<slug> to the SEO thread; Dudu does nothing.
+          if ! grep -q '<figure class="mimg"><img ' "magazine/$slug/index.html"; then
+            echo "magazine/$slug has no image of its own: held until one is in magazine/images-ledger.json"
+            if [ "$KIND" = monthly ]; then
+              branch="magazine/$slug"
+              git checkout -b "$branch"
+              git add "${paths[@]}"
+              git commit -m "Magazine: article for $slug (waits for its image)"
+              git push --force origin "$branch"
+              gh pr create --base main --head "$branch" --title "Magazine: $slug (waits for its image)" --body "Every article goes up with its own image: this one has no entry in magazine/images-ledger.json yet, so it was not published." || true
+              tg "$(cls today)"$'\n'"כתבת המגזין החודשית מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא נשמרה בבקשת שינוי (PR) ב-GitHub ולא עלתה לאתר."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה ומבקש ממך אישור לפרסם." true day "mag:img:$slug"
+            else
+              tg "$(cls today)"$'\n'"כתבת נתונים במגזין מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא לא עלתה לאתר, וההרצה השבועית הבאה תכתוב אותה מחדש."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה, והכתבה עולה בהרצה שאחרי." true day "mag:img:$slug"
+            fi
+            exit 0
+          fi
           if node .github/scripts/seo-check.mjs; then
             git add "${paths[@]}"
             git commit -m "$msg"
@@ -209,7 +227,7 @@ jobs:
             gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
             tg "$(cls done)"$'\n'"כתבה חדשה במגזין עלתה לאתר"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"$wline""👌 לא צריך לעשות כלום." true summary "mag:pub:$slug"
             # a held article that is now out (a hand run after a failed one): its mag:fail item closes quietly, the publish notice above says it
-            SLUG="$slug" timeout 30 node --input-type=module -e 'const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); await r.resolve(["mag:fail:" + process.env.SLUG], { tell: false });' >/dev/null 2>&1 || true
+            SLUG="$slug" timeout 30 node --input-type=module -e 'const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); await r.resolve(["mag:fail:" + process.env.SLUG, "mag:img:" + process.env.SLUG], { tell: false });' >/dev/null 2>&1 || true
             node .github/scripts/flash.mjs content info "המגזין פורסם: $title" "https://luchit.app/magazine/$slug/"
           elif [ "$KIND" = monthly ]; then
             branch="magazine/$slug"
