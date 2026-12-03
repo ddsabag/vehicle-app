@@ -1,23 +1,23 @@
 {
  "v": 1,
- "d": "2026-12-02",
- "seed": "20261202",
+ "d": "2026-12-03",
+ "seed": "20261203",
  "cars": 40,
  "sampled": 40,
- "mism": 1,
+ "mism": 0,
  "skipped": 0,
  "refused": 0,
  "fields": {
   "buyer.no_red_flags": [
-   37,
+   36,
    0
   ],
   "buyer.no_red_flags_tag": [
-   15,
+   14,
    0
   ],
   "fee.borrowed_note": [
-   24,
+   25,
    0
   ],
   "fee.licence": [
@@ -25,7 +25,7 @@
    0
   ],
   "identity.buy_steps": [
-   37,
+   36,
    0
   ],
   "identity.colour": [
@@ -69,7 +69,7 @@
    0
   ],
   "insight.age_cancelled": [
-   3,
+   4,
    0
   ],
   "insight.safety_low": [
@@ -86,7 +86,7 @@
   ],
   "message.partial_data": [
    40,
-   1
+   0
   ],
   "mods.checks_line": [
    40,
@@ -109,11 +109,11 @@
    0
   ],
   "owners.current_no_log": [
-   29,
+   27,
    0
   ],
   "owners.durations": [
-   7,
+   10,
    0
   ],
   "owners.first_owner": [
@@ -129,7 +129,7 @@
    0
   ],
   "owners.insight_company_now": [
-   7,
+   10,
    0
   ],
   "owners.insight_dealer_now": [
@@ -137,27 +137,27 @@
    0
   ],
   "owners.insight_lease": [
-   7,
+   10,
    0
   ],
   "owners.insight_new_dealer": [
-   7,
+   10,
    0
   ],
   "owners.insight_rental": [
-   7,
+   10,
    0
   ],
   "owners.insight_short_lease": [
-   7,
+   10,
    0
   ],
   "owners.insight_was_dealer": [
-   7,
+   10,
    0
   ],
   "owners.now_line": [
-   7,
+   10,
    0
   ],
   "owners.timeline": [
@@ -177,11 +177,11 @@
    0
   ],
   "recalls.checked_unlisted": [
-   30,
+   28,
    0
   ],
   "recalls.line_honest": [
-   36,
+   33,
    0
   ],
   "recalls.model_count": [
@@ -208,12 +208,8 @@
    40,
    0
   ],
-  "recalls.open_date": [
-   1,
-   0
-  ],
   "recalls.pending_after_road": [
-   9,
+   10,
    0
   ],
   "recalls.pending_banner": [
@@ -229,15 +225,15 @@
    0
   ],
   "recalls.thin_check": [
-   39,
+   40,
    0
   ],
   "recalls.thin_line": [
-   30,
+   28,
    0
   ],
   "recalls.thin_rows": [
-   36,
+   33,
    0
   ],
   "road.first_date": [
@@ -257,7 +253,7 @@
    0
   ],
   "settlements.scope": [
-   4,
+   5,
    0
   ],
   "specs.axles": [
@@ -345,7 +341,7 @@
    0
   ],
   "specs.wltp_note": [
-   19,
+   21,
    0
   ],
   "status.buy_checklist": [
@@ -353,11 +349,11 @@
    0
   ],
   "status.buy_plan": [
-   37,
+   36,
    0
   ],
   "status.cancel_date": [
-   3,
+   4,
    0
   ],
   "status.cancel_pill": [
@@ -365,11 +361,11 @@
    0
   ],
   "status.cancel_reason": [
-   3,
+   4,
    0
   ],
   "status.cancelled_buy": [
-   3,
+   4,
    0
   ],
   "status.heavy_note": [
@@ -429,7 +425,7 @@
    0
   ],
   "tow.hook": [
-   23,
+   24,
    0
   ],
   "tow.limits": [
@@ -449,16 +445,6 @@
    0
   ]
  },
- "list": [
-  {
-   "id": "c034",
-   "field": "message.partial_data",
-   "shown": "partial-data message shown",
-   "expected": "(none: every dataset answered my reads)",
-   "evidence": "app errs=tag",
-   "car": "סיטרואן ספרד C4 SPACETOURER 2019",
-   "from": "inactive"
-  }
- ],
+ "list": [],
  "auditExit": 0
 }
