@@ -89,6 +89,13 @@ await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
   await part("fOpen", () => W.report(env, { dateRanges: [{ startDate: "2026-10-20", endDate: "today" }], dimensions: [{ name: "date" }, { name: "customEvent:camp" }], metrics: [{ name: "eventCount" }],
     dimensionFilter: { andGroup: { expressions: [APPF, { filter: { fieldName: "eventName", stringFilter: { value: "link_open" } } }] } }, limit: 5000 }).then(rows));
 }
+// 3.12.2026 for the SEO thread (Dudu asked for an SEO/AEO/GEO report on a timeline): site visits and car checks (web) by day and by the page's
+// own source (customEvent:src; google/search = search engines, chatgpt..., perplexity... = AI assistants), since 1.10. Encrypted with the rest.
+{ const WEB = { filter: { fieldName: "platform", stringFilter: { value: "web" } } };
+  await part("sSrc", () => W.report(env, { dateRanges: [{ startDate: "2026-10-01", endDate: "today" }], dimensions: [{ name: "date" }, { name: "customEvent:src" }, { name: "eventName" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [WEB, { filter: { fieldName: "eventName", inListFilter: { values: ["web_visit", "car_lookup"] } } }] } }, limit: 20000 })
+    .then(r => r.map(x => [...x.dimensionValues.map(v => v.value), +x.metricValues[0].value])));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
