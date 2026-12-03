@@ -1,5 +1,5 @@
 {
- "at": "2026-12-03T19:48:03Z",
+ "at": "2026-12-03T20:00:06Z",
  "open": [
   {
    "id": "dealer-pilot-0112",
@@ -901,21 +901,16 @@
    "what": "ריל מהערכה השבועית",
    "src": "auto",
    "st": {
-    "facebook": "planned",
-    "instagram": "planned"
+    "facebook": "done",
+    "instagram": "done"
+   },
+   "link": {
+    "facebook": "https://www.facebook.com/reel/1179171544549738/",
+    "instagram": "https://www.instagram.com/reel/Dgf3n32B3ii/"
    },
    "q": [
     "2026-11-26/k8-reel"
    ]
-  },
-  {
-   "d": "2026-12-03",
-   "t": "21:30",
-   "ch": [
-    "youtube"
-   ],
-   "what": "הריל «המחיר במודעה הגיוני?» עולה ביוטיוב (מתוזמן מהמחשב)",
-   "src": "cowork"
   },
   {
    "d": "2026-12-04",
