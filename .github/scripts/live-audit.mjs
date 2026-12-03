@@ -11,7 +11,7 @@ const E = process.env;
 const WJS = fs.readFileSync(E.W_JS || "worker/live/worker.js", "utf8");
 const WORK = /const work = \(async \(\) => (\(\{[\s\S]*?\}\))\)\(\);/.exec(WJS);
 if (!WORK) throw new Error("liveData's work line changed: update live-audit.mjs");
-const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, collect, onlineNow, realtime, report, cfQuery, ilDay, addDays, REAL };\n";
+const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, collect, onlineNow, realtime, report, cfQuery, ilDay, addDays, REAL, googleToken, SC };\n";
 const tmp = E.W_TMP || "/tmp/live-audit-worker.mjs";
 fs.writeFileSync(tmp, src);
 const toml = fs.existsSync(E.W_TOML || "") ? fs.readFileSync(E.W_TOML, "utf8") : "";
@@ -96,6 +96,12 @@ await part("kvgoalserr", () => ALERTS.get("lv:goals:err", "json"));
     dimensionFilter: { andGroup: { expressions: [WEB, { filter: { fieldName: "eventName", inListFilter: { values: ["web_visit", "car_lookup"] } } }] } }, limit: 20000 })
     .then(r => r.map(x => [...x.dimensionValues.map(v => v.value), +x.metricValues[0].value])));
 }
+// 3.12.2026 for the in-car radiation demand test (Dudu chose a 4-week test): Search Console queries with radiation words, last 90 days.
+await part("gscEmf", async () => { const t = await W.googleToken(env), u = "https://www.googleapis.com/webmasters/v3/sites/" + encodeURIComponent(W.SC) + "/searchAnalytics/query";
+  const q = async (dims, from) => { const r = await fetch(u, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: new Date(Date.now() - 864e5).toISOString().slice(0, 10), dimensions: dims, rowLimit: 25000 }), signal: AbortSignal.timeout(30e3) }); if (!r.ok) throw new Error("gsc " + r.status); return (await r.json()).rows || []; };
+  const from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), re = /קרינ|קרינה|מגנט|emf|אלקטרומגנט|radiation/i;
+  const rows = await q(["query"], from), hit = rows.filter(x => re.test(x.keys[0]));
+  return { from, queries: rows.length, hits: hit.map(x => [x.keys[0], x.clicks, x.impressions, Math.round(x.position * 10) / 10]), pages: (await q(["page"], from)).filter(x => /radiat|emf|קרינ/i.test(decodeURIComponent(x.keys[0]))).map(x => [x.keys[0], x.clicks, x.impressions]) }; });
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
