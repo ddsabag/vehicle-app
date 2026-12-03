@@ -62,7 +62,10 @@ p.src{color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);paddi
 @media(max-width:599px){.grid .pc{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;column-gap:12px;row-gap:4px;align-items:start}.grid .pc .dc{grid-row:1/3;min-height:84px;padding:10px}.grid .pc .dc b{font-size:1.25rem}.grid .pc .dc small{font-size:.72rem}.grid .pc h3{margin:2px 0 0}.grid .pc time{margin:0}}
 .mh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.mh h2{margin-bottom:4px}.mh a{font-size:.9rem}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}.fact{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}.fact small{display:block;font-size:.8rem;color:var(--muted);line-height:1.35}.fact strong{font-size:1.1rem;font-weight:800;line-height:1.3}.fnote{font-size:.85rem;color:var(--muted);margin:0 0 16px}@media(max-width:560px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}`;
+.dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}
+.mimg{margin:0 0 16px}.mimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--line)}.mimg figcaption{margin-top:6px;font-size:.8rem;color:var(--muted)}
+img.ph{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--line)}.cover img.ph{border-radius:12px}
+@media(max-width:599px){.grid .pc img.ph{grid-row:1/3;width:104px;aspect-ratio:4/3}}`;
 export const css = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS) + magCss;
 export const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE, siteHeader);
 export const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
@@ -93,7 +96,7 @@ export function shareRow({slug, title, dek, url}, end = false) {
   return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><span class="lbl">${IC.share}שיתוף הכתבה</span><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">${IC.wa}וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">${IC.fb}פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">${IC.cp}<span>העתקת קישור</span></button></div>`;
 }
 
-// ---- data cards: the article's lead number (no photos in stage 1; magazine/images-ledger.json lists the only images allowed)
+// ---- data cards: the article's lead number (the home cards use them when an article has no photo in magazine/images-ledger.json)
 // statOf: {n, l, m} from an article's HTML: its hero card, else the first row of its ranking, else the count of new models it lists
 export function statOf(html) {
   const h = String(html).match(/<div class="hero"><small>([\s\S]*?)<\/small><strong>([\s\S]*?)<\/strong>(?:<em>([\s\S]*?)<\/em>)?<\/div>/);
@@ -106,6 +109,18 @@ export function statOf(html) {
 }
 const heroOf = s => s ? `<div class="hero"><small>${s.l}</small><strong>${s.n}</strong>${s.m ? `<em>${s.m}</em>` : ""}</div>` : "";
 const dataCard = s => s ? `<div class="dc" aria-hidden="true"><b>${s.n}</b><small>${s.l}</small></div>` : `<div class="dc" aria-hidden="true"><b>לוחית</b><small>מגזין</small></div>`;
+
+// ---- the article's photo (Dudu 3.12.2026: one relevant Canva image per article). The only source is magazine/images-ledger.json: an entry whose
+// page is the article's url gives {url, thumb?, alt, credit, width, height}; seo-check refuses any other <img> on an article. No entry: no photo,
+// and the home cards keep the data card. The share card (og.png) stays the article's data card.
+const LEDGER_FILE = "magazine/images-ledger.json";
+export function photoOf(slug) {
+  let l; try { l = JSON.parse(fs.readFileSync(LEDGER_FILE, "utf8")); } catch { return null; }
+  const page = `${SITE}magazine/${slug}/`;
+  return (Array.isArray(l) ? l : l.images || []).find(x => x && x.page === page && x.url && x.alt && x.credit) || null;
+}
+const figureOf = ph => ph ? `<figure class="mimg"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}"${ph.width ? ` width="${ph.width}" height="${ph.height}"` : ""} decoding="async" fetchpriority="high"><figcaption>${esc(ph.credit)}</figcaption></figure>` : "";
+const thumbOf = ph => `<img class="ph" src="${esc(ph.thumb || ph.url)}" alt=""${ph.width ? ` width="${ph.thumbWidth || ph.width}" height="${ph.thumbHeight || ph.height}"` : ""} loading="lazy" decoding="async">`;
 
 // model pages that exist (and are not redirect stubs of merged pages), linked from the article body
 const modelOk = sl => { try { const h = fs.readFileSync(`model/${sl}/index.html`, "utf8"); return !/<meta http-equiv="refresh"/.test(h.slice(0, 2000)); } catch { return false; } };
@@ -123,15 +138,15 @@ export function article(p) {
   const hero = p.hero != null && p.hero !== "" ? p.hero : heroOf(statOf(body));
   const modified = p.updated || p.modified || p.published;
   // the article's own share card (og-image.mjs: magazine/<slug>/og.png, 1200x630, from the article's data) when it has one, else the site's
-  const og = p.og || SITE + "og.png";
-  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: [og], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
+  const og = p.og || SITE + "og.png", photo = photoOf(p.slug);
+  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: photo ? [photo.url, og] : [og], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
   const share = end => shareRow({slug: p.slug, title: p.title, dek: p.desc, url}, end);
   const hd = head(p.title + " | לוחית", p.desc, url, "article"), withOg = p.og ? hd.split(`content="${SITE}og.png"`).join(`content="${esc(p.og)}"`).replace(/(<meta property="og:image:alt" content=")[^"]*"/, `$1${esc(p.title)}"`) : hd;
   return `${withOg.replace("</head>", ldTag(ld) + (p.faqLd ? ldTag(p.faqLd) : "") + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [p.title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
 <p class="kick"><a class="tag" href="${SITE}magazine/#${sec.id}">${esc(sec.name)}</a></p><h1>${prPlain(p.title)}</h1>
 <p class="byline"><a href="${ABOUT_URL}" rel="author">מערכת לוחית</a> · <time datetime="${esc(p.published)}">${dmy(p.published)}</time>${p.updated ? ` · <span class="upd">עודכן ב-<time datetime="${esc(p.updated)}">${dmy(p.updated)}</time></span>` : ""}</p>
 ${share(false)}
-${hero}
+${figureOf(photo)}${hero}
 <div class="card tldr"><b>בקצרה</b><ul>${p.tldr.map(t => `<li>${t}</li>`).join("")}</ul></div>
 ${p.top || ""}
 <!--mag:body-->${body}<!--/mag:body-->
@@ -176,8 +191,9 @@ export function home(posts) {
   const idxUrl = SITE + "magazine/", stats = new Map();
   for (const p of posts) { try { stats.set(p.slug, statOf(fs.readFileSync(`magazine/${p.slug}/index.html`, "utf8"))); } catch { stats.set(p.slug, null); } }
   const cover = posts[0], rest = posts.slice(1);
-  const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${dataCard(stats.get(p.slug))}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
-  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${dataCard(stats.get(cover.slug))}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
+  const pic = p => { const ph = photoOf(p.slug); return ph ? thumbOf(ph) : dataCard(stats.get(p.slug)); };
+  const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${pic(p)}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
+  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
   const latest = SECTIONS.map(s => [s, posts.find(p => sectionOf(p).id === s.id)]).filter(([, p]) => p && stats.get(p.slug));
   const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.name)}: ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small></div></a>`; }).join("")}</div>` : "";
   const secs = SECTIONS.map(s => [s, rest.filter(p => sectionOf(p).id === s.id)]).filter(([, l]) => l.length)
@@ -242,7 +258,7 @@ export function rebuildAll({sitemap = []} = {}) {
   fs.writeFileSync("magazine/index.html", home(posts));
   fs.mkdirSync("magazine/about", {recursive: true}); fs.writeFileSync("magazine/about/index.html", about());
   fs.writeFileSync("magazine/feed.json", JSON.stringify(feed(posts), null, 1) + "\n");
-  if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit}. seo-check refuses an <img> on an article that is not listed here. Stage 1 has no images: articles show data cards.", images: []}, null, 1) + "\n");
+  if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit, alt, width, height, thumb?}. magazine-page.mjs shows the entry whose page is the article's url; seo-check refuses an <img> on an article that is not listed here.", images: []}, null, 1) + "\n");
   sitemapSet([[SITE + "magazine/", posts[0] && posts[0].date], [ABOUT_URL, ABOUT_UPDATED], ...sitemap]);
   return n;
 }
