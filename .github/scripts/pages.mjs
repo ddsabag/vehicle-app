@@ -299,7 +299,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["מתי משלמים על רכב יד שנייה?", "רק במעמד העברת הבעלות, אחרי שפעלתם לפי השלבים: טסט בתוקף, ריקול שטופל, הסרת שעבוד ושאר הסדרים."]
   ];
   const url = `${SITE}guide/buy-used-car/`, title = "מדריך לקנייה בטוחה של רכב יד שנייה | לוחית", h1 = "מדריך לקנייה בטוחה של רכב יד שנייה";
-  const desc = "שבעה שלבים לקנייה בטוחה של רכב יד שנייה: בדיקות לפי מספר רישוי, משכון ועבר ביטוחי, בדיקה במכון, מה לשקלל במחיר, תשלום והעברת בעלות.";
+  const desc = "שבעה שלבים לקנייה בטוחה: בדיקות מהבית, המוכר והמסמכים, בדיקה במכון, מה לשקלל במחיר ומה לעשות לפני התשלום. כולל סימני אזהרה ושאלות למוכר.";   // unchanged since 11.11 (SEO 21-day rule)
   const pics = Object.values(IMG).map(x => x.url);
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Article", headline: h1, description: desc, inLanguage: "he", mainEntityOfPage: url, datePublished: PUBLISHED, dateModified: UPDATED,
