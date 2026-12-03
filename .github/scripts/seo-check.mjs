@@ -28,6 +28,11 @@ const isStatic = f => f !== "index.html"; // index.html is the app shell: only h
 let LEDGER = new Set();
 try { const lj = JSON.parse(fs.readFileSync("magazine/images-ledger.json", "utf8")); for (const x of Array.isArray(lj) ? lj : lj.images || []) if (x && x.url) { LEDGER.add(x.url); const n = norm(x.url); if (n) LEDGER.add(n); } }
 catch (e) { if (fs.existsSync("magazine")) E("magazine/images-ledger.json", "missing or unreadable: " + e.message); }
+// the buying guide (pages.mjs): its images come only from guide/images-ledger.json, each with width/height, and only the first one loads at once
+let GLEDGER = new Set();
+try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) for (const k of [x && x.url, x && x.small]) if (k) { GLEDGER.add(k); const n = norm(k); if (n) GLEDGER.add(n); } }
+catch (e) { if (fs.existsSync("guide/buy-used-car")) E("guide/images-ledger.json", "missing or unreadable: " + e.message); }
+const isGuide = f => /^guide\/[^/]+\/index\.html$/.test(f);
 const isArticle = f => /^magazine\/(?!about\/)[^/]+\/index\.html$/.test(f);
 for (const f of pages) {
   const h = fs.readFileSync(f, "utf8"), u = urlOf(f), body = h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
@@ -51,6 +56,11 @@ for (const f of pages) {
   for (const m of body.matchAll(/<img\b[^>]*>/g)) if (attr(m[0], "alt") === undefined) E(f, `img without alt: ${(attr(m[0], "src") || "").slice(0, 60)}`);
   // plates: only the made-up sample plates may appear (12-345-67 turned out to be a real car, 7.11.2026); the app page (product) only warns
   for (const m of body.matchAll(/(?<![\d-])(\d{2,3}-\d{2,3}-\d{2,3})(?![\d-])|[?&]plate=(\d{5,8})/g)) { const p = m[1] || m[2]; if (!["76-543-21", "7654321"].includes(p)) (isStatic(f) ? E : W)(f, `plate-like number ${p}: use the sample 76-543-21 / 7654321`); }
+  if (isGuide(f)) { let i = 0; for (const m of ((body.match(/<main\b[\s\S]*?<\/main>/) || [body])[0]).matchAll(/<img\b[^>]*>/g)) { const src = attr(m[0], "src") || "", n = norm(src);
+    if (!GLEDGER.has(src) && !GLEDGER.has(n)) E(f, `image not in guide/images-ledger.json: ${src.slice(0, 80)}`);
+    else if (n && !fs.existsSync(decodeURIComponent(n.slice(SITE.length)))) E(f, `image file not in the repo: ${n.slice(SITE.length, SITE.length + 80)}`);
+    if (!attr(m[0], "width") || !attr(m[0], "height")) E(f, `image without width/height (layout shift): ${src.slice(0, 60)}`);
+    if (i++ && attr(m[0], "loading") !== "lazy") W(f, `image below the first one without loading="lazy": ${src.slice(0, 60)}`); } }
   // magazine article: the byline links to the about page, one source line closes it, no per-article AI sentence or process note
   // ("נבדק ואושר"; the about page explains how articles are written, once), and no image outside magazine/images-ledger.json
   if (isArticle(f) && !noindex.has(u)) {   // an unpublished article's "הכתבה הוסרה" page is noindex and has no article parts
