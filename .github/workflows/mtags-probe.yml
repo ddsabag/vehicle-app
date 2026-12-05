@@ -1,0 +1,28 @@
+name: Marketing tags probe (one-off, probe-perf branch)
+# Read-only, 5.12.2026: every link tag since 20.10 by day (site landings, visits, checks; app opens; new Android devices by the store
+# referrer), for the marketing thread's weekend-audit read. The output is encrypted with .github/seo-data.pub.pem, so no business number is
+# in the log or the branch in clear. Runs on a push to the probe-perf branch only (a new line in .github/mtags-run.txt re-runs it); output
+# on the probe-mtags-out branch.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/mtags-probe.mjs", ".github/workflows/mtags-probe.yml", ".github/mtags-run.txt"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node .github/scripts/mtags-probe.mjs
+        env:
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+      - name: Publish on probe-mtags-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b probe-mtags-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Marketing tags probe (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-mtags-out
