@@ -1,0 +1,38 @@
+name: Weekend audit reads (measurement, probe-perf branch)
+# 5.12.2026: raw GA4, Cloudflare and KV reads for the measurement thread's weekend audit (KPI file, the road redraw, events). Read-only
+# everywhere; the output is encrypted on branch audit1205-out; nothing for main. A run: a new last line in .github/audit1205-run.txt.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/audit1205-probe.mjs", ".github/workflows/audit1205.yml", ".github/audit1205-run.txt"]
+permissions:
+  contents: write
+concurrency: { group: audit1205, cancel-in-progress: false }
+jobs:
+  reads:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: /live's code as it is on main
+        run: |
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:worker/live/worker.js > "$RUNNER_TEMP/w.js"
+          git show FETCH_HEAD:worker/live/wrangler.toml > "$RUNNER_TEMP/w.toml"
+          echo "main $(git rev-parse --short FETCH_HEAD)"
+      - run: node .github/scripts/audit1205-probe.mjs
+        env:
+          W_JS: ${{ runner.temp }}/w.js
+          W_TOML: ${{ runner.temp }}/w.toml
+          W_TMP: ${{ runner.temp }}/audit1205-worker.mjs
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publish on audit1205-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b audit1205-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Weekend audit reads (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" audit1205-out
