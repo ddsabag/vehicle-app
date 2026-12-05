@@ -1,0 +1,1137 @@
+{
+ "v": 5,
+ "month": "2026-12",
+ "used": {
+  "first": 77,
+  "second": 4
+ },
+ "shots": {
+  "api31/320-f130__dark__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/320-f130__dark__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/320-f130__dark__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/320-f130__dark__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the first alert card (התראה אחת ברכב שלכם), the subtitle line at the bottom of the card",
+      "text": "COR...",
+      "what": "The model name in the subtitle is cut with an ellipsis-like truncation, but it sits next to 'ריקול פתוח: טויוטה'; the car name is clipped so the model is hidden. Likely a deliberate truncation, but the visible text is cut mid-word, leaving only 'COR' readable.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the second card in the list, the 'בדיקות אחרונות' plate card at the bottom",
+      "text": "12-345-67",
+      "what": "The plate at the bottom edge is cut by the bottom navigation bar, so its lower part is hidden; this is scroll content under the bar and is not a defect by itself.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/320-f130__dark__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the top bar, under the star and share icons",
+      "text": "נשמר",
+      "what": "The labels \"נשמר\" (saved) and \"שיתוף\" (share) run into each other and read as one jammed word \"שיתוףנשמר\", so the two labels overlap.",
+      "severity": "medium",
+      "confidence": "high"
+     }
+    ]
+   },
+   "second": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "top bar, under the star and share icons",
+      "text": "שיתוףנשמר",
+      "what": "The labels \"נשמר\" and \"שיתוף\" sit side by side with no gap and read as one word \"שיתוףנשמר\". They are jammed together under the icons.",
+      "severity": "low",
+      "since": "2026-12-02"
+     }
+    ],
+    "rejected": 0,
+    "at": "2026-12-02T04:23:27.893Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the table header row, leftmost column in the white card",
+      "text": "טיפ אחו",
+      "what": "The last column header, which should read \"טיפול\", is wrapped onto two lines and its letters are cut off at the left edge of the card, so it reads \"טיפ\" over \"אחו\".",
+      "severity": "medium",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the table header row, leftmost column in the white card",
+      "text": "טיפ אחו",
+      "what": "The last column header is split over two lines as \"טיפ\" and \"אחו\". The word is not whole and is cut at the left edge of the card, so it does not read as a full word (probably \"טיפול\" or \"טיפ אחר\").",
+      "severity": "medium",
+      "since": "2026-11-12"
+     }
+    ],
+    "rejected": 0,
+    "at": "2026-12-02T04:23:27.893Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "contrast",
+      "part": 1,
+      "where": "the plate input in the search box, the digits next to the Israel strip",
+      "text": "76-543-21",
+      "what": "The plate digits are a muted olive-grey on the yellow plate background, so they look faded and are harder to read than a plate should be. This may be the intended placeholder dimness, but the digits look typed rather than empty, so it reads as low contrast.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__auto-dark": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "other",
+      "part": 1,
+      "where": "the plate input's left blue Israeli strip",
+      "text": "IL ישראל",
+      "what": "The Israeli flag strip label reads IL above ישראל, which looks fine; no defect found here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__auto-light": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the footer note at the bottom of the main content, just above the bottom navigation bar",
+      "text": "ואינו מחליף",
+      "what": "The footer sentence ends with \"ואינו מחליף\" at the edge of the visible area, right above the bottom navigation bar. The sentence looks unfinished, so its continuation may be hidden under the bar and not reachable by scrolling.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__auto-live-dark": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the search bar's plate input, the plate-number field with the Israel flag strip on its left",
+      "text": "76-543-21",
+      "what": "The plate is shown in the input with the national strip on the left, which is the expected plate layout; no defect here on closer look, so this entry is not a defect. Ignore.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the 'בדיקות אחרונות' (recent checks) section, the single recent-check card",
+      "text": "12-345-67",
+      "what": "The recent-check card is much narrower than the full-width cards above and sits alone on the right side, leaving the left side empty, so the section looks misaligned with the rest of the column.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__alert-cold-offline": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__alert-owner": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__alert-recall": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the recall card's body paragraph (below the header 'ריקול'), the sentence ending 'נשען על הרשומה שם.'",
+      "text": "",
+      "what": "Line is ragged/unclear but no clear defect; not reporting.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__alert-test": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__app-link": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__compare-link": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__share-text": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__shortcut-compare": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__entry__shortcut-saved": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__keyboard": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the plate input field in the header",
+      "text": "76-543-21",
+      "what": "The typed plate digits are dim yellow on yellow and the plate field looks fine; no clipping is visible. Not a defect on closer look.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the bottom of the scrolling content behind the keyboard, the 'חיפוש דגמים' card",
+      "text": "חיפוש דגמים",
+      "what": "The card is cut off by the keyboard; its subtitle 'דגם, או סוג ותקציב. אפשר גם להשוות עד 3' is partly hidden under the keyboard. This is content scrolling under the keyboard, which is expected, so it is not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__landscape": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "contrast",
+      "part": 1,
+      "where": "the plate input field, the typed number in the yellow plate",
+      "text": "76-543-21",
+      "what": "The typed plate digits are dark olive on the yellow plate background and are hard to read compared with the rest of the screen; the number looks faded.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-extra__launch-dark-early": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__dark__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__dark__cars__check-to-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top of the large card above the table, between the card's top edge and the table's divider line",
+      "text": "",
+      "what": "The card has a blank band of about 60 px above the table divider with no title, label or content, so it looks like a missing header or element.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__dark__home__check-arrow": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the alerts card body paragraph",
+      "text": "מוסיפים רכב לפי מספר הרישוי שלו, או בכוכב שבראש הדוח של רכב שבודקים, ומכאן רואים ריקול פתוח וטסט שמתקרב, ומקבלים התראה לטלפון.",
+      "what": "The paragraph reads correctly right-aligned, so no RTL defect here; the line ending with a comma 'ומכאן' is fine. Possible wording issue: 'בכוכב' (with a star) is odd in context, likely meaning a star icon; not a clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the empty-state card's body paragraph",
+      "text": "מוסיפים רכב לפי מספר הרישוי שלו, או בכוכב שבראש הדוח של רכב שבודקים. מכאן נתריע על ריקול חדש ועל טסט שמתקרב, ואפשר להשוות בין הרכבים.",
+      "what": "The sentence reads awkwardly and includes a likely wrong word: 'או בכוכב' and 'שבודקים' with 'רכב' phrasing is unclear; 'נתריע' and 'טסט' phrasing is acceptable, but the sentence 'מוסיפים רכב לפי מספר הרישוי שלו, או בכוכב שבראש הדוח של רכב שבודקים' has a gender/number mismatch ('שבודקים' should agre",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f100__light__sub__tools-market": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the year chips in the 'בחירת תקופה' card, below the period toggle",
+      "text": "2022",
+      "what": "The year chips wrap so that '2022' sits alone on a second line, left under the chips, while the other four chips share the first row. It looks like a dropped control rather than an intentional arrangement.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f200__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f200__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "top app bar, above the car card",
+      "text": "שיתוף",
+      "what": "The top bar title/labels overlap each other: the blue text 'שיתוף' is drawn over another blue label (appears as 'שיתוף' colliding with 'נמר' / 'שמירה'), producing an unreadable jumble of letters.",
+      "severity": "high",
+      "confidence": "high"
+     },
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "top app bar, left of the plate",
+      "text": "...",
+      "what": "The top action row is cramped: the menu/overflow icon and the star and share icons sit against the status bar, and the label text beneath them is clipped and hidden, so the action labels cannot be read.",
+      "severity": "medium",
+      "confidence": "medium"
+     },
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the 'השוואה' chip on the car card header",
+      "text": "השוואה",
+      "what": "The 'השוואה' chip's text is squeezed against its border with the icon crowded beside it, leaving little room; the label looks tight at this large font size.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the tab row below the warning card",
+      "text": "מפרט",
+      "what": "The tab labels are squeezed: 'מפרט' sits at the left edge of the tab row and is partly clipped by the card edge at 200% font size.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "top app bar, under the star and share icons, left of the plate",
+      "text": "שיתוף",
+      "what": "The labels under the star and share icons overlap each other. The blue text 'שיתוף' is drawn over another label (likely 'שמירה'), leaving a jumbled, unreadable mix of letters.",
+      "severity": "high",
+      "since": "2026-11-30"
+     }
+    ],
+    "rejected": 1,
+    "notes": [
+     {
+      "claim": "The top action row is cramped: the menu/overflow icon and the star and share icons sit against the status bar, and the label text beneath them is clipped and hi",
+      "why": "The icons (star, share, '...') are fully drawn and not cut off. The label problem is overlap, which is already covered by claim 1. The label text is not cut off by an edge."
+     }
+    ],
+    "at": "2026-12-02T04:23:27.893Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "api31/411-f200__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f200__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the settings sheet, the 'רקע' segmented control in the appearance section",
+      "text": "בהיר כהה לפי המכשיר",
+      "what": "The segmented control's options are crowded at 200% font: 'לפי המכשיר' runs to the left edge of the white pill and nearly touches the control's border, so the label looks squeezed; this is a tight fit rather than clearly clipped.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the bottom of the settings sheet, below the 'תצוגה פשוטה' card",
+      "text": "החראוח",
+      "what": "The section heading at the bottom ('החראוח' as read, likely 'התראות') is cut off by the bottom navigation bar area and the sheet ends right under it, so the heading is partly hidden and the rest of the sheet's content is not reachable on this screen.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/411-f200__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/320-f130__dark__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/320-f130__dark__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, to the right of the plate number",
+      "text": "",
+      "what": "The chevron at the top right appears to point left (‹). In a right-to-left layout a back action should point right, so this may be the wrong direction. Low confidence because the glyph is small and hard to read.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/320-f130__dark__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/320-f130__dark__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/320-f130__dark__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/360-f130__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/360-f130__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/360-f130__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the table header of the car list card, the column at the left edge of the card",
+      "text": "טיפ אחנ",
+      "what": "The last column header is squeezed into a narrow column and wraps badly. It reads as 'טיפ' over 'אחו', so the word 'אחרון' is cut off and cannot be read in full.",
+      "severity": "medium",
+      "confidence": "medium"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top of the car list card, above the table header",
+      "text": "",
+      "what": "The card starts with a large empty band above the divider line and the table header, with no visible content in it. It looks like a missing control or heading.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the table header of the car list card, the leftmost column at the card's left edge",
+      "text": "טיפ אחו",
+      "what": "The last column header is squeezed into a narrow column and shows 'טיפ' over 'אחו'. The word 'אחו' is not a full word and the header looks like 'טיפ אחרון' cut off. The column's content is only a dash.",
+      "severity": "medium",
+      "since": "2026-11-12"
+     }
+    ],
+    "rejected": 0,
+    "at": "2026-12-02T04:23:27.893Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "api35/360-f130__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/360-f130__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "second card in the top list, the 'יש לכם כבר רכב?' card's title",
+      "text": "יש לכם כבר רכב? פתחו לו תיק",
+      "what": "At 130% font the title wraps so that the single word 'תיק' sits alone on its own line, leaving an awkward ragged break in the heading. It is readable, so this is a minor blemish.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__auto-dark": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__auto-light": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__auto-live-dark": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "contrast",
+      "part": 1,
+      "where": "the plate input field in the search bar, the typed number in the large yellow field",
+      "text": "76-543-21",
+      "what": "The typed plate digits are drawn in a darker olive-yellow on the yellow field, so they look dim and are harder to read than the rest of the screen. This may be intentional styling, so it is only a possible contrast problem.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__alert-cold-offline": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__alert-owner": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__alert-recall": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__alert-test": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__app-link": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__compare-link": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__share-text": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__shortcut-compare": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top of the screen header area, the search field's instructional text above the field",
+      "text": "",
+      "what": "Not a clear defect; no issue reported here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__entry__shortcut-saved": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card, chevron icon at the top left of the card",
+      "text": "",
+      "what": "The chevron beside the plate points left, which for an open/forward action in RTL is correct; no defect here. Not reporting.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__keyboard": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the plate input row, the field's clipboard icon at the right end",
+      "text": "",
+      "what": "The plate input shows the value 76-543-21 with the flag strip IL ישראל on the left; the layout looks intact, so no clear defect here. Left empty intentionally.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-extra__launch-dark-early": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__dark__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__dark__cars__check-to-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top of the cars table card, between the card's upper edge and the divider line above the column headers",
+      "text": "",
+      "what": "The card has a large empty band above the column headers (רכב, טסט, ריקול, טיפול אחרון), with no content, so it looks like a missing summary or a failed load.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__dark__home__check-arrow": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f100__light__sub__tools-market": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the year chips under 'בחירת תקופה' card",
+      "text": "2022",
+      "what": "The 2022 chip wraps alone onto its own second line, while 2023, 2024, 2025 and 2026 share the first line. It looks like a dropped control rather than an intentional row.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f200__light__alerts__tour-alerts": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f200__light__car__check-check": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "cut_text",
+      "part": 1,
+      "where": "the tab row in the card below the recall card, on the selected 'סקירה' tab (blue pill at the right end)",
+      "text": "סקירה",
+      "what": "The selected tab's label looks cramped and nearly touches the edges of its blue pill at 200% font size; the text may be slightly clipped at its right edge. Low confidence, since the screenshot resolution makes this hard to confirm.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f200__light__cars__tour-cars": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f200__light__home-settings__tour-settings": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api35/411-f200__light__home__tour-home": {
+   "code": "e8817ab5b4f4.1f7cde2f877b",
+   "at": "2026-12-02T04:23:27.893Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "api31/360-f130__light__sub-compareSheet__compare-compare": {
+   "code": "2e393a90a88f.2aef413c98e1",
+   "at": "2026-11-22T05:18:36.373Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-11-22"
+  }
+ },
+ "fails": {},
+ "known": [
+  {
+   "kind": "cut_text",
+   "text": "טיפ אחו",
+   "since": "2026-11-12",
+   "seen": "2026-12-02"
+  },
+  {
+   "kind": "overlap",
+   "text": "שיתופנשמר",
+   "since": "2026-11-30",
+   "seen": "2026-11-30"
+  },
+  {
+   "kind": "overlap",
+   "text": "שיתוף שמור",
+   "since": "2026-11-30",
+   "seen": "2026-12-02"
+  },
+  {
+   "kind": "layout",
+   "text": "שיתוףנשמר",
+   "since": "2026-12-02",
+   "seen": "2026-12-02"
+  }
+ ]
+}

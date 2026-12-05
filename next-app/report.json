@@ -1,0 +1,87 @@
+{
+ "v": 5,
+ "at": "2026-12-02T04:23:27.893Z",
+ "source": "app",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/46808617217",
+ "code": "e8817ab5b4f4.1f7cde2f877b",
+ "mode": "batch",
+ "counts": {
+  "shots": 77,
+  "kept": 0,
+  "first": 77,
+  "second": 4,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 22,
+  "errors": 0,
+  "findings": 4,
+  "new": 1,
+  "rejected": 1,
+  "misreads": 4
+ },
+ "month": {
+  "first": 77,
+  "second": 4,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "api31/360-f130__light__car__check-check",
+   "kind": "layout",
+   "part": 1,
+   "where": "top bar, under the star and share icons",
+   "text": "שיתוףנשמר",
+   "what": "The labels \"נשמר\" and \"שיתוף\" sit side by side with no gap and read as one word \"שיתוףנשמר\". They are jammed together under the icons.",
+   "severity": "low",
+   "since": "2026-12-02",
+   "new": true
+  },
+  {
+   "shot": "api31/360-f130__light__cars__tour-cars",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "the table header row, leftmost column in the white card",
+   "text": "טיפ אחו",
+   "what": "The last column header is split over two lines as \"טיפ\" and \"אחו\". The word is not whole and is cut at the left edge of the card, so it does not read as a full word (probably \"טיפול\" or \"טיפ אחר\").",
+   "severity": "medium",
+   "since": "2026-11-12",
+   "new": false
+  },
+  {
+   "shot": "api31/411-f200__light__car__check-check",
+   "kind": "overlap",
+   "part": 1,
+   "where": "top app bar, under the star and share icons, left of the plate",
+   "text": "שיתוף",
+   "what": "The labels under the star and share icons overlap each other. The blue text 'שיתוף' is drawn over another label (likely 'שמירה'), leaving a jumbled, unreadable mix of letters.",
+   "severity": "high",
+   "since": "2026-11-30",
+   "new": false
+  },
+  {
+   "shot": "api35/360-f130__light__cars__tour-cars",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "the table header of the car list card, the leftmost column at the card's left edge",
+   "text": "טיפ אחו",
+   "what": "The last column header is squeezed into a narrow column and shows 'טיפ' over 'אחו'. The word 'אחו' is not a full word and the header looks like 'טיפ אחרון' cut off. The column's content is only a dash.",
+   "severity": "medium",
+   "since": "2026-11-12",
+   "new": false
+  }
+ ],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "api31/411-f200__light__car__check-check",
+   "claim": "The top action row is cramped: the menu/overflow icon and the star and share icons sit against the status bar, and the label text beneath them is clipped and hi",
+   "why": "The icons (star, share, '...') are fully drawn and not cut off. The label problem is overlap, which is already covered by claim 1. The label text is not cut off by an edge."
+  }
+ ],
+ "errors": []
+}

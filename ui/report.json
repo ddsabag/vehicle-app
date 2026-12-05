@@ -1,0 +1,52 @@
+{
+ "v": 5,
+ "at": "2026-12-05T11:10:06.714Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/47510481745",
+ "code": "9ba85a0bc705",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 300,
+  "first": 84,
+  "second": 1,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 117,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 3,
+  "misreads": 33
+ },
+ "month": {
+  "first": 984,
+  "second": 11,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-ask-above-buy-390-dark",
+   "claim": "A toast message sits on top of the question list and covers the end of the list items (the first item's text is hidden behind it, e.g. the start of the bullet a",
+   "why": "The toast is a temporary floating message fixed to the screen, drawn over content that scrolls under it, which the rules say is not a defect."
+  },
+  {
+   "shot": "buy-km-low-overview-390-dark",
+   "claim": "A white toast notification sits on top of the 'עלה לכביש' label and date row, hiding the label's text (only 'עלה לכבי' and '05/2021' partly visible), so the veh",
+   "why": "This is a transient toast, shown briefly after the user taps 'נשמר'. It is a floating notification drawn over scrolling content, which is expected, not a defect."
+  },
+  {
+   "shot": "shared-recv-buy-320-light",
+   "claim": "The step card labels 'ביום הרכישה' and 'לפני שמירת' (second-to-last and last cards) are cut off by the bottom sheet that covers them; the label text is hidden u",
+   "why": "The fixed bottom sheet covers content that scrolls beneath it. That is scrolling behaviour, not a defect. The labels are also not the ones the claim names: the cards read 'ביום הרכישה', 'לפני' and 'לפ"
+  }
+ ],
+ "errors": []
+}

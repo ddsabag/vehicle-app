@@ -1,0 +1,5148 @@
+{
+ "v": 5,
+ "month": "2026-12",
+ "used": {
+  "first": 300,
+  "second": 1
+ },
+ "shots": {
+  "checked-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card's header, the buttons on the left of the title",
+      "text": "השוואה",
+      "what": "The compare button text is shown beside a small icon, but the label is fine; no defect found here on closer look, so this entry is withdrawn.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'מרווח טיפולים' card, the source line",
+      "text": "מקור: אתר טויוטה ישראל. המרווחים עשויים להשתנות בין גרסאות ושנתונים",
+      "what": "Sentence reads fine; no defect in this line. Withdrawn.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 5,
+      "where": "the footer link grid, the 'דגמים נפוצים' row under the footer",
+      "text": "דגמים נפוצים בישראל",
+      "what": "The footer link 'דגמים נפוצים בישראל' wraps onto two lines while the other links in its column are on one line, making the grid look uneven.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "top bar, at the right screen edge, beside the plate number",
+      "text": "",
+      "what": "The back chevron at the right edge points left (\"<\"). In this right-to-left layout, a back control should point right, so this reads as a forward arrow.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "checked-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "top bar, at the far right edge beside the plate badge",
+      "text": "<",
+      "what": "The chevron at the top right points left. In this right-to-left layout a back control should point right, so this arrow may point the wrong way for a back action.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "ev-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the recall warning card, first paragraph",
+      "text": "מידע על ריקולים לא זמין כרגע.",
+      "what": "The word 'ריקולים' is a misspelling of 'ריקולים'? Actually the common term is 'ריקולים' spelled correctly here; no defect. Instead the sentence 'ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב' is fine. Not reporting.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the pink recall warning card, first line of the body text",
+      "text": "מידע על ריקולים לא זמין כרגע.",
+      "what": "The word 'ריקולים' is a misspelling of 'ריקולים' spelled 'ריקולים' vs correct 'ריקולים'; the standard Hebrew term is 'ריקולים' (recalls) and the text reads 'ריקולים' consistently, so this is uncertain; low confidence only.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the buying-tab recommendations row, first card in the row",
+      "text": "לפני שנפגשים",
+      "what": "The label 'לפני שנפגשים' fills its card edge to edge with no padding on the highlighted card, reading as cramped against the card border.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 3,
+      "where": "the price section, the input row under 'המחיר שהמוכר מבקש'",
+      "text": "שמירה כמועמד",
+      "what": "The 'שמירה כמועמד' outlined button is placed in a row with an input; the input is shorter than expected and the two controls appear uneven in width versus the card's inner edge, looking unbalanced.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 4,
+      "where": "the 'איך הדגם הזה מחזיק' card, the data table",
+      "text": "במצוע לשנתון: 3.6%",
+      "what": "The red label 'במצוע לשנתון:' is wrapped onto two lines and split from its value '3.6%', so the label and value look misaligned in the table cell.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "list-reloading-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the warning banner under the car card",
+      "text": "ייתכן שהרכב נכלל בריקול חדש",
+      "what": "The banner text is aligned to the right while the chevron sits at the left; this is consistent RTL, so no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card's plate badge in the top bar",
+      "text": "123-45-678",
+      "what": "The plate badge is fine; no defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the 'אפשר להעביר בעלות?' card, its sub-line",
+      "text": "יש דבר אחד להסדיר לפני העברה. בלעדיו ייתכן שלא תוכלו להעביר בעלות ביום העסקה.",
+      "what": "The sentence reads 'ייתכן שלא תוכלו' which is acceptable; the card text is legible. No clear typo.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "other",
+      "part": 5,
+      "where": "the 'איך הדגם הזה מחזיק' comparison table, first row's left cell",
+      "text": "במצוע לשנתון: 3.6%",
+      "what": "The 'במצוע' label appears misspelled; the word should read 'ממוצע' and the row's label is cut across three lines, leaving the comparison label hard to read.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 6,
+      "where": "the footer link columns",
+      "text": "מדיניות פרטיות",
+      "what": "Footer link columns are tightly packed with uneven spacing between the three columns, but readable; not a clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the buy tab's 'ליווי קנייה' step chips, the first chip",
+      "text": "לפני שנפגשים",
+      "what": "Chip label reads 'לפני שנפגשים' and fits its box; not a defect on its own, no issue reported.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the recall warning banner at the top of the car card area",
+      "text": "ייתכן שהרכב נכלל בריקול חדש",
+      "what": "The banner text is cut at its left edge by the chevron area? Actually the text reads fine; no defect found here.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the first bullet under כדאי לבדוק",
+      "text": "ייתכן ריקול חדש לדגם, עוד בלי פירוט לפי רכב",
+      "what": "The bullet dot sits at the right edge while the Hebrew sentence aligns right, which is consistent; no clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "maybe-recall-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, next to the make name",
+      "text": "טויוטה COROLLA",
+      "what": "Make and model read fine; no defect here. (Not an issue.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card, right under the title area",
+      "text": "",
+      "what": "The top plate box '123-45-678' is fine, but the blue text 'לבן' and the car title are fine; no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 3,
+      "where": "the price section, the price input row",
+      "text": "המחיר שהמוכר מבקש",
+      "what": "The price input field shows only the ₪ unit with no value and the 'שמירה כמועדף' button sits beside it; this is acceptable for an empty input, so nothing to report.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'מה אי אפשר לדעת ממאגרי משרד התחבורה' paragraph in the 'מה נבדק' card",
+      "text": "שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה אפשר לבדוק בשלב הראשון ברשימה \"לפני שקונים\".",
+      "what": "The text is a long grey paragraph and reads normally; no clear typo found.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 6,
+      "where": "the footer link columns, 'בדיקת רכב' column",
+      "text": "דגמים נפוצים בישראל",
+      "what": "The footer's column label 'דגמים נפוצים בישראל' wraps onto two lines while its neighbours do not, slightly uneven but not broken.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-recalls-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-recalls-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-recalls-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-recalls-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "open-recall-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-file-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-file-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-file-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-file-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the top-left button",
+      "text": "השוואה",
+      "what": "The button reads \"השוואה\" but the glyphs appear as a single odd shape; low-confidence reading only, no clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the top-right button",
+      "text": "השוואה",
+      "what": "Not a defect; ignore.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the owner card, the 'בעלות' row",
+      "text": "פרטי",
+      "what": "The 'פרטי' badge sits in the row far from the title with a large empty gap between it and the chevron, looks slightly uneven but is not broken.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "other",
+      "part": 2,
+      "where": "the footer, the 'דגמים נפוצים' accordion row",
+      "text": "דגמים נפוצים",
+      "what": "The accordion row label duplicates the footer link 'דגמים נפוצים בישראל' in the grid above; this is a repeated element, not clearly broken.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the year chip",
+      "text": "2021",
+      "what": "Not a defect by itself; no issue here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the info banner under the header, its chevron on the left side",
+      "text": "",
+      "what": "The chevron on the left of the banner 'אין ריקול פתוח ברשימה לפי מספר רישוי' points down, which is a plausible expand control, so this is likely fine; not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "owner-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "other",
+      "part": 6,
+      "where": "the footer's link grid, 'בדיקת רכב' column, and the expandable section below it",
+      "text": "דגמים נפוצים",
+      "what": "The text 'דגמים נפוצים' appears twice: once as a link in the footer grid and again as an accordion header with a chevron just below. It looks like a duplicated element.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the car card's header, top-right plate/number area",
+      "text": "123-45-678",
+      "what": "The plate is shown in a yellow plate box with a blue strip on the left; this is a plate design, not a defect. No issue here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top app bar, plate chip to the left of the share/save icons",
+      "text": "123-45-678",
+      "what": "The plate chip sits in the top bar with the share and save labels; the row looks crowded but the plate is fully visible, so this is not a defect on closer look. No real issue to report here.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the main car card's status badge row",
+      "text": "טסט עד 01/2028",
+      "what": "The test-validity badge reads the date as 01/2028 while the details section below shows 06/01/2028 in the same card group; the date order differs between the two places (month/year versus day/month/year), which looks inconsistent.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "petrol-clean-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the recall warning card, first paragraph",
+      "text": "מאגר הריקולים",
+      "what": "The word is spelled 'ריקולים' (should be 'ריקולים' is consistent with the rest of the card), but the same card's heading says 'מידע על ריקולים לא זמין כרגע' while the body text uses 'הריקולים' consistently; the spelling 'ריקולים' instead of 'ריקלים'/'ריקולים' appears throughout the page as a misspel",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the buying tab's content header card, first list item in part 2",
+      "text": "שאלות למוכר בוואטסאפ",
+      "what": "The button label reads 'שאלות למוכר בוואטסאפ' with the word 'בוואטסאפ' written as one word; fine, but the green button text is legible only at low contrast against the dark green fill.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "contrast",
+      "part": 1,
+      "where": "the red recall warning card, grey explanatory paragraph below the search button",
+      "text": "מספר הרישוי יועתק, ותדביקו אותו באתר. באתר היבואן מופיעות גם קריאות שירות שאינן ריקול בטיחותי.",
+      "what": "Grey secondary text on the dark red card is somewhat low contrast but readable; not a clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the 'הורדה או הדפסה של רשימת הבדיקות (PDF)' button row",
+      "text": "הורדה או הדפסה של רשימת הבדיקות (PDF)",
+      "what": "Button label is wrapped onto two lines with the icon aligned right; acceptable, not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 4,
+      "where": "the 'מרווח טיפולים' card in part 5 and the price card in part 2",
+      "text": "",
+      "what": "The price section has a large empty input area next to 'שמירה כמועמד'; this is by design, not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the second line of the buy tips card, last bullet 'תיק הרכב: מה הבא, טיפולים ומסמכים, בטלפון'",
+      "text": "",
+      "what": "Not clearly a defect; skipped.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the 'לפני שנפגשים' section, the check button 'בדיקת שעבוד ברשם המשכונות' below the step 1 header",
+      "text": "בדיקת שעבוד ברשם המשכונות",
+      "what": "This check button stops at about 640 px while the full-width buttons above and below it reach about 715 px, so its right edge looks misaligned with the rest of the card. It may be a deliberate choice, so the confidence is low.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-specs-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-specs-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-specs-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "recall-unknown-specs-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-buy-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "top app bar, far right edge, next to the yellow plate badge",
+      "text": "",
+      "what": "The chevron at the far right of the top bar points left, which reads as a forward or open arrow. If it is a back button, in right-to-left it should point right. Low confidence because the screen's purpose is unclear.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-buy-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-buy-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-buy-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-overview-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the saved-copy notice card at the top, the first line of the text",
+      "text": "אין חיבור למשרד התחבורה, ולכן מוצגים נתונים שנשמרו ב-18/11/2026. ייתכן שהם לא מעודכנים.",
+      "what": "The notice text reads oddly: the sentence ends with a period placed after the date and a second clause; the word order 'ייתכן שהם לא מעודכנים' is acceptable, so this is not clearly a typo. Not reported as a defect on its own.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the car card's status tags row, the green tag",
+      "text": "טסט עד 01/2028",
+      "what": "The date in the green tag is shown as 01/2028 while the test-validity row below shows 04/01/2028; this is test data inconsistency rather than a visible defect, so it is not a layout issue.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-overview-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-overview-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-overview-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-specs-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-specs-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-specs-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "saved-copy-specs-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-alerts-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the bottom navigation bar, the bell tab with its badge",
+      "text": "",
+      "what": "The notification badge '2' sits on the bell icon, which is a normal badge and not a defect; nothing here to report.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-alerts-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-alerts-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-alerts-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the bottom navigation bar, the footer text 'רדיפת רכב לפי מספר רישוי' line at the bottom edge above the nav bar",
+      "text": "",
+      "what": "The footer text line 'רדיפת רכב לפי מספר רישוי. מהנתונים הפתוחים של' is partly hidden under the fixed bottom navigation bar; this is scrolling content under a fixed bar, so not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-bulk-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-bulk-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-bulk-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "footer, third column header above the links",
+      "text": "מידע משפטי",
+      "what": "The footer heading appears with a gap inside the word as \"מידע מש פטי\", which looks like a broken word or a spelling error. Low confidence because it may be only a rendering artifact at this size.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-bulk-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the price-range slider card, below the slider",
+      "text": "טווח משוער 75–68 אלף ₪ (הערכה)",
+      "what": "The estimated range is written as 75–68, starting with the higher number, so it reads as a reversed range. The slider labels also show 75 on the left and 68 on the right. The range should likely read 68–75.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "price estimate slider, below the slider track",
+      "text": "טווח משוער 75–68 אלף ₪ (הערכה)",
+      "what": "The estimated range is written high to low (75–68), so the bounds read backwards. The labels under the track also show 75 on the left and 68 on the right, so the range order looks wrong.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the price range text under the slider in the car card at the top of part 2",
+      "text": "טווח משוער 75–68 אלף ₪ (הערכה)",
+      "what": "The estimated price range is written high to low (75–68), which reads backwards for a range; it would normally be 68–75. The slider labels 75 and 68 are also placed in an odd order.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-empty-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-empty-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-empty-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-empty-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-table-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the cars card, above the table's top divider line",
+      "text": "",
+      "what": "The card has a large empty band above the divider line at the top of the table, with no heading or content, so it looks like a missing title or a spacing bug.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-table-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top part of the cars card, above the table divider line",
+      "text": "",
+      "what": "The card has a large empty band above the thin horizontal line, with no heading or content, so it looks like a missing title or a layout gap.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-table-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top of the cars table card, above the divider line",
+      "text": "",
+      "what": "The card has a large empty band above the divider line and above the table header, with no visible title or content. It looks like a missing element, such as a card heading or summary that did not render.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-cars-table-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the cars table card, the empty band between the card's top edge and the horizontal divider line above the table",
+      "text": "",
+      "what": "The card has a large empty area above the table header, with nothing in it, so it looks like a heading, filter or tab row failed to render.",
+      "severity": "medium",
+      "confidence": "medium"
+     },
+     {
+      "kind": "other",
+      "part": 2,
+      "where": "the footer link column header at the top right of the link grid",
+      "text": "מידע מש פטי",
+      "what": "The header 'מידע משפטי' shows a visible gap inside the word ('מש פטי'), which looks like a broken word rather than normal spacing.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the cars table card, between the card's top edge and the divider line above the table header",
+      "text": "",
+      "what": "The white card has an empty band of about 90px above the divider line and the table header (רכב, טסט, ריקוב, טיפול אחרון). Nothing is in it, so a card title or toolbar looks like it failed to render.",
+      "severity": "medium",
+      "since": "2026-11-30"
+     }
+    ],
+    "rejected": 0,
+    "at": "2026-11-30T21:37:43.417Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "screen-home-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the magazine card, the link at the bottom of the card, under the last article",
+      "text": "לכל הכתבות ›",
+      "what": "The chevron after 'לכל הכתבות' points right, but in this right-to-left layout a forward or open link's chevron should point left, as the other chevrons on the page do.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the link at the bottom of the magazine card",
+      "text": "לכל הכתבות ›",
+      "what": "The chevron after \"לכל הכתבות\" points right, but in this right-to-left layout a 'see all' link should point left (‹). The arrow points the wrong way for where it leads.",
+      "severity": "low",
+      "confidence": "medium"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the line of text under the header, above the first card",
+      "text": "באפליקציה; התראות על ריקול וטסט · Google Play",
+      "what": "The semicolon after \"באפליקציה\" looks like a wrong mark; a colon (:) is expected before the list of features in Hebrew.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the \"לכל הכתבות\" link under the magazine articles",
+      "text": "לכל הכתבות ›",
+      "what": "The chevron after the link points right, but in this right-to-left layout a forward link's chevron should point left, as the other chevrons on the page do.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-new-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the magazine card, link under the three article cards",
+      "text": "לכל הכתבות ›",
+      "what": "The arrow after 'לכל הכתבות' (all articles) points right, which in right-to-left reads as 'back'. Elsewhere on the page the forward/open chevrons point left, so this one is inconsistent with its meaning.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-new-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the link at the bottom of the magazine card",
+      "text": "לכל הכתבות ›",
+      "what": "The forward chevron after 'לכל הכתבות' points right, but in right-to-left layout 'more/forward' should point left. The other chevrons on the page point left.",
+      "severity": "low",
+      "confidence": "medium"
+     },
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the third article card in the magazine list",
+      "text": "מה נמכר באוקטובר 2026: XPeng G6 בפסגה",
+      "what": "The colon after '2026' renders at the wrong end of the phrase, so the title reads as 'XPeng G6 :2026' instead of having the colon follow the date.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-new-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the first line under the header, the app-store credit line",
+      "text": "באפליקציה: התראות על ריקול וטסט · Google Play",
+      "what": "The line mixes Hebrew and an English store name; the English 'Google Play' link sits at the left while the Hebrew runs right to left, which reads acceptably, so this is not clearly a defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the paragraph under the section heading 'לפני שקונים רכב, בודקים אותו כאן'",
+      "text": "מספר רישוי אחד: ריקולים, בעלים, ק\"מ ומחיר משוער, בשניות.",
+      "what": "Spelling: 'ריקולים' is a misspelling of 'ריקולים' is consistent with the rest of the app, so this is not flagged; no clear typo here.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the tool list card, the 'חיפוש דגמים' row chevron and others",
+      "text": "<",
+      "what": "The chevrons on the tool rows point left, which is the correct direction for opening in right-to-left layout; not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the footer link columns, the 'דגמים נפוצים בישראל' link",
+      "text": "דגמים נפוצים בישראל",
+      "what": "The footer link column is misaligned: the 'בדיקת רכב' column header and its links sit in a different x position than the 'לוחית' and 'מידע משפטי' columns, and the two-line link wraps, leaving uneven row spacing in the footer grid.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "screen-home-new-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-buy-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the settlement warning card's title",
+      "text": "ייתכן שמגיעה הטבה מהסדר פשרה",
+      "what": "Reads acceptably; no clear defect found here, so this entry is not a real issue.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-buy-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-buy-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-buy-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "other",
+      "part": 3,
+      "where": "the 'מרווחי טיפול מלאים' card, the 'להורדה מ-Google Play' outlined button",
+      "text": "להורדה מ-Google Play",
+      "what": "The button shows a share icon (three connected dots) at its right edge, which does not match a download action and may confuse users. This is a low-confidence visual inconsistency.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-overview-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-overview-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-overview-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-overview-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-recalls-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-recalls-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-recalls-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-recalls-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-specs-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-specs-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-specs-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "settlement-only-specs-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-buy-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's status chips, the red chip at the top right of the car card",
+      "text": "טסט לא בתוקף",
+      "what": "Reads as a normal Hebrew status chip; no defect on closer look, so this is not a real issue.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-buy-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the second line under the model name",
+      "text": "לבן",
+      "what": "Not a defect; ignore. (No issue here.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-buy-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'איך הדגם הזה מחזיק' card, first line of text under the header",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' looks like a misspelling of 'ובאחד' (and in one). The letters ד and ר are easy to confuse, so confidence is medium.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-buy-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-overview-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-overview-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-overview-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-overview-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-specs-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-specs-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top bar, plate chip at top center",
+      "text": "123-45-678",
+      "what": "The plate chip looks fine; no defect here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-specs-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-expired-specs-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-buy-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-buy-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the car card's header, the buy-tab status chips",
+      "text": "טסט עד 12/2026",
+      "what": "Date is shown in a chip that is fine, but the test-due chip is correct; no defect here on closer look. Not reported.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-buy-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-buy-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, right side of the plate chip",
+      "text": "123-45-678",
+      "what": "The plate is shown as 123-45-678 with the bar on the left, which is acceptable; no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the card header under the car name",
+      "text": "לבן",
+      "what": "Colour label is fine; no defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the 'לפני שנפגשים' step tiles in the 'ליווי קנייה' card",
+      "text": "לפני שנפגשים",
+      "what": "The step tiles are uneven: the first tile is 1 line while others have different text heights, and the selected tile is taller than the others, looking misaligned.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the 'המחיר' card, price input row",
+      "text": "שמירה כמועמד",
+      "what": "The price input is empty with only the ₪ unit, which is acceptable; the layout is fine.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 3,
+      "where": "the 'בדיקה במאגר הרכבים הגנובים (משטרה)' button list under 'בבית, לפני שנפגשים'",
+      "text": "בדיקת שעבוד ברשם המשכונות",
+      "what": "The check buttons are narrower than the card and leave an empty right-hand gap, a visible uneven layout where the buttons do not span the card width like the other rows.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 5,
+      "where": "the 'מה אפשר לבדוק' footer link columns",
+      "text": "מידע משפטי",
+      "what": "The footer column headings and links are aligned right while the 'לוחית' column sits oddly between columns; the grid spacing looks uneven, but this is a design choice.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-overview-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-overview-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the orange warning box under 'מידע חשוב שעלה מהנתונים'",
+      "text": "רישיון הרכב בתוקף עד 18/12/2026, בעוד 18 ימים.",
+      "what": "The warning is about the yearly test (טסט), which is due in 18 days, but the body text says 'רישיון הרכב' (vehicle licence). The wording does not match the alert's title 'הטסט מתקרב'; it likely should say the test is valid until that date.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-overview-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card's header, the 'השוואה' floating button",
+      "text": "השוואה",
+      "what": "The button sits over the top-left of the car card, beside the car name; it is a fixed control drawn over the card, but it looks cramped next to the title and is not obviously a defect. Low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the 'מידע חשוב שעלה מהנתונים' section's warning box",
+      "text": "רישיון הרכב בתוקף עד 18/12/2026, בעוד 18 ימים.",
+      "what": "Date is written as 18/12/2026 but the displayed line reads correctly; no defect confirmed. Not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the 'כמה מותר לגרור' card, the chevron at the left",
+      "text": "<",
+      "what": "The chevron points left, which is the correct forward/open direction in right-to-left layout, so this is not a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-overview-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-specs-320-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-specs-320-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-specs-390-dark": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "test-soon-specs-390-light": {
+   "code": "832b3aea35d9",
+   "at": "2026-11-30T21:37:43.417Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 6,
+      "where": "the footer link grid, the 'בדיקת רכב', 'לוחית' and 'מידע משפטי' columns in part 5, continuing into part 6",
+      "text": "",
+      "what": "The footer link columns have uneven row spacing: the gap between the first and second rows is noticeably larger than between the other rows, and the link columns do not line up cleanly, so the grid looks slightly off. This is a minor blemish, not a clipping or reading problem.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 4,
+      "where": "the stats table in the 'איך הדגם הזה מחזיק' card, the green cell in the bottom-left of the table",
+      "text": "לשנתון: 7.4",
+      "what": "The green comparison text 'לשנתון: 7.4' may have its colon and number in the wrong visual order compared with the red 'לשנתון: 3.6%' above it, so the value may read as reversed. Low confidence, because the screenshot is too small to be sure of the order.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "after-road-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 2
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the price card, the price input row",
+      "text": "",
+      "what": "The price input field is shown empty with only the ₪ unit; this is acceptable per the empty-input rule, so no defect here. (No issue reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 5,
+      "where": "the 'מה הדגם הזה מחזיק' card header area, the text under the title",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "Grammar mismatch: 'באחר' should be 'באחד' (in the other one) in the sentence 'במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב'; the second word is misspelled.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the paragraph under the 'לפני שקונים' card's bold heading, the 'מה אי אפשר לדעת' text",
+      "text": "מה אי אפשר לדעת ממאגרי משרד התחבורה:",
+      "what": "Hebrew reads 'מה אי אפשר לדעת' which is acceptable; no clear typo. Low-confidence note only.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the status card under the car's header, the line that begins with the red X-like icon in part 2 and the first card",
+      "text": "לפי מספר רשמי",
+      "what": "The phrase 'לפי מספר רשמי' (by official number) in the recall line is likely wrong; the usual term for a licence plate is 'מספר רישוי'. Low confidence because the wording may be intentional.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the red-X test notice card in the 'קנייה' section, its last sentence",
+      "text": "מסדירים עם טסט שאינו בתוקף לפני העסקה.",
+      "what": "The sentence says to arrange a deal 'with a test that is not valid', which contradicts the surrounding advice to renew the test before the deal. The wording looks wrong, though it may be intentional.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the price/status badge row, the 'בנזין' chip",
+      "text": "",
+      "what": "No defect found on this item; left empty.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the grey secondary line under the title",
+      "text": "לבן",
+      "what": "The word לבן under the title is the colour value, not an error; no defect here. (Ignore.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-buy-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, next to the plate badge",
+      "text": "השוואה",
+      "what": "Not a defect; ignore. (No issue here.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-file-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-file-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-file-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the paragraph under the tabs",
+      "text": "נשמר בטלפון הזה. רכבים, טיפולים והתראות חוזרים מהגיבוי של Android. מסמכים עדיין לא, אז כדאי לשמור עותק שלהם גם במקום אחר.",
+      "what": "The English word \"Android\" is left inside the Hebrew sentence. It may be intentional as a product name, but it reads as untranslated text.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-file-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top header bar, the plate number badge",
+      "text": "123-45-678",
+      "what": "The plate number is shown with its yellow Israeli plate styling; the digits read correctly, so no defect here. Not reported.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the first info card, the chips row under the car name",
+      "text": "טסט עד 01/2028",
+      "what": "The chips row is aligned to the left of the card while the title and model text align right, leaving the row visually detached; spacing reads as slightly uneven but not clearly broken.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the header bar, the plate chip at the top right",
+      "text": "123-45-678",
+      "what": "The plate chip is rendered with the plate in yellow-plate style; the plate digits appear fine, so no defect here on closer look. Not reported.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top bar, the 'נשמר' and '...' controls",
+      "text": "נשמר",
+      "what": "The saved-star control and the three-dot menu are unevenly spaced relative to the מסמכים chip; the dot menu sits far from the other controls, looking loosely placed.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "app-owner-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, at the far right edge",
+      "text": "",
+      "what": "The chevron at the top right points left (‹). In this right-to-left screen a back control should point right, so this arrow looks like it points forward. Low confidence, since the icon may be a deliberate back arrow drawn this way.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the middle of the screen, over the bullet list under 'מה לשאול את המוכר על הרכב הזה'",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "A white toast bubble sits on top of the list below it, covering the end of the bullet text (only fragments such as 'על הסולה' show beneath it). It is a transient message, so this may be intended, but it hides content while it is shown.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the list under 'מה לשאול את המוכר על הרכב הזה', covered by the toast near the bottom of the screen",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The 'saved' toast sits on top of the question bullets, hiding the start of the first and second questions (the 'עד מתי...' line and the line starting 'אפש...'). It is a transient message, so this is a low-severity overlap.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the question list under the 'מה לשאול את המוכר על הרכב הזה' heading, covered by the dark toast near the bottom of part 1",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The dark toast message sits on top of the bullet questions beneath it, hiding the start of the first lines (about 'עד מתי...' and 'אפשר...'). It is a transient toast, so this is a small blemish rather than a lasting defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the top app bar, right-most area near the plate",
+      "text": "123-45-678",
+      "what": "The plate badge is shown as a yellow plate with the blue Israeli strip on the right side, which is a plausible design; no defect here. (No issue reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the bottom of the page, footer line under the 'buy-ask-above' card",
+      "text": "data.gov.il-ב",
+      "what": "The footer sentence 'המידע נשלף מנתוני משרד התחבורה ב-data.gov.il.' has its final period placed at the left end of the English domain, which reads as '.data.gov.il' with the period before the domain; punctuation sits at the wrong end of the Hebrew sentence.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the price card 'שווי שימוש (רכב צמוד, הערכה)' header",
+      "text": "₪ 3,810 לחודש",
+      "what": "The monthly price pill wraps its text onto two lines ('3,810 ₪' over 'לחודש'), making the pill look cramped and misaligned next to the title that wraps too.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-ask-above-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top app bar, right side of the header row",
+      "text": "123-45-678",
+      "what": "The plate number inside the yellow plate badge is shown with a blue flag segment on the left, which is the correct Israeli plate layout; no defect here, so this item is not a defect. (Left empty intentionally.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-file-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the white notification toast in the middle-lower area of the screen, above the bottom navigation bar",
+      "text": "נפתח תיק לרכב. מה שתרשמו נשמר בדפדפן הזה בלבד",
+      "what": "The toast sits over the card below it, hiding most of that card's title and body. Only the heading \"חידוש רישיון הרכב\" and the date \"06/01\" are visible beneath it. This may be an intended transient popup, so it is reported with low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-file-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-file-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the \"מה הבא\" card, just under its header, where a white message box sits over the card's content",
+      "text": "נפתח תיק לרכב. מה שתרשמו נשמר בדפדפן הזה בלבד",
+      "what": "The white notification box covers the top of the \"מה הבא\" card's content, hiding the rows beneath it. A faint line of text peeks out under its bottom edge. It reads like a transient toast, but it sits over content on the page and hides it.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-file-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the toast notification in the middle-lower area of part 1",
+      "text": "נפתח תיק לרכב. מה שתרשמו נשמר בדפדפן הזה בלבד",
+      "what": "The dark toast message is drawn over the 'בעלות' card, covering its content; this is a transient toast fixed to the screen, so it is expected, but it also hides the card's lower part. Not clearly a defect, so low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the footer paragraph at the bottom, last line",
+      "text": "ממשלתי.",
+      "what": "The footer sentence wraps so that the single word 'ממשלתי.' sits alone on its own line, a minor layout blemish rather than a clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-bought-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the red-marked note under the buying checklist, in the text about the expired test",
+      "text": "העברה באינטרנט לא אפשרות עם טסט שאינו בתוקף",
+      "what": "The grammar is wrong: \"לא אפשרות\" should be the feminine \"לא אפשרית\" to agree with \"העברה\" (transfer). The word on screen reads \"אפשרות\".",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the chart card's summary sentence, under the card title 'איך הדגם הזה מחזיק'",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' looks like a wrong form; 'ובאחד' (and in one) is likely intended. Hard to be sure from the image, so low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's status chip row, the first chip",
+      "text": "טסט לא בתוקף",
+      "what": "Chip text is fine; no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-expired-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, at the far right edge beside the plate 123-45-678",
+      "text": "",
+      "what": "The chevron at the top-right points left (‹). In this right-to-left layout a back button sits at the right and should point right, so this arrow looks like it points the wrong way for a back action.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the performance-comparison text under the 'איך הדגם הזה מחזיק' heading",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The second word 'ובאחר' looks like a typo for 'ובאחד' (in one, in another). The word is one letter away from the expected form, so confidence is low.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, at the far right edge next to the plate",
+      "text": "",
+      "what": "The navigation chevron at the far right points left ('<'). In right-to-left, a back button should point right, so this arrow may point the wrong way for what it does.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the line under the model name",
+      "text": "לבן",
+      "what": "Not a defect itself; no issue here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-import-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header row, the 'השוואה' floating button area is not relevant; the top bar's 'שמירה' label",
+      "text": "",
+      "what": "No clear defect found in this part.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "bottom of the screen, above the bottom navigation bar, over the card text",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The dark toast/snackbar covers the text of the card behind it, a floating message drawn over content that cannot scroll out from under it; this is a transient toast, so it is only a blemish on the page as seen.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the price section, the paragraph under the big price",
+      "text": "המחיר המבוקש מעל הטווח המשוער, ב-294,000 ₪ מעל הקצה העליון שלו. משווים למחירון ולמודעות דומות.",
+      "what": "The sentence is not wrong, but the price figure on the slider scale (106, 90) is unlabeled relative to the slider start; not a clear defect.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 4,
+      "where": "the 'מה נבדק' card, the row with the chevron and header",
+      "text": "מה נבדק (4 בדיקות)",
+      "what": "Not a defect on its own; the header is fine.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 6,
+      "where": "the footer link grid, the column header row",
+      "text": "מידע משפטי לוחית בדיקת רכב",
+      "what": "The footer columns are ordered right to left with the links below them, which is correct; no defect found here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "floating toast near the bottom of the screen, over the card below the 'ליווי קנייה' section",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The toast 'נשמר ברכבים שלי, בסינון לקנייה' sits on top of the card below it, hiding most of the card's header text. Only fragments of 'לא נמצא חסם' and 'אפשר להעביר בעלות בעתיד' remain visible behind it.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the toast message near the bottom of the 'רישוי וטסט' card, above the bottom navigation bar",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The toast covers the 'טסט אחרון' value in the card behind it, hiding most of the date (only '25' is visible). The toast is transient, so this is a minor blemish rather than a permanent defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the \"רישוי וטסט\" card, the last-test row, under the dark toast at the bottom of the screen",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The dark toast message sits over the \"טסט אחרון\" value, hiding part of the date (only \"25\" is visible at its right end).",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the record section 'רישוי וטסט', below the 'טסט אחרון' and 'טסט בתוקף עד' values, on the right-hand side",
+      "text": "נשמר ברכבים שלי, בסינון לקנייה",
+      "what": "The toast message 'נשמר ברכבים שלי, בסינון לקנייה' is drawn over the next record row, hiding the start of its label ('עלה לכבי...' is cut off) and the start of its date value ('05/2021' shows only as '05/2021' with its first digits hidden).",
+      "severity": "medium",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": {
+    "issues": [],
+    "rejected": 1,
+    "notes": [
+     {
+      "claim": "The toast message 'נשמר ברכבים שלי, בסינון לקנייה' is drawn over the next record row, hiding the start of its label ('עלה לכבי...' is cut off) and the start of ",
+      "why": "The toast is a transient floating message, which is drawn over scrolling content by design. Content hidden under it is not a defect."
+     }
+    ],
+    "at": "2026-12-02T04:50:16.493Z"
+   },
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "overlap",
+      "part": 1,
+      "where": "the toast message near the middle of the screen, over the 'עלה לכביש' field in the registration record card",
+      "text": "נשמר ברכבים שלי, בסינון לקניה",
+      "what": "The toast 'נשמר ברכבים שלי, בסינון לקנייה' sits over the 'עלה לכביש' value, hiding the start of the date and part of its label, so the date reads only as '05/2021' and the label is cut off.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-km-low-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "other",
+      "part": 3,
+      "where": "footer, below the link columns",
+      "text": "דגמים נפוצים",
+      "what": "The text 'דגמים נפוצים' appears twice: once as the last link in the footer's 'בדיקת רכב' column in part 2, and again as an accordion heading with a chevron in part 3. This may be a duplicated element.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "buy-tag-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the header card, under the title and the chips",
+      "text": "2021",
+      "what": "The year chip \"2021\" wraps alone onto its own line below the other chips (\"בנזין\", \"לפחות יד שלישית\", \"טסט עד 01/2028\"), which looks like a stray control rather than part of the row.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the price/owner area under the model name",
+      "text": "לבן",
+      "what": "Not a defect on its own; no issue here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the car card's chip row at the top of the page, under the model name",
+      "text": "2021",
+      "what": "The year chip wraps alone onto a second line while the other chips sit on one row, which may look like a control dropped onto its own line. Low confidence, since wrapping chips can look intended.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "hands-extra-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, at the far right edge beside the plate number",
+      "text": "",
+      "what": "The chevron at the top-right edge is drawn pointing left (‹). In right-to-left layout a back action should point right, so this may read as a forward arrow. Low confidence because the screen's back-navigation intent is not visible.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's title row, under the model name",
+      "text": "לבן",
+      "what": "Colour word shown; not a defect. (no issue)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'איך הדגם הזה מחזיק' card, the bold summary line under its header",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' looks wrong; it reads like a misspelling of 'ובאחד' (and in one). Hard to be sure at this size, so low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "model-fails-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 4,
+      "where": "the green label in the last row of the 'איך הדגם הזה מחזיק' table",
+      "text": "לשנתון: 7.4",
+      "what": "The colon appears on the wrong side of the value in the rendered label, so the punctuation reads at the far end of the phrase. Low confidence because the glyph position is hard to judge at this size.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the market-comparison card's heading, first line",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word \"ובאחר\" looks like a wrong or feminine form of \"ובאחד\" (\"and in one\"). Hard to be sure from the screenshot, so this is low confidence.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the buy tab's price-review card header area, the first card under the tabs, the 'ליווי קנייה' card, the first step chip",
+      "text": "לפני שנפגשים",
+      "what": "Step chip label reads 'לפני שנפגשים' inside a green-highlighted chip; no clear defect in the text itself, so this is not a typo. (Disregard.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the 'ליווי קנייה' card, the step chips row",
+      "text": "ביום ההעברה",
+      "what": "The fourth step chip's label is centred and sits close to the chip border on the left, with the numbered circle above it; the chips' label areas are unevenly spaced compared with the others, looking slightly off.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'מה אפשר לדעת ממאגרי משרד התחבורה' note at the bottom of the 'מה נבדק' card",
+      "text": "תביעות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה אפשר לבדוק בשלב הראשון ברישום \"לפני שקונים\".",
+      "what": "The sentence is garbled: it reads 'עבר ביטוחי (תביעות, אובדן גמור)' after 'שעבוד, עבר ביטוח' and repeats the insurance-claims items, which is confusing Hebrew text.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 3,
+      "where": "the 'מחיר' card, the price input row",
+      "text": "שמירה כמועמד",
+      "what": "The 'שמירה כמועמד' button text is wrapped by the card border tightly and the star icon is placed far from the label; spacing looks uneven but readable.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the car card's header, the price line under the make",
+      "text": "לבן",
+      "what": "Not a defect; ignore.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "public-use-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 3,
+      "where": "the footnote under the 'מה נבדק (4 בדיקות)' card",
+      "text": "מה אי אפשר לדעת ממאגרי משרד התחבורה: שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה אפשר לבדוק בשלב הראשון ברשימה \"לפני שקונים\".",
+      "what": "The footnote repeats itself: it lists 'שעבודים, תאונות, אובדן גמור ... וגניבה' as things that cannot be known, then says 'שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה' as things to check, so the same items appear in both the 'cannot know' and 'can check' parts, which reads as garbled copy.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the first line of the 'איך הדגם הזה מחויק' card, under the heading",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The phrase 'ובאחר' is unusual; it may be intended as 'ובאחד' or 'ובאחרים'. Hard to be sure at this size.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the header card of the 'כמה מותר לגרור' section, at its left edge",
+      "text": "<",
+      "what": "The chevron beside 'כמה מותר לגרור' points left, at the left edge of the card. In right-to-left layout a back control points right, so this may read as a forward or open control. Low confidence, since the direction may be intended as an expand action.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the car card's header, the price-free top card at the top right",
+      "text": "טויוטה COROLLA",
+      "what": "The title is right-aligned as expected; no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the specifications card header's gender line under the car title",
+      "text": "לבן",
+      "what": "Not a defect; ignore. (no issue)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "regular-hybrid-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "contrast",
+      "part": 5,
+      "where": "yellow-bordered app promo card, the button at its bottom",
+      "text": "להורדה ב-Google Play",
+      "what": "The near-black button sits on the dark navy card, so its edge barely separates from the background. The white text stays readable, so this is a faint blemish at most.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the price-trend card's sentence under the heading 'איך הדגם הזה מחזיק'",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The phrase 'ובאחר פחות טוב' appears to be a misspelling of 'ובאחד פחות טוב' (\"and in one less good\"). The word 'ובאחר' reads as a wrong gender or number form next to 'במדד אחד'.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "top-right corner of the header bar, the chevron to the right of the plate number",
+      "text": "",
+      "what": "The back chevron points left (<). In a right-to-left layout, a back control sits at the right and should point right. Low confidence, since it may be a different kind of control.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's header, the status line under the make",
+      "text": "לבן",
+      "what": "Not a defect; ignore. (No issue here.)",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "rental-now-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'איך הדגם הזה מחזיק' card, its bold summary line at the bottom of part 4 and top of part 5",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' looks like a misspelling of 'ובאחד' ('and in one'). The ר/ד letters are easy to confuse, so confidence is low.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 2,
+      "where": "the header of the card titled כמה מותר לגרור, at the left edge",
+      "text": "<",
+      "what": "The chevron beside the title points left. In this right-to-left layout a back control should point right, so the direction looks wrong for a back action. Low confidence, since it may be an expand or open control.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "the footer's link columns, the last row of the links grid",
+      "text": "דגמים נפוצים בישראל",
+      "what": "The link wraps onto two lines while the neighbouring links in the same row are single-line; this is acceptable, so no defect here.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the car card's status line under the header, right side of the inspection notice card",
+      "text": "נבדק: אין ריקול פתוח ואין הסדר פשרה",
+      "what": "Text reads fine; no defect here (not reported).",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "share-rich-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 1,
+      "where": "the top bar, at the far right edge beside the yellow plate",
+      "text": "",
+      "what": "The back chevron at the top right points left (\"<\"). In a right-to-left layout a back control should point right, so this arrow may point the wrong way.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 5,
+      "where": "the yellow promo card at the bottom of part 5, its first heading line",
+      "text": "באתר רואים את הרכב. באפליקציה הוא עובד בשבילכם",
+      "what": "The pronoun 'הוא' (he/it) does not agree with 'אפליקציה', which is feminine in Hebrew, so it should be 'היא'. The gender of the pronoun does not match the noun it refers to.",
+      "severity": "low",
+      "confidence": "medium"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 1,
+      "where": "the buying-tab card, the 'ליווי קנייה' step tiles at the bottom of the card",
+      "text": "לפני שמירה",
+      "what": "The step tiles' labels are cut off by the fixed bottom sheet; the tile labels 'ביום הביטוח' and 'לפני שמירה' are partly hidden under the sheet, though this is a fixed overlay drawn over scrolling content, so it is not counted as a defect; no separate issue reported.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "typo",
+      "part": 2,
+      "where": "the 'אפשר להעביר בעלות?' info box, the grey label at its top left",
+      "text": "לא נמצא חסם",
+      "what": "The grey label reads 'לא נמצא חסם' in small text next to the bold question; it is legible, no defect found.",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "layout",
+      "part": 4,
+      "where": "the 'מה נבדק (4 בדיקות)' card, the bold price-row table in the 'איך הדגם הזה מחזיק' section",
+      "text": "במממוצע לשנתון: 3.6%",
+      "what": "The red comparison label 'במממוצע לשנתון: 3.6%' is wrapped awkwardly into three lines with the colon starting a line, which looks uneven but is readable.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the card 'איך הדגם הזה מחזיק', the bold summary line under its heading",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' looks like a wrong word; it should be 'ובאחד' ('and in one'), matching 'במדד אחד' earlier in the sentence. Hebrew 'ד' and 'ר' are easy to confuse, so confidence is only medium.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ],
+    "misread": 1
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 4,
+      "where": "the 'איך הדגם הזה מחזיק' card, the bold summary line under its heading",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' should be 'ובאחד' (\"in one index… and in one other\"). The feminine/masculine ending is wrong for 'אחד'.",
+      "severity": "low",
+      "confidence": "medium"
+     },
+     {
+      "kind": "typo",
+      "part": 3,
+      "where": "the 'מה אי אפשר לדעת ממאגרי משרד התחבורה' paragraph in the 'מה נבדק' card",
+      "text": "שעבודים, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה",
+      "what": "The same items are listed twice in one sentence, with 'שעבודים' and 'שעבוד' and the insurance-history and theft items repeated. This reads like a copy error; it is unclear and it repeats itself.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the sticky bottom sheet, its heading",
+      "text": "יש לכם רכב לבדוק?",
+      "what": "Reads fine; no defect here. (Not reported.)",
+      "severity": "low",
+      "confidence": "low"
+     },
+     {
+      "kind": "rtl",
+      "part": 3,
+      "where": "the footer text at the bottom of the footer section, the source line",
+      "text": "data.gov.il",
+      "what": "The text 'המידע מגיע מנתוני משרד התחבורה ב-data.gov.il.' ends with a period placed at the wrong end of the sentence before the link, visually rendering as 'data.gov.il.' with the period after the Latin domain; minor punctuation placement issue in the footer paragraph.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [],
+    "misread": 2
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 1,
+      "where": "the header of the top banner card",
+      "text": "קיבלתם בדיקה של טויוטה COROLLA מלוחית",
+      "what": "Grammar/wording: the banner text reads oddly but is legible; no clear typo, so this is not reported as a defect.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "shared-recv-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-buy-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "rtl",
+      "part": 4,
+      "where": "the comparison table, second row, left value column under the title 'ק",
+      "text": "לשנתון: 7.4",
+      "what": "The green cell reads 'לשנתון 7.4 :' visually, so the colon sits at the wrong end of the phrase compared with the red cell above it, which reads 'לשנתון:' followed by '3.6%'. The punctuation appears misplaced.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-buy-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 4,
+      "where": "the market comparison table in the 'איך הדגם הזה מחזיק' card, first row's right-hand value cell",
+      "text": "במממוצע לשנתון: 3.6%",
+      "what": "The label 'במממוצע לשנתון: 3.6%' is broken across three short lines, with the colon stranded at the start of the middle line, so the comparison figure looks cramped and uneven next to the other rows.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-buy-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-buy-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "typo",
+      "part": 3,
+      "where": "the 'איך הדגם הזה מחזיק' card, first summary line under its header",
+      "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+      "what": "The word 'ובאחר' appears to be a typo for 'ובאחד' (and in one). It reads as a near-miss of a common word, so confidence is low.",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-overview-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-overview-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-overview-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-overview-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-specs-320-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-specs-320-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-specs-390-dark": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": []
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  },
+  "unlisted-specs-390-light": {
+   "code": "e8817ab5b4f4",
+   "at": "2026-12-02T04:50:16.493Z",
+   "first": {
+    "issues": [
+     {
+      "kind": "layout",
+      "part": 2,
+      "where": "footer link grid, the third column's last link in the first row group",
+      "text": "דגמים נפוצים בישראל",
+      "what": "The link wraps onto two lines while its neighbours sit on one line, so the row spacing of the link grid looks uneven (the gap before the next row is larger in this column than in the others).",
+      "severity": "low",
+      "confidence": "low"
+     }
+    ]
+   },
+   "second": null,
+   "seen": "2026-12-02"
+  }
+ },
+ "fails": {},
+ "known": []
+}
