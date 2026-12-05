@@ -16,7 +16,8 @@ async function call(params, tries = 4) {
   }
   throw new Error("failed " + JSON.stringify(params).slice(0, 120));
 }
-// pages through a resource; onRows may return false to stop early
+// pages through a resource, sorted by _id (unsorted pages are not stable); an extra sort keeps _id as its tie-break (deep audit 22.11 B1:
+// "sgira_month desc" alone replaced it, so rows could repeat or drop at page edges). onRows may return false to stop early
 async function scan(id, extra, onRows) {
   let n = 0;
   for (let off = 0, empty = 0; ; off += PAGE) {
@@ -56,7 +57,7 @@ console.log("body keys", Object.keys(bodyOf).length);
 
 // 1. deliveries of new private cars per month, 2022 on
 const months = {}, makers = {}, models = {}, bodies = {}; let bodyHit = 0, bodyAll = 0;
-await scan(DELIV, {sort: "sgira_month desc", filters: JSON.stringify({sug_degem: "P"}), fields: "sgira_month,tozeret_cd,degem_cd,tozeret_nm,kinuy_mishari,car_num"}, rows => {
+await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({sug_degem: "P"}), fields: "sgira_month,tozeret_cd,degem_cd,tozeret_nm,kinuy_mishari,car_num"}, rows => {
   let go = true;
   for (const r of rows) {
     if (r.sgira_month < 202201) { go = false; continue; }

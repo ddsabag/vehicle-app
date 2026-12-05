@@ -12,6 +12,7 @@ import {brandLabel} from "./brands.mjs";
 import {prose, FORBIDDEN_WORDS, misplaced} from "./magazine-ai.mjs";
 import {build as marketIntel, loadNormModel} from "./market-intel.mjs";
 import {byNewest} from "./posts-order.mjs";
+import {styleCheck, pretty} from "./magazine-style.mjs";
 // --rebuild-all: every article already out in the current template again (its text as published), plus the home, about page, feed and
 // sitemap; reads no market data and writes no new article
 if (process.argv.includes("--rebuild-all")) { console.log("magazine: rebuilt", rebuildAll(), "articles"); process.exit(0); }
@@ -30,8 +31,8 @@ if (before.length && M.months[ym] < 0.6 * before.reduce((a, b) => a + b, 0) / be
 
 const total = M.months[ym], prev = M.months[prevYm] || 0, chg = prev ? (total - prev) / prev * 100 : null;
 const rank = (obj, n) => Object.entries(obj).map(([k, v]) => [k, v[ym] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n);
-const models = rank(M.models, 5).map(([k, n]) => ({name: ((mk, md) => [/^[A-Za-z]/.test(mk) && md.toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, md].filter(Boolean).join(" "))(brandLabel(k.split("|")[0]), k.split("|").slice(1).join(" ")), key: k, n}));
-const makers = rank(M.makers, 5).map(([k, n]) => ({name: brandLabel(k), n}));
+const models = rank(M.models, 5).map(([k, n]) => ({name: ((mk, md) => [/^[A-Za-z]/.test(mk) && md.toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, md].filter(Boolean).join(" "))(brandLabel(k.split("|")[0]), pretty(k.split("|").slice(1).join(" "))), key: k, n}));
+const makers = rank(M.makers, 5).map(([k, n]) => ({name: pretty(brandLabel(k)), n}));
 const bodies = rank(M.bodies, 3).map(([k, n]) => ({name: k, n, pct: Math.round(n / total * 100)}));
 const sumYtd = y => Object.entries(M.months).filter(([k]) => k.startsWith(String(y)) && Number(k.slice(4)) <= mon).reduce((a, [, v]) => a + v, 0);
 const ytd = sumYtd(year), ytdPrev = sumYtd(year - 1), ytdChg = ytdPrev ? (ytd - ytdPrev) / ytdPrev * 100 : null;
@@ -45,11 +46,18 @@ try {
   const st = JSON.parse(fs.readFileSync("modelstats.json", "utf8")), r = marketIntel(M, st, loadNormModel(fs.readFileSync("index.html", "utf8")));
   if (r.window[r.window.length - 1] === ym) swings = r;
 } catch (e) { console.error("market intel skipped:", e.message); }
+// what changed since last month, so the lead can open with the month's real story (docs/magazine-writing-rules.md, section 6)
+const prevMonthKey = keys[keys.indexOf(ym) - 1] || null;
+const leaderIn = (obj, k) => k ? (Object.entries(obj).map(([n, v]) => [n, v[k] || 0]).sort((a, b) => b[1] - a[1])[0] || [null])[0] : null;
+const lastModelLeader = leaderIn(M.models, prevMonthKey), lastMakerLeader = leaderIn(M.makers, prevMonthKey);
+const best = Math.max(...keys.filter(k => k < ym).map(k => M.months[k]), 0), sameMonthBest = Math.max(...keys.filter(k => k < ym && k.slice(4) === ym.slice(4)).map(k => M.months[k]), 0);
 // facts handed to the writer; every number allowed in the prose comes from here
 const facts = {
   month: label, total, same_month_last_year: prev, change_percent_vs_last_year: chg === null ? null : pct(chg), change_direction: dir(chg),
   top_models: models.map(m => ({model: m.name, deliveries: m.n})), top_makers: makers.map(m => ({maker: m.name, deliveries: m.n})),
   top_body_types: bodies.map(b => ({type: b.name, deliveries: b.n, share_percent: b.pct})),
+  what_changed: {model_leader_is_new: !!lastModelLeader && lastModelLeader !== models[0].key, maker_leader_is_new: !!lastMakerLeader && brandLabel(lastMakerLeader) !== makers[0].name,
+    highest_month_in_the_data: best > 0 && total > best, [`highest_${"month"}_of_its_name_in_the_data`]: sameMonthBest > 0 && total > sameMonthBest},
   year_to_date: ytd, year_to_date_last_year: ytdPrev, ytd_change_percent: ytdChg === null ? null : pct(ytdChg), ytd_direction: dir(ytdChg)
 };
 const allowed = new Set([...JSON.stringify(facts).matchAll(/\d[\d.]*\d|\d/g)].map(m => m[0]));
@@ -58,7 +66,8 @@ for (let y = 2020; y <= 2030; y++) allowed.add(String(y));
 const FORBIDDEN = new RegExp(FORBIDDEN_WORDS.join("|"));   // בגלל, הסיבה, כתוצאה, עקב, צפוי, תחזית, צפויה, נראה כי, ככל הנראה
 
 const template = () => ({
-  title: `מה נמכר ב${label}: ${models[0].name} בפסגה`,
+  // the headline says the finding, not the report's name
+  title: prev ? `${label}: המסירות ${dir(chg) === "שינוי קטן" ? "כמעט ללא שינוי" : (chg > 0 ? "עלו" : "ירדו") + ` ב-${pct(chg)}%`}, ${models[0].name} בראש` : `מה נמכר ב${label}: ${models[0].name} בראש`,
   lead: `ב${monthName} ${year} נמסרו בישראל ${fmt(total)} רכבים פרטיים חדשים${prev ? `, ${dir(chg) === "שינוי קטן" ? "שינוי קטן" : dir(chg)} של כ-${pct(chg)}% לעומת ${monthName} אשתקד (${fmt(prev)})` : ""}. ${makers[0].name} הובילה בין היצרנים, ובין הדגמים הובילה ${models[0].name}.`,
   bodies_p: `לפי סוג המרכב, ${bodies.map(b => `${b.name} היו ${b.pct}% מהמסירות (${fmt(b.n)} רכבים)`).join(", ")}.`,
   ytd_p: ytdPrev ? `מתחילת ${year} ועד סוף ${monthName} נמסרו ${fmt(ytd)} רכבים, לעומת ${fmt(ytdPrev)} בתקופה המקבילה אשתקד (${dir(ytdChg)} של כ-${pct(ytdChg)}%).` : "",
@@ -85,6 +94,7 @@ export function check(a) {
   for (const m of text.matchAll(/\d[\d,.]*\d|\d/g)) { const n = m[0].replace(/,/g, ""); if (!allowed.has(n)) return "unknown number " + m[0]; }
   for (const t of [a.lead, a.bodies_p, a.ytd_p, ...a.tldr, ...a.faq.flatMap(x => [x.q, x.a])]) { const w = misplaced(facts, t); if (w) return "count " + w; }
   if (a.title.length > 120) return "title too long";
+  const st = styleCheck([{name: "tldr", text: a.tldr.join("\n")}, {name: "lead", text: a.lead}, {name: "bodies_p", text: a.bodies_p}, {name: "ytd_p", text: a.ytd_p}], {maxNumbers: 5}); if (st) return st;
   return null;
 }
 
@@ -126,12 +136,14 @@ const pr = t => {
   });
 };
 const plain = prPlain;
-const dispName = raw => { const [mk0, md] = String(raw).split("|"), mk = brandLabel(mk0); return [/^[A-Za-z]/.test(mk) && md.toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, md].filter(Boolean).join(" "); };
+const dispName = raw => { const [mk0, md] = String(raw).split("|"), mk = brandLabel(mk0); return [/^[A-Za-z]/.test(mk) && md.toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, pretty(md)].filter(Boolean).join(" "); };
 const pick = kind => Object.values(swings ? swings.tags : {}).flat().filter(t => t.k === kind).sort((a, b) => kind === "supply_down" ? a.r - b.r : b.r - a.r).slice(0, kind === "fleet_wave" ? 2 : 3);
 const swingsHtml = (() => {
   const groups = [["supply_up", "היצע חדש גבוה מהרגיל"], ["supply_down", "היצע חדש נמוך מהרגיל"], ["fleet_wave", "רכבי ליסינג והשכרה לקראת השוק"]].map(([k, h]) => [h, pick(k)]).filter(([, l]) => l.length);
   if (!groups.length) return "";
-  return `<h2>תנודות בהיצע של דגמים</h2><p>השוואה של המסירות ב-${swings.window.length} החודשים האחרונים לאותם חודשים אשתקד, מול השוק כולו.</p>` + groups.map(([h, l]) => `<div class="card"><b>${esc(h)}</b>${l.map(t => `<p>${pr(dispName(t.m))}: ${plain(t.x)}</p>`).join("")}</div>`).join("");
+  // one framing paragraph with the single hedge; each model then gets its figures only (the agent's own hedge after every model is dropped here)
+  const fig = x => String(x).split(/(?<=\.)\s+/).filter(t => !t.includes("ייתכן")).join(" ").trim().replace(/(?<![\d,.])\d{4,}(?![\d,.])/g, n => (+n < 1990 || +n > 2100) ? (+n).toLocaleString("en-US") : n);
+  return `<h2>תנודות בהיצע של דגמים</h2><p>השוואה של המסירות ב-${swings.window.length} החודשים האחרונים לאותם חודשים אשתקד, מול השוק כולו. ייתכן שהיצע גבוה מהרגיל ילחץ על מחירי היד השנייה של הדגם, ושהיצע נמוך יתמוך בהם.</p>` + groups.map(([h, l]) => `<div class="card"><b>${esc(h)}</b>${l.map(t => `<p>${pr(dispName(t.m))}: ${plain(fig(t.x))}</p>`).join("")}</div>`).join("");
 })();
 // Claude writes the body only: the title always comes from the data (it names the leader), and numbers get thousands separators (never years)
 const DRY = process.env.MAGAZINE_DRY === "1";

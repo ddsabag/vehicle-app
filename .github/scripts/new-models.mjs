@@ -14,12 +14,25 @@ async function call(id, params, tries = 4) {
   }
   throw new Error("failed " + id + " " + JSON.stringify(params).slice(0, 100));
 }
+// the shared reader, as market.mjs (deep audit 22.11 B1): sorted by _id, and an extra sort keeps _id as its tie-break, so pages are stable; an empty
+// first page is read again (the ministry reloads its tables overnight); a short page is the end only when no row lies past it; an empty read throws.
+// onRows may return false to stop early
 async function scan(id, extra, onRows) {
-  for (let off = 0; ; off += PAGE) {
-    const r = await call(id, { limit: String(PAGE), offset: String(off), ...extra });
+  let n = 0;
+  for (let off = 0, empty = 0; ; off += PAGE) {
+    const r = await call(id, { limit: String(PAGE), offset: String(off), sort: "_id", ...extra });
+    if (!off && !r.records.length && empty++ < 2) { await new Promise(s => setTimeout(s, 20000)); off -= PAGE; continue; }
     if (!r.records.length) break;
-    if (onRows(r.records) === false || r.records.length < PAGE) break;
+    n += r.records.length;
+    if (onRows(r.records) === false) return n;
+    if (r.records.length < PAGE) {
+      const more = await call(id, { limit: "1", offset: String(n), sort: "_id", ...extra });
+      if (more.records.length) throw new Error(`${id}: the read stopped after ${n} rows, and the dataset goes on`);
+      break;
+    }
   }
+  if (!n) throw new Error(`${id}: no rows`);
+  return n;
 }
 
 // catalogue spelling folded to comparable tokens: upper case, "JAECOO7" and "JAECOO 7" the same, spaces collapsed
@@ -40,7 +53,7 @@ export async function newModels(quarterArg) {
   const brand = {};
   await scan(COUNTS, { fields: "tozeret_cd,tozar" }, rows => { for (const r of rows) if (r.tozar) brand[r.tozeret_cd] = String(r.tozar).trim(); });
   const models = {}; let latest = 0;
-  await scan(DELIV, { sort: "sgira_month desc", filters: JSON.stringify({ sug_degem: "P" }), fields: "sgira_month,tozeret_cd,degem_cd,tozeret_nm,kinuy_mishari,car_num" }, rows => {
+  await scan(DELIV, { sort: "sgira_month desc, _id asc", filters: JSON.stringify({ sug_degem: "P" }), fields: "sgira_month,tozeret_cd,degem_cd,tozeret_nm,kinuy_mishari,car_num" }, rows => {
     let go = true;
     for (const r of rows) {
       if (r.sgira_month < 202201) { go = false; continue; }

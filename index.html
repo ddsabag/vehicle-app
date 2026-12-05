@@ -643,7 +643,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .mhead b{flex:1;font-size:1.15rem;min-width:0}
 .mback{border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.85rem;flex:0 0 auto}
 .yrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}
+.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}.yrow.ypick{flex-wrap:wrap;overflow:visible}.ysel{display:inline-flex;align-items:center;gap:8px;font-weight:600}.ysel select{min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:1rem;padding:8px 14px}.ysel.on select{border-color:var(--accent);color:var(--accent)}
 .yrow .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .eng{display:flex;align-items:center;gap:12px}
 .eng .pill{flex:0 0 auto}
@@ -863,6 +863,10 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 /* share keeps its word on phones too: with the icon alone (1.38) the share sheet opened in 0.7% of checks against 2.0% with the word (1.37); a 320px header keeps the icon so the plate has its room */
 .chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b[data-act=share] .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share] .ch-l{display:none}}
+/* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
+.chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b.star .ch-l{display:inline}
+@media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
+.chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -1097,7 +1101,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 .ft-legal{margin:0;border-top:1px solid var(--ft-ln);padding-top:12px;font-size:.78rem;line-height:1.55}.ft-legal>span{display:block}.ft-legal>span+span{margin-top:4px}.ft-legal a{display:inline;min-height:0;color:var(--ft-ac);text-decoration:underline}
 @media (min-width:760px){.ft{padding-top:24px}.ft-top{grid-template-columns:minmax(0,1.1fr) minmax(0,3fr);gap:32px}.ft-brand{align-content:start}.ft-cols{border-top:0;padding-top:0}.ft-mdl ul{grid-template-columns:repeat(5,minmax(0,1fr))}.ft-legal{display:flex;justify-content:space-between;gap:24px}.ft-legal>span+span{margin-top:0;white-space:nowrap}}</style><footer class="ft">
 <div class="ft-top">
-<div class="ft-brand"><b>לוחית</b><p>בדיקת רכב לפי מספר רישוי, מהנתונים הפתוחים של משרד התחבורה.</p><div class="soc" id="soc" aria-label="לוחית ברשתות"><a href="https://www.tiktok.com/@luchit.app" target="_blank" rel="noopener me" data-soc="tiktok" aria-label="לוחית בטיקטוק" title="לוחית בטיקטוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a><a href="https://www.instagram.com/luchit.app/" target="_blank" rel="noopener me" data-soc="instagram" aria-label="לוחית באינסטגרם" title="לוחית באינסטגרם"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></a><a href="https://www.facebook.com/profile.php?id=61595507021640" target="_blank" rel="noopener me" data-soc="facebook" aria-label="לוחית בפייסבוק" title="לוחית בפייסבוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a></div></div>
+<div class="ft-brand"><b>לוחית</b><p>בדיקת רכב לפי מספר רישוי, מהנתונים הפתוחים של משרד התחבורה.</p><div class="soc" id="soc" aria-label="לוחית ברשתות"><a href="https://www.tiktok.com/@luchit.app" target="_blank" rel="noopener me" data-soc="tiktok" aria-label="לוחית בטיקטוק" title="לוחית בטיקטוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a><a href="https://www.instagram.com/luchit.app/" target="_blank" rel="noopener me" data-soc="instagram" aria-label="לוחית באינסטגרם" title="לוחית באינסטגרם"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></a><a href="https://www.facebook.com/profile.php?id=61595507021640" target="_blank" rel="noopener me" data-soc="facebook" aria-label="לוחית בפייסבוק" title="לוחית בפייסבוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a><a href="https://www.youtube.com/@luchitapp" target="_blank" rel="noopener me" data-soc="youtube" aria-label="לוחית ביוטיוב" title="לוחית ביוטיוב"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/></svg></a></div></div>
 <nav class="ft-cols" aria-label="קישורים באתר" id="mdlLink">
 <div><h2>בדיקת רכב</h2><ul><li><a href="check/">מה אפשר לבדוק</a></li><li><a href="guide/buy-used-car/">מדריך לקונה</a></li><li><a href="model/">דגמים נפוצים בישראל</a></li></ul></div>
 <div><h2>לוחית</h2><ul><li><a href="magazine/">מגזין</a></li><li><a href="business/">לעסקים</a></li><li><a href="mailto:support@luchit.app">יצירת קשר</a></li></ul></div>
@@ -1213,7 +1217,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <script>
 "use strict";
 /*! © 2026 Dudu Sabag. All rights reserved. */
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.40.0";
 /* a phone whose page storage is still empty here is a new install (an app update keeps the storage): read before anything is stored */
 const FRESH = (() => { try { return localStorage.length === 0; } catch { return false; } })();
 const SITE = "https://luchit.app/";
@@ -1539,6 +1543,7 @@ const loadFlags = () => fetch("https://raw.githubusercontent.com/ddsabag/vehicle
 /* Optional caching proxy (worker/ in this repo). Empty = every phone talks to data.gov.il directly. When set and it fails, the phone falls back to direct. */
 const PROXY = "";
 let STALE_AT = 0;   // set when the proxy answered from its stored copy because the ministry was unreachable
+const AUTO_RETRY = new Set();   // plates whose "check again" waits for the browser's online event
 const DS_CACHE = new Map();   // identical queries (also while still in flight) are answered once: fewer requests, instant repeat lookups
 /* The home "נסו לדוגמה" car (rule 10, 21.11): 76-543-21 is in no register, so it is a built-in sample with fixed data. Any query for its plate
    or its made-up model code (degem_cd 990001) is answered here and never reaches the ministry or our Worker; the page says it is a sample, it
@@ -1554,18 +1559,18 @@ function demoRows(url){
   const ym = d => { const x = new Date(); x.setMonth(x.getMonth() + d); return x.getFullYear() * 100 + x.getMonth() + 1; };
   const model = {tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, merkav: "פנאי-שטח", mehir: 139900, automatic_ind: 1, delek_nm: "בנזין", nefah_manoa: 1591, technologiat_hanaa_nm: "רגיל"};
   if (id.startsWith("053cea08")) return [{_id: 1, mispar_rechev: 7654321, tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, tzeva_rechev: "לבן", sug_delek_nm: "בנזין", nefach_manoa: 1591, tokef_dt: ago(210), moed_aliya_lakvish: "2017-05", baalut: "פרטי", mivchan_acharon_dt: ago(-150), kilometer_test_aharon: 98400, sug_degem: "P", ramat_eivzur_betihuty: 4, kvutzat_zihum: 11, mishkal_kolel: 2060, zmig_kidmi: "225/60R17", zmig_ahori: "225/60R17", degem_manoa: "G4FJ"}];
-  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017}];
+  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017, mispar_manoa: "G4FJ H123456"}];
   if (id.startsWith("bb2355dc")) return [{mispar_rechev: 7654321, baalut_dt: 201705, baalut: "השכרה"}, {mispar_rechev: 7654321, baalut_dt: 201812, baalut: "פרטי"}, {mispar_rechev: 7654321, baalut_dt: ym(-26), baalut: "פרטי"}];
   if (id.startsWith("36bf1404")) return [{MISPAR_RECHEV: 7654321, RECALL_ID: 990001, SUG_RECALL: "ריקול יצרן", SUG_TAKALA: "לדוגמה", TEUR_TAKALA: "ריקול לדוגמה: כאן יופיע תיאור הריקול מהמאגר", TAARICH_PTICHA: "2025-11-03"}];
   if (id.startsWith("142afde2") || id.startsWith("39f455bf")) return [model];
   return [];
 }
-function dsFetch(url){
+function dsFetch(url, tmo = 15000){
   { const demo = demoRows(url); if (demo) return Promise.resolve(demo); }
   const hit = DS_CACHE.get(url); if (hit && Date.now() - hit.t < 60000) return hit.p;
   const pr = (async () => {
     // a stalled mobile connection must not hang the lookup forever: give up after 15 s (the caller retries)
-    const tc = new AbortController(), tt = setTimeout(() => tc.abort(), 15000);
+    const tc = new AbortController(), tt = setTimeout(() => tc.abort(), tmo);
     let j;
     try {
       let r = null;
@@ -1584,12 +1589,12 @@ function dsFetch(url){
   pr.catch(() => { if (DS_CACHE.get(url) && DS_CACHE.get(url).p === pr) DS_CACHE.delete(url); });
   return pr;
 }
-async function ds(resource_id, filters, limit, signal, sort){
+async function ds(resource_id, filters, limit, signal, sort, tmo){
   const p = new URLSearchParams({resource_id, filters: JSON.stringify(filters), limit: String(limit || 100)});
   if (sort) p.set("sort", sort);
   if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
   // the shared request keeps running for other callers, but this caller stops waiting the moment it is cancelled
-  const pend = dsFetch(`${API}?${p}`);
+  const pend = dsFetch(`${API}?${p}`, tmo);
   const rows = signal ? await Promise.race([pend, new Promise((_, rej) => signal.addEventListener("abort", () => rej(new DOMException("Aborted", "AbortError")), {once: true}))]) : await pend;
   if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
   return rows;
@@ -1599,17 +1604,46 @@ async function ds(resource_id, filters, limit, signal, sort){
    types on 20.10.2026: on 12 random cars the number form and the padded forms never found a row the plain form missed, while asking them one
    after the other cost one or two more round trips whenever a car has no row in a register, which is most cars in most registers (6 of the 12
    asked the ownership register three times in a row, and that register finished last) */
-async function byPlate(set, plate, signal){
+/* The register that decides whether there is a car (active, or a rare main one when active has none) is asked with a hedge: most
+   failed checks were one request hung until the abort. The first request keeps its 15 s; if it has not answered by 9 s (or failed fast, not 4xx), one
+   more identical query goes out (limit 101, so it bypasses DS_CACHE) and runs until about 25 s from the start, inside the check's 30 s deadline. The
+   first answer wins, so a slow success is never turned into a failure, and the extra request lands only on slow or failed ones */
+function hedge(ask){
+  return new Promise((res, rej) => {
+    const t0 = Date.now();
+    let pending = 0, done = false, second = false, tm = 0, first = "wait", why = "";   // first: wait | timeout | failed
+    const end = () => { done = true; clearTimeout(tm); };
+    // kind marks a check the extra request answered: t = the first had already timed out (the old code failed these), w = the first was still
+    // waiting (a possible save), r = the retry after a fast failure (the old code retried these too)
+    const settle = (pr, n) => { pending++; pr.then(rows => { if (!done) { end(); res({rows, att: second ? 2 : 1, kind: n === 2 ? why || (first === "timeout" ? "t" : "w") : ""}); } }, e => {
+      if (n === 1) first = /timeout/.test(e.message) ? "timeout" : "failed";
+      if (done) return;
+      if (e.name === "AbortError") { end(); return rej(e); }
+      pending--;
+      if (!second && !/HTTP 4\d\d/.test(e.message)) { clearTimeout(tm); why = "r"; tm = setTimeout(go, 700); return; }   // a 4xx answer will not change on a retry
+      if (!pending) { end(); e.att = second ? 2 : 1; rej(e); }
+    }); };
+    const go = () => { if (done || second) return; second = true; settle(ask(101, Math.max(8000, 25000 - (Date.now() - t0))), 2); };
+    settle(ask(100, 15000), 1);
+    tm = setTimeout(go, 9000);
+  });
+}
+async function byPlate(set, plate, signal, critical, meta){
   const field = set.field || "mispar_rechev";
   const forms = set.pad ? [plate, plate.padStart(7,"0"), plate.padStart(8,"0")] : [plate];
-  let lastErr = null, ok = false;
+  let lastErr = null, ok = false, att = 0;
   forms: for (const v of [...new Set(forms)]) {
+    if (critical) {
+      try { const r = await hedge((lim, tmo) => ds(set.id, {[field]: v}, lim, signal, undefined, tmo)); att += r.att; ok = true; if (r.kind && meta) meta.hedge = r.kind; if (r.rows.length) return r.rows; continue; }
+      catch (e) { if (e.name === "AbortError") throw e; att += e.att || 1; lastErr = e; if (/timeout/.test(e.message)) break; continue; }
+    }
     for (let attempt = 0; attempt < 2; attempt++) {
+      att++;
       try { const rows = await ds(set.id, {[field]: v}, 100, signal); ok = true; if (rows.length) return rows; break; }
-      catch (e) { if (e.name === "AbortError") throw e; lastErr = e; if (/timeout/.test(e.message)) break forms; /* a stalled server will not answer the next form either */ if (/HTTP 4\d\d/.test(e.message)) break; /* a stalled request is one attempt, not two; a 4xx answer will not change on a retry */ if (attempt === 0) await new Promise(r => setTimeout(r, 700)); }
+      catch (e) { if (e.name === "AbortError") throw e; lastErr = e; if (/timeout/.test(e.message)) break forms; /* a stalled server will not answer the next form either */ if (/HTTP 4\d\d/.test(e.message)) break; /* a 4xx answer will not change on a retry */ if (attempt === 0) await new Promise(r => setTimeout(r, 700)); }
     }
   }
-  if (!ok && lastErr) throw lastErr;
+  if (!ok && lastErr) { lastErr.att = att; throw lastErr; }
   return [];
 }
 /* The ministry's ownership-history datastore sometimes answers with nothing for every plate. A daily copy of the
@@ -1966,7 +2000,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש או שנסגר"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -2996,6 +3030,10 @@ function kmAtTest(v){
   const start = used ? born : road || born, years = start && t > start ? monthsBetween(start, t) / 12 : 0;
   return years >= 0.5 ? {km, kmYears: years, kmPerYear: Math.round(km / years / 100) * 100} : {...none, km};
 }
+/* why a check ended offline, in one short lookup_failed param (GA4 has room for few more dimensions): reason|register|online|attempts,
+   e.g. "timeout|active|1|2". The reason is the kind of failure only, never a message */
+const failReason = m => /timeout/.test(m || "") ? "timeout" : /HTTP 5\d\d/.test(m || "") ? "http5" : /HTTP 4\d\d/.test(m || "") ? "http4" : /JSON|Unexpected token|Unexpected end/i.test(m || "") ? "json" : /CKAN/.test(m || "") ? "ckan" : "net";
+const failWhy = (res, key) => { const r = (key && key !== "all" && res[key]) || res.active || {}; return `${failReason(r.err)}|${key || "main"}|${navigator.onLine === false ? 0 : 1}|${r.att || 1}`; };
 /* ---------- fetch one vehicle ---------- */
 async function fetchVehicle(plate, signal, onProgress){
   const res = {}; let done = 0, recEmpty = null;
@@ -3004,8 +3042,9 @@ async function fetchVehicle(plate, signal, onProgress){
   // instead of 16. The personal-import and public registers are always asked: only they say that a car in the active register is a personal import (877 cars
   // in 10/2026), or has its licence deposited or was taken off the road by the police (about 2,550 taxis and other public vehicles, pubState)
   const one = async s => {
-    try { res[s.key] = {rows: await byPlate(s, plate, signal)}; }
-    catch (err) { if (err.name === "AbortError") throw err; res[s.key] = {rows: [], err: err.message}; }
+    const m = {};
+    try { res[s.key] = {rows: await byPlate(s, plate, signal, s.role === "main" && s.key !== "import" && s.key !== "public", m), hedge: m.hedge || ""}; }
+    catch (err) { if (err.name === "AbortError") throw err; res[s.key] = {rows: [], err: err.message, att: err.att || 1}; }
     if (onProgress) onProgress(++done / (PLATE_SETS.length + 1));
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
@@ -3033,12 +3072,12 @@ async function fetchVehicle(plate, signal, onProgress){
   // maker tested after that cancellation, both with a licence still valid): the import row is the car
   { const c = mains[0] && /^cancel/.test(mains[0].key) && res[mains[0].key].rows[0], im = res.import.rows[0], t = im && toDate(im.mivchan_acharon_dt), b = c && toDate(c.bitul_dt);
     if (c && im && sameNum(c, im, "tozeret_cd") && t && b && t > b) mains = [PLATE_SETS.find(s => s.key === "import"), ...mains.filter(s => s.key !== "import")]; }
-  if (errs.length === PLATE_SETS.filter(s => !res[s.key].skip).length) return {plate, offline: true};   // every register asked failed: no connection
+  if (errs.length === PLATE_SETS.filter(s => !res[s.key].skip).length) return {plate, offline: true, why: failWhy(res, "all")};   // every register asked failed: no connection
   errs.forEach(s => reportErr("dataset_" + s.key));
   // the active register says whether the car is on the road: without its answer an inactive or cancelled row (the same plate can be in both,
   // zombie-detector.mjs) is not the car. Offline, so a saved car opens from its last full copy
-  if (res.active.err) return {plate, offline: true};
-  if (!mains.length && PLATE_SETS.some(s => s.role === "main" && res[s.key].err)) return {plate, offline: true};   // a main register failed: never render (or snapshot) a half-empty car
+  if (res.active.err) return {plate, offline: true, why: failWhy(res, "active")};
+  if (!mains.length && PLATE_SETS.some(s => s.role === "main" && res[s.key].err)) return {plate, offline: true, why: failWhy(res, (PLATE_SETS.find(s => s.role === "main" && res[s.key].err) || {}).key)};   // a main register failed: never render (or snapshot) a half-empty car
   if (!mains.length && !extras.length) {
     const se = await sourceEmpty(signal);
     if (se !== false) { reportErr(se ? "dataset_empty_active" : "dataset_probe_failed"); return {plate, offline: true, sourceDown: true}; }
@@ -3100,6 +3139,7 @@ async function fetchVehicle(plate, signal, onProgress){
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear,
     isCancelled: off, hold, pubUse, datesFrom};
   D.zombie = D.isCancelled ? null : res.zombie;
+  D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twr".indexOf(a) - "twr".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge)
   D.cost = costs(D);
   return D;
 }
@@ -3269,7 +3309,7 @@ async function lookup(raw){
   const side = Promise.race([Promise.all([loadModelStats().catch(() => null), loadService().catch(() => null), loadSettlements()]), new Promise(r => setTimeout(r, 1500))]);
   let D; const hadStats = !!MSTATS;
   try { D = await fetchVehicle(plate, signal, () => {}); }
-  catch (err) { if (err.name === "AbortError") { if (timedOut) { D = {plate, offline: true}; track("lookup_timeout"); } else { if (Date.now() - t0 > 1500) track("lookup_abort"); return; } } else throw err; }   // the user gave up on a slow lookup and typed another
+  catch (err) { if (err.name === "AbortError") { if (timedOut) { D = {plate, offline: true, why: `deadline|check|${navigator.onLine === false ? 0 : 1}|0`}; track("lookup_timeout"); } else { if (Date.now() - t0 > 1500) track("lookup_abort"); return; } } else throw err; }   // the user gave up on a slow lookup and typed another
   finally { if (ctrl && ctrl.signal === signal) $("#go").disabled = false; clearTimeout(slowT); clearTimeout(deadT); }
   const dur = Date.now() - t0, durB = dur < 2000 ? "lt2" : dur < 5000 ? "2to5" : dur < 10000 ? "5to10" : "gt10";
   if (signal.aborted && !timedOut) return;
@@ -3279,9 +3319,12 @@ async function lookup(raw){
   if (!hadStats && MSTATS && D && D.v && D.cost && !D.offline && !D.notFound) { try { D.cost = costs(D); } catch {} }
   if (D.offline || (D.notFound && isSaved(plate))) { const sn = snapGet(plate); if (sn) { track("lookup_from_cache"); current = sn; currentTab = ot && ot.p === plate ? ot.t : "overview"; renderResult(); focusResult(); window.scrollTo({top: 0}); return; } }
   if (D.sourceDown) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-wrench"/></svg></div>מאגר הרכבים של משרד התחבורה לא מחזיר נתונים כרגע, בלי קשר למספר שהקלדתם. זו תקלה אצל המשרד. נסו שוב מאוחר יותר.</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`; track("lookup_failed", {kind: "source_down", dur: durB}); return; }
-  if (D.offline || D.notFound) track("lookup_failed", {kind: D.sourceDown ? "source_down" : D.offline ? "offline" : "not_found", dur: durB});
-  if (D.offline) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-globe"/></svg></div>${navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב." : "מאגרי משרד התחבורה לא עונים כרגע (תקלה או עומס אצל המשרד, לא אצלכם). נסו שוב בעוד כמה דקות."}</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`; return; }
-  if (D.notFound) { out.innerHTML = `<div class="msg edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></div>לא נמצא רכב עם המספר <span class="mono">${fmtPlate(plate)}</span>. בדקו שהמספר הוקלד נכון.<p class="note" style="margin:8px 0 0">בדקנו את כל מאגרי משרד התחבורה, כולל רכבים שירדו מהכביש, דו-גלגלי ויבוא אישי. רכב שעלה לכביש בימים האחרונים יופיע אחרי העדכון הבא של המאגר.</p></div>`; return; }
+  if (D.offline || D.notFound) track("lookup_failed", {kind: D.sourceDown ? "source_down" : D.offline ? "offline" : "not_found", dur: durB, ...(D.offline && D.why ? {why: D.why} : {})});
+  if (D.offline) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-globe"/></svg></div>${navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב." : "מאגרי משרד התחבורה לא עונים כרגע (תקלה או עומס אצל המשרד, לא אצלכם). נסו שוב בעוד כמה דקות."}</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`;
+    // a fast failure (refused, or no network) or a phone that says it is offline: check again once by itself when the connection is back, while this message is still shown
+    if ((dur < 2000 || navigator.onLine === false) && !AUTO_RETRY.has(plate)) { AUTO_RETRY.add(plate); window.addEventListener("online", () => { AUTO_RETRY.delete(plate); const b = out.querySelector(`[data-retry="${plate}"]`); if (b && document.contains(b)) { track("lookup_auto_retry"); b.click(); } }, {once: true}); }   // one armed retry per plate: two failures of the same plate while offline press the button once
+    return; }
+  if (D.notFound) { out.innerHTML = `<div class="msg edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></div>לא נמצא רכב עם המספר <span class="mono">${fmtPlate(plate)}</span>. בדקו שהמספר הוקלד נכון.<p class="note" style="margin:8px 0 0">בדקנו את כל מאגרי משרד התחבורה, כולל רכבים שירדו מהכביש, דו-גלגלי ויבוא אישי. רכב חדש יכול להופיע במאגר של המשרד רק כמה שבועות אחרי שעלה לכביש, גם כשכבר יש לו רישיון. אם הרכב חדש, כדאי לבדוק שוב בעוד כמה ימים.</p></div>`; return; }
   current = D; currentTab = ot && ot.p === D.plate ? ot.t : "overview";
   const role = roleOf(D);   // who checked it, before "+" below (or the home file line) saves the car
   const mineWas = addIntent ? mineAll()[D.plate] : undefined, added = addIntent && D.plate && D.kind !== "model" ? addFromPlus(D) : null;
@@ -3290,7 +3333,7 @@ async function lookup(raw){
   if (added) snack(added === "new" ? "נוסף לרכבים שלי" : "הרכב כבר ברכבים שלי", added === "new" ? "ביטול" : "לרשימה", added === "new" ? () => undoAdd(D, mineWas) : () => navTo("cars", {via: "add"}), 6000);
   // exactly 8 params: the app bridge keeps the first 8 (MainActivity.logEvent) and the web Worker 10 with src+camp; a 9th silently drops the last
   // the sample car counts once per open, like car_lookup (a reload or Back is not a new one), with where it was opened from
-  if (isDemo(D)) { if (!again) track("demo_open", {from: via || (SHARE_VIA !== "none" ? "link" : "typed")}); } else track(again ? "lookup_repeat" : "car_lookup", {kind: D.kind === "model" ? "model" : D.isCancelled ? "cancelled" : "car", recalls: D.recalls ? Math.min(D.recalls.length, 5) : 0, dur: durB, partial: (D.errs && D.errs.length) || D.modelErr ? 1 : 0, role, ...lookupFacts(D)});
+  if (isDemo(D)) { if (!again) track("demo_open", {from: via || (SHARE_VIA !== "none" ? "link" : "typed")}); } else track(again ? "lookup_repeat" : "car_lookup", {kind: D.kind === "model" ? "model" : D.isCancelled ? "cancelled" : "car", recalls: D.recalls ? Math.min(D.recalls.length, 5) : 0, dur: durB, partial: (D.errs && D.errs.length) || D.modelErr ? 1 : 0, role, ...(D.hedge ? {hedge: D.hedge} : {}), ...lookupFacts(D)});
   if (!isDemo(D)) remember(plate, D.kind === "model" ? "" : D.title);
   window.scrollTo({top: 0});
   // "יש לכם כבר רכב? פתחו לו תיק" on home: the car checked next opens straight in its file (one step, like "+"), not on a page with one more button
@@ -3405,6 +3448,16 @@ function recvNext(D){
   return `<div class="recv-next" role="region" aria-label="הצעד הבא"><div><b>${saved ? "הרכב נשמר ברכבים שלי" : "רוצים לעקוב אחרי הרכב הזה?"}</b><small>${saved ? "הוא ייבדק שוב בכל פתיחה של לוחית" : "שמירה ברכבים שלי, ובכל פתיחה הוא נבדק שוב: ריקול חדש, טסט, העברת בעלות"}</small></div>${saved ? "" : `<button type="button" class="sb-btn" data-act="save" data-from="recv">${ico("star")}<span>שמירה</span></button>`}${IS_ANDROID ? `<a class="recv-app" href="${esc(carLink(D.plate, "next"))}">התראות לטלפון: האפליקציה בחינם ב-Google Play</a>` : ""}</div>`;
 }
 const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
+/* the word beside the star needs room: with large text (Android text size 130% and up) it squeezed the plate over the back arrow
+   (App guardian 29.11, API 35 360-f130 and 411-f200), so the header drops the word whenever the plate or the bar overflows */
+function fitHead(){
+  const h = document.getElementById("chead"); if (!h || !h.querySelector(".ch-b.star .ch-l")) return;
+  h.classList.remove("tight");
+  const p = h.querySelector(".mini-plate");
+  if ((p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1) h.classList.add("tight");
+}
+new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
+addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
 function renderResult(){
   if (land) setLand(false, false);
   inCompare = false; setScreen("car");
@@ -4187,27 +4240,30 @@ async function historyPdf(D, btn){
 }
 /* item 3 of the file spec, released early (Dudu 20.11): the alerts are asked for when a car becomes "הרכב שלי", once per car, with its real test
    date. Until now the phone's prompt came once, at the first car ever saved, so an owner who had saved another car first was never asked.
-   alert_ask {from: mine, res} counts the answer: granted, denied (the phone refused) or later */
+   alert_ask {from: mine|star, res} counts the answer: granted, denied (the phone refused) or later */
 const ALERT_ASK = {
   pending: "",
+  star: "",   // the plate just saved on an Android browser: its overview shows the file's "reminders are in the app" line
   all(){ try { return JSON.parse(localStorage.getItem("alertAsk") || "{}") || {}; } catch { return {}; } },
   mark(p, res){ const m = ALERT_ASK.all(); m[p] = res; try { localStorage.setItem("alertAsk", JSON.stringify(m)); return true; } catch { return false; } },
-  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: "mine", res}); },
+  from: "mine",   // which card asked: star (the overview, right after a star save) or mine (the car file)
+  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: ALERT_ASK.from, res}); ALERT_ASK.from = "mine"; },
 };
 const dDot = d => `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
-function alertAsk(D){
+function alertAsk(D, hint = "file_ask"){
   if (reportBuild || !D.plate) return "";
   const st = ALERT_ASK.all()[D.plate];
-  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>תזכורות יש רק באפליקציה</b><span>שם נזכיר לפני הטסט ונתריע על ריקול חדש, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${PLAY_URL}" data-hint="file_ask">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>תזכורות יש רק באפליקציה</b><span>שם נזכיר לפני הטסט ונתריע על ריקול חדש, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${PLAY_URL}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
   if (!isSaved(D.plate)) return `<p class="note cf-ask-off">כדי לקבל תזכורות לרכב הזה, שומרים אותו ב"הרכבים שלי".</p>`;   // the phone checks only saved cars
   if (alertsOn() || st === "granted" || st === "later") return "";
   if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל בהגדרות.</p>`;
   const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", when = tst ? `הטסט ב-${dDot(L.ex)}. נזכיר חודש ושבוע לפני.` : "נתריע על ריקול חדש, אם ייפתח.";
-  return `<div class="cf-ask"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-bm=askOn],[data-bm=askLater]"); if (!b || !current) return;
-  const p = current.plate;
+  const p = current.plate, box = b.closest(".cf-ask");
+  ALERT_ASK.from = box && box.dataset.from === "star" ? "star" : "mine";
   if (b.dataset.bm === "askLater") { ALERT_ASK.pending = alertsSupported() ? p : ""; if (ALERT_ASK.pending) ALERT_ASK.done("later"); else ALERT_ASK.mark(p, "later"); buyRedraw(); return; }
   ALERT_ASK.pending = p;
   try { window.AndroidApp.setAlerts(true); localStorage.setItem("alertsAsked", "1"); } catch { reportErr("alert_ask"); }
@@ -4323,6 +4379,7 @@ function zombieCard(D){
 function tabOverview(D){
   const v = D.v, w = D.w, html = [];
   html.push(zombieCard(D));
+  if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // right after a save: in the app the reminders ask (the file's own card), in an Android browser the pointer to the app
   // the settlement banner above already says this; the card in the recalls tab has the details
   const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
   if (ins.length) {
@@ -4908,7 +4965,8 @@ document.addEventListener("submit", ev => { if (ev.target.matches("[data-insp]")
 const FLAGS = {};
 // a car drawn before the switch arrived gets its door now (same scroll), so the read's denominator does not hold cars that never saw it
 loadFlags().then(j => { Object.assign(FLAGS, j); if (FLAGS.inspect_fake_door === true && current && !inCompare && document.body.dataset.screen === "car" && fdOn(current) && !document.querySelector(".fd")) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
-const fdOn = D => FLAGS.inspect_fake_door === true && !reportBuild && !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
+const fdOn = D => FLAGS.inspect_fake_door === true && !window.AndroidApp && !reportBuild &&   // the test counts the site only (22.11): never inside the app
+  !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
 const fdSeen = new Set(), fdDone = new Set();
 function fdBox(D, place){
   if (!fdOn(D)) return "";
@@ -4987,6 +5045,8 @@ function tabSpecs(D){
   html.push(usageCard(D));
   html.push(card("מספרי זיהוי", "id", "slate",
     (D.vin ? `<div><p class="note" style="margin-bottom:6px">מספר שלדה (VIN)</p><div class="copy-row"><span class="mono">${esc(D.vin)}</span><button class="copy-btn" type="button" data-copy="${esc(D.vin)}" data-label="מספר השלדה">${ico("copy")}העתקה</button></div></div>` : "") +
+    // the engine number stamped on the engine (the technical register's mispar_manoa), to match against the engine itself: Dudu 3.11 and 4.11
+    (eng => eng ? `<div><p class="note" style="margin-bottom:6px">מספר מנוע</p><div class="copy-row"><span class="mono">${esc(eng)}</span><button class="copy-btn" type="button" data-copy="${esc(eng)}" data-label="מספר המנוע">${ico("copy")}העתקה</button></div></div>` : "")(String(D.v.mispar_manoa ?? "").trim()) +
     `<div><p class="note" style="margin-bottom:6px">מספר רישוי</p><div class="copy-row"><span class="mono">${fmtPlate(D.plate)}</span><button class="copy-btn" type="button" data-copy="${D.plate}" data-label="מספר הרישוי">${ico("copy")}העתקה</button></div></div>`));
   return html.join("");
 }
@@ -5656,8 +5716,15 @@ function showModel(y){
 }
 const impName = x => String(x || "").replace(/\s*בע['"׳״]{0,2}מ\.?\s*$|\s*בעמ\s*$/, "").replace(/\s+/g, " ").trim();
 let mParYear = "", mShowPar = false;
+/* the four most recent years as chips and every other year in one list (Dudu 1.11, sheet approved 29.11): a long sideways row of 20 years hid the older ones */
+const yearPick = y => {
+  const ys = mGroup.years, chip = v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`;
+  if (ys.length <= 5) return `<div class="yrow">${ys.map(chip).join("")}</div>`;
+  const rest = ys.slice(4), inRest = rest.some(v => String(v) === String(y));
+  return `<div class="yrow ypick">${ys.slice(0, 4).map(chip).join("")}<label class="ysel${inRest ? " on" : ""}"><span>שנה אחרת</span><select data-mysel="1" aria-label="שנת ייצור אחרת">${inRest ? "" : `<option value="" selected disabled>בחירה</option>`}${rest.map(v => `<option value="${v}"${String(v) === String(y) ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>`;
+};
 const modelHead = y => `<div class="mhead"><b>${esc(mGroup.make)} ${esc(niceModel(mGroup.model))}</b><button type="button" class="mback" data-mback="1">כל הדגמים</button></div>`
-  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div><div class="yrow">${mGroup.years.map(v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`).join("")}</div>` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
+  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div>${yearPick(y)}` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
 // the older screen: one row per engine, its trims collapsed ("N רמות גימור"), for years whose versions have no readable names
 function showModelByEngine(y){
   mYear = y; mMode = "engine";
@@ -5905,6 +5972,9 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.url) {
     if (b.dataset.copyfirst) { copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
     if (b.dataset.hint) track("web_hint_click", {where: b.dataset.hint});
+    // every store button counts as an install click, as the snack and the share bar do; before this only those two sent it, so the
+    // site's install-click step read far too low (measurement 2.12)
+    if (b.dataset.url.startsWith(PLAY_URL)) track("web_install_click", FT ? {via: FT.s} : {});
     track("link_out", {kind: (b.dataset.copyfirst ? "importer" : "other")}); openExternal(b.dataset.url); return;
   }
   if (b.dataset.open) { demoVia = b.closest(".try") ? "home" : "list"; run(b.dataset.open); return; }
@@ -5977,8 +6047,9 @@ $("#out").addEventListener("click", ev => {
     track(on ? "car_save" : "car_unsave", {n: String(Math.min(store.get("savedVehicles").length, 4)) + (store.get("savedVehicles").length > 3 ? "+" : ""), from: b.dataset.from || currentTab || "home"});
     b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "נשמר ברכבים שלי" : "שמירה ברכבים שלי"); { const sp = b.querySelector("span"); if (sp) sp.textContent = on ? "נשמר" : "שמירה"; }
     toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי");
+    // the app asks for reminders on the overview card (its own "הפעלת תזכורות" and "לא עכשיו") instead of the phone's permission prompt at once
+    ALERT_ASK.star = on && (window.AndroidApp ? alertsSupported() : IS_ANDROID && !alertsSupported()) ? current.plate : "";
     { const y = window.scrollY; renderResult(); window.scrollTo(0, y); }
-    if (on && alertsSupported()) { let asked = false; try { asked = !!localStorage.getItem("alertsAsked"); localStorage.setItem("alertsAsked", "1"); } catch {} if (!asked) try { window.AndroidApp.setAlerts(true); } catch {} }
     if (on) homeSheetMaybe();
   }
 });
@@ -6002,6 +6073,7 @@ $("#mres").addEventListener("click", ev => {
   else if (b.dataset.mi) pickModel(+b.dataset.mi);
   else if (b.dataset.mback) stepBack();
 });
+document.addEventListener("change", ev => { const sel = ev.target.closest && ev.target.closest("[data-mysel]"); if (sel && sel.value) showModel(sel.value); });   // the older years' list (yearPick)
 let land = false, diffOnly = false;
 try { diffOnly = localStorage.getItem("cmpDiffOnly") === "1"; } catch {}
 const cmpWide = () => land || matchMedia("(min-width:640px)").matches;
@@ -7450,7 +7522,7 @@ function msCard(D){
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole), and otherwise it says how far the list runs
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
-  if (avg && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}${recallHzShown() && hz.d ? `, לפי ריקולים שנפתחו עד ${fmtDate(hz.d)}` : ""}`, vs(c.rec, avg.rec)]);
+  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}${recallHzShown() && hz.d ? `, לפי ריקולים שנפתחו עד ${fmtDate(hz.d)}` : ""}`, vs(c.rec, avg.rec)]);
   const model = rows.filter(r => !r[4]), good = model.filter(r => r[3] === "ok").length, bad = model.filter(r => r[3] === "bad").length;
   const verdict = !avg ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב."
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")

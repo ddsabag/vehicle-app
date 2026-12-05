@@ -31,6 +31,14 @@ fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/newsletter.html"
 fs.writeFileSync("out/newsletter.json", JSON.stringify({ slug: post.slug, ...issue }, null, 1));
 console.log(`rendered newsletter for ${post.slug}: ${post.title}\nsubject: ${issue.subject}\npreheader: ${issue.preheader}`);
 if (MODE === "preview") process.exit(0);
+// an issue older than 3 days is never mailed by a run that was not asked for it: an unrelated edit to posts.json started a push run on
+// 29.11.2026 that drafted the October issue 23 days late. A hand run (FORCE=1) still can. Its alert key, if one is open, closes quietly.
+const ageDays = (Date.now() - Date.parse(post.date + "T00:00:00Z")) / 864e5;
+if (!(ageDays <= 3) && process.env.FORCE !== "1") {
+  console.log(`${post.slug} came out ${post.date}, more than 3 days ago: no campaign (FORCE=1 to make one anyway)`);
+  if (process.env.TELEGRAM_BOT_TOKEN) try { const r = await import("./alert.mjs"); await r.resolve([`magazine-${post.slug}`], { tell: false }); } catch {}
+  process.exit(0);
+}
 if (!KEY || !LIST) { console.error("BREVO_KEY / BREVO_LIST_ID missing"); process.exit(1); }
 
 const api = (path, init = {}) => fetch("https://api.brevo.com/v3" + path, { ...init, headers: { "api-key": KEY, "content-type": "application/json", accept: "application/json", ...(init.headers || {}) } });

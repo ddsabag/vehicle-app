@@ -25,7 +25,7 @@ const ABOUT_UPDATED = "2026-11-29";   // the about page's own "updated" date: ch
 // the sections of the magazine home, in their order there; an article's section comes from its slug unless posts.json names one
 export const SECTIONS = [
   {id: "market", name: "שוק חודשי", home: "שוק חודשי", kind: "market"},
-  {id: "launch", name: "השקה בנתונים", home: "השקה בנתונים", kind: "launch"},
+  {id: "launch", name: "השקות", home: "השקות", kind: "launch"},
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
   {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},
@@ -52,7 +52,7 @@ main h1{font-size:1.9rem;line-height:1.2;text-wrap:balance;margin:8px 0 10px}mai
 .tldr{border-inline-start-color:var(--plate)}
 .rk .bar{background:#9aa0a8;height:6px}.rk:first-child .bar{background:var(--plate)}.rk{padding:10px 0}
 .kick{margin:4px 0 0}.byline{margin:0 0 12px;color:var(--muted);font-size:.9rem}.byline a{color:var(--accent);font-weight:700;text-decoration:none}.byline a:hover{text-decoration:underline}
-.share{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.share a,.share button{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--fg);font:inherit;font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}.share a:hover,.share button:hover{border-color:var(--accent);color:var(--accent)}.share .wa{background:var(--accent);border-color:var(--accent);color:#fff}.share .wa:hover{color:#fff;opacity:.92}@media(prefers-color-scheme:dark){.share .wa,.share .wa:hover{color:#0e121a}}.share.end{margin:16px 0}
+.share{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.share a,.share button{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--fg);font:inherit;font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}.share a:hover,.share button:hover{border-color:var(--accent);color:var(--accent)}.share .wa{background:var(--accent);border-color:var(--accent);color:#fff}.share .wa:hover{color:#fff;opacity:.92}@media(prefers-color-scheme:dark){.share .wa,.share .wa:hover{color:#0e121a}}.share.end{margin:16px 0}.share .lbl{flex:0 0 100%;display:flex;align-items:center;gap:6px;font-size:.9rem;font-weight:700;color:var(--muted)}.share .ic{width:18px;height:18px;flex:none}.share a,.share button{gap:7px}
 ul.mdl{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0}ul.mdl a{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);font-size:.9rem;text-decoration:none}
 p.src{color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);padding-top:10px;margin:24px 0 0}
 .dc{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-height:92px;padding:14px;border-radius:12px;background:linear-gradient(135deg,#eef2fb,#dfe8fb);color:var(--fg);overflow:hidden;box-sizing:border-box}.dc::before{content:"";position:absolute;top:0;inset-inline-start:14px;width:32px;height:4px;border-radius:0 0 3px 3px;background:var(--plate)}.dc b{font-size:1.6rem;line-height:1.1;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}.dc small{color:var(--muted);font-size:.8rem;line-height:1.35}@media(prefers-color-scheme:dark){.dc{background:linear-gradient(135deg,#1a2335,#1d2840)}}
@@ -62,7 +62,10 @@ p.src{color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);paddi
 @media(max-width:599px){.grid .pc{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;column-gap:12px;row-gap:4px;align-items:start}.grid .pc .dc{grid-row:1/3;min-height:84px;padding:10px}.grid .pc .dc b{font-size:1.25rem}.grid .pc .dc small{font-size:.72rem}.grid .pc h3{margin:2px 0 0}.grid .pc time{margin:0}}
 .mh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.mh h2{margin-bottom:4px}.mh a{font-size:.9rem}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}.fact{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}.fact small{display:block;font-size:.8rem;color:var(--muted);line-height:1.35}.fact strong{font-size:1.1rem;font-weight:800;line-height:1.3}.fnote{font-size:.85rem;color:var(--muted);margin:0 0 16px}@media(max-width:560px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}`;
+.dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}
+.mimg{margin:0 0 16px}.mimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--line)}.mimg figcaption{margin-top:6px;font-size:.8rem;color:var(--muted)}
+img.ph{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--line)}.cover img.ph{border-radius:12px}
+@media(max-width:599px){.grid .pc img.ph{grid-row:1/3;width:104px;aspect-ratio:4/3}}`;
 export const css = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS) + magCss;
 export const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE, siteHeader);
 export const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
@@ -78,15 +81,22 @@ export const plateCard = `<div class="card"><b>בדקו רכב מסוים</b><p 
 // links set (utm_source whatsapp|facebook, utm_medium social, utm_campaign = the article's c code), because /go/ always lands on the home page:
 // the reader lands on the article and the share is still counted by network and article (distribution plan, 23.11.2026).
 const tagged = (url, src, c) => `${url}?utm_source=${src}&utm_medium=social&utm_campaign=${c}`;
-const COPY_JS = `<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button.cp");if(!b)return;var u=b.getAttribute("data-url"),t=b.textContent,ok=function(){b.textContent="הקישור הועתק";setTimeout(function(){b.textContent=t},2000)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,function(){window.prompt("",u)});else window.prompt("",u)})</script>`;
+const COPY_JS = `<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button.cp");if(!b)return;var u=b.getAttribute("data-url"),s=b.querySelector("span")||b,t=s.textContent,ok=function(){s.textContent="הקישור הועתק";setTimeout(function(){s.textContent=t},2000)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,function(){window.prompt("",u)});else window.prompt("",u)})</script>`;
+// the share row's icons (inline, 18 px, the text colour): the share mark, WhatsApp, Facebook, a link
+const IC = {
+  share: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9"/><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  wa: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 1.8a8.2 8.2 0 1 1-4.2 15.2l-.3-.2-2.9.8.8-2.8-.2-.3A8.2 8.2 0 0 1 12 3.800zm-3.300 3.900c-.2 0-.5 0-.7.300-.3.300-1 1-1 2.300s1 2.700 1.200 2.900c.1.200 2 3.100 4.900 4.300 2.400 1 2.900.8 3.400.7.5 0 1.700-.7 1.900-1.300.2-.700.2-1.200.2-1.300-.1-.2-.3-.2-.600-.4l-2-.9c-.3-.1-.5-.2-.7.100l-.9 1.100c-.2.200-.3.200-.600.100-.3-.200-1.200-.500-2.300-1.400-.9-.800-1.400-1.700-1.600-2-.2-.300 0-.400.100-.600l.4-.5c.2-.2.2-.3.300-.5.1-.2 0-.4 0-.5l-.9-2.100c-.2-.5-.4-.5-.600-.5z"/></svg>',
+  fb: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.500 21v-7.500h2.500l.4-3h-2.900V8.600c0-.9.300-1.500 1.500-1.500h1.500V4.400c-.3 0-1.200-.1-2.200-.1-2.200 0-3.700 1.300-3.700 3.800v2.400H8v3h2.600V21z"/></svg>',
+  cp: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>'
+};
 export function shareRow({slug, title, dek, url}, end = false) {
   const c = cCode(slug), hook = String(dek || "").split(/(?<=[.:])\s/)[0];
   const wa = "https://wa.me/?text=" + encodeURIComponent(`${title}\n${hook}\n${tagged(url, "whatsapp", c)}`);
   const fb = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(tagged(url, "facebook", c));
-  return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">העתקת קישור</button></div>`;
+  return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><span class="lbl">${IC.share}שיתוף הכתבה</span><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">${IC.wa}וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">${IC.fb}פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">${IC.cp}<span>העתקת קישור</span></button></div>`;
 }
 
-// ---- data cards: the article's lead number (no photos in stage 1; magazine/images-ledger.json lists the only images allowed)
+// ---- data cards: the article's lead number (the home cards use them when an article has no photo in magazine/images-ledger.json)
 // statOf: {n, l, m} from an article's HTML: its hero card, else the first row of its ranking, else the count of new models it lists
 export function statOf(html) {
   const h = String(html).match(/<div class="hero"><small>([\s\S]*?)<\/small><strong>([\s\S]*?)<\/strong>(?:<em>([\s\S]*?)<\/em>)?<\/div>/);
@@ -99,6 +109,18 @@ export function statOf(html) {
 }
 const heroOf = s => s ? `<div class="hero"><small>${s.l}</small><strong>${s.n}</strong>${s.m ? `<em>${s.m}</em>` : ""}</div>` : "";
 const dataCard = s => s ? `<div class="dc" aria-hidden="true"><b>${s.n}</b><small>${s.l}</small></div>` : `<div class="dc" aria-hidden="true"><b>לוחית</b><small>מגזין</small></div>`;
+
+// ---- the article's photo (Dudu 3.12.2026: one relevant Canva image per article). The only source is magazine/images-ledger.json: an entry whose
+// page is the article's url gives {url, thumb?, alt, credit, width, height}; seo-check refuses any other <img> on an article. No entry: no photo,
+// and the home cards keep the data card. The share card (og.png) stays the article's data card.
+const LEDGER_FILE = "magazine/images-ledger.json";
+export function photoOf(slug) {
+  let l; try { l = JSON.parse(fs.readFileSync(LEDGER_FILE, "utf8")); } catch { return null; }
+  const page = `${SITE}magazine/${slug}/`;
+  return (Array.isArray(l) ? l : l.images || []).find(x => x && x.page === page && x.url && x.alt && x.credit) || null;
+}
+const figureOf = ph => ph ? `<figure class="mimg"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}"${ph.width ? ` width="${ph.width}" height="${ph.height}"` : ""} decoding="async" fetchpriority="high"><figcaption>${esc(ph.credit)}</figcaption></figure>` : "";
+const thumbOf = ph => `<img class="ph" src="${esc(ph.thumb || ph.url)}" alt=""${ph.width ? ` width="${ph.thumbWidth || ph.width}" height="${ph.thumbHeight || ph.height}"` : ""} loading="lazy" decoding="async">`;
 
 // model pages that exist (and are not redirect stubs of merged pages), linked from the article body
 const modelOk = sl => { try { const h = fs.readFileSync(`model/${sl}/index.html`, "utf8"); return !/<meta http-equiv="refresh"/.test(h.slice(0, 2000)); } catch { return false; } };
@@ -116,15 +138,15 @@ export function article(p) {
   const hero = p.hero != null && p.hero !== "" ? p.hero : heroOf(statOf(body));
   const modified = p.updated || p.modified || p.published;
   // the article's own share card (og-image.mjs: magazine/<slug>/og.png, 1200x630, from the article's data) when it has one, else the site's
-  const og = p.og || SITE + "og.png";
-  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: [og], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
+  const og = p.og || SITE + "og.png", photo = photoOf(p.slug);
+  const ld = {"@context": "https://schema.org", "@type": "Article", headline: p.title, image: photo ? [photo.url, og] : [og], datePublished: p.published, dateModified: modified, inLanguage: "he", articleSection: sec.name, author: AUTHOR, publisher: PUBLISHER, mainEntityOfPage: url};
   const share = end => shareRow({slug: p.slug, title: p.title, dek: p.desc, url}, end);
   const hd = head(p.title + " | לוחית", p.desc, url, "article"), withOg = p.og ? hd.split(`content="${SITE}og.png"`).join(`content="${esc(p.og)}"`).replace(/(<meta property="og:image:alt" content=")[^"]*"/, `$1${esc(p.title)}"`) : hd;
   return `${withOg.replace("</head>", ldTag(ld) + (p.faqLd ? ldTag(p.faqLd) : "") + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [p.title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
 <p class="kick"><a class="tag" href="${SITE}magazine/#${sec.id}">${esc(sec.name)}</a></p><h1>${prPlain(p.title)}</h1>
 <p class="byline"><a href="${ABOUT_URL}" rel="author">מערכת לוחית</a> · <time datetime="${esc(p.published)}">${dmy(p.published)}</time>${p.updated ? ` · <span class="upd">עודכן ב-<time datetime="${esc(p.updated)}">${dmy(p.updated)}</time></span>` : ""}</p>
 ${share(false)}
-${hero}
+${figureOf(photo)}${hero}
 <div class="card tldr"><b>בקצרה</b><ul>${p.tldr.map(t => `<li>${t}</li>`).join("")}</ul></div>
 ${p.top || ""}
 <!--mag:body-->${body}<!--/mag:body-->
@@ -169,8 +191,9 @@ export function home(posts) {
   const idxUrl = SITE + "magazine/", stats = new Map();
   for (const p of posts) { try { stats.set(p.slug, statOf(fs.readFileSync(`magazine/${p.slug}/index.html`, "utf8"))); } catch { stats.set(p.slug, null); } }
   const cover = posts[0], rest = posts.slice(1);
-  const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${dataCard(stats.get(p.slug))}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
-  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${dataCard(stats.get(cover.slug))}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
+  const pic = p => { const ph = photoOf(p.slug); return ph ? thumbOf(ph) : dataCard(stats.get(p.slug)); };
+  const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${pic(p)}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
+  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
   const latest = SECTIONS.map(s => [s, posts.find(p => sectionOf(p).id === s.id)]).filter(([, p]) => p && stats.get(p.slug));
   const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.name)}: ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small></div></a>`; }).join("")}</div>` : "";
   const secs = SECTIONS.map(s => [s, rest.filter(p => sectionOf(p).id === s.id)]).filter(([, l]) => l.length)
@@ -235,7 +258,7 @@ export function rebuildAll({sitemap = []} = {}) {
   fs.writeFileSync("magazine/index.html", home(posts));
   fs.mkdirSync("magazine/about", {recursive: true}); fs.writeFileSync("magazine/about/index.html", about());
   fs.writeFileSync("magazine/feed.json", JSON.stringify(feed(posts), null, 1) + "\n");
-  if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit}. seo-check refuses an <img> on an article that is not listed here. Stage 1 has no images: articles show data cards.", images: []}, null, 1) + "\n");
+  if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit, alt, width, height, thumb?}. magazine-page.mjs shows the entry whose page is the article's url; seo-check refuses an <img> on an article that is not listed here.", images: []}, null, 1) + "\n");
   sitemapSet([[SITE + "magazine/", posts[0] && posts[0].date], [ABOUT_URL, ABOUT_UPDATED], ...sitemap]);
   return n;
 }
