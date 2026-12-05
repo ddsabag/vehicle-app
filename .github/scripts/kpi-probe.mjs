@@ -15,6 +15,21 @@ function encryptTo(data, file) {
   fs.writeFileSync(file, JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: enc.toString("base64") }));
 }
 if (process.argv[2] === "encrypt") { encryptTo(fs.readFileSync(process.argv[3]), process.argv[4]); console.log("encrypted"); process.exit(0); }
+// GA4 answers about 10 requests at once per property, and the board's own Sunday run or another probe may read at the same time. Here GA4
+// calls go 6 at a time (as a Worker's connections do), and a 429 ("Exhausted concurrent requests quota") is asked again after a pause, up to
+// 3 times, instead of leaving a number empty (weekend audit 5.12: a run beside another probe lost the savers count). Each try has its own timer.
+{ const F = globalThis.fetch, GA = /^https:\/\/analyticsdata\.googleapis\.com\//, q = []; let on = 0;
+  const slot = () => on < 6 ? (on++, Promise.resolve()) : new Promise(r => q.push(r)), free = () => { const n = q.shift(); if (n) n(); else on--; };
+  globalThis.fetch = async (u, o = {}) => {
+    if (!GA.test(String(u && u.url || u))) return F(u, o);
+    for (let i = 0; ; i++) {
+      await slot(); let r;
+      try { r = await F(u, { ...o, signal: AbortSignal.timeout(30e3) }); } finally { free(); }
+      if (r.status !== 429 || i >= 3) return r;
+      await r.text().catch(() => ""); await new Promise(res => setTimeout(res, 5e3 * (i + 1) + Math.floor(Math.random() * 2e3)));
+    }
+  };
+}
 const E = process.env, log = (part, ok, why = "") => console.log(part, ok ? "ok" : "failed " + String(why).replace(/\d/g, "#").slice(0, 160));
 const WJS = fs.readFileSync(E.W_JS || "worker/live/worker.js", "utf8");
 const addD = (d, k) => new Date(Date.parse(d + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10);
@@ -155,18 +170,18 @@ async function runWorker() {
 
 // what each field means, in the file itself (the reader is the CEO thread, not this code)
 const FIELDS = {
-  goals: "היעדים החיים כפי שהלוח שומר אותם (מ-8.11): last יום ראשון האחרון שנשפט, items לכל מדד (name, owner, s הסטטוס של השבוע האחרון שנשפט wk, v מול tgt, now היעד לשבוע הנוכחי, red כש-3 מתוך 4 השבועות באדום), props הצעות להוריד יעד שמחכות לדודו, log היומן, fc התחזית ל-31.3. none: עוד לא רץ. err: למה הריצה האחרונה לא הצליחה.",
+  goals: "היעדים החיים כפי שהלוח שומר אותם (מ-8.11): last יום ראשון האחרון שנשפט, items לכל מדד (name, owner, s הסטטוס של השבוע שנשפט wk, v מול tgt, now היעד לשבוע הנוכחי cw, watch במעקב בלי יעד, road הדרך לשער של 31.3, red כש-3 מתוך 4 השבועות באדום), props הצעות להוריד יעד שמחכות לדודו, log היומן, fc התחזית ל-31.3. none: עוד לא רץ. err: למה הריצה האחרונה לא הצליחה.",
   week: "השבוע המדווח, ראשון עד שבת; prev_week: השבוע שלפניו. בכל מדד: week מול prev.",
-  status: "ok עומד ביעד, warn קרוב ליעד, bad רחוק מהיעד, cal שבוע כיול (אין שיפוט), early מעט מדי נתונים לשפוט, nodata אין נתון. כמו בלוח /live.",
-  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. plan: יעד התוכנית לפני הכיול. target: היעד אחרי הכיול (base והטווח), מהשבוע שאחרי שבוע הבסיס. base_week: שבוע הבסיס, actual בפועל מול plan של התוכנית ביומו האחרון; calib_ratio = actual / plan, בין 0.5 ל-20 (החלטת דודו 26.10), ו-target = plan כפול calib_ratio.",
-  installs: "התקנות חדשות בישראל לפי גוגל אנליטיקס (משתמשי אנדרואיד חדשים, פתיחה ראשונה). plan: יעד התוכנית לפני הכיול. target, base_week ו-calib_ratio: הכיול לפי שבוע הבסיס, כמו בבדיקות. play: המספרים של Google Play עצמו, באיחור של כמה ימים ובחלון שלו (window).",
+  status: "ok עומד ביעד, warn קרוב ליעד, bad רחוק מהיעד, ref במעקב בלי יעד (נבחן מול הטווח הרגיל שלו), cal שבוע כיול (אין שיפוט), early מעט מדי נתונים לשפוט, nodata אין נתון, pending הלוח עוד לא שפט את השבוע (ראו notes). כמו בלוח /live.",
+  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. היעד השבועי היחיד של הלוח (1.12): target היעד של השבוע לפי הקו שבתוקף כשנשפט, pct_of_target והסטטוס מהלוח. road הדרך לשער של 31.3: go קו ההמשך, turn קו שינוי הכיוון, need הצמיחה השבועית שנדרשת מחציון 4 השבועות האחרונים, weeks השבועות שנשארו, line הצמיחה השבועית של הקו שבתוקף, end לאן הקו מגיע בשבוע של השער, now היעד לשבוע הנוכחי (cw) על הקו, anchor ו-anchor_week העוגן של הקו (anchor_weeks השבועות שלו), med החציון, red מאז מתי 3 מתוך 4 השבועות מתחת לקו. plan, target_calib, base_week ו-calib_ratio: התוכנית והיעד המכויל הישן, להשוואה בלבד ולא לשיפוט.",
+  installs: "התקנות חדשות בישראל לפי גוגל אנליטיקס (משתמשי אנדרואיד חדשים, פתיחה ראשונה). במעקב בלי יעד מאז 1.12 (watch, החלטת דודו): אין target, אין pct_of_target ואין plan, והסטטוס ref. board: מה שהלוח שומר, wk השבוע, v הערך, lo ו-hi טווח 90% של הערך, hist עד 8 השבועות האחרונים (השבוע והערך). play: המספרים של Google Play עצמו, באיחור של כמה ימים ובחלון שלו (window).",
   return_7d: "מתוך ההתקנות של שבוע, כמה חזרו לאפליקציה תוך 7 ימים (app_return). week הוא שבוע ההתקנות שלפני השבוע המדווח, כדי שיעברו 7 ימים. savers: מי ששמר רכב ביום ההתקנה; non_savers: מי שלא. pooled_4w: ארבעה שבועות התקנות מאוחדים שעבר עליהם שבוע, ratio_x = אחוז החוזרים מהשומרים חלקי אחוז החוזרים מהלא שומרים; כלל הפתיחה מחדש של תיק הרכב: פי 1.5 ומעלה.",
   new_savers: "התקנות חדשות ששמרו רכב ביום ההתקנה (first_save), לפי יום ההתקנה. devices_saved_a_car: מכשירים ששמרו רכב כלשהו בשבוע.",
-  share: "שיתופים (share: דוח רכב או השוואה) ופתיחות חלון השיתוף (share_open). per_100_checks: שיתופים ל-100 בדיקות; target_per_100: היעד. arrived_from_share: כניסות מקישור ששותף; installs_from_share: התקנות מקישור ששותף.",
+  share: "שיתופים (share: דוח רכב או השוואה) ופתיחות חלון השיתוף (share_open). per_100_checks: שיתופים ל-100 בדיקות. במעקב בלי יעד מאז 1.12 (watch): אין target_per_100, והסטטוס ref; board כמו בהתקנות. arrived_from_share: כניסות מקישור ששותף; installs_from_share: התקנות מקישור ששותף.",
   play_rating: "הדירוג הממוצע ב-Google Play (לכל הזמנים, נכון ל-as_of), מספר הדירוגים (count) ומספר הביקורות עם טקסט (with_text).",
   organic_q1: "שאלה 1 של החודש: אחוז הבדיקות באתר שהגיעו ממקורות שאינם קישורי קמפיין (גוגל, ישיר, שיתוף ועוד), מתוך בדיקות באתר שהמקור שלהן ידוע. האפליקציה לא נכללת.",
   b2b_leads: "פניות עסקיות מהטופס בדף העסקים (b2b_lead_submit) בשבוע ומאז 1.10; newsletter: אישורי הרשמה למגזין.",
-  failure_pct: "אחוז הבדיקות שנכשלו מצד המערכת (משרד התחבורה לא ענה, אין רשת, תקלה אצלנו) מתוך כל הניסיונות. target_max: הרף העליון.",
+  failure_pct: "אחוז הבדיקות שנכשלו מצד המערכת (משרד התחבורה לא ענה, אין רשת, תקלה אצלנו) מתוך כל הניסיונות. target_max: הקו של הלוח (עד אותו ירוק); red_above: מעליו אדום, רק כשכל טווח ה-90% (range_90) מעליו; הסטטוס מהלוח.",
   slow_pct: "אחוז הבדיקות שלקחו יותר מ-5 שניות, מתוך בדיקות שהזמן שלהן ידוע. מעל 10% דורש תשומת לב.",
   press_queenoftheroad: "הפניות מהכתבה במלכת הכביש (queenoftheroad.co.il) מיום פרסומה (from) עד to: site_visits_cloudflare ביקורים באתר שהמפנה שלהם הוא האתר שלה (Cloudflare); web_visitors_ga4 מבקרים ו-web_visits_ga4 ביקורים לפי גוגל אנליטיקס, כשמקור הביקור מכיל queenoftheroad (כולל תיבת הבדיקה המוטמעת); site_checks ו-site_checkers בדיקות רכב ובודקים מהביקורים האלה; site_saves שמירות; app_installs_tagged התקנות שהמקור שלהן נשאר queenoftheroad; sources שמות המקור שנמצאו; camp_landings כניסות לאתר מהקישורים המתוקנים של הכתבה (go/press עם c=queenoftheroad) ו-camp_checks בדיקות רכב מהביקורים האלה, לפי שדה הקמפיין של האתר (כמו בנתוני הקמפיינים). partial: הריצה לפני שהשבוע הגיע ליום הפרסום, המספרים עד היום.",
   play_sources: "מקורות ההתקנות לפי Google Play עצמו (דוחות ביצועי דף החנות בדלי הדוחות, חוץ מהקובץ לפי מדינה): window החלון של Play (כמו installs.play) ו-prev_window שלפניו; files כל קובצי ביצועי החנות שנמצאו; kinds לכל סוג קובץ (למשל traffic_source): text העמודות שמתארות את המקור (מקור תנועה, מונח חיפוש, utm), cols העמודות המספריות (מבקרים ורכישות בדף החנות), rows שורה לכל צירוף מקור עם w סכום החלון ו-p סכום החלון הקודם, הגדולות קודם (עד 60; more כמה נשארו בחוץ).",
@@ -331,19 +346,30 @@ try {
   if (k.end && k.end !== END && !E.KPI_TEST_DATA) throw new Error("the worker's week is not the week asked for");
   Object.assign(result, { source: { worker_build: d.build || null, main_sha: E.MAIN_SHA || null, how: "קוד לוח /live עצמו, על השבוע ראשון–שבת שהסתיים ב-" + END },
     kpis: k.out, goals: d.goalsLive || null, notes: scrubAll(k.notes), fields: FIELDS, errors: scrubAll(d.errors), play_status: d.play || null });
-  // one target per metric (CEO read 29.11): since the live goals were re-anchored (live-60, 19.11) /live judges checks, installs and shares
-  // by the live goals, so the file does too; the old calibrated target stays beside it as target_calib
+  // one target per metric, the board's (CEO read 29.11). Since 1.12 (Dudu): one weekly goal, car checks on the road to the 31.3 go-on line;
+  // installs and shares are watched with no goal; failures and slow checks are fixed health lines. A status or a target comes only from the
+  // board's judgment of this same week (wk = the file's Sunday): before the board's Sunday run (after 09:00 Israel) its last judgment is the
+  // week before, and is not this week's
   const GI = result.goals && Array.isArray(result.goals.items) ? Object.fromEntries(result.goals.items.map(i => [i.k, i])) : {};
-  const ST = { ok: "ok", warn: "warn", bad: "bad" };
-  for (const [gk, kk, tf] of [["checks", "weekly_checks", "target"], ["installs", "installs", "target"], ["share", "share", "target_per_100"]]) {
-    const g = GI[gk], o = result.kpis && result.kpis[kk];
-    if (!g || !o || g.tgt == null) continue;
-    o[tf + "_calib"] = o[tf]; o[tf] = { base: g.tgt, from: "goals" };
-    const v = kk === "share" ? o.per_100_checks : o.week;
-    if (o.pct_of_target !== undefined) o.pct_of_target = v != null && g.tgt ? Math.round(v / g.tgt * 100) : null;
-    if (ST[g.s]) o.status = ST[g.s];
+  const KP = result.kpis || {}, W0 = result.week.from, same = g => !!g && g.wk === W0, pending = [];
+  { const g = GI.checks, o = KP.weekly_checks, gl = result.goals && result.goals.gl && result.goals.gl.checks;
+    if (o) { o.target_calib = o.target; o.target = null; o.pct_of_target = null;
+      if (same(g)) { o.status = g.s; if (g.tgt != null) { o.target = { base: g.tgt, from: "goals" }; o.pct_of_target = o.week != null ? Math.round(o.week / g.tgt * 100) : null; } }
+      else { o.status = "pending"; pending.push("weekly_checks"); }
+      o.road = g && g.road ? { ...g.road, turn: gl ? gl.turn : null, cw: g.cw, now: g.now, anchor: g.a, anchor_week: g.aw, anchor_weeks: g.aws, med: g.med, why: g.why || null, red: g.red || null } : null; } }
+  for (const [gk, kk, tf] of [["installs", "installs", "target"], ["share", "share", "target_per_100"]]) {
+    const g = GI[gk], o = KP[kk]; if (!o) continue;
+    o.watch = true; o[tf] = null; for (const f of ["pct_of_target", "plan", "base_week", "calib_ratio"]) if (f in o) o[f] = null;
+    o.status = o.status === "nodata" ? "nodata" : same(g) && g.s === "early" ? "early" : "ref";
+    o.board = g ? { wk: g.wk, v: g.v, lo: g.lo, hi: g.hi, hist: (g.hist || []).map(h => [h[0], h[1]]) } : null;
   }
-  result.notes = { ...(result.notes || {}), targets: "היעדים של weekly_checks, installs ו-share הם היעדים החיים של הלוח (goals); היעד המכויל הישן נשמר ב-target_calib." };
+  { const g = GI.fail, o = KP.failure_pct;
+    if (o && same(g)) Object.assign(o, { status: g.s, target_max: g.tgt, red_above: g.bad, range_90: g.lo != null ? [g.lo, g.hi] : null });
+    else if (o && o.status !== "nodata") { o.status = "pending"; pending.push("failure_pct"); } }
+  { const g = GI.slow, o = KP.slow_pct;
+    if (o && same(g)) o.status = g.s; else if (o && o.status !== "nodata") { o.status = "pending"; pending.push("slow_pct"); } }
+  result.notes = { ...(result.notes || {}), targets: "יעד אחד לכל מדד, של הלוח: weekly_checks נשפט מול הקו ל-31.3 (road) ומול היעד של השבוע שנשפט (target); installs ו-share במעקב בלי יעד מאז 1.12 (watch, status ref), ולכן אין להם יעד, אחוז מהיעד או קו תוכנית; failure_pct ו-slow_pct לפי קווי הבריאות של הלוח. היעד המכויל הישן של הבדיקות נשמר ב-target_calib להשוואה בלבד." };
+  if (pending.length) result.notes.goals_pending = (result.goals && !result.goals.none && !result.goals.error ? "הלוח עוד לא שפט את השבוע שמתחיל ב-" + W0 + " (השיפוט האחרון שלו: " + ((GI.checks && GI.checks.wk) || "אין") + ")" : "היעדים של הלוח לא נקראו") + ": ל-" + pending.join(", ") + " אין יעד או סטטוס בהרצה הזו. להריץ שוב אחרי ריצת יום ראשון של הלוח (אחרי 09:00 בישראל).";
   for (const [kk, v] of Object.entries(k.out)) console.log("kpi." + kk, v == null ? "empty" : "ok");
 } catch (e) { result.error = scrub(e.message || e); log("kpis", false, scrub(e.message || e)); }
 
