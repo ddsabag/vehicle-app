@@ -1,6 +1,4 @@
-// Dealer beta: makes the business codes' signing pair. Run on your own computer only (never in Actions: the logs are public):
-//   node .github/scripts/dealer-keygen.mjs
-// Paste the first line as the Worker secret DEALER_SIGN_KEY (luchit-api); the second goes into DEALER_PUB in index.html (public by design).
-const kp = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-console.log("DEALER_SIGN_KEY (secret):", Buffer.from(await crypto.subtle.exportKey("pkcs8", kp.privateKey)).toString("base64"));
-console.log("DEALER_PUB (public):     ", Buffer.from(await crypto.subtle.exportKey("raw", kp.publicKey)).toString("base64"));
+// Dealer beta: the business codes' signing pair is made by worker/api/biz-keygen.mjs (ops), not here, so there is one key and one name.
+// Its private line is the Worker secret BIZ_SIGNING_KEY (Dudu pastes it in Cloudflare); its public line goes into DEALER_PUB in index.html.
+console.error("Use worker/api/biz-keygen.mjs (one key for the Worker and the app). Nothing was generated.");
+process.exit(1);

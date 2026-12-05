@@ -7791,7 +7791,7 @@ async function bizQr(url){
   return c;
 }
 /* the business code (dealer beta): LD1.<payload>.<signature>, signed by the Worker and sent by e-mail; checked here with the public key, no
-   account and no server call. DEALER_PUB stays empty until the Worker's signing secret is set (Dudu pastes it): then every code reads as wrong */
+   account and no server call. DEALER_PUB is the PUBLIC line of worker/api/biz-keygen.mjs (its private line is the Worker secret BIZ_SIGNING_KEY); while empty every code reads as wrong */
 const DEALER_PUB = "";
 const b64d = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)), c => c.charCodeAt(0));
 async function dealerCheck(code){
