@@ -1,0 +1,46 @@
+{
+ "at": "2026-11-29T07:22:28.147Z",
+ "by": "claude-sonnet-5-5",
+ "suggestions": [
+  {
+   "about": "wf:UI guardian (browser)",
+   "change": "Collapse the 04:45 night, 07:21 ring and 08:02 loud alerts into one episode. Send one alert when it starts and one when it is fixed, with no repeat while nothing changes. If a bot can retry or fix it, keep it quiet at summary level.",
+   "why": "One failure on 11-24 sent 3 alerts (night, ring, loud) in about 3.5 hours, then was fixed at 08:33."
+  },
+  {
+   "about": "truth:recalls and recalls",
+   "change": "Treat these as one recalls-data episode. Send one alert and one fixed message. Lower the first alert to summary unless the fix has not landed after a set time.",
+   "why": "On 11-24 truth:recalls was loud at 06:53 and fixed at 08:57. Then recalls was loud at 11:28 and fixed at 20:17. Both sent loud alerts for the same area on the same day."
+  },
+  {
+   "about": "pipe:errors",
+   "change": "Lower to summary and page only if it is still open after several hours. Let the bot try to fix it first and report only the result.",
+   "why": "It was loud at 09:21 on 11-25 and fixed by 18:02. It needed no action from Dudu."
+  },
+  {
+   "about": "relguard:1.39.0-d1 / relguard:1.39.0-d3 / relguard:ok",
+   "change": "Merge the d1 and d3 keys into one release key (relguard:1.39.0). Send one fixed message for the release, not one per key plus an ok log line.",
+   "why": "Both keys were fixed at the same moment, 11-26T13:59, together with relguard:ok. d1 also had a deduped repeat on 11-24."
+  },
+  {
+   "about": "seo:daily",
+   "change": "Close it automatically each day, or stop sending it to the ledger and keep a silent log. It should not stay open.",
+   "why": "It repeats daily with section none and has been open since 11-23. It adds nothing to the ledger."
+  },
+  {
+   "about": "open items: truth:deep:* keys and wf:Data truth",
+   "change": "Merge the four truth:deep keys, whose area lists differ only slightly, into one key (truth:deep) with the current area list. Link wf:Data truth to the same episode. Have a bot close the stale ones.",
+   "why": "Four open day-level keys since 11-18/19 name nearly the same areas, and wf:Data truth is open from the same date. This is one episode counted five times."
+  },
+  {
+   "about": "stale open items (copy:*, stl:update, mag:pub:*, social:done:2026-11-05, ceo:wee",
+   "change": "Auto-close summary-level fyi and done notices after the morning ledger shows them once. For items open more than a week with no change (copy:2026-11-09, ceo:weekly:2026-11-15), send one reminder with a decision, or close them.",
+   "why": "Items from 11-08 to 11-16 are still open, and fyi and done messages such as social:done and copy:* have no action to wait for."
+  },
+  {
+   "about": "stl:review and wf:Settlements",
+   "change": "Join them into one settlements episode. Send the review once, as a single message.",
+   "why": "On 11-29 stl:review was loud and then deduped within two minutes, and wf:Settlements failed in the same minute at 06:25."
+  }
+ ]
+}
