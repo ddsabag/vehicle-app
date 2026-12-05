@@ -372,6 +372,7 @@ try {
   { const g = GI.slow, o = KP.slow_pct;
     if (o && same(g)) o.status = g.s; else if (o && o.status !== "nodata") { o.status = "pending"; pending.push("slow_pct"); } }
   result.notes = { ...(result.notes || {}), targets: "יעד אחד לכל מדד, של הלוח: weekly_checks נשפט מול הקו ל-31.3 (road) ומול היעד של השבוע שנשפט (target); installs ו-share במעקב בלי יעד מאז 1.12 (watch, status ref), ולכן אין להם יעד, אחוז מהיעד או קו תוכנית; failure_pct ו-slow_pct לפי קווי הבריאות של הלוח. היעד המכויל הישן של הבדיקות נשמר ב-target_calib להשוואה בלבד." };
+  if (Array.isArray(d.cut) && d.cut.length) result.notes.cut = "דוחות של גוגל אנליטיקס שנחתכו במגבלת השורות שלהם, ולכן אולי חסרות בהם השורות הנדירות (למשל פניות עסקיות): " + d.cut.join(", ");
   if (GI.ret7x) result.notes.ret7x = "ret7x (חזרה תוך 7 ימים: שומרים מול לא שומרים) הוא קו החלטה בלי צבע מאז 29.11. אדום שמופיע בו (s, red או hist) שייך לשבועות שנשפטו לפני 29.11 ואינו חריגה חדשה; לא לדווח עליו כאדום.";
   if (pending.length) result.notes.goals_pending = (result.goals && !result.goals.none && !result.goals.error ? "הלוח עוד לא שפט את השבוע שמתחיל ב-" + W0 + " (השיפוט האחרון שלו: " + ((GI.checks && GI.checks.wk) || "אין") + ")" : "היעדים של הלוח לא נקראו") + ": ל-" + pending.join(", ") + " אין יעד או סטטוס בהרצה הזו. להריץ שוב אחרי ריצת יום ראשון של הלוח (אחרי 09:00 בישראל).";
   for (const [kk, v] of Object.entries(k.out)) console.log("kpi." + kk, v == null ? "empty" : "ok");
