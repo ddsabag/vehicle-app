@@ -1,5 +1,5 @@
 {
- "at": "2026-12-05T18:59:02Z",
+ "at": "2026-12-05T20:21:38Z",
  "open": [
   {
    "id": "dealer-pilot-0112",
@@ -931,27 +931,6 @@
   }
  ],
  "pubs": [
-  {
-   "d": "2026-12-03",
-   "t": "21:15",
-   "ch": [
-    "facebook",
-    "instagram"
-   ],
-   "what": "ריל מהערכה השבועית",
-   "src": "auto",
-   "st": {
-    "facebook": "done",
-    "instagram": "done"
-   },
-   "link": {
-    "facebook": "https://www.facebook.com/reel/1179171544549738/",
-    "instagram": "https://www.instagram.com/reel/Dgf3n32B3ii/"
-   },
-   "q": [
-    "2026-11-26/k8-reel"
-   ]
-  },
   {
    "d": "2026-12-06",
    "t": "08:30",
