@@ -173,15 +173,15 @@ const FIELDS = {
   goals: "היעדים החיים כפי שהלוח שומר אותם (מ-8.11): last יום ראשון האחרון שנשפט, items לכל מדד (name, owner, s הסטטוס של השבוע שנשפט wk, v מול tgt, now היעד לשבוע הנוכחי cw, watch במעקב בלי יעד, road הדרך לשער של 31.3, red כש-3 מתוך 4 השבועות באדום), props הצעות להוריד יעד שמחכות לדודו, log היומן, fc התחזית ל-31.3. none: עוד לא רץ. err: למה הריצה האחרונה לא הצליחה.",
   week: "השבוע המדווח, ראשון עד שבת; prev_week: השבוע שלפניו. בכל מדד: week מול prev.",
   status: "ok עומד ביעד, warn קרוב ליעד, bad רחוק מהיעד, ref במעקב בלי יעד (נבחן מול הטווח הרגיל שלו), cal שבוע כיול (אין שיפוט), early מעט מדי נתונים לשפוט, nodata אין נתון, pending הלוח עוד לא שפט את השבוע (ראו notes). כמו בלוח /live.",
-  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. היעד השבועי היחיד של הלוח (1.12): target היעד של השבוע לפי הקו שבתוקף כשנשפט, pct_of_target והסטטוס מהלוח. road הדרך לשער של 31.3: go קו ההמשך, turn קו שינוי הכיוון, need הצמיחה השבועית שנדרשת מחציון 4 השבועות האחרונים, weeks השבועות שנשארו, line הצמיחה השבועית של הקו שבתוקף, end לאן הקו מגיע בשבוע של השער, now היעד לשבוע הנוכחי (cw) על הקו, anchor ו-anchor_week העוגן של הקו (anchor_weeks השבועות שלו), med החציון, red מאז מתי 3 מתוך 4 השבועות מתחת לקו. plan, target_calib, base_week ו-calib_ratio: התוכנית והיעד המכויל הישן, להשוואה בלבד ולא לשיפוט.",
+  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. היעד השבועי היחיד של הלוח (1.12): target היעד של השבוע לפי הקו שבתוקף כשנשפט, pct_of_target והסטטוס מהלוח. road הדרך לשער של 31.3: go קו ההמשך, turn קו שינוי הכיוון, need הצמיחה השבועית שנדרשת מחציון 4 השבועות האחרונים, weeks השבועות שנשארו, line הצמיחה השבועית של הקו שבתוקף, end לאן הקו מגיע בשבוע של השער, now היעד לשבוע הנוכחי (cw) על הקו, anchor ו-anchor_week העוגן של הקו (anchor_weeks השבועות שלו), med החציון שעליו עוגן הקו כשנקבע (לא זה ש-need מחושב ממנו), need_from חציון 4 השבועות האחרונים שהלוח שפט (ממנו need מחושב), judged_week השבוע האחרון שהלוח שפט, pending אמת כשהלוח עוד לא שפט את השבוע של הקובץ (אז road מהשיפוט הקודם), red מאז מתי 3 מתוך 4 השבועות מתחת לקו. plan, target_calib, base_week ו-calib_ratio: התוכנית והיעד המכויל הישן, להשוואה בלבד ולא לשיפוט.",
   installs: "התקנות חדשות בישראל לפי גוגל אנליטיקס (משתמשי אנדרואיד חדשים, פתיחה ראשונה). במעקב בלי יעד מאז 1.12 (watch, החלטת דודו): אין target, אין pct_of_target ואין plan, והסטטוס ref. board: מה שהלוח שומר, wk השבוע, v הערך, lo ו-hi טווח 90% של הערך, hist עד 8 השבועות האחרונים (השבוע והערך). play: המספרים של Google Play עצמו, באיחור של כמה ימים ובחלון שלו (window).",
   return_7d: "מתוך ההתקנות של שבוע, כמה חזרו לאפליקציה תוך 7 ימים (app_return). week הוא שבוע ההתקנות שלפני השבוע המדווח, כדי שיעברו 7 ימים. savers: מי ששמר רכב ביום ההתקנה; non_savers: מי שלא. pooled_4w: ארבעה שבועות התקנות מאוחדים שעבר עליהם שבוע, ratio_x = אחוז החוזרים מהשומרים חלקי אחוז החוזרים מהלא שומרים; כלל הפתיחה מחדש של תיק הרכב: פי 1.5 ומעלה.",
-  new_savers: "התקנות חדשות ששמרו רכב ביום ההתקנה (first_save), לפי יום ההתקנה. devices_saved_a_car: מכשירים ששמרו רכב כלשהו בשבוע.",
+  new_savers: "התקנות חדשות ששמרו רכב ביום ההתקנה (first_save), לפי יום ההתקנה. devices_saved_a_car: מכשירים באפליקציה ששמרו רכב כלשהו בשבוע (שמירה באתר לא נספרת כאן; save_doors מפריד אפליקציה ואתר).",
   share: "שיתופים (share: דוח רכב או השוואה) ופתיחות חלון השיתוף (share_open). per_100_checks: שיתופים ל-100 בדיקות. במעקב בלי יעד מאז 1.12 (watch): אין target_per_100, והסטטוס ref; board כמו בהתקנות. arrived_from_share: כניסות מקישור ששותף; installs_from_share: התקנות מקישור ששותף.",
   play_rating: "הדירוג הממוצע ב-Google Play (לכל הזמנים, נכון ל-as_of), מספר הדירוגים (count) ומספר הביקורות עם טקסט (with_text).",
-  organic_q1: "שאלה 1 של החודש: אחוז הבדיקות באתר שהגיעו ממקורות שאינם קישורי קמפיין (גוגל, ישיר, שיתוף ועוד), מתוך בדיקות באתר שהמקור שלהן ידוע. האפליקציה לא נכללת.",
-  b2b_leads: "פניות עסקיות מהטופס בדף העסקים (b2b_lead_submit) בשבוע ומאז 1.10; newsletter: אישורי הרשמה למגזין.",
-  failure_pct: "אחוז הבדיקות שנכשלו מצד המערכת (משרד התחבורה לא ענה, אין רשת, תקלה אצלנו) מתוך כל הניסיונות. target_max: הקו של הלוח (עד אותו ירוק); red_above: מעליו אדום, רק כשכל טווח ה-90% (range_90) מעליו; הסטטוס מהלוח.",
+  organic_q1: "שאלה 1 של החודש: אחוז הבדיקות באתר שהגיעו ממקורות שאינם קישורי קמפיין, מתוך בדיקות באתר שהמקור שלהן ידוע. אורגני כמו בלוח /live: google, search, direct, site, share, ai (עוזרי AI, מ-12.11) ו-other. האפליקציה לא נכללת. בקבצים של 15.11 עד 29.11 ai נשאר בחוץ (ראו notes.organic_q1_ai).",
+  b2b_leads: "פניות עסקיות מהטופס בדף העסקים (b2b_lead_submit) בשבוע ומאז 1.10; newsletter: אישורי הרשמה למגזין. הספירות מאז 1.10 (since_2026_10_01 וה-newsletter שלצידה) רצות עד רגע ההרצה, לא עד סוף השבוע של הקובץ.",
+  failure_pct: "אחוז הבדיקות שנכשלו מצד המערכת (משרד התחבורה לא ענה, החיבור נפל באמצע הבדיקה, תקלה אצלנו) מתוך כל הניסיונות. טלפון שלא היה מחובר לרשת בכלל לא נספר (30.11): באתר מ-30.11, באפליקציה מגרסה 1.40.0. target_max: הקו של הלוח (עד אותו ירוק); red_above: מעליו אדום, רק כשכל טווח ה-90% (range_90) מעליו; הסטטוס מהלוח.",
   slow_pct: "אחוז הבדיקות שלקחו יותר מ-5 שניות, מתוך בדיקות שהזמן שלהן ידוע. מעל 10% דורש תשומת לב.",
   press_queenoftheroad: "הפניות מהכתבה במלכת הכביש (queenoftheroad.co.il) מיום פרסומה (from) עד to: site_visits_cloudflare ביקורים באתר שהמפנה שלהם הוא האתר שלה (Cloudflare); web_visitors_ga4 מבקרים ו-web_visits_ga4 ביקורים לפי גוגל אנליטיקס, כשמקור הביקור מכיל queenoftheroad (כולל תיבת הבדיקה המוטמעת); site_checks ו-site_checkers בדיקות רכב ובודקים מהביקורים האלה; site_saves שמירות; app_installs_tagged התקנות שהמקור שלהן נשאר queenoftheroad; sources שמות המקור שנמצאו; camp_landings כניסות לאתר מהקישורים המתוקנים של הכתבה (go/press עם c=queenoftheroad) ו-camp_checks בדיקות רכב מהביקורים האלה, לפי שדה הקמפיין של האתר (כמו בנתוני הקמפיינים). partial: הריצה לפני שהשבוע הגיע ליום הפרסום, המספרים עד היום.",
   play_sources: "מקורות ההתקנות לפי Google Play עצמו (דוחות ביצועי דף החנות בדלי הדוחות, חוץ מהקובץ לפי מדינה): window החלון של Play (כמו installs.play) ו-prev_window שלפניו; files כל קובצי ביצועי החנות שנמצאו; kinds לכל סוג קובץ (למשל traffic_source): text העמודות שמתארות את המקור (מקור תנועה, מונח חיפוש, utm), cols העמודות המספריות (מבקרים ורכישות בדף החנות), rows שורה לכל צירוף מקור עם w סכום החלון ו-p סכום החלון הקודם, הגדולות קודם (עד 60; more כמה נשארו בחוץ).",
@@ -270,16 +270,17 @@ function kpis(d, S) {
 
   // 6. store rating: the lifetime average of the newest day in Play's ratings report, and every rating counted in its reviews reports
   { const RA = d.rating && d.rating.ok ? d.rating : null;
-    out.play_rating = RA ? { avg: RA.avg, count: RA.n, with_text: RA.txt, as_of: RA.avgDay || RA.last, own_average: !!RA.own, milestone_m3: "4.5 עם 21 דירוגים" } : null;
+    out.play_rating = RA ? { avg: RA.avg, count: RA.n, with_text: RA.txt, as_of: RA.avgDay || RA.last, own_average: !!RA.own, milestone_m3: "4.5 ומעלה עם 60 דירוגים לפחות (השער של 31.3)" } : null;
     if (!RA) notes.play_rating = "דוחות הדירוג של Google Play לא נקראו: " + String(d.rating && (d.rating.why || d.rating.error) || "אין נתון").slice(0, 120); }
 
   // 7. organic share (question 1): site checks from sources that are not our campaign links, out of site checks with a known source
-  { const ORG = ["google", "search", "direct", "site", "share", "other"], B = W && W.bySource, seen = W && W.srcSeen || [false, false];
+  { const ORG = ["google", "search", "direct", "site", "share", "ai", "other"], B = W && W.bySource, seen = W && W.srcSeen || [false, false];
     const sc = (o, ks) => ks.reduce((a, k) => a + ((o && o[k] || [0, 0])[1]), 0), known = o => Object.keys(o || {}).filter(k => k !== "app" && k !== "unknown");
     const o0 = B ? sc(B[0], ORG) : null, m0 = B ? sc(B[0], known(B[0])) : null, o1 = B && seen[1] ? sc(B[1], ORG) : null, m1 = B && seen[1] ? sc(B[1], known(B[1])) : null;
     out.organic_q1 = { week_pct: m0 ? r1(o0 / m0 * 100) : null, prev_pct: m1 ? r1(o1 / m1 * 100) : null, organic_site_checks: o0, known_source_site_checks: m0, organic_site_checks_prev: o1,
       growth_pct: o1 ? r1((o0 - o1) / o1 * 100) : null, thresholds: "חלק 25% ומעלה, וצמיחה של 20% בשבוע", app_not_included: true };
-    if (!m1) notes.organic_q1_prev = "המקור נמדד באתר מ-20.10: לשבוע הקודם אין מקור ידוע, ולכן גם אין צמיחה."; }
+    if (!m1) notes.organic_q1_prev = "המקור נמדד באתר מ-20.10: לשבוע הקודם אין מקור ידוע, ולכן גם אין צמיחה.";
+    notes.organic_q1_ai = "מהקובץ של 6.12 עוזרי AI (המקור ai בלוח, מ-12.11) נספרים כאורגני, כמו בלוח. בקבצים של 15.11 עד 29.11 הם נשארו בחוץ, ולכן שם האחוז והצמיחה נמוכים מאלה של הלוח. להשוואה לשבועות האלה: לקרוא אותם מחדש מהלוח, לא מהקבצים הישנים."; }
 
   // 8. business leads (the business page's form, b2b_lead_submit) and magazine sign-ups
   { const M = W && W.money;
@@ -356,7 +357,9 @@ try {
     if (o) { o.target_calib = o.target; o.target = null; o.pct_of_target = null;
       if (same(g)) { o.status = g.s; if (g.tgt != null) { o.target = { base: g.tgt, from: "goals" }; o.pct_of_target = o.week != null ? Math.round(o.week / g.tgt * 100) : null; } }
       else { o.status = "pending"; pending.push("weekly_checks"); }
-      o.road = g && g.road ? { ...g.road, turn: gl ? gl.turn : null, cw: g.cw, now: g.now, anchor: g.a, anchor_week: g.aw, anchor_weeks: g.aws, med: g.med, why: g.why || null, red: g.red || null } : null; } }
+      const h4 = (g && g.hist || []).slice(-4).map(x => x[1]).filter(v => typeof v === "number").sort((a, b) => a - b), m4 = h4.length >> 1;
+      o.road = g && g.road ? { ...g.road, turn: gl ? gl.turn : null, cw: g.cw, now: g.now, anchor: g.a, anchor_week: g.aw, anchor_weeks: g.aws, med: g.med,
+        need_from: h4.length ? Math.round((h4.length % 2 ? h4[m4] : (h4[m4 - 1] + h4[m4]) / 2) * 10) / 10 : null, judged_week: g.wk || null, pending: !same(g), why: g.why || null, red: g.red || null } : null; } }
   for (const [gk, kk, tf] of [["installs", "installs", "target"], ["share", "share", "target_per_100"]]) {
     const g = GI[gk], o = KP[kk]; if (!o) continue;
     o.watch = true; o[tf] = null; for (const f of ["pct_of_target", "plan", "base_week", "calib_ratio"]) if (f in o) o[f] = null;
@@ -369,6 +372,7 @@ try {
   { const g = GI.slow, o = KP.slow_pct;
     if (o && same(g)) o.status = g.s; else if (o && o.status !== "nodata") { o.status = "pending"; pending.push("slow_pct"); } }
   result.notes = { ...(result.notes || {}), targets: "יעד אחד לכל מדד, של הלוח: weekly_checks נשפט מול הקו ל-31.3 (road) ומול היעד של השבוע שנשפט (target); installs ו-share במעקב בלי יעד מאז 1.12 (watch, status ref), ולכן אין להם יעד, אחוז מהיעד או קו תוכנית; failure_pct ו-slow_pct לפי קווי הבריאות של הלוח. היעד המכויל הישן של הבדיקות נשמר ב-target_calib להשוואה בלבד." };
+  if (GI.ret7x) result.notes.ret7x = "ret7x (חזרה תוך 7 ימים: שומרים מול לא שומרים) הוא קו החלטה בלי צבע מאז 29.11. אדום שמופיע בו (s, red או hist) שייך לשבועות שנשפטו לפני 29.11 ואינו חריגה חדשה; לא לדווח עליו כאדום.";
   if (pending.length) result.notes.goals_pending = (result.goals && !result.goals.none && !result.goals.error ? "הלוח עוד לא שפט את השבוע שמתחיל ב-" + W0 + " (השיפוט האחרון שלו: " + ((GI.checks && GI.checks.wk) || "אין") + ")" : "היעדים של הלוח לא נקראו") + ": ל-" + pending.join(", ") + " אין יעד או סטטוס בהרצה הזו. להריץ שוב אחרי ריצת יום ראשון של הלוח (אחרי 09:00 בישראל).";
   for (const [kk, v] of Object.entries(k.out)) console.log("kpi." + kk, v == null ? "empty" : "ok");
 } catch (e) { result.error = scrub(e.message || e); log("kpis", false, scrub(e.message || e)); }
