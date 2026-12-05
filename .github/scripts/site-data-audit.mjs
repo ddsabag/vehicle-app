@@ -172,6 +172,8 @@ const MAKES = (OPTS.makes || "טויוטה יפן|יונדאי קוריאה|קי
 async function sample() {
   const cases = [], seen = new Set();
   if (LOCAL_MOCK && LOCAL_MOCK.plates) return LOCAL_MOCK.plates.map((x, i) => ({id: "c" + String(i + 1).padStart(3, "0"), plate: String(x.plate), from: x.from || "active", why: x.why || "local"}));
+  // probe branch only (weekend audit W3, 5.12.2026): plates drawn on the runner by probe-recall-w3.mjs from the per-car recall list, in a file in the runner's temp
+  if (process.env.PLATES_FILE) return fs.readFileSync(process.env.PLATES_FILE, "utf8").split("\n").map(s => s.replace(/\D/g, "")).filter(Boolean).map((plate, i) => ({id: "c" + String(i + 1).padStart(3, "0"), plate, from: "active", why: "per-car recall list"}));
   const add = (plate, from, why) => { plate = String(plate || "").replace(/\D/g, ""); if (!plate || seen.has(plate)) return false; seen.add(plate); cases.push({id: "c" + String(cases.length + 1).padStart(3, "0"), plate, from, why}); return true; };
   const act = SET("active").id;
   for (let i = 0; i < NACT; i++) {

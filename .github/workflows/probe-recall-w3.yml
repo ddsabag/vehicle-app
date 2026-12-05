@@ -1,0 +1,35 @@
+name: Probe recall W3
+# One-off (data thread, weekend audit 5.12.2026): runs on a push to probe/recall-w3-0512 only. The daily truth audit's own reader
+# (site-data-audit.mjs) on cars drawn at random from the ministry's per-car list of unfixed cars, plates drawn on the runner and never printed;
+# plate-free car files plus the audit's masked log, encrypted; data.gov.il read under the audit's own rate limit; nothing is sent anywhere.
+# The log prints counts only; each output goes encrypted to its own branch.
+on:
+  push:
+    branches: [probe/recall-w3-0512]
+permissions:
+  contents: write
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 20 }
+      - name: Install a browser (the audit opens the app like a user)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - run: node .github/scripts/probe-recall-w3.mjs
+        env:
+          HALF: ${{ matrix.half }}
+      - name: Publish the encrypted output
+        if: ${{ always() && hashFiles('out/*.enc.json') != '' }}
+        run: |
+          cd out && git init -q && git checkout -q -b probe-recall-w3-out-${{ matrix.half }} && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Encrypted output"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-recall-w3-out-${{ matrix.half }}
