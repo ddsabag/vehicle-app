@@ -35,7 +35,7 @@ globalThis.fetch = async (u, o = {}) => {
     gh.calls.push(m ? m[1] + " " + m[2] : jm ? "jobs " + jm[1] : u);
     if (gh.status) return new Response("{}", { status: gh.status });
     if (jm) return new Response(JSON.stringify({ jobs: (gh.jobs || {})[jm[1]] || [] }));
-    if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: 204 }); }
+    if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
     // ministry pulse (in the clock since 27.11) ran on time unless a test sets its runs: the older checks keep their lists
@@ -522,6 +522,30 @@ ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read "
 gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
 x = await tick(env, T("2026-11-08T22:31:00Z"));
 ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
+// audit 6.12 W1-03: an error other than a refused token (here GitHub answers a start with 422, as when a workflow loses the clock's
+// input) marks the clock not ok after three hourly passes in a row, for Alert daily to raise; one or two passes heal by themselves
+env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T12:20:00Z"), "live-watch.yml": "2026-11-05T12:21:00Z" }; gh.dispatchStatus = 422;
+x = await tick(env, T("2026-11-05T13:21:00Z"));
+x = await tick(env, T("2026-11-05T14:21:00Z"));
+h = await health(env);
+ok(gh.sent.filter(a => a[0] === "live-watch.yml").length === 2 && U(env).clock.fails === 2 && h.j.clock.ok === true && h.j.clock.err === null && x.tg.length === 0,
+  "a start answered 422 twice: still ok, nothing told " + JSON.stringify(U(env).clock));
+x = await tick(env, T("2026-11-05T14:41:00Z"));
+ok(U(env).clock.fails === 2, "a tick between hourly passes does not count a pass");
+x = await tick(env, T("2026-11-05T15:21:00Z"));
+h = await health(env);
+ok(U(env).clock.fails === 3 && /^errors .*live-watch\.yml 422/.test(U(env).clock.err) && h.j.clock.ok === false && h.j.clock.err === "errors" && /live-watch\.yml 422/.test(h.j.clock.last)
+  && x.tg.length === 0, "the third hourly pass with errors: /health shows the clock not ok, with the bot and the answer " + JSON.stringify(h.j.clock));
+gh.dispatchStatus = 0;
+x = await tick(env, T("2026-11-05T16:21:00Z"));
+h = await health(env);
+ok(U(env).clock.fails === 0 && U(env).clock.err === null && h.j.clock.ok === true && h.j.clock.err === null && h.j.clock.last === null, "a clean hourly pass clears it " + JSON.stringify(h.j.clock));
+gh.status = 401;
+x = await tick(env, T("2026-11-05T17:21:00Z"));
+h = await health(env);
+ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused token reads err refused (the Worker tells it itself) " + JSON.stringify(h.j.clock));
+gh.status = 0;
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const NO_BACKUP = {

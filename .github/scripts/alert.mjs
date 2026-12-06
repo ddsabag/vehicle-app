@@ -118,6 +118,7 @@ export const LABELS = {
   "webwatch:rollback":   { he: "האתר הוחזר לגרסה הקודמת בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait" },
   "webwatch:rollback-failed": { he: "החזרה האוטומטית של האתר נכשלה", sect: "fail" },
   "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail" },
+  "meta:clock":          { he: "שעון הגיבוי של הבוטים לא מצליח להפעיל בוטים", sect: "fail" },
   "meta:telegram":       { he: "מערך ההתראות בטלגרם לא עבד", sect: "fail" },
   "weekly:missing":      { he: "הסיכום השבועי לא נשלח", sect: "fail" },
   "workers:refused":     { he: "פריסת Worker נעצרה ומחכה לתיקון: {id}", sect: "wait" },
@@ -222,7 +223,7 @@ export const FAMILIES_IN_USE = [
   "wf", "smoke", "expiry", "infra", "infra-branches", "guard:core", "guard:break", "guard:warn", "ministry", "checker:data-health",
   "review", "review3", "vitals", "reviews:error", "seo:daily", "seo:nodata", "seo:error", "seo:index", "mention", "comp", "comp:needs", "copy", "notes",
   "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "mag:pub", "mag:fail", "mag:img", "mag:launch", "mag:off",
-  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
+  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "meta:clock", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
   "ship:done", "ship:notes", "ship:fail", "ship:dry", "listing:done", "listing:dry", "listing:fail",
   "watch:new", "watch:error", "safety:done", "safety:fail", "prod:sent", "prod:live", "prod:full", "prod:halt", "prod:stop", "prod:wait", "prod:fail",
   "stl:update", "stl:stuck", "stl:review", "truth", "truth:fail", "truth:done", "truth:inv", "truth:inv-fail", "truth:deep", "truth:deep-fail", "live:stuck", "live:error", "pipe",
@@ -615,11 +616,22 @@ const ringText = items => ["🟠 לטיפול היום · בוטים", `☀️ �
 async function uptimeCheck(s, now, dry) {
   const up = String(IO.env.ALERT_UPTIME_URL || "").replace(/\/+$/, "");
   if (!up) return false;
-  let tick = NaN;
-  try { const r = await req(up + "/health", {}, 10000); if (r.ok) tick = t0(J(r.text)?.tick); } catch { /* stale */ }
+  let tick = NaN, clock = null;
+  try { const r = await req(up + "/health", {}, 10000); if (r.ok) { const h = J(r.text); tick = t0(h?.tick); clock = h?.clock || null; } } catch { /* stale */ }
   const seen = now - tick <= 30 * 6e4;
   IO.out("uptime worker: " + (seen ? "ok" : "stale"));
   if (seen && !dry && await resolve(["meta:uptime"])) IO.out("uptime alert closed");
+  // the backup clock (audit 6.12 W1-03): the Worker marks it not ok after three hourly passes in a row with errors other than a refused
+  // token (a refused token it tells itself, so err "refused" is left to it). A problem: one quiet line per episode, and the morning triage
+  // routes it to ops; closed when the clock is ok again
+  if (seen && clock?.on) {
+    IO.out("backup clock: " + (clock.ok ? "ok" : `not ok (${clock.err || "?"}${clock.last ? ": " + clock.last : ""})`));
+    if (clock.ok && !dry && await resolve(["meta:clock"])) IO.out("clock alert closed");
+    if (!clock.ok && clock.err === "errors") {
+      const text = "🔵 לידיעה · בוטים\nשעון הגיבוי לא מצליח להפעיל חלק מהבוטים כבר כמה שעות. בינתיים הם רצים רק כש-GitHub מפעיל אותם, באיחור.\n👌 לא צריך לעשות כלום: בדיקת הבוקר מעבירה את זה לשרשור \"תפעול, בוטים ומייל\".";
+      if (dry) IO.out("would alert meta:clock"); else await alert("summary", "meta:clock", text, "", { plain: true });
+    }
+  }
   if (!seen && s.hb.uptimeSeenAt) {
     const text = `🟠 לטיפול היום · בוטים\nשומר הזמינות של האתר לא דיווח מאז ${ilTime(new Date(tick > 0 ? tick : t0(s.hb.uptimeSeenAt)))}\nבינתיים אף אחד לא יתריע אם האתר ייפול. הבדיקות היומיות ב-GitHub ממשיכות כרגיל.\n👉 מה לעשות: לכתוב בשרשור "תפעול, בוטים ומייל".`;
     if (dry) IO.out("would alert meta:uptime"); else await alert("day", "meta:uptime", text, "", { today: "loud", plain: true, legacy: () => tg(text, { plain: true }) });
@@ -1314,6 +1326,26 @@ async function selftest() {
       const mx = net({ state: sd });
       d = await runCli(["daily"], { m: mx, env: { ...UP, DRY: "1" }, now: Date.parse("2026-10-20T13:00:00Z") });
       ok(d.out.includes("would alert meta:uptime") && mx.tg.length === 0 && mx.puts === 0, "daily dry: a done run would alert and writes nothing " + d.out);
+      // audit 6.12 W1-03: the Worker marks the backup clock not ok after repeated errors; any Alert daily run raises it once, quietly
+      const T13 = Date.parse("2026-10-20T13:00:00Z"), hc = { tick: iso(T13 - 5 * 6e4), clock: { on: true, ok: false, err: "errors", last: "live-watch.yml 422" } };
+      const mc = net({ state: sd, health: hc });
+      d = await runCli(["daily"], { m: mc, env: UP, now: T13 });
+      ok(d.out.includes("backup clock: not ok (errors: live-watch.yml 422)") && d.out.includes("alert meta:clock summary -> quiet") && mc.tg.length === 1
+        && mc.tg[0].disable_notification === true && mc.state().items["meta:clock"]?.open === true && d.last === "daily: already done today", "daily: a clock with errors is told once, quietly " + d.out);
+      hc.tick = iso(T13 + 2 * H - 5 * 6e4);
+      d = await runCli(["daily"], { m: mc, env: UP, now: T13 + 2 * H });
+      ok(mc.tg.length === 1 && d.out.includes("alert meta:clock summary -> deduped"), "daily: the same clock episode is not told twice " + d.out);
+      hc.tick = iso(T13 - 5 * 6e4);
+      const mr = net({ state: sd, health: { ...hc, clock: { on: true, ok: false, err: "refused", last: null } } });
+      d = await runCli(["daily"], { m: mr, env: UP, now: T13 });
+      ok(!d.out.includes("alert meta:clock") && mr.tg.length === 0, "daily: a refused token is left to the Worker's own alert " + d.out);
+      const sk = { ...sd, items: { "meta:clock": { lv: "summary", first: iso(T13 - 5 * H), last: iso(T13 - 5 * H), n: 1, sent: iso(T13 - 5 * H), pend: null, open: true, u: [] } } };
+      const mk = net({ state: sk, health: { tick: iso(T13 - 5 * 6e4), clock: { on: true, ok: true, err: null, last: null } } });
+      d = await runCli(["daily"], { m: mk, env: UP, now: T13 });
+      ok(d.out.includes("clock alert closed") && mk.state().items["meta:clock"].open === false, "daily: the clock ok again closes its alert " + d.out);
+      const mf = net({ state: sd, health: { tick: iso(T13 - 5 * 6e4), clock: { on: false, ok: true } } });
+      d = await runCli(["daily"], { m: mf, env: UP, now: T13 });
+      ok(!d.out.includes("backup clock") && mf.tg.length === 0, "daily: a clock that is off (no token or CLOCK=off) is not checked " + d.out);
       d = await runCli(["daily"], { m, env: { GITHUB_EVENT_NAME: "schedule" }, now: Date.parse("2026-10-21T04:20:00Z") });
       ok(d.code === 0 && /before 08:00/.test(d.last), "daily: early scheduled line skips");
       const m2 = net({ state: { ...base(), hb: { summaryAt: iso(Date.parse("2026-10-11T05:30:00Z")), uptimeSeenAt: iso(DAY - 24 * H) } }, tgSelf: 401 });
