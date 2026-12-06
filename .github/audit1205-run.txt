@@ -1,1 +1,2 @@
 run 2026-12-05 first read
+run 2026-12-06 day-14 read of 1.39 and the share loop through 5.12

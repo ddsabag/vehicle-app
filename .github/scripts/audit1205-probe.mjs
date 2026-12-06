@@ -62,6 +62,11 @@ await part("evVer", () => W.report(env, { dateRanges: [{ startDate: "35daysAgo",
   metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: W.REAL, limit: 20000 }).then(rows));
 await part("appVerDay", () => W.report(env, { dateRanges: [{ startDate: "2026-11-25", endDate: yday }], dimensions: [{ name: "date" }, { name: "appVersion" }],
   metrics: [{ name: "totalUsers" }, { name: "newUsers" }], dimensionFilter: W.APP, limit: 5000 }).then(rows));
+// 6.12 day-14 read of 1.39 (release-139-d7.md): the weeks 22-28.11 and 29.11-5.12 by platform, app version and event, and the save and share events by their "from"
+const D14 = [{ startDate: "2026-11-22", endDate: "2026-11-28" }, { startDate: "2026-11-29", endDate: "2026-12-05" }];
+await part("d14Ver", () => W.report(env, { dateRanges: D14, dimensions: [{ name: "platform" }, { name: "appVersion" }, { name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: W.REAL, limit: 20000 }).then(rows));
+await part("d14From", () => W.report(env, { dateRanges: D14, dimensions: [{ name: "platform" }, { name: "appVersion" }, { name: "eventName" }, { name: "customEvent:from" }], metrics: [{ name: "eventCount" }],
+  dimensionFilter: and(W.REAL, inList("eventName", ["car_save", "first_save", "car_unsave", "shared_next_check", "compare_open", "share", "share_open"])), limit: 5000 }).then(rows));
 // W2. install attribution: new Android devices in Israel by their first source, medium, campaign and the store link's utm_content
 await part("attrib", () => W.report(env, { dateRanges: [{ startDate: FROM, endDate: yday }], dimensions: [{ name: "date" }, { name: "firstUserSource" }, { name: "firstUserMedium" }, { name: "firstUserCampaignName" }, { name: "firstUserManualAdContent" }],
   metrics: [{ name: "newUsers" }], dimensionFilter: W.APP, limit: 20000 }).then(rows));
