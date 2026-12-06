@@ -1,0 +1,31 @@
+name: Cleanup October weekly logs
+# One-off on Dudu's word «תמחק» (6.12 18:25 UTC, ops thread): delete the run logs and artifacts of the
+# 11 hand runs of weekly-analytics.yml from 12-16.10.2026 (before the "no business numbers in public places" rule).
+on:
+  push:
+    branches: [ops/cleanup-oct-logs]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          RUNS="38856885515 38383546651 38370916193 38359334774 38359077854 38358772486 38306594283 38306012203 38305630747 38301920458 38301134216"
+          arts=0; logs=0; fail=0
+          for r in $RUNS; do
+            wf=$(gh api repos/$REPO/actions/runs/$r --jq '.path')
+            [ "$wf" = ".github/workflows/weekly-analytics.yml" ] || { echo "run $r is $wf, skipped"; fail=$((fail+1)); continue; }
+            for a in $(gh api "repos/$REPO/actions/runs/$r/artifacts?per_page=100" --jq '.artifacts[].id'); do
+              gh api -X DELETE repos/$REPO/actions/artifacts/$a && arts=$((arts+1)) || fail=$((fail+1))
+            done
+            gh api -X DELETE repos/$REPO/actions/runs/$r/logs && logs=$((logs+1)) || fail=$((fail+1))
+          done
+          echo "deleted: $arts artifacts, $logs run logs, $fail failures"
+          [ "$fail" = 0 ]
