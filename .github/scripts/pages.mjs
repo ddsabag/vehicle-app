@@ -231,7 +231,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   const L = (u, t) => `<a href="${u}" rel="noopener">${esc(t)}</a>`;
   const I = (p, t) => `<a href="${SITE}${p}">${esc(t)}</a>`;
   const ul = items => `<ul class="g">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  const UPDATED = "2026-12-03", UPDATED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-11-11";
+  const UPDATED = "2026-12-06", UPDATED_HE = "6 בדצמבר 2026", CHECKED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-11-11";   // CHECKED_HE: the last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it)
   let IMG = {};
   try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) if (x && x.key && x.url) IMG[x.key] = x; } catch {}
   // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
@@ -239,10 +239,10 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     const p = x.url.replace(SITE, "/"), s = x.small ? x.small.replace(SITE, "/") : "";
     return `<figure class="gimg"><img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="(max-width: 720px) 100vw, 688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async"><figcaption>${esc(x.credit)}</figcaption></figure>`; };
   const steps = [
-    ["home", "1. בבית, לפני שנפגשים", `<p>ארבע בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד:</p>${ul([
+    ["home", "1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד, ודוח אחד שמבקשים מהמוכר:</p>${ul([
       `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסטים ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
       `<b>משכון:</b> ${L("https://www.gov.il/he/service/pawn_perusal", "עיון במרשם המשכונות")} של רשות התאגידים, לפי מספר הרישוי ובתשלום סמלי. כשרשום משכון, הנושה (לרוב בנק או חברת מימון) צריך להסיר אותו לפני העסקה.`,
-      `<b>עבר ביטוחי:</b> ${L("https://infocar.co.il/", "דוח INFOCAR")} של מרכז הסליקה של חברות הביטוח, בתשלום: תביעות על נזק לרכב, אובדן גמור וגניבות. ייתכן שיידרשו פרטי הבעלים, ולכן כדאי לתאם את ההזמנה עם המוכר.`,
+      `<b>עבר ביטוחי:</b> את דוח העבר הביטוחי של מרכז הסליקה של חברות הביטוח מזמין בעל הרכב, בתשלום, ולכן בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה. הדוח מראה רק תביעות שדווחו לחברות הביטוח: נזק לרכב, אובדן גמור וגניבה. דוח נקי לא מוכיח שלא היו נזקים.`,
       `<b>גניבה:</b> ${L("https://www.gov.il/he/service/licence_plate_stolen_vehicle_identification", "בדיקת רכב שדווח כגנוב")} באתר המשטרה. התשובה מתייחסת רק לדיווחים שהגיעו למשטרה.`
     ])}<p>כדי לדעת אם המחיר סביר, השוו אותו למחירון ולמודעות של רכבים דומים, באותו שנתון ועם ק״מ דומה. ראו גם ${I("check/value/", "שווי רכב לפי מספר רישוי")}.</p>`, "home"],
     ["seller", "2. המוכר והמסמכים", ul([
@@ -279,7 +279,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
   ];
   const extra = [
-    ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, ב-INFOCAR ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p>"],
+    ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, בדוח העבר הביטוחי שהמוכר מזמין ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p>"],
     ["warnings", "סימני אזהרה ומה לשאול", ul([
       "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן תוך שישה חודשים מונע חידוש רישיון והעברת בעלות.",
       "<b>קילומטראז׳ גבוה ביחס לשנתון:</b> בדקו שהק״מ בטסט האחרון תואם לטסטים הקודמים ולחשבוניות הטיפול. ק״מ שירד בין טסטים הוא סימן אזהרה.",
@@ -315,7 +315,7 @@ ${fig("hero", true)}<p>שבעה שלבים, לפי הסדר שבו כדאי לע
 ${steps.map(([id, h, t, img]) => `<h2 id="${id}">${h}</h2>${img ? fig(img) : ""}${t}`).join("")}
 ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
 <h2 id="faq">שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
-<p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי. נבדק לאחרונה ב-${UPDATED_HE}.</p>
+<p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי. נבדק לאחרונה ב-${CHECKED_HE}.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
   urls.push(url); lastmod[url] = UPDATED;
