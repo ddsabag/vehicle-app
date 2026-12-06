@@ -1,5 +1,38 @@
 [
  {
+  "slug": "car-magnetic-fields",
+  "title": "קרינה ברכב חשמלי והיברידי: מה ידוע ומה המדידות מראות",
+  "tag": "מדריך",
+  "section": "guide",
+  "date": "2026-12-03",
+  "published": "2026-12-03T10:46:45.723Z",
+  "month": "דצמבר 2026",
+  "lead": "המשרד להגנת הסביבה מפרסם מדידות של שדה מגנטי בתוך דגמי רכב. מה המספר אומר, ומה מצא מחקר גרמני גדול.",
+  "dek": "המשרד להגנת הסביבה מפרסם מדידות של שדה מגנטי בתוך דגמי רכב. מה המספר אומר, ומה מצא מחקר גרמני גדול.",
+  "models": [],
+  "img_1200x630": "https://luchit.app/magazine/car-magnetic-fields/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/car-magnetic-fields/og-4x5.png"
+ },
+ {
+  "slug": "mazda-cx-6e",
+  "title": "מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק״מ, מ-179,900 שקל",
+  "tag": "השקה",
+  "section": "launch",
+  "date": "2026-12-02",
+  "published": "2026-12-02T10:51:58.754Z",
+  "planned": null,
+  "unplanned": true,
+  "month": "אוקטובר 2026",
+  "lead": "רכב חשמלי עם מנוע של 258 כ״ס וטווח מוצהר של עד 484 ק״מ, שמחירו מתחיל ב-179,900 שקל.",
+  "dek": "רכב חשמלי עם מנוע של 258 כ״ס וטווח מוצהר של עד 484 ק״מ, שמחירו מתחיל ב-179,900 שקל.",
+  "models": [
+   "g6-1547",
+   "model-y-1417"
+  ],
+  "img_1200x630": "https://luchit.app/magazine/mazda-cx-6e/og.png",
+  "img_1080x1350": "https://luchit.app/magazine/mazda-cx-6e/og-4x5.png"
+ },
+ {
   "slug": "offroad-2026-11",
   "title": "ירדו מהכביש: סיטרואן C4 SPACETOURER מעל הממוצע בנובמבר 2026",
   "tag": "נתוני צי",

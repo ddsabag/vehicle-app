@@ -73,5 +73,13 @@
   "https://luchit.app/magazine/about/": {
     "date": "2026-11-29",
     "what": "brand-new page: about the magazine (PR 81/85)"
+  },
+  "https://luchit.app/magazine/car-magnetic-fields/": {
+    "date": "2026-12-03",
+    "what": "brand-new page: magazine guide on magnetic fields in electric and hybrid cars"
+  },
+  "https://luchit.app/guide/buy-used-car/": {
+    "date": "2026-12-03",
+    "what": "buying guide rework (PR 110): 4 Canva images (guide/images-ledger.json), facts re-checked, TOC anchors, internal links to check/recall, check/test, check/owners, check/value; title and description unchanged"
   }
 }
