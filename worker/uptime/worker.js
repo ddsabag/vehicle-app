@@ -19,7 +19,9 @@ const HEARTBEAT = `https://raw.githubusercontent.com/${REPO}/alert-state/heartbe
 // which version answered (binding CF_VERSION_METADATA in wrangler.toml): the Workers deploy check waits for the new one
 const version = env => (env.CF_VERSION_METADATA?.id ? { "x-luchit-version": env.CF_VERSION_METADATA.id } : {});
 const MARK = new TextEncoder().encode('id="plate"'), MARK_MAX = 256 * 1024;
-const UP = { probe: 10000, retry: 5000, hb: 5000, stale: 50 * 36e5, remind: 24 * 36e5 - 90 * 6e4, ghHours: [0, 6, 12, 18] };   // remind = alert.mjs REMIND_MS
+const UP = { probe: 10000, retry: 5000, hb: 5000, stale: 28 * 36e5, remind: 24 * 36e5 - 90 * 6e4, ghHours: [0, 6, 12, 18] };   // remind = alert.mjs REMIND_MS
+// stale: 28 h since 6.12.2026 (was 50 h, set before the backup clock): the heartbeat now comes every Israel day, largest gap 24.4 h in
+// 30 days, so a full GitHub stop is told about a day sooner (weekend audit W1-07)
 const TRIAL = "🧪 (מצב ניסיון) ";
 const WHY = { timeout: "האתר לא ענה בזמן", net: "תקלת רשת בדרך לאתר", marker: "הדף נטען אבל בלי תיבת המספר", redirect: "הפניה לא צפויה" };   // else "השרת החזיר קוד <status>"
 const MAIL_CLS = { privacy: "פרטיות או מחיקה", crash: "תקלה באפליקציה" };
@@ -446,14 +448,14 @@ async function tick(env) {
       await Promise.all(names.map(k => within(env.ALERTS.delete(k)).catch(() => {})));   // a key left behind expires by its TTL (48 h)
   } catch (e) { console.log("morning ring: KV failed, next tick retries:", String(e).slice(0, 120)); }
 
-  // GitHub watch: armed once a heartbeat was seen; over 50 h old = day alert by day, at most once per 22.5 h, email in page mode
+  // GitHub watch: armed once a heartbeat was seen; over 28 h old (UP.stale) = day alert by day, at most once per 22.5 h, email in page mode
   if (ghDue) {
     u.gh.at = iso(now);
     if (hb) { u.gh.t = iso(hb); u.gh.seenAt = iso(now); }
     const t = ms(u.gh.t);
     if (u.gh.seenAt && now - t > UP.stale && day && !(now - ms(u.gh.staleAt) < UP.remind)) {
-      const text = `${TAG.gh}\n<b>הבוטים ב-GitHub לא רצו כבר יומיים</b>\nהדופק האחרון שלהם היה ב-${ilTime(new Date(t))}, ובינתיים שום בדיקה אוטומטית לא רצה.\n${TODO.gh}\nhttps://github.com/${REPO}/actions`;
-      const [ok] = await Promise.all([fire("day", "up:github-stale", text), page ? emailSend(env, "⚠️ לוחית: האוטומציות ב-GitHub לא רצו כבר יומיים", text) : false]);
+      const text = `${TAG.gh}\n<b>הבוטים ב-GitHub לא רצו כבר יותר מיממה</b>\nהדופק האחרון שלהם היה ב-${ilTime(new Date(t))}, ובינתיים שום בדיקה אוטומטית לא רצה.\n${TODO.gh}\nhttps://github.com/${REPO}/actions`;
+      const [ok] = await Promise.all([fire("day", "up:github-stale", text), page ? emailSend(env, "⚠️ לוחית: האוטומציות ב-GitHub לא רצו כבר יותר מיממה", text) : false]);
       if (ok) u.gh.staleAt = iso(now);
     }
   }

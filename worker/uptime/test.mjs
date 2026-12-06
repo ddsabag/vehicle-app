@@ -284,7 +284,7 @@ ok(x.tg.length === 1 && x.tg[0].text.split("\n").filter(l => l.startsWith("• "
   "26 pointers: 20 lines, 'ועוד 6', the old one dated " + JSON.stringify(x.tg));
 ok(![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "all listed pointers deleted");
 
-// 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 50 h old -> one daytime alert (+ email in page mode)
+// 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 28 h old -> one daytime alert (+ email in page mode)
 reset(); env = { ...PAGE(), ALERTS: seeded() };
 x = await tick(env, T("2026-10-20T05:00:00Z"));
 ok(hbReads === 0, "no heartbeat read outside hours 0/6/12/18 UTC");
@@ -296,16 +296,25 @@ hb = "2026-10-23T05:30:00Z";
 x = await tick(env, T("2026-10-23T06:00:00Z"));
 ok(hbReads === 1 && U(env).gh.seenAt && x.tg.length === 0, "fresh heartbeat seen: armed, quiet");
 hb = undefined;   // GitHub stops; the file cannot be read either
-x = await tick(env, T("2026-10-25T06:00:00Z"));   // 48.5 h
-ok(x.tg.length === 0, "48.5 h: not yet");
-x = await tick(env, T("2026-10-26T00:00:00Z"));   // 66.5 h, 02:00 in Israel
+x = await tick(env, T("2026-10-24T06:00:00Z"));   // 24.5 h: the largest real gap since the backup clock was 24.4 h
+ok(x.tg.length === 0, "24.5 h: not yet");
+x = await tick(env, T("2026-10-25T00:00:00Z"));   // 42.5 h, 03:00 in Israel
 ok(x.tg.length === 0, "stale at night: no alert");
-x = await tick(env, T("2026-10-26T06:00:00Z"));   // 08:00 in Israel (winter)
-ok(x.tg.length === 1 && /הבוטים ב-GitHub לא רצו כבר יומיים<\/b>\nהדופק האחרון שלהם היה ב-23\.10 08:30/.test(x.tg[0].text) && x.tg[0].disable_notification === false && x.mails.length === 1,
+x = await tick(env, T("2026-10-25T06:00:00Z"));   // 08:00 in Israel (winter)
+ok(x.tg.length === 1 && /הבוטים ב-GitHub לא רצו כבר יותר מיממה<\/b>\nהדופק האחרון שלהם היה ב-23\.10 08:30/.test(x.tg[0].text) && x.tg[0].disable_notification === false && x.mails.length === 1,
   "stale by day: one loud alert plus email " + JSON.stringify(x.tg));
-for (const t of ["2026-10-26T12:00:00Z", "2026-10-26T18:00:00Z"]) { x = await tick(env, T(t)); ok(x.tg.length === 0, "at most once per 22.5 h (" + t + ")"); }
-x = await tick(env, T("2026-10-27T06:00:00Z"));
+for (const t of ["2026-10-25T12:00:00Z", "2026-10-25T18:00:00Z"]) { x = await tick(env, T(t)); ok(x.tg.length === 0, "at most once per 22.5 h (" + t + ")"); }
+x = await tick(env, T("2026-10-26T06:00:00Z"));
 ok(x.tg.length === 1, "next day: once more");
+// weekend audit 6.12 W1-07: a heartbeat written at 07:21 UTC whose bots then stop is told the next afternoon, not after 52-59 h
+reset(); env = { ...PAGE(), ALERTS: seeded() };
+hb = "2026-11-30T07:21:00Z";
+x = await tick(env, T("2026-11-30T12:00:00Z"));
+hb = undefined;
+x = await tick(env, T("2026-12-01T06:00:00Z"));
+ok(x.tg.length === 0, "22.7 h after the heartbeat: not yet");
+x = await tick(env, T("2026-12-01T12:00:00Z"));
+ok(x.tg.length === 1 && x.mails.length === 1, "28.7 h after the heartbeat, by day: told (was 52.6 h) " + JSON.stringify(x.tg.map(m => m.text)));
 reset(); env = { ...PAGE(), ALERT_ROUTE: undefined, ALERTS: seeded() };
 hb = "2026-10-20T00:00:00Z";
 x = await tick(env, T("2026-10-23T06:00:00Z"));
