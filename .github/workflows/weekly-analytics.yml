@@ -85,12 +85,18 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
+          # Inputs reach the shell only as environment values, never pasted into the script (audit 6.12, W2-03):
+          # a run by hand may stand only for one of the two cron lines above.
+          EVENT_NAME: ${{ github.event_name }}
+          IN_SAMPLE: ${{ inputs.sample }}
+          IN_SEND: ${{ inputs.send }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ -n "${{ inputs.schedule }}" ]; then
+          case "$SCHEDULE" in ""|"20 5 * * 0"|"20 6 * * 0") ;; *) echo "::error::schedule input is not one of this workflow's cron lines"; exit 1 ;; esac
+          if [ "$EVENT_NAME" = "schedule" ] || [ -n "$SCHEDULE" ]; then
             python analytics/run.py --gate --send
-          elif [ "${{ inputs.sample }}" = "true" ]; then
+          elif [ "$IN_SAMPLE" = "true" ]; then
             python analytics/run.py --sample incident
-          elif [ "${{ inputs.send }}" = "true" ]; then
+          elif [ "$IN_SEND" = "true" ]; then
             python analytics/run.py --send
           else
             python analytics/run.py
