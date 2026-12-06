@@ -226,12 +226,13 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
 
 // guide: one evergreen buying guide. Its steps follow the app's "קנייה" tab, in more detail; every legal or official claim was checked
 // against its source on 3.12.2026 (gov.il service pages, the recall rule in the traffic regulations, the used-car sale law, INFOCAR).
+// Article image: the guide's own picture only (the site logo card is a fallback when the ledger is empty; Google asks for images relevant to the article, not logos).
 // Images: only from guide/images-ledger.json (Canva AI illustrations, no real model, logo, person's face or plate), as in the magazine.
 {
   const L = (u, t) => `<a href="${u}" rel="noopener">${esc(t)}</a>`;
   const I = (p, t) => `<a href="${SITE}${p}">${esc(t)}</a>`;
   const ul = items => `<ul class="g">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  const UPDATED = "2026-12-06", UPDATED_HE = "6 בדצמבר 2026", CHECKED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-11-11";   // CHECKED_HE: the last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it)
+  const UPDATED = "2026-12-06", UPDATED_HE = "6 בדצמבר 2026", CHECKED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-10-10";   // CHECKED_HE: the last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it)
   let IMG = {};
   try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) if (x && x.key && x.url) IMG[x.key] = x; } catch {}
   // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
@@ -303,7 +304,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   const pics = Object.values(IMG).map(x => x.url);
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Article", headline: h1, description: desc, inLanguage: "he", mainEntityOfPage: url, datePublished: PUBLISHED, dateModified: UPDATED,
-      image: [...pics.slice(0, 1), `${SITE}og.png`], author: {"@type": "Organization", name: "לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: `${SITE}icon-512.png`}}},
+      image: pics.length ? pics.slice(0, 1) : [`${SITE}og.png`], author: {"@type": "Organization", name: "לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: `${SITE}icon-512.png`}}},
     {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "מדריך לקונה", item: url}]},
     {"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}]};
   const gcss = "ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}figure.gimg{margin:14px 0 18px}figure.gimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--line)}figure.gimg figcaption{margin-top:6px;font-size:.8rem;color:var(--muted)}.upd{margin:0 0 12px}nav.toc ol{margin:6px 0 0;padding-inline-start:20px;columns:2;column-gap:24px}nav.toc li{margin:3px 0;break-inside:avoid}h2[id]{scroll-margin-top:12px}@media(max-width:520px){nav.toc ol{columns:1}}";
