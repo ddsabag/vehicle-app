@@ -23,3 +23,4 @@ run 2026-11-29 sunday review ceo-read
 run 2026-11-29 one target per metric
 run 2026-12-05 weekend audit: new shape dry run on the current main end=2026-11-28
 run 2026-12-05 weekend audit: organic sources as on the board, field texts, dry run end=2026-11-28
+run 2026-12-06 sunday review ceo-read
