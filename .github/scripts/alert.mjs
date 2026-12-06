@@ -115,6 +115,9 @@ export const LABELS = {
   "mag:launch":          { he: "אות חדש בלוח ההשקות של המגזין: {id}", sect: "fyi" },   // launch-detect.mjs via magazine-launch.yml: a hint only, nothing is written
   "mag:off":             { he: "כתבת מגזין הוסרה: {id}", sect: "fyi" },   // magazine-unpublish.yml, by hand
   "mag":                 { he: "כתבת מגזין פורסמה: {id}", sect: "none" },
+  // the publish notice carries the article and its unpublish link (magazine plan approved 23.11.2026): a notice, but told quietly once per
+  // article, never only queued; before 6.12 it was queued and never shown anywhere (weekend audit W1-01)
+  "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", tell: true },
   "webwatch:rollback":   { he: "האתר הוחזר לגרסה הקודמת בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait" },
   "webwatch:rollback-failed": { he: "החזרה האוטומטית של האתר נכשלה", sect: "fail" },
   "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail" },
@@ -295,7 +298,7 @@ export function label(key) {
   if (!f && /^magazine-/.test(key)) return { he: "ניוזלטר המגזין נשלח או מחכה ב-Brevo", sect: "fyi" };   // newsletter.mjs keys its campaign name
   if (!f) return { he: "התראה: " + key, sect: "fyi" };
   const L = LABELS[f], id0 = String(key).split(":").slice(f.split(":").length).join(":"), id = f === "wf" ? botHe(id0) : id0;
-  return { he: (id ? L.he : L.he.replace(/: \{ids\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id), sect: L.sect, ...(L.done ? { done: true } : {}) };
+  return { he: (id ? L.he : L.he.replace(/: \{ids\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id), sect: L.sect, ...(L.done ? { done: true } : {}), ...(L.tell ? { tell: true } : {}) };
 }
 // one log entry; he/sc = the key's fixed headline and section (never the caller's text), so /live can list what reached Telegram
 const logEntry = (t, k, lv, a, td, sh) => { const L = label(k); return { t, k, lv, a, td, sh, he: L.he, sc: L.sect }; };
@@ -411,7 +414,8 @@ export function decide(s, lv, key, fresh, now, day) {
   const it = s.items[key], hb = s.hb || {}, ep = newEpisode(it, lv, fresh, now);
   if (lv === "silent" || lv === "summary") {
     // a problem is never only logged or queued: one quiet message per episode, no reminders (the morning ledger shows how it ended)
-    if (label(key).sect === "fail") return { a: ep || !it.sent ? "quiet" : "deduped", ep };
+    // a notice marked "tell" (the magazine's publish notice) is sent quietly once per episode too
+    if (label(key).sect === "fail" || label(key).tell) return { a: ep || !it.sent ? "quiet" : "deduped", ep };
     return { a: !(now - t0(hb.summaryAt) <= GATE_SUMMARY_MS) ? "legacy" : lv === "silent" ? "logged" : "queued", ep };
   }
   let remind = false;
@@ -968,6 +972,16 @@ async function selftest() {
     {
       const x = await run({ level: "summary", key: "mention:" + h12("x"), state: base() }), y = await run({ level: "silent", key: "guard:core:a1b2c3d4", state: base() });
       ok(x.r.action === "queued" && x.m.tg.length === 0 && y.r.action === "logged" && y.m.tg.length === 0, "a notice at summary is still queued, a decision at silent still logged");
+      // audit 6.12 W1-01: the magazine's publish notice (article + unpublish link) is told quietly once per article, by day and by night
+      for (const now of [DAY, NIGHT_T]) {
+        const p1 = await run({ level: "summary", key: "mag:pub:offroad-2026-11", now, state: base() });
+        ok(p1.r.action === "quiet" && p1.m.tg.length === 1 && p1.m.tg[0].disable_notification === true && p1.st.items["mag:pub:offroad-2026-11"].sent === iso(now)
+          && label("mag:pub:offroad-2026-11").he === "כתבת מגזין פורסמה: offroad-2026-11" && label("mag:pub:x").sect === "none", "mag:pub: one quiet message " + p1.r.action);
+        const p2 = await run({ level: "summary", key: "mag:pub:offroad-2026-11", now: now + H, m: p1.m });
+        ok(p2.r.action === "deduped" && p1.m.tg.length === 1, "mag:pub: the same article is not told twice");
+        const p3 = await run({ level: "summary", key: "mag:pub:recalls-2026-12", now: now + 2 * H, m: p1.m });
+        ok(p3.r.action === "quiet" && p1.m.tg.length === 2, "mag:pub: another article is told");
+      }
       const z = await run({ level: "summary", key: "smoke:home", state: base(), tg: [{ status: 500 }, { status: 500 }], ret: false });
       ok(z.r.action === "failed" && z.legacy === 1 && z.st.items["smoke:home"].sent === null, "a quiet send that failed, and its legacy too: sent unset");
       const z2 = await run({ level: "summary", key: "smoke:home", now: DAY + H, m: z.m });
