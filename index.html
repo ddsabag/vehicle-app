@@ -2307,9 +2307,13 @@ function loadSettlements(){
   })());
 }
 const normS = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
+/* the engine size the cc rule reads: the car's own row has none for a car on the road (neither the active nor the technical register carries
+   nefach_manoa), so it comes from the model register (WLTP nefah_manoa, as the specs tab shows it); 0 when neither has it (ccAny decides) */
+function stlCc(D){ return num(D.v.nefach_manoa) || num((D.w || {}).nefah_manoa); }
 function settlementsFor(D){
   if (!D || !D.v || isDemo(D) || D.kind === "model" || D.isCancelled || D.importKind) return [];
-  const v = D.v, y = num(v.shnat_yitzur), now = new Date(), x = {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" "))};
+  const y = num(D.v.shnat_yitzur), now = new Date(), cc = stlCc(D), v = cc && !num(D.v.nefach_manoa) ? {...D.v, nefach_manoa: cc} : D.v,
+    x = {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" "))};
   return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (!s.md || s.md.test(x.md)) && (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || s.ok(v, y, x)));
 }
 /* the car as settlementsFor and stlCompile read it, kept on the saved car for the phone's daily check (SettlementMatch.java matches
@@ -2320,7 +2324,7 @@ function stlCar(D){
     if (!D || !D.v || D.kind === "model" || D.isCancelled || D.importKind) return null;
     const v = D.v;
     return {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" ")), y: num(v.shnat_yitzur), color: v.tzeva_rechev || "", fuel: v.sug_delek_nm || "",
-      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: num(v.nefach_manoa), made: v.tozeret_nm || ""};
+      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || ""};
   } catch { return null; }
 }
 const stlSeen = new Set();
