@@ -19,7 +19,9 @@ const HEARTBEAT = `https://raw.githubusercontent.com/${REPO}/alert-state/heartbe
 // which version answered (binding CF_VERSION_METADATA in wrangler.toml): the Workers deploy check waits for the new one
 const version = env => (env.CF_VERSION_METADATA?.id ? { "x-luchit-version": env.CF_VERSION_METADATA.id } : {});
 const MARK = new TextEncoder().encode('id="plate"'), MARK_MAX = 256 * 1024;
-const UP = { probe: 10000, retry: 5000, hb: 5000, stale: 50 * 36e5, remind: 24 * 36e5 - 90 * 6e4, ghHours: [0, 6, 12, 18] };   // remind = alert.mjs REMIND_MS
+const UP = { probe: 10000, retry: 5000, hb: 5000, stale: 28 * 36e5, remind: 24 * 36e5 - 90 * 6e4, ghHours: [0, 6, 12, 18] };   // remind = alert.mjs REMIND_MS
+// stale: 28 h since 6.12.2026 (was 50 h, set before the backup clock): the heartbeat now comes every Israel day, largest gap 24.4 h in
+// 30 days, so a full GitHub stop is told about a day sooner (weekend audit W1-07)
 const TRIAL = "🧪 (מצב ניסיון) ";
 const WHY = { timeout: "האתר לא ענה בזמן", net: "תקלת רשת בדרך לאתר", marker: "הדף נטען אבל בלי תיבת המספר", redirect: "הפניה לא צפויה" };   // else "השרת החזיר קוד <status>"
 const MAIL_CLS = { privacy: "פרטיות או מחיקה", crash: "תקלה באפליקציה" };
@@ -141,7 +143,7 @@ const PROBES = {
   api: { name: "שירות ההרשמה (/api)", url: () => `${SITE}/api/confirm?e=x&x=1&t=x`, manual: true,
     check: async r => (r.status !== 302 ? String(r.status) : /subscribed=expired/.test(r.headers.get("location") || "") ? "" : "redirect") },
 };
-const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
+const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
 const P0 = () => ({ fails: 0, armed: false, since: null, pagedAt: null, remAt: null, last: null, back: null });   // back = ms down, recovery line not yet out
 const U0 = () => ({ v: 1, tick: null, mode: "observe", probes: { home: P0(), api: P0() }, gh: { seenAt: null, t: null, at: null, staleAt: null }, clock: C0(), morning: null, hello: false, tg: false });
 const iso = t => new Date(t).toISOString();
@@ -334,6 +336,7 @@ async function backupClock(env, u, now, fire) {
   const rank = x => x.cron ? 1 : x.gap >= 1200 ? 2 : 0;
   const due = clockDue(now, hourly && morningOpen ? await heartbeat() : null).filter(x => hourly || x.every).sort((a, b) => rank(a) - rank(b)), started = [];
   let refused = 0, reads = 0, jobReads = 0;
+  const errs = [];   // other errors this pass: a runs read that is not 200, a start that is not 204, a call that threw (audit 6.12 W1-03)
   for (const x of due) {
     if (started.length >= CLOCK_MAX || reads >= CLOCK_READS) break;
     const key = clockKey(x), since = clockSince(x, now);
@@ -342,7 +345,7 @@ async function backupClock(env, u, now, fire) {
       reads++;
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
       if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
-      if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); continue; }
+      if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
       let own = null, sure = true;   // sure = remember it, so the next passes need no read until the next cut-off
       for (const run of (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since)) {
         if (!x.job) { own = run; break; }
@@ -361,8 +364,8 @@ async function backupClock(env, u, now, fire) {
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
       if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
-      if (d.status === 204) { if (!started.includes(x.he)) started.push(x.he); c.n++; }
-    } catch (e) { console.log(`clock ${x.wf}: ${String(e?.name || e).slice(0, 60)}`); }
+      if (d.status === 204) { if (!started.includes(x.he)) started.push(x.he); c.n++; } else errs.push(`${x.wf} ${d.status}`);
+    } catch (e) { console.log(`clock ${x.wf}: ${String(e?.name || e).slice(0, 60)}`); errs.push(`${x.wf} ${String(e?.name || e).slice(0, 30)}`); }
   }
   if (refused) {
     c.err = "refused " + refused;
@@ -371,7 +374,12 @@ async function backupClock(env, u, now, fire) {
       c.errAt = iso(now);
     return;
   }
-  c.err = null;
+  // an error other than a refused token heals on the next hourly pass when it is a 5xx, a 429 or a timeout. Three hourly passes in a row
+  // with errors (about 2 h) mark the clock not ok: /health shows ok false and err "errors", and every Alert daily run raises it through the
+  // router (meta:clock), which the morning triage routes to ops. A pass with no error clears it. (Before 6.12 only a refused token was told.)
+  if (errs.length) { if (hourly) c.fails = (c.fails || 0) + 1; c.last = errs.slice(0, 4).join(", "); }
+  else if (hourly) { c.fails = 0; c.last = null; }
+  c.err = c.fails >= 3 ? "errors " + c.last : null;
   // one quiet line per Israel day, on the first start: what GitHub was late with (later starts that day are counted in /health)
   if (started.length && c.told !== today && await fire("summary", "up:clock", `${TAG.gh}\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: ${started.join(", ")}.\n👌 לא צריך לעשות כלום.`))
     c.told = today;
@@ -440,14 +448,14 @@ async function tick(env) {
       await Promise.all(names.map(k => within(env.ALERTS.delete(k)).catch(() => {})));   // a key left behind expires by its TTL (48 h)
   } catch (e) { console.log("morning ring: KV failed, next tick retries:", String(e).slice(0, 120)); }
 
-  // GitHub watch: armed once a heartbeat was seen; over 50 h old = day alert by day, at most once per 22.5 h, email in page mode
+  // GitHub watch: armed once a heartbeat was seen; over 28 h old (UP.stale) = day alert by day, at most once per 22.5 h, email in page mode
   if (ghDue) {
     u.gh.at = iso(now);
     if (hb) { u.gh.t = iso(hb); u.gh.seenAt = iso(now); }
     const t = ms(u.gh.t);
     if (u.gh.seenAt && now - t > UP.stale && day && !(now - ms(u.gh.staleAt) < UP.remind)) {
-      const text = `${TAG.gh}\n<b>הבוטים ב-GitHub לא רצו כבר יומיים</b>\nהדופק האחרון שלהם היה ב-${ilTime(new Date(t))}, ובינתיים שום בדיקה אוטומטית לא רצה.\n${TODO.gh}\nhttps://github.com/${REPO}/actions`;
-      const [ok] = await Promise.all([fire("day", "up:github-stale", text), page ? emailSend(env, "⚠️ לוחית: האוטומציות ב-GitHub לא רצו כבר יומיים", text) : false]);
+      const text = `${TAG.gh}\n<b>הבוטים ב-GitHub לא רצו כבר יותר מיממה</b>\nהדופק האחרון שלהם היה ב-${ilTime(new Date(t))}, ובינתיים שום בדיקה אוטומטית לא רצה.\n${TODO.gh}\nhttps://github.com/${REPO}/actions`;
+      const [ok] = await Promise.all([fire("day", "up:github-stale", text), page ? emailSend(env, "⚠️ לוחית: האוטומציות ב-GitHub לא רצו כבר יותר מיממה", text) : false]);
       if (ok) u.gh.staleAt = iso(now);
     }
   }
@@ -470,7 +478,8 @@ export default {
     const a = id => !!u?.probes?.[id]?.armed;
     return new Response(JSON.stringify({ v: "uptime-1", mode: routed(env, "critical") ? "page" : "observe", tick: u?.tick || null,
       armed: { home: a("home"), api: a("api") }, tg: u?.tg === true, email: !!(env.MAIL || env.BREVO_KEY),
-      clock: { on: !!env.GH_DISPATCH_TOKEN && String(env.CLOCK || "").toLowerCase() !== "off", at: u?.clock?.at || null, today: u?.clock?.day === ilDate(new Date()) ? u.clock.n : 0, ok: !u?.clock?.err } }),
+      clock: { on: !!env.GH_DISPATCH_TOKEN && String(env.CLOCK || "").toLowerCase() !== "off", at: u?.clock?.at || null, today: u?.clock?.day === ilDate(new Date()) ? u.clock.n : 0, ok: !u?.clock?.err,
+        err: u?.clock?.err ? String(u.clock.err).split(" ")[0] : null, last: u?.clock?.err ? u.clock.last || null : null } }),
       { status: ok ? 200 : 503, headers: { "content-type": "application/json", "cache-control": "no-store", ...version(env) } });
   },
 };
