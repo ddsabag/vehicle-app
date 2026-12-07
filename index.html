@@ -4378,13 +4378,18 @@ function tabOverview(D){
   if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // right after a save: in the app the reminders ask (the file's own card), in an Android browser the pointer to the app
   // the settlement banner above already says this; the card in the recalls tab has the details
   const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
+  // the model's service interval as one closed line at the top (Dudu 7.12): the interval is the title; the next-service estimate stays inside,
+  // marked as an estimate, because the km at the last test can be a year old. The full card stays in the buy tab and the file.
+  { const si = serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), e = n ? null : svcEst(D, si);
+    ins.push({level: "info", svc: 1, title: o.length === 1 ? `טיפול תקופתי: כל ${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "טיפול תקופתי: המרווח תלוי בגרסה",
+      text: `${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${o.map(svWhen).join(" · ")}. `}${e ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}) הטיפול הבא הוא סביב ${fmtN(e)} ק״מ, הערכה בלבד. ` : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`}); } }
   if (ins.length) {
     const icon = {bad:"alert", warn:"alert", info:"info", ok:"check"};
     html.push(card("מידע חשוב שעלה מהנתונים", "bulb", "amber",
       `<ul class="insights">${ins.map(i => {
         const todo = insightTodo(i.title);
         // flags (bad, warn) stay open; notes (info, ok) are one line each and open on tap, so the screen is not a wall of text
-        if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
+        if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"${i.svc ? ' data-svc="1"' : ""}><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
         return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}>${ico(icon[i.level])}<div><b>${esc(i.title)}</b><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></li>`;
       }).join("")}</ul>`));
   }
@@ -8263,7 +8268,7 @@ function goHome(){ if (land) setLand(false, false); inCompare = false; renderHom
 $(".brand h1").addEventListener("click", ev => { ev.preventDefault(); goHome(); });
 $("#homeBtn").addEventListener("click", goHome);
 // the checked line above the tabs: opened, calm or amber (checkLine)
-document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); }, true);
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); if (d.dataset && d.dataset.svc && d.open) track("svc_line_open", {role: roleOf(current)}); }, true);
 window.appBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
 
 /* Text shared from another app (an ad, a message): find a plate number in it.
