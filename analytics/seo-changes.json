@@ -81,5 +81,9 @@
   "https://luchit.app/guide/buy-used-car/": {
     "date": "2026-12-03",
     "what": "buying guide rework (PR 110): 4 Canva images (guide/images-ledger.json), facts re-checked, TOC anchors, internal links to check/recall, check/test, check/owners, check/value; title and description unchanged"
+  },
+  "https://luchit.app/check/settlements/": {
+    "date": "2026-12-06",
+    "what": "meta description: counts approved settlements and the pending ones separately (factual fix, PR 118)"
   }
 }

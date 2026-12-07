@@ -2,6 +2,19 @@
  "_about": "Magazine articles for distribution, newest first. Rebuilt by magazine.mjs and magazine-data.mjs; do not edit by hand. kind: market | launch | guide. planned/published: ISO times (planned is null for a piece that was not scheduled). c: the campaign code for go/wa, go/fb and go/ig links. img_*: the data-card images, null until they are built.",
  "items": [
   {
+   "slug": "2026-11",
+   "title": "נובמבר 2026: המסירות כמעט ללא שינוי, יונדאי Kona Hybrid בראש",
+   "dek": "בנובמבר 2026 נמסרו 22,404 רכבים פרטיים חדשים, המספר הגבוה ביותר בין חודשי נובמבר בנתונים. בנובמבר אשתקד נמסרו 22,084 רכבים, כך שהשינוי היה קטן, כ-1%. הדגם המוביל השתנה: יונדאי Kona Hybrid עם 947 מסירות.",
+   "kind": "market",
+   "planned": null,
+   "published": "2026-12-06T09:21:20.518Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/2026-11/",
+   "img_1200x630": "https://luchit.app/magazine/2026-11/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/2026-11/og-4x5.png",
+   "c": "mag_2026_11"
+  },
+  {
    "slug": "car-magnetic-fields",
    "title": "קרינה ברכב חשמלי והיברידי: מה ידוע ומה המדידות מראות",
    "dek": "המשרד להגנת הסביבה מפרסם מדידות של שדה מגנטי בתוך דגמי רכב. מה המספר אומר, ומה מצא מחקר גרמני גדול.",

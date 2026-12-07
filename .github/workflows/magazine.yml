@@ -333,6 +333,16 @@ jobs:
           ref: main   # after the article job, main holds the issue it just published
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      # an article that was held (no image, or a failed check) and went up through its PR never passes the publish step above, so its
+      # mag:img / mag:fail item stayed open (2026-11, 6.12): on a posts.json push (or a by-hand newsletter run) every article that is out closes
+      # its items quietly. resolve() leaves keys that are not open alone; a router failure never stops the newsletter.
+      - name: Close the held-article items of the articles that are out
+        if: github.event_name == 'push' || inputs.part == 'newsletter'
+        env:
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          timeout 30 node --input-type=module -e 'import fs from "node:fs"; const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); const out = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")).map(p => p.slug).filter(s => fs.existsSync("magazine/" + s + "/index.html")); await r.resolve(out.flatMap(s => ["mag:fail:" + s, "mag:img:" + s]), { tell: false });' || echo "::warning::the held-article items were not closed (router)"
       - run: node .github/scripts/newsletter.mjs
         env:
           BREVO_KEY: ${{ secrets.BREVO_KEY || secrets.BREVO_API_KEY }}

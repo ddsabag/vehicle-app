@@ -92,15 +92,26 @@ async function settle(router) {
 }
 
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-// one router message for the month's changes (each with its source); no change = no message
+// one router message a month (key comp:<YYYY-MM>, ops noise review 7.12): the changes (each with its source) and, as a section inside it,
+// the needs; nothing found = no message. The month's key is closed when the run is done (labels are fyi, so closing tells nothing).
 export function changeText(rep) {
   const lines = rep.changes.map(c => `• <b>${esc(c.who)}</b>: ${esc(c.what)}${c.material ? " (נוגע במה שמייחד את לוחית)" : ""}\n${esc(c.url)}`);
   return [rep.material ? "<b>🔎 היום · שיווק</b>" : "<b>🔎 לידיעה · שיווק</b>", `בדיקת המתחרים החודשית מצאה ${rep.changes.length === 1 ? "שינוי אחד" : rep.changes.length + " שינויים"} מאז ${rep.since}:`, ...lines,
     rep.material ? "👉 מה לעשות: להחליט אם זה משנה משהו אצלנו. שרשור האסטרטגיה יעדכן את טבלאות המתחרים כשיתבקש." : "👌 לא צריך לעשות כלום."].join("\n");
 }
-async function announce(router, rep, env) {
-  if (!router || !rep.changed) return;
-  try { await router.alert(rep.material ? "day" : "summary", "comp:" + rep.when.slice(0, 7), changeText(rep), rep.changes.map(c => c.url).slice(0, 3), { today: rep.material ? "loud" : "silent", legacy: () => false }); } catch { /* the branch file still has it */ }
+export function monthText(rep) {
+  const needs = rep.needs_ok && rep.needs.length ? needsText(rep) : "";
+  if (!rep.changed) return needs;
+  if (!needs) return changeText(rep);
+  const c = changeText(rep).split("\n"), n = needs.split("\n");
+  return [...c.slice(0, -1), "", "<b>מה משתמשים מבקשים מאפליקציות דומות</b> (מתוך ביקורות ופורומים):", ...n.slice(2, -1), c[c.length - 1]].join("\n");
+}
+async function announce(router, rep) {
+  if (!router) return;
+  const text = monthText(rep), month = rep.when.slice(0, 7);
+  const links = [...rep.changes.map(c => c.url), ...(rep.needs_ok ? rep.needs.map(n => n.url) : [])].slice(0, 3);
+  if (text) { try { await router.alert(rep.material ? "day" : "summary", "comp:" + month, text, links, { today: rep.material ? "loud" : "silent", legacy: () => false }); } catch { /* the branch file still has it */ } }
+  try { await router.resolve(["comp:"]); } catch { /* the morning ledger still shows it */ }   // this month's episode and any left open (old comp:needs keys)
 }
 
 // one conversation with the server web search: a paused turn goes back as it is (no extra user message), up to 4 turns
@@ -143,10 +154,6 @@ export function needsText(rep) {
   const lines = rep.needs.map(n => `• ${esc(n.need)} (${esc(n.about)}${n.how_many === "many" ? ", הרבה משתמשים" : n.how_many === "few" ? ", כמה משתמשים" : ""}${n.we_have ? ", כבר קיים בלוחית" : ""})\n${esc(n.url)}`);
   return ["<b>🔎 לידיעה · שיווק</b>", "מה משתמשים מבקשים מאפליקציות דומות החודש (מתוך ביקורות ופורומים):", ...lines, "👌 לא צריך לעשות כלום. זה חומר לבחירת מה בונים אחרי ההקפאה."].join("\n");
 }
-async function announceNeeds(router, rep) {
-  if (!router || !rep.needs_ok || !rep.needs.length) return;
-  try { await router.alert("summary", "comp:needs:" + rep.when.slice(0, 7), needsText(rep), rep.needs.map(n => n.url).slice(0, 3), { today: "silent", legacy: () => false }); } catch { /* the branch file still has it */ }
-}
 
 export async function run({ env = process.env, api, router, log = console.log, now = new Date() } = {}) {
   const out = env.OUT || "out";
@@ -170,8 +177,7 @@ export async function run({ env = process.env, api, router, log = console.log, n
   else if (!second.json || !Array.isArray(second.json.needs)) rep.needs_why = second.why || "no valid JSON";
   else { const n = checkNeeds(second.json, seenUrls(second.contents)); Object.assign(rep, { needs_ok: true, needs: n.needs, needs_dropped: n.dropped }); }
   await settle(router);
-  await announce(router, rep, env);
-  await announceNeeds(router, rep);
+  await announce(router, rep);
   return done();
 }
 
@@ -244,7 +250,10 @@ if (process.argv[1] && process.argv[1].endsWith("competitor-check.mjs")) {
       r = await run({ env: env(20), api: fake([{ stop_reason: "end_turn", content: [found, json({ changes: [] })] }, { stop_reason: "end_turn", content: [page, json(needs)] }], sent2), router, log: quiet, now });
       ok(r.ok && r.needs_ok && r.needs.length === 1 && r.needs_dropped === 1 && r.needs[0].we_have, "needs: kept only with a page the search returned");
       ok(sent2.length === 2 && sent2[1].tools[0].max_uses === NEEDS_SEARCHES && /neutrally/.test(sent2[1].messages[0].content) && /No names of reviewers/.test(sent2[1].messages[0].content), "a second call for the needs: its own search cap, neutral, no reviewer names");
-      ok(calls.some(c => c[0] === "alert" && c[1] === "summary" && c[2] === "comp:needs:2026-12") && !calls.some(c => c[0] === "alert" && c[2] === "comp:2026-12"), "needs found: one quiet summary message; no change: no change message");
+      ok(calls.filter(c => c[0] === "alert" && /^comp/.test(c[2])).length === 1 && calls.some(c => c[0] === "alert" && c[1] === "summary" && c[2] === "comp:2026-12") && !calls.some(c => c[0] === "alert" && /^comp:needs/.test(c[2])), "needs found, no change: one quiet comp:<month> message, no comp:needs key");
+      ok(calls.some(c => c[0] === "resolve" && c[1] === "comp:"), "the month's episode (and any old comp:needs key) is closed when the run is done");
+      const both = monthText({ ...r, changed: true, material: true, changes: [two.changes[0]] });
+      ok(/Ototo/.test(both) && /תזכורת לטסט/.test(both) && (both.match(/🔎/g) || []).length === 1 && /👉/.test(both) && !/👌/.test(both), "a change and needs in one message: one header, the needs as a section, one closing line");
       ok(/תזכורת לטסט/.test(needsText(r)) && /כבר קיים בלוחית/.test(needsText(r)) && !/example\.com/.test(needsText(r)), "the needs message lists each kept need with its page");
       calls.length = 0;
       r = await run({ env: env(21), api: fake([{ stop_reason: "end_turn", content: [found, json({ changes: [] })] }, Object.assign(new Error("x"), { status: 529 })]), router, log: quiet, now });
