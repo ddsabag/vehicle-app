@@ -1,5 +1,5 @@
 {
- "at": "2026-12-07T14:00:51Z",
+ "at": "2026-12-07T14:21:49Z",
  "open": [
   {
    "id": "wait-ceo-chores-0212",
@@ -1135,27 +1135,6 @@
   }
  ],
  "pubs": [
-  {
-   "d": "2026-12-07",
-   "t": "08:30",
-   "ch": [
-    "facebook",
-    "instagram"
-   ],
-   "what": "פוסט מהערכה השבועית",
-   "src": "auto",
-   "st": {
-    "facebook": "done",
-    "instagram": "done"
-   },
-   "link": {
-    "facebook": "https://www.facebook.com/1424085817452110_122117844507516900",
-    "instagram": "https://www.instagram.com/p/DgozwvTEbLh/"
-   },
-   "q": [
-    "2026-12-03/k9-post"
-   ]
-  },
   {
    "d": "2026-12-09",
    "t": "19:30",
