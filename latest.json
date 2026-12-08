@@ -193,7 +193,7 @@
    0
   ],
   "recalls.model_fits": [
-   3,
+   4,
    0
   ],
   "recalls.model_missing": [
@@ -209,7 +209,7 @@
    0
   ],
   "recalls.pending_after_road": [
-   2,
+   3,
    0
   ],
   "recalls.pending_banner": [
@@ -217,7 +217,7 @@
    0
   ],
   "recalls.pending_listed": [
-   3,
+   4,
    0
   ],
   "recalls.tab_shown": [
@@ -229,7 +229,7 @@
    0
   ],
   "recalls.thin_line": [
-   34,
+   33,
    0
   ],
   "recalls.thin_rows": [
@@ -341,7 +341,7 @@
    0
   ],
   "specs.wltp_note": [
-   20,
+   19,
    0
   ],
   "status.buy_checklist": [
