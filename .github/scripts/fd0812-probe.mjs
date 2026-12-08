@@ -30,6 +30,10 @@ const out = { generated: new Date().toISOString(), exported: have, parts: {}, ms
 const part = async (name, fn) => { const t = Date.now(); try { out.parts[name] = await fn(); out.ms[name] = Date.now() - t; console.log(name, "ok", out.ms[name], "ms"); }
   catch (e) { out.parts[name] = { error: String(e.message || e).replace(/[A-Za-z0-9_-]{20,}/g, "***").slice(0, 400) }; out.ms[name] = Date.now() - t; console.log(name, "failed", String(e.message || e).replace(/\d/g, "#").slice(0, 120)); } };
 const today = W.ilDay(Date.now()), yday = W.addDays(today, -1), FROM = "2026-11-01", LAUNCH = "2026-10-18";
+out.today = today; out.yday = yday;
+const rows = r => r.map(x => [...(x.dimensionValues || []).map(v => v.value), ...x.metricValues.map(v => +v.value)]);
+const inList = (f, vs) => ({ filter: { fieldName: f, inListFilter: { values: vs } } }), eq = (f, v) => ({ filter: { fieldName: f, stringFilter: { value: v } } });
+const and = (...x) => ({ andGroup: { expressions: x } });
 const END = "2026-12-07", WEB = eq("platform", "web");
 // 1-4. /live's own read (unique users = page loads on the site, since the site sends no stable id) and the same counts by hand
 await part("fdLive", () => W.fdRead(env, END));
