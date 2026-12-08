@@ -584,6 +584,22 @@
    "id": "18340095031263797",
    "link": "https://www.instagram.com/p/DgozwvTEbLh/",
    "at": "2026-12-07T06:41:32.097Z"
+  },
+  "2026-12-07/ep1-recall/facebook": {
+   "tries": 1,
+   "last": "2026-12-08T18:31:30.099Z",
+   "status": "done",
+   "id": "1469543401371909",
+   "link": "https://www.facebook.com/reel/1469543401371909/",
+   "at": "2026-12-08T18:31:59.478Z"
+  },
+  "2026-12-07/ep1-recall/instagram": {
+   "tries": 1,
+   "last": "2026-12-08T18:31:59.700Z",
+   "status": "done",
+   "id": "18106919519448372",
+   "link": "https://www.instagram.com/reel/Dgsp6AJBlre/",
+   "at": "2026-12-08T18:33:02.336Z"
   }
  },
  "ig": {
