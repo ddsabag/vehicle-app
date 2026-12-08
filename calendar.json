@@ -1,5 +1,5 @@
 {
- "at": "2026-12-07T21:15:00Z",
+ "at": "2026-12-08T19:21:53Z",
  "open": [
   {
    "id": "wait-ceo-chores-0212",
@@ -1186,8 +1186,12 @@
    "what": "ריל מהערכה השבועית",
    "src": "auto",
    "st": {
-    "facebook": "planned",
-    "instagram": "planned"
+    "facebook": "done",
+    "instagram": "done"
+   },
+   "link": {
+    "facebook": "https://www.facebook.com/reel/1469543401371909/",
+    "instagram": "https://www.instagram.com/reel/Dgsp6AJBlre/"
    },
    "q": [
     "2026-12-07/ep1-recall"
