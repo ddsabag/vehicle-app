@@ -1,0 +1,32 @@
+name: Release guard replay 9.12 (measurement, probe-perf branch)
+# One-off, 9.12.2026: main's release guard replayed for 1.40.0 day 7 with its rows kept, encrypted on branch rg0912-out. Read-only;
+# nothing for main. A run: a new last line in .github/rg0912-run.txt.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/rg0912-probe.mjs", ".github/workflows/rg0912.yml", ".github/rg0912-run.txt"]
+permissions:
+  contents: write
+concurrency: { group: rg0912, cancel-in-progress: false }
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: The guard as it is on main
+        run: |
+          git fetch -q --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/rg"
+          git archive FETCH_HEAD .github/scripts analytics | tar -x -C "$RUNNER_TEMP/rg"
+      - run: node .github/scripts/rg0912-probe.mjs
+        env:
+          RG_JS: ${{ runner.temp }}/rg/.github/scripts/release-guard.mjs
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+      - name: Publish on rg0912-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b rg0912-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Release guard replay (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" rg0912-out
