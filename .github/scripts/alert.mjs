@@ -577,6 +577,15 @@ export async function resolve(prefixes, opts = {}) {
   const pre = (Array.isArray(prefixes) ? prefixes : [prefixes]).filter(p => typeof p === "string" && p);
   return pre.length ? closeItems(k => pre.some(p => k.startsWith(p)), { tell: opts.tell !== false }) : 0;
 }
+// a by-hand close (alert-daily.yml, input "close"): exact keys only, never a prefix, so one typo cannot close a family; closed with the
+// outcome "fixed" and told to no one (the owner thread already said it is done); the run log names the keys, which carry no text or numbers
+export function closeKeys(list) {
+  const keys = [...new Set(String(list || "").split(",").map(k => k.trim()).filter(Boolean))];
+  return keys.length && keys.length <= 10 && keys.every(validKey) ? keys : null;
+}
+export async function closeByHand(keys) {
+  return closeItems(k => keys.includes(k), { tell: false });
+}
 // failure-alert.yml on a green run of a watched workflow: its open failure, exactly "wf:<run name>", is closed and told
 export async function recovered(name, link = "") {
   name = noSlot(name);
@@ -775,13 +784,20 @@ export async function cli(argv, stdin = () => fs.readFileSync(0, "utf8")) {
       if (!j || typeof j !== "object") throw new Usage("bad JSON");
       return await cliAlert(j.level, j.key, j.text, j.link || "", { today: j.today, plain: !!j.plain, fresh: !!j.fresh });
     }
+    if (cmd === "close") {
+      const keys = rest.length === 1 ? closeKeys(rest[0]) : null;
+      if (!keys) throw new Usage("bad keys: one comma-separated list of up to 10 router keys");
+      if (isDry(IO.env)) { IO.out("dry: would close " + keys.join(", ")); return 0; }
+      IO.out(`close: ${await closeByHand(keys)} of ${keys.length} closed (${keys.join(", ")})`);
+      return 0;
+    }
     if (cmd === "daily") return await daily();
     if (cmd === "mark-summary") return await markSummary();
     if (cmd === "selftest") return await selftest();
     throw new Usage("unknown command");
   } catch (e) {
     if (!(e instanceof Usage)) throw e;
-    IO.err("usage: alert.mjs send|wf|recovered|--stdin|daily|mark-summary|selftest (" + e.message + ")");
+    IO.err("usage: alert.mjs send|wf|recovered|close|--stdin|daily|mark-summary|selftest (" + e.message + ")");
     return 2;
   }
 }
@@ -1037,6 +1053,24 @@ async function selftest() {
       const m2 = net({ state: st }); IO.fetch = m2.fetch;
       ok(await resolve(["smoke:"], { tell: false }) === 2 && m2.tg.length === 0 && m2.state().items["smoke:home"].out === "fixed" && !m2.state().log.length,
         "tell false: closed with the outcome, nothing sent or logged");
+    }
+    // the by-hand close: exact keys, no prefix match, nothing told or logged, dry and bad keys write nothing
+    {
+      const st = base(), at = t => ({ lv: "day", first: iso(t), last: iso(t), n: 1, sent: iso(t), pend: null, open: true, u: [] });
+      st.items["catalog"] = at(DAY - H); st.items["stl:review"] = at(DAY - H); st.items["stl:review-x"] = at(DAY - H); st.items["smoke:home"] = at(DAY - H);
+      const m = net({ state: st }); IO.fetch = m.fetch; IO.env = { ...ENV }; IO.now = () => DAY;
+      ok(JSON.stringify(closeKeys(" catalog, stl:review,catalog ")) === '["catalog","stl:review"]', "closeKeys trims and dedupes");
+      ok(closeKeys("") === null && closeKeys("a@b") === null && closeKeys("x:12345678") === null && closeKeys(Array(11).fill(0).map((_, i) => "k" + "abcdefghijk"[i]).join(",")) === null, "closeKeys refuses empty, unsafe and too many");
+      const out = []; IO.out = l => out.push(l);
+      ok(await cli(["close", "catalog,stl:review"]) === 0 && out.at(-1) === "close: 2 of 2 closed (catalog, stl:review)", "close prints the outcome: " + out.at(-1));
+      const s1 = m.state();
+      ok(!s1.items["catalog"].open && s1.items["catalog"].out === "fixed" && !s1.items["stl:review"].open && s1.items["stl:review-x"].open && s1.items["smoke:home"].open, "exact keys only, no prefix match");
+      ok(m.tg.length === 0 && !s1.log.length, "nothing told or logged");
+      const p = m.puts; IO.env = { ...ENV, DRY: "1" };
+      ok(await cli(["close", "smoke:home"]) === 0 && m.puts === p && out.at(-1) === "dry: would close smoke:home", "dry writes nothing");
+      IO.env = { ...ENV }; IO.err = () => {};
+      ok(await cli(["close", "a@b"]) === 2 && await cli(["close"]) === 2 && await cli(["close", "a", "b"]) === 2 && m.puts === p, "bad keys are a usage error");
+      Object.assign(IO, { out: keep.out, err: keep.err });
     }
     // a to-do whose label marks its end as news (catalog: its alert promised Dudu an update) is told in its own words; other to-dos are not
     {

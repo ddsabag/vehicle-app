@@ -21,11 +21,35 @@ on:
         description: "Dry run: print what would happen, send and write nothing"
         type: boolean
         default: true
+      close:
+        description: "Close these router keys by hand (exact keys, comma-separated, up to 10; told to no one). Only this runs; untick dry run to write."
+        type: string
+        default: ""
 permissions:
   contents: write   # branches alert-state and triage-out
   actions: read     # prep: the runs on main and the failed jobs' logs
 jobs:
+  # A by-hand close (ops 10.12.2026): items an owner thread says are done but no bot path closes (a weekly review, a last day-7 guard run).
+  # The input goes through env, never into the run line (audit 6.12 W2-03); alert.mjs refuses anything that is not a list of router keys.
+  close:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.close != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/scripts/alert.mjs
+            .github/scripts/bot-names.json
+          sparse-checkout-cone-mode: false
+      - name: Close the keys
+        run: node .github/scripts/alert.mjs close "$CLOSE_KEYS"
+        env:
+          CLOSE_KEYS: ${{ inputs.close }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY: ${{ inputs.dry_run && '1' || '0' }}
   daily:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.close == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -47,7 +71,7 @@ jobs:
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
   prep:
     needs: daily
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.close == '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
