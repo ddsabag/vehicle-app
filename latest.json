@@ -177,11 +177,11 @@
    0
   ],
   "recalls.checked_unlisted": [
-   27,
+   28,
    0
   ],
   "recalls.line_honest": [
-   31,
+   32,
    0
   ],
   "recalls.model_count": [
@@ -193,7 +193,7 @@
    0
   ],
   "recalls.model_fits": [
-   7,
+   3,
    0
   ],
   "recalls.model_missing": [
@@ -208,12 +208,8 @@
    40,
    0
   ],
-  "recalls.open_date": [
-   1,
-   0
-  ],
   "recalls.pending_after_road": [
-   7,
+   3,
    0
   ],
   "recalls.pending_banner": [
@@ -221,7 +217,7 @@
    0
   ],
   "recalls.pending_listed": [
-   7,
+   3,
    0
   ],
   "recalls.tab_shown": [
@@ -229,15 +225,15 @@
    0
   ],
   "recalls.thin_check": [
-   39,
+   40,
    0
   ],
   "recalls.thin_line": [
-   29,
+   30,
    0
   ],
   "recalls.thin_rows": [
-   31,
+   32,
    0
   ],
   "road.first_date": [
@@ -429,7 +425,7 @@
    0
   ],
   "tow.hook": [
-   25,
+   24,
    0
   ],
   "tow.limits": [
