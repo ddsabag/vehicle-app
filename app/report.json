@@ -1,0 +1,92 @@
+{
+ "v": 5,
+ "at": "2026-12-11T17:13:38.046Z",
+ "source": "app",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/48832421226",
+ "code": "8e5c6c816639.1f7cde2f877b",
+ "mode": "batch",
+ "counts": {
+  "shots": 77,
+  "kept": 56,
+  "first": 21,
+  "second": 1,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 21,
+  "errors": 0,
+  "findings": 4,
+  "new": 0,
+  "rejected": 2,
+  "misreads": 3
+ },
+ "month": {
+  "first": 471,
+  "second": 25,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "api31/360-f130__light__car__check-check",
+   "kind": "layout",
+   "part": 1,
+   "where": "the top header, under the star and share icons",
+   "text": "שיתוףנשמר",
+   "what": "The labels \"שיתוף\" and \"נשמר\" sit side by side with no gap and read as one word, \"שיתוףנשמר\". They are also misaligned with the icons above them.",
+   "severity": "medium",
+   "since": "2026-12-01",
+   "new": false
+  },
+  {
+   "shot": "api31/360-f130__light__cars__tour-cars",
+   "kind": "layout",
+   "part": 1,
+   "where": "top of the white car list card, above the divider line and the table header",
+   "text": "",
+   "what": "A large empty area at the top of the card, above the divider and column headers, where nothing is shown (possibly a missing title or toolbar).",
+   "severity": "low",
+   "since": "2026-12-04",
+   "new": false
+  },
+  {
+   "shot": "api31/411-f200__light__car__check-check",
+   "kind": "overlap",
+   "part": 1,
+   "where": "top action bar, below the star and share icons at the left",
+   "text": "שיתוף",
+   "what": "The labels under the star and share icons are drawn over each other, so the words (שמירה and שיתוף) merge into an unreadable jumble.",
+   "severity": "high",
+   "since": "2026-12-01",
+   "new": false
+  },
+  {
+   "shot": "api35/360-f130__light__cars__tour-cars",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "table header row of the car list card, leftmost column (the last column on the left side)",
+   "text": "טיפ אחו",
+   "what": "The leftmost column header is clipped at the card's left edge and shows only the fragments \"טיפ\" and \"אחו\". The column's values show only a dash at the edge. The table does not fit the card width at 130% font size.",
+   "severity": "medium",
+   "since": "2026-11-09",
+   "new": false
+  }
+ ],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "api31/360-f130__light__cars__tour-cars",
+   "claim": "The last column header wraps onto two lines but is clipped by the card's left edge, so the second letters of each line are hidden (it reads as an incomplete 'טי",
+   "why": "The letters are not drawn partly; the words are shortened to 'טיפ' and 'אחו' and sit fully inside the card. This could be a wrong or truncated label (typo), but it is not clipping by the edge, so it i"
+  },
+  {
+   "shot": "api31/411-extra__keyboard",
+   "claim": "The typed plate number is shown in a faded yellow-on-yellow colour that is hard to read against the yellow plate background, so the digits have low contrast.",
+   "why": "The plate input is empty and shows the placeholder, which is dimmer on purpose. The digits are fully visible and readable, so this is not a defect."
+  }
+ ],
+ "errors": []
+}

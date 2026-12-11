@@ -1,0 +1,36 @@
+{
+ "v": 5,
+ "at": "2026-12-11T18:41:59.086Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/48843700273",
+ "code": "8e5c6c816639",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 369,
+  "first": 15,
+  "second": 0,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 140,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 0,
+  "misreads": 27
+ },
+ "month": {
+  "first": 1731,
+  "second": 14,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [],
+ "errors": []
+}
