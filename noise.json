@@ -1,0 +1,46 @@
+{
+ "at": "2026-12-06T07:22:11.702Z",
+ "by": "claude-sonnet-5-5",
+ "suggestions": [
+  {
+   "about": "comp:2026-12 + comp:needs:2026-12",
+   "change": "Merge into one episode key (comp:2026-12). Send one message, with the needs list as a section inside it.",
+   "why": "Both fired at 12-01T06:24 for the same month; the first rang loud and the second was queued, and both are still open."
+  },
+  {
+   "about": "mag:fail:mazda-cx-6e + mag:pub:mazda-cx-6e",
+   "change": "Treat them as one episode. When the publish succeeds, auto-close the fail key and send a single quiet 'fixed' line.",
+   "why": "The fail alert was loud at 10:17 and the publish succeeded at 10:53, but mag:pub is still open and the fail was left in 'wait'."
+  },
+  {
+   "about": "wf:Magazine launch (launch)",
+   "change": "Lower a first failure to summary. Page only if the workflow is not fixed within a few hours or it fails a second time.",
+   "why": "It failed loud at 12-02T09:21 and was fixed by itself at 12-03T03:37. Nobody needed to act."
+  },
+  {
+   "about": "wf:App guardian (real app)",
+   "change": "Keep the night hold, but fold the failure and its fix into one morning line. Do not show it as 'loud' in today's view.",
+   "why": "Failed at 03:28 (night hold), fixed by 04:45. The 'today' view still shows loud for something that already recovered."
+  },
+  {
+   "about": "relguard:1.39.0-d7",
+   "change": "Auto-close the old 1.39.0 key once relguard:ok for 1.40.0 appears. Have the bot retry the check and report only the final result.",
+   "why": "It failed twice on 11-30 (quiet, then deduped) and stays in the fail section, while the next release checks passed."
+  },
+  {
+   "about": "stl:review",
+   "change": "Raise to critical only if it blocks something. Otherwise send it once as a summary item with the exact decision needed.",
+   "why": "It is day-level, loud and in 'wait' on 12-06, and today's view shows it silent. It is the only item that needs Dudu."
+  },
+  {
+   "about": "Open summary items (copy:*, stl:update:*, seo:daily, catalog:info, walk, infra-b",
+   "change": "Auto-close summary 'queued' items after the morning ledger shows them. Collapse seo:daily and catalog:info into one rolling key each.",
+   "why": "19 items are open, some since 11-15, and seo:daily and catalog:info repeat almost daily with no change."
+  },
+  {
+   "about": "ceo:weekly:2026-11-15 / wf:Data truth / truth:deep",
+   "change": "Close stale 11-15 and 11-19 items. Ask Dudu once, with a deadline, if they truly need him.",
+   "why": "They have been open for 2–3 weeks at day-level, and each new week adds another loud item, so the list keeps growing."
+  }
+ ]
+}
