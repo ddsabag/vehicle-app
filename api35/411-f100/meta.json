@@ -1,0 +1,26 @@
+{
+ "label": "api35-411-f100",
+ "scenarios": [
+  {
+   "id": "411-f100",
+   "zoom": 1.04,
+   "webview": "Chrome/124.0.6367.219",
+   "seconds": 175
+  }
+ ],
+ "sdk": "35",
+ "model": "sdk_gphone64_x86_64",
+ "webview": "Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)",
+ "dialogs": [
+  "com.google.android.apps.nexuslauncher during tour/empty/411-f100/light home"
+ ],
+ "retried": [
+  {
+   "run": "tour/empty/411-f100/light",
+   "why": "com.google.android.apps.nexuslauncher was not responding, the window changed height with no keyboard",
+   "dropped": [
+    "block nav-moved cars: the navigation bar moved between home (home) and cars: search 275,778,137,64 → 275,802,137,64 · cars 137,778,137,64 → 137,802,137,64 · alerts 0,778,137,64 → 0,802,137,64"
+   ]
+  }
+ ]
+}
