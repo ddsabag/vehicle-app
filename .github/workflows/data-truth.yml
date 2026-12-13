@@ -127,11 +127,15 @@ jobs:
       - name: Done this month already? (a scheduled retry after a good run ends here)
         id: due
         run: |
+          # the slot comes through env and must be one of this workflow's own cron lines (ops W2-03, 6.12: no input text pasted into a run: line)
+          case "$SLOT" in ""|"47 4 * * *"|"17 1 * * 0"|"17 5 1-3 * *"|"17 5 18-19 * *"|"17 11 18-19 * *") ;; *) echo "::error::schedule is not one of this workflow's cron lines"; exit 1;; esac
           if [ "${{ steps.slot.outputs.done }}" = "1" ]; then echo "this slot already ran"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ -n "${{ github.event.schedule || inputs.schedule }}" ] && git fetch -q --depth 1 origin data-truth 2>/dev/null && git show FETCH_HEAD:deep-summary.json > "$RUNNER_TEMP/prev.json" 2>/dev/null \
+          if [ -n "$SLOT" ] && git fetch -q --depth 1 origin data-truth 2>/dev/null && git show FETCH_HEAD:deep-summary.json > "$RUNNER_TEMP/prev.json" 2>/dev/null \
             && node --input-type=module -e 'import fs from "node:fs"; import { period } from "./.github/scripts/deep-audit.mjs"; const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(s.d === period(new Date()) && s.answered >= 10 ? 0 : 1)' "$RUNNER_TEMP/prev.json"; then
             echo "this month's deep audit is done"; echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
       - uses: actions/setup-node@v7
         if: ${{ steps.due.outputs.skip != '1' }}
         with:
@@ -148,11 +152,14 @@ jobs:
         run: |
           # the four end-of-cycle runs (18th-19th) are sized by the credit really left in the cycle (plan() in deep-audit.mjs; every month since
           # 12.11.2026, no run without a readable counter from 12.2026): the log shows only cars and effort, never money
-          if [ -z "${{ inputs.queries }}" ] && [ -n "$QUERIES" ]; then P=$(node .github/scripts/deep-audit.mjs --plan); if [ "$P" = "skip" ]; then echo "the credit left is kept for the other bots: no run"; exit 0; fi; [ -n "$P" ] && QUERIES="$P"; fi
+          # a hand-typed queries line comes through env and may hold only key=value pairs (ops W2-03, 6.12)
+          case "$INPUT_QUERIES" in *[!a-z0-9=\;.,_\ -]*) echo "::error::queries may hold only key=value pairs"; exit 1;; esac
+          if [ -z "$INPUT_QUERIES" ] && [ -n "$QUERIES" ]; then P=$(node .github/scripts/deep-audit.mjs --plan); if [ "$P" = "skip" ]; then echo "the credit left is kept for the other bots: no run"; exit 0; fi; [ -n "$P" ] && QUERIES="$P"; fi
           echo "deep audit: $QUERIES"
           QUERIES="$QUERIES" node .github/scripts/deep-audit.mjs
         env:
           OUT: out
+          INPUT_QUERIES: ${{ inputs.queries }}
           # the extra run on the 18th: about 200 cars (the most the reading allows), before the credit cycle ends on the 20th
           # the 1st's run: 200 cars since 20.11.2026 (Dudu "כן, שחרר" on the credit plan for 20.11-20.12; was 100)
           QUERIES: ${{ inputs.queries || (((github.event.schedule || inputs.schedule) == '17 5 18-19 * *' || (github.event.schedule || inputs.schedule) == '17 11 18-19 * *' || (github.event.schedule || inputs.schedule) == '17 5 1-3 * *') && 'n=150 rare=50 max=200 minutes=150') || '' }}
