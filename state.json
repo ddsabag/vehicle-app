@@ -616,6 +616,22 @@
    "id": "18658189663032043",
    "link": "https://www.instagram.com/reel/Dgx0mBKO1Pi/",
    "at": "2026-12-10T18:42:17.720Z"
+  },
+  "2026-12-10/k10-post/facebook": {
+   "tries": 1,
+   "last": "2026-12-13T06:41:15.815Z",
+   "status": "done",
+   "id": "1424085817452110_122118946803516900",
+   "link": "https://www.facebook.com/1424085817452110_122118946803516900",
+   "at": "2026-12-13T06:41:18.934Z"
+  },
+  "2026-12-10/k10-post/instagram": {
+   "tries": 1,
+   "last": "2026-12-13T06:41:19.112Z",
+   "status": "done",
+   "id": "18019577000994777",
+   "link": "https://www.instagram.com/p/Dg4QiuRG5Rg/",
+   "at": "2026-12-13T06:41:28.013Z"
   }
  },
  "ig": {
