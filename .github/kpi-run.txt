@@ -26,3 +26,4 @@ run 2026-12-05 weekend audit: organic sources as on the board, field texts, dry 
 run 2026-12-06 sunday review ceo-read
 run 2026-12-06 weekend audit: failures field text, dry run end=2026-11-28
 run 2026-12-13 sunday review ceo-read
+run 2026-12-13 note fix (no reader)
