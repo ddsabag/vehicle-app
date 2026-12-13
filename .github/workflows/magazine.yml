@@ -214,9 +214,9 @@ jobs:
               git commit -m "Magazine: article for $slug (waits for its image)"
               git push --force origin "$branch"
               gh pr create --base main --head "$branch" --title "Magazine: $slug (waits for its image)" --body "Every article goes up with its own image: this one has no entry in magazine/images-ledger.json yet, so it was not published." || true
-              tg "$(cls today)"$'\n'"כתבת המגזין החודשית מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא נשמרה בבקשת שינוי (PR) ב-GitHub ולא עלתה לאתר."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה ומבקש ממך אישור לפרסם." true day "mag:img:$slug"
+              tg "$(cls today)"$'\n'"כתבת המגזין החודשית מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא נשמרה בבקשת שינוי (PR) ב-GitHub ולא עלתה לאתר."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה ומבקש ממך אישור לפרסם." true summary "mag:img:$slug"
             else
-              tg "$(cls today)"$'\n'"כתבת נתונים במגזין מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא לא עלתה לאתר, וההרצה השבועית הבאה תכתוב אותה מחדש."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה, והכתבה עולה בהרצה שאחרי." true day "mag:img:$slug"
+              tg "$(cls today)"$'\n'"כתבת נתונים במגזין מחכה לתמונה: $title"$'\n'"כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה. היא לא עלתה לאתר, וההרצה השבועית הבאה תכתוב אותה מחדש."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה, והכתבה עולה בהרצה שאחרי." true summary "mag:img:$slug"
             fi
             exit 0
           fi
