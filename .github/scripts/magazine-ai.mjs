@@ -19,6 +19,7 @@
 //   misplaced(facts, text)   "<count> next to <name>" when a delivery count stands by another entry's name (check() runs it per field)
 //   node magazine-ai.mjs --selftest   offline, through a fake API
 import {client, ask, answer, usage as tokens} from "./claude.mjs";
+import {STYLE_RULES} from "./magazine-style.mjs";
 
 export const MODEL = "claude-sonnet-5-5";
 export const EFFORT = "high";   // one article a month: the care is worth more than the few cents a lower level saves
@@ -46,12 +47,12 @@ const HEBREW = `Hebrew usage on this site:
 export const SYSTEM = `You write the text of the monthly market article in the magazine of לוחית (luchit.app), an Israeli site that checks cars by licence plate. The article reports one month of new private-car deliveries in Israel, from the facts in the user message, which come from the Ministry of Transport's open data. Its readers follow the Israeli car market: buyers, owners, and people in the trade (importers, dealers, leasing and fleet companies).
 
 Apart from your text, the page already shows the title, the month's total in large type with the change against the same month last year, ranked lists of the top five models and the top five makers with their delivery counts, and a section on supply swings. So name the leaders, but do not list every model and maker again. You write only these fields:
-- lead: the opening paragraph, 2 or 3 sentences: the month's total, the comparison with the same month last year when the facts have one, and the leading maker and model.
+- lead: the opening paragraph, 2 or 3 sentences. It opens with the month's real story, picked from what_changed in this order: a record (highest_month_in_the_data, or the highest month of its name), a new leading model or maker (model_leader_is_new, maker_leader_is_new), and only when none is true the total and its change. The total and the comparison with the same month last year always appear in the paragraph.
 - bodies_p: 1 or 2 sentences on the body types in top_body_types and their shares.
 - ytd_p: 1 or 2 sentences on the year so far against the same period last year; an empty string when year_to_date_last_year is 0.
-- tldr: exactly 3 short sentences, each under 200 characters, that sum up the article for a reader in a hurry.
+- tldr: exactly 3 short sentences, each under 200 characters, three different findings for a reader in a hurry; none is worded like a sentence of the paragraphs.
 - faq: 3 or 4 questions a reader would type into a search engine about this month's figures, each naming the month and the year, and each answered in 1 or 2 sentences taken only from the facts. Questions under 150 characters, answers under 350.
-The tldr and the answers may repeat facts from the paragraphs; each field has to read well on its own.
+The tldr and the answers may restate facts from the paragraphs, never their sentences; each field has to read well on its own.
 
 An automatic check reads the draft and discards it, without exceptions, when any of these rules is broken:
 1. Every number you write in digits must appear in the facts exactly as given. Never add, subtract, divide, round or re-derive anything: no differences between periods, no sums, no shares or ratios the facts do not give, no "כ-24 אלף" for 24162. Write large numbers in full, with a thousands comma (24,162). Write ranks in words (השני, השלישית), never as digits.
@@ -60,10 +61,13 @@ An automatic check reads the draft and discards it, without exceptions, when any
 4. Every delivery count stands right by its own name: after it in the same clause ("טויוטה הובילה עם 2,687 מסירות"; "אחריה צ'רי עם 2,065 ו-JAECOO עם 2,011"), or just before it with a word like רכבי between ("970 רכבי יונדאי KONA HYBRID").
 
 Also:
-5. Write every model and maker name exactly as the facts spell it, letter for letter, in the same script and the same capitals: "טסלה MODEL Y", not "Tesla Model Y" or "טסלה מודל Y". The page links these names to the models' own pages. A Hebrew prefix letter goes straight onto a Hebrew word (בטויוטה); before Latin letters or digits it takes a hyphen (ב-MG S9).
+5. Write every model and maker name exactly as the facts spell it, letter for letter, in the same script and the same capitals: "טסלה Model Y", not "Tesla Model Y" or "טסלה מודל Y". The page links these names to the models' own pages. A Hebrew prefix letter goes straight onto a Hebrew word (בטויוטה); before Latin letters or digits it takes a hyphen (ב-MG S9).
 6. Be even-handed about every maker, importer and dealer: report their figures without praising or criticising anyone, with measured verbs (נמסרו, עלה, ירד, הוביל), never dramatic ones (זינק, קרס, צנח, שבר שיא).
 7. Clear, correct, natural Hebrew in the register of a news report: full sentences, the past tense for the month's figures, and varied sentence openings. No exclamation marks, no emoji, no rhetorical questions, no English words other than the names, and do not address the reader; where people have to be mentioned, use neutral forms such as the plural. Before you answer, check the spelling, the agreement in gender and number, and the punctuation of every sentence.
 8. Do not mention sources, websites, the app, or how the text was written.
+9. The automatic check also discards a draft with a repeated sentence, a sentence over 30 words, or stiff wording.
+
+${STYLE_RULES}
 
 ${HEBREW}`;
 
@@ -77,7 +81,9 @@ Change nothing else:
 - Keep the draft's restraint: no causes, explanations or forecasts, and none of these strings, even inside a longer word: ${FORBIDDEN_WORDS.join(", ")}; no dramatic verbs, no exclamation marks, no emoji, no English words other than the names, no addressing the reader, and no sources or websites.
 Answer with all the fields, edited, as JSON.
 
-${HEBREW}`;
+${HEBREW}
+
+${STYLE_RULES}`;
 
 export function editRequest(facts, draft) {
   const {lead, bodies_p, ytd_p, tldr, faq} = draft;
@@ -235,7 +241,7 @@ if (process.argv[1] && process.argv[1].endsWith("magazine-ai.mjs") && process.ar
     ok(e.system === EDIT_SYSTEM && e.messages[0].content.includes("<draft>") && e.messages[0].content.includes(good.lead) && !e.messages[0].content.includes("כותרת")
       && e.output_config.format.schema === SCHEMA, "the copy edit gets the facts and the draft (not the title), and answers in the same schema");
     ok(f.opts && f.opts.timeout === 150000 && f.opts.maxRetries === 1, "a short timeout and one SDK retry for these calls");
-    ok(FORBIDDEN_WORDS.every(w => SYSTEM.includes(w) && EDIT_SYSTEM.includes(w)) && SYSTEM.includes("טסלה MODEL Y") && SYSTEM.includes("ההצ'בק") && EDIT_SYSTEM.includes("נמכר ביותר"),
+    ok(FORBIDDEN_WORDS.every(w => SYSTEM.includes(w) && EDIT_SYSTEM.includes(w)) && SYSTEM.includes("טסלה Model Y") && SYSTEM.includes("ההצ'בק") && EDIT_SYSTEM.includes("נמכר ביותר"),
       "both prompts list every refused string and the Hebrew usage notes"); }
   for (const [what, b] of [["a number", {...good, lead: "נמסרו 24,162 רכבים, וטויוטה הובילה עם 76."}], ["a name", {...good, lead: "נמסרו 24,162 רכבים, וצ'רי הובילה עם 2,687."}],
     ["an item", {...good, faq: good.faq.slice(0, 2)}], ["the rules", {...good, tldr: ["א.", "ב.", "ג."], lead: "נמסרו 24,162 רכבים, וטויוטה הובילה עם 2,687 בגלל המחיר."}]]) {

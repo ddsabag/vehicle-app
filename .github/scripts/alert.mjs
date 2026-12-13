@@ -111,12 +111,17 @@ export const LABELS = {
   "recalls":             { he: "בדיקת הריקולים היומית מצאה משהו לבדוק", sect: "fail" },   // recall-health.mjs (Model catalogue)
   "recalls:info":        { he: "עדכון ברשימת הריקולים של משרד התחבורה", sect: "fyi" },   // its information lines (🔵): not a problem, so not in the ledger
   "mag:fail":            { he: "כתבת מגזין לא פורסמה, הבדיקות נכשלו: {id}", sect: "wait" },
+  "mag:img":             { he: "כתבת מגזין מחכה לתמונה שלה: {id}", sect: "wait" },   // magazine.yml / magazine-launch.yml: held only for its image (Dudu 3.12.2026)
   "mag:launch":          { he: "אות חדש בלוח ההשקות של המגזין: {id}", sect: "fyi" },   // launch-detect.mjs via magazine-launch.yml: a hint only, nothing is written
   "mag:off":             { he: "כתבת מגזין הוסרה: {id}", sect: "fyi" },   // magazine-unpublish.yml, by hand
   "mag":                 { he: "כתבת מגזין פורסמה: {id}", sect: "none" },
+  // the publish notice carries the article and its unpublish link (magazine plan approved 23.11.2026): a notice, but told quietly once per
+  // article, never only queued; before 6.12 it was queued and never shown anywhere (weekend audit W1-01)
+  "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", tell: true },
   "webwatch:rollback":   { he: "האתר הוחזר לגרסה הקודמת בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait" },
   "webwatch:rollback-failed": { he: "החזרה האוטומטית של האתר נכשלה", sect: "fail" },
   "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail" },
+  "meta:clock":          { he: "שעון הגיבוי של הבוטים לא מצליח להפעיל בוטים", sect: "fail" },
   "meta:telegram":       { he: "מערך ההתראות בטלגרם לא עבד", sect: "fail" },
   "weekly:missing":      { he: "הסיכום השבועי לא נשלח", sect: "fail" },
   "workers:refused":     { he: "פריסת Worker נעצרה ומחכה לתיקון: {id}", sect: "wait" },
@@ -143,7 +148,7 @@ export const LABELS = {
   "prod:fail":           { he: "הפרסום ל-Production נכשל: {ids}", sect: "fail", ids: { access: "אין הרשאה ל-Production", promote: "השליחה לא הצליחה", auto: "הבדיקה של ההפצה לא הצליחה" } },
   "stl:update":          { he: "הסדרי הפשרה באפליקציה עודכנו", sect: "none" },   // settlements.mjs (Settlements)
   "stl:stuck":           { he: "הבדיקה השבועית של הסדרי הפשרה לא מטפלת ברשימה", sect: "wait" },
-  "stl:review":          { he: "הסקירה השבועית של הסדרי הפשרה השאירה פריטים לבדיקה", sect: "wait" },   // settlements-review.mjs (Settlements)
+  "stl:review":          { he: "הסקירה השבועית של הסדרי הפשרה השאירה פריטים לבדיקה", sect: "wait", tell: true },   // told quietly once at summary level, not only queued (data's word 7.12.2026); settlements-review.mjs (Settlements)
   "truth":               { he: "בדיקת הנתונים היומית מצאה פער מול משרד התחבורה: {ids}", sect: "fail",   // site-data-truth.mjs (Data truth); ids = its GROUPS
                            ids: { page: "איתור הרכב", identity: "פרטי הרכב", status: "סטטוס הרכב", test: "טסט", road: "עלייה לכביש", owners: "בעלויות", km: "ק״מ",
                                   recalls: "ריקולים", settlements: "הסדרי פשרה", tow: "גרירה", specs: "מפרט", mods: "שינויים ברכב", fee: "אגרת רישוי",
@@ -220,8 +225,8 @@ export const LABELS = {
 export const FAMILIES_IN_USE = [
   "wf", "smoke", "expiry", "infra", "infra-branches", "guard:core", "guard:break", "guard:warn", "ministry", "checker:data-health",
   "review", "review3", "vitals", "reviews:error", "seo:daily", "seo:nodata", "seo:error", "seo:index", "mention", "comp", "comp:needs", "copy", "notes",
-  "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "mag:pub", "mag:fail", "mag:launch", "mag:off",
-  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
+  "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "mag:pub", "mag:fail", "mag:img", "mag:launch", "mag:off",
+  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "meta:clock", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
   "ship:done", "ship:notes", "ship:fail", "ship:dry", "listing:done", "listing:dry", "listing:fail",
   "watch:new", "watch:error", "safety:done", "safety:fail", "prod:sent", "prod:live", "prod:full", "prod:halt", "prod:stop", "prod:wait", "prod:fail",
   "stl:update", "stl:stuck", "stl:review", "truth", "truth:fail", "truth:done", "truth:inv", "truth:inv-fail", "truth:deep", "truth:deep-fail", "live:stuck", "live:error", "pipe",
@@ -294,7 +299,7 @@ export function label(key) {
   if (!f && /^magazine-/.test(key)) return { he: "ניוזלטר המגזין נשלח או מחכה ב-Brevo", sect: "fyi" };   // newsletter.mjs keys its campaign name
   if (!f) return { he: "התראה: " + key, sect: "fyi" };
   const L = LABELS[f], id0 = String(key).split(":").slice(f.split(":").length).join(":"), id = f === "wf" ? botHe(id0) : id0;
-  return { he: (id ? L.he : L.he.replace(/: \{ids\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id), sect: L.sect, ...(L.done ? { done: true } : {}) };
+  return { he: (id ? L.he : L.he.replace(/: \{ids\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id), sect: L.sect, ...(L.done ? { done: true } : {}), ...(L.tell ? { tell: true } : {}) };
 }
 // one log entry; he/sc = the key's fixed headline and section (never the caller's text), so /live can list what reached Telegram
 const logEntry = (t, k, lv, a, td, sh) => { const L = label(k); return { t, k, lv, a, td, sh, he: L.he, sc: L.sect }; };
@@ -410,7 +415,8 @@ export function decide(s, lv, key, fresh, now, day) {
   const it = s.items[key], hb = s.hb || {}, ep = newEpisode(it, lv, fresh, now);
   if (lv === "silent" || lv === "summary") {
     // a problem is never only logged or queued: one quiet message per episode, no reminders (the morning ledger shows how it ended)
-    if (label(key).sect === "fail") return { a: ep || !it.sent ? "quiet" : "deduped", ep };
+    // a notice marked "tell" (the magazine's publish notice) is sent quietly once per episode too
+    if (label(key).sect === "fail" || label(key).tell) return { a: ep || !it.sent ? "quiet" : "deduped", ep };
     return { a: !(now - t0(hb.summaryAt) <= GATE_SUMMARY_MS) ? "legacy" : lv === "silent" ? "logged" : "queued", ep };
   }
   let remind = false;
@@ -571,6 +577,15 @@ export async function resolve(prefixes, opts = {}) {
   const pre = (Array.isArray(prefixes) ? prefixes : [prefixes]).filter(p => typeof p === "string" && p);
   return pre.length ? closeItems(k => pre.some(p => k.startsWith(p)), { tell: opts.tell !== false }) : 0;
 }
+// a by-hand close (alert-daily.yml, input "close"): exact keys only, never a prefix, so one typo cannot close a family; closed with the
+// outcome "fixed" and told to no one (the owner thread already said it is done); the run log names the keys, which carry no text or numbers
+export function closeKeys(list) {
+  const keys = [...new Set(String(list || "").split(",").map(k => k.trim()).filter(Boolean))];
+  return keys.length && keys.length <= 10 && keys.every(validKey) ? keys : null;
+}
+export async function closeByHand(keys) {
+  return closeItems(k => keys.includes(k), { tell: false });
+}
 // failure-alert.yml on a green run of a watched workflow: its open failure, exactly "wf:<run name>", is closed and told
 export async function recovered(name, link = "") {
   name = noSlot(name);
@@ -610,20 +625,49 @@ export function prune(s, now) {
 }
 const ringText = items => ["🟠 לטיפול היום · בוטים", `☀️ מה קרה בלילה (${items.length})`, ...items.map(([k, it]) => `• ${label(k).he} (${hhmm(new Date(t0(it.pend)))})`),
   "👉 מה לעשות: לעבור על ההודעות השקטות מהלילה. בכל אחת כתוב אם צריך לעשות משהו."].join("\n");
+// step 4 of the daily job, also run by every Alert daily run that exits before doing the day (see daily())
+async function uptimeCheck(s, now, dry) {
+  const up = String(IO.env.ALERT_UPTIME_URL || "").replace(/\/+$/, "");
+  if (!up) return false;
+  let tick = NaN, clock = null;
+  try { const r = await req(up + "/health", {}, 10000); if (r.ok) { const h = J(r.text); tick = t0(h?.tick); clock = h?.clock || null; } } catch { /* stale */ }
+  const seen = now - tick <= 30 * 6e4;
+  IO.out("uptime worker: " + (seen ? "ok" : "stale"));
+  if (seen && !dry && await resolve(["meta:uptime"])) IO.out("uptime alert closed");
+  // the backup clock (audit 6.12 W1-03): the Worker marks it not ok after three hourly passes in a row with errors other than a refused
+  // token (a refused token it tells itself, so err "refused" is left to it). A problem: one quiet line per episode, and the morning triage
+  // routes it to ops; closed when the clock is ok again
+  if (seen && clock?.on) {
+    IO.out("backup clock: " + (clock.ok ? "ok" : `not ok (${clock.err || "?"}${clock.last ? ": " + clock.last : ""})`));
+    if (clock.ok && !dry && await resolve(["meta:clock"])) IO.out("clock alert closed");
+    if (!clock.ok && clock.err === "errors") {
+      const text = "🔵 לידיעה · בוטים\nשעון הגיבוי לא מצליח להפעיל חלק מהבוטים כבר כמה שעות. בינתיים הם רצים רק כש-GitHub מפעיל אותם, באיחור.\n👌 לא צריך לעשות כלום: בדיקת הבוקר מעבירה את זה לשרשור \"תפעול, בוטים ומייל\".";
+      if (dry) IO.out("would alert meta:clock"); else await alert("summary", "meta:clock", text, "", { plain: true });
+    }
+  }
+  if (!seen && s.hb.uptimeSeenAt) {
+    const text = `🟠 לטיפול היום · בוטים\nשומר הזמינות של האתר לא דיווח מאז ${ilTime(new Date(tick > 0 ? tick : t0(s.hb.uptimeSeenAt)))}\nבינתיים אף אחד לא יתריע אם האתר ייפול. הבדיקות היומיות ב-GitHub ממשיכות כרגיל.\n👉 מה לעשות: לכתוב בשרשור "תפעול, בוטים ומייל".`;
+    if (dry) IO.out("would alert meta:uptime"); else await alert("day", "meta:uptime", text, "", { today: "loud", plain: true, legacy: () => tg(text, { plain: true }) });
+  }
+  return seen;
+}
 async function daily() {
   const env = IO.env, now = IO.now(), dry = isDry(env), today = ilDate(new Date(now));
   if (!env.GITHUB_TOKEN) { IO.out("daily: no GITHUB_TOKEN"); return 1; }
   const s0 = await readState();
   if (!s0) { IO.out("daily: state not readable"); return 1; }
   const gate = dailyGate(now, s0.hb, env.GITHUB_EVENT_NAME === "schedule");
-  if (gate === "early") { IO.out("daily: before 08:00 local, nothing to do"); return 0; }
-  if (gate === "late") { IO.out("daily: after 22:00 local and not done today: GitHub started this run too late, the next one is tomorrow"); return 0; }
-  if (gate === "done" && !dry) { IO.out("daily: already done today"); return 0; }
+  // a run that does not do the day still checks the uptime Worker (step 4): the day's first run is mostly the Worker's own clock
+  // dispatch, so a Worker that died after it was found only by GitHub's own run on a later day (audit 6.12 W1-04: median about
+  // 19 h, worst 71 h). Repeats are deduped by the router, and at night a day alert waits for the morning ring.
+  if (gate === "early") { await uptimeCheck(s0, now, dry); IO.out("daily: before 08:00 local, nothing to do"); return 0; }
+  if (gate === "late") { await uptimeCheck(s0, now, dry); IO.out("daily: after 22:00 local and not done today: GitHub started this run too late, the next one is tomorrow"); return 0; }
+  if (gate === "done" && !dry) { await uptimeCheck(s0, now, dry); IO.out("daily: already done today"); return 0; }
   let s = s0;
   if (!dry) {   // 1 claim
     const c = await cas(STATE.file, x => (x.hb.daily === today ? null : (x.hb.daily = today, x.hb.dailyAt = iso(now), x)));
     if (!c) { IO.out("daily: claim failed"); return 1; }
-    if (!c.wrote) { IO.out("daily: already done today"); return 0; }
+    if (!c.wrote) { await uptimeCheck(s0, now, dry); IO.out("daily: already done today"); return 0; }
     s = c.s;
   }
   // 2 Telegram self-test (getMe + getChat send nothing)
@@ -659,19 +703,7 @@ async function daily() {
   }
   const direct = text => () => tg(text, { plain: true });   // meta alerts: a direct loud send is their legacy, so they work in shadow too
   // 4 uptime Worker check
-  let upSeen = false;
-  const up = String(env.ALERT_UPTIME_URL || "").replace(/\/+$/, "");
-  if (up) {
-    let tick = NaN;
-    try { const r = await req(up + "/health", {}, 10000); if (r.ok) tick = t0(J(r.text)?.tick); } catch { /* stale */ }
-    upSeen = now - tick <= 30 * 6e4;
-    IO.out("uptime worker: " + (upSeen ? "ok" : "stale"));
-    if (upSeen && !dry && await resolve(["meta:uptime"])) IO.out("uptime alert closed");
-    if (!upSeen && s.hb.uptimeSeenAt) {
-      const text = `🟠 לטיפול היום · בוטים\nשומר הזמינות של האתר לא דיווח מאז ${ilTime(new Date(tick > 0 ? tick : t0(s.hb.uptimeSeenAt)))}\nבינתיים אף אחד לא יתריע אם האתר ייפול. הבדיקות היומיות ב-GitHub ממשיכות כרגיל.\n👉 מה לעשות: לכתוב בשרשור "תפעול, בוטים ומייל".`;
-      if (dry) IO.out("would alert meta:uptime"); else await alert("day", "meta:uptime", text, "", { today: "loud", plain: true, legacy: direct(text) });
-    }
-  }
+  const upSeen = await uptimeCheck(s, now, dry);
   // 5 Monday: the Sunday summary must have gone out (armed once hb.summaryAt exists)
   if (parts(new Date(now)).weekday === "Mon" && s.hb.summaryAt) {
     const sa = new Date(t0(s.hb.summaryAt)), sunday = ilDate(new Date(now - 864e5));
@@ -752,13 +784,20 @@ export async function cli(argv, stdin = () => fs.readFileSync(0, "utf8")) {
       if (!j || typeof j !== "object") throw new Usage("bad JSON");
       return await cliAlert(j.level, j.key, j.text, j.link || "", { today: j.today, plain: !!j.plain, fresh: !!j.fresh });
     }
+    if (cmd === "close") {
+      const keys = rest.length === 1 ? closeKeys(rest[0]) : null;
+      if (!keys) throw new Usage("bad keys: one comma-separated list of up to 10 router keys");
+      if (isDry(IO.env)) { IO.out("dry: would close " + keys.join(", ")); return 0; }
+      IO.out(`close: ${await closeByHand(keys)} of ${keys.length} closed (${keys.join(", ")})`);
+      return 0;
+    }
     if (cmd === "daily") return await daily();
     if (cmd === "mark-summary") return await markSummary();
     if (cmd === "selftest") return await selftest();
     throw new Usage("unknown command");
   } catch (e) {
     if (!(e instanceof Usage)) throw e;
-    IO.err("usage: alert.mjs send|wf|recovered|--stdin|daily|mark-summary|selftest (" + e.message + ")");
+    IO.err("usage: alert.mjs send|wf|recovered|close|--stdin|daily|mark-summary|selftest (" + e.message + ")");
     return 2;
   }
 }
@@ -967,6 +1006,16 @@ async function selftest() {
     {
       const x = await run({ level: "summary", key: "mention:" + h12("x"), state: base() }), y = await run({ level: "silent", key: "guard:core:a1b2c3d4", state: base() });
       ok(x.r.action === "queued" && x.m.tg.length === 0 && y.r.action === "logged" && y.m.tg.length === 0, "a notice at summary is still queued, a decision at silent still logged");
+      // audit 6.12 W1-01: the magazine's publish notice (article + unpublish link) is told quietly once per article, by day and by night
+      for (const now of [DAY, NIGHT_T]) {
+        const p1 = await run({ level: "summary", key: "mag:pub:offroad-2026-11", now, state: base() });
+        ok(p1.r.action === "quiet" && p1.m.tg.length === 1 && p1.m.tg[0].disable_notification === true && p1.st.items["mag:pub:offroad-2026-11"].sent === iso(now)
+          && label("mag:pub:offroad-2026-11").he === "כתבת מגזין פורסמה: offroad-2026-11" && label("mag:pub:x").sect === "none", "mag:pub: one quiet message " + p1.r.action);
+        const p2 = await run({ level: "summary", key: "mag:pub:offroad-2026-11", now: now + H, m: p1.m });
+        ok(p2.r.action === "deduped" && p1.m.tg.length === 1, "mag:pub: the same article is not told twice");
+        const p3 = await run({ level: "summary", key: "mag:pub:recalls-2026-12", now: now + 2 * H, m: p1.m });
+        ok(p3.r.action === "quiet" && p1.m.tg.length === 2, "mag:pub: another article is told");
+      }
       const z = await run({ level: "summary", key: "smoke:home", state: base(), tg: [{ status: 500 }, { status: 500 }], ret: false });
       ok(z.r.action === "failed" && z.legacy === 1 && z.st.items["smoke:home"].sent === null, "a quiet send that failed, and its legacy too: sent unset");
       const z2 = await run({ level: "summary", key: "smoke:home", now: DAY + H, m: z.m });
@@ -1004,6 +1053,24 @@ async function selftest() {
       const m2 = net({ state: st }); IO.fetch = m2.fetch;
       ok(await resolve(["smoke:"], { tell: false }) === 2 && m2.tg.length === 0 && m2.state().items["smoke:home"].out === "fixed" && !m2.state().log.length,
         "tell false: closed with the outcome, nothing sent or logged");
+    }
+    // the by-hand close: exact keys, no prefix match, nothing told or logged, dry and bad keys write nothing
+    {
+      const st = base(), at = t => ({ lv: "day", first: iso(t), last: iso(t), n: 1, sent: iso(t), pend: null, open: true, u: [] });
+      st.items["catalog"] = at(DAY - H); st.items["stl:review"] = at(DAY - H); st.items["stl:review-x"] = at(DAY - H); st.items["smoke:home"] = at(DAY - H);
+      const m = net({ state: st }); IO.fetch = m.fetch; IO.env = { ...ENV }; IO.now = () => DAY;
+      ok(JSON.stringify(closeKeys(" catalog, stl:review,catalog ")) === '["catalog","stl:review"]', "closeKeys trims and dedupes");
+      ok(closeKeys("") === null && closeKeys("a@b") === null && closeKeys("x:12345678") === null && closeKeys(Array(11).fill(0).map((_, i) => "k" + "abcdefghijk"[i]).join(",")) === null, "closeKeys refuses empty, unsafe and too many");
+      const out = []; IO.out = l => out.push(l);
+      ok(await cli(["close", "catalog,stl:review"]) === 0 && out.at(-1) === "close: 2 of 2 closed (catalog, stl:review)", "close prints the outcome: " + out.at(-1));
+      const s1 = m.state();
+      ok(!s1.items["catalog"].open && s1.items["catalog"].out === "fixed" && !s1.items["stl:review"].open && s1.items["stl:review-x"].open && s1.items["smoke:home"].open, "exact keys only, no prefix match");
+      ok(m.tg.length === 0 && !s1.log.length, "nothing told or logged");
+      const p = m.puts; IO.env = { ...ENV, DRY: "1" };
+      ok(await cli(["close", "smoke:home"]) === 0 && m.puts === p && out.at(-1) === "dry: would close smoke:home", "dry writes nothing");
+      IO.env = { ...ENV }; IO.err = () => {};
+      ok(await cli(["close", "a@b"]) === 2 && await cli(["close"]) === 2 && await cli(["close", "a", "b"]) === 2 && m.puts === p, "bad keys are a usage error");
+      Object.assign(IO, { out: keep.out, err: keep.err });
     }
     // a to-do whose label marks its end as news (catalog: its alert promised Dudu an update) is told in its own words; other to-dos are not
     {
@@ -1287,6 +1354,46 @@ async function selftest() {
       ok(!!m.files["heartbeat.json"] && J(m.files["heartbeat.json"].text).t, "daily: heartbeat written");
       d = await runCli(["daily"], { m, env: { GITHUB_EVENT_NAME: "schedule" }, now: Date.parse("2026-10-20T06:20:00Z") });
       ok(d.code === 0 && m.tg.length === 1 && d.last === "daily: already done today", "daily: second run the same day does nothing");
+      // audit 6.12 W1-04: a run after the day is done (or an early or late one) still checks the uptime Worker
+      const UP = { GITHUB_EVENT_NAME: "schedule", ALERT_UPTIME_URL: "https://luchit-uptime.test/" };
+      const sd = { ...base(), hb: { daily: "2026-10-20", dailyAt: iso(Date.parse("2026-10-20T05:20:00Z")), uptimeSeenAt: iso(Date.parse("2026-10-20T05:20:00Z")) } };
+      const md = net({ state: sd });
+      d = await runCli(["daily"], { m: md, env: UP, now: Date.parse("2026-10-20T13:00:00Z") });
+      ok(d.code === 0 && d.out.includes("uptime worker: stale") && d.out.includes("alert meta:uptime day -> loud") && md.tg.length === 1
+        && md.tg[0].text.includes("שומר הזמינות של האתר לא דיווח מאז") && md.state().items["meta:uptime"]?.open === true && md.state().hb.daily === "2026-10-20"
+        && d.last === "daily: already done today", "daily: a run after the day is done alerts a stale uptime Worker and does not redo the day " + d.out);
+      d = await runCli(["daily"], { m: md, env: UP, now: Date.parse("2026-10-20T15:00:00Z") });
+      ok(d.out.includes("uptime worker: stale") && md.tg.length === 1, "daily: the stale Worker is not paged twice the same day " + d.out);
+      const mo = net({ state: sd, health: { tick: iso(Date.parse("2026-10-20T12:55:00Z")) } });
+      d = await runCli(["daily"], { m: mo, env: UP, now: Date.parse("2026-10-20T13:00:00Z") });
+      ok(d.out.includes("uptime worker: ok") && mo.tg.length === 0 && mo.puts === 0 && d.last === "daily: already done today", "daily: a done run with a live Worker sends and writes nothing " + d.out);
+      const mn = net({ state: { ...sd, hb: { ...sd.hb, daily: "2026-10-20" } } });
+      d = await runCli(["daily"], { m: mn, env: UP, now: Date.parse("2026-10-21T01:00:00Z") });
+      ok(/before 08:00/.test(d.last) && d.out.includes("alert meta:uptime day -> night") && mn.tg.every(x => x.disable_notification === true) && mn.state().items["meta:uptime"]?.pend,
+        "daily: an early night run finds a stale Worker, tells it quietly and keeps it for the morning ring " + JSON.stringify(mn.tg.map(x => x.disable_notification)) + " " + d.out);
+      const mx = net({ state: sd });
+      d = await runCli(["daily"], { m: mx, env: { ...UP, DRY: "1" }, now: Date.parse("2026-10-20T13:00:00Z") });
+      ok(d.out.includes("would alert meta:uptime") && mx.tg.length === 0 && mx.puts === 0, "daily dry: a done run would alert and writes nothing " + d.out);
+      // audit 6.12 W1-03: the Worker marks the backup clock not ok after repeated errors; any Alert daily run raises it once, quietly
+      const T13 = Date.parse("2026-10-20T13:00:00Z"), hc = { tick: iso(T13 - 5 * 6e4), clock: { on: true, ok: false, err: "errors", last: "live-watch.yml 422" } };
+      const mc = net({ state: sd, health: hc });
+      d = await runCli(["daily"], { m: mc, env: UP, now: T13 });
+      ok(d.out.includes("backup clock: not ok (errors: live-watch.yml 422)") && d.out.includes("alert meta:clock summary -> quiet") && mc.tg.length === 1
+        && mc.tg[0].disable_notification === true && mc.state().items["meta:clock"]?.open === true && d.last === "daily: already done today", "daily: a clock with errors is told once, quietly " + d.out);
+      hc.tick = iso(T13 + 2 * H - 5 * 6e4);
+      d = await runCli(["daily"], { m: mc, env: UP, now: T13 + 2 * H });
+      ok(mc.tg.length === 1 && d.out.includes("alert meta:clock summary -> deduped"), "daily: the same clock episode is not told twice " + d.out);
+      hc.tick = iso(T13 - 5 * 6e4);
+      const mr = net({ state: sd, health: { ...hc, clock: { on: true, ok: false, err: "refused", last: null } } });
+      d = await runCli(["daily"], { m: mr, env: UP, now: T13 });
+      ok(!d.out.includes("alert meta:clock") && mr.tg.length === 0, "daily: a refused token is left to the Worker's own alert " + d.out);
+      const sk = { ...sd, items: { "meta:clock": { lv: "summary", first: iso(T13 - 5 * H), last: iso(T13 - 5 * H), n: 1, sent: iso(T13 - 5 * H), pend: null, open: true, u: [] } } };
+      const mk = net({ state: sk, health: { tick: iso(T13 - 5 * 6e4), clock: { on: true, ok: true, err: null, last: null } } });
+      d = await runCli(["daily"], { m: mk, env: UP, now: T13 });
+      ok(d.out.includes("clock alert closed") && mk.state().items["meta:clock"].open === false, "daily: the clock ok again closes its alert " + d.out);
+      const mf = net({ state: sd, health: { tick: iso(T13 - 5 * 6e4), clock: { on: false, ok: true } } });
+      d = await runCli(["daily"], { m: mf, env: UP, now: T13 });
+      ok(!d.out.includes("backup clock") && mf.tg.length === 0, "daily: a clock that is off (no token or CLOCK=off) is not checked " + d.out);
       d = await runCli(["daily"], { m, env: { GITHUB_EVENT_NAME: "schedule" }, now: Date.parse("2026-10-21T04:20:00Z") });
       ok(d.code === 0 && /before 08:00/.test(d.last), "daily: early scheduled line skips");
       const m2 = net({ state: { ...base(), hb: { summaryAt: iso(Date.parse("2026-10-11T05:30:00Z")), uptimeSeenAt: iso(DAY - 24 * H) } }, tgSelf: 401 });

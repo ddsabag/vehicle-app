@@ -643,7 +643,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .mhead b{flex:1;font-size:1.15rem;min-width:0}
 .mback{border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:.85rem;flex:0 0 auto}
 .yrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}
+.yrow .chip{flex:0 0 auto;font-size:1rem;padding:9px 16px;border-radius:999px}.yrow.ypick{flex-wrap:wrap;overflow:visible}.ysel{display:inline-flex;align-items:center;gap:8px;font-weight:600}.ysel select{min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:1rem;padding:8px 14px}.ysel.on select{border-color:var(--accent);color:var(--accent)}
 .yrow .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .eng{display:flex;align-items:center;gap:12px}
 .eng .pill{flex:0 0 auto}
@@ -864,8 +864,9 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 .chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b[data-act=share] .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share] .ch-l{display:none}}
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
-html.web .chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}html.web .chead .ch-b.star .ch-l{display:inline}
-@media (max-width:359px){html.web .chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}html.web .chead .ch-b.star .ch-l{display:none}}
+.chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b.star .ch-l{display:inline}
+@media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
+.chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -1100,14 +1101,14 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 .ft-legal{margin:0;border-top:1px solid var(--ft-ln);padding-top:12px;font-size:.78rem;line-height:1.55}.ft-legal>span{display:block}.ft-legal>span+span{margin-top:4px}.ft-legal a{display:inline;min-height:0;color:var(--ft-ac);text-decoration:underline}
 @media (min-width:760px){.ft{padding-top:24px}.ft-top{grid-template-columns:minmax(0,1.1fr) minmax(0,3fr);gap:32px}.ft-brand{align-content:start}.ft-cols{border-top:0;padding-top:0}.ft-mdl ul{grid-template-columns:repeat(5,minmax(0,1fr))}.ft-legal{display:flex;justify-content:space-between;gap:24px}.ft-legal>span+span{margin-top:0;white-space:nowrap}}</style><footer class="ft">
 <div class="ft-top">
-<div class="ft-brand"><b>לוחית</b><p>בדיקת רכב לפי מספר רישוי, מהנתונים הפתוחים של משרד התחבורה.</p><div class="soc" id="soc" aria-label="לוחית ברשתות"><a href="https://www.tiktok.com/@luchit.app" target="_blank" rel="noopener me" data-soc="tiktok" aria-label="לוחית בטיקטוק" title="לוחית בטיקטוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a><a href="https://www.instagram.com/luchit.app/" target="_blank" rel="noopener me" data-soc="instagram" aria-label="לוחית באינסטגרם" title="לוחית באינסטגרם"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></a><a href="https://www.facebook.com/profile.php?id=61595507021640" target="_blank" rel="noopener me" data-soc="facebook" aria-label="לוחית בפייסבוק" title="לוחית בפייסבוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a></div></div>
+<div class="ft-brand"><b>לוחית</b><p>בדיקת רכב לפי מספר רישוי, מהנתונים הפתוחים של משרד התחבורה.</p><div class="soc" id="soc" aria-label="לוחית ברשתות"><a href="https://www.tiktok.com/@luchit.app" target="_blank" rel="noopener me" data-soc="tiktok" aria-label="לוחית בטיקטוק" title="לוחית בטיקטוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a><a href="https://www.instagram.com/luchit.app/" target="_blank" rel="noopener me" data-soc="instagram" aria-label="לוחית באינסטגרם" title="לוחית באינסטגרם"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/></svg></a><a href="https://www.facebook.com/profile.php?id=61595507021640" target="_blank" rel="noopener me" data-soc="facebook" aria-label="לוחית בפייסבוק" title="לוחית בפייסבוק"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a><a href="https://www.youtube.com/@luchitapp" target="_blank" rel="noopener me" data-soc="youtube" aria-label="לוחית ביוטיוב" title="לוחית ביוטיוב"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/></svg></a></div></div>
 <nav class="ft-cols" aria-label="קישורים באתר" id="mdlLink">
 <div><h2>בדיקת רכב</h2><ul><li><a href="check/">מה אפשר לבדוק</a></li><li><a href="guide/buy-used-car/">מדריך לקונה</a></li><li><a href="model/">דגמים נפוצים בישראל</a></li></ul></div>
 <div><h2>לוחית</h2><ul><li><a href="magazine/">מגזין</a></li><li><a href="business/">לעסקים</a></li><li><a href="mailto:support@luchit.app">יצירת קשר</a></li></ul></div>
 <div><h2>מידע משפטי</h2><ul><li><a href="terms/">תנאי שימוש</a></li><li><a href="privacy.html">מדיניות פרטיות</a></li><li><a href="accessibility/">הצהרת נגישות</a></li></ul></div>
 </nav>
 </div>
-<details class="ft-mdl" id="ftModels"><summary>דגמים נפוצים</summary><ul aria-label="דגמים נפוצים"><li><a href="model/corolla-413/">טויוטה קורולה</a></li><li><a href="model/picanto-885/">קיה פיקנטו</a></li><li><a href="model/mazda3-588/">מזדה 3</a></li><li><a href="model/sportage-416/">קיה ספורטאז׳</a></li><li><a href="model/octavia-676/">סקודה אוקטביה</a></li><li><a href="model/tucson-253/">יונדאי טוסון</a></li><li><a href="model/outlander-590/">מיצובישי אאוטלנדר</a></li><li><a href="model/i10-845/">יונדאי i10</a></li><li><a href="model/i20-845/">יונדאי i20</a></li><li><a href="model/yaris-672/">טויוטה יאריס</a></li><li><a href="model/mazda2-139/">מזדה 2</a></li><li><a href="model/rav4-413/">טויוטה RAV4</a></li><li><a href="model/ioniq-481/">יונדאי איוניק</a></li><li><a href="model/ibiza-778/">סיאט איביזה</a></li><li><a href="model/kona-481/">יונדאי קונה</a></li><li><a href="model/i30-253/">יונדאי i30</a></li><li><a href="model/elantra-481/">יונדאי אלנטרה</a></li><li><a href="model/focus-730/">פורד פוקוס</a></li><li><a href="model/civic-155/">הונדה סיוויק</a></li><li><a href="model/qashqai-637/">ניסאן קשקאי</a></li></ul></details>
+<details class="ft-mdl" id="ftModels"><summary>דגמים נפוצים</summary><ul aria-label="דגמים נפוצים"><li><a href="model/corolla-413/">טויוטה קורולה</a></li><li><a href="model/picanto-885/">קיה פיקנטו</a></li><li><a href="model/mazda3-588/">מזדה 3</a></li><li><a href="model/sportage-416/">קיה ספורטאז׳</a></li><li><a href="model/octavia-676/">סקודה אוקטביה</a></li><li><a href="model/tucson-481/">יונדאי טוסון</a></li><li><a href="model/outlander-590/">מיצובישי אאוטלנדר</a></li><li><a href="model/i10-845/">יונדאי i10</a></li><li><a href="model/i20-845/">יונדאי i20</a></li><li><a href="model/yaris-672/">טויוטה יאריס</a></li><li><a href="model/mazda2-139/">מזדה 2</a></li><li><a href="model/rav4-413/">טויוטה RAV4</a></li><li><a href="model/ioniq-481/">יונדאי איוניק</a></li><li><a href="model/ibiza-778/">סיאט איביזה</a></li><li><a href="model/kona-481/">יונדאי קונה</a></li><li><a href="model/i30-481/">יונדאי i30</a></li><li><a href="model/elantra-481/">יונדאי אלנטרה</a></li><li><a href="model/focus-730/">פורד פוקוס</a></li><li><a href="model/civic-155/">הונדה סיוויק</a></li><li><a href="model/qashqai-637/">ניסאן קשקאי</a></li></ul></details>
 <p class="ft-legal"><span class="ft-l">המידע מגיע מהמאגרים הפתוחים של משרד התחבורה ב-<a href="https://data.gov.il/" target="_blank" rel="noopener">data.gov.il</a>, ואינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. לוחית אינה קשורה למשרד התחבורה או לגוף ממשלתי.</span><span>© 2026 לוחית</span></p>
 </footer>
 <script>(function(){if(!window.AndroidApp)document.documentElement.classList.add("web");if(window.AndroidApp){var f=document.querySelector("body > footer.ft"),l=f&&f.querySelector(".ft-l");if(l){f.className="";f.textContent="";f.appendChild(l)}}})()</script>
@@ -1214,7 +1215,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <script>
 "use strict";
 /*! © 2026 Dudu Sabag. All rights reserved. */
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.40.0";
 /* a phone whose page storage is still empty here is a new install (an app update keeps the storage): read before anything is stored */
 const FRESH = (() => { try { return localStorage.length === 0; } catch { return false; } })();
 const SITE = "https://luchit.app/";
@@ -1550,7 +1551,7 @@ function demoRows(url){
   const ym = d => { const x = new Date(); x.setMonth(x.getMonth() + d); return x.getFullYear() * 100 + x.getMonth() + 1; };
   const model = {tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, merkav: "פנאי-שטח", mehir: 139900, automatic_ind: 1, delek_nm: "בנזין", nefah_manoa: 1591, technologiat_hanaa_nm: "רגיל"};
   if (id.startsWith("053cea08")) return [{_id: 1, mispar_rechev: 7654321, tozeret_cd: 416, degem_cd: 990001, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", ramat_gimur: "LX", shnat_yitzur: 2017, tzeva_rechev: "לבן", sug_delek_nm: "בנזין", nefach_manoa: 1591, tokef_dt: ago(210), moed_aliya_lakvish: "2017-05", baalut: "פרטי", mivchan_acharon_dt: ago(-150), kilometer_test_aharon: 98400, sug_degem: "P", ramat_eivzur_betihuty: 4, kvutzat_zihum: 11, mishkal_kolel: 2060, zmig_kidmi: "225/60R17", zmig_ahori: "225/60R17", degem_manoa: "G4FJ"}];
-  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017}];
+  if (id.startsWith("56063a99")) return [{mispar_rechev: 7654321, kilometer_test_aharon: 98400, mkoriut_nm: "מקורי", rishum_rishon_dt: "2017-05", shnat_yitzur: 2017, mispar_manoa: "G4FJ H123456"}];
   if (id.startsWith("bb2355dc")) return [{mispar_rechev: 7654321, baalut_dt: 201705, baalut: "השכרה"}, {mispar_rechev: 7654321, baalut_dt: 201812, baalut: "פרטי"}, {mispar_rechev: 7654321, baalut_dt: ym(-26), baalut: "פרטי"}];
   if (id.startsWith("36bf1404")) return [{MISPAR_RECHEV: 7654321, RECALL_ID: 990001, SUG_RECALL: "ריקול יצרן", SUG_TAKALA: "לדוגמה", TEUR_TAKALA: "ריקול לדוגמה: כאן יופיע תיאור הריקול מהמאגר", TAARICH_PTICHA: "2025-11-03"}];
   if (id.startsWith("142afde2") || id.startsWith("39f455bf")) return [model];
@@ -1991,7 +1992,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש או שנסגר"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול חדש"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -2306,9 +2307,13 @@ function loadSettlements(){
   })());
 }
 const normS = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
+/* the engine size the cc rule reads: the car's own row has none for a car on the road (neither the active nor the technical register carries
+   nefach_manoa), so it comes from the model register (WLTP nefah_manoa, as the specs tab shows it); 0 when neither has it (ccAny decides) */
+function stlCc(D){ return num(D.v.nefach_manoa) || num((D.w || {}).nefah_manoa); }
 function settlementsFor(D){
   if (!D || !D.v || isDemo(D) || D.kind === "model" || D.isCancelled || D.importKind) return [];
-  const v = D.v, y = num(v.shnat_yitzur), now = new Date(), x = {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" "))};
+  const y = num(D.v.shnat_yitzur), now = new Date(), cc = stlCc(D), v = cc && !num(D.v.nefach_manoa) ? {...D.v, nefach_manoa: cc} : D.v,
+    x = {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" "))};
   return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (!s.md || s.md.test(x.md)) && (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || s.ok(v, y, x)));
 }
 /* the car as settlementsFor and stlCompile read it, kept on the saved car for the phone's daily check (SettlementMatch.java matches
@@ -2319,7 +2324,7 @@ function stlCar(D){
     if (!D || !D.v || D.kind === "model" || D.isCancelled || D.importKind) return null;
     const v = D.v;
     return {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" ")), y: num(v.shnat_yitzur), color: v.tzeva_rechev || "", fuel: v.sug_delek_nm || "",
-      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: num(v.nefach_manoa), made: v.tozeret_nm || ""};
+      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || ""};
   } catch { return null; }
 }
 const stlSeen = new Set();
@@ -3315,7 +3320,7 @@ async function lookup(raw){
     // a fast failure (refused, or no network) or a phone that says it is offline: check again once by itself when the connection is back, while this message is still shown
     if ((dur < 2000 || navigator.onLine === false) && !AUTO_RETRY.has(plate)) { AUTO_RETRY.add(plate); window.addEventListener("online", () => { AUTO_RETRY.delete(plate); const b = out.querySelector(`[data-retry="${plate}"]`); if (b && document.contains(b)) { track("lookup_auto_retry"); b.click(); } }, {once: true}); }   // one armed retry per plate: two failures of the same plate while offline press the button once
     return; }
-  if (D.notFound) { out.innerHTML = `<div class="msg edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></div>לא נמצא רכב עם המספר <span class="mono">${fmtPlate(plate)}</span>. בדקו שהמספר הוקלד נכון.<p class="note" style="margin:8px 0 0">בדקנו את כל מאגרי משרד התחבורה, כולל רכבים שירדו מהכביש, דו-גלגלי ויבוא אישי. רכב שעלה לכביש בימים האחרונים יופיע אחרי העדכון הבא של המאגר.</p></div>`; return; }
+  if (D.notFound) { out.innerHTML = `<div class="msg edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></div>לא נמצא רכב עם המספר <span class="mono">${fmtPlate(plate)}</span>. בדקו שהמספר הוקלד נכון.<p class="note" style="margin:8px 0 0">בדקנו את כל מאגרי משרד התחבורה, כולל רכבים שירדו מהכביש, דו-גלגלי ויבוא אישי. רכב חדש יכול להופיע במאגר של המשרד רק כמה שבועות אחרי שעלה לכביש, גם כשכבר יש לו רישיון. אם הרכב חדש, כדאי לבדוק שוב בעוד כמה ימים.</p></div>`; return; }
   current = D; currentTab = ot && ot.p === D.plate ? ot.t : "overview";
   const role = roleOf(D);   // who checked it, before "+" below (or the home file line) saves the car
   const mineWas = addIntent ? mineAll()[D.plate] : undefined, added = addIntent && D.plate && D.kind !== "model" ? addFromPlus(D) : null;
@@ -3439,6 +3444,16 @@ function recvNext(D){
   return `<div class="recv-next" role="region" aria-label="הצעד הבא"><div><b>${saved ? "הרכב נשמר ברכבים שלי" : "רוצים לעקוב אחרי הרכב הזה?"}</b><small>${saved ? "הוא ייבדק שוב בכל פתיחה של לוחית" : "שמירה ברכבים שלי, ובכל פתיחה הוא נבדק שוב: ריקול חדש, טסט, העברת בעלות"}</small></div>${saved ? "" : `<button type="button" class="sb-btn" data-act="save" data-from="recv">${ico("star")}<span>שמירה</span></button>`}${IS_ANDROID ? `<a class="recv-app" href="${esc(carLink(D.plate, "next"))}">התראות לטלפון: האפליקציה בחינם ב-Google Play</a>` : ""}</div>`;
 }
 const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
+/* the word beside the star needs room: with large text (Android text size 130% and up) it squeezed the plate over the back arrow
+   (App guardian 29.11, API 35 360-f130 and 411-f200), so the header drops the word whenever the plate or the bar overflows */
+function fitHead(){
+  const h = document.getElementById("chead"); if (!h || !h.querySelector(".ch-b.star .ch-l")) return;
+  h.classList.remove("tight");
+  const p = h.querySelector(".mini-plate");
+  if ((p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1) h.classList.add("tight");
+}
+new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
+addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
 function renderResult(){
   if (land) setLand(false, false);
   inCompare = false; setScreen("car");
@@ -4221,28 +4236,30 @@ async function historyPdf(D, btn){
 }
 /* item 3 of the file spec, released early (Dudu 20.11): the alerts are asked for when a car becomes "הרכב שלי", once per car, with its real test
    date. Until now the phone's prompt came once, at the first car ever saved, so an owner who had saved another car first was never asked.
-   alert_ask {from: mine, res} counts the answer: granted, denied (the phone refused) or later */
+   alert_ask {from: mine|star, res} counts the answer: granted, denied (the phone refused) or later */
 const ALERT_ASK = {
   pending: "",
   star: "",   // the plate just saved on an Android browser: its overview shows the file's "reminders are in the app" line
   all(){ try { return JSON.parse(localStorage.getItem("alertAsk") || "{}") || {}; } catch { return {}; } },
   mark(p, res){ const m = ALERT_ASK.all(); m[p] = res; try { localStorage.setItem("alertAsk", JSON.stringify(m)); return true; } catch { return false; } },
-  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: "mine", res}); },
+  from: "mine",   // which card asked: star (the overview, right after a star save) or mine (the car file)
+  done(res){ const p = ALERT_ASK.pending; if (!p) return; ALERT_ASK.pending = ""; ALERT_ASK.mark(p, res); track("alert_ask", {from: ALERT_ASK.from, res}); ALERT_ASK.from = "mine"; },
 };
 const dDot = d => `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
 function alertAsk(D, hint = "file_ask"){
   if (reportBuild || !D.plate) return "";
   const st = ALERT_ASK.all()[D.plate];
-  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>תזכורות יש רק באפליקציה</b><span>שם נזכיר לפני הטסט ונתריע על ריקול חדש, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${PLAY_URL}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>תזכורות יש רק באפליקציה</b><span>שם נזכיר לפני הטסט ונתריע על ריקול חדש, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${playWeb(hint)}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
   if (!isSaved(D.plate)) return `<p class="note cf-ask-off">כדי לקבל תזכורות לרכב הזה, שומרים אותו ב"הרכבים שלי".</p>`;   // the phone checks only saved cars
   if (alertsOn() || st === "granted" || st === "later") return "";
   if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל בהגדרות.</p>`;
   const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", when = tst ? `הטסט ב-${dDot(L.ex)}. נזכיר חודש ושבוע לפני.` : "נתריע על ריקול חדש, אם ייפתח.";
-  return `<div class="cf-ask"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${tst ? "וגם על ריקול חדש, אם ייפתח. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-bm=askOn],[data-bm=askLater]"); if (!b || !current) return;
-  const p = current.plate;
+  const p = current.plate, box = b.closest(".cf-ask");
+  ALERT_ASK.from = box && box.dataset.from === "star" ? "star" : "mine";
   if (b.dataset.bm === "askLater") { ALERT_ASK.pending = alertsSupported() ? p : ""; if (ALERT_ASK.pending) ALERT_ASK.done("later"); else ALERT_ASK.mark(p, "later"); buyRedraw(); return; }
   ALERT_ASK.pending = p;
   try { window.AndroidApp.setAlerts(true); localStorage.setItem("alertsAsked", "1"); } catch { reportErr("alert_ask"); }
@@ -4358,16 +4375,21 @@ function zombieCard(D){
 function tabOverview(D){
   const v = D.v, w = D.w, html = [];
   html.push(zombieCard(D));
-  if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // an Android browser right after a save: reminders live in the app
+  if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // right after a save: in the app the reminders ask (the file's own card), in an Android browser the pointer to the app
   // the settlement banner above already says this; the card in the recalls tab has the details
   const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
+  // the model's service interval as one closed line at the top (Dudu 7.12): the interval is the title; the next-service estimate stays inside,
+  // marked as an estimate, because the km at the last test can be a year old. The full card stays in the buy tab and the file.
+  { const si = serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), e = n ? null : svcEst(D, si);
+    ins.push({level: "info", svc: 1, title: o.length === 1 ? `טיפול תקופתי: כל ${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "טיפול תקופתי: המרווח תלוי בגרסה",
+      text: `${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${o.map(svWhen).join(" · ")}. `}${e ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}) הטיפול הבא הוא סביב ${fmtN(e)} ק״מ, הערכה בלבד. ` : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`}); } }
   if (ins.length) {
     const icon = {bad:"alert", warn:"alert", info:"info", ok:"check"};
     html.push(card("מידע חשוב שעלה מהנתונים", "bulb", "amber",
       `<ul class="insights">${ins.map(i => {
         const todo = insightTodo(i.title);
         // flags (bad, warn) stay open; notes (info, ok) are one line each and open on tap, so the screen is not a wall of text
-        if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
+        if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"${i.svc ? ' data-svc="1"' : ""}><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
         return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}>${ico(icon[i.level])}<div><b>${esc(i.title)}</b><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></li>`;
       }).join("")}</ul>`));
   }
@@ -4581,7 +4603,7 @@ function checksCard(D){
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
   if (D.kind !== "model" && !D.isCancelled && !D.importKind) { const stl = settlementsFor(D).length; row(!stl && !!SETTLEMENTS.length, !SETTLEMENTS.length ? "הסדרי פשרה: מידע לא זמין כרגע" : stl ? "ייתכן שהרכב נכלל בהסדר פשרה מול היבואן" : "לא נמצא הסדר פשרה מוכר לדגם ולשנתון"); }
   return card(`מה נבדק (${rows.length} בדיקות)`, "check", "green", `<ul class="insights plain">${rows.join("")}</ul>
-    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד, עבר ביטוחי (תביעות, אובדן גמור) וגניבה אפשר לבדוק בשלב הראשון ברשימה "לפני שקונים".</p>`);
+    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים". דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.</p>`);
 }
 /* ---------- the price (spec 3.5 ו) ----------
    Where the asking price falls against the estimate, at a glance and without judging the deal: a range on a line with the asking price on it,
@@ -4839,8 +4861,8 @@ function buySteps(D, print){
     : `<p class="note">ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
   return {
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "search", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
-       ${lk("https://infocar.co.il/", "search", "בדיקת עבר ביטוחי (מרכז הסליקה של חברות הביטוח)", true, "infocar")}
-       ${lk("https://www.gov.il/apps/police/stolencar/", "search", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}`],
+       ${lk("https://www.gov.il/apps/police/stolencar/", "search", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}
+       ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>`}`],
     2: ["המוכר והמסמכים", `<ul class="bq"><li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li><li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
     3: ["בפגישה עם הרכב", `<ul class="bq">${meet.map(t => `<li>${t}</li>`).join("")}</ul>`],
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
@@ -4944,7 +4966,8 @@ document.addEventListener("submit", ev => { if (ev.target.matches("[data-insp]")
 const FLAGS = {};
 // a car drawn before the switch arrived gets its door now (same scroll), so the read's denominator does not hold cars that never saw it
 loadFlags().then(j => { Object.assign(FLAGS, j); if (FLAGS.inspect_fake_door === true && current && !inCompare && document.body.dataset.screen === "car" && fdOn(current) && !document.querySelector(".fd")) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
-const fdOn = D => FLAGS.inspect_fake_door === true && !reportBuild && !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
+const fdOn = D => FLAGS.inspect_fake_door === true && !window.AndroidApp && !reportBuild &&   // the test counts the site only (22.11): never inside the app
+  !!D && !!D.plate && D.kind !== "model" && !D.isCancelled && roleOf(D) !== "owner";
 const fdSeen = new Set(), fdDone = new Set();
 function fdBox(D, place){
   if (!fdOn(D)) return "";
@@ -5023,6 +5046,8 @@ function tabSpecs(D){
   html.push(usageCard(D));
   html.push(card("מספרי זיהוי", "id", "slate",
     (D.vin ? `<div><p class="note" style="margin-bottom:6px">מספר שלדה (VIN)</p><div class="copy-row"><span class="mono">${esc(D.vin)}</span><button class="copy-btn" type="button" data-copy="${esc(D.vin)}" data-label="מספר השלדה">${ico("copy")}העתקה</button></div></div>` : "") +
+    // the engine number stamped on the engine (the technical register's mispar_manoa), to match against the engine itself: Dudu 3.11 and 4.11
+    (eng => eng ? `<div><p class="note" style="margin-bottom:6px">מספר מנוע</p><div class="copy-row"><span class="mono">${esc(eng)}</span><button class="copy-btn" type="button" data-copy="${esc(eng)}" data-label="מספר המנוע">${ico("copy")}העתקה</button></div></div>` : "")(String(D.v.mispar_manoa ?? "").trim()) +
     `<div><p class="note" style="margin-bottom:6px">מספר רישוי</p><div class="copy-row"><span class="mono">${fmtPlate(D.plate)}</span><button class="copy-btn" type="button" data-copy="${D.plate}" data-label="מספר הרישוי">${ico("copy")}העתקה</button></div></div>`));
   return html.join("");
 }
@@ -5692,8 +5717,15 @@ function showModel(y){
 }
 const impName = x => String(x || "").replace(/\s*בע['"׳״]{0,2}מ\.?\s*$|\s*בעמ\s*$/, "").replace(/\s+/g, " ").trim();
 let mParYear = "", mShowPar = false;
+/* the four most recent years as chips and every other year in one list (Dudu 1.11, sheet approved 29.11): a long sideways row of 20 years hid the older ones */
+const yearPick = y => {
+  const ys = mGroup.years, chip = v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`;
+  if (ys.length <= 5) return `<div class="yrow">${ys.map(chip).join("")}</div>`;
+  const rest = ys.slice(4), inRest = rest.some(v => String(v) === String(y));
+  return `<div class="yrow ypick">${ys.slice(0, 4).map(chip).join("")}<label class="ysel${inRest ? " on" : ""}"><span>שנה אחרת</span><select data-mysel="1" aria-label="שנת ייצור אחרת">${inRest ? "" : `<option value="" selected disabled>בחירה</option>`}${rest.map(v => `<option value="${v}"${String(v) === String(y) ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>`;
+};
 const modelHead = y => `<div class="mhead"><b>${esc(mGroup.make)} ${esc(niceModel(mGroup.model))}</b><button type="button" class="mback" data-mback="1">כל הדגמים</button></div>`
-  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div><div class="yrow">${mGroup.years.map(v => `<button type="button" class="chip" data-my="${v}" aria-pressed="${String(v) === String(y)}">${v}</button>`).join("")}</div>` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
+  + (mGroup.years.length > 1 ? `<div class="qsec">שנת ייצור</div>${yearPick(y)}` : `<div class="qsec">שנת ייצור ${esc(String(y))}</div>`);
 // the older screen: one row per engine, its trims collapsed ("N רמות גימור"), for years whose versions have no readable names
 function showModelByEngine(y){
   mYear = y; mMode = "engine";
@@ -5941,6 +5973,9 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.url) {
     if (b.dataset.copyfirst) { copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
     if (b.dataset.hint) track("web_hint_click", {where: b.dataset.hint});
+    // every store button counts as an install click, as the snack and the share bar do; before this only those two sent it, so the
+    // site's install-click step read far too low (measurement 2.12)
+    if (b.dataset.url.startsWith(PLAY_URL)) track("web_install_click", FT ? {via: FT.s} : {});
     track("link_out", {kind: (b.dataset.copyfirst ? "importer" : "other")}); openExternal(b.dataset.url); return;
   }
   if (b.dataset.open) { demoVia = b.closest(".try") ? "home" : "list"; run(b.dataset.open); return; }
@@ -6013,9 +6048,9 @@ $("#out").addEventListener("click", ev => {
     track(on ? "car_save" : "car_unsave", {n: String(Math.min(store.get("savedVehicles").length, 4)) + (store.get("savedVehicles").length > 3 ? "+" : ""), from: b.dataset.from || currentTab || "home"});
     b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "נשמר ברכבים שלי" : "שמירה ברכבים שלי"); { const sp = b.querySelector("span"); if (sp) sp.textContent = on ? "נשמר" : "שמירה"; }
     toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי");
-    ALERT_ASK.star = on && IS_ANDROID && !window.AndroidApp && !alertsSupported() ? current.plate : "";
+    // the app asks for reminders on the overview card (its own "הפעלת תזכורות" and "לא עכשיו") instead of the phone's permission prompt at once
+    ALERT_ASK.star = on && (window.AndroidApp ? alertsSupported() : IS_ANDROID && !alertsSupported()) ? current.plate : "";
     { const y = window.scrollY; renderResult(); window.scrollTo(0, y); }
-    if (on && alertsSupported()) { let asked = false; try { asked = !!localStorage.getItem("alertsAsked"); localStorage.setItem("alertsAsked", "1"); } catch {} if (!asked) try { window.AndroidApp.setAlerts(true); } catch {} }
     if (on) homeSheetMaybe();
   }
 });
@@ -6039,6 +6074,7 @@ $("#mres").addEventListener("click", ev => {
   else if (b.dataset.mi) pickModel(+b.dataset.mi);
   else if (b.dataset.mback) stepBack();
 });
+document.addEventListener("change", ev => { const sel = ev.target.closest && ev.target.closest("[data-mysel]"); if (sel && sel.value) showModel(sel.value); });   // the older years' list (yearPick)
 let land = false, diffOnly = false;
 try { diffOnly = localStorage.getItem("cmpDiffOnly") === "1"; } catch {}
 const cmpWide = () => land || matchMedia("(min-width:640px)").matches;
@@ -7485,7 +7521,7 @@ function msCard(D){
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole), and otherwise it says how far the list runs
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
-  if (avg && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}${recallHzShown() && hz.d ? `, לפי ריקולים שנפתחו עד ${fmtDate(hz.d)}` : ""}`, vs(c.rec, avg.rec)]);
+  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}${recallHzShown() && hz.d ? `, לפי ריקולים שנפתחו עד ${fmtDate(hz.d)}` : ""}`, vs(c.rec, avg.rec)]);
   const model = rows.filter(r => !r[4]), good = model.filter(r => r[3] === "ok").length, bad = model.filter(r => r[3] === "bad").length;
   const verdict = !avg ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב."
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
@@ -8232,7 +8268,7 @@ function goHome(){ if (land) setLand(false, false); inCompare = false; renderHom
 $(".brand h1").addEventListener("click", ev => { ev.preventDefault(); goHome(); });
 $("#homeBtn").addEventListener("click", goHome);
 // the checked line above the tabs: opened, calm or amber (checkLine)
-document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); }, true);
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); if (d.dataset && d.dataset.svc && d.open) track("svc_line_open", {role: roleOf(current)}); }, true);
 window.appBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
 
 /* Text shared from another app (an ad, a message): find a plate number in it.

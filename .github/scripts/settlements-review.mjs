@@ -11,7 +11,7 @@
 //      (the page's text, or a passage the API itself cited, which covers PDFs); an entry must pass settlements.mjs validate (the app's own
 //      stlCompile) and a coverage fix must clear its issue without making a new one. Text never says "זכאי" or "זכאות". An entry only the press
 //      supports gets low:true. Anything that fails, and every "person", is held: listed in review.json (carried to next week and checked
-//      again) and raised as stl:review (day, quietly; the data thread handles it). A held item that later checks out leaves on its own.
+//      again) and raised as stl:review (summary with tell: one quiet line, no ring, 7.12.2026 on data's word; the data thread handles it). A held item that later checks out leaves on its own.
 //   Fallback: no key, no SDK, an API error or no valid answer leaves step 1 only, holds the items, and raises ai:stlrev (summary) or ai:key
 //   (day, Dudu acts); a good call closes both. The workflow publishes only what passes settlements.mjs check and stl-parity.mjs, else the
 //   list after step 1 alone (settlements.base.json). The log is public: no cost, no token count, no business number.
@@ -238,9 +238,9 @@ export async function run({ env = process.env, api, router, log = console.log, t
   const held = async () => {
     if (rep.held.length) {
       let t = { msg: o => o.title }; try { t = await import("./tg-text.mjs"); } catch {}
-      await tellRouter(router, "day", "stl:review", t.msg({ kind: "today", area: "data", title: "פריטים בהסדרי הפשרה מחכים לבדיקה",
+      await tellRouter(router, "summary", "stl:review", t.msg({ kind: "today", area: "data", title: "פריטים בהסדרי הפשרה מחכים לבדיקה",
         text: `הסקירה השבועית לא הצליחה לאמת ${rep.held.length === 1 ? "פריט אחד" : rep.held.length + " פריטים"} במקור, ולכן לא שינתה אותם ברשימה.`,
-        what: "כלום. זה עובר לבד לטיפול בשרשור \"נתונים ואמינות\", ועדכון יגיע כשזה מטופל.", raw: rep.held.map(h => `${h.t || h.issue}: ${h.why}`).join(" | ").slice(0, 500) }), env.RUN_URL);
+        what: "לא נדרשת פעולה. הפריטים מחכים למקור ראשי, צוות הנתונים בודק, והסקירה השבועית חוזרת אליהם. זה עובר לבד לטיפול בשרשור \"נתונים ואמינות\", ועדכון יגיע כשזה מטופל.", raw: rep.held.map(h => `${h.t || h.issue}: ${h.why}`).join(" | ").slice(0, 500) }), env.RUN_URL);
     } else await closeKeys(router, ["stl:review"]);
   };
   // only the run on main tells the router: a test run from a branch publishes nothing, so its held items are not real (2.11.2026: a test run
@@ -330,7 +330,7 @@ if (process.argv[1] && process.argv[1].endsWith("settlements-review.mjs")) {
     ok(!get("made-up") && r.held.some(h => h.ref === "s3" && /not fetched/.test(h.why)), "a quote from a page not fetched here: held");
     ok(!get("maz-cx5") && r.done.some(d => d.ref === "s5" && d.action === "remove"), "a quote from a PDF passes on the API's own citation");
     ok(r.held.some(h => h.ref === "s4" && h.kind === "story") && !r.done.some(d => d.ref === "x9") && !/ידיעה c/.test(sent[0].messages[0].content), "person is held; an unknown ref is dropped; a skipped story is not sent");
-    ok(calls.some(c => c[2] === "stl:review" && c[1] === "day") && calls.some(c => c[1] === "ai:stlrev") && calls.some(c => c[1] === "ai:key"), "held items raise stl:review; a good call closes ai:stlrev and ai:key");
+    ok(calls.some(c => c[2] === "stl:review" && c[1] === "summary") && calls.some(c => c[1] === "ai:stlrev") && calls.some(c => c[1] === "ai:key"), "held items raise stl:review; a good call closes ai:stlrev and ai:key");
     const raw = fs.readFileSync(path.join(tmp, "1", "list.json"), "utf8");
     ok(raw.startsWith('{"updated":"2026-11-08","checked":"2026-11-08","items":[\n{"id":"fiat-500e"') && raw.endsWith("}\n]}\n") && raw.split("\n").length === L.items.length + 3, "the list keeps the repository's layout: one entry a line");
     ok(fmt(JSON.parse(fs.readFileSync(path.join(ROOT, "settlements.json"), "utf8"))) === fs.readFileSync(path.join(ROOT, "settlements.json"), "utf8"), "the layout is the repository's own (settlements.json round-trips)");

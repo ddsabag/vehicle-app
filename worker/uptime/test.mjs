@@ -35,7 +35,7 @@ globalThis.fetch = async (u, o = {}) => {
     gh.calls.push(m ? m[1] + " " + m[2] : jm ? "jobs " + jm[1] : u);
     if (gh.status) return new Response("{}", { status: gh.status });
     if (jm) return new Response(JSON.stringify({ jobs: (gh.jobs || {})[jm[1]] || [] }));
-    if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: 204 }); }
+    if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
     // ministry pulse (in the clock since 27.11) ran on time unless a test sets its runs: the older checks keep their lists
@@ -284,7 +284,7 @@ ok(x.tg.length === 1 && x.tg[0].text.split("\n").filter(l => l.startsWith("• "
   "26 pointers: 20 lines, 'ועוד 6', the old one dated " + JSON.stringify(x.tg));
 ok(![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "all listed pointers deleted");
 
-// 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 50 h old -> one daytime alert (+ email in page mode)
+// 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 28 h old -> one daytime alert (+ email in page mode)
 reset(); env = { ...PAGE(), ALERTS: seeded() };
 x = await tick(env, T("2026-10-20T05:00:00Z"));
 ok(hbReads === 0, "no heartbeat read outside hours 0/6/12/18 UTC");
@@ -296,16 +296,25 @@ hb = "2026-10-23T05:30:00Z";
 x = await tick(env, T("2026-10-23T06:00:00Z"));
 ok(hbReads === 1 && U(env).gh.seenAt && x.tg.length === 0, "fresh heartbeat seen: armed, quiet");
 hb = undefined;   // GitHub stops; the file cannot be read either
-x = await tick(env, T("2026-10-25T06:00:00Z"));   // 48.5 h
-ok(x.tg.length === 0, "48.5 h: not yet");
-x = await tick(env, T("2026-10-26T00:00:00Z"));   // 66.5 h, 02:00 in Israel
+x = await tick(env, T("2026-10-24T06:00:00Z"));   // 24.5 h: the largest real gap since the backup clock was 24.4 h
+ok(x.tg.length === 0, "24.5 h: not yet");
+x = await tick(env, T("2026-10-25T00:00:00Z"));   // 42.5 h, 03:00 in Israel
 ok(x.tg.length === 0, "stale at night: no alert");
-x = await tick(env, T("2026-10-26T06:00:00Z"));   // 08:00 in Israel (winter)
-ok(x.tg.length === 1 && /הבוטים ב-GitHub לא רצו כבר יומיים<\/b>\nהדופק האחרון שלהם היה ב-23\.10 08:30/.test(x.tg[0].text) && x.tg[0].disable_notification === false && x.mails.length === 1,
+x = await tick(env, T("2026-10-25T06:00:00Z"));   // 08:00 in Israel (winter)
+ok(x.tg.length === 1 && /הבוטים ב-GitHub לא רצו כבר יותר מיממה<\/b>\nהדופק האחרון שלהם היה ב-23\.10 08:30/.test(x.tg[0].text) && x.tg[0].disable_notification === false && x.mails.length === 1,
   "stale by day: one loud alert plus email " + JSON.stringify(x.tg));
-for (const t of ["2026-10-26T12:00:00Z", "2026-10-26T18:00:00Z"]) { x = await tick(env, T(t)); ok(x.tg.length === 0, "at most once per 22.5 h (" + t + ")"); }
-x = await tick(env, T("2026-10-27T06:00:00Z"));
+for (const t of ["2026-10-25T12:00:00Z", "2026-10-25T18:00:00Z"]) { x = await tick(env, T(t)); ok(x.tg.length === 0, "at most once per 22.5 h (" + t + ")"); }
+x = await tick(env, T("2026-10-26T06:00:00Z"));
 ok(x.tg.length === 1, "next day: once more");
+// weekend audit 6.12 W1-07: a heartbeat written at 07:21 UTC whose bots then stop is told the next afternoon, not after 52-59 h
+reset(); env = { ...PAGE(), ALERTS: seeded() };
+hb = "2026-11-30T07:21:00Z";
+x = await tick(env, T("2026-11-30T12:00:00Z"));
+hb = undefined;
+x = await tick(env, T("2026-12-01T06:00:00Z"));
+ok(x.tg.length === 0, "22.7 h after the heartbeat: not yet");
+x = await tick(env, T("2026-12-01T12:00:00Z"));
+ok(x.tg.length === 1 && x.mails.length === 1, "28.7 h after the heartbeat, by day: told (was 52.6 h) " + JSON.stringify(x.tg.map(m => m.text)));
 reset(); env = { ...PAGE(), ALERT_ROUTE: undefined, ALERTS: seeded() };
 hb = "2026-10-20T00:00:00Z";
 x = await tick(env, T("2026-10-23T06:00:00Z"));
@@ -522,6 +531,30 @@ ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read "
 gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
 x = await tick(env, T("2026-11-08T22:31:00Z"));
 ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
+// audit 6.12 W1-03: an error other than a refused token (here GitHub answers a start with 422, as when a workflow loses the clock's
+// input) marks the clock not ok after three hourly passes in a row, for Alert daily to raise; one or two passes heal by themselves
+env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T12:20:00Z"), "live-watch.yml": "2026-11-05T12:21:00Z" }; gh.dispatchStatus = 422;
+x = await tick(env, T("2026-11-05T13:21:00Z"));
+x = await tick(env, T("2026-11-05T14:21:00Z"));
+h = await health(env);
+ok(gh.sent.filter(a => a[0] === "live-watch.yml").length === 2 && U(env).clock.fails === 2 && h.j.clock.ok === true && h.j.clock.err === null && x.tg.length === 0,
+  "a start answered 422 twice: still ok, nothing told " + JSON.stringify(U(env).clock));
+x = await tick(env, T("2026-11-05T14:41:00Z"));
+ok(U(env).clock.fails === 2, "a tick between hourly passes does not count a pass");
+x = await tick(env, T("2026-11-05T15:21:00Z"));
+h = await health(env);
+ok(U(env).clock.fails === 3 && /^errors .*live-watch\.yml 422/.test(U(env).clock.err) && h.j.clock.ok === false && h.j.clock.err === "errors" && /live-watch\.yml 422/.test(h.j.clock.last)
+  && x.tg.length === 0, "the third hourly pass with errors: /health shows the clock not ok, with the bot and the answer " + JSON.stringify(h.j.clock));
+gh.dispatchStatus = 0;
+x = await tick(env, T("2026-11-05T16:21:00Z"));
+h = await health(env);
+ok(U(env).clock.fails === 0 && U(env).clock.err === null && h.j.clock.ok === true && h.j.clock.err === null && h.j.clock.last === null, "a clean hourly pass clears it " + JSON.stringify(h.j.clock));
+gh.status = 401;
+x = await tick(env, T("2026-11-05T17:21:00Z"));
+h = await health(env);
+ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused token reads err refused (the Worker tells it itself) " + JSON.stringify(h.j.clock));
+gh.status = 0;
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const NO_BACKUP = {

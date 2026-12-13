@@ -43,7 +43,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   launch:
-    if: ${{ vars.MAGAZINE_LAUNCH != '0' }}
+    # format() keeps an unset variable a string: GitHub compares null and '0' as numbers (both 0), so a bare vars.X != '0' skipped every run
+    if: ${{ format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -57,7 +58,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # a dry run reads the branch it was started from, so a change to the writing can be read as a draft before it reaches main;
+          # every other part runs main only
+          ref: ${{ inputs.part == 'dry' && github.ref_name || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -89,7 +92,8 @@ jobs:
         id: due
         if: env.PART != 'detect'
         run: |
-          if [ "$PART" = dry ] || [ "$PART" = launch ]; then
+          # a slug is needed only for a run started by hand; a scheduled launch slot takes the rows that are due
+          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ "$GITHUB_EVENT_NAME" != schedule ]; }; then
             [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
             echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
           else
@@ -130,17 +134,29 @@ jobs:
           for slug in $SLUGS; do
             : > /tmp/out.txt
             if [ "$PART" = dry ]; then
-              node .github/scripts/launch-piece.mjs "$slug" --dry
+              node .github/scripts/launch-piece.mjs "$slug" --dry || true
+              # the dry draft goes to its own branch, never main, so it can be read before anything is published
+              if [ -f "out/launch-$slug.html" ]; then
+                br="magazine/dry-$slug"; tmp=$(mktemp -d)
+                cp out/launch-"$slug"* "$tmp"/
+                git fetch -q origin "$br" 2>/dev/null && git checkout -q -B "$br" FETCH_HEAD || git checkout -q -B "$br" "$GITHUB_SHA"
+                mkdir -p "magazine-drafts/dry-$slug" && cp "$tmp"/* "magazine-drafts/dry-$slug/"
+                git add "magazine-drafts/dry-$slug"
+                git commit -q -m "Magazine: dry-run draft $slug (not published)" && git push -q origin "HEAD:$br" || true
+                git checkout -q "$GITHUB_SHA"
+              fi
               continue
             fi
             GITHUB_OUTPUT=/tmp/out.txt node .github/scripts/launch-piece.mjs "$slug"
-            result=$(sed -n 's/^result=//p' /tmp/out.txt); title=$(sed -n 's/^title=//p' /tmp/out.txt); reason=$(sed -n 's/^reason=//p' /tmp/out.txt)
+            result=$(sed -n 's/^result=//p' /tmp/out.txt); title=$(sed -n 's/^title=//p' /tmp/out.txt); reason=$(sed -n 's/^reason=//p' /tmp/out.txt); image_only=$(sed -n 's/^image_only=//p' /tmp/out.txt)
             if [ "$result" = publish ] && node .github/scripts/seo-check.mjs; then
               git add magazine sitemap.xml .github/launch-facts
               git commit -m "Magazine: launch piece $slug (automatic publish after every gate passed)"
               git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }
               gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
               tg "$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"כתבת השקה עלתה למגזין"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"כל הבדיקות עברו, כולל קריאה שנייה מול ההודעה של היבואן."$'\n'"להסרה: $unpub (Run workflow, slug: $slug)"$'\n'"👌 לא צריך לעשות כלום." true summary "mag:pub:$slug" "https://luchit.app/magazine/$slug/"
+              # a piece held before and now out (a hand run after a held one): its mag:fail item closes quietly, the publish notice above says it
+              SLUG="$slug" timeout 30 node --input-type=module -e 'const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); await r.resolve(["mag:fail:" + process.env.SLUG, "mag:img:" + process.env.SLUG], { tell: false });' >/dev/null 2>&1 || true
               node .github/scripts/flash.mjs content info "המגזין פורסם: $title" "https://luchit.app/magazine/$slug/" || true
             else
               [ "$result" = publish ] && reason="seo-check on the whole site failed after the build"
@@ -163,6 +179,11 @@ jobs:
                 if (r) { Object.assign(r, {status: "held", reason: process.argv[2].slice(0, 500), updated: new Date().toISOString()}); save(c); }' "$slug" "$reason"
               git add magazine/launches.json
               git commit -q -m "Magazine launches: $slug held" && { git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }; } || true
+              if [ "$image_only" = 1 ]; then
+                # Dudu 3.12.2026: every article goes up with its own image. Only the image is missing: a quiet notice, routed to the SEO thread
+                tg "$(node .github/scripts/tg-text.mjs tag today seo)"$'\n'"כתבת השקה מחכה לתמונה: $title"$'\n'"כל הבדיקות האחרות עברו. כל כתבה עולה עם תמונה מותאמת, ולכתבה הזו עוד אין תמונה, ולכן היא נשמרה כטיוטה בענף $branch ולא עלתה לאתר."$'\n'"👌 לא צריך לעשות כלום: שרשור SEO מכין לה תמונה ומבקש ממך אישור לפרסם." true day "mag:img:$slug" "https://github.com/$GITHUB_REPOSITORY/tree/$branch/magazine-drafts/$slug"
+                continue
+              fi
               tg "$(node .github/scripts/tg-text.mjs tag today seo)"$'\n'"כתבת השקה לא פורסמה: $slug"$'\n'"שער אחד או יותר לא עבר, ולכן הכתבה נשמרה כטיוטה בענף $branch ולא עלתה לאתר."$'\n'"הסיבה: ${reason:0:600}"$'\n'"👉 מה לעשות: לעבור על הטיוטה, ולכתוב לי בשרשור SEO אם לתקן ולפרסם." false day "mag:fail:$slug" "https://github.com/$GITHUB_REPOSITORY/tree/$branch/magazine-drafts/$slug"
             fi
           done

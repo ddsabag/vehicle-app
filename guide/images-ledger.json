@@ -1,0 +1,65 @@
+{
+ "_about": "Every image shown on the buying guide (guide/buy-used-car/), with its licence: {key, url, small, page, date, terms, credit, alt, width, height}. pages.mjs shows an image only if it is listed here.",
+ "images": [
+  {
+   "key": "hero",
+   "url": "https://luchit.app/guide/buy-used-car/hero.jpg",
+   "small": "https://luchit.app/guide/buy-used-car/hero-720.jpg",
+   "page": "https://luchit.app/guide/buy-used-car/",
+   "date": "2026-12-03",
+   "terms": "Generated with Canva AI (text to image) on the site owner's Canva Pro account. Canva AI Product Terms (canva.com/policies/ai-product-terms): the user owns the output and may use it for any lawful purpose, incl. commercial. Illustrative only: no real car model, brand, logo, person's face or licence plate. Files are Canva's own exports at 1200 and 720 px, unedited, so their Content Credentials (C2PA, which mark them as AI-made) stay intact: Canva's terms forbid presenting AI output as human-made and removing provenance information. Caption \"תמונה להמחשה\" (Dudu 3.12.2026 20:05 UTC).",
+   "credit": "תמונה להמחשה",
+   "alt": "יד מחזיקה צרור מפתחות של רכב, ברקע רחוב שקט עם רכב מטושטש בשעת שקיעה",
+   "source": "Canva media MAHcs6Qr_rs",
+   "width": 1200,
+   "height": 675,
+   "smallWidth": 720,
+   "smallHeight": 405
+  },
+  {
+   "key": "home",
+   "url": "https://luchit.app/guide/buy-used-car/home.jpg",
+   "small": "https://luchit.app/guide/buy-used-car/home-720.jpg",
+   "page": "https://luchit.app/guide/buy-used-car/",
+   "date": "2026-12-03",
+   "terms": "Generated with Canva AI (text to image) on the site owner's Canva Pro account. Canva AI Product Terms (canva.com/policies/ai-product-terms): the user owns the output and may use it for any lawful purpose, incl. commercial. Illustrative only: no real car model, brand, logo, person's face or licence plate. Files are Canva's own exports at 1200 and 720 px, unedited, so their Content Credentials (C2PA, which mark them as AI-made) stay intact: Canva's terms forbid presenting AI output as human-made and removing provenance information. Caption \"תמונה להמחשה\" (Dudu 3.12.2026 20:05 UTC).",
+   "credit": "תמונה להמחשה",
+   "alt": "טלפון נייד ומפתחות רכב על שולחן בסלון, ליד כוס קפה",
+   "source": "Canva media MAHcs04iPLA",
+   "width": 1200,
+   "height": 675,
+   "smallWidth": 720,
+   "smallHeight": 405
+  },
+  {
+   "key": "inspection",
+   "url": "https://luchit.app/guide/buy-used-car/inspection.jpg",
+   "small": "https://luchit.app/guide/buy-used-car/inspection-720.jpg",
+   "page": "https://luchit.app/guide/buy-used-car/",
+   "date": "2026-12-03",
+   "terms": "Generated with Canva AI (text to image) on the site owner's Canva Pro account. Canva AI Product Terms (canva.com/policies/ai-product-terms): the user owns the output and may use it for any lawful purpose, incl. commercial. Illustrative only: no real car model, brand, logo, person's face or licence plate. Files are Canva's own exports at 1200 and 720 px, unedited, so their Content Credentials (C2PA, which mark them as AI-made) stay intact: Canva's terms forbid presenting AI output as human-made and removing provenance information. Caption \"תמונה להמחשה\" (Dudu 3.12.2026 20:05 UTC).",
+   "credit": "תמונה להמחשה",
+   "alt": "רכב מורם על מתקן הרמה במכון בדיקה מואר, בלי אנשים",
+   "source": "Canva media MAHcswF1STU",
+   "width": 1200,
+   "height": 675,
+   "smallWidth": 720,
+   "smallHeight": 405
+  },
+  {
+   "key": "payment",
+   "url": "https://luchit.app/guide/buy-used-car/payment.jpg",
+   "small": "https://luchit.app/guide/buy-used-car/payment-720.jpg",
+   "page": "https://luchit.app/guide/buy-used-car/",
+   "date": "2026-12-03",
+   "terms": "Generated with Canva AI (text to image) on the site owner's Canva Pro account. Canva AI Product Terms (canva.com/policies/ai-product-terms): the user owns the output and may use it for any lawful purpose, incl. commercial. Illustrative only: no real car model, brand, logo, person's face or licence plate. Files are Canva's own exports at 1200 and 720 px, unedited, so their Content Credentials (C2PA, which mark them as AI-made) stay intact: Canva's terms forbid presenting AI output as human-made and removing provenance information. Caption \"תמונה להמחשה\" (Dudu 3.12.2026 20:05 UTC).",
+   "credit": "תמונה להמחשה",
+   "alt": "תיקייה עם מסמכים, עט ומפתחות רכב על שולחן עץ, לפני חתימה על העסקה",
+   "source": "Canva media MAHcswId5Uw",
+   "width": 1200,
+   "height": 675,
+   "smallWidth": 720,
+   "smallHeight": 405
+  }
+ ]
+}

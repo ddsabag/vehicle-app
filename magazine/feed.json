@@ -2,6 +2,58 @@
  "_about": "Magazine articles for distribution, newest first. Rebuilt by magazine.mjs and magazine-data.mjs; do not edit by hand. kind: market | launch | guide. planned/published: ISO times (planned is null for a piece that was not scheduled). c: the campaign code for go/wa, go/fb and go/ig links. img_*: the data-card images, null until they are built.",
  "items": [
   {
+   "slug": "recalls-2026-12",
+   "title": "ריקולים חדשים בדצמבר 2026: מרצדס ועוד שבעה יצרנים",
+   "dek": "אלה 12 הריקולים האחרונים שנוספו לרשימת הריקולים של משרד התחבורה. הם נוגעים לרכבים של מרצדס, טויוטה, יונדאי ויצרנים נוספים. ארבעה מהם נוגעים לבלמים. בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-12-13T10:12:41.238Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/recalls-2026-12/",
+   "img_1200x630": "https://luchit.app/magazine/recalls-2026-12/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/recalls-2026-12/og-4x5.png",
+   "c": "mag_recalls_2026_12"
+  },
+  {
+   "slug": "2026-11",
+   "title": "נובמבר 2026: המסירות כמעט ללא שינוי, יונדאי Kona Hybrid בראש",
+   "dek": "בנובמבר 2026 נמסרו 22,404 רכבים פרטיים חדשים, המספר הגבוה ביותר בין חודשי נובמבר בנתונים. בנובמבר אשתקד נמסרו 22,084 רכבים, כך שהשינוי היה קטן, כ-1%. הדגם המוביל השתנה: יונדאי Kona Hybrid עם 947 מסירות.",
+   "kind": "market",
+   "planned": null,
+   "published": "2026-12-06T09:21:20.518Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/2026-11/",
+   "img_1200x630": "https://luchit.app/magazine/2026-11/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/2026-11/og-4x5.png",
+   "c": "mag_2026_11"
+  },
+  {
+   "slug": "car-magnetic-fields",
+   "title": "קרינה ברכב חשמלי והיברידי: מה ידוע ומה המדידות מראות",
+   "dek": "המשרד להגנת הסביבה מפרסם מדידות של שדה מגנטי בתוך דגמי רכב. מה המספר אומר, ומה מצא מחקר גרמני גדול.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-12-03T10:46:45.723Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/car-magnetic-fields/",
+   "img_1200x630": "https://luchit.app/magazine/car-magnetic-fields/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/car-magnetic-fields/og-4x5.png",
+   "c": "mag_car_magnetic_fields"
+  },
+  {
+   "slug": "mazda-cx-6e",
+   "title": "מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק״מ, מ-179,900 שקל",
+   "dek": "רכב חשמלי עם מנוע של 258 כ״ס וטווח מוצהר של עד 484 ק״מ, שמחירו מתחיל ב-179,900 שקל.",
+   "kind": "launch",
+   "planned": null,
+   "published": "2026-12-02T10:51:58.754Z",
+   "unplanned": true,
+   "url": "https://luchit.app/magazine/mazda-cx-6e/",
+   "img_1200x630": "https://luchit.app/magazine/mazda-cx-6e/og.png",
+   "img_1080x1350": "https://luchit.app/magazine/mazda-cx-6e/og-4x5.png",
+   "c": "mag_mazda_cx_6e"
+  },
+  {
    "slug": "offroad-2026-11",
    "title": "ירדו מהכביש: סיטרואן C4 SPACETOURER מעל הממוצע בנובמבר 2026",
    "dek": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.8 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",

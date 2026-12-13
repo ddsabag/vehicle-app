@@ -2,9 +2,13 @@ name: Back-on-road detector
 # Monthly: compares the active register with last month's snapshot and keeps the plates that left the road and came back,
 # as small shards on the zombie-data branch (the app reads only the shard for the plate it shows).
 # Since 22.11.2026 (Dudu "אני מאשר", constitution rule 10): the snapshots (state/: every active plate, and the plates that left) live in an
-# Actions cache, private to the repository, as vanished.yml does; the public branch keeps only z/ (what the app reads) and meta.json (counts).
+# Actions cache, private to the repository, as vanished.yml does. Since 6.12.2026 (Dudu's tap «כן, להעביר לפרטי» on strategy's card) the
+# flagged plates (z/) live there too: they are real plates with a "left the register and came back" mark, and the app does not read them
+# (index.html ZOMBIE_ON=false). The public branch keeps only meta.json (counts). Turning ZOMBIE_ON back on needs a private way to serve one
+# plate's shard (a Worker), not this branch.
 # A cache that is not read for 7 days is dropped, so a weekly run only reads it back (keep-alive); the first run after this change takes
-# state/ from the branch one last time.
+# state/ from the branch one last time; the first run after the 6.12 change takes z/ from the branch one last time (a move_only run does it
+# without a detection run).
 on:
   schedule:
     # 07:07 UTC (10:07 Israel summer time, 09:07 winter; off the full hour, when GitHub delays or drops the most scheduled runs): a failure alert never comes at night, and the heavy pull stays clear of the
@@ -14,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       move_only:
-        description: "Only move the snapshots from the branch to the cache and republish the branch without them (no detection run)"
+        description: "Only move the snapshots and the flagged plates (z/) from the branch to the cache and republish the branch without them (no detection run)"
         type: boolean
         default: false
 permissions:
@@ -52,17 +56,23 @@ jobs:
           path: zombie-state
           key: zombie-state-${{ github.run_id }}
           restore-keys: zombie-state-
-      - name: Put the snapshots in place
+      - name: Put the snapshots and the flagged plates in place
         run: |
           if [ -d zombie-state/state ]; then rm -rf zombie-out/state && cp -r zombie-state/state zombie-out/state && echo "snapshots from the cache"
           elif [ -d zombie-out/state ]; then echo "::notice::snapshots from the branch (the last time: from now on they stay in the cache)"
           else echo "::warning::no snapshots in the cache or on the branch: this run records a new baseline"; fi
+          if [ -d zombie-state/z ]; then rm -rf zombie-out/z && cp -r zombie-state/z zombie-out/z && echo "flagged plates from the cache"
+          elif [ -d zombie-out/z ]; then echo "::notice::flagged plates from the branch (the last time: from now on they stay in the cache)"
+          else echo "no flagged plates yet"; fi
       - if: ${{ !inputs.move_only }}
         run: node --max-old-space-size=6144 .github/scripts/zombie-detector.mjs
         env:
           DIR: zombie-out
-      - name: Move the snapshots out of what is published
-        run: rm -rf zombie-state && mkdir -p zombie-state && mv zombie-out/state zombie-state/state && ls zombie-state/state
+      - name: Move the snapshots and the flagged plates out of what is published
+        run: |
+          rm -rf zombie-state && mkdir -p zombie-state && mv zombie-out/state zombie-state/state && ls zombie-state/state
+          if [ -d zombie-out/z ]; then mv zombie-out/z zombie-state/z; fi
+          echo "flagged plate files kept private: $(ls zombie-state/z 2>/dev/null | wc -l)"
       - name: Keep the snapshots for next month (private cache)
         uses: actions/cache/save@v4
         with:
@@ -70,8 +80,8 @@ jobs:
           key: zombie-state-${{ github.run_id }}
       - name: Publish the shards on the zombie-data branch
         run: |
-          test ! -e zombie-out/state
-          msg="Back-on-road snapshot $(date -u +%F)"; [ "${{ inputs.move_only }}" = "true" ] && msg="Back-on-road shards only (snapshots moved to the private cache) $(date -u +%F)"
+          test ! -e zombie-out/state && test ! -e zombie-out/z
+          msg="Back-on-road counts $(date -u +%F)"; [ "${{ inputs.move_only }}" = "true" ] && msg="Back-on-road counts only (snapshots and flagged plates moved to the private cache) $(date -u +%F)"
           cd zombie-out && git init -q && git checkout -q -b zombie-data && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "$msg"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" zombie-data

@@ -18,13 +18,14 @@ const grab = (re, what) => { const m = html.match(re); if (!m) throw new Error(`
 const num = new Function(`return (${grab(/^const num = (v => .*);$/m, "num")});`)();
 const stlCompile = new Function("num", grab(/\/\* stl-compile \*\/([\s\S]*?)\/\* \/stl-compile \*\//, "stl-compile block") + "\nreturn stlCompile;")(num);
 const makerOnly = D => D.make;   // the page joins the register's maker names; here the catalogue's maker stands for them on both sides
-const stlCar = new Function("normS", "num", "makerOnly", grab(/(function stlCar\(D\)\{[\s\S]*?\n\})\n/, "stlCar") + "\nreturn stlCar;")(normS, num, makerOnly);
+const stlCc = new Function("num", grab(/^(function stlCc\(D\)\{.*\})$/m, "stlCc") + "\nreturn stlCc;")(num);
+const stlCar = new Function("normS", "num", "makerOnly", "stlCc", grab(/(function stlCar\(D\)\{[\s\S]*?\n\})\n/, "stlCar") + "\nreturn stlCar;")(normS, num, makerOnly, stlCc);
 
 const file = process.argv[2] || path.join(ROOT, "settlements.json");
 const items = JSON.parse(fs.readFileSync(file, "utf8")).items;
 const list = items.map(stlCompile).filter(Boolean);
 // settlementsFor in index.html itself, on a car without the page around it (the compiled file stands for the page's SETTLEMENTS)
-const settlementsFor = new Function("SETTLEMENTS", "normS", "num", "makerOnly", "isDemo", grab(/(function settlementsFor\(D\)\{[\s\S]*?\n\})\n/, "settlementsFor") + "\nreturn settlementsFor;")(list, normS, num, makerOnly, () => false);
+const settlementsFor = new Function("SETTLEMENTS", "normS", "num", "makerOnly", "isDemo", "stlCc", grab(/(function settlementsFor\(D\)\{[\s\S]*?\n\})\n/, "settlementsFor") + "\nreturn settlementsFor;")(list, normS, num, makerOnly, () => false, stlCc);
 const pageMatch = D => settlementsFor(D).map(s => s.id);
 
 // cars: each catalogue model in each year from a year before its range to a year after, two variants per year (a fixed pseudo-random pick)
@@ -46,6 +47,13 @@ for (const e of items) for (const mk of lits(e.mk).slice(0, 2)) for (const md of
   for (let y = 2005; y <= 2027; y++) for (const f of FUELS) cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, tzeva_rechev: rnd(COLORS), sug_delek_nm: f, ramat_gimur: rnd(TRIMS), nefach_manoa: rnd(CCS), tozeret_nm: rnd([mk + " סלובקיה", mk + " ד. קוריאה", "", undefined])}});
   // the same car as a personal import and off the road: neither side may match it (the phone has no summary of it)
   cars.push({make: mk, importKind: "יבוא אישי · משומש", v: {kinuy_mishari: md, shnat_yitzur: (e.y || [2018])[0]}}, {make: mk, isCancelled: true, v: {kinuy_mishari: md, shnat_yitzur: (e.y || [2018])[0]}});
+}
+// a car on the road has no engine size in its own row: the size comes from the model register (D.w.nefah_manoa), or from nowhere
+for (const e of items.filter(e => e.cc)) for (const mk of lits(e.mk).slice(0, 2)) for (const md of [...new Set([...lits(e.md), ...(e.m || []).flatMap(a => lits(a.md))])].slice(0, 4).concat([""])) {
+  for (let y = (e.y || [2015])[0] - 1; y <= (e.y || [2015, 2020])[1] + 1; y++) for (const cc of [undefined, 0, 999, 1197, "1,395", 1498, 1984, 2995]) {
+    cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, sug_delek_nm: "בנזין"}, w: cc === undefined ? undefined : {nefah_manoa: cc}});
+    cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, sug_delek_nm: "בנזין", nefach_manoa: 1395}, w: {nefah_manoa: cc}});   // the car's own size wins
+  }
 }
 // missing fields: no year, no names, nothing but the maker
 for (const [maker, model] of JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows.filter((r, i) => i % 50 === 0)) {

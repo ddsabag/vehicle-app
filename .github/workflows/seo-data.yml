@@ -25,8 +25,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      # no event check: when GitHub drops the 03:30 run, the backup clock (luchit-uptime) starts this workflow by hand with no inputs, and
+      # on a Monday that run must write the draft too (30.11.2026: the dropped Monday run left the 23.11 draft in place)
       - name: Monday (or asked)? Then the weekly analysis draft too
-        if: ${{ github.event_name == 'schedule' || inputs.weekly }}
         run: if [ "$(date -u +%u)" = 1 ] || [ "${{ inputs.weekly }}" = true ]; then echo "SEO_WEEKLY_PLAIN=$RUNNER_TEMP/seo-plain.json" >> "$GITHUB_ENV"; fi
       - run: node .github/scripts/seo-data.mjs
         env:

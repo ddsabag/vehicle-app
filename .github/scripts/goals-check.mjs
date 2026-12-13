@@ -10,7 +10,10 @@ export function engine(src = fs.readFileSync(SRC, "utf8")) {
   if (!m) throw new Error("the live goals block is missing from worker.js");
   return new Function(m[0] + "\nreturn { G_START, G_LAUNCH, G_REC, G_BY, G_PLAN, G_RE, G_GATEL, gTick, gView, gRate, gTarget, gWilson, gPois, gSun, gAdd, gMed };")();
 }
-const E = engine();
+// L: the engine as it runs (one road line for the car checks, the other numbers of the path watched without a goal). E: the same block with
+// those two marks taken off its records, so that the rules for a monthly goal (anchor, floor, cap, proposal, band), which stay in the engine
+// for a record that is given a goal again, keep being checked on the made-up weeks they were written for.
+const L = engine(), E = engine(fs.readFileSync(SRC, "utf8").replace(/ road: "checks",/g, "").replace(/ watch: 1,/g, ""));
 let fails = 0;
 const ok = (c, what) => { if (!c) { fails++; console.log("FAIL", what); } };
 const near = (a, b, tol = .01) => a != null && b != null && Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -72,17 +75,18 @@ function selftest() {
   // small samples: a ratio from fewer than 100 events is pooled over 4 weeks and says early under 30
   let s4 = gTick(null, { "2026-10-18": { save1: { x: 2, n: 10 } }, "2026-10-25": { save1: { x: 3, n: 10 } }, "2026-11-01": { save1: { x: 1, n: 5 } } }, "2026-11-08", {}, "live");
   ok(s4.g.save1.j["2026-11-01"][2] === "early", "25 installs pooled: too early to judge");
-  // health tightens after 8 calm weeks, never loosens
+  // a health line is a standard: 10 calm weeks do not move it
   let s5 = null, rr = {};
   for (let i = 0; i < 10; i++) rr[gAdd("2026-10-25", 7 * i)] = { fail: { x: 5, n: 1000 } };
   s5 = gTick(null, rr, gAdd("2026-10-25", 7 * 10), {}, "live");
-  ok(s5.g.fail.warn > .5 && s5.g.fail.warn < 2 && s5.log.some(l => l.kind === "tight"), "8 weeks at 0.5% move the warning line from 2 halfway: " + s5.g.fail.warn);
+  ok(s5.g.fail.warn === undefined && !s5.log.some(l => l.kind === "tight") && gView(s5, gAdd("2026-10-25", 70)).items.find(i => i.k === "fail").now === 2, "10 weeks at 0.5% leave the warning line on the standard");
   // the view has the 8 judged goals and no business number in the log text of a made-up run beyond what was given
   const V = gView(s5, gAdd("2026-10-25", 70));
   ok(V.items.filter(i => i.lens).length === 8, "8 goals judged on the CEO lens");
   ok(V.items.every(i => i.name && i.owner && i.src), "every goal says what it is, who owns it and where its bar comes from");
-  ok(s5.log.length && s5.log.every(l => !/\d{3,}/.test(String(l.txt || ""))), "the log text carries no business number (the run counted 1000 a week; no number of 3 digits or more in the text)");
+  ok(s5.log.every(l => !/\d{3,}/.test(String(l.txt || ""))), "the log text carries no business number (the run counted 1000 a week; no number of 3 digits or more in the text)");
   reanchor();
+  live();
   console.log(fails ? fails + " failed" : "selftest ok");
   if (fails) process.exit(1);
 }
@@ -134,9 +138,55 @@ function reanchor() {
   ok(rt(4.7, 20).j["2026-11-15"][2] === "ok" && rt(4.3, 20).j["2026-11-15"][2] === "bad", "on the line green; under 4.5 red");
   ok(gView(a, "2026-11-19").items.find(i => i.k === "share").dep, "share says it depends on a product change");
 }
+// the engine as it runs (Dudu 1.12.2026: a goal only where a decision hangs on it), on made-up weeks: the car checks follow the road to the
+// gate's go-on line, redrawn each month from the level of the last weeks with no floor and no proposal; installs, Google clicks, the day-1
+// return, the save on install day and the shares are kept with their interval and never judged; what an old goal left behind is dropped once
+function live() {
+  const { gView, gTarget, G_BY, G_GATEL, gAdd } = L, gTick = (p, r, t, a, m, u) => L.gTick(p, r, t, a, m, u, []), go = G_GATEL.checks.go;
+  const wk = (c, i, x) => ({ checks: { v: c }, installs: { v: i }, google: { v: 30 }, d1: { x, n: 200 }, save1: { x: 40, n: 200 }, share: { x: 9, n: 900 }, fail: { x: 10, n: 1000 } });
+  let st = gTick(null, { "2026-10-18": wk(1000, 100, 20), "2026-10-25": wk(800, 80, 30), "2026-11-01": wk(900, 90, 25) }, "2026-11-08", {}, "live");
+  let g = st.g.checks;
+  ok(g.a === 900 && g.aw === "2026-11-01" && g.until === "2027-03-31" && near(g.rate, Math.pow(go / 900, 1 / 21), 1e-9), "the road starts at the median of the weeks and asks for the growth that reaches the gate line: " + g.rate);
+  ok(near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6) && near(gTarget(g, G_BY.checks, "2026-11-08"), 900 * g.rate, 1e-9), "the line reaches the go-on line on the gate's week");
+  for (const k of ["installs", "google", "d1", "save1", "share"]) ok(st.g[k].a == null && st.g[k].T == null && st.g[k].ps == null, k + " gets no anchor and no target");
+  ok(st.g.installs.j["2026-11-01"][2] === "ref" && st.g.installs.j["2026-11-01"][1] == null && st.g.installs.j["2026-11-01"][3] > 0, "a watched count keeps its value and its interval, with no target: " + JSON.stringify(st.g.installs.j["2026-11-01"]));
+  ok(st.g.d1.j["2026-10-25"][2] === "ref" && st.g.d1.j["2026-10-25"][1] == null && st.g.share.j["2026-11-01"][2] === "ref", "a watched share reads neutral");
+  ok(st.g.fail.j["2026-11-01"][2] === "ok" && st.g.fail.j["2026-11-01"][1] === 2, "a standard is still judged");
+  // two weeks on: one above the line, one far under it; no red mark and no learning for the watched ones
+  st = gTick(st, { "2026-11-08": wk(1000, 40, 25), "2026-11-15": wk(600, 30, 25) }, "2026-11-22", {}, "live");
+  ok(st.g.checks.j["2026-11-08"][2] === "ok" && st.g.checks.j["2026-11-15"][2] === "bad" && st.g.installs.j["2026-11-15"][2] === "ref", "the road is judged every week; installs are not");
+  // December: two more low weeks. The road is redrawn from the median, with no floor and no proposal, and asks for more each week
+  const r0 = st.g.checks.rate;
+  st = gTick(st, { "2026-11-22": wk(600, 30, 25), "2026-11-29": wk(650, 30, 25) }, "2026-12-06", {}, "live");
+  g = st.g.checks;
+  ok(g.a === 625 && g.aw === "2026-11-29" && g.ps === "2026-12-06" && g.rate > r0 && near(g.rate, Math.pow(go / 625, 1 / 17), 1e-9), "6.12: the road starts again at the median, steeper: " + g.a + " " + g.rate);
+  ok(!st.props.length && near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6), "no proposal to lower: the gate does not move");
+  ok(!st.g.installs.red && !st.log.some(l => l.k === "installs"), "a watched number is never told it is red");
+  let V = gView(st, "2026-12-07"), vc = V.items.find(i => i.k === "checks"), vi = V.items.find(i => i.k === "installs"), vd = V.items.find(i => i.k === "d1");
+  ok(vc.road && vc.road.go === go && vc.road.weeks === 17 && near(vc.road.need, (g.rate - 1) * 100, .01) && vc.road.line === vc.road.need && vc.road.end === go && vc.now > 625 && !vc.watch, "the page: the road, the growth it asks for and the weeks left: " + JSON.stringify(vc.road));
+  ok(vi.watch === 1 && vi.now == null && vi.tgt == null && vi.s === "ref" && vi.road == null && vi.tw == null && vi.lo != null && vi.hist.every(h => h[2] == null), "the page: installs with a value and an interval, no goal: " + JSON.stringify([vi.now, vi.s]));
+  ok(vd.watch === 1 && vd.T == null && vd.now == null && vd.bench === 22.5, "the page: the day-1 return with its outside figure for comparison only");
+  // between months the growth asked for follows the weeks: a low week raises it before the line itself is redrawn
+  st = gTick(st, { "2026-12-06": wk(500, 30, 25) }, "2026-12-13", {}, "live");
+  V = gView(st, "2026-12-14"); vc = V.items.find(i => i.k === "checks");
+  ok(vc.road.need > vc.road.line && st.g.checks.a === 625, "a low week: the line stays for the month, the growth asked for from here rises: " + JSON.stringify(vc.road));
+  // the level above the go-on line: the line is the go-on line itself
+  let hi = gTick(null, { "2026-10-18": wk(go + 500, 100, 20), "2026-10-25": wk(go + 300, 80, 30), "2026-11-01": wk(go + 400, 90, 25) }, "2026-11-08", {}, "live");
+  ok(hi.g.checks.a === go && hi.g.checks.rate === 1 && gTarget(hi.g.checks, G_BY.checks, "2026-11-08") === go && gView(hi, "2026-11-09").items.find(i => i.k === "checks").road.need === 0, "above the gate line the weekly line is the gate line");
+  // a state the old rules left (anchors, targets, a red mark, an open proposal): the watched numbers drop them once; the car checks keep theirs until the month
+  let old = E.gTick(null, { "2026-10-18": wk(1000, 100, 20), "2026-10-25": wk(800, 80, 30), "2026-11-01": wk(900, 90, 25) }, "2026-11-08", {}, "live", undefined, []);
+  old.props.unshift({ id: "goal-installs-20261108", k: "installs", at: "2026-11-08", from: 90, to: 60, why: "x", st: "open" }); old.g.installs.red = "2026-11-08";
+  ok(old.g.installs.a === 90 && old.g.d1.T != null && old.g.checks.a === 900 && !old.g.checks.until, "before: the old rules gave installs and the day-1 return a goal");
+  let nw = gTick(old, {}, "2026-11-10", {}, "live", "2026-11-08");
+  ok(nw.g.installs.a == null && !nw.g.installs.red && nw.g.d1.T == null && nw.g.save1.T == null && nw.g.share.T == null && nw.props[0].st === "re", "the goals of the watched numbers and the open proposal are dropped");
+  ok(nw.log.filter(l => l.kind === "watch").length === 5 && nw.g.checks.a === 900 && nw.g.installs.j["2026-11-01"], "logged once per number; the judged weeks stay; the car checks keep their line");
+  ok(gTick(nw, {}, "2026-11-11", {}, "live", "2026-11-08").log.filter(l => l.kind === "watch").length === 5, "dropped once only");
+  ok(gView(nw, "2026-11-10").items.find(i => i.k === "installs").hist.every(h => h[2] == null && h[3] !== "bad" && h[3] !== "warn" && h[3] !== "ok"), "the page shows the past weeks of a watched number without the old verdicts");
+  ok(st.log.length > 2 && st.log.concat(nw.log.filter(l => l.kind === "watch")).every(l => !/\d{3,}/.test(String(l.txt || ""))), "the log text of the new rules carries no business number (the road and the watched numbers)");
+}
 function backtest(file, today) {
-  const rows = JSON.parse(fs.readFileSync(file, "utf8")), st = E.gTick(null, rows, today || E.G_START, {}, "live");
-  console.log(JSON.stringify(E.gView(st, today || E.G_START), null, 1));
+  const rows = JSON.parse(fs.readFileSync(file, "utf8")), st = L.gTick(null, rows, today || L.G_START, {}, "live");
+  console.log(JSON.stringify(L.gView(st, today || L.G_START), null, 1));
 }
 const [cmd, a, b] = process.argv.slice(2);
 if (cmd === "selftest") selftest(); else if (cmd === "backtest") backtest(a, b); else if (cmd) { console.log("usage: selftest | backtest <rows.json> [today]"); process.exit(2); }
