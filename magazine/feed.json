@@ -2,6 +2,32 @@
  "_about": "Magazine articles for distribution, newest first. Rebuilt by magazine.mjs and magazine-data.mjs; do not edit by hand. kind: market | launch | guide. planned/published: ISO times (planned is null for a piece that was not scheduled). c: the campaign code for go/wa, go/fb and go/ig links. img_*: the data-card images, null until they are built.",
  "items": [
   {
+   "slug": "fuel-2026",
+   "title": "רכבים משנת ייצור 2026: אחד מכל ארבעה היברידי",
+   "dek": "בין הרכבים משנת ייצור 2026 שרשומים במאגר, 24 אחוז היברידיים, יותר מפי שניים מבשנת 2025. החלק של החשמליים ירד ל-13 אחוז.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-12-13T14:00:00.000Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/fuel-2026/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_fuel_2026"
+  },
+  {
+   "slug": "ownership-2026",
+   "title": "מי מחזיק ברכבים החדשים: כמעט שלושה מכל עשרה רשומים על ליסינג",
+   "dek": "30 אחוז מהרכבים משנת ייצור 2026 רשומים היום על חברת ליסינג, ו-12 אחוז על חברה. החלק משתנה מאוד בין היצרנים.",
+   "kind": "guide",
+   "planned": null,
+   "published": "2026-12-13T14:00:00.000Z",
+   "unplanned": false,
+   "url": "https://luchit.app/magazine/ownership-2026/",
+   "img_1200x630": null,
+   "img_1080x1350": null,
+   "c": "mag_ownership_2026"
+  },
+  {
    "slug": "recalls-2026-12",
    "title": "ריקולים חדשים בדצמבר 2026: מרצדס ועוד שבעה יצרנים",
    "dek": "אלה 12 הריקולים האחרונים שנוספו לרשימת הריקולים של משרד התחבורה. הם נוגעים לרכבים של מרצדס, טויוטה, יונדאי ויצרנים נוספים. ארבעה מהם נוגעים לבלמים. בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.",
