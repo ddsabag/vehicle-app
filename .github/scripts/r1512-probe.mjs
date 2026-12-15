@@ -48,6 +48,8 @@ await part("usersVer", async () => { const o = {}; for (const [k, w] of Object.e
 await part("save", () => both([V, D("eventName"), ...pick(["from", "src", "where", "via"])], APPF(ev(["car_save", "car_unsave", "first_save"]))));
 await part("alertAsk", () => both([V, D("eventName"), ...pick(["from", "res", "kind", "src", "where"])], APPF(ev(["alert_ask", "alerts_toggle", "alert_kind"]))));
 await part("door", () => both([V, D("eventName"), ...pick(["variant", "v", "arm", "exp", "place", "role", "src", "from"]).slice(0, 6)], APPF(ev(["exp_expose", "mine_set", "mine_unset", "file_cta_shown"]))));
+await part("doorV", () => both([V, D("eventName"), C("exp"), C("exp_v"), C("src")], APPF(ev(["exp_expose", "mine_set", "mine_unset"]))));
+await part("doorUsers", async () => { const o = {}; for (const [k, w] of Object.entries(WIN)) o[k] = rows(await W.report(env, { dateRanges: [w], dimensions: [C("exp_v")], metrics: [{ name: "totalUsers" }], dimensionFilter: APPF(and(eq("eventName", "exp_expose"), eq("customEvent:exp", "file_door"))), limit: 50 })); return o; });
 await part("fail", () => both([V, C("kind"), C("why")], APPF(ev(["lookup_failed"]))));
 await part("dur", () => both([V, C("dur"), ...pick(["partial"])], APPF(ev(["car_lookup"]))));
 await part("lookupDims", () => both([V, ...pick(["partial", "kind", "role", "src"]).slice(0, 4)], APPF(ev(["car_lookup", "lookup_auto_retry", "lookup_slow"]))));
