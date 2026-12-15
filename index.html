@@ -865,6 +865,8 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 @media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share] .ch-l{display:none}}
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
 .chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.85rem}.chead .ch-b.star .ch-l{display:inline}
+/* the insurance-history report read on the phone (buy tab, stage 1; app only, behind claims_read) */
+.clr{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.clr>p{margin:0 0 8px}.cl-free{display:flex;gap:8px;align-items:flex-start;margin:0 0 6px}.cl-free svg.i{color:var(--ok);flex:0 0 auto;margin-top:2px}.cl-free.bad svg.i{color:var(--bad)}.cl-h{margin:14px 0 6px;font-size:1rem}.cl-list{list-style:none;margin:0;padding:0}.cl-list li{display:flex;flex-wrap:wrap;gap:4px 10px;padding:7px 0;border-top:1px solid var(--line);font-size:.9rem}.cl-list li b{font-family:var(--f-num);min-width:6.5em}.cl-list .cl-amt{margin-inline-start:auto;font-family:var(--f-num)}.cl-list .cl-open{color:var(--warn);font-weight:700}.clr .insights{margin:10px 0 0}.clr .cl-again{margin-top:8px}.clr .cl-pay{margin-top:4px;width:auto;height:auto;min-height:44px;padding:10px 16px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap;border-radius:12px;font-weight:700}
 @media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
 .chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
@@ -4053,6 +4055,198 @@ document.addEventListener("click", ev => {
   const i = document.querySelector(`[data-docexp="${b.dataset.docsave}"]`); if (i) i.dispatchEvent(new Event("change", {bubbles: true}));
 });
 
+/* ---------- the insurance-history report (דוח עבר ביטוחי), read on this phone: the owner orders it, sends the PDF to the buyer, and the app explains
+   what is written in it. Nothing leaves the phone: no upload, no storage (the reading is forgotten with the car), and no event carries anything
+   from the report, only whether it was read. App only, behind the remote switch claims_read (off): the paid read waits for the payment card
+   of 3.1.2027 (Dudu 15.12: "אני רוצה את זה פיצ'ר בתשלום"); until billing is wired the full summary opens without a charge.
+   The layout is the report's own (two tables: the property cover by period, and the claims), learnt from real samples (15.12); the reading
+   goes by where each word sits on the page and by the report's fixed words, so a PDF that stores Hebrew in either direction reads the same. ---------- */
+const CLAIMS_PRICE = "9.90 ₪";   // strategy's estimate (15.12); Play's own price replaces it when billing is wired
+const clOn = D => FLAGS.claims_read === true && !!window.AndroidApp && !reportBuild && !!D && D.kind !== "model" && !!D.plate;
+const clRev = s => [...s].reverse().join("");
+const clNorm = s => String(s || "").normalize("NFC").replace(/[‎‏‪-‮⁦-⁩]/g, "").replace(/[׳`’]/g, "'").replace(/\s+/g, " ").trim();
+// the words of a cell, in both directions and without quote marks (צד ג' is "צד" and "ג")
+const clWords = s => { const w = s.split(" ").map(x => x.replace(/['"״]/g, "")).filter(Boolean); return [...w, ...w.map(clRev)]; };
+// dd/mm/yyyy, a year before 1950 being the report's empty date (01/01/0001)
+function clDates(s){
+  const out = [];
+  for (const t of [s, clRev(s)]) { for (const m of t.matchAll(/(?<!\d)(\d{2})\/(\d{2})\/(\d{4})(?!\d)/g)) out.push(+m[3] < 1950 ? "" : `${m[3]}-${m[2]}-${m[1]}`); if (out.length) break; }
+  return out;
+}
+// the header words of both tables: no data cell holds one, so a line with one of them is a header line
+const CL_HEAD = new Set(["תאריך", "תחילת", "תום", "מבטחת", "משלמת", "פוליסה", "תוספת", "כיסוי", "ביטוחי", "שיעור", "תגמולי", "ששולמו", "ששולם", "שיפוי", "שנתקבל", "מצב", "קוד", "דגם", "שורות", "מתוך", "הנל", "כפופה", "המשך"]);
+const CL_INS = [["הפניקס", "פניקס"], ["הראל"], ["מגדל"], ["כלל"], ["מנורה"], ["איילון"], ["שלמה"], ["הכשרה"], ["ליברה"], ["ווישור"], ["שומרה"], ["ביטוח ישיר", "ב.ישיר", "ישיר"], ["AIG", "איי.איי.גי"], ["שירביט"], ["9 מיליון"], ["הפול"], ["אריה"], ["ביטוח חקלאי", "חקלאי"]];
+const clIns = txt => { const t = txt.replace(/['"״]/g, ""), r = clRev(t); const f = CL_INS.find(ns => ns.some(n => t.includes(n) || r.includes(n))); return f ? f[0] : ""; };
+// one page's items ({s, x, w, y}, y downwards) to table rows: a row is a line of dates, and takes the items close to it (a cell's text may wrap)
+function clRows(items){
+  const head = items.filter(i => clWords(i.s).some(w => CL_HEAD.has(w))).map(i => i.y);
+  const body = items.filter(i => !head.some(y => Math.abs(y - i.y) < 2.5));
+  const ys = body.filter(i => clDates(i.s).length).map(i => i.y).sort((a, b) => a - b), lines = [];
+  for (const y of ys) { const l = lines[lines.length - 1]; if (l && y - l.y1 < 3) { l.y1 = y; l.n++; l.sum += y; } else lines.push({y0: y, y1: y, n: 1, sum: y}); }
+  const ly = lines.map(l => l.sum / l.n), gaps = ly.slice(1).map((y, k) => y - ly[k]).sort((a, b) => a - b);
+  const tol = Math.min(12, Math.max(4, (gaps[Math.floor(gaps.length / 2)] || 20) * 0.45));
+  const rows = ly.map(y => ({y, it: []}));
+  for (const i of body) { let b = null, d = 1e9; for (const r of rows) { const e = Math.abs(r.y - i.y); if (e < d) { d = e; b = r; } } if (b && d <= tol) b.it.push(i); }
+  return rows;
+}
+const clNum = s => { const t = s.replace(/,/g, ""); return /^\d+(\.\d+)?$/.test(t) ? t : null; };
+function clClaim(row){
+  const it = [...row.it].sort((a, b) => b.x - a.x), W = new Set(it.flatMap(i => clWords(i.s))), has = w => W.has(w);
+  const date = it.map(i => clDates(i.s)).find(d => d.length);
+  const st = it.find(i => clWords(i.s).some(w => w === "סגורה" || w === "פתוחה"));
+  const nums = it.filter(i => !clDates(i.s).length).map(i => ({x: i.x + i.w / 2, v: clNum(i.s)})).filter(n => n.v !== null);
+  const ids = nums.filter(n => /^\d{7,}$/.test(n.v)), stx = st ? st.x + st.w / 2 : null;
+  const money = nums.filter(n => !/^\d{7,}$/.test(n.v) && (stx === null ? +n.v >= 10 || n.v.includes(".") : n.x > stx)).sort((a, b) => b.x - a.x);
+  let ri = money.findIndex(n => n.v.includes("."));
+  if (ri < 0 && money.length > 1) ri = money.findIndex(n => +n.v <= 100);
+  const rate = ri >= 0 ? +money[ri].v : null, right = ri >= 0 ? money.slice(0, ri) : money.slice(0, 1), left = ri >= 0 ? money.slice(ri + 1) : money.slice(1);
+  return {
+    date: date ? date[0] : "", no: ids.length ? ids[0].v : "",
+    kind: has("ניזוק") ? "tp" : has("מבוטח") ? "own" : "",
+    dmg: has("אובדן") || has("גמור") ? (has("מוחלט") ? "total" : "constructive") : has("ירידת") ? "dep" : has("חלקי") ? "partial" : "",
+    paid: right.length ? +right[0].v : 0, rate, depPaid: left.length ? +left[0].v : 0,
+    open: has("פתוחה"), recovered: has("כן"), payer: clIns(it.filter(i => !stx || i.x + i.w / 2 < stx).map(i => i.s).join(" ")),
+  };
+}
+function clCover(row){
+  const it = [...row.it].sort((a, b) => b.x - a.x), W = new Set(it.flatMap(i => clWords(i.s))), has = w => W.has(w);
+  // right to left: the cover's start and end, then the change's start and end
+  const d = it.flatMap(i => clDates(i.s));
+  return {from: d[0] || "", to: d[1] || "", comp: has("מקיף"), plateChange: has("רישוי"), ins: clIns(it.map(i => i.s).join(" "))};
+}
+// the whole report: pages of items -> what it says, or why it cannot be read
+function claimsParse(pages){
+  const all = pages.flat(), W = new Set(all.flatMap(i => clWords(i.s)));
+  if (!all.length) return {res: "scan"};
+  if (!(W.has("השאילתה") || W.has("הביטוחי") && W.has("הכיסוי"))) return {res: "other"};
+  const r = {res: "ok", date: "", plates: [], cover: [], rows: [], none: false, declared: 0};
+  pages.forEach((items, p) => {
+    for (const row of clRows(items)) {
+      const W2 = new Set(row.it.flatMap(i => clWords(i.s))), nd = row.it.flatMap(i => clDates(i.s)).length;
+      if (["אובדן", "ירידת", "חלקי", "מבוטח", "ניזוק"].some(w => W2.has(w))) r.rows.push(clClaim(row));
+      else if ((W2.has("מקיף") || W2.has("צד")) && nd >= 2) r.cover.push(clCover(row));
+    }
+    // the query line: "מס' רישוי <plate> | תאריך השאילתה <date>" (the plate in any of its writings)
+    for (const q of items.filter(i => clWords(i.s).includes("השאילתה"))) {
+      const line = items.filter(i => Math.abs(i.y - q.y) < 4);
+      if (!r.date) r.date = line.flatMap(i => clDates(i.s)).find(Boolean) || "";
+      for (const i of line) { const m = i.s.match(/(?<![\d/])(\d{2,3}-\d{2,3}-\d{2,3}|\d{5,8})(?![\d/])/); if (m) r.plates.push(m[1].replace(/-/g, "")); }   // digits keep their order in either kind of PDF
+    }
+    // the tables' own counts ("שורות 0 - 9 מתוך 9 שורות"): the number after "מתוך", in the same text or the next word to its left
+    for (const i of items.filter(i => clWords(i.s).includes("מתוך"))) {
+      const m = i.s.match(/מתוך (\d+)/) || clRev(i.s).match(/מתוך (\d+)/) || i.s.match(/(\d+) ךותמ/);
+      const nx = items.filter(j => Math.abs(j.y - i.y) < 2.5 && j.x < i.x && /^\d+$/.test(j.s)).sort((a, b) => b.x - a.x)[0];
+      const n = m ? +m[1] : nx && i.s.replace(/['"״]/g, "").trim().split(" ").length === 1 ? +nx.s : 0; r.declared += n;
+    }
+    if (items.some(i => { const w = clWords(i.s); return w.includes("אין") && w.includes("תביעות"); })) r.none = true;
+  });
+  r.plates = [...new Set(r.plates)];
+  if (!r.cover.length && !r.rows.length && !r.none) return {res: "other"};
+  r.partial = r.declared > 0 && r.declared !== r.cover.length + r.rows.length;
+  // one claim may hold several lines (a repair, then its loss of value): a claim is its number, or its date when the number is missing
+  const m = new Map();
+  for (const x of r.rows) { const k = x.no || x.date; const c = m.get(k) || {date: x.date, no: x.no, kind: x.kind, lines: [], paid: 0, open: false}; c.lines.push(x); c.paid += x.paid + x.depPaid; c.open = c.open || x.open; if (x.date < c.date) c.date = x.date; m.set(k, c); }
+  r.claims = [...m.values()].sort((a, b) => b.date.localeCompare(a.date));
+  return r;
+}
+// the report's text with each item's place, from the PDF's own text (no OCR: a scanned report is not read, and not charged for)
+async function claimsItems(file){
+  await loadScript(LIBS.pdfjs);
+  const lib = window.pdfjsLib, port = pdfPort();
+  lib.GlobalWorkerOptions.workerPort = port.w;
+  const task = lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false});
+  const pdf = await Promise.race([task.promise, port.dead]).catch(e => { task.destroy().catch(() => null); throw e; });
+  try {
+    const pages = [];
+    for (let n = 1; n <= Math.min(12, pdf.numPages); n++) {
+      const pg = await pdf.getPage(n), h = pg.getViewport({scale: 1}).height;
+      pages.push((await pg.getTextContent()).items.map(i => ({s: clNorm(i.str), x: i.transform[4], w: i.width || 0, y: h - i.transform[5]})).filter(i => i.s));
+    }
+    return pages;
+  } finally { pdf.destroy().catch(() => null); }
+}
+/* the reading of the car on screen: {plate, st: "read" | "done", r, full}; another car, or leaving the app, forgets it */
+const CL = {mem: null};
+const clPlateOk = (r, D) => { const p = String(D.plate).replace(/\D/g, ""); return !r.plates.length ? null : r.plates.some(x => x === p); };
+const clDmg = {partial: "נזק חלקי", dep: "ירידת ערך", constructive: "אובדן גמור (להלכה)", total: "אובדן גמור (מוחלט)"};
+const shek = n => `${fmtN(Math.round(n))} ₪`;
+const ymdD = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+// what the report says, in the buyer's words; "ייתכן", never a verdict (constitution 15)
+function claimsFindings(r, D){
+  const out = [], add = (level, title, text) => out.push({level, title, text});
+  const c = r.claims, lines = c.flatMap(x => x.lines);
+  if (lines.some(l => l.dmg === "total")) add("bad", "בדוח רשומה תביעה מסוג אובדן גמור (מוחלט)", "אובדן גמור מוחלט נרשם בדרך כלל כשחברת הביטוח קבעה שהרכב לא אמור לחזור לכביש. אם זה הרכב שמוצע לכם, כדאי לברר לעומק לפני כל התקדמות.");
+  else if (lines.some(l => l.dmg === "constructive")) add("warn", "בדוח רשומה תביעה מסוג אובדן גמור (להלכה)", "פירושו בדרך כלל שחברת הביטוח העריכה שהתיקון לא משתלם ביחס לשווי הרכב. ייתכן שהרכב תוקן וחזר לכביש. כדאי לבקש מהמוכר את מסמכי השמאי והתיקון, ולבדוק במכון כולל שלדה.");
+  const dep = lines.filter(l => l.dmg === "dep" || l.rate > 0);
+  if (dep.length) { const top = Math.max(...dep.map(l => l.rate || 0)); add("warn", top ? `נרשמה ירידת ערך של ${top}%` : "נרשמה ירידת ערך", "שמאי העריך שהנזק הוריד משווי הרכב. ירידת ערך נשארת גם אחרי תיקון טוב, ולכן כדאי לשקלל אותה במחיר."); }
+  if (c.some(x => x.open)) add("warn", "יש תביעה פתוחה", "התביעה עוד לא נסגרה בחברת הביטוח. כדאי לשאול את המוכר מה מצבה ואם התיקון הסתיים.");
+  // claims close before a change of owner: from the registers' ownership log (months)
+  const own = (D.own || []).map(o => parseYM(o.baalut_dt)).filter(Boolean);
+  for (const x of c) { const d = ymdD(x.date), nx = own.find(o => o > d && monthsBetween(d, o) <= 3); if (nx && own.indexOf(nx) > 0) { add("info", "הבעלות הוחלפה זמן קצר אחרי תביעה", `תביעה מ-${fmtDate(x.date)}, והעברת בעלות ב-${fmtDate(own.length && D.own[own.indexOf(nx)].baalut_dt)}. ייתכן שזה מקרי. כדאי לשאול את המוכר מה תוקן.`); break; } }
+  // the cover: periods with third-party only (damage to the car itself is not covered then, so it may be missing from the report), gaps, a new plate
+  const per = [...new Map(r.cover.filter(p => p.from && p.to).map(p => [p.from + p.to, p])).values()].sort((a, b) => a.from.localeCompare(b.from));
+  const merged = per.reduce((a, p) => { const k = a.find(q => q.from === p.from && q.to === p.to); if (k) k.comp = k.comp || p.comp; else a.push({...p}); return a; }, []);
+  const tp = merged.filter(p => !p.comp);
+  if (tp.length) { const y0 = ymdD(tp[0].from).getFullYear(), y1 = ymdD(tp[tp.length - 1].to).getFullYear(); add("info", `${tp.length > 1 || y0 !== y1 ? `בין ${fmtDate(tp[0].from).slice(3)} ל-${fmtDate(tp[tp.length - 1].to).slice(3)}` : `ב-${y0}`} הרכב בוטח בצד ג׳ בלבד`, "בביטוח צד ג׳ נזק לרכב עצמו לא מכוסה, ולכן תאונה שבה הנהג אשם ייתכן שתוקנה בלי ביטוח ולא מופיעה בדוח."); }
+  for (let k = 1; k < merged.length; k++) { const gap = (ymdD(merged[k].from) - ymdD(merged[k - 1].to)) / 864e5; if (gap > 31) { add("info", "תקופה בלי ביטוח רכוש בדוח", `בין ${fmtDate(merged[k - 1].to)} ל-${fmtDate(merged[k].from)} אין בדוח ביטוח מקיף או צד ג׳. ייתכן שהרכב עמד או בוטח בחובה בלבד.`); break; } }
+  if (r.cover.some(p => p.plateChange)) add("info", "בדוח רשום שינוי מספר רישוי", "חלק מהתקופות רשומות תחת מספר רישוי קודם של הרכב. כדאי לשאול את המוכר למה המספר הוחלף.");
+  if (r.date) { const age = (today0() - ymdD(r.date)) / 864e5; if (age > 45) add("info", `הדוח הופק ב-${fmtDate(r.date)}`, "תביעה שנפתחה אחרי התאריך הזה לא מופיעה בו. אפשר לבקש מהמוכר דוח עדכני."); }
+  return {out, cover: merged};
+}
+// the questions for the seller and the garage, from what was found
+function claimsAsk(r, f){
+  const q = [];
+  if (r.claims.length) q.push("מה תוקן אחרי כל תביעה, ואיפה? יש חשבוניות או דוח שמאי?");
+  if (r.claims.flatMap(x => x.lines).some(l => l.dmg === "constructive" || l.dmg === "total")) q.push("במכון הבדיקה: לבקש בדיקת שלדה ומרכב, ולציין שבדוח רשום אובדן גמור.");
+  if (f.cover.some(p => !p.comp)) q.push("היו תאונות שתוקנו בלי ביטוח?");
+  q.push("אפשר להזמין את הדוח שוב מול העיניים שלי? (לוחית לא יכולה לאמת שהקובץ לא שונה)");
+  return q;
+}
+function claimsBox(D){
+  if (!clOn(D)) return "";
+  if (CL.mem && CL.mem.plate !== D.plate) CL.mem = null;
+  const m = CL.mem, pick = (t, cls) => `<label class="link-btn${cls ? " " + cls : ""}" for="clFile">${ico("doc")}${t}</label><input type="file" id="clFile" accept="application/pdf" hidden>`;
+  const wrap = h => `<div class="clr" id="clr">${h}</div>`;
+  if (!m) return wrap(`<p><b>קיבלתם מהמוכר דוח עבר ביטוחי?</b> לוחית תקרא אותו בשבילכם ותסביר מה כתוב בו. הקובץ נקרא בטלפון בלבד ולא נשמר.</p>${pick("בחירת קובץ הדוח (PDF)")}`);
+  if (m.st === "read") return wrap(`<p class="note">קוראים את הדוח…</p>`);
+  const r = m.r;
+  if (r.res !== "ok") return wrap(`<p class="note">${r.res === "scan" ? "בקובץ הזה אין טקסט לקריאה (ייתכן שהוא צילום או סריקה). בקשו מהמוכר את קובץ ה-PDF המקורי של הדוח." : r.res === "other" ? "הקובץ הזה לא נראה כמו דוח עבר ביטוחי." : r.res === "offline" ? "קריאת הקובץ בפעם הראשונה דורשת חיבור לאינטרנט." : "לא הצלחנו לקרוא את הקובץ."}</p>${pick("בחירת קובץ אחר")}`);
+  const n = r.claims.length, ok = clPlateOk(r, D);
+  const head = `<p class="cl-free">${ico("check")}<span><b>הדוח נקרא.</b> ${r.none || !n ? "לא רשומות בו תביעות." : n === 1 ? "רשומה בו תביעה אחת." : `רשומות בו ${n} תביעות.`}</span></p>
+    ${ok === false ? `<p class="cl-free bad">${ico("alert")}<span><b>מספר הרכב בדוח שונה מהרכב שבדקתם.</b> ייתכן שזה דוח של רכב אחר. בקשו מהמוכר דוח של הרכב הזה.</span></p>` : ok ? `<p class="cl-free">${ico("check")}<span>מספר הרכב בדוח תואם לרכב שבדקתם.</span></p>` : ""}
+    ${r.partial ? `<p class="note">חלק מהשורות בדוח לא נקראו. כדאי לעבור גם על הדוח עצמו.</p>` : ""}`;
+  if (ok === false) return wrap(`${head}${pick("בחירת קובץ אחר")}`);   // a report of another car is never offered for the paid read
+  if (!m.full) return wrap(`${head}<button type="button" class="go sm cl-pay" data-clfull>${ico("search")}לפירוט ולהסבר · ${CLAIMS_PRICE}</button><p class="note" style="margin:6px 0 0">תשלום חד-פעמי לרכב הזה: כל תביעה, סוג הנזק והסכום, ההיסטוריה של הביטוח, ומה לשאול את המוכר.</p>`);
+  const f = claimsFindings(r, D), icon = {bad: "alert", warn: "alert", info: "info", ok: "check"};
+  const kindW = k => k === "tp" ? "מביטוח של נהג אחר" : k === "own" ? "מהביטוח של הרכב" : "";
+  const list = r.claims.map(c => `<li><b>${fmtDate(c.date)}</b><span>${[...new Set(c.lines.map(l => clDmg[l.dmg]).filter(Boolean))].join(", ") || "תביעה"}${kindW(c.kind) ? ` · ${kindW(c.kind)}` : ""}</span>${c.open ? `<span class="cl-open">פתוחה</span>` : ""}<span class="cl-amt">${c.paid ? shek(c.paid) : ""}</span></li>`).join("");
+  const cov = f.cover.slice().reverse().map(p => `<li><b>${fmtDate(p.from).slice(3)}–${fmtDate(p.to).slice(3)}</b><span>${p.comp ? "מקיף" : "צד ג׳"}${p.ins ? ` · ${esc(p.ins)}` : ""}</span></li>`).join("");
+  return wrap(`${head}
+    <h4 class="cl-h">התביעות בדוח</h4>${n ? `<ul class="cl-list">${list}</ul>` : `<p class="note">לא רשומות תביעות.</p>`}
+    ${f.out.length ? `<ul class="insights">${f.out.map(i => `<li class="ins ${i.level}">${ico(icon[i.level])}<div><b><bdi>${esc(i.title)}</bdi></b><span>${esc(i.text)}</span></div></li>`).join("")}</ul>` : ""}
+    ${cov ? `<h4 class="cl-h">ביטוח הרכוש לפי תקופות</h4><ul class="cl-list">${cov}</ul>` : ""}
+    <h4 class="cl-h">מה כדאי לשאול</h4><ul class="bq">${claimsAsk(r, f).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <p class="note">הדוח כולל רק תביעות שדווחו לחברות הביטוח. תאונה שתוקנה בלי ביטוח לא תופיע בו, ולכן דוח נקי לא מוכיח שלא היו תאונות. התקציר מסביר מה כתוב בדוח, ולא קובע את מצב הרכב.</p>
+    ${pick("קריאת דוח אחר", "cl-again")}`);
+}
+const clPaint = () => { const el = $("#clr"); if (el && current) el.outerHTML = claimsBox(current); };
+document.addEventListener("change", async ev => {
+  const f = ev.target.closest && ev.target.closest("#clFile"); if (!f || !current) return;
+  const file = f.files && f.files[0]; f.value = ""; if (!file) return;
+  const D = current; CL.mem = {plate: D.plate, st: "read"}; clPaint();
+  track("claims_open", {});
+  let r;
+  try { r = file.type && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name || "") ? {res: "other"} : claimsParse(await Promise.race([claimsItems(file), new Promise((_, no) => setTimeout(no, 90000, new Error("slow")))])); }
+  catch { r = {res: navigator.onLine === false ? "offline" : "fail"}; }
+  track("claims_read", {res: r.res});   // never what the report says: only whether it was read
+  if (current !== D) return;
+  CL.mem = {plate: D.plate, st: "done", r, full: false}; clPaint();
+});
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-clfull]"); if (!b || !CL.mem || !current || CL.mem.plate !== current.plate) return;
+  track("claims_full", {});   // the paid step's tap: billing is not wired yet, so the summary opens
+  CL.mem.full = true; clPaint();
+});
 /* ---------- "תיק הרכב": the owner's tab, for a car marked as theirs; any other car gets the buyer's tabs (סקירה, קנייה, מפרט) ---------- */
 // the mark, {plate: 1 | 0} on this phone: a car with a service log or a document is the owner's until they say it is not (0)
 const mineAll = () => { try { return JSON.parse(localStorage.getItem("mine") || "{}") || {}; } catch { return {}; } };
@@ -4863,7 +5057,7 @@ function buySteps(D, print){
   return {
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "search", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
        ${lk("https://www.gov.il/apps/police/stolencar/", "search", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}
-       ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>`}`],
+       ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>${claimsBox(D)}`}`],
     2: ["המוכר והמסמכים", `<ul class="bq"><li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li><li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
     3: ["בפגישה עם הרכב", `<ul class="bq">${meet.map(t => `<li>${t}</li>`).join("")}</ul>`],
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
