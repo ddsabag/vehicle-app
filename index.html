@@ -1748,12 +1748,13 @@ function towOf(ranked, v){
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
 /* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
    Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
-   pulled half way toward the earlier estimate). 2026-12: French/GM/Ford/Fiat group 0.70 -> 0.80, checked against a public price guide
-   (24 cars of that group read 18% low against the rest; the Yad2 sample is unchanged). A maker that is not listed stays at 1.00. */
+   pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
+   (2012-2023): Japanese makers 1.15 -> 1.00 (they read about 20% high, the rest about 5%) and the French/GM/Ford/Fiat group back to 0.70
+   (at 0.80 it read about 15% high). A maker that is not listed stays at 1.00. */
 const BRAND_TIERS = [
-  {k: 1.15, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
+  {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
   {k: 1.00, r: 0.065, re: /יונדאי|קיה|מאזדה|מזדה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|אאודי|ניסאן|מיצובישי|HYUNDAI|KIA\b|MAZDA|SKODA|VOLKSWAGEN|SEAT|CUPRA|AUDI|NISSAN|MITSUBISHI/i},
-  {k: 0.80, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
+  {k: 0.70, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
   {k: 0.80, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
   {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|טסלה|TESLA|ג.?ילי|GEELY|צ.?רי|CHERY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
 ];
