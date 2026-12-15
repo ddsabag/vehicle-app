@@ -91,7 +91,7 @@ export function validate(j, stlCompile){
 // ---- 2. coverage against the catalogue (models.json rows: [maker, model, from year, to year, ...]) ----
 const tokens = p => String(p || "").split("|").map(t => t.replace(/\(\?<?[=!][^)]*\)|\\[a-zA-Z]|[\^$()[\]?*+.]/g, "")).filter(t => t.length >= 2);
 export function coverage(items, rows, stlCompile, prevSnap = {}, on = today()){
-  const r = {none: [], longer: [], fresh: {}, retire: [], soon: [], snap: {}};
+  const r = {none: [], longer: [], fresh: {}, retire: [], soon: [], snap: {}, gaps: [], wide: []};
   for (const e of items) {
     if (e.until < on) { r.retire.push(e.id); continue; }
     if (days(on, e.until) <= 14) r.soon.push(e.id);
@@ -107,6 +107,23 @@ export function coverage(items, rows, stlCompile, prevSnap = {}, on = today()){
     }
     const list = [...names].sort();
     r.snap[e.id] = list;
+    // year gaps: a model alternative and production year the rule covers but no catalogue name of that maker reaches (6.12.2026: hy-paint
+    // asked for ACCENT 2011-2018 while the register names those cars I25; the years with no name are where a register name is missing)
+    const yr = (a, b) => [Math.max(a[0], b ? b[0] : 0), Math.min(a[1], b ? b[1] : 9999)];
+    for (const a of alts) {
+      const span = yr(a.y || e.y || [0, -1], a.y && e.y ? e.y : aged || null), hole = [];
+      if (!(span[1] >= span[0]) || span[1] - span[0] > 40) continue;
+      for (let y = span[0]; y <= span[1]; y++) {
+        if (aged && y < aged[0]) continue;
+        const hit = rows.some(([mk0, md0, y0, y1]) => { const mk = normS(mk0), md = normS(md0);
+          return y >= y0 && y <= y1 && s.mk.test(mk) && (!s.md || s.md.test(md)) && (!e.not || !new RegExp(e.not).test(md)) && (!a.md || new RegExp(a.md).test(md)) && (!a.not || !new RegExp(a.not).test(md)); });
+        if (!hit) hole.push(y);
+      }
+      const g = `${e.id}${a.md ? " " + a.md : ""}: no catalogue name for ${hole.length > 2 ? hole[0] + "-" + hole[hole.length - 1] + ` (${hole.length} years)` : hole.join(", ")}`;
+      if (hole.length && !KNOWN_GAPS.has(g)) r.gaps.push(g);
+    }
+    // a rule with no model pattern takes every model of the maker in its years: say how many, so a too-wide entry is seen
+    if (!e.md && !(e.m || []).some(a => a.md) && list.length > 40 && !KNOWN_WIDE.has(e.id)) r.wide.push(`${e.id}: no model pattern, takes ${list.length} catalogue model names`);
     if (!list.length) { r.none.push(e.id); continue; }
     const toks = [...tokens(e.md), ...alts.flatMap(a => tokens(a.md))];
     // a code that ends in a digit and is followed by another digit of the same word: CX5 in CX-50, מאזדה3 in "מאזדה 323" (not X5 in "X5 3.0D")
@@ -117,6 +134,23 @@ export function coverage(items, rows, stlCompile, prevSnap = {}, on = today()){
     if (prevSnap[e.id]) { const was = new Set(prevSnap[e.id]), add = list.filter(n => !was.has(n)); if (add.length) r.fresh[e.id] = add; }
   }
   return r;
+}
+
+// year gaps checked by hand and found to be real absences in the register, not a missing name (15.12.2026, catalog-data meta.json): no Q5
+// before 2009, no Levorg after 2018, no 135I after 2010, no Baleno after 2020. A gap that grows (another year) is reported again.
+export const KNOWN_GAPS = new Set(["aud-q5oil: no catalogue name for 2008", "sub-cvt2 LEVORG|לבורג: no catalogue name for 2019, 2020",
+  "bmw-pump 135: no catalogue name for 2011", "suz-baleno: no catalogue name for 2021"]);
+
+// entries the deal itself defines by a part, not by model (an engine family, the evaporator's maker, a gearbox on the importer's chassis list):
+// checked by hand against the importer's notice on 15.12.2026, so their width is the deal's and not a missing model pattern
+export const KNOWN_WIDE = new Set(["vag-pump", "vag-evap-goodwill", "vag-dq200"]);
+
+// the catalogue's own rows, one per register maker (with its country) and model name, with that name's years for that maker: models.json joins
+// the makers and spans every year a name was ever seen (ACCENT 1996-2023), which hides a gap such as the I25 years
+export const metaRows = meta => Object.values((meta && meta.makers) || {}).flatMap(mk => (mk.m || []).map((md, i) => [mk.n, md, ...(((mk.y || [])[i]) || [0, -1])]));
+export async function catalogRows(){
+  try { const r = await fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/catalog-data/meta.json", {signal: AbortSignal.timeout(15000)});
+    const rows = r.ok ? metaRows(await r.json()) : []; return rows.length > 1000 ? rows : null; } catch { return null; }
 }
 
 // ---- 3. the news sources (free, answer from a GitHub runner: checked 19.10.2026) ----
@@ -171,6 +205,8 @@ async function watch(){
   const bad = validate(j, stlCompile);
   const rows = JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows;
   const cov = coverage(j.items, rows, stlCompile, prev.snap || {}, on);
+  // the year-gap check needs each name's years per register maker: the catalogue's meta.json (when it does not answer, no gap issues this week)
+  const cat = await catalogRows(), gaps = cat ? coverage(j.items, cat, stlCompile, {}, on).gaps : [];
   // news: new items only (seen by title, so the same story from two feeds counts once), kept 120 days; the inbox keeps 60 days
   // the very first run only takes the last 30 days into the inbox: older stories were covered by the research of 10.2026
   const seen = {...(prev.seen || {})}, fresh = [], down = [], first = !prev.ran;
@@ -186,7 +222,7 @@ async function watch(){
   for (const [k, d] of Object.entries(seen)) if (days(d, on) > 120) delete seen[k];
   const inbox = [...(prev.inbox || []), ...fresh].filter(it => days(it.d, on) <= 60);
   // an issue is dated from the first run that saw it: the review fixes it within a week, so one older than 15 days means the review is not happening
-  const issues = {}, now = [...bad.map(b => "invalid " + b), ...cov.none.map(id => "none " + id), ...cov.longer.map(x => "longer " + x), ...Object.entries(cov.fresh).map(([id, n]) => `fresh ${id}: ${n.join(", ")}`), ...cov.retire.map(id => "retire " + id), ...down.map(s => "source down: " + s)];
+  const issues = {}, now = [...bad.map(b => "invalid " + b), ...cov.none.map(id => "none " + id), ...cov.longer.map(x => "longer " + x), ...Object.entries(cov.fresh).map(([id, n]) => `fresh ${id}: ${n.join(", ")}`), ...cov.retire.map(id => "retire " + id), ...gaps.map(g => "gap " + g), ...down.map(s => "source down: " + s)];
   for (const i of now) issues[i] = (prev.issues || {})[i] || on;
   const open = inbox.filter(it => it.d > checked);
   const stuck = [...open.filter(it => days(it.d, on) > 15).map(it => "news " + it.t), ...Object.entries(issues).filter(([, d]) => days(d, on) > 15).map(([i]) => i)];
@@ -211,7 +247,7 @@ async function watch(){
 // ---- Telegram ----
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 // an issue key of state.json ("none honda-oil", "news <title>") in words for the message; the keys themselves stay as they are (state is matched on them)
-const ISSUE_HE = {news: "כתבה חדשה לבדיקה", invalid: "רשומה לא תקינה בקובץ", none: "כלל שלא מתאים לאף דגם", longer: "כלל שתופס גם קוד דגם ארוך יותר", fresh: "דגמים חדשים שנכנסו לכלל", retire: "הסדר שהסתיים וצריך להסיר", "source down:": "מקור חדשות שלא ענה"};
+const ISSUE_HE = {news: "כתבה חדשה לבדיקה", invalid: "רשומה לא תקינה בקובץ", none: "כלל שלא מתאים לאף דגם", longer: "כלל שתופס גם קוד דגם ארוך יותר", fresh: "דגמים חדשים שנכנסו לכלל", retire: "הסדר שהסתיים וצריך להסיר", gap: "שנתונים שהכלל מכסה בלי אף שם דגם במאגר (אולי שם אחר במאגר)", "source down:": "מקור חדשות שלא ענה"};
 export const issueHe = x => { const m = String(x).match(/^(source down:|\w+)\s+(.*)$/s); return m && ISSUE_HE[m[1]] ? `${ISSUE_HE[m[1]]}: ${m[2]}` : String(x); };
 async function telegram(text, silent = false){
   const e = process.env;
@@ -299,6 +335,19 @@ function selftest(){
   ok(JSON.stringify(c.snap.mz2) === '["CX-5"]' && !c.fresh.mz2, "no fresh names when nothing changed");
   const c2 = coverage([{...base, id: "mz2", mk: "מאזדה", md: "CX5(?!0)"}], [...rows, ["מאזדה יפן", "CX-5 HYBRID", 2025, 2026]], stlCompile, {mz2: ["CX-5"]}, "2026-10-19");
   ok(c2.fresh.mz2 && c2.fresh.mz2.join() === "CX-5 HYBRID", "a model name a rule took on is listed");
+  // year gaps on the catalogue's per-maker rows (meta.json): the 6.12.2026 hy-paint case, ACCENT asked for 2011-2018 while 2016-2018 are named I25
+  const mr = metaRows({makers: {"1": {n: "יונדאי קוריאה", m: ["ACCENT", "I25", "I30"], y: [[2011, 2015], [2016, 2018], [2012, 2020]]}, "2": {n: "יונדאי טורקיה", m: ["I20"]}}});
+  ok(JSON.stringify(mr[1]) === '["יונדאי קוריאה","I25",2016,2018]' && mr[3][2] === 0 && mr[3][3] === -1, "metaRows: one row per maker and name, with that name's years: " + JSON.stringify(mr));
+  const hy = {...base, id: "hy", mk: "יונדאי", y: [2011, 2018]}, g1 = coverage([{...hy, md: "ACCENT"}], mr, stlCompile, {}, "2026-12-15").gaps, g2 = coverage([{...hy, md: "ACCENT|I25"}], mr, stlCompile, {}, "2026-12-15").gaps;
+  ok(g1.join() === "hy: no catalogue name for 2016-2018 (3 years)" && !g2.length, "a year the rule covers with no register name is a gap, the I25 name closes it: " + g1);
+  ok(coverage([{...hy, md: "ACCENT|I25|I30", m: [{md: "ACCENT|I25"}, {md: "I30", y: [2010, 2012]}]}], mr, stlCompile, {}, "2026-12-15").gaps.join() === "hy I30: no catalogue name for 2011", "gaps per model alternative, within its own years and the entry's");
+  ok(!coverage([{...hy, md: "I30", y: [2012, 2020], age: 10}], mr, stlCompile, {}, "2026-12-15").gaps.length, "years age cuts off are not gaps");
+  ok(KNOWN_GAPS.has("aud-q5oil: no catalogue name for 2008") && !coverage([{...base, id: "aud-q5oil", mk: "אאודי", md: "Q5", y: [2008, 2009]}], [["אאודי גרמניה", "Q5", 2009, 2017]], stlCompile, {}, "2026-12-15").gaps.length
+    && coverage([{...base, id: "aud-q5oil", mk: "אאודי", md: "Q5", y: [2007, 2009]}], [["אאודי גרמניה", "Q5", 2009, 2017]], stlCompile, {}, "2026-12-15").gaps.length === 1, "a gap checked by hand is quiet, a longer one is reported again");
+  const wide = Array.from({length: 41}, (_, i) => ["סובארו יפן", "M" + i, 2015, 2016]);
+  ok(coverage([{...base, id: "sb", mk: "סובארו", md: undefined, y: [2015, 2016]}], wide, stlCompile, {}, "2026-12-15").wide.join() === "sb: no model pattern, takes 41 catalogue model names"
+    && !coverage([{...base, id: "sb", mk: "סובארו", md: "M\\d+", y: [2015, 2016]}], wide, stlCompile, {}, "2026-12-15").wide.length, "a rule with no model pattern that takes over 40 names is listed");
+  ok(issueHe("gap hy: no catalogue name for 2016") === "שנתונים שהכלל מכסה בלי אף שם דגם במאגר (אולי שם אחר במאגר): hy: no catalogue name for 2016", "gap issue in words");
   const feed = `<rss><channel><title>x</title><item><title><![CDATA[יוניון מוטורס תפצה בעלי טויוטה בהסכם פשרה - ביזפורטל]]></title><link>https://news.google.com/rss/articles/abc</link><pubDate>Sun, 18 Oct 2026 08:00:00 GMT</pubDate><source url="https://www.bizportal.co.il">ביזפורטל</source></item><item><title>פשרה: הפניקס תשיב מיליונים למבוטחים בביטוח רכב</title><link>https://x.example/</link></item><item><title>מבחן דרכים: קיה EV3</title><link>https://y.example/</link></item></channel></rss>`;
   const its = parseFeed({s: "Google News"}, feed);
   ok(its.length === 3 && its[0].t === "יוניון מוטורס תפצה בעלי טויוטה בהסכם פשרה" && its[0].s === "Google News: ביזפורטל" && its[0].p === "2026-10-18", "feed parsed: " + JSON.stringify(its[0]));
@@ -331,6 +380,10 @@ else if (cmd === "check") {
   const cov = coverage(j.items, JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows, stlCompile);
   for (const id of cov.none) console.log(`::warning::settlements.json: ${id} matches no model in the catalogue (set nocat when the model is not a private car)`);
   for (const x of cov.longer) console.log(`::warning::settlements.json: ${x}: the rule also takes a longer model code`);
+  const cat = await catalogRows();
+  if (!cat) console.log("::notice::settlements.json: the catalogue (catalog-data meta.json) did not answer: no year-gap check this time");
+  else for (const x of coverage(j.items, cat, stlCompile).gaps) console.log(`::warning::settlements.json: ${x} (a register name the rule does not know?)`);
+  for (const x of cov.wide) console.log(`::notice::settlements.json: ${x}`);
   for (const id of cov.retire) console.log(`::warning::settlements.json: ${id} ended (until passed): remove it`);
   console.log(`settlements.json: ${j.items.length} entries, ${bad.length ? bad.length + " problems" : "valid"}; ${Object.values(cov.snap).reduce((n, l) => n + l.length, 0)} catalogue model names matched`);
   code = bad.length ? 1 : 0;
