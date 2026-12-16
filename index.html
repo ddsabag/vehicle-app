@@ -1750,13 +1750,22 @@ function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").t
    Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
    pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
    (2012-2023): Japanese makers 1.15 -> 1.00 (they read about 20% high, the rest about 5%) and the French/GM/Ford/Fiat group back to 0.70
-   (at 0.80 it read about 15% high). A maker that is not listed stays at 1.00. */
+   (at 0.80 it read about 15% high). 2026-12, second pass on 281 trims of 123 models (a change was kept only when it also held for models left
+   out of the fit): Mazda (1.12) and Chery (1.19) hold their value better than their groups, Tesla (1.15) better than other electric cars; the
+   French/GM/Ford/Fiat group falls rather than starting low: 0.88, then another 8% a year from 5.5 to 12.5 years; BMW, Mercedes and Audi with a
+   petrol or diesel engine lose another 9% a year from 4.5 to 10.5 years (not their hybrids or electric cars, and not a MINI, which the register
+   lists under BMW, or a van: neither was in the sample, lateSkip). late: [yearly factor, from age, to age]. A maker that is not listed stays at 1.00. */
 const BRAND_TIERS = [
   {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
-  {k: 1.00, r: 0.065, re: /יונדאי|קיה|מאזדה|מזדה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|אאודי|ניסאן|מיצובישי|HYUNDAI|KIA\b|MAZDA|SKODA|VOLKSWAGEN|SEAT|CUPRA|AUDI|NISSAN|MITSUBISHI/i},
-  {k: 0.70, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
+  {k: 1.12, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
+  {k: 1.00, r: 0.065, re: /יונדאי|קיה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|ניסאן|מיצובישי|HYUNDAI|KIA\b|SKODA|VOLKSWAGEN|SEAT|CUPRA|NISSAN|MITSUBISHI/i},
+  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?<![א-ת])אא?ודי|AUDI/i, late: [0.91, 4.5, 10.5], iceOnly: true,
+   lateSkip: /MINI|COOPER|COUNTRYMAN|CLUBMAN|PACEMAN|SPRINTER|VITO|V.?CLASS|CITAN/i},
+  {k: 0.88, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i, late: [0.92, 5.5, 12.5]},
   {k: 0.80, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
-  {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|טסלה|TESLA|ג.?ילי|GEELY|צ.?רי|CHERY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
+  {k: 1.15, r: 0.10, re: /טסלה|TESLA/i},
+  {k: 1.19, r: 0.10, re: /צ.?רי|CHERY/i},
+  {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
 ];
 /* the maker without its factory country, for the maker rules: "טורקיה" and "סלובקיה" end in "קיה" (Kia) */
 const makerOnly = D => [makeName(D.v), D.make].filter(x => !empty(x)).join(" ");
@@ -2180,18 +2189,22 @@ function costs(D){
     const lux = num(D.price.mehir) > 300000, ev = kind === "ev", cheap = num(D.price.mehir) < 100000;
     // calibrated 2026-10 on Yad2 asking prices (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
     // ~10% a year after, small cheap cars ~9%, and from the eighth year every car loses another 5% a year (the market drops old cars faster).
-    // 2026-12, against a trade price guide's current values: hybrids and plug-ins lose about 6% a year after the first (on the petrol curve they
-    // read 10-35% low, more the older they were), except the Prius, which in Israel is mostly a taxi and sells like one; an electric car with a
-    // long range (VAL.evLong hp and up, or no power figure) loses about 7% a year after its first 2.5 years instead of 12% (2021-2022 cars read
-    // 10-20% low; electric cars of the same age spread widely in the guide, from about a third to 60% of their list price at 4-5 years, and this
-    // curve sits in the middle), while an early short-range one keeps the steep curve. Luxury cars were not in either sample.
-    const dk = (driveType(D) || {}).k, hp = num(D.w.koah_sus);
-    const hyb = (dk === "hybrid" || dk === "phev") && !/PRIUS|פריוס/i.test(String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || ""));
+    // 2026-12, against a trade price guide's current values (281 trims): hybrids and plug-ins (except the Prius, which in Israel is mostly a taxi
+    // and sells like one) lose about 26% in their first year and then only about 3% a year until 7.5 years, 6% a year after (young ones read
+    // 10-40% high on the earlier curve); electric cars lose about 37% in the first year and 11% a year after, and one with a long range
+    // (VAL.evLong hp and up, or no power figure) only about 6% a year after its first 3.5 years (on the earlier curve most electric cars read
+    // 20-60% high; Tesla holds its value better, see BRAND_TIERS). Luxury cars keep their own curve (plug-in luxury cars read right on it). A maker
+    // group can add its own yearly fall between two ages (tier.late; with tier.iceOnly not for hybrids and electric cars).
+    const dk = (driveType(D) || {}).k, hp = num(D.w.koah_sus), kinuy = String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || "");
+    const hyb = (dk === "hybrid" || dk === "phev") && !/PRIUS|פריוס/i.test(kinuy);
     const evFlat = ev && !(hp > 0 && hp < VAL.evLong) ? VAL.evFlatFrom : Infinity;
-    const [y1, yr] = ev ? [0.80, 0.88] : lux ? [0.78, 0.90] : cheap ? [0.90, hyb ? VAL.hybYr : 0.91] : [0.87, hyb ? VAL.hybYr : 0.90];
+    const [y1, yr] = ev ? [VAL.ev1, VAL.evYr] : lux ? [0.78, 0.90] : hyb ? [VAL.hyb1, VAL.hybYr] : cheap ? [0.90, 0.91] : [0.87, 0.90];
     const curve = a => a < 1 ? 1 - (1 - y1) * a : y1 * Math.pow(yr, a - 1);
-    const factor = (ageY > evFlat ? curve(evFlat) * Math.pow(VAL.evLateYr, ageY - evFlat) : curve(ageY)) * Math.pow(VAL_LATE, Math.max(0, ageY - VAL_LATE_FROM));
+    // from the bend the curve goes on at another yearly rate: a long-range electric car after VAL.evFlatFrom, a hybrid after VAL.hybTo
+    const [bend, bendYr] = ev ? [evFlat, VAL.evLateYr] : hyb && !lux ? [VAL.hybTo, VAL.hybLateYr] : [Infinity, 1];
     const tier = brandTier(D, ev);
+    const late = tier.late && !(tier.iceOnly && (ev || hyb)) && !(tier.lateSkip && tier.lateSkip.test(kinuy)) ? Math.pow(tier.late[0], Math.min(tier.late[2], Math.max(tier.late[1], ageY)) - tier.late[1]) : 1;
+    const factor = (ageY > bend ? curve(bend) * Math.pow(bendYr, ageY - bend) : curve(ageY)) * Math.pow(VAL_LATE, Math.max(0, ageY - VAL_LATE_FROM)) * late;
     // the maker factors were measured on cars aged 5-14: a car a few months old sells near any new car of its price, so its maker's factor comes in over
     // the first 3 years (in full from day one, a 4-month-old ₪150,000 Corolla read 151-180 thousand and a French car lost 30% on its first day)
     const k = 1 + (tier.k - 1) * Math.min(1, ageY / 3);
@@ -3182,8 +3195,9 @@ const VAL_LATE = 0.95, VAL_LATE_FROM = 8;   // from the eighth year a car loses 
    4-year-old and a 10-year-old car (mileage, hands, first owner) and its values for hybrid and electric cars */
 const VAL = {
   monthTo: 5, monthFull: 7,                       // the registration month counts up to 5 years, and from 7 years only the model year
-  hybYr: 0.94,                                    // hybrids and plug-ins (not the Prius) lose about 6% a year after the first
-  evLong: 170, evFlatFrom: 2.5, evLateYr: 0.93,   // an electric car of 170 hp and up (or with no power figure) loses ~7% a year after 2.5 years
+  hyb1: 0.74, hybYr: 0.97, hybTo: 7.5, hybLateYr: 0.94,   // hybrids and plug-ins (not the Prius): ~26% off in the first year, ~3% a year to 7.5 years, ~6% after
+  ev1: 0.63, evYr: 0.89,                                    // electric cars: about 37% off in the first year, then about 11% a year
+  evLong: 170, evFlatFrom: 3.5, evLateYr: 0.94,             // one of 170 hp and up (or with no power figure) loses ~6% a year after 3.5 years
   fleet: -17, fleetShort: -11,                    // a rental, lease or company first owner: kept over a year / a year or less
   handYears: 5, handUp: 4, handDown: 1,           // one more hand every 5 years is normal; -4% for each hand above, +1% for each below
   manual: -3,                                     // a manual gearbox, beyond its lower list price
