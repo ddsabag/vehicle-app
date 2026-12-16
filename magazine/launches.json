@@ -203,7 +203,7 @@
    "unplanned": false,
    "source_url": "",
    "status": "signal",
-   "reason": "",
+   "reason": "no official domain known for אומודה (launches.json official_domains)",
    "signals": [
     {
      "kind": "ministry",
@@ -215,7 +215,8 @@
     }
    ],
    "first_seen": "2026-12-05T13:55:48.190Z",
-   "updated": "2026-12-05T13:55:48.190Z"
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
   },
   {
    "slug": "540d-xdrive",
@@ -227,7 +228,7 @@
    "unplanned": false,
    "source_url": "",
    "status": "signal",
-   "reason": "",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
    "signals": [
     {
      "kind": "ministry",
@@ -239,7 +240,8 @@
     }
    ],
    "first_seen": "2026-12-05T13:55:48.190Z",
-   "updated": "2026-12-05T13:55:48.190Z"
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
   },
   {
    "slug": "550e",
@@ -251,7 +253,7 @@
    "unplanned": false,
    "source_url": "",
    "status": "signal",
-   "reason": "",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
    "signals": [
     {
      "kind": "ministry",
@@ -263,7 +265,8 @@
     }
    ],
    "first_seen": "2026-12-05T13:55:48.190Z",
-   "updated": "2026-12-05T13:55:48.190Z"
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
   },
   {
    "slug": "740xdrive",
@@ -275,7 +278,7 @@
    "unplanned": false,
    "source_url": "",
    "status": "signal",
-   "reason": "",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
    "signals": [
     {
      "kind": "ministry",
@@ -287,7 +290,8 @@
     }
    ],
    "first_seen": "2026-12-05T13:55:48.190Z",
-   "updated": "2026-12-05T13:55:48.190Z"
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
   },
   {
    "slug": "m2-m-xdrive",
@@ -299,7 +303,7 @@
    "unplanned": false,
    "source_url": "",
    "status": "signal",
-   "reason": "",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
    "signals": [
     {
      "kind": "ministry",
@@ -311,7 +315,8 @@
     }
    ],
    "first_seen": "2026-12-05T13:55:48.190Z",
-   "updated": "2026-12-05T13:55:48.190Z"
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
   },
   {
    "slug": "x3-m50i",
