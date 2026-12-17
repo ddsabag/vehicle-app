@@ -1,5 +1,5 @@
 {
- "at": "2026-12-17T18:31:44Z",
+ "at": "2026-12-17T19:21:32Z",
  "open": [
   {
    "id": "wait-ceo-chores-0212",
@@ -1500,21 +1500,16 @@
    "what": "ריל מהערכה השבועית",
    "src": "auto",
    "st": {
-    "facebook": "planned",
-    "instagram": "planned"
+    "facebook": "done",
+    "instagram": "done"
+   },
+   "link": {
+    "facebook": "https://www.facebook.com/reel/1674214457522149/",
+    "instagram": "https://www.instagram.com/reel/DhD1JGuz1jl/"
    },
    "q": [
     "2026-12-10/k10-reel"
    ]
-  },
-  {
-   "d": "2026-12-17",
-   "t": "21:05",
-   "ch": [
-    "fb_groups"
-   ],
-   "what": "שרשור השיווק מפרסם בקבוצות פייסבוק דרך הכרום שבמחשב, רק פוסטים שדודו אישר",
-   "src": "cowork"
   },
   {
    "d": "2026-12-20",
@@ -1647,6 +1642,15 @@
     "youtube"
    ],
    "what": "הריל השבועי עולה ביוטיוב (מתוזמן מראש)",
+   "src": "cowork"
+  },
+  {
+   "d": "2026-12-31",
+   "t": "21:05",
+   "ch": [
+    "fb_groups"
+   ],
+   "what": "שרשור השיווק מפרסם בקבוצות פייסבוק דרך הכרום שבמחשב, רק פוסטים שדודו אישר",
    "src": "cowork"
   }
  ],
