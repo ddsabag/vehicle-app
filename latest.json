@@ -177,11 +177,11 @@
    0
   ],
   "recalls.checked_unlisted": [
-   30,
+   29,
    0
   ],
   "recalls.line_honest": [
-   36,
+   35,
    0
   ],
   "recalls.model_count": [
@@ -193,7 +193,7 @@
    0
   ],
   "recalls.model_fits": [
-   9,
+   7,
    0
   ],
   "recalls.model_missing": [
@@ -209,7 +209,7 @@
    0
   ],
   "recalls.pending_after_road": [
-   7,
+   5,
    0
   ],
   "recalls.pending_banner": [
@@ -217,7 +217,7 @@
    0
   ],
   "recalls.pending_listed": [
-   9,
+   7,
    0
   ],
   "recalls.tab_shown": [
@@ -233,7 +233,7 @@
    0
   ],
   "recalls.thin_rows": [
-   36,
+   35,
    0
   ],
   "road.first_date": [
