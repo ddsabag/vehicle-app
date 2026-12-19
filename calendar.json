@@ -1,5 +1,5 @@
 {
- "at": "2026-12-19T10:08:16Z",
+ "at": "2026-12-19T18:31:42Z",
  "open": [
   {
    "id": "wait-ceo-chores-0212",
@@ -1514,27 +1514,6 @@
   }
  ],
  "pubs": [
-  {
-   "d": "2026-12-17",
-   "t": "20:30",
-   "ch": [
-    "facebook",
-    "instagram"
-   ],
-   "what": "ריל מהערכה השבועית",
-   "src": "auto",
-   "st": {
-    "facebook": "done",
-    "instagram": "done"
-   },
-   "link": {
-    "facebook": "https://www.facebook.com/reel/1674214457522149/",
-    "instagram": "https://www.instagram.com/reel/DhD1JGuz1jl/"
-   },
-   "q": [
-    "2026-12-10/k10-reel"
-   ]
-  },
   {
    "d": "2026-12-20",
    "t": "08:30",
