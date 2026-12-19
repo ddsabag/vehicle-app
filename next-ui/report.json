@@ -1,0 +1,54 @@
+{
+ "v": 5,
+ "at": "2026-12-02T04:50:16.493Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/46808617212",
+ "code": "e8817ab5b4f4",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 0,
+  "first": 300,
+  "second": 1,
+  "waitingFirst": 84,
+  "waitingSecond": 0,
+  "unsure": 111,
+  "errors": 0,
+  "findings": 1,
+  "new": 0,
+  "rejected": 1,
+  "misreads": 33
+ },
+ "month": {
+  "first": 300,
+  "second": 1,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "screen-cars-table-390-light",
+   "kind": "layout",
+   "part": 1,
+   "where": "the cars table card, between the card's top edge and the divider line above the table header",
+   "text": "",
+   "what": "The white card has an empty band of about 90px above the divider line and the table header (רכב, טסט, ריקוב, טיפול אחרון). Nothing is in it, so a card title or toolbar looks like it failed to render.",
+   "severity": "medium",
+   "since": "2026-11-30",
+   "new": false
+  }
+ ],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-km-low-overview-390-dark",
+   "claim": "The toast message 'נשמר ברכבים שלי, בסינון לקנייה' is drawn over the next record row, hiding the start of its label ('עלה לכבי...' is cut off) and the start of ",
+   "why": "The toast is a transient floating message, which is drawn over scrolling content by design. Content hidden under it is not a defect."
+  }
+ ],
+ "errors": []
+}

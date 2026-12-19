@@ -1,0 +1,103 @@
+{
+ "v": 5,
+ "at": "2026-12-07T20:26:23.510Z",
+ "source": "app",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/47909363285",
+ "code": "8e5c6c816639.1f7cde2f877b",
+ "mode": "batch",
+ "counts": {
+  "shots": 78,
+  "kept": 0,
+  "first": 78,
+  "second": 4,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 29,
+  "errors": 0,
+  "findings": 6,
+  "new": 2,
+  "rejected": 0,
+  "misreads": 4
+ },
+ "month": {
+  "first": 155,
+  "second": 8,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "api31/360-f130__light__car__check-check",
+   "kind": "layout",
+   "part": 1,
+   "where": "top app bar, under the star and share icons at the top left",
+   "text": "שיתוףנשמר",
+   "what": "The labels 'נשמר' and 'שיתוף' under the star and share icons sit side by side with no gap, so they read as one word 'שיתוףנשמר'. The two buttons' labels visually run together. They do not overlap as drawn text, so it is a spacing and layout flaw.",
+   "severity": "low",
+   "since": "2026-12-02",
+   "new": false
+  },
+  {
+   "shot": "api31/360-f130__light__cars__tour-cars",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "the leftmost column header of the car table, left of the 'ריקול' header",
+   "text": "טיפ אחו",
+   "what": "The last column header is squeezed against the left edge of the card and shows only 'טיפ' and 'אחו'. It looks like a longer word such as 'טיפול' or 'אחזקה' was cut off, so the header cannot be read in full.",
+   "severity": "medium",
+   "since": "2026-11-12",
+   "new": false
+  },
+  {
+   "shot": "api31/360-f130__light__cars__tour-cars",
+   "kind": "layout",
+   "part": 1,
+   "where": "the top of the white table card, above the divider line and the column headers",
+   "text": "",
+   "what": "A large empty area sits at the top of the card, between the card's top edge and the divider line, where a title or content should be.",
+   "severity": "low",
+   "since": "2026-12-07",
+   "new": true
+  },
+  {
+   "shot": "api31/411-f200__light__car__check-check",
+   "kind": "overlap",
+   "part": 1,
+   "where": "top bar, left of the plate, under the star and share icons",
+   "text": "שיתוף שמירה",
+   "what": "The labels \"שיתוף\" and \"שמירה\" under the star and share icons are drawn on top of each other, so the letters are garbled and neither word reads cleanly.",
+   "severity": "medium",
+   "since": "2026-11-30",
+   "new": false
+  },
+  {
+   "shot": "api35/360-f130__light__cars__tour-cars",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "the leftmost column header of the cars table, at the left edge of the white card",
+   "text": "טיפ אחו",
+   "what": "The header is wrapped onto two lines and cut to 'טיפ' and 'אחו', so 'טיפול אחרון' cannot be read in full. The cells under it show only a dash.",
+   "severity": "medium",
+   "since": "2026-11-12",
+   "new": false
+  },
+  {
+   "shot": "api35/360-f130__light__cars__tour-cars",
+   "kind": "layout",
+   "part": 1,
+   "where": "the top of the white table card, above the divider line",
+   "text": "",
+   "what": "A large empty area sits at the top of the white card, above the divider line and before the column headers, where a heading or content would be expected.",
+   "severity": "low",
+   "since": "2026-12-07",
+   "new": true
+  }
+ ],
+ "pending": [],
+ "dropped": [],
+ "errors": []
+}

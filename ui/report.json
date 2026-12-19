@@ -1,0 +1,48 @@
+{
+ "v": 5,
+ "at": "2026-12-19T08:22:33.866Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/50461962766",
+ "code": "e192b4651cbe",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 382,
+  "first": 2,
+  "second": 0,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 110,
+  "errors": 0,
+  "findings": 1,
+  "new": 0,
+  "rejected": 0,
+  "misreads": 31
+ },
+ "month": {
+  "first": 2823,
+  "second": 17,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "app-buy-buy-320-dark",
+   "kind": "typo",
+   "part": 4,
+   "where": "the card 'איך הדגם הזה מחזיק', bold summary line under the title",
+   "text": "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב.",
+   "what": "The word \"ובאחר\" looks like a misspelling of \"ובאחד\" (and in another one), which pairs with \"במדד אחד\" at the start of the sentence.",
+   "severity": "low",
+   "since": "2026-12-16",
+   "new": false
+  }
+ ],
+ "pending": [],
+ "dropped": [],
+ "errors": []
+}
