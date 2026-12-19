@@ -1422,6 +1422,9 @@ const PLATE_SETS = [
    (newSavedItem): its daily check reads that register only, so a lent date would go stale there */
 const NO_TEST = {moto: "לרכב דו-גלגלי", heavy: "לרכב כבד", inactive2: "לחלק מהרכבים הלא פעילים, וביניהם הרכב הזה"};
 const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] || "";
+/* a trailer: the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026), and a
+   trailer has no engine or air conditioner and tows nothing */
+const isTrailer = D => !!(D && D.v) && (/גרור|נגרר/.test(String(D.v.kvutzat_sug_rechev || "")) || /^O[1-4]$/i.test(String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim()));
 /* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
 const MODEL_SETS = {
   wltp:   "142afde2-6228-49f9-8a29-9b6c3a0cbe40",
@@ -2145,6 +2148,8 @@ function driveType(D){
   if (/PLUG|פלאג|נטען/.test(tech) || (!tech && /חשמל\//.test(reg))) return {k: "phev", label: "פלאג-אין"};
   if (tech.includes("היברידי") || (/חשמל/.test(fuel) && (!reg || /חשמל\//.test(reg)))) return {k: "hybrid", label: "היברידי"};
   if (/דיזל|סולר/.test(fuel)) return {k: "diesel", label: "דיזל"};
+  // compressed natural gas is another fuel than LPG (deep audit 12/2026: a city bus on "גז טבעי דחוס" was labelled גפ״מ)
+  if (/טבעי|דחוס/.test(fuel)) return {k: "cng", label: "גז טבעי"};
   if (/גפ"?מ|גז/.test(fuel)) return {k: "lpg", label: "גפ״מ"};
   return fuel ? {k: "petrol", label: "בנזין"} : null;
 }
@@ -2630,6 +2635,10 @@ function recallParse(rows, models){
       }
       list.push(it);
     }
+    // BMW's electric iX1, iX2 and iX3 are the X1, X2 and X3 with another drive: a row that names an X and an electric BMW (IX, IX1, I4) covers the
+    // electric X too (deep audit 12/2026: the brake-booster recalls of 2025 list "IX,IX1,X1,X2,X5,X6,XM,5,7", and the iX2 is built beside them)
+    if (kind === "bmw" && list.some(it => it.bmw && [...it.bmw].some(d => /^I(X\d?|\d)$/.test(d))))
+      for (const it of list) if (it.bmw) for (const d of [...it.bmw]) if (/^X[1-3]$/.test(d)) it.bmw.add("I" + d);
     items.set(r, list);
   }
   const byLen = new Map(); for (const x of words) { if (RECALL_NOFIX.has(x)) continue; if (!byLen.has(x.length)) byLen.set(x.length, []); byLen.get(x.length).push(x); }
@@ -2849,6 +2858,12 @@ function markReach(rows, meta){
 /* a model recall that may include this car while the per-car list cannot tell: one that has not reached the list (or a saved copy from before recallReach
    that says fresh), or one missing from it that is recent; a recall of other production years is not */
 const recallPending = r => r.fits !== false && (!!r.fresh || r.reach === "absent");
+/* a recall of the car's production year that the ministry published no car list for ("nolist"): the per-car list cannot say whether this car was
+   included or fixed, only the importer can. The checked line turns amber for it (checkLine), and the buy tab's checks, the buyer card and the
+   transfer check say it too (deep audit 12/2026: a 2016 Corolla's airbag recall had a tick in the checks card under an amber line) */
+const unlistedRecalls = D => D.kind === "model" || D.recallUnknown || D.modelRecallsUnknown || D.isCancelled ? []
+  : modelRecallList(D).filter(r => r.fits === true && !recallPending(r) && r.reach === "nolist");
+const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הייצור, בלי רשימת רכבים" : `${u.length} ריקולים לדגם ולשנת הייצור, בלי רשימת רכבים`;
 /* One defect is often filed as several recalls, a batch of cars each (the Corolla brake recall of 2026 is 14 RECALL_IDs with one text and one build range),
    so one entry per text and build range stands for all: the one that says the most about this car (the production year in range, a near year, no range,
    other years; within each, one the per-car list cannot answer first, since a car missing from the earlier batches can still be in a later one, then one
@@ -3158,8 +3173,11 @@ async function fetchVehicle(plate, signal, onProgress){
   const pub = res.public.rows[0], ps = !mains[0] || !pub ? null : mains[0].key === "public" || lent.has("public") ? pubState(pub)
     : mains[0].key === "active" && sameCar(top, pub) ? (st => st && !st.gone ? st : null)(pubState(pub)) : null, hold = ps && !ps.gone ? ps : null;
   const off = mains[0] && (/^cancel/.test(mains[0].key) || !!(ps && ps.gone));
-  // an active car that also has a live row in the public register is (or was until now) a taxi, a bus or a driving-school car (11/2026: shown as "פרטי")
-  const pubUse = mains[0] && mains[0].key === "active" && pub && sameCar(top, pub) && !(pubState(pub) || {}).gone ? String(pub.sug_rechev_nm || "").trim() || "רכב ציבורי" : null;
+  // a vehicle with a live row in the public register is a taxi, a bus or a driving-school car: one found in the active or heavy register beside it
+  // (11/2026: shown as "פרטי"; the row's licence date is the car's own, so the registration still stands), or one found in the public register alone
+  // (deep audit 12/2026: a minibus and a Sprinter with "no red flags")
+  const pubUse = mains[0] && pub && !(pubState(pub) || {}).gone && (mains[0].key === "public" || /^(active|heavy)$/.test(mains[0].key) && sameCar(top, pub))
+    ? String(pub.sug_rechev_nm || "").trim() || "רכב ציבורי" : null;
   const primary = ps ? {...mains[0], ...(ps.gone ? {status: "ירד מהכביש", tone: "bad"} : {status: ps.status, tone: "warn"})} : mains[0];
 
   const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, counts, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
@@ -3217,7 +3235,11 @@ function buildInsights(D){
   // no main register has the plate, only the side ones (26.10: a new car registered 3 weeks earlier, its active row missing for a while)
   if (!D.primary) add("warn", "הרכב לא מופיע כרגע במאגר הרכבים", `הרכב לא נמצא כרגע במאגר הרכבים של משרד התחבורה, ולכן חלק מהפרטים (כמו תוקף הטסט) חסרים${toDate(v.rishum_rishon_dt) ? `. הוא נרשם לראשונה ב-${fmtDate(v.rishum_rishon_dt)}` : ""}. רכב חדש נכנס למאגר לפעמים באיחור של כמה שבועות, כדאי לבדוק שוב בהמשך.`);
   // a deposited licence or a removal from the road in the public register: the ministry's own words and date
-  if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, כלומר שימש או משמש כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות, וכדאי לבקש מהמוכר את היסטוריית הטיפולים.");
+  // the public row is live (pubUse): the vehicle is registered as public now, not "used or still used" (deep audit 12/2026: taxis of 2024-2025 whose
+  // public licence runs to 2027, read by the buyer as a private car)
+  if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, D.primary && D.primary.key === "public"
+    ? "הרכב רשום במאגר הרכב הציבורי של משרד התחבורה, כרכב ציבורי. רכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, ומבקשים מהמוכר את היסטוריית הטיפולים."
+    : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.");
   if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`);
   // open recalls are not repeated here: the red banner above the tabs already says it
   { const n = D.kind === "model" || D.isCancelled ? 0 : settlementsFor(D).length; if (n) add("info", "ייתכן שמגיעה לכם הטבה מהסדר פשרה", `${n === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב" : `נמצאו ${n} הסדרי פשרה שעשויים לחול על הרכב`}. הפרטים בלשונית ${recTabOf(D)}.`); }
@@ -3259,6 +3281,8 @@ function buildInsights(D){
     `נרשם על סוחר רק ${forSpan(spans[0])} ואז עבר לבעלים הבאים, ולא נמכר בטרייד-אין. במחירונים הוא עשוי להיחשב כרכב שבעלותו הראשונה סוחר.`);
   // a car registered to a rental company right now is a flag on every surface (card, share picture, PDF, buyer card), not only in the buyer card
   if (cur.kind === "rental" && !D.isCancelled) add("warn", "הרכב רשום כעת על חברת השכרה", "הבעלים הנוכחיים הם חברת השכרה. רכבי השכרה עוברים בין נהגים רבים.");
+  // a leasing company now is said by name: beside "היה רכב ליסינג" a plain "company" read as if the lease had ended (deep audit 12/2026)
+  else if (own.length > 1 && cur.kind === "lease") add("info", "הרכב רשום כעת על חברת ליסינג", "הבעלות הנוכחית היא של חברת ליסינג, ולא של אדם פרטי. אם המוכר מציג את עצמו כבעלים, בקשו הסבר: את העברת הבעלות מסדירים מול חברת הליסינג.");
   else if (own.length > 1 && OWN_FLEET.includes(cur.kind)) add("info", "הרכב רשום כעת על חברה", "הבעלות הנוכחית על שם חברה, ולא אדם פרטי. אם המוכר מציג את עצמו כבעלים פרטי, בקשו הסבר והסדירו את העברת הבעלות מול החברה.");
   if (own.length) {
     const last = parseYM(own[own.length - 1].baalut_dt);
@@ -3275,7 +3299,10 @@ function buildInsights(D){
   if (yes(v.gapam_ind)) add("warn", "הותקנה מערכת גפ״מ", "הרכב הוסב לנסיעה על גז.");
   if (yes(v.shnui_zeva_ind)) add("info", "הצבע שונה", "צבע הרכב שונה מהצבע המקורי.");
   if (D.importKind) add("info", "יבוא אישי", "הרכב יובא ביבוא אישי, ולא דרך יבואן רשמי. חלפים, שירות וריקולים עשויים להיות פחות זמינים, וחלק מהנתונים על הדגם חסרים במאגר.");
-  if (D.primary && D.primary.key === "heavy") add("info", "רכב כבד: מידע חלקי", "במאגר של משרד התחבורה לרכבים כבדים (מעל 3.5 טון) יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.");
+  // the heavy register holds light trailers too (750 kg): "over 3.5 tonnes" only where the registered total weight says so (deep audit 12/2026)
+  if (D.primary && D.primary.key === "heavy") { const tr = isTrailer(D), light = posN(v.mishkal_kolel) && num(v.mishkal_kolel) <= 3500;
+    add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים."
+      : `במאגר של משרד התחבורה לרכבים כבדים${light ? "" : " (מעל 3.5 טון)"} יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.`); }
   if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}.`, true);   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
@@ -3415,7 +3442,7 @@ function simpleCard(D){
   ];
   const safety = safetyLevel(D), zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
   const more = [
-    ["סוג רכב", v.sug_rechev_nm], ["דגם מנוע", v.degem_manoa],
+    ["סוג רכב", pick(v.sug_rechev_nm, v.kvutzat_sug_rechev)], ["דגם מנוע", v.degem_manoa],
     ["משקל כולל מותר", kg(specWeight(D))], ["משקל עצמי", kg(v.mishkal_azmi)], ["כושר העמסה", kg(v.mishkal_mitan_harama)],
     ["צמיג קדמי", pick(v.zmig_kidmi, v.mida_zmig_kidmi)], ["צמיג אחורי", pick(v.zmig_ahori, v.mida_zmig_ahori)],
     ["רמת אבזור בטיחותי", empty(safety) ? "" : safety + " מתוך 8"], ["כריות אוויר", specAirbags(D)],
@@ -4451,7 +4478,8 @@ function tabOverview(D){
   const towHtml = [];   // towing is a niche question, so it comes after the test, mileage and ownership cards
   // a 0/0 is said as what the model data writes, not as a ruling on this car
   const zeroTxt = "בנתוני הדגם במשרד התחבורה כושר הגרירה המותר רשום כ-0 ק״ג, עם בלמים ובלי בלמים.";
-  towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
+  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026)
+  if (!isTrailer(D)) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
       <div><div class="k">עם בלמים</div><div class="v">${tv(tw.b)}<span class="u">ק״ג</span></div></div>
       <div><div class="k">בלי בלמים</div><div class="v">${tv(tw.u)}<span class="u">ק״ג</span></div></div>
     </div>` : tw.zeroHook ? `<p style="margin:0">${zeroTxt} ברישום של הרכב מותקן וו גרירה, והמאגר לא מראה כמה מותר לגרור איתו. בררו מול היבואן.</p>` : `<p style="margin:0">אין במאגר של משרד התחבורה נתוני גרירה לדגם הזה.</p>`}
@@ -4539,7 +4567,9 @@ function checkLine(D, fr){
   const unl = !pw && !saved && noList.some(r => r.fits === true);
   const rows = [], row = (k, t, sub) => rows.push(`<li class="${k}">${ico(k === "ok" ? "check" : "info")}<b>${esc(t)}</b><span>${esc(sub)}</span></li>`);
   if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
-  else row("ok", "אין ריקול פתוח לרכב הזה", hz ? `לפי רשימת משרד התחבורה, שכוללת ריקולים שנפתחו עד ${hz}` : "לפי רשימת משרד התחבורה");
+  // what the per-car list says, no more: a recall missing from it is not "not open" (deep audit 12/2026: an iX2 read "no open recall" beside
+  // three brake recalls of its build years that the list does not cover)
+  else row("ok", "אין ריקול פתוח ברשימה לפי מספר רישוי", `${hz ? `ברשימה של משרד התחבורה, שכוללת ריקולים שנפתחו עד ${hz}` : "ברשימה של משרד התחבורה"}. לא לכל ריקול יש בה פירוט לפי רכב`);
   if (!saved && noModelRecalls(D)) row("info", "ריקולים לדגם לא נבדקו", "במאגר של הרכב הזה אין נתוני דגם, ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד אין לו פירוט לפי רכב");
   if (!saved && D.importKind) row("info", "ריקול ביבוא אישי לא תמיד מופיע ברשימה", "רכב ביבוא אישי לא תמיד נכלל בריקולים של היבואן הרשמי. היבואן הרשמי של הדגם או היצרן יכולים לבדוק לפי מספר השלדה");
   if (D.importKind) row("info", "לא נבדק מול הסדרי פשרה", "הרכב יובא ביבוא אישי, וההסדרים חלים על רכבים שיובאו דרך היבואן הרשמי");
@@ -4645,6 +4675,7 @@ function checksCard(D){
   if (L) row(L.k === "ok", licLine(L));
   if (D.recallUnknown) row(false, "ריקולים: מידע לא זמין כרגע"); else row(!D.recalls.length, D.recalls.length ? `${pl(D.recalls.length, "ריקול פתוח אחד", "ריקולים פתוחים")}` : noOpenRecall(recallThin(D)));
   const pr = pendingRecalls(D); if (pr.length) row(false, pendingWords(pr).line);
+  const unl = unlistedRecalls(D); if (unl.length) row(false, `${unlistedLine(unl)}: בודקים מול היבואן`);
   if (D.own.length) row(true, "נבדקה היסטוריית הבעלות");
   const mods = modsOf(v);
   if (mods) row(!mods.length, mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
@@ -4675,7 +4706,7 @@ function priceCard(D){
     <div class="askrow"><input class="inp" id="askIn" inputmode="numeric" placeholder="₪" value="${ask ? fmtN(ask) : ""}" aria-label="המחיר המבוקש"><button type="button" class="link-btn" data-act="candSave">${ico("star")}${it ? "עדכון" : "שמירה כמועמד"}</button></div>
     ${f.fair ? askGauge(ask, f.fair) : ""}${vd ? `<p class="vd n">${esc(vd.t)}</p>` : ""}` : "";
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
-     ${priceFrom(D)}
+     ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      <p class="note">הערכה בלבד, לפי מחירון, שנה, ק״מ וידיים. היא לא יודעת את מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
      <p class="note">לחוות דעת שנייה: מחירון לוי יצחק, או מדריך המחירים של יד2.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
@@ -4714,6 +4745,8 @@ const XK = {ok: "✓", bad: "✗", warn: "!", unk: "?", info: "i"};
 function transferCheck(D, pub){
   const rows = [], add = (k, t, o) => rows.push({k, t, ...o}), failed = key => (D.errs || []).some(s => s.key === key);
   if (D.isCancelled) { add("bad", "הרכב ירד מהכביש. אי אפשר לקנות אותו כרכב לנסיעה.", {id: "off"}); return rows; }
+  // a car in the inactive registers is settled before the test is (deep audit 12/2026: "one thing to settle", the test, on an inactive car)
+  if (D.primary && /^inactive/.test(D.primary.key)) add("bad", "הרכב רשום כלא פעיל. לא משלמים לפני שהרכב חוזר למעמד פעיל במשרד הרישוי ועובר טסט.", {id: "inactive"});
   const L = licOf(D);
   if (L) add(L.k === "ok" ? "ok" : L.k === "bad" ? "bad" : "warn", L.k === "ok" ? licLine(L) : L.k === "bad" ? `הטסט פג ב-${L.date}. העברה באינטרנט לא אפשרית עם טסט שאינו בתוקף. מסדירים טסט לפני העסקה.`
     : `${licLine(L)}. בודקים שהטסט בתוקף לפני העסקה: בלי טסט בתוקף אין העברה באינטרנט.`, {id: "test"});
@@ -4723,13 +4756,17 @@ function transferCheck(D, pub){
     if (D.tag) add("bad", "לרכב יש תג חניה לנכה. העברה באינטרנט לא אפשרית עד שהבעלים מסיר את התג במשרד הרישוי.", {id: "tag"});
     else if (failed("tag")) add("unk", "מאגר תגי החניה לנכה לא ענה עכשיו, ולכן תג לא נבדק.", {id: "tag", reg: 1});
   }
-  const pr = pendingRecalls(D);
+  const pr = pendingRecalls(D), unl = unlistedRecalls(D);
   if (D.recallUnknown) add("unk", "מאגר הריקולים לא ענה עכשיו, ולכן ריקול פתוח לא נבדק.", {id: "recall", reg: 1});
   else if (D.recalls.length) add("warn", "ריקול פתוח עלול לעכב את ההעברה ואת חידוש הרישיון. מבקשים מהמוכר אישור תיקון מהיבואן. התיקון בדרך כלל ללא עלות.", {id: "recall"});
-  else if (pr.length) add("warn", `${pendingWords(pr).line}. בודקים באתר היבואן לפני העסקה.`, {id: "recall"});
+  // a model recall the per-car list cannot answer for this car is a question to the importer, not a thing to settle (deep audit 12/2026: "one thing to
+  // settle, without it you may not transfer" for a recall not known to include the car)
+  else if (pr.length || unl.length) add("unk", `${pr.length ? pendingWords(pr).line : unlistedLine(unl)}. אם הרכב נכלל ולא תוקן, זה עלול לעכב את ההעברה. בודקים באתר היבואן לפני העסקה.`, {id: "recall", note: 1});
   if (D.importKind) add("unk", "רכב ביבוא אישי. בררו במשרד הרישוי אם יש מגבלה על מכירה.", {id: "import", note: 1});
   else if (failed("import")) add("unk", "מאגר היבוא האישי לא ענה עכשיו, ולכן יבוא אישי לא נבדק.", {id: "import", reg: 1});
-  if (D.pubUse) add("info", "הרכב רשום גם כרכב ציבורי. בודקים מול המוכר שהרישום הוסב לפרטי.", {id: "public", note: 1});
+  // a live public registration is settled before the deal (deep audit 12/2026: a taxi licensed to 2027 shown as a note)
+  if (D.pubUse) add("warn", D.primary && D.primary.key === "public" ? `הרכב רשום כרכב ציבורי (${D.pubUse}). בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, לפני העסקה.`
+    : `לפי מאגר הרכב הציבורי, הרכב עדיין רשום כרכב ציבורי (${D.pubUse}). בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, לפני העסקה.`, {id: "public"});
   else if (failed("public")) add("unk", "מאגר הרכב הציבורי לא ענה עכשיו, ולכן רישום ציבורי לא נבדק.", {id: "public", reg: 1});
   add("unk", "שעבוד לא מופיע במאגרי משרד התחבורה. בודקים ברשם המשכונות, בחינם.", {id: "lien", link: ["https://www.gov.il/he/service/pawn_perusal", "lien", "בדיקה ברשם המשכונות"]});
   add("unk", "רכב שרשום על כמה בעלים לא עובר באינטרנט. שואלים את המוכר ובודקים ברישיון הרכב.", {id: "partners"});
@@ -4761,7 +4798,7 @@ function sellerQs(D){
   if (dt === "ev" || dt === "phev") add("bat", "יש דוח בדיקת בריאות סוללה? עד מתי ועד כמה ק״מ יש אחריות יצרן על הסוללה?");
   else if (dt === "hybrid") add("bat", "עד מתי ועד כמה ק״מ יש אחריות יצרן על הסוללה?");
   if (D.recalls.length) add("recall", "הריקול הפתוח על הרכב תוקן? אפשר לקבל אישור תיקון מהיבואן?");
-  else if (pendingRecalls(D).length) add("recall", "הרכב נכלל בריקול לדגם? אם כן, הוא תוקן אצל היבואן?");
+  else if (pendingRecalls(D).length || unlistedRecalls(D).length) add("recall", "הרכב נכלל בריקול לדגם? אם כן, הוא תוקן אצל היבואן?");
   if (ownNow(D).kind === "rental") add("rental", "כמה קילומטרים עשה הרכב בהשכרה, ויש תיעוד של כל הטיפולים?");
   for (const m of modelQs(D)) add(m.id, m.seller);
   add("infocar", "אפשר לשלוח לי דוח עבר ביטוחי מ-InfoCar? מזמינים אותו באתר שלהם, ורק הבעלים יכול להזמין.");
@@ -4853,6 +4890,7 @@ function kmResult(D, km, print){
   return `<div class="kmres" data-res="${j.res}">${bar}<p class="vd ${j.k}">${print && j.km ? `הלוח הראה ${fmtN(j.km)} ק״מ (כפי שהקלדתם). ` : ""}${esc(j.t)}</p>${j.ask ? `<p class="note"><b>שאלה למוכר:</b> ${esc(j.ask)}</p>` : ""}</div>`;
 }
 function kmBlock(D, print){
+  if (isTrailer(D)) return "";   // a trailer has no odometer
   const km = BUY.input(buyId(D)).km || null;
   if (print) return `<div class="kmchk"><div class="qsec">ק״מ בלוח מול הטסט האחרון</div>${km || !D.km ? kmResult(D, km, true) : `<p class="note">☐ הק״מ בלוח: ____________ (בטסט האחרון: ${fmtN(D.km)})</p>`}</div>`;
   return `<div class="kmchk"><div class="qsec">כמה ק״מ מראה הלוח?</div>${D.km ? `<form class="askrow" data-bkm><input class="inp" id="kmIn" inputmode="numeric" placeholder="למשל 104,300" value="${km ? fmtN(km) : ""}" aria-label="הק״מ בלוח המחוונים"><button type="submit" class="link-btn">${ico("search")}בדיקה</button></form>` : ""}
@@ -4899,8 +4937,12 @@ function buySteps(D, print){
   // step 3 for what the vehicle is: an electric one has no engine to warm up and no exhaust, but a battery and a charging port, a plug-in has
   // both, and a two-wheeler has no air conditioner (data thread's audit, 28.10)
   const ev = fuelKind(D) === "ev", moto = !!D.primary && D.primary.key === "moto", plugIn = !ev && (driveType(D) || {}).k === "phev";
+  // a trailer has no engine: its coupling, lights, frame, wheels and brakes (deep audit 12/2026: "start the engine and the air conditioner" for a 750 kg trailer)
+  const trailer = isTrailer(D);
   const port = "בדקו את שקע הטעינה ואת כבל הטעינה שמגיע עם הרכב, ואם אפשר, חברו לטעינה ובדקו שהיא מתחילה.";
-  const meet = ev ? [`הפעילו את הרכב${moto ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
+  const meet = trailer ? ["חברו את הגרור לרכב גורר ובדקו שוו החיבור ננעל היטב, ושיש כבל או שרשרת ביטחון תקינים.", "חברו את התקע החשמלי ובדקו את כל הפנסים: איתות, בלימה, אורות ותאורת לוחית הרישוי.",
+      "בדקו את השלדה ואת הדפנות (חלודה, סדקים, ריתוכים), את הצמיגים ואת הגלגלים, ואם יש לגרור בלמים, שהם עובדים."]
+    : ev ? [`הפעילו את הרכב${moto ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
       "השוו את הטווח שמוצג בסוללה מלאה לטווח של הדגם כשהיה חדש, ושאלו אם נבדק מצב הסוללה במרכז שירות."]
     : [`הניעו את הרכב${moto ? "" : ", הפעילו מזגן"} ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.`, "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
       "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : [])];
@@ -4913,10 +4955,10 @@ function buySteps(D, print){
        ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>`}`],
     2: ["המוכר והמסמכים", `<ul class="bq"><li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li><li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
     3: ["בפגישה עם הרכב", `<ul class="bq">${meet.map(t => `<li>${t}</li>`).join("")}</ul>`],
-    4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
+    4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${trailer ? "בשלדה, בסרן או בוו החיבור" : `${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה`}. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
        ${fdBox(D, "institutes")}<form class="msearch" data-insp><input id="inspCity" placeholder="עיר, למשל חולון" value="${esc(setting("inspCity", ""))}" aria-label="עיר"><button type="submit" class="go sm" aria-label="חיפוש">${ico("search")}</button></form>
        <div id="inspRes" style="margin-top:10px"></div></div>`],
-    5: ["מה לשקלל במחיר", `<ul class="bq"><li><b>מצבר:</b> לרוב מחליפים אחרי 30 עד 36 חודשים. בדקו את גילו ואם הוא עדיין באחריות.</li><li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li><b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.</li><li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li></ul>`],
+    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> לרוב מחליפים אחרי 30 עד 36 חודשים. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li><b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
     6: ["לפני התשלום", `${day}<p class="note"><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
     after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב.</p>
        ${lk("https://car.cma.gov.il/", "doc", `השוואת<span class="lk-x"> מחירי</span> ביטוח חובה`)}</div></li>`,
@@ -5060,7 +5102,7 @@ function tabSpecs(D){
   html.push(card("הרכב", "car", "pink", facts([
     ["יצרן", e(D.make)], ["דגם", e(D.model)],
     ["שנת ייצור", e(v.shnat_yitzur)], ["רמת גימור", e(v.ramat_gimur)],
-    ["סוג רכב", e(v.sug_rechev_nm)], ["מרכב", e(w.merkav)], ["יבואן", e(importerOf(D))],
+    ["סוג רכב", e(D.pick(v.sug_rechev_nm, v.kvutzat_sug_rechev))], ["מרכב", e(w.merkav)], ["יבואן", e(importerOf(D))],   // the heavy register names a trailer or a bus in its group only
     ["דלתות", posN(w.mispar_dlatot) ? e(w.mispar_dlatot) : ""],   // 0 doors = the register has no value (old cancelled cars)
     ["מושבים", e(specSeats(D))],
     ["צבע", e(v.tzeva_rechev)],
@@ -5073,7 +5115,8 @@ function tabSpecs(D){
   ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? "הערכה לפי נתוני הדגם." : `הערכה לפי נתון הפליטה הרשמי של הדגם${D.cost.wltp ? " (WLTP)" : ""}.`} נסיעה אמיתית צורכת בדרך כלל יותר.</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
   html.push(card("משקלים וצמיגים", "scale", "slate", facts([
     ["משקל כולל מותר", unitPos(specWeight(D), "ק״ג")], ["משקל עצמי", unitPos(v.mishkal_azmi, "ק״ג")],
-    ["כושר העמסה", unitPos(v.mishkal_mitan_harama, "ק״ג")], ["סרנים", posN(v.sranim) ? e(v.sranim) : ""],
+    // a count of axles is a small number: the heavy and public registers write 204-6,000 there, a length (deep audit 12/2026: "226 סרנים")
+    ["כושר העמסה", unitPos(v.mishkal_mitan_harama, "ק״ג")], ["סרנים", posN(v.sranim) && num(v.sranim) <= 10 ? e(v.sranim) : ""],
     ["צמיג קדמי", mono(D.pick(v.zmig_kidmi, v.mida_zmig_kidmi))], ["צמיג אחורי", mono(D.pick(v.zmig_ahori, v.mida_zmig_ahori))],
   ])));
   // the systems are listed from the row the level comes from; a row that marks none as fitted (old rows write 0 for "not recorded") lists none
@@ -7791,6 +7834,8 @@ function buyerCard(D){
   const v = D.v, flags = [], qs = [];
   if (D.recalls.length) { flags.push(["bad", D.recalls.length === 1 ? "ריקול פתוח" : `${D.recalls.length} ריקולים פתוחים`]); qs.push("האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן."); }
   const pr = pendingRecalls(D); if (pr.length) { const pw = pendingWords(pr); flags.push(["warn", pw.line]); qs.push(pw.ask); }
+  // a recall of the production year with no car list is a flag too: "no red flags" under an amber "checked" line read as all clear (deep audit 12/2026)
+  const unl = unlistedRecalls(D); if (unl.length) { flags.push(["warn", `${unlistedLine(unl)}: בודקים מול היבואן`]); if (!pr.length) qs.push("האם הרכב נכלל בריקול לדגם, ואם כן, האם תוקן? אפשר לבדוק באתר היבואן לפי מספר הרישוי."); }
   for (const i of buildInsights(D)) if (i.level === "bad" || i.level === "warn") flags.push([i.level, i.title]);
   if (ownNow(D).kind === "rental") { qs.push("כמה קילומטרים עשה הרכב בהשכרה, ויש תיעוד של כל הטיפולים?"); }
   if (D.tag && !reportBuild) flags.push(["warn", "יש לרכב תג חניה לנכה, שצריך להסיר לפני העברת בעלות"]);   // personal: on the screen only, never in a report
