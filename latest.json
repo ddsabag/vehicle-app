@@ -172,12 +172,20 @@
    40,
    0
   ],
+  "recalls.buyer_unlisted": [
+   3,
+   0
+  ],
   "recalls.check_line": [
    40,
    0
   ],
   "recalls.checked_unlisted": [
    27,
+   0
+  ],
+  "recalls.checks_unlisted": [
+   3,
    0
   ],
   "recalls.line_honest": [
@@ -193,7 +201,7 @@
    0
   ],
   "recalls.model_fits": [
-   11,
+   10,
    0
   ],
   "recalls.model_missing": [
@@ -209,7 +217,7 @@
    0
   ],
   "recalls.pending_after_road": [
-   7,
+   6,
    0
   ],
   "recalls.pending_banner": [
@@ -217,7 +225,7 @@
    0
   ],
   "recalls.pending_listed": [
-   11,
+   10,
    0
   ],
   "recalls.tab_shown": [
@@ -229,11 +237,15 @@
    0
   ],
   "recalls.thin_line": [
-   28,
+   29,
    0
   ],
   "recalls.thin_rows": [
    33,
+   0
+  ],
+  "recalls.transfer_possible": [
+   9,
    0
   ],
   "road.first_date": [
@@ -372,6 +384,10 @@
    3,
    0
   ],
+  "status.heavy_weight": [
+   1,
+   0
+  ],
   "status.hold_insight": [
    40,
    0
@@ -390,6 +406,14 @@
   ],
   "status.inactive_pill": [
    40,
+   0
+  ],
+  "status.transfer_count": [
+   37,
+   0
+  ],
+  "status.transfer_inactive": [
+   2,
    0
   ],
   "tag.insight": [
@@ -421,19 +445,27 @@
    0
   ],
   "tow.hook": [
-   28,
+   27,
    0
   ],
   "tow.limits": [
-   40,
+   39,
+   0
+  ],
+  "tow.trailer": [
+   1,
    0
   ],
   "tow.year_note": [
-   40,
+   39,
    0
   ],
   "value.fallback": [
    9,
+   0
+  ],
+  "value.inactive_note": [
+   1,
    0
   ],
   "value.labelled_estimate": [
