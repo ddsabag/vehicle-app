@@ -380,6 +380,8 @@ async function readPage(plate) {
 
 /* ---------- expectations from the raw rows (my own rules, written from the app's stated wording) ---------- */
 const DEALER = /סוחר|יבואן/;
+// a recall of the high-voltage battery (index.html HV_BATTERY: read on the 3,543 recalls of the catalogue, 19.12.2026)
+const HV_BATT = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה/;
 // ownership order (20.10): the log gives months only and a month's transfers come in no set order, so within a month a dealer goes
 // first and a private owner last, and in the latest month the register's current owner type goes last (the same kind first, else any
 // fleet kind: the register and the log mix up company, leasing and rental). The current owner is the register's type when it names
@@ -531,7 +533,8 @@ function compare(c, X, P) {
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
   oneOf("identity.fuel", spec("דלק"), Ws.map(w => pickE(R.sug_delek_nm, w.delek_nm)));
   oneOf("identity.engine_cc", spec("נפח מנוע"), Ws.map(w => firstPosE(R.nefach_manoa, w.nefah_manoa)), numS);
-  { const reg = String(R.sug_delek_nm || ""), Wd = [...W, ...W0], tech = vals(Wd, "technologiat_hanaa_nm").join(" ").toUpperCase(), fuel = reg || vals(Wd, "delek_nm").join(" ");
+  // "לא ידוע" is no fuel (deep audit 12/2026: a trailer of 2001 read "בנזין"), and only a petrol fuel gets the petrol pill
+  { const unk = x => /לא ידוע/.test(String(x || "")) ? "" : String(x || ""), reg = unk(R.sug_delek_nm), Wd = [...W, ...W0], tech = vals(Wd, "technologiat_hanaa_nm").join(" ").toUpperCase(), fuel = reg || vals(Wd, "delek_nm").map(unk).filter(Boolean).join(" ");
     const exp = new Set();
     if (/^חשמל$/.test(reg.trim()) || (!reg && /חשמל/.test(fuel) && !/בנזין|דיזל/.test(fuel))) exp.add("חשמלי");
     // 22.11 (index.html driveType, product ce2109e1): the model's technology decides when it is there; the register writes חשמל/בנזין for a
@@ -541,7 +544,7 @@ function compare(c, X, P) {
     else if (/דיזל|סולר/.test(fuel)) exp.add("דיזל");
     else if (/טבעי|דחוס/.test(fuel)) exp.add("גז טבעי");   // compressed natural gas is not LPG (deep audit 12/2026, a city bus)
     else if (/גפ"?מ|גז/.test(fuel)) exp.add("גפ״מ");
-    else if (fuel) exp.add("בנזין");
+    else if (/בנזין/.test(fuel)) exp.add("בנזין");
     if (/היברידי/.test(tech) && /PLUG|פלאג/.test(tech)) { exp.add("היברידי"); exp.add("פלאג-אין"); }
     if (/חשמלי/.test(tech) && !/PLUG|פלאג|היברידי/.test(tech)) exp.add("חשמלי");
     check(c, "identity.drive_pill", exp.size ? exp.has(P.head.drive) : !P.head.drive, P.head.drive, [...exp].join(" / "), `sug_delek_nm=${reg} tech=${vals(Wd, "technologiat_hanaa_nm").join("|")}`); }
@@ -563,9 +566,11 @@ function compare(c, X, P) {
   // the 22.11 fixes ship; they sit in site-data-truth.mjs SOFT until then
   const recUnknown = P.head.msgs.some(t => /מידע על ריקולים לא זמין/.test(t));
   // F1: an active car the public register also holds (a taxi, a bus, a driving-school car) says so on the page, beside the private owner line; so do a
-  // heavy one beside it and a vehicle found in the public register alone (deep audit 12/2026: a minibus and a Sprinter with "no red flags")
+  // heavy one beside it and a vehicle found in the public register alone (deep audit 12/2026: a minibus and a Sprinter with "no red flags"), and a bus
+  // of the heavy register that borrows its dates from its public row (deep audit 12/2026: three buses with "no red flags"; sameCar never holds there)
   const pubRow = (X.sets.public || [])[0], topRow = X.primary && (X.sets[X.primary] || [])[0];
-  const pubUse = !!pubRow && !(pubSt(pubRow) || {}).gone && (X.primary === "public" || /^(active|heavy)$/.test(X.primary || "") && sameCarR(topRow, pubRow));
+  const pubMainR = X.primary === "public" || X.lent.has("public");
+  const pubUse = !!pubRow && !(pubSt(pubRow) || {}).gone && (pubMainR || /^(active|heavy)$/.test(X.primary || "") && sameCarR(topRow, pubRow));
   const pubType = pubUse ? sp(pubRow.sug_rechev_nm || R.sug_rechev_nm || "רכב ציבורי") : "";
   if (pubUse || ins.some(t => /במאגר הרכב הציבורי/.test(t)))
     check(c, "status.public_use", pubUse === ins.some(t => /במאגר הרכב הציבורי|מונית/.test(t)), ins.join(" | ").slice(0, 120), pubUse ? `an insight that the car is in the public register (${pubType})` : "(none)", `${regs}; public sug_rechev_nm=${pubRow ? pubRow.sug_rechev_nm || "" : "-"} owner="${R.baalut || ""}"`);
@@ -585,6 +590,11 @@ function compare(c, X, P) {
       if (inactive) check(c, "status.transfer_inactive", xs.every(b => b.rows.some(r => r.k === "bad" && /לא פעיל/.test(r.t))), rowsT, "a row to settle: the car is registered as inactive", regs);
       if (pubUse) check(c, "status.public_now", xs.every(b => b.rows.some(r => r.k === "warn" && /רכב ציבורי/.test(r.t))), rowsT, `a row to settle: still registered as public (${pubType})`,
         `public bitul_cd=${pubRow.bitul_cd ?? ""} tokef_dt=${pubRow.tokef_dt || ""}; ${regs}`);
+      // the vehicle's own public registration (a taxi or a bus) is not asked to have been "converted to private"; a private car's old one is
+      if (pubUse) { const insT = (cardOf(P, "overview", /^מידע חשוב/) || {text: ""}).text;
+        const pt = [...xs.flatMap(b => b.rows).filter(r => /רכב ציבורי/.test(r.t)).map(r => r.t), ...(/במאגר הרכב הציבורי/.test(insT) ? [insT.slice(insT.indexOf("במאגר הרכב הציבורי"))] : [])];
+        check(c, "status.public_wording", pt.length > 0 && pt.every(t => /הוסב לפרטי/.test(t) !== pubMainR), pt.map(t => t.slice(0, 50)).join(" / ").slice(0, 160),
+          pubMainR ? "the vehicle's own public registration: what the transfer needs, not 'converted to private'" : "still registered as public: check it was converted to private", regs); }
       const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|בלי רשימת רכבים/.test(r.t));
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", ""); } }
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
@@ -670,7 +680,9 @@ function compare(c, X, P) {
       check(c, "owners.hands", shown === exp, shown, exp, ev);
       const pill = P.head.pills.find(p => /יד |אצל סוחר/.test(p)) || "";
       check(c, "owners.hands_pill", pill === exp, pill, exp, "");
-      const expTl = own.slice().reverse().map((r, i) => `${fd(r.baalut_dt)} ${sp(r.baalut)}${i === 0 && inLog ? (cancelled ? "אחרון" : "נוכחי") : ""}`).join(" / ");
+      // the current record carries the register's type when it names another fleet kind (deep audit 12/2026: "rental company now" beside "החכר")
+      const regN = r => regK !== "other" && regK !== ownK(r.baalut) ? ` · במאגר הרכבים: ${sp(R.baalut)}` : "";
+      const expTl = own.slice().reverse().map((r, i) => `${fd(r.baalut_dt)} ${sp(r.baalut)}${i === 0 && inLog ? regN(r) + (cancelled ? "אחרון" : "נוכחי") : ""}`).join(" / ");
       const shTl = card ? card.timeline.map(t => `${t.time} ${t.text}`).join(" / ") : "";
       check(c, "owners.timeline", sp(shTl) === sp(expTl), shTl, expTl, "");
       // months held: to the next transfer's month, the current owner to this month (or to the month the car left the road)
@@ -776,7 +788,15 @@ function compare(c, X, P) {
       // BMW's electric iX1 to iX3 are the X1 to X3 with another drive: a BMW row that names X<n> beside an electric BMW (IX, IX1, I4) covers them
       // (index.html recallParse; deep audit 12/2026: an iX2 beside the brake recalls of "IX,IX1,X1,X2,X5,X6,XM,5,7")
       const ixN = /ב ?מ ?וו|BMW/i.test(String(R.tozeret_nm || "")) ? (names.map(n => J(n).match(/^IX([1-3])(?!\d)/)).find(Boolean) || [])[1] : null;
+      // a high-voltage battery recall is the electric or hybrid version's: a car whose model row says a plain engine (or a diesel with no row) is left
+      // out of it (index.html HV_BATTERY, recallCar plainEngine; deep audit 12/2026: two battery recalls on a diesel Berlingo). Read as the app reads it, from
+      // each row it can take as the car's model row: plainSome leaves the row out of the name match, plainAll asks that none is shown
+      const plainOf = w => { const tech = String((w && w.technologiat_hanaa_nm) || R.technologiat_hanaa_nm || "").toUpperCase(), reg = String(R.sug_delek_nm || ""), fuelNm = String(reg || (w && w.delek_nm) || "").trim();
+        const drive = /חשמלי/.test(tech) || fuelNm === "חשמל" ? "ev" : /PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && (/חשמל\//.test(reg) || /חשמל\//.test(fuelNm))) ? "phev" : /היברידי/.test(tech) ? "hybrid" : tech || fuelNm ? "ice" : null;
+        return drive === "ice" && (/רגיל/.test(tech) || !tech && /דיזל/.test(fuelNm)); };
+      const plainSome = Ws.some(plainOf), plainAll = Ws.every(plainOf), hvR = r => HV_BATT.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
       const cls = r => { const ps = partsOf(r).map(tk);
+        if (plainSome && hvR(r)) return "no";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
         if (ps.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
@@ -818,6 +838,8 @@ function compare(c, X, P) {
       const lag = catIds ? miss.filter(x => !catIds.has(String(x.r.RECALL_ID))) : [];
       for (const x of lag) NOTES.push(`${c.id}: recall #${x.r.RECALL_ID} (${x.r.SHNAT_RECALL}) names this model but is not in the catalogue yet (it is rebuilt daily)`);
       const miss2 = miss.filter(x => !lag.includes(x));
+      if (plainAll) { const hv = shown.filter(x => HV_BATT.test(x.b) && !RECALL_LIST.some(r => fits1(x, r) && links && links[r.RECALL_ID] && links[r.RECALL_ID][lk]));
+        check(c, "recalls.hv_on_plain", !hv.length, hv.map(x => x.b.slice(0, 50)).join(" / ") || "(none)", "(no high-voltage battery recall on a plain petrol or diesel car)", `sug_delek_nm=${R.sug_delek_nm || ""} tech=${Ws.map(w => w.technologiat_hanaa_nm || "").join("|")}`); }
       if (br) check(c, "recalls.model_missing", !miss2.length, `${shown.length} rows shown`, miss2.map(x => `#${x.r.RECALL_ID} DEGEM="${x.r.DEGEM}" ${x.r.SHNAT_RECALL} "${descOf(x.r).slice(0, 40)}"`).join("; "), `car kinuy=${R.kinuy_mishari} degem_nm=${R.degem_nm} year=${y} brand=${br}`);
       else NOTES.push(`${c.id}: missing-row check skipped (no brand mapping for "${R.tozeret_nm}")`);
       // a shown row that names no part of this model: the catalogue's own rows (a sister brand, or a recall only the per-car list names) explain it
@@ -985,7 +1007,9 @@ function compare(c, X, P) {
       const vt = (g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {}).v || "";
       check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && /\d+–\d+/.test(vt), vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", "");
       // an inactive car's range is a car on the road's: the card says so (deep audit 12/2026: a car off the road since 2017 valued as one that drives)
-      if (inactive && /\d+–\d+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs); }
+      if (inactive && /\d+–\d+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs);
+      // so is a public registration that stands: the range is a private car's (deep audit 12/2026: two taxis of 2026 valued as private cars)
+      if (pubUse && !cancelled && /\d+–\d+/.test(vt)) check(c, "value.public_note", card.notes.some(t => /רשום כרכב ציבורי/.test(t)), (card.notes.find(t => /ציבורי/.test(t)) || "(no note)").slice(0, 60), `a note that the vehicle is registered as public (${pubType})`, regs); }
     else { const want = cancelled ? "הרכב ירד מהכביש, ולכן אין לו הערכת שווי." : imp ? "מחירון היבואן הרשמי לא חל על רכב ביבוא אישי, ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי.";
       // since 1.39 the card also holds the asking-price field and the save button, so the sentence is read inside it; a car off the road has no price card
       const vf = sp(card.text); check(c, "value.fallback", (cancelled && !vf) || (vf.includes(want) && !/\d+–\d+/.test(vf)), vf.slice(Math.max(0, vf.indexOf("אין") - 10), Math.max(0, vf.indexOf("אין")) + 80) || vf.slice(0, 80), want, ""); } }

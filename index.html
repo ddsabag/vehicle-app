@@ -250,6 +250,7 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .timeline .dur{grid-column:3;font-size:.78rem;color:var(--muted)}
 .timeline time{font:500 .92rem var(--f-num);color:var(--muted);direction:ltr;text-align:right}
 .timeline .now{font-size:.78rem;font-weight:700;color:var(--tc);background:var(--tb);padding:1px 7px;border-radius:999px;margin-inline-start:8px}
+.timeline .reg{font-size:.78rem;color:var(--muted)}
 .recall{border-inline-start:3px solid var(--bad);padding-inline-start:12px}
 .recall b{display:block}
 .skl{display:flex;flex-direction:column;gap:12px}.skl .card{gap:10px}.s{display:block;height:14px;border-radius:8px;background:linear-gradient(90deg,var(--soft) 25%,var(--line) 45%,var(--soft) 65%);background-size:300% 100%}.s.h24{height:24px}.s.h18{height:18px}.s.w90{width:90%}.s.w70{width:70%}.s.w60{width:60%}.s.w50{width:50%}.s.w40{width:40%}.sr{display:flex;gap:8px}.sr.g4{display:grid;grid-template-columns:repeat(4,1fr)}.s.pill-s{height:26px;width:84px;border-radius:999px}.s.blk{height:58px;border-radius:12px}@media (prefers-reduced-motion:no-preference){.s{animation:shim 1.4s ease-in-out infinite}}@keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
@@ -2142,7 +2143,9 @@ function fuelKind(D){ const t = String(D.pick(D.v.sug_delek_nm, D.w.delek_nm) ||
    and keeps "חשמל/בנזין" for plug-ins only. */
 function driveType(D){
   const tech = String(D.w.technologiat_hanaa_nm || D.v.technologiat_hanaa_nm || "").toUpperCase();
-  const reg = String(D.v.sug_delek_nm || ""), fuel = String(D.pick(D.v.sug_delek_nm, D.w.delek_nm) || "");
+  // "לא ידוע" ("לא ידוע קוד 0" in the register, "לא ידוע קוד" in model rows) is no fuel: a trailer of 2001 read "בנזין" (deep audit 12/2026)
+  const known = x => empty(x) || /לא ידוע/.test(String(x)) ? "" : x;
+  const reg = String(known(D.v.sug_delek_nm) || ""), fuel = String(D.pick(known(D.v.sug_delek_nm), known(D.w.delek_nm)) || "");
   if (fuelKind(D) === "ev" || tech.includes("חשמלי")) return {k: "ev", label: "חשמלי"};
   // the model's technology decides when it is there: the register writes חשמל/בנזין for a regular hybrid too (data audit 19.11, CR-Z 2012)
   if (/PLUG|פלאג|נטען/.test(tech) || (!tech && /חשמל\//.test(reg))) return {k: "phev", label: "פלאג-אין"};
@@ -2151,7 +2154,7 @@ function driveType(D){
   // compressed natural gas is another fuel than LPG (deep audit 12/2026: a city bus on "גז טבעי דחוס" was labelled גפ״מ)
   if (/טבעי|דחוס/.test(fuel)) return {k: "cng", label: "גז טבעי"};
   if (/גפ"?מ|גז/.test(fuel)) return {k: "lpg", label: "גפ״מ"};
-  return fuel ? {k: "petrol", label: "בנזין"} : null;
+  return /בנזין/.test(fuel) ? {k: "petrol", label: "בנזין"} : null;   // another fuel the app does not name gets no pill, never "בנזין"
 }
 const PLUGIN_FUEL = "ברכב פלאג-אין נתוני הפליטה הרשמיים משקללים נסיעה על חשמל, ולכן המאגר לא נותן צריכת דלק אמיתית. הצריכה תלויה בכמה טוענים את הרכב, ולכן אין כאן הערכת צריכה ועלות דלק.";
 function costs(D){
@@ -2716,7 +2719,9 @@ function recallCar(v, w, p){
   if (vwVan || (vw && /^T[4-6]$/.test(tgen || ""))) names.add("TRANSPORTER");   // a CARAVELLE, MULTIVAN or "T5" of those vans is a Transporter (TRANSPORTER recalls hold them)
   if (vw && names.has("CC")) names.add("PASSAT");   // the CC is the Passat CC renamed
   const lex = (m = t0.match(LEX_NUM)) ? {fam: m[1], num: m[1] + m[2]} : LEX_FAM.test(t0) ? {fam: t0, num: /^\d{3}/.test(bare[1] || "") ? t0 + bare[1].slice(0, 3) : null} : null;
-  return {drive, fuel, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
+  const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
+  return {drive, fuel, plainEngine, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -2762,9 +2767,16 @@ function recallItemFits(it, car, p){
   if (it.lex && car.lex && it.lex.some(d => d.num ? d.num === car.lex.num : d.fam === car.lex.fam)) return true;
   return recallLead(it, car, p);
 }
+/* A recall of the high-voltage battery is the electric or hybrid version's: the list often names the model alone (C4,BERLINGO for the electric C4 and
+   Berlingo, the catalogue's BERLINGO rows hold both; X5 for the plug-in; MINI for the Cooper SE), so a car with a plain petrol or diesel engine is
+   left out of it (deep audit 12/2026: two battery recalls on a diesel Berlingo, "may delay the transfer"). Read on the 3,543 recalls of the catalogue
+   (19.12.2026): 69 name such a battery. Not "מתח גבוה" alone: Mercedes writes it of a mild hybrid's starter-generator (16277); not "תא הסוללה", which
+   can be the compartment of a 12-volt battery. The per-car list still adds a recall it holds for this model and year (learnedRecalls) */
+const HV_BATTERY = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה/;
+const hvRecall = r => HV_BATTERY.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
 function matchModelRecalls(rows, v, models, w){
   const p = recallParse(rows, models), car = recallCar(v, w, p), year = num(v.shnat_yitzur);
-  return rows.filter(r => (p.items.get(r) || []).some(it => recallItemFits(it, car, p)))
+  return rows.filter(r => (p.items.get(r) || []).some(it => recallItemFits(it, car, p)) && !(car.plainEngine && hvRecall(r)))
     .map(r => {
       // the production year the register keeps can be a year past the build (a car built in December is often registered as the next year's), so a year
       // just outside the build range is "not known" (near), not "other years" (the ministry's per-car list: 745 of 909 such misses were one year after)
@@ -3175,8 +3187,10 @@ async function fetchVehicle(plate, signal, onProgress){
   const off = mains[0] && (/^cancel/.test(mains[0].key) || !!(ps && ps.gone));
   // a vehicle with a live row in the public register is a taxi, a bus or a driving-school car: one found in the active or heavy register beside it
   // (11/2026: shown as "פרטי"; the row's licence date is the car's own, so the registration still stands), or one found in the public register alone
-  // (deep audit 12/2026: a minibus and a Sprinter with "no red flags")
-  const pubUse = mains[0] && pub && !(pubState(pub) || {}).gone && (mains[0].key === "public" || /^(active|heavy)$/.test(mains[0].key) && sameCar(top, pub))
+  // (deep audit 12/2026: a minibus and a Sprinter with "no red flags"). A bus is in the heavy register with no dates and borrows them from its public
+  // row (lendsDates: sameCar never holds there), so a lent public row is the vehicle's own too (deep audit 12/2026: three buses with "no red flags")
+  const pubMain = !!mains[0] && (mains[0].key === "public" || lent.has("public"));
+  const pubUse = mains[0] && pub && !(pubState(pub) || {}).gone && (pubMain || /^(active|heavy)$/.test(mains[0].key) && sameCar(top, pub))
     ? String(pub.sug_rechev_nm || "").trim() || "רכב ציבורי" : null;
   const primary = ps ? {...mains[0], ...(ps.gone ? {status: "ירד מהכביש", tone: "bad"} : {status: ps.status, tone: "warn"})} : mains[0];
 
@@ -3184,7 +3198,7 @@ async function fetchVehicle(plate, signal, onProgress){
     title: (nm => [/^[A-Za-z]/.test(make) && nm.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/i.test(nm.slice(make.length)) ? "" : make, nm].filter(Boolean).join(" "))(niceModel(model)) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear,
-    isCancelled: off, hold, pubUse, datesFrom};
+    isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom};
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twr".indexOf(a) - "twr".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge)
   D.cost = costs(D);
@@ -3227,6 +3241,8 @@ const kmNormal = a => {
   const lo = 19500 * Math.min(a, 4) + 16200 * Math.max(0, a - 4);
   return {lo, hi: lo + 22000, below: Math.max(0.8, Math.min(2.5, 2.1 - 0.14 * (a - 4))), above: Math.max(0.5, Math.min(3, 2.5 - 0.3 * (a - 4)))};
 };
+/* the public row is the vehicle's own registration (a taxi or a bus), not an old one beside a private car's; a copy saved before 12/2026 has no pubMain */
+const pubOwn = D => D.pubMain ?? !!(D.primary && D.primary.key === "public");
 function buildInsights(D){
   const v = D.v, out = []; const add = (level, title, text, priv) => out.push({level, title, text, priv});
   const now = new Date();
@@ -3237,7 +3253,7 @@ function buildInsights(D){
   // a deposited licence or a removal from the road in the public register: the ministry's own words and date
   // the public row is live (pubUse): the vehicle is registered as public now, not "used or still used" (deep audit 12/2026: taxis of 2024-2025 whose
   // public licence runs to 2027, read by the buyer as a private car)
-  if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, D.primary && D.primary.key === "public"
+  if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, pubOwn(D)
     ? "הרכב רשום במאגר הרכב הציבורי של משרד התחבורה, כרכב ציבורי. רכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, ומבקשים מהמוכר את היסטוריית הטיפולים."
     : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.");
   if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`);
@@ -4516,8 +4532,12 @@ function tabOverview(D){
   if (D.own.length) {
     // newest first, with how long each owner held the car; "נוכחי" only on the record the register agrees is the current owner
     const cur = ownNow(D), spans = ownSpans(D), n = D.own.length;
+    // the register's current owner type, when it names another fleet kind than the log's last record (one owner: ownNow): said on that record, so
+    // "registered now to a rental company" has its source beside "החכר" (deep audit 12/2026; 19.12.2026 the registers hold 42,498 active cars on
+    // "השכרה" and the log 43,414 such records, which CKAN's distinct query does not list)
+    const regNote = r => { const k = ownKindOf(v.baalut); return k !== "other" && k !== ownKindOf(r.baalut) ? `<small class="reg"> · במאגר הרכבים: ${esc(String(v.baalut).trim())}</small>` : ""; };
     const li = (r, i) => { const isNow = i === n - 1 && cur.inLog, m = spans[i];
-      return `<li${isNow ? ' class="cur"' : ""}><span class="dot"></span><time>${esc(fmtDate(r.baalut_dt))}</time><span>${esc(r.baalut || "")}${isNow ? `<span class="now">${D.isCancelled ? "אחרון" : "נוכחי"}</span>` : ""}</span>${m === null ? "" : `<small class="dur">${esc(fmtSpan(m) + (i < n - 1 ? "" : D.isCancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום"))}</small>`}</li>`; };
+      return `<li${isNow ? ' class="cur"' : ""}><span class="dot"></span><time>${esc(fmtDate(r.baalut_dt))}</time><span>${esc(r.baalut || "")}${isNow ? regNote(r) : ""}${isNow ? `<span class="now">${D.isCancelled ? "אחרון" : "נוכחי"}</span>` : ""}</span>${m === null ? "" : `<small class="dur">${esc(fmtSpan(m) + (i < n - 1 ? "" : D.isCancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום"))}</small>`}</li>`; };
     const nowLine = cur.inLog ? "" : `<div class="own-now"><b>${ownNowKey(D)}: ${esc(v.baalut)}</b><span>לפי מאגר הרכבים. ההעברה הזו לא מופיעה בהיסטוריית הבעלויות שלמטה.</span></div>`;
     html.push(card("היסטוריית בעלויות", "users", "violet",
       `${foLine}${nowLine}<ol class="timeline">${D.own.map(li).reverse().join("")}</ol>
@@ -4705,8 +4725,11 @@ function priceCard(D){
   const askRow = plate ? `<div class="qsec bq0">המחיר שהמוכר מבקש</div>
     <div class="askrow"><input class="inp" id="askIn" inputmode="numeric" placeholder="₪" value="${ask ? fmtN(ask) : ""}" aria-label="המחיר המבוקש"><button type="button" class="link-btn" data-act="candSave">${ico("star")}${it ? "עדכון" : "שמירה כמועמד"}</button></div>
     ${f.fair ? askGauge(ask, f.fair) : ""}${vd ? `<p class="vd n">${esc(vd.t)}</p>` : ""}` : "";
+  // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it (deep audit 12/2026: two taxis
+  // of 2026 valued as private cars)
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
+     ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}
      <p class="note">הערכה בלבד, לפי מחירון, שנה, ק״מ וידיים. היא לא יודעת את מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
      <p class="note">לחוות דעת שנייה: מחירון לוי יצחק, או מדריך המחירים של יד2.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
@@ -4765,7 +4788,7 @@ function transferCheck(D, pub){
   if (D.importKind) add("unk", "רכב ביבוא אישי. בררו במשרד הרישוי אם יש מגבלה על מכירה.", {id: "import", note: 1});
   else if (failed("import")) add("unk", "מאגר היבוא האישי לא ענה עכשיו, ולכן יבוא אישי לא נבדק.", {id: "import", reg: 1});
   // a live public registration is settled before the deal (deep audit 12/2026: a taxi licensed to 2027 shown as a note)
-  if (D.pubUse) add("warn", D.primary && D.primary.key === "public" ? `הרכב רשום כרכב ציבורי (${D.pubUse}). בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, לפני העסקה.`
+  if (D.pubUse) add("warn", pubOwn(D) ? `הרכב רשום כרכב ציבורי (${D.pubUse}). בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, לפני העסקה.`
     : `לפי מאגר הרכב הציבורי, הרכב עדיין רשום כרכב ציבורי (${D.pubUse}). בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, לפני העסקה.`, {id: "public"});
   else if (failed("public")) add("unk", "מאגר הרכב הציבורי לא ענה עכשיו, ולכן רישום ציבורי לא נבדק.", {id: "public", reg: 1});
   add("unk", "שעבוד לא מופיע במאגרי משרד התחבורה. בודקים ברשם המשכונות, בחינם.", {id: "lien", link: ["https://www.gov.il/he/service/pawn_perusal", "lien", "בדיקה ברשם המשכונות"]});
