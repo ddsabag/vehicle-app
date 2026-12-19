@@ -1,0 +1,46 @@
+{
+ "at": "2026-12-13T07:21:57.862Z",
+ "by": "claude-sonnet-5-5",
+ "suggestions": [
+  {
+   "about": "mag:img:2026-11 / magazine-2026-11 / mag:img:recalls-2026-12",
+   "change": "Merge the magazine image alerts and the magazine publish alert into one episode key per issue, e.g. mag:2026-11. Drop the image-wait alerts from day to summary unless a person has to act.",
+   "why": "mag:img:2026-11 (12-06 09:24) and magazine-2026-11 (12-06 14:18) were two loud day alerts for one issue. mag:img:recalls-2026-12 was loud on 12-10 and is still open."
+  },
+  {
+   "about": "wf:UI guardian (browser)",
+   "change": "Collapse the night, ring and fixed steps into one summary line. Let the bot retry once and page only if the retry fails. Keep the night item out of the morning ring if it was already fixed.",
+   "why": "On 12-08 it was queued at night (04:21), rang at 07:21 and was fixed at 13:41. That is three steps for one episode, and a bot could have handled it."
+  },
+  {
+   "about": "pipe:errors",
+   "change": "Lower it to summary when it is auto-fixed. Raise it to day only if it is still failing after a set time, e.g. 2h.",
+   "why": "It was loud at 09:21 on 12-09 and fixed at 22:34. It rang by day for a problem that fixed itself."
+  },
+  {
+   "about": "seo:daily",
+   "change": "Stop writing a new queued entry each run. Update one daily digest, and surface it only when something changes.",
+   "why": "It queued 7 times in one week, all silent with section none, and has been open since 12-09 without any change."
+  },
+  {
+   "about": "stl:update:2026-12-06",
+   "change": "Dedupe repeated queued entries for the same key into one, with a count.",
+   "why": "It was queued 3 times on 12-06 (08:15, 08:19, 14:02) with no change in state."
+  },
+  {
+   "about": "catalog:info / catalog",
+   "change": "Merge the catalog:info and catalog keys into one episode. Send the info line once per episode, not on 3 different days.",
+   "why": "catalog:info was queued on 12-07, 12-10 and 12-11, and catalog was loud on 12-09. These look like one thread."
+  },
+  {
+   "about": "stale open items (copy:2026-11-23, copy:2026-11-30, copy:2026-12-07, stl:update:",
+   "change": "Auto-close each old item when its newer one arrives (copy:*, stl:update:*), or send one weekly reminder listing what is still waiting.",
+   "why": "Several summary items have been open for 1–3 weeks, and newer ones of the same kind keep piling up."
+  },
+  {
+   "about": "ceo:weekly:2026-11-29 / comp:2026-12 / truth:deep",
+   "change": "Check whether a person is really needed. If so, send one weekly reminder, and if not, let a bot close them or drop them to summary.",
+   "why": "They are day-level items open for 1–2 weeks, with no action in the ledger this week."
+  }
+ ]
+}
