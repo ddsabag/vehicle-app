@@ -5,21 +5,21 @@
   {
    "id": "fresh",
    "he": "תאריכי הטסט במאגר לא מתעדכנים",
-   "value": 3,
+   "value": 2,
    "limit": "עד 3 ימים",
    "ok": true
   },
   {
    "id": "tests",
    "he": "נרשמו מעט מדי טסטים בשבוע האחרון",
-   "value": 0.73,
+   "value": 0.74,
    "limit": "לפחות מחצית מהקצב הרגיל",
    "ok": true
   },
   {
    "id": "renewal",
    "he": "רכבים רבים עברו טסט בלי חידוש רישיון במאגר",
-   "value": 1217,
+   "value": 1223,
    "limit": "עד 5,000",
    "ok": true
   },
@@ -40,7 +40,7 @@
   {
    "id": "owners",
    "he": "סוג הבעלות הנוכחי לא תואם את היסטוריית הבעלויות",
-   "value": 0.00149,
+   "value": 0.00148,
    "limit": "עד 0.5%",
    "ok": true
   },
@@ -48,7 +48,7 @@
    "id": "km",
    "he": "נתוני הק״מ בטסט חסרים",
    "value": {
-    "rows": 2524359,
+    "rows": 2524240,
     "share": 0.702
    },
    "limit": "לפחות 2 מיליון שורות, 60% עם ק״מ",
@@ -98,13 +98,13 @@
   }
  ],
  "info": {
-  "activeCars": 4204566,
-  "testsPerDayLastWeek": 6145,
-  "testsPerDayUsual": 8472,
-  "publicCancelledForGood": 3363,
-  "motoInImport": 1833,
-  "heavyInPublic": 36511,
-  "carsWithOwnershipLog": 2514870,
-  "ownerTypeNotInLatestMonth": 3736
+  "activeCars": 4203898,
+  "testsPerDayLastWeek": 6276,
+  "testsPerDayUsual": 8473,
+  "publicCancelledForGood": 3353,
+  "motoInImport": 1832,
+  "heavyInPublic": 36508,
+  "carsWithOwnershipLog": 2514742,
+  "ownerTypeNotInLatestMonth": 3726
  }
 }
