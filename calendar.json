@@ -1,5 +1,5 @@
 {
- "at": "2026-12-19T18:31:42Z",
+ "at": "2026-12-20T07:31:37Z",
  "open": [
   {
    "id": "wait-ceo-chores-0212",
@@ -1524,8 +1524,12 @@
    "what": "פוסט מהערכה השבועית",
    "src": "auto",
    "st": {
-    "facebook": "planned",
-    "instagram": "planned"
+    "facebook": "done",
+    "instagram": "done"
+   },
+   "link": {
+    "facebook": "https://www.facebook.com/1424085817452110_122120307789516900",
+    "instagram": "https://www.instagram.com/p/DhKSGqrkWqv/"
    },
    "q": [
     "2026-12-17/k11-post"
