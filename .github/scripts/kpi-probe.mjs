@@ -329,6 +329,7 @@ function kpis(d, S) {
   { const Q = d.playSrc;
     if (Q && Q.error) notes.play_sources = "הקריאה של מקורות ההתקנות מ-Google Play נכשלה: " + Q.error;
     else if (Q) { out.play_sources = Q;
+      notes.play_sources_scope = "play_sources הוא כל המדינות יחד (בקובץ לפי מקור אין עמודת מדינה), ו-installs.play הוא ישראל בלבד, מהקובץ לפי מדינה, כמו בלוח. לכן המספרים שלהם בדף החנות לא אמורים להיות שווים.";
       if (!Object.keys(Q.kinds).length) notes.play_sources = "בדוחות של Google Play לא נמצא קובץ מקורות לחודשים של החלון (רק לפי מדינה). files: כל הקבצים שנמצאו."; } }
 
   return { out, notes, end };
