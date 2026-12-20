@@ -827,6 +827,7 @@ body:has(> .snack) .sheet-in{padding-bottom:calc(84px + env(safe-area-inset-bott
   html.web .chead{top:60px}
   html.web .chead .ch-b:has(.ch-l){width:auto;height:40px;margin-inline:4px;padding:0 14px 0 12px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:.9rem}
   html.web .chead .ch-b:has(.ch-l) svg.i{width:19px;height:19px}
+  html.web .chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}   /* the filled save button (1.41) keeps its fill here: the outlined pill above outranks the phone rule and painted it white on white */
   html.web .chead .ch-l{display:inline}
   html.web body[data-screen=car] .tabs{top:113px;scroll-margin-top:113px}
   html.web body[data-screen=car] [data-fold],html.web body[data-screen=car] #tabpanel > *{scroll-margin-top:184px}
@@ -995,6 +996,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
   html.web .tabs button:not([aria-selected=true]):hover{background:var(--soft);color:var(--fg)}
   html.web .head[data-fold]:hover{background:var(--soft)}
   html.web :is(.ch-b,.ch-doc,.icon-btn,.vh-cmp:not(.on)):hover{background:var(--soft)}
+  html.web .chead .ch-b.star:has(.ch-l):hover{background:var(--accent)}   /* the filled save button keeps its fill under the pointer (only brighter), at every width */
   html.web :is(.vh-add,.vh-cmp.on,.appbox .btn,.sb-btn,.snack button,.go2):hover{filter:brightness(1.1)}
   html.web :is(.webcta,.more,.hr-h .lnk):hover{text-decoration:underline}
 }
