@@ -57,3 +57,35 @@ export function siteHeader({ base = "https://luchit.app/", style = true } = {}) 
 // the field's background, so the forms' markup stays as it is. It stays yellow in both themes, as the app's.
 const IL = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="34" height="60" viewBox="0 0 34 60"><rect width="34" height="60" fill="#1d4ea8"/><text x="17" y="50" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">IL</text></svg>`).replace(/'/g, "%27");
 export const PF_INPUT = `form.pf input{flex:1;min-width:0;box-sizing:border-box;min-height:54px;font-family:inherit;font-size:1.35rem;font-weight:700;padding:6px 10px 6px 44px;border:3px solid #0b0b0b;border-radius:9px;background:#f6c500 url("${IL}") left center/34px 100% no-repeat;color:#111;direction:ltr;text-align:center;letter-spacing:.05em}form.pf input::placeholder{color:rgba(0,0,0,.42);font-size:1.05rem;font-weight:600}form.pf input:focus-visible{outline:3px solid #2457c5;outline-offset:2px}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) form.pf input:focus-visible{outline-color:#7ea3f2}}:root[data-theme="dark"] form.pf input:focus-visible{outline-color:#7ea3f2}`;   // dark: the ring keeps 3:1 (WCAG 1.4.11)
+
+// ONE plate field for every content page (site design review 20.12, recommendation 2; Dudu chose all seven): the app's yellow plate with the
+// blue IL / ישראל strip, the digits in the plate's typeface (IBM Plex Mono at the 500 weight the site loads), the example as a hint
+// ("למשל", in the text font and in reading order), a worded button and a short trust line. It looks like the home page's plate in index.html,
+// stays yellow in both themes, and brings its own colours (the pages' palettes differ), as the footer does. The GET form opens the check on
+// the home page (?plate=). Product owns it; pages.mjs, landing.mjs and magazine*.mjs place it (SEO). PF_INPUT stays until no page uses it.
+const PC_FONT = `@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:optional;src:url(https://luchit.app/lib/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`;
+export const PLATE_CSS = PC_FONT + `form.pcheck{--pc-card:#fff;--pc-line:#dfe4ec;--pc-fg:#151a24;--pc-ac:#2457c5;--pc-ac-fg:#fff;background:var(--pc-card);border:1px solid var(--pc-line);border-radius:16px;padding:14px 14px 12px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.05);box-sizing:border-box;text-align:start}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) form.pcheck{--pc-card:#1c2330;--pc-line:#2b3444;--pc-fg:#e9edf3;--pc-ac:#7ea3f2;--pc-ac-fg:#0e121a;box-shadow:none}}
+:root[data-theme="dark"] form.pcheck{--pc-card:#1c2330;--pc-line:#2b3444;--pc-fg:#e9edf3;--pc-ac:#7ea3f2;--pc-ac-fg:#0e121a;box-shadow:none}
+form.pcheck label{display:block;margin:0 2px 8px;color:var(--pc-fg);font:700 1.05rem/1.35 Assistant,system-ui,sans-serif}
+form.pcheck .pr{display:flex;gap:8px;align-items:stretch}
+form.pcheck .pl{flex:1;min-width:0;display:flex;direction:ltr;height:64px;box-sizing:border-box;background:#f6c500;border:3px solid #0b0b0b;border-radius:9px;overflow:hidden}
+form.pcheck .pl:focus-within{box-shadow:0 0 0 3px var(--pc-card),0 0 0 5px var(--pc-ac)}
+form.pcheck .il{flex:0 0 auto;min-width:40px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 3px 7px;background:#1d4ea8;color:#fff;font:700 11px/1.15 Assistant,system-ui,sans-serif}
+form.pcheck input{flex:1;min-width:0;width:100%;box-sizing:border-box;margin:0;border:0;border-radius:0;background:transparent;color:#111;font:500 clamp(1.3rem,7vw,1.7rem)/1 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-align:center;padding:0 6px;outline:none;-webkit-appearance:none;appearance:none}
+form.pcheck input.long{font-size:clamp(1.05rem,5.2vw,1.35rem)}form.pcheck input::placeholder{color:rgba(0,0,0,.42);opacity:1}
+form.pcheck input:placeholder-shown{direction:rtl;font:700 clamp(1rem,5vw,1.3rem)/1 Assistant,system-ui,sans-serif;letter-spacing:0}
+form.pcheck button{flex:0 0 auto;display:flex;align-items:center;gap:6px;min-height:64px;padding:0 16px 0 14px;border:0;border-radius:9px;background:var(--pc-ac);color:var(--pc-ac-fg);font:700 1.05rem/1 Assistant,system-ui,sans-serif;cursor:pointer}
+form.pcheck button:focus-visible{outline:3px solid var(--pc-ac);outline-offset:2px}
+form.pcheck button svg{width:21px;height:21px;flex:0 0 auto}
+form.pcheck ul{list-style:none;margin:9px 2px 0;padding:0;display:flex;flex-wrap:wrap;gap:3px 14px;color:var(--pc-fg);font:700 .9rem/1.4 Assistant,system-ui,sans-serif}
+form.pcheck li{display:flex;align-items:center;gap:5px;margin:0}form.pcheck li svg{width:16px;height:16px;flex:0 0 auto;color:var(--pc-ac)}
+@media (max-width:359px){form.pcheck input{font-size:1.2rem;letter-spacing:.02em;padding:0 4px}form.pcheck input.long{font-size:1rem}form.pcheck button{width:64px;padding:0;justify-content:center}form.pcheck button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}`;
+const PC_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const PC_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>`;
+// label: the line above the plate, in the page's words (escaped here); id: unique on the page; trust: the short line under it, true on
+// content pages: free, no sign-up, and where the data comes from
+export function plateForm({ action = "https://luchit.app/", label = "בדיקת רכב לפי מספר רישוי", id = "pl", trust = ["בחינם", "בלי הרשמה", "ממאגרי משרד התחבורה"] } = {}) {
+  const e = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return `<form class="pcheck" action="${e(action)}" method="get" role="search"><label for="${e(id)}">${e(label)}</label><div class="pr"><span class="pl"><span class="il" aria-hidden="true"><span>IL</span><span>ישראל</span></span><input id="${e(id)}" name="plate" inputmode="numeric" autocomplete="off" enterkeyhint="search" maxlength="12" oninput="this.classList.toggle('long',this.value.length>7)" pattern="[0-9\\-\\s]{5,12}" required placeholder="למשל 76-543-21"></span><button type="submit">${PC_SEARCH}<span>בדיקה</span></button></div>${trust && trust.length ? `<ul>${trust.map((t) => `<li>${PC_CHECK}${e(t)}</li>`).join("")}</ul>` : ""}</form>`;
+}
