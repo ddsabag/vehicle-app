@@ -34,27 +34,15 @@ const ga = body => call(`https://analyticsdata.googleapis.com/v1beta/properties/
 const eq = (f, v) => ({ filter: { fieldName: f, stringFilter: { value: v } } }), inList = (f, values) => ({ filter: { fieldName: f, inListFilter: { values } } });
 const and = (...x) => ({ andGroup: { expressions: x } });
 const D = n => ({ name: n }), M = n => ({ name: n }), C = p => ({ name: "customEvent:" + p });
-const SIDES = { app: and(eq("platform", "Android"), eq("countryId", "IL")), web: eq("platform", "web") };
-const R = [{ startDate: "2026-12-02", endDate: "2026-12-19" }];
+// 20.12 second use: screenshots (and compare opens) by app version and week since 15.11, for the Sunday review's "screenshots fell" check.
+const APP = and(eq("platform", "Android"), eq("countryId", "IL"));
+const R = [{ startDate: "2026-11-15", endDate: "2026-12-19" }];
 const MM = [M("eventCount"), M("totalUsers")];
-const Q = {
-  lookup: ["car_lookup", ["kind", "role"]],
-  lookupTotal: ["car_lookup", []],
-  tab: ["tab_view", ["tab"]],
-  cardOpen: ["buy_card_open", []],
-  seller: ["seller_msg", ["act", "infocar"]],
-  sellerAct: ["seller_msg", ["act"]],
-  sellerTotal: ["seller_msg", []],
-  step: ["buy_step_done", ["n"]],
-  stepTotal: ["buy_step_done", []],
-  stage: ["buy_stage", ["stage", "from"]],
-  stageTotal: ["buy_stage", []],
-};
-const jobs = [];
-for (const [side, f] of Object.entries(SIDES)) for (const [name, [ev, dims]] of Object.entries(Q))
-  jobs.push(part(side + "." + name, () => ga({ dateRanges: R, dimensions: dims.map(C), metrics: MM, dimensionFilter: and(f, eq("eventName", ev)) })));
-jobs.push(part("users", () => ga({ dateRanges: R, dimensions: [D("platform")], metrics: [M("activeUsers")], dimensionFilter: { orGroup: { expressions: [SIDES.app, SIDES.web] } } })));
-await Promise.all(jobs);
+await Promise.all([
+  part("ss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "screenshot")) })),
+  part("look", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "car_lookup")) })),
+  part("webss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek")], metrics: MM, dimensionFilter: and(eq("platform", "web"), eq("eventName", "screenshot")) })),
+]);
 const data = Buffer.from(JSON.stringify(out));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
 const enc = Buffer.concat([c.update(data), c.final()]);
