@@ -11,7 +11,7 @@ export const BRAND_SLUG = {"טויוטה": "toyota", "קיה": "kia", "מזדה"
 export const brandPage = (label, count) => BRAND_SLUG[label] && (count >= 2 || fs.existsSync(`brand/${BRAND_SLUG[label]}/index.html`)) ? `brand/${BRAND_SLUG[label]}/` : null;
 
 export function buildLanding(x) {
-  const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf} = x;
+  const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf, MB_CSS = "", mbTiles = () => "", mbMore = t => t} = x;
   const today = new Date().toISOString().slice(0, 10);
   const out = [];
   const form = (label = "בדקו לפי מספר רישוי") => `<form class="pf" action="${SITE}" method="get" role="search"><label for="pl"><b>${esc(label)}</b></label><div class="row"><input id="pl" name="plate" inputmode="numeric" autocomplete="off" pattern="[0-9\\-\\s]{5,12}" placeholder="למשל 76-543-21" required><button class="cta" type="submit">בדיקה</button></div><p class="muted" style="margin:6px 0 0">בחינם, בלי הרשמה, ממאגרי משרד התחבורה.</p></form>`;
@@ -22,7 +22,7 @@ export function buildLanding(x) {
       {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, ...crumbs.map(([n, u], i) => u ? {"@type": "ListItem", position: i + 2, name: n, item: SITE + u} : {"@type": "ListItem", position: i + 2, name: n})]},
       ...(faq.length ? [{"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}] : []), ...ldExtra]};
     const crumb = `<p class="muted"><a href="${SITE}">לוחית</a> › ${crumbs.map(([n, u]) => u ? `<a href="${SITE}${u}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>`;
-    const body = `${head(title, desc, url, "website", path.startsWith("brand/") ? "brand_page" : "check_page").replace("</style>", css + "</style>")}${crumb}<h1>${esc(h1)}</h1>${intro}${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("\n")}${faq.length ? `<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}` : ""}${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
+    const body = `${head(title, desc, url, "website", path.startsWith("brand/") ? "brand_page" : "check_page").replace("</style>", css + (path.startsWith("brand/") ? MB_CSS : "") + "</style>")}${crumb}<h1>${esc(h1)}</h1>${intro}${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("\n")}${faq.length ? `<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}` : ""}${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
     fs.mkdirSync(path, {recursive: true}); fs.writeFileSync(path + "index.html", body);
     urls.push(url); lastmod[url] = MOD > "2026-10-15" ? MOD : "2026-10-15"; out.push(url);   // first published 2026-10-15
   };
@@ -171,8 +171,8 @@ export function buildLanding(x) {
     brandUrls[label] = path;
     page(path, `${label} בישראל: דגמים, ריקולים ונתונים | לוחית`, `${label} בישראל לפי נתוני משרד התחבורה: ${fmt(act)} רכבים פעילים, הדגמים הנפוצים, ריקולים לכל 1,000 רכבים${stl.length ? " והסדרי פשרה פעילים" : ""}. בדיקת רכב לפי מספר רישוי.`,
       [["כל הדגמים", "model/"], [label]], `${label} בישראל`,
-      `<p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים של ${esc(label)}. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${form(`בדיקת ${label} לפי מספר רישוי`)}`,
-      [[`הדגמים של ${label}`, (st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m), fmt(s.act)])))],
+      `<p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים של ${esc(label)}. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${mbTiles([[fmt(act), "רכבים פעילים", "בכל הדגמים"], [peak[0], "השנתון הנפוץ", `${fmt(peak[1])} רכבים`], rcn && rc / rcn * 1000 >= 0.5 ? [(rc / rcn * 1000).toFixed(0), "עם ריקול פתוח", "מכל 1,000 רכבים פעילים"] : null, act + off ? [(off / (act + off) * 100).toFixed(1) + "%", "ירדו מהכביש", "מכל מה שנרשם"] : null])}${form(`בדיקת ${label} לפי מספר רישוי`)}`,
+      [[`הדגמים של ${label}`, mbMore(st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m), fmt(s.act)])), st.length, "הדגמים")],
        [`${label} במספרים`, ul([`${fmt(act)} רכבים פעילים ו-${fmt(off)} שירדו מהכביש.`, offRel === null ? "" : `שיעור הירידה מהכביש: ${rel(offRel)} בשנתונים המקבילים.`, rcn && rc / rcn * 1000 >= 0.5 ? `כ-${(rc / rcn * 1000).toFixed(0)} מכל 1,000 רכבים פעילים עם ריקול פתוח שעדיין לא תוקן.` : ""].filter(Boolean))],
        ...(stl.length ? [[`הסדרי פשרה שעשויים לחול על ${label}`, stl.map(s => `<div class="card"><b>${esc(s.t)}</b> <span class="muted">${s.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span><p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${esc(s.cond)}</p></div>`).join("") + `<p><a href="${SITE}check/settlements/">כל הסדרי הפשרה</a></p>`]] : []),
        ["בדיקות לפי מספר רישוי", `<p>${TOPICS.map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`).join(" · ")}</p>`]],
