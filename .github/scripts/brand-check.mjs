@@ -42,6 +42,8 @@ for (const f of files) {
 
 // --- 3. every weight the page asks for is loaded: Plex Mono where a rule names it, Assistant everywhere else
 const styleOf = (page) => [...page.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+// the inline style="..." values, which the size check reads too (business/index.html kept two headings at 1.05rem there, 20.12)
+const inlineOf = (page) => [...page.matchAll(/\sstyle="([^"]*)"/g)].map((m) => m[1]).join(";\n");
 const css = styleOf(html);
 const isNum = (body) => /(?<![-\w])font\s*:[^;]*(?:f-num|Plex|monospace)|font-family\s*:[^;]*(?:f-num|Plex|monospace)/.test(body);
 const isOther = (body) => /font-family\s*:[^;]*\b(?:Arial|serif)\b/.test(body) && !/f-body|Assistant/.test(body);
@@ -65,7 +67,7 @@ for (const k of unloadedWeights(html, css, WEIGHTS)) fail(`a font weight that is
 const six = Object.values(SIZE).map((v) => parseFloat(v)), comp = contract.scales.componentRem || [];
 if ([...contract.scales.fontRem].sort().join("|") !== [...six].sort().join("|")) fail(`ui-contract.json scales.fontRem (${contract.scales.fontRem.join(", ")}) differs from brand.mjs SIZE (${six.join(", ")})`);
 const scaleText = Object.entries(SIZE).map(([k, s]) => `${s} (${k})`).join(", ");
-for (const [v, n] of offScale(css, comp)) fail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
+for (const [v, n] of offScale(css + "\n" + inlineOf(html), comp)) fail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
 
 // --- 5. the pages kept by hand (the generated pages come from SEO's generators, which take brand.mjs directly): the brand colours they
 // declare, only brand.mjs's font files, every weight they ask for declared on the page, and the six sizes
@@ -84,7 +86,7 @@ for (const p of HAND_KEPT) {
     (declared[m[1]] ||= []).push(+m[2]);
   }
   for (const k of unloadedWeights(page, pageCss, declared)) pfail(`a font weight the page does not declare: ${k}. Declared: ${Object.entries(declared).map(([f, ws]) => `${f} ${[...new Set(ws)].join("/")}`).join(", ")}`);
-  for (const [v, n] of offScale(pageCss, comp)) pfail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
+  for (const [v, n] of offScale(pageCss + "\n" + inlineOf(page), comp)) pfail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
 }
 
 console.log(errors.length ? `brand-check: ${errors.length} problem(s)` : `brand-check: ok (colours in light, dark and the report; ${files.length} font files; weights; ${six.length} text sizes + ${comp.length} component sizes; ${HAND_KEPT.length} hand-kept pages)`);
