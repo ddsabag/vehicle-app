@@ -4,7 +4,7 @@
 // differ, when the page asks for a font weight that is not loaded (the browser then smears or swaps the letters), or when a text size
 // is off the six-size scale. Run from the repo root: node .github/scripts/brand-check.mjs. The UI guardian runs it on every change.
 import fs from "node:fs";
-import {COLOR, SHADOW, SIZE, FONT, FONT_FILES, WEIGHTS} from "./brand.mjs";
+import {COLOR, SHADOW, SIZE, FONT, FONT_FILES, WEIGHTS, offScale} from "./brand.mjs";
 
 const html = fs.readFileSync("index.html", "utf8");
 const contract = JSON.parse(fs.readFileSync("ui-contract.json", "utf8"));
@@ -64,16 +64,8 @@ for (const k of unloadedWeights(html, css, WEIGHTS)) fail(`a font weight that is
 // --- 4. text sizes: the six sizes, or a component size the contract lists (the plate, the numbers in the plate's typeface)
 const six = Object.values(SIZE).map((v) => parseFloat(v)), comp = contract.scales.componentRem || [];
 if ([...contract.scales.fontRem].sort().join("|") !== [...six].sort().join("|")) fail(`ui-contract.json scales.fontRem (${contract.scales.fontRem.join(", ")}) differs from brand.mjs SIZE (${six.join(", ")})`);
-function offScale(pageCss) {
-  const off = new Map();
-  for (const m of pageCss.matchAll(/(?:font-size\s*:\s*|(?<![-\w])font\s*:\s*(?:(?:italic|normal|\d{3})\s+)*)(\d*\.?\d+)rem\b/g)) {
-    const v = parseFloat(m[1]);
-    if (!six.includes(v) && !comp.includes(v)) off.set(m[1], (off.get(m[1]) || 0) + 1);
-  }
-  return off;
-}
 const scaleText = Object.entries(SIZE).map(([k, s]) => `${s} (${k})`).join(", ");
-for (const [v, n] of offScale(css)) fail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
+for (const [v, n] of offScale(css, comp)) fail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
 
 // --- 5. the pages kept by hand (the generated pages come from SEO's generators, which take brand.mjs directly): the brand colours they
 // declare, only brand.mjs's font files, every weight they ask for declared on the page, and the six sizes
@@ -92,7 +84,7 @@ for (const p of HAND_KEPT) {
     (declared[m[1]] ||= []).push(+m[2]);
   }
   for (const k of unloadedWeights(page, pageCss, declared)) pfail(`a font weight the page does not declare: ${k}. Declared: ${Object.entries(declared).map(([f, ws]) => `${f} ${[...new Set(ws)].join("/")}`).join(", ")}`);
-  for (const [v, n] of offScale(pageCss)) pfail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
+  for (const [v, n] of offScale(pageCss, comp)) pfail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
 }
 
 console.log(errors.length ? `brand-check: ${errors.length} problem(s)` : `brand-check: ok (colours in light, dark and the report; ${files.length} font files; weights; ${six.length} text sizes + ${comp.length} component sizes; ${HAND_KEPT.length} hand-kept pages)`);
