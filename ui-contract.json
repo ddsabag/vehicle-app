@@ -109,18 +109,18 @@
     "בדיקות מנוע ידועות"
   ],
   "scales": {
+    "_about": "Text sizes come from .github/scripts/brand.mjs (13/14/16/18/22/28 px, site design review 20.12.2026); brand-check.mjs keeps this list equal to it. componentRem: sizes of the plate and of the numbers in the plate's typeface only (.7: the scale cells and the bottom bar's IL strip; 1.3: the empty plate's example and the tow numbers on a phone under 340 px).",
     "fontRem": [
-      0.78,
-      0.85,
-      0.9,
-      0.95,
+      0.8125,
+      0.875,
       1,
-      1.05,
-      1.15,
-      1.3,
-      1.6,
-      2,
-      2.6
+      1.125,
+      1.375,
+      1.75
+    ],
+    "componentRem": [
+      0.7,
+      1.3
     ]
   },
   "_screens": "Bottom navigation (from the de-clutter build): חיפוש (home), הרכבים שלי (cars), התראות (alerts). Home cards come after the attention line, recent checks and the tools list; cars and alerts have their own large titles and no search band."

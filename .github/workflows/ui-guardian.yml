@@ -3,10 +3,10 @@ name: UI guardian (browser)
 # "UI guardian (lint)" and "UI guardian (browser)". The trigger paths are the union of both.
 on:
   pull_request:
-    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/workflows/ui-guardian.yml"]
+    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", ".github/workflows/ui-guardian.yml"]
   push:
     branches: [next]
-    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/workflows/ui-guardian.yml"]
+    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", ".github/workflows/ui-guardian.yml"]
   schedule:
     - cron: "17 2 * * *"   # every night on main, what people have now: a new Chromium can move the page without a commit (the App guardian checks the app at 01:37)
   workflow_dispatch:
@@ -38,6 +38,10 @@ jobs:
       # blocking, offline: the page and the Android app agree on every wire between them (app-wiring.mjs; the App guardian runs it too)
       - name: App wiring
         run: node .github/scripts/app-wiring.mjs
+      # blocking, offline: index.html carries its own copy of the site's colours, text sizes and fonts, because the app bundles it as it is;
+      # brand-check.mjs fails when the copy and brand.mjs (the one source, design review 20.12.2026) differ, or when a weight is not loaded
+      - name: Brand tokens
+        run: node .github/scripts/brand-check.mjs
       # The browsers' system libraries come from the runner's Ubuntu mirror, which can crawl (26.10 20:00: 15 minutes for 32 of 189
       # packages, 40 s on a normal day) until the job's timeout turns the run red. After 8 minutes the install stops and runs once more
       # from Ubuntu's own archive, so a slow mirror costs minutes instead of a failed run. The first try's apt-get runs as root under sudo,
