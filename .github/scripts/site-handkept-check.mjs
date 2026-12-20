@@ -10,7 +10,7 @@ const PAGES = ["privacy.html", "terms/", "accessibility/", "business/"];
 const PRELOADS = ["assistant-hebrew-400-normal.woff2", "assistant-hebrew-700-normal.woff2", "assistant-hebrew-800-normal.woff2", "assistant-latin-400-normal.woff2"];
 const SIX = Object.values(SIZE_PX);
 // sizes already known to be off, with the fix waiting on its own branch: printed as a note, not a failure (any other size fails)
-const KNOWN = { "business/": { px: [16.8, 11.67], fix: "product/handkept-sizes" } };
+const KNOWN = {};   // was business/ 16.8px h2 + 11.67px small until product/handkept-sizes reached main (20.12)
 const out = []; let bad = 0;
 const check = (ok, what) => { out.push(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
