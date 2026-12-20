@@ -1,4 +1,5 @@
-// Keeps index.html on the site's one source of colours, text sizes and fonts (brand.mjs; site design review 20.12.2026, recommendation 4).
+// Keeps index.html and the pages kept by hand on the site's one source of colours, text sizes and fonts (brand.mjs; site design review
+// 20.12.2026, recommendation 4).
 // The app bundles index.html as it is, so the page carries its own copy of the values: this check fails when the copy and brand.mjs
 // differ, when the page asks for a font weight that is not loaded (the browser then smears or swaps the letters), or when a text size
 // is off the six-size scale. Run from the repo root: node .github/scripts/brand-check.mjs. The UI guardian runs it on every change.
@@ -40,30 +41,59 @@ for (const f of files) {
 }
 
 // --- 3. every weight the page asks for is loaded: Plex Mono where a rule names it, Assistant everywhere else
-const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+const styleOf = (page) => [...page.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+const css = styleOf(html);
 const isNum = (body) => /(?<![-\w])font\s*:[^;]*(?:f-num|Plex|monospace)|font-family\s*:[^;]*(?:f-num|Plex|monospace)/.test(body);
 const isOther = (body) => /font-family\s*:[^;]*\b(?:Arial|serif)\b/.test(body) && !/f-body|Assistant/.test(body);
-const bad = new Map();
-for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-  const [sel, body] = [m[1].trim().split("\n").pop(), m[2]];
-  if (/@font-face/.test(sel) || isOther(body)) continue;
-  const family = isNum(body) ? "IBM Plex Mono" : "Assistant";
-  for (const w of [...body.matchAll(/font-weight\s*:\s*(\d{3})/g), ...body.matchAll(/(?<![-\w])font\s*:\s*(?:italic\s+)?(\d{3})\b/g)].map((x) => +x[1])) {
-    if (!WEIGHTS[family].includes(w)) bad.set(`${sel} (${family} ${w})`, 1);
+// the rules (and inline styles) asking a weight that loaded does not have; loaded: {family: [weights]}
+function unloadedWeights(page, pageCss, loaded) {
+  const bad = new Map();
+  for (const m of pageCss.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const [sel, body] = [m[1].trim().split("\n").pop(), m[2]];
+    if (/@font-face/.test(sel) || isOther(body)) continue;
+    const family = isNum(body) ? "IBM Plex Mono" : "Assistant";
+    for (const w of [...body.matchAll(/font-weight\s*:\s*(\d{3})/g), ...body.matchAll(/(?<![-\w])font\s*:\s*(?:italic\s+)?(\d{3})\b/g)].map((x) => +x[1])) {
+      if (!(loaded[family] || []).includes(w)) bad.set(`${sel} (${family} ${w})`, 1);
+    }
   }
+  for (const m of page.matchAll(/style="[^"]*font-weight\s*:\s*(\d{3})/g)) if (!(loaded.Assistant || []).includes(+m[1])) bad.set(`an inline style (Assistant ${m[1]})`, 1);
+  return [...bad.keys()];
 }
-for (const m of html.matchAll(/style="[^"]*font-weight\s*:\s*(\d{3})/g)) if (!WEIGHTS.Assistant.includes(+m[1])) bad.set(`an inline style (Assistant ${m[1]})`, 1);
-for (const k of bad.keys()) fail(`a font weight that is not loaded: ${k}. Loaded: ${Object.entries(WEIGHTS).map(([f, ws]) => `${f} ${ws.join("/")}`).join(", ")}`);
+for (const k of unloadedWeights(html, css, WEIGHTS)) fail(`a font weight that is not loaded: ${k}. Loaded: ${Object.entries(WEIGHTS).map(([f, ws]) => `${f} ${ws.join("/")}`).join(", ")}`);
 
 // --- 4. text sizes: the six sizes, or a component size the contract lists (the plate, the numbers in the plate's typeface)
 const six = Object.values(SIZE).map((v) => parseFloat(v)), comp = contract.scales.componentRem || [];
 if ([...contract.scales.fontRem].sort().join("|") !== [...six].sort().join("|")) fail(`ui-contract.json scales.fontRem (${contract.scales.fontRem.join(", ")}) differs from brand.mjs SIZE (${six.join(", ")})`);
-const off = new Map();
-for (const m of css.matchAll(/(?:font-size\s*:\s*|(?<![-\w])font\s*:\s*(?:(?:italic|normal|\d{3})\s+)*)(\d*\.?\d+)rem\b/g)) {
-  const v = parseFloat(m[1]);
-  if (!six.includes(v) && !comp.includes(v)) off.set(m[1], (off.get(m[1]) || 0) + 1);
+function offScale(pageCss) {
+  const off = new Map();
+  for (const m of pageCss.matchAll(/(?:font-size\s*:\s*|(?<![-\w])font\s*:\s*(?:(?:italic|normal|\d{3})\s+)*)(\d*\.?\d+)rem\b/g)) {
+    const v = parseFloat(m[1]);
+    if (!six.includes(v) && !comp.includes(v)) off.set(m[1], (off.get(m[1]) || 0) + 1);
+  }
+  return off;
 }
-for (const [v, n] of off) fail(`text size ${v}rem (${n}x) is off the scale: use ${Object.entries(SIZE).map(([k, s]) => `${s} (${k})`).join(", ")}`);
+const scaleText = Object.entries(SIZE).map(([k, s]) => `${s} (${k})`).join(", ");
+for (const [v, n] of offScale(css)) fail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
 
-console.log(errors.length ? `brand-check: ${errors.length} problem(s)` : `brand-check: ok (colours in light, dark and the report; ${files.length} font files; weights; ${six.length} text sizes + ${comp.length} component sizes)`);
+// --- 5. the pages kept by hand (the generated pages come from SEO's generators, which take brand.mjs directly): the brand colours they
+// declare, only brand.mjs's font files, every weight they ask for declared on the page, and the six sizes
+const HAND_KEPT = ["privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html"];
+for (const p of HAND_KEPT) {
+  const page = fs.readFileSync(p, "utf8"), pageCss = styleOf(page);
+  const pfail = (msg) => { errors.push(`${p}: ${msg}`); console.log(`::error file=${p}::${msg}`); };
+  for (const m of pageCss.matchAll(/:root\{([^}]*)\}/g)) {
+    const dark = /color-scheme\s*:\s*dark/.test(m[1]), t = dark ? COLOR.dark : COLOR.light, want = {...themed(t), "--ac": t.accent, "--tile": t.soft, "--shadow": dark ? SHADOW.dark : SHADOW.light};
+    for (const [k, v] of Object.entries(vars(m[1]))) if (k in want && hex(v) !== hex(want[k])) pfail(`${k} is ${v} in the ${dark ? "dark" : "light"} colours, brand.mjs has ${want[k]}`);
+  }
+  const declared = {};
+  for (const m of pageCss.matchAll(/@font-face\{font-family:"([^"]+)";[^}]*?font-weight:(\d+);[^}]*?src:url\(([^)]+)\)/g)) {
+    const file = m[3].split("/").pop();
+    if (!FONT_FILES.some(([f, w, , name]) => f === m[1] && String(w) === m[2] && name === file)) pfail(`@font-face ${m[1]} ${m[2]} (${file}) is not one of brand.mjs's files`);
+    (declared[m[1]] ||= []).push(+m[2]);
+  }
+  for (const k of unloadedWeights(page, pageCss, declared)) pfail(`a font weight the page does not declare: ${k}. Declared: ${Object.entries(declared).map(([f, ws]) => `${f} ${[...new Set(ws)].join("/")}`).join(", ")}`);
+  for (const [v, n] of offScale(pageCss)) pfail(`text size ${v}rem (${n}x) is off the scale: use ${scaleText}`);
+}
+
+console.log(errors.length ? `brand-check: ${errors.length} problem(s)` : `brand-check: ok (colours in light, dark and the report; ${files.length} font files; weights; ${six.length} text sizes + ${comp.length} component sizes; ${HAND_KEPT.length} hand-kept pages)`);
 process.exit(errors.length ? 1 : 0);
