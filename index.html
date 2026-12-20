@@ -121,6 +121,18 @@ form{display:flex;gap:10px}
 .go{flex:0 0 auto;width:64px;height:64px;border-radius:9px;border:0;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
 .go svg.i{width:26px;height:26px;stroke-width:2.4}
 .go[disabled]{opacity:.6;cursor:progress}
+/* the website's first screen for a new visitor (site design review 20.12, recommendation 1): one sentence on what a check gives, the
+   button says what it does, the example reads as an example ("למשל"), and a short trust line. The sentence and the trust line show only on the
+   first visit's home (the screen with the hero); the app keeps its own first screen until its next version */
+.promise,.trust,.go-w{display:none}
+@media (max-width:999px){html.web body[data-screen=home]:has(#out .hero) .promise{display:block;margin:2px 0 0;font:800 1.3rem/1.25 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}}   /* a wide screen has its headline in .bhero. Not "כל מה שהמשרד מפרסם": two of its per-car tables are not read (data, 20.12) */
+@media (max-width:359px){html.web body[data-screen=home]:has(#out .hero) .promise{font-size:1.05rem}}   /* 320px: still two lines */
+html.web body[data-screen=home]:has(#out .hero) .trust{display:flex;list-style:none;margin:2px 0 0;padding:0;flex-wrap:wrap;gap:4px 14px;font-size:.9rem;font-weight:700;color:var(--band-fg)}
+.trust li{display:flex;align-items:center;gap:5px}.trust svg.i{width:17px;height:17px;color:var(--accent);stroke-width:2.6}
+html.web #go{width:auto;padding:0 16px 0 14px;display:flex;gap:6px;align-items:center;font-weight:800;font-size:1.05rem}html.web #go svg.i{width:22px;height:22px}html.web #go .go-w{display:inline}
+@media (max-width:359px){html.web #go{width:64px;padding:0;justify-content:center}html.web #go .go-w{display:none}html.web #go svg.i{width:26px;height:26px}}   /* 320px: the plate keeps its room */
+html.web .plate input::placeholder{color:rgba(0,0,0,.38)}
+html.web .plate input:placeholder-shown{direction:rtl;font-family:var(--f-body);font-weight:700;letter-spacing:0;font-size:calc(1.3rem*var(--pf,1))}html.web .plate .pp.ex{font-family:var(--f-body);font-weight:700;letter-spacing:0;font-size:1.3rem}
 
 /* page */
 main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;display:flex;flex-direction:column;gap:12px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
@@ -179,6 +191,11 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .hero .try{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.hero .try .chip{min-height:40px;padding:8px 12px}.hero .try span{font-size:.9rem;color:var(--muted)}.how{margin:12px 0 0;padding:0 18px 0 0;display:grid;gap:6px;font-size:.9rem;color:var(--muted)}.hero .how li{display:block;font-weight:500}.how b{color:var(--fg)}.faq{border-top:1px solid var(--line)}.faq:first-child{border-top:0}.faq summary{cursor:pointer;padding:11px 0;font-weight:700;font-size:.9rem;list-style:none}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";float:left;color:var(--muted)}.faq[open] summary::after{content:"−"}.faq p{margin:0 0 12px;color:var(--muted);font-size:.9rem;line-height:1.6}
 .bsteps .ck{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.85rem;color:var(--muted);font-weight:600}.bsteps .ck::before{content:"";width:18px;height:18px;border-radius:5px;border:2px solid var(--line);flex:0 0 auto}.bsteps .ck[aria-pressed="true"]{color:var(--accent)}.bsteps .ck[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--card)}.bprog{margin:0 0 10px;font-size:.9rem;color:var(--muted);font-weight:600}.src-foot{margin:14px 4px 0;font-size:.78rem;color:var(--muted);line-height:1.5;text-align:center}
 .hero{padding:6px 4px 2px}.hero h2{margin:0 0 4px;font-size:1.15rem;font-weight:800;line-height:1.3}.hero h2::after{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--plate);margin-top:8px}.hero p{margin:6px 0 0;color:var(--muted);font-size:.95rem}.hero ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}.hero li{display:flex;align-items:center;gap:6px;font-size:.9rem;color:var(--muted);font-weight:600}.hero li svg.i{width:16px;height:16px;flex:0 0 auto;color:var(--accent)}
+/* the website's first visit: what a check shows, six tiles in place of three lines of how it works (site design review 20.12) */
+.hero .get{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 2px;padding:0;list-style:none}
+.hero .get li{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:.9rem;font-weight:700;line-height:1.25;color:var(--fg)}
+.hero .get li i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--t-slate-bg);color:var(--t-slate)}.hero .get li svg.i{width:20px;height:20px;color:inherit}
+.hero .get li small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
 .act{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--soft);border:0;border-radius:12px;padding:10px 2px;font-size:.78rem;font-weight:700;color:var(--fg)}
 .act svg.i{color:var(--accent)}
 .act[aria-pressed="true"] svg.i{fill:var(--t-amber);stroke:var(--t-amber)}
@@ -1059,6 +1076,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
       <div class="brand-r"><button class="home-btn" id="homeBtn" type="button" hidden><svg class="i"><use href="#i-home"/></svg>בית</button><button class="icon-btn" id="openSettings" type="button" aria-label="הגדרות ועזרה"><svg class="i"><use href="#i-gear"/></svg></button></div>
     </div>
     <p class="bhero" aria-hidden="true"><b>בדיקת רכב לפי מספר רישוי</b><span>ריקולים, טסט, היסטוריית בעלות ועוד, מהמאגרים הפתוחים של משרד התחבורה</span></p>
+    <p class="promise">מספר רישוי אחד,<br>הנתונים של משרד התחבורה על הרכב</p>
     <form id="f" autocomplete="off">
       <label class="plate" for="plate">
         <span class="il" aria-hidden="true"><span>IL</span><span>ישראל</span></span>
@@ -1066,8 +1084,9 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
         <button type="button" class="clr" id="clrPlate" aria-label="ניקוי המספר" hidden><svg class="i"><use href="#i-x"/></svg></button>
         <button type="button" class="clr" id="pastePlate" aria-label="הדבקת מספר מהלוח"><svg class="i"><use href="#i-paste"/></svg></button>
       </label>
-      <button class="go" id="go" type="submit" aria-label="חיפוש"><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="go" id="go" type="submit" aria-label="בדיקה"><svg class="i"><use href="#i-search"/></svg><span class="go-w">בדיקה</span></button>
     </form>
+    <ul class="trust"><li><svg class="i"><use href="#i-check"/></svg>בחינם</li><li><svg class="i"><use href="#i-check"/></svg>בלי הרשמה</li><li><svg class="i"><use href="#i-check"/></svg>בלי פרסומות</li></ul>
     <div class="in-alt">
       <button type="button" class="in-btn" id="camBtn"><svg class="i"><use href="#i-camera"/></svg>צילום לוחית</button>
       <button type="button" class="in-btn" id="micBtn"><svg class="i"><use href="#i-mic"/></svg>אמירת המספר</button>
@@ -1116,7 +1135,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <details class="ft-mdl" id="ftModels"><summary>דגמים נפוצים</summary><ul aria-label="דגמים נפוצים"><li><a href="model/corolla-413/">טויוטה קורולה</a></li><li><a href="model/picanto-885/">קיה פיקנטו</a></li><li><a href="model/mazda3-588/">מזדה 3</a></li><li><a href="model/sportage-416/">קיה ספורטאז׳</a></li><li><a href="model/octavia-676/">סקודה אוקטביה</a></li><li><a href="model/tucson-481/">יונדאי טוסון</a></li><li><a href="model/outlander-590/">מיצובישי אאוטלנדר</a></li><li><a href="model/i10-845/">יונדאי i10</a></li><li><a href="model/i20-845/">יונדאי i20</a></li><li><a href="model/yaris-672/">טויוטה יאריס</a></li><li><a href="model/mazda2-139/">מזדה 2</a></li><li><a href="model/rav4-413/">טויוטה RAV4</a></li><li><a href="model/ioniq-481/">יונדאי איוניק</a></li><li><a href="model/ibiza-778/">סיאט איביזה</a></li><li><a href="model/kona-481/">יונדאי קונה</a></li><li><a href="model/i30-481/">יונדאי i30</a></li><li><a href="model/elantra-481/">יונדאי אלנטרה</a></li><li><a href="model/focus-730/">פורד פוקוס</a></li><li><a href="model/civic-155/">הונדה סיוויק</a></li><li><a href="model/qashqai-637/">ניסאן קשקאי</a></li></ul></details>
 <p class="ft-legal"><span class="ft-l">המידע מגיע מהמאגרים הפתוחים של משרד התחבורה ב-<a href="https://data.gov.il/" target="_blank" rel="noopener">data.gov.il</a>, ואינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. לוחית אינה קשורה למשרד התחבורה או לגוף ממשלתי.</span><span>© 2026 לוחית</span></p>
 </footer>
-<script>(function(){if(!window.AndroidApp)document.documentElement.classList.add("web");if(window.AndroidApp){var f=document.querySelector("body > footer.ft"),l=f&&f.querySelector(".ft-l");if(l){f.className="";f.textContent="";f.appendChild(l)}}})()</script>
+<script>(function(){if(!window.AndroidApp){document.documentElement.classList.add("web");var pi=document.getElementById("plate");if(pi)pi.placeholder="למשל 76-543-21"}if(window.AndroidApp){var f=document.querySelector("body > footer.ft"),l=f&&f.querySelector(".ft-l");if(l){f.className="";f.textContent="";f.appendChild(l)}}})()</script>
 
 <div class="sheet" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="sheet-in">
@@ -8055,7 +8074,10 @@ function renderHome(){
   const saved = store.get("savedVehicles"), recent = store.get("recentPlates");
   const html = [];
   if (!window.AndroidApp && !IS_IOS) html.push(`<button type="button" class="webcta" data-url="${playWeb("home_top")}" data-hint="home-top">באפליקציה: התראות על ריקול וטסט · <b><bdi>Google Play</bdi></b></button>`);
-  if (!saved.length && !recent.length) html.push(`<section class="hero"><h2>לפני שקונים רכב, בודקים אותו כאן</h2><p>מספר רישוי אחד: ריקולים, בעלים, ק״מ ומחיר משוער, בשניות.</p>
+  const tryEx = `<div class="try"><span>רוצים לראות איך זה נראה?</span><button type="button" class="chip" data-open="${EXAMPLE_PLATE}">נסו לדוגמה <bdi dir="ltr">${fmtPlate(EXAMPLE_PLATE)}</bdi></button></div>`;
+  // the website's first visit (site design review 20.12): the sentence above the plate says what a check gives, and the six tiles say what it shows
+  if (!saved.length && !recent.length && !window.AndroidApp) html.push(`<section class="hero"><h2>מה רואים בבדיקה</h2><ul class="get">${[["alert", "ריקולים", "שלא טופלו ברכב"], ["users", "בעלויות", "כמה ידיים ואיזה סוג"], ["doc", "טסט ורישוי", "עד מתי בתוקף"], ["chart", "קילומטראז׳", "בטסט האחרון"], ["tag", "שווי היום", "(הערכה)"], ["scale", "הסדרי פשרה", "שייתכן שחלים"]].map(([i, t, x]) => `<li><i>${ico(i)}</i>${t}<small>${x}</small></li>`).join("")}</ul>${tryEx}</section>`);
+  else if (!saved.length && !recent.length) html.push(`<section class="hero"><h2>לפני שקונים רכב, בודקים אותו כאן</h2><p>מספר רישוי אחד: ריקולים, בעלים, ק״מ ומחיר משוער, בשניות.</p>
     <div class="try"><span>רוצים לראות איך זה נראה?</span><button type="button" class="chip" data-open="${EXAMPLE_PLATE}">נסו לדוגמה <bdi dir="ltr">${fmtPlate(EXAMPLE_PLATE)}</bdi></button></div>
     <ol class="how"><li><b>מקלידים מספר רישוי</b>${window.AndroidApp ? " או מצלמים את הלוחית" : ""}.</li><li><b>מקבלים תמונה מלאה</b> מנתוני משרד התחבורה: ריקולים והסדרי פשרה, טסט, בעלויות ומחיר משוער.</li><li><b>שומרים ומשתפים</b>, ${window.AndroidApp ? "ומקבלים התראה על ריקול חדש או טסט שעומד לפוג." : IS_IOS ? "ומוסיפים ליומן תזכורת לפני שהטסט פג." : "ובאפליקציה מקבלים התראה על ריקול חדש או טסט שעומד לפוג."}</li></ol></section>`);
   const pn = planNotice(); if (pn) html.push(pn);
