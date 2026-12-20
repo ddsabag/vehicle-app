@@ -288,6 +288,8 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .row .t{flex:1;min-width:0}
 .row .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .row .t small{color:var(--muted)}
+.mgz-l a.row img{flex:0 0 auto;width:92px;height:62px;object-fit:cover;border-radius:10px;background:var(--line)}.mgz-l .row .t b{-webkit-line-clamp:4}   /* the home magazine card: each article's own picture beside its title, and the title whole (design review 20.12, rec. 6) */
+@media (max-width:359px){.mgz-l a.row{padding-inline-start:8px}.mgz-l a.row img{width:64px;height:48px}}   /* 320px: a smaller picture, so a long title still ends within four lines */
 a.row{color:var(--fg);text-decoration:none}a.row .t small{text-decoration:none}a.more{display:inline-block;margin-top:8px;color:var(--accent);font-weight:700;text-decoration:none}
 /* a saved car, the same on every screen and phone font size: the plate on top, the name and details under it at the row's full width,
    bell and remove stacked at the side (side by side they left the text a few pixels on a narrow screen or a large font) */
@@ -8131,14 +8133,18 @@ function homeRail(saved){
     <p class="hr-f">נשמרים בדפדפן הזה בלבד</p></section>${app}</aside>`;
 }
 /* web only: the latest magazine articles on the home page (magazine/posts.json is built monthly) */
-/* card height = 134px + 76px per article shown (measured); the count seen last time is remembered, one article on a first visit */
-function mgzHeight(){ let n = 1; try { n = Math.min(3, Math.max(1, parseInt(localStorage.getItem("mgzN"), 10) || 1)); } catch {} return 134 + 76 * n; }
+/* card height = 158px + a row per article shown, measured 20.12.2026 with the pictures: 82px on a wide screen (the title on one line), 92px from
+   430px, about 104px on a phone (two or three lines), 116px under 360px (up to four). The count seen last time is remembered; a first visit
+   holds three, the card's usual count */
+function mgzHeight(){ let n = 3; try { n = Math.min(3, Math.max(1, parseInt(localStorage.getItem("mgzN"), 10) || 3)); } catch {} const w = innerWidth; return 158 + n * (w >= 760 ? 82 : w >= 430 ? 92 : w >= 360 ? 104 : 116); }
 function loadMagazine(){
   fetchMagazinePosts().then(list => {
     const box = $("#mgz"); if (!box) return;
     if (!Array.isArray(list) || !list.length) { box.remove(); return; }
     try { localStorage.setItem("mgzN", String(Math.min(3, list.length))); } catch {}
-    box.outerHTML = card("מהמגזין", "doc", "blue", `<div class="list">${list.slice(0, 3).map(p => `<a class="row" href="magazine/${esc(p.slug)}/"><div class="t"><b>${esc(p.title)}</b><small>${esc(p.tag)} · ${esc(p.month)}</small></div></a>`).join("")}</div><a class="more" href="magazine/">לכל הכתבות ›</a>`);
+    // every article has its own picture (magazine/<slug>/photo-480.jpg); it loads only when the card comes near, and a missing one leaves the title alone
+    box.outerHTML = card("מהמגזין", "doc", "blue", `<div class="list mgz-l">${list.slice(0, 3).map(p => `<a class="row" href="magazine/${esc(p.slug)}/"><img src="magazine/${esc(p.slug)}/photo-480.jpg" alt="" width="92" height="62" loading="lazy" decoding="async"><div class="t"><b>${esc(p.title)}</b><small>${esc(p.tag)} · ${esc(p.month)}</small></div></a>`).join("")}</div><a class="more" href="magazine/">לכל הכתבות ›</a>`);
+    document.querySelectorAll(".mgz-l img").forEach(i => i.addEventListener("error", () => i.remove(), {once: true}));
   }).catch(() => {});
 }
 
