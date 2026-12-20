@@ -1,1 +1,2 @@
 20.12.2026 first run
+20.12.2026 rerun: totals without dims
