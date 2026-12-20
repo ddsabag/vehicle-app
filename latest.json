@@ -2,18 +2,18 @@
  "v": 1,
  "d": "2026-12-20",
  "seed": "20261220",
- "cars": 40,
+ "cars": 39,
  "sampled": 40,
- "mism": 0,
+ "mism": 8,
  "skipped": 0,
- "refused": 0,
+ "refused": 1,
  "fields": {
   "buyer.no_red_flags": [
-   36,
+   35,
    0
   ],
   "buyer.no_red_flags_tag": [
-   14,
+   13,
    0
   ],
   "fee.borrowed_note": [
@@ -21,51 +21,51 @@
    0
   ],
   "fee.licence": [
-   40,
+   39,
    0
   ],
   "identity.buy_steps": [
-   36,
+   35,
    0
   ],
   "identity.colour": [
-   40,
+   39,
    0
   ],
   "identity.drive_pill": [
-   40,
+   39,
    0
   ],
   "identity.engine_cc": [
-   40,
+   39,
    0
   ],
   "identity.fuel": [
-   40,
+   39,
    0
   ],
   "identity.make": [
-   40,
+   39,
    0
   ],
   "identity.model": [
-   40,
+   39,
    0
   ],
   "identity.title_make": [
-   40,
+   39,
    0
   ],
   "identity.trim": [
-   40,
+   39,
    0
   ],
   "identity.vin": [
-   40,
+   39,
    0
   ],
   "identity.year": [
-   40,
+   39,
    0
   ],
   "insight.age_cancelled": [
@@ -73,40 +73,40 @@
    0
   ],
   "insight.safety_low": [
-   40,
+   39,
    0
   ],
   "km.last_test": [
-   40,
-   0
+   39,
+   1
   ],
   "km.per_year": [
-   40,
-   0
+   39,
+   1
   ],
   "message.partial_data": [
-   40,
+   39,
    0
   ],
   "mods.checks_line": [
-   40,
+   38,
    0
   ],
   "mods.gapam_ind": [
-   40,
-   0
+   39,
+   1
   ],
   "mods.shinui_mivne_ind": [
-   40,
-   0
+   39,
+   1
   ],
   "mods.shinui_zmig_ind": [
-   40,
-   0
+   39,
+   1
   ],
   "mods.shnui_zeva_ind": [
-   40,
-   0
+   39,
+   1
   ],
   "owners.current_no_log": [
    27,
@@ -117,15 +117,15 @@
    0
   ],
   "owners.first_owner": [
-   40,
-   0
+   39,
+   1
   ],
   "owners.hands": [
-   40,
+   39,
    0
   ],
   "owners.hands_pill": [
-   40,
+   39,
    0
   ],
   "owners.insight_company_now": [
@@ -133,7 +133,7 @@
    0
   ],
   "owners.insight_dealer_now": [
-   40,
+   39,
    0
   ],
   "owners.insight_lease": [
@@ -161,7 +161,7 @@
    0
   ],
   "owners.timeline": [
-   40,
+   39,
    0
   ],
   "price.borrowed_note": [
@@ -169,7 +169,7 @@
    0
   ],
   "price.list": [
-   40,
+   39,
    0
   ],
   "recalls.buyer_unlisted": [
@@ -177,15 +177,19 @@
    0
   ],
   "recalls.check_line": [
-   40,
+   39,
    0
   ],
   "recalls.checked_unlisted": [
-   27,
+   28,
    0
   ],
   "recalls.checks_unlisted": [
    2,
+   0
+  ],
+  "recalls.hv_on_plain": [
+   23,
    0
   ],
   "recalls.line_honest": [
@@ -201,7 +205,7 @@
    0
   ],
   "recalls.model_fits": [
-   12,
+   13,
    0
   ],
   "recalls.model_missing": [
@@ -209,15 +213,15 @@
    0
   ],
   "recalls.open": [
-   40,
+   39,
    0
   ],
   "recalls.open_banner": [
-   40,
+   39,
    0
   ],
   "recalls.pending_after_road": [
-   9,
+   10,
    0
   ],
   "recalls.pending_banner": [
@@ -225,19 +229,19 @@
    0
   ],
   "recalls.pending_listed": [
-   12,
+   13,
    0
   ],
   "recalls.tab_shown": [
-   40,
+   39,
    0
   ],
   "recalls.thin_check": [
-   40,
+   39,
    0
   ],
   "recalls.thin_line": [
-   25,
+   24,
    0
   ],
   "recalls.thin_rows": [
@@ -245,19 +249,19 @@
    0
   ],
   "recalls.transfer_possible": [
-   14,
+   15,
    0
   ],
   "road.first_date": [
-   40,
+   39,
    0
   ],
   "road.first_registration": [
-   40,
-   0
+   39,
+   1
   ],
   "settlements.consistent": [
-   40,
+   39,
    0
   ],
   "settlements.import_line": [
@@ -269,99 +273,99 @@
    0
   ],
   "specs.axles": [
-   40,
+   39,
    0
   ],
   "specs.borrowed_note": [
-   40,
+   39,
    0
   ],
   "specs.co2": [
-   40,
+   39,
    0
   ],
   "specs.dpf": [
-   40,
+   38,
    0
   ],
   "specs.drive": [
-   40,
+   39,
    0
   ],
   "specs.engine_model": [
-   40,
+   39,
    0
   ],
   "specs.gearbox": [
-   40,
+   39,
    0
   ],
   "specs.importer": [
-   40,
+   39,
    0
   ],
   "specs.load": [
-   40,
+   39,
    0
   ],
   "specs.merkav": [
-   40,
+   39,
    0
   ],
   "specs.mispar_dlatot": [
-   40,
+   39,
    0
   ],
   "specs.mispar_kariot_avir": [
-   40,
+   39,
    0
   ],
   "specs.pollution_group": [
-   40,
+   39,
    0
   ],
   "specs.power": [
-   40,
+   39,
    0
   ],
   "specs.safety_level": [
-   40,
+   39,
    0
   ],
   "specs.seats": [
-   40,
+   39,
    0
   ],
   "specs.tyre_front": [
-   40,
+   39,
    0
   ],
   "specs.tyre_rear": [
-   40,
+   39,
    0
   ],
   "specs.vehicle_type": [
-   40,
+   39,
    0
   ],
   "specs.weight_own": [
-   40,
+   39,
    0
   ],
   "specs.weight_total": [
-   40,
+   39,
    0
   ],
   "specs.wltp_note": [
-   18,
+   17,
    0
   ],
   "status.buy_checklist": [
-   40,
+   39,
    0
   ],
   "status.buy_plan": [
-   36,
+   35,
    0
   ],
   "status.cancel_date": [
@@ -369,7 +373,7 @@
    0
   ],
   "status.cancel_pill": [
-   40,
+   39,
    0
   ],
   "status.cancel_reason": [
@@ -381,19 +385,19 @@
    0
   ],
   "status.heavy_note": [
-   2,
+   1,
    0
   ],
   "status.hold_insight": [
-   40,
+   39,
    0
   ],
   "status.hold_pill": [
-   40,
+   39,
    0
   ],
   "status.import_pill": [
-   40,
+   39,
    0
   ],
   "status.import_type": [
@@ -401,19 +405,23 @@
    0
   ],
   "status.inactive_pill": [
-   40,
+   39,
    0
   ],
   "status.public_now": [
-   1,
+   2,
    0
   ],
   "status.public_use": [
-   1,
+   2,
+   0
+  ],
+  "status.public_wording": [
+   2,
    0
   ],
   "status.transfer_count": [
-   36,
+   35,
    0
   ],
   "status.transfer_inactive": [
@@ -421,47 +429,47 @@
    0
   ],
   "tag.insight": [
-   18,
+   17,
    0
   ],
   "test.insight": [
-   40,
+   39,
    0
   ],
   "test.last": [
-   40,
+   39,
    0
   ],
   "test.no_dates_note": [
-   40,
+   39,
    0
   ],
   "test.no_tokef_note": [
-   40,
+   39,
    0
   ],
   "test.pill": [
-   40,
+   39,
    0
   ],
   "test.valid_until": [
-   40,
+   39,
    0
   ],
   "tow.hook": [
-   26,
+   25,
    0
   ],
   "tow.limits": [
-   40,
+   39,
    0
   ],
   "tow.year_note": [
-   40,
+   39,
    0
   ],
   "value.fallback": [
-   9,
+   8,
    0
   ],
   "value.inactive_note": [
@@ -471,8 +479,85 @@
   "value.labelled_estimate": [
    31,
    0
+  ],
+  "value.public_note": [
+   1,
+   0
   ]
  },
- "list": [],
+ "list": [
+  {
+   "id": "c013",
+   "field": "km.last_test",
+   "shown": "(no tile)",
+   "expected": "80674",
+   "evidence": "km=80674 test=2025-08-31 road=2017-11 first-reg=2017-11-26 years=7.83",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "km.per_year",
+   "shown": "(no tile)",
+   "expected": "10300",
+   "evidence": "km=80674 test=2025-08-31 road=2017-11 first-reg=2017-11-26 years=7.83",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "road.first_registration",
+   "shown": "",
+   "expected": "26/11/2017",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "owners.first_owner",
+   "shown": "",
+   "expected": "השכרה",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "mods.shinui_mivne_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "mods.gapam_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "mods.shnui_zeva_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  },
+  {
+   "id": "c013",
+   "field": "mods.shinui_zmig_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "רנו צרפת ZOE 2017",
+   "from": "active"
+  }
+ ],
  "auditExit": 0
 }
