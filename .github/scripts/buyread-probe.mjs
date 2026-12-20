@@ -39,9 +39,9 @@ const APP = and(eq("platform", "Android"), eq("countryId", "IL"));
 const R = [{ startDate: "2026-11-15", endDate: "2026-12-19" }];
 const MM = [M("eventCount"), M("totalUsers")];
 await Promise.all([
-  part("ss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "screenshot")) })),
+  part("ss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "user_screenshot")) })),
   part("look", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "car_lookup")) })),
-  part("webss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek")], metrics: MM, dimensionFilter: and(eq("platform", "web"), eq("eventName", "screenshot")) })),
+  part("webss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek")], metrics: MM, dimensionFilter: and(eq("platform", "web"), eq("eventName", "user_screenshot")) })),
 ]);
 const data = Buffer.from(JSON.stringify(out));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
