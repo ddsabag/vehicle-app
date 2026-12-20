@@ -1,25 +1,25 @@
 {
  "v": 1,
- "d": "2026-12-13",
+ "d": "2026-12-20",
  "checks": [
   {
    "id": "fresh",
    "he": "תאריכי הטסט במאגר לא מתעדכנים",
-   "value": 2,
+   "value": 3,
    "limit": "עד 3 ימים",
    "ok": true
   },
   {
    "id": "tests",
    "he": "נרשמו מעט מדי טסטים בשבוע האחרון",
-   "value": 0.62,
+   "value": 0.73,
    "limit": "לפחות מחצית מהקצב הרגיל",
    "ok": true
   },
   {
    "id": "renewal",
    "he": "רכבים רבים עברו טסט בלי חידוש רישיון במאגר",
-   "value": 1208,
+   "value": 1217,
    "limit": "עד 5,000",
    "ok": true
   },
@@ -40,7 +40,7 @@
   {
    "id": "owners",
    "he": "סוג הבעלות הנוכחי לא תואם את היסטוריית הבעלויות",
-   "value": 0.00111,
+   "value": 0.00149,
    "limit": "עד 0.5%",
    "ok": true
   },
@@ -48,8 +48,8 @@
    "id": "km",
    "he": "נתוני הק״מ בטסט חסרים",
    "value": {
-    "rows": 2523552,
-    "share": 0.7
+    "rows": 2524359,
+    "share": 0.702
    },
    "limit": "לפחות 2 מיליון שורות, 60% עם ק״מ",
    "ok": true
@@ -57,7 +57,7 @@
   {
    "id": "hook",
    "he": "וו גרירה רשום ברכבים שנתוני הדגם שלהם אוסרים גרירה",
-   "value": 450,
+   "value": 447,
    "limit": "עד 2,000",
    "ok": true
   },
@@ -98,13 +98,13 @@
   }
  ],
  "info": {
-  "activeCars": 4205485,
-  "testsPerDayLastWeek": 5372,
-  "testsPerDayUsual": 8706,
-  "publicCancelledForGood": 3335,
-  "motoInImport": 1830,
-  "heavyInPublic": 36528,
-  "carsWithOwnershipLog": 2514065,
-  "ownerTypeNotInLatestMonth": 2789
+  "activeCars": 4204566,
+  "testsPerDayLastWeek": 6145,
+  "testsPerDayUsual": 8472,
+  "publicCancelledForGood": 3363,
+  "motoInImport": 1833,
+  "heavyInPublic": 36511,
+  "carsWithOwnershipLog": 2514870,
+  "ownerTypeNotInLatestMonth": 3736
  }
 }
