@@ -2,3 +2,4 @@
 20.12.2026 rerun: totals without dims
 20.12.2026 screenshots by version
 20.12.2026 screenshots: event user_screenshot
+20.12.2026 storage events

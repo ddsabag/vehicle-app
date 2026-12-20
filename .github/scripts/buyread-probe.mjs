@@ -34,14 +34,13 @@ const ga = body => call(`https://analyticsdata.googleapis.com/v1beta/properties/
 const eq = (f, v) => ({ filter: { fieldName: f, stringFilter: { value: v } } }), inList = (f, values) => ({ filter: { fieldName: f, inListFilter: { values } } });
 const and = (...x) => ({ andGroup: { expressions: x } });
 const D = n => ({ name: n }), M = n => ({ name: n }), C = p => ({ name: "customEvent:" + p });
-// 20.12 second use: screenshots (and compare opens) by app version and week since 15.11, for the Sunday review's "screenshots fell" check.
+// 20.12 third use: saved-cars storage events (Sunday step 2e) since the first 1.38.5 day, app only.
 const APP = and(eq("platform", "Android"), eq("countryId", "IL"));
-const R = [{ startDate: "2026-11-15", endDate: "2026-12-19" }];
-const MM = [M("eventCount"), M("totalUsers")];
+const R = [{ startDate: "2026-11-10", endDate: "2026-12-19" }];
 await Promise.all([
-  part("ss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "user_screenshot")) })),
-  part("look", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek"), D("appVersion")], metrics: MM, dimensionFilter: and(APP, eq("eventName", "car_lookup")) })),
-  part("webss", () => ga({ dateRanges: R, dimensions: [D("isoYearIsoWeek")], metrics: MM, dimensionFilter: and(eq("platform", "web"), eq("eventName", "user_screenshot")) })),
+  part("st", () => ga({ dateRanges: R, dimensions: [D("eventName"), C("n")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: and(APP, inList("eventName", ["storage_restored", "storage_lost"])) })),
+  part("stTot", () => ga({ dateRanges: R, dimensions: [D("eventName")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: and(APP, inList("eventName", ["storage_restored", "storage_lost"])) })),
+  part("ver", () => ga({ dateRanges: R, dimensions: [D("appVersion")], metrics: [M("activeUsers")], dimensionFilter: APP })),
 ]);
 const data = Buffer.from(JSON.stringify(out));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
