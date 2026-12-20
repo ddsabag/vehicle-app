@@ -40,6 +40,18 @@ const SUBSETS = {Assistant: ["hebrew", "latin"], "IBM Plex Mono": ["latin"]};
 const SLUG = {Assistant: "assistant", "IBM Plex Mono": "ibm-plex-mono"};
 // every font file, in the order index.html declares them: [family, weight, subset, file name]
 export const FONT_FILES = Object.entries(WEIGHTS).flatMap(([family, ws]) => ws.flatMap((w) => SUBSETS[family].map((sub) => [family, w, sub, `${SLUG[family]}-${sub}-${w}-normal.woff2`])));
+// The text sizes in a page's css that are off the six, as a Map from size to count. componentRem: sizes a page may keep for a component
+// (index.html: the plate and the numbers in the plate's typeface, ui-contract.json scales.componentRem). Sizes inside clamp() or calc() are
+// not read. brand-check.mjs runs it on index.html and the pages kept by hand; a generator can run it on what it writes.
+export function offScale(css, componentRem = []) {
+  const six = Object.values(SIZE).map((v) => parseFloat(v)), off = new Map();
+  for (const m of css.matchAll(/(?:font-size\s*:\s*|(?<![-\w])font\s*:\s*(?:(?:italic|normal|\d{3})\s+)*)(\d*\.?\d+)rem\b/g)) {
+    const v = parseFloat(m[1]);
+    if (!six.includes(v) && !componentRem.includes(v)) off.set(m[1], (off.get(m[1]) || 0) + 1);
+  }
+  return off;
+}
+
 // @font-face rules for a page. base: where lib/fonts is served from (the generated pages use the full address). only: a list of
 // "Family weight" strings, to declare just what a page uses (an unused face costs nothing, but a short list is easier to read).
 export function fontFaces({base = "https://luchit.app/lib/fonts/", only} = {}) {

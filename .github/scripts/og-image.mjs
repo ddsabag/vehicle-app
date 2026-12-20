@@ -42,16 +42,16 @@ export function cardHtml({title, tag, nums, source}, w, h) {
 @font-face{font-family:A;font-weight:400;src:${ff("hebrew-400")}}@font-face{font-family:A;font-weight:400;src:${ff("latin-400")};unicode-range:U+0000-00FF}
 @font-face{font-family:A;font-weight:800;src:${ff("hebrew-700")}}@font-face{font-family:A;font-weight:800;src:${ff("latin-700")};unicode-range:U+0000-00FF}
 *{box-sizing:border-box;margin:0}html,body{width:${w}px;height:${h}px}
-body{font-family:A,"DejaVu Sans",sans-serif;background:#f4f6fa;color:#151a24;padding:${tall ? 72 : 48}px ${tall ? 72 : 60}px;display:flex;flex-direction:column;gap:${tall ? 40 : 22}px;position:relative;overflow:hidden}
-body::before{content:"";position:absolute;inset:0 0 auto 0;height:${tall ? 14 : 10}px;background:#2a56c6}
+body{font-family:A,"DejaVu Sans",sans-serif;background:#f2f4f8;color:#151a24;padding:${tall ? 72 : 48}px ${tall ? 72 : 60}px;display:flex;flex-direction:column;gap:${tall ? 40 : 22}px;position:relative;overflow:hidden}
+body::before{content:"";position:absolute;inset:0 0 auto 0;height:${tall ? 14 : 10}px;background:#2457c5}
 .top{display:flex;align-items:center;justify-content:space-between}
-.logo{display:flex;align-items:center;gap:14px;font-weight:800;font-size:${tall ? 48 : 36}px}.logo i{display:block;width:${tall ? 62 : 48}px;height:${tall ? 40 : 31}px;border-radius:7px;background:#f5c400;border:3px solid #111}
-.tag{background:#e3eafa;color:#2a56c6;border-radius:99px;padding:${tall ? "10px 28px" : "6px 20px"};font-size:${tall ? 34 : 26}px;font-weight:800}
+.logo{display:flex;align-items:center;gap:14px;font-weight:800;font-size:${tall ? 48 : 36}px}.logo i{display:block;width:${tall ? 62 : 48}px;height:${tall ? 40 : 31}px;border-radius:7px;background:#f6c500;border:3px solid #111}
+.tag{background:#e3eafa;color:#2457c5;border-radius:99px;padding:${tall ? "10px 28px" : "6px 20px"};font-size:${tall ? 34 : 26}px;font-weight:800}
 h1{font-size:${tsz}px;line-height:1.16;font-weight:800;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:${tall ? 5 : 3};-webkit-box-orient:vertical;overflow:hidden}
 .nums{display:grid;grid-template-columns:repeat(${tall ? 1 : Math.max(1, nums.length)},minmax(0,1fr));gap:${tall ? 24 : 18}px;${tall ? "" : "margin-top:auto"}}
 .dc{position:relative;background:linear-gradient(135deg,#eef2fb,#dfe8fb);border-radius:${tall ? 26 : 18}px;padding:${tall ? "30px 34px" : "18px 22px"};display:flex;flex-direction:column;gap:4px;overflow:hidden}
-.dc::before{content:"";position:absolute;top:0;inset-inline-start:${tall ? 34 : 22}px;width:${tall ? 64 : 46}px;height:${tall ? 8 : 6}px;border-radius:0 0 4px 4px;background:#f5c400}
-.dc b{font-size:${tall ? 76 : 46}px;line-height:1.1;font-weight:800;color:#2a56c6;unicode-bidi:plaintext;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc::before{content:"";position:absolute;top:0;inset-inline-start:${tall ? 34 : 22}px;width:${tall ? 64 : 46}px;height:${tall ? 8 : 6}px;border-radius:0 0 4px 4px;background:#f6c500}
+.dc b{font-size:${tall ? 76 : 46}px;line-height:1.1;font-weight:800;color:#2457c5;unicode-bidi:plaintext;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc small{font-size:${tall ? 32 : 22}px;color:#4a5363;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .src{font-size:${tall ? 28 : 19}px;color:#5d6676;display:flex;justify-content:space-between;gap:24px;${tall ? "margin-top:auto" : ""}}.src span:last-child{direction:ltr;font-weight:800;color:#151a24;white-space:nowrap}
 </style></head><body><div class="top"><div class="logo"><i></i>מגזין לוחית</div><span class="tag">${esc(tag)}</span></div>
