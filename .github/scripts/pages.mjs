@@ -1,7 +1,7 @@
 // Builds static model pages (model/<slug>/index.html), model/index.html and sitemap.xml from modelstats.json + models.json.
 // Only data already in the repo is used; run: node .github/scripts/pages.mjs [count]
 import fs from "node:fs";
-import {siteFooter, siteHeader, HEADER_CSS} from "./site-footer.mjs";
+import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-footer.mjs";
 import {brandLabel, BRAND_ALT} from "./brands.mjs";
 import {buildLanding, brandPage} from "./landing.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
@@ -107,7 +107,7 @@ h1{font-size:1.45rem;margin:0 0 6px;line-height:1.3}h1::after{content:"";display
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}.muted{color:var(--muted);font-size:.9rem}
 .cta{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;text-decoration:none}a{color:var(--accent)}
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}${HEADER_CSS}
+ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}${HEADER_CSS}${PLATE_CSS}
 p.gp{margin:0;padding:6px 16px;text-align:center;font-size:.82rem;background:var(--card);border-bottom:1px solid var(--line)}p.gp a{color:var(--muted);text-decoration:none}p.gp a:hover{text-decoration:underline}ul.l{columns:2;list-style:none;padding:0}ul.l li{break-inside:avoid;padding:3px 0}.top{font-weight:800;text-decoration:none;color:var(--fg)}.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:10;background:var(--card);color:var(--fg);border:2px solid var(--accent);border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}.skip:focus{top:8px}#main:focus{outline:none}@media(prefers-color-scheme:dark){.cta{color:#0e121a}}`;
 // design review 20.12.2026 (Dudu: «כל השבע לפי הסדר»): number tiles under the intro, and long year tables cut to 10 rows with a "show all" button
 // (every row stays in the HTML). Same tile as the app's .stat and the magazine: card, 4px plate-yellow line on top, label above, Plex Mono number.
@@ -204,7 +204,7 @@ ${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act
 </tbody></table></div>`, rows.length, "השנתונים");
   const body = `${head(title, desc, url).replace("</style>", MB_CSS + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
 <p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
-${tiles}${answerHtml}<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
+${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
 <h2>רכבים פעילים וקילומטראז׳ לפי שנתון</h2>${yearTable}<p class="muted">הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.${MOD ? ` הנתונים עודכנו ב-${MOD.split("-").reverse().join(".")}.` : ""}</p>
 ${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות נכון ל-10/2026. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span><p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
@@ -321,7 +321,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   const body = `${head(title, desc, url, "article", "guide_page").replace("</style>", gcss + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › מדריך</p><h1>${h1}</h1>
 <p class="muted upd">עודכן לאחרונה: <time datetime="${UPDATED}">${UPDATED_HE}</time></p>
 ${fig("hero", true)}<p>שבעה שלבים, לפי הסדר שבו כדאי לעשות אותם: מהבדיקות שאפשר לעשות מהבית ועד העברת הבעלות. בדיקות המאגרים נעשות לפי מספר הרישוי בלבד. אותם שלבים מופיעים בקיצור בלשונית "קנייה" באפליקציית לוחית.</p>
-<div class="card"><b>בדקו רכב עכשיו</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, טסט, בעלויות, שינויים והסדרי פשרה במסך אחד, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
+${plateForm({label: "בדיקת רכב לפי מספר רישוי"})}
 <nav class="toc card" aria-label="שלבי המדריך"><b>בעמוד הזה</b><ol>${steps.map(([id, h]) => `<li><a href="#${id}">${esc(h.replace(/^\d+\.\s*/, ""))}</a></li>`).join("")}</ol></nav>
 ${steps.map(([id, h, t, img]) => `<h2 id="${id}">${h}</h2>${img ? fig(img) : ""}${t}`).join("")}
 ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}

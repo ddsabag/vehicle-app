@@ -3,7 +3,7 @@
 // check on the home page (?plate=). No claims beyond what the app itself shows.
 import fs from "node:fs";
 import {brandLabel, brandKey} from "./brands.mjs";
-import {PF_INPUT} from "./site-footer.mjs";
+import {PF_INPUT, plateForm} from "./site-footer.mjs";
 
 export const BRAND_SLUG = {"טויוטה": "toyota", "קיה": "kia", "מזדה": "mazda", "סקודה": "skoda", "יונדאי": "hyundai", "מיצובישי": "mitsubishi", "סיאט": "seat", "פורד": "ford", "הונדה": "honda", "ניסאן": "nissan", "סיטרואן": "citroen", "BYD": "byd", "סוזוקי": "suzuki", "פולקסווגן": "volkswagen", "סובארו": "subaru", "שברולט": "chevrolet", "JAECOO": "jaecoo", "פיג'ו": "peugeot", "טסלה": "tesla", "רנו": "renault", "גילי": "geely", "ג'ילי": "geely", "איסוזו": "isuzu", "דייהטסו": "daihatsu", "צ'רי": "chery", "דאצ'יה": "dacia", "אופל": "opel", "MG": "mg", "אאודי": "audi"};
 
@@ -14,7 +14,7 @@ export function buildLanding(x) {
   const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf, MB_CSS = "", mbTiles = () => "", mbMore = t => t} = x;
   const today = new Date().toISOString().slice(0, 10);
   const out = [];
-  const form = (label = "בדקו לפי מספר רישוי") => `<form class="pf" action="${SITE}" method="get" role="search"><label for="pl"><b>${esc(label)}</b></label><div class="row"><input id="pl" name="plate" inputmode="numeric" autocomplete="off" pattern="[0-9\\-\\s]{5,12}" placeholder="למשל 76-543-21" required><button class="cta" type="submit">בדיקה</button></div><p class="muted" style="margin:6px 0 0">בחינם, בלי הרשמה, ממאגרי משרד התחבורה.</p></form>`;
+  const form = (label = "בדיקת רכב לפי מספר רישוי") => plateForm({label});   // product's one plate component (design review 20.12, rec 2)
   const css = "form.pf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}form.pf .row{display:flex;gap:8px;margin-top:8px}" + PF_INPUT + "form.pf button{border:0;cursor:pointer;font:inherit;font-weight:700}ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}";
   const page = (path, title, desc, crumbs, h1, intro, sections, faq, ldExtra = []) => {
     const url = SITE + path;

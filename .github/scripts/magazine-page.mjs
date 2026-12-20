@@ -5,7 +5,7 @@
 // The css and head() still come from pages.mjs's source text, as before, so the magazine always looks like the rest of the site.
 // run: node .github/scripts/magazine.mjs --rebuild-all   (or import rebuildAll)
 import fs from "node:fs";
-import {siteFooter, siteHeader, HEADER_CSS} from "./site-footer.mjs";
+import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-footer.mjs";
 
 export const SITE = "https://luchit.app/";
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -66,7 +66,7 @@ p.src{color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);paddi
 .mimg{margin:0 0 16px}.mimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--line)}.mimg figcaption{margin-top:6px;font-size:.8rem;color:var(--muted)}
 img.ph{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--line)}.cover img.ph{border-radius:12px}
 @media(max-width:599px){.grid .pc img.ph{grid-row:1/3;width:104px;aspect-ratio:4/3}}`;
-export const css = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS) + magCss;
+export const css = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1].replace("${HEADER_CSS}", () => HEADER_CSS).replace("${PLATE_CSS}", () => PLATE_CSS) + magCss;
 export const head = new Function("esc", "css", "SITE", "siteHeader", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE, siteHeader);
 export const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה."})}</body></html>`;
 
@@ -75,7 +75,7 @@ export const subTop = `<form class="card sub subtop" id="nl-top" novalidate aria
 export const subCard = `<form class="card sub" id="nl" novalidate aria-labelledby="nl-h"><b id="nl-h">המגזין החודשי של לוחית</b><p class="muted">סיכום של שוק הרכב בישראל מנתוני משרד התחבורה, פעם בחודש, ישר למייל.</p><div class="row"><input type="email" name="email" placeholder="האימייל שלך" autocomplete="email" inputmode="email" required aria-label="כתובת אימייל"><button type="submit">להרשמה</button></div><div class="hp" aria-hidden="true"><label>אל תמלאו שדה זה<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div><label><input type="checkbox" name="consent" required> אני מסכים/ה לקבל פרסומות ועדכונים מלוחית, כולל המגזין החודשי. אפשר להסיר בכל עת בלחיצה אחת. <a href="/privacy.html">מדיניות הפרטיות</a></label><p class="st" id="nl-st" role="status" aria-live="polite"></p></form><script>(function(){Array.prototype.forEach.call(document.querySelectorAll("form.sub"),function(f){var st=f.querySelector(".st"),btn=f.querySelector("button");function say(t,c){st.textContent=t;st.className="st "+(c||"")}f.addEventListener("submit",function(e){e.preventDefault();var em=f.email.value.trim();if(!/^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$/.test(em)){say("כתובת האימייל אינה תקינה","er");return}if(!f.consent.checked){say("כדי להירשם יש לאשר את תיבת ההסכמה","er");return}btn.disabled=true;say("שולח...");fetch("/api/subscribe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:em,website:f.website.value,consent:true})}).then(function(r){if(!r.ok)throw 0;say("שלחנו אליכם מייל. לחצו בו על \u201Cאישור הרשמה\u201D כדי להשלים.","ok");f.reset()}).catch(function(){say("משהו השתבש. נסו שוב בעוד רגע.","er")}).then(function(){btn.disabled=false})})})})();var sm=/[?&]subscribed=([a-z0-9]+)/.exec(location.search);if(sm){var m=document.querySelector("main")||document.body,d=document.createElement("div");d.className="subbar";d.setAttribute("role","status");d.textContent=sm[1]==="1"?"ההרשמה אושרה. תודה, נתראה בגיליון הבא.":"הקישור לא תקף או שפג תוקפו. נסו להירשם שוב.";m.insertBefore(d,m.firstChild)}</script>`;
 export const subScript = (subCard.match(/<script>[\s\S]*?<\/script>/) || [""])[0];
 // the closing card that sends the reader to the plate check (no plate in it, so no sample plate is needed)
-export const plateCard = `<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, הסדרי פשרה, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>`;
+export const plateCard = plateForm({label: "בדיקת רכב לפי מספר רישוי"});
 
 // ---- share row: WhatsApp first, then Facebook, then copy link. The shared link is the article itself with the same tags the go/ source
 // links set (utm_source whatsapp|facebook, utm_medium social, utm_campaign = the article's c code), because /go/ always lands on the home page:
@@ -176,7 +176,7 @@ export function parseArticle(html, post) {
     body = (j >= 0 ? rest.slice(0, j) : rest.slice(0, rest.indexOf("</main>"))).trim();
     if (j < 0) body = body.replace(/<p class="muted">מקור הנתונים:[\s\S]*?<\/p>/, "").replace(/<script src="\/lib\/cfb\.js" defer><\/script>$/, "").trim();
   }
-  const end = one(/(<div class="card"><b>בדקו רכב מסוים<\/b>[\s\S]*?<\/a><\/div>)/) || "";
+  const end = one(/(<div class="card"><b>בדקו רכב מסוים<\/b>[\s\S]*?<\/a><\/div>)/) || one(/(<form class="pcheck"[\s\S]*?<\/form>)/) ? plateCard : "";   // the old button card and the plate form both re-wrap to the current plateCard
   let source = one(/<p class="src">מקור: ([\s\S]*?)<\/p>/);
   if (!source) {
     const old = one(/<p class="muted">מקור הנתונים: ([\s\S]*?)<\/p>/) || "", asOf = old.match(/נכון ל(-?)<bdi>([^<]*)<\/bdi>/);
