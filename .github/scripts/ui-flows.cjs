@@ -194,11 +194,17 @@ async function measure(page) {
     const tr = h && (() => { const r = document.createRange(); r.selectNodeContents(h); const b = r.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; })();
     const title = h && vis(h) && !sheet ? { kind: h.matches("#chead *") ? "chead" : "vhead", r: tr, fs: getComputedStyle(h).fontSize } : null;
     const plate = document.getElementById("plate"), mp = document.querySelector("#chead .mini-plate");
+    // the car header's worded buttons (share, save): the words against the button's own fill, passing up through clear backgrounds (1.41: on
+    // the wide website the outlined pill outranked the filled save button and drew white words on white)
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), lum = (c) => c.slice(0, 3).reduce((t, v, i) => { v /= 255; return t + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+    const fill = (e) => { for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c; } return [255, 255, 255]; };
+    const chInk = [...document.querySelectorAll("#chead .ch-b")].filter((e) => vis(e) && vis(e.querySelector(".ch-l"))).map((e) => { const a = lum(rgb(getComputedStyle(e.querySelector(".ch-l")).color)), b = lum(fill(e));
+      return [e.dataset.act, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10]; });
     const one = (s) => [...document.querySelectorAll(s)].some(vis);
     return {
       // the website's frame: the footer on every screen, the first visit's example, compare as a floating button or in the title row,
       // the words beside share and save on the wide car header, the tab's own title
-      vw: W, vh: innerHeight, footer: one("body > footer"), intro: one("#out .hero .try"), fab: one(".cfab"), tbCmp: one("#out .vh-cmp"), chLabels: [...document.querySelectorAll("#chead .ch-l")].filter(vis).length, docTitle: document.title,
+      vw: W, vh: innerHeight, footer: one("body > footer"), intro: one("#out .hero .try"), fab: one(".cfab"), tbCmp: one("#out .vh-cmp"), chLabels: [...document.querySelectorAll("#chead .ch-l")].filter(vis).length, chInk, docTitle: document.title,
       starOn: (document.querySelector("#chead [data-act=save]") || { getAttribute: () => "" }).getAttribute("aria-pressed") === "true",
       listed: [...document.querySelectorAll("#out [data-open]")].map((e) => e.dataset.open),
       screen: document.body.dataset.screen, tab: typeof currentTab !== "undefined" ? currentTab : null, carOn: !!mp, carPlate: mp ? mp.textContent.replace(/\D/g, "") : "",
@@ -668,6 +674,8 @@ function judgeStep(run, step, m, o) {
   // a phone's bottom bar is one row of three tabs: anything more (the wide bar's gear, its search) makes it grow over the page
   if (vw < 1000 && m.nav && m.nav.bar[1] > innerH / 2 && m.nav.bar[3] > (o.barMax || 80)) add("block", "frame", run, step, `the bottom bar grew to ${m.nav.bar[3]}px on ${m.screen} (one row of three tabs is about 66px)`);
   if (!app && vw >= 1000 && m.screen === "car" && m.carOn && !m.sheet && !m.chLabels) add("block", "frame", run, step, "the wide car header shows share and save as bare icons");
+  const dim = (m.chInk || []).filter(([, r]) => r < 3);   // 3:1 is the floor for large bold words; the header's own colours give 6 and more
+  if (m.screen === "car" && !m.sheet && dim.length) add("block", "frame", run, step, `the car header's ${dim.map(([a, r]) => `${a} button (${r}:1)`).join(" and ")} words can hardly be read against the button`);
 }
 
 // what a whole journey must hold: seen = one entry per step {step, screen, sheet, nav, col, title, y, vw}; w = the device's own width
