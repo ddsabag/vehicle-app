@@ -45,6 +45,8 @@ jobs:
         run: for f in .github/scripts/alert.mjs .github/scripts/waiting.mjs .github/scripts/live-watch.mjs worker/lib/alert-lib.js worker/mail/worker.js worker/uptime/worker.js worker/reviews/worker.js worker/live/worker.js; do [ ! -f "$f" ] || node --check "$f"; done
       - name: Jobs pinned to ubuntu-24.04
         run: "! grep -rnE '^[[:space:]]*runs-on:[[:space:]]*ubuntu-latest' .github/workflows/"
+      - name: No dispatcher or event text pasted into a run line (audit 6.12 W2-03)
+        run: node .github/scripts/run-expr-check.mjs selftest && node .github/scripts/run-expr-check.mjs
       - name: Engine self-test
         run: node .github/scripts/alert.mjs selftest
       - name: Telegram texts and self-repair lists self-test (tg-text.mjs, RETRY names, the App guardian emulator-only re-run)
