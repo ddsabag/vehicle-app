@@ -836,6 +836,15 @@ body:has(> .snack) .sheet-in{padding-bottom:calc(84px + env(safe-area-inset-bott
   html.web body[data-screen=home] .band .bhero{display:flex;flex-direction:column;gap:4px;margin:0}
   html.web .bhero b{font-size:1.75rem;font-weight:800;line-height:1.2}
   html.web .bhero span{font-size:1rem;color:var(--band-muted)}
+  /* the first visit's home on a wide screen (site design review 20.12, recommendation 7): one headline, the phone's sentence, with the search
+     words under it; the home's plate field keeps a plate's proportions (it stretched to 708px) */
+  html.web .bhero .bh-1{display:none}
+  html.web body[data-screen=home]:has(#out .hero) .band .promise{display:block;margin:0;font:800 1.75rem/1.2 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}
+  html.web body[data-screen=home]:has(#out .hero) .band .bhero{margin-top:-8px}
+  html.web body[data-screen=home]:has(#out .hero) .bhero > :not(.bh-1){display:none}
+  html.web body[data-screen=home]:has(#out .hero) .bhero .bh-1{display:block}
+  html.web body[data-screen=home]:has(#out > .hrail) .band-in > #f{max-width:540px}
+  html.web body[data-screen=home]:has(#out > .hrail) #f :is(.plate,.go){height:70px}
   html.web body:is([data-screen=car],[data-screen=sub],[data-screen=cars],[data-screen=alerts]) .bn-f{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
   /* the plate and its search button stand side by side, one height and one corner, like the home page's */
   html.web .bn-pl{display:flex;align-items:stretch;direction:ltr;height:40px;border:2px solid var(--plate-ink);border-radius:9px;background:var(--plate);overflow:hidden}
@@ -1084,8 +1093,8 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
       <h1><a href="./" class="brand-link" aria-label="לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית"><svg class="logo" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#FFC400"/><g transform="translate(54,54) scale(1.28) translate(-56,-54)"><g transform="translate(54,68) scale(0.8) translate(-54,-67)"><path fill="#111111" d="M24,70l6,-15c1.6,-4 4.4,-6 9,-6h30c4.6,0 7.4,2 9,6l6,15v12a3,3 0 0 1 -3,3h-7a3,3 0 0 1 -3,-3v-3h-36v3a3,3 0 0 1 -3,3h-7a3,3 0 0 1 -3,-3z"/><path fill="#FFC400" d="M33,65l4.5,-10.5c0.8,-2 2,-3 4,-3h25c2,0 3.2,1 4,3l4.5,10.5z"/><path fill="#FFFFFF" d="M29,72a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0z M70,72a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0z"/><path fill="#FFFFFF" d="M42.5,68h23a1.5,1.5 0 0 1 1.5,1.5v6a1.5,1.5 0 0 1 -1.5,1.5h-23a1.5,1.5 0 0 1 -1.5,-1.5v-6a1.5,1.5 0 0 1 1.5,-1.5z"/><path fill="#1D4EA8" d="M42.5,68h3.5v9h-3.5a1.5,1.5 0 0 1 -1.5,-1.5v-6a1.5,1.5 0 0 1 1.5,-1.5z"/></g><path stroke="#111111" stroke-width="7" stroke-linecap="round" fill="none" d="M75.5,48.5L83,56"/><path fill="#FFFFFF" stroke="#111111" stroke-width="5" d="M53,39a14,14 0 1 0 28,0a14,14 0 1 0 -28,0z"/><path fill="#E53935" d="M60.7,32.6h13a1.7,1.7 0 0 1 0,3.4h-13a1.7,1.7 0 0 1 0,-3.4z"/><path fill="#22A355" d="M60.7,37.3h9a1.7,1.7 0 0 1 0,3.4h-9a1.7,1.7 0 0 1 0,-3.4z"/><path fill="#2457C5" d="M60.7,42h11a1.7,1.7 0 0 1 0,3.4h-11a1.7,1.7 0 0 1 0,-3.4z"/></g></svg><span class="name">לוחית <small>בדיקת רכב לפי מספר רישוי</small></span></a></h1>
       <div class="brand-r"><button class="home-btn" id="homeBtn" type="button" hidden><svg class="i"><use href="#i-home"/></svg>בית</button><button class="icon-btn" id="openSettings" type="button" aria-label="הגדרות ועזרה"><svg class="i"><use href="#i-gear"/></svg></button></div>
     </div>
-    <p class="bhero" aria-hidden="true"><b>בדיקת רכב לפי מספר רישוי</b><span>ריקולים, טסט, היסטוריית בעלות ועוד, מהמאגרים הפתוחים של משרד התחבורה</span></p>
     <p class="promise">מספר רישוי אחד,<br>הנתונים של משרד התחבורה על הרכב</p>
+    <p class="bhero" aria-hidden="true"><b>בדיקת רכב לפי מספר רישוי</b><span>ריקולים, טסט, היסטוריית בעלות ועוד, מהמאגרים הפתוחים של משרד התחבורה</span><span class="bh-1">בדיקת רכב לפי מספר רישוי: ריקולים, טסט, בעלויות, קילומטראז׳ ועוד</span></p>
     <form id="f" autocomplete="off">
       <label class="plate" for="plate">
         <span class="il" aria-hidden="true"><span>IL</span><span>ישראל</span></span>
