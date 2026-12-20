@@ -1,13 +1,13 @@
 {
-  "hexOutsideTokens": 100,
+  "hexOutsideTokens": 96,
   "physicalDirection": 2,
   "importantCount": 15,
-  "fontSizesOffScale": 6,
+  "fontSizesOffScale": 0,
   "fontSizesPx": 0,
   "inlineStyleColors": 1,
   "unregisteredCards": 0,
   "rawFetchOutsideApi": 0,
-  "emptyCatches": 133,
+  "emptyCatches": 132,
   "topLevelLets": 51,
   "mixedFieldsNoBdi": 24
 }
