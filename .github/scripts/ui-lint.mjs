@@ -39,7 +39,7 @@ const metric = {
   hexOutsideTokens: (bodyNoTokens.match(/#[0-9a-fA-F]{3,8}\b/g) || []).length,
   physicalDirection: (body.match(/(?:margin|padding)-(?:left|right)\s*:|border-(?:left|right)(?:-\w+)?\s*:|text-align\s*:\s*(?:left|right)|float\s*:\s*(?:left|right)/g) || []).length,
   importantCount: (body.match(/!important/g) || []).length,
-  fontSizesOffScale: [...body.matchAll(/font-size\s*:\s*([\d.]+)rem/g)].filter((m) => !contract.scales.fontRem.includes(parseFloat(m[1]))).length,
+  fontSizesOffScale: [...body.matchAll(/font-size\s*:\s*([\d.]+)rem/g)].filter((m) => ![...contract.scales.fontRem, ...(contract.scales.componentRem || [])].includes(parseFloat(m[1]))).length,
   fontSizesPx: (body.match(/font-size\s*:\s*[\d.]+px/g) || []).length,
   inlineStyleColors: (html.match(/style="[^"]*(?:#[0-9a-fA-F]{3,8}|rgb\()/g) || []).length,
   unregisteredCards: [...titles].filter((t) => !known.has(t)).length,

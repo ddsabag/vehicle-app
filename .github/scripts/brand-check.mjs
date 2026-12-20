@@ -1,0 +1,69 @@
+// Keeps index.html on the site's one source of colours, text sizes and fonts (brand.mjs; site design review 20.12.2026, recommendation 4).
+// The app bundles index.html as it is, so the page carries its own copy of the values: this check fails when the copy and brand.mjs
+// differ, when the page asks for a font weight that is not loaded (the browser then smears or swaps the letters), or when a text size
+// is off the six-size scale. Run from the repo root: node .github/scripts/brand-check.mjs. The UI guardian runs it on every change.
+import fs from "node:fs";
+import {COLOR, SHADOW, SIZE, FONT, FONT_FILES, WEIGHTS} from "./brand.mjs";
+
+const html = fs.readFileSync("index.html", "utf8");
+const contract = JSON.parse(fs.readFileSync("ui-contract.json", "utf8"));
+const errors = [];
+const fail = (msg) => { errors.push(msg); console.log(`::error file=index.html::${msg}`); };
+const hex = (v) => { const m = String(v).trim().toLowerCase().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/); return m ? (m[1].length === 3 ? "#" + [...m[1]].map((c) => c + c).join("") : "#" + m[1]) : String(v).trim().replace(/\s+/g, " "); };
+const vars = (block) => Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+const NAME = {bg: "--bg", card: "--card", fg: "--fg", muted: "--muted", line: "--line", soft: "--soft", accent: "--accent", accentFg: "--accent-fg", tint: "--band-tint", band: "--band", bandFg: "--band-fg", bandMuted: "--band-muted"};
+const compare = (where, got, want) => { for (const [k, v] of Object.entries(want)) if (!(k in got)) fail(`${where}: ${k} is missing (brand.mjs has ${v})`); else if (hex(got[k]) !== hex(v)) fail(`${where}: ${k} is ${got[k]}, brand.mjs has ${v}`); };
+const themed = (t) => Object.fromEntries(Object.entries(NAME).map(([k, n]) => [n, t[k]]));
+
+// --- 1. colours, shadow and font families in the page's :root, for light and both dark switches
+const light = html.match(/:root\{([^}]*)\}/), darkMedia = html.match(/@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme="light"\]\)\{([^}]*)\}\}/), darkAttr = html.match(/:root\[data-theme="dark"\]\{([^}]*)\}/);
+if (!light || !darkMedia || !darkAttr) fail("the :root colour blocks were not found (light, dark by system setting, dark by the page's switch)");
+else {
+  compare(":root", vars(light[1]), {...themed(COLOR.light), "--plate": COLOR.plate, "--plate-ink": COLOR.plateInk, "--il": COLOR.il, "--shadow": SHADOW.light, "--f-body": FONT.body, "--f-num": FONT.num});
+  for (const [where, m] of [["dark (system setting)", darkMedia], ["dark (page switch)", darkAttr]]) compare(where, vars(m[1]), {...themed(COLOR.dark), "--shadow": SHADOW.dark});
+}
+// the PDF/share report draws in light colours on purpose (its fonts are its own): its colours must still be the brand's
+const report = html.match(/\.report\{([^}]*)\}/);
+if (report) { const r = vars(report[1]), want = {...themed(COLOR.light), "--plate": COLOR.plate, "--plate-ink": COLOR.plateInk, "--il": COLOR.il}; compare(".report", r, Object.fromEntries(Object.entries(want).filter(([k]) => k in r))); }
+
+// --- 2. fonts: the page declares, preloads and precaches exactly brand.mjs's files, and the files are in lib/fonts
+const faces = [...html.matchAll(/@font-face\{font-family:"([^"]+)";[^}]*?font-weight:(\d+);[^}]*?src:url\(lib\/fonts\/([^)]+)\)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+const want = FONT_FILES.map(([f, w, , file]) => `${f} ${w} ${file}`);
+if (faces.join("|") !== want.join("|")) fail(`@font-face rules differ from brand.mjs. Page: ${faces.join(", ")} | brand.mjs: ${want.join(", ")}`);
+const preloads = [...html.matchAll(/<link rel="preload" href="lib\/fonts\/([^"]+)"/g)].map((m) => m[1]).sort();
+const files = FONT_FILES.map((f) => f[3]).sort();
+if (preloads.join("|") !== files.join("|")) fail(`font preloads differ from brand.mjs's files. Preloaded: ${preloads.join(", ")}`);
+const sw = fs.readFileSync("sw.js", "utf8");
+for (const f of files) {
+  if (!fs.existsSync(`lib/fonts/${f}`)) fail(`lib/fonts/${f} is missing`);
+  if (!sw.includes(`"/lib/fonts/${f}"`)) fail(`sw.js does not precache /lib/fonts/${f} (the website would not draw it offline)`);
+}
+
+// --- 3. every weight the page asks for is loaded: Plex Mono where a rule names it, Assistant everywhere else
+const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+const isNum = (body) => /(?<![-\w])font\s*:[^;]*(?:f-num|Plex|monospace)|font-family\s*:[^;]*(?:f-num|Plex|monospace)/.test(body);
+const isOther = (body) => /font-family\s*:[^;]*\b(?:Arial|serif)\b/.test(body) && !/f-body|Assistant/.test(body);
+const bad = new Map();
+for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+  const [sel, body] = [m[1].trim().split("\n").pop(), m[2]];
+  if (/@font-face/.test(sel) || isOther(body)) continue;
+  const family = isNum(body) ? "IBM Plex Mono" : "Assistant";
+  for (const w of [...body.matchAll(/font-weight\s*:\s*(\d{3})/g), ...body.matchAll(/(?<![-\w])font\s*:\s*(?:italic\s+)?(\d{3})\b/g)].map((x) => +x[1])) {
+    if (!WEIGHTS[family].includes(w)) bad.set(`${sel} (${family} ${w})`, 1);
+  }
+}
+for (const m of html.matchAll(/style="[^"]*font-weight\s*:\s*(\d{3})/g)) if (!WEIGHTS.Assistant.includes(+m[1])) bad.set(`an inline style (Assistant ${m[1]})`, 1);
+for (const k of bad.keys()) fail(`a font weight that is not loaded: ${k}. Loaded: ${Object.entries(WEIGHTS).map(([f, ws]) => `${f} ${ws.join("/")}`).join(", ")}`);
+
+// --- 4. text sizes: the six sizes, or a component size the contract lists (the plate, the numbers in the plate's typeface)
+const six = Object.values(SIZE).map((v) => parseFloat(v)), comp = contract.scales.componentRem || [];
+if ([...contract.scales.fontRem].sort().join("|") !== [...six].sort().join("|")) fail(`ui-contract.json scales.fontRem (${contract.scales.fontRem.join(", ")}) differs from brand.mjs SIZE (${six.join(", ")})`);
+const off = new Map();
+for (const m of css.matchAll(/(?:font-size\s*:\s*|(?<![-\w])font\s*:\s*(?:(?:italic|normal|\d{3})\s+)*)(\d*\.?\d+)rem\b/g)) {
+  const v = parseFloat(m[1]);
+  if (!six.includes(v) && !comp.includes(v)) off.set(m[1], (off.get(m[1]) || 0) + 1);
+}
+for (const [v, n] of off) fail(`text size ${v}rem (${n}x) is off the scale: use ${Object.entries(SIZE).map(([k, s]) => `${s} (${k})`).join(", ")}`);
+
+console.log(errors.length ? `brand-check: ${errors.length} problem(s)` : `brand-check: ok (colours in light, dark and the report; ${files.length} font files; weights; ${six.length} text sizes + ${comp.length} component sizes)`);
+process.exit(errors.length ? 1 : 0);
