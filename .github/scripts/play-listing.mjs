@@ -1,11 +1,12 @@
 // Ship tail, store listing part (store-listing.yml): keeps the Hebrew (iw-IL) main store listing on Google Play equal to the files in
-// .github/store-listing/: title.txt, short-description.txt, full-description.txt and phone-screenshots/ (PNG or JPEG, in file-name order).
-// A file or folder that is not there leaves that part of the listing as it is on Play. Only what differs is sent, in one edit that is read
-// back, validated and committed; the commit sends it for review, as the console's "Send changes for review" (a change already in review,
-// such as a new Alpha build, is withdrawn and sent again together with this one: Play's default for edits.commit). Nothing else can be
-// written: other languages, the icon, the feature graphic, tablet screenshots, tracks, prices and production are refused below before a
-// request leaves the machine. A file that breaks Play's limits stops the run before Play is asked anything; when Play does not answer
-// clearly, nothing is committed (fail closed).
+// .github/store-listing/: title.txt, short-description.txt, full-description.txt and phone-screenshots/ (PNG or JPEG, in file-name order),
+// and the contact website of the store settings equal to contact-website.txt (one https address; the contact e-mail, the phone and the
+// default language are never written). A file or folder that is not there leaves that part of the listing as it is on Play. Only what
+// differs is sent, in one edit that is read back, validated and committed; the commit sends it for review, as the console's "Send changes
+// for review" (a change already in review, such as a new Alpha build, is withdrawn and sent again together with this one: Play's default
+// for edits.commit). Nothing else can be written: other languages, the icon, the feature graphic, tablet screenshots, tracks, prices and
+// production are refused below before a request leaves the machine. A file that breaks Play's limits stops the run before Play is asked
+// anything; when Play does not answer clearly, nothing is committed (fail closed).
 // Node 20, node: builtins only. Commands:
 //   node play-listing.mjs gate       SHIP_TAIL, EVENT, REF, INPUT_MODE -> output mode (on|dry|off)
 //   node play-listing.mjs            SHIP_SA_JSON, MODE (on|dry), EVENT, RUN_URL -> output code; one Telegram (alert.mjs) for a change sent,
@@ -19,7 +20,7 @@ import crypto from "node:crypto";
 import { jwt, Fail, playFail, gate, chars, PKG, SECRET, escH, whyHe } from "./play-alpha.mjs";
 import { msg } from "./tg-text.mjs";
 
-export const DIR = ".github/store-listing", SHOTS = "phone-screenshots";
+export const DIR = ".github/store-listing", SHOTS = "phone-screenshots", WEBSITE = "contact-website.txt";
 export const LANG = "iw-IL", KIND = "phoneScreenshots";   // the only listing and the only image type this script may write; hard-coded on purpose
 export const FIELDS = { title: ["title.txt", 30, "הכותרת"], shortDescription: ["short-description.txt", 80, "התיאור הקצר"], fullDescription: ["full-description.txt", 4000, "התיאור המלא"] };
 export const PERM_LISTING = "Manage store presence";   // newer consoles: "Edit store listing, pricing & distribution"
@@ -73,7 +74,7 @@ export function imageInfo(b) {
 }
 // what the repo says the listing should be. Every problem is collected, then one Fail lists them (Hebrew, for the Telegram).
 export function readLocal(root = IO.root) {
-  const dir = path.join(root, DIR), L = { text: {}, shots: null, problems: [] };
+  const dir = path.join(root, DIR), L = { text: {}, shots: null, website: null, problems: [] };
   for (const [k, [file, max, he]] of Object.entries(FIELDS)) {
     const f = path.join(dir, file);
     if (!fs.existsSync(f)) continue;
@@ -81,6 +82,12 @@ export function readLocal(root = IO.root) {
     if (!t) L.problems.push(`${file} ריק`);
     else if (n > max) L.problems.push(`${he} ארוך מדי: ${n} תווים, המקסימום ${max}`);
     L.text[k] = t;
+  }
+  const wf = path.join(dir, WEBSITE);
+  if (fs.existsSync(wf)) {
+    const t = norm(fs.readFileSync(wf, "utf8")), bad = siteProblem(t);
+    if (bad) L.problems.push(`${WEBSITE}: ${bad}`);
+    L.website = t;
   }
   const sd = path.join(dir, SHOTS);
   if (fs.existsSync(sd)) {
@@ -97,17 +104,27 @@ export function readLocal(root = IO.root) {
     });
     if (L.shots.length < IMG.min || L.shots.length > IMG.max) L.problems.push(`${L.shots.length} צילומי מסך, Play מקבל ${IMG.min} עד ${IMG.max}`);
   }
-  L.managed = Object.keys(L.text).length > 0 || L.shots !== null;
+  L.managed = Object.keys(L.text).length > 0 || L.shots !== null || L.website !== null;
   return L;
 }
+// the contact website (Play: Store settings -> Store listing contact details -> Website): one full https address and nothing else
+export function siteProblem(t) {
+  if (!t) return "ריק";
+  if (t.length > 200 || /\s/.test(t)) return "צריך להיות כתובת אחת בשורה אחת";
+  let u; try { u = new URL(t); } catch { return "אינו כתובת אתר תקינה"; }
+  if (u.protocol !== "https:" || u.username || u.password || !u.hostname.includes(".")) return "צריך להיות כתובת https מלאה, למשל https://luchit.app";
+  return "";
+}
+// the same address: compared as the browser reads it (host case, the slash after a bare host)
+export const siteKey = s => { const t = String(s ?? "").trim(); try { return new URL(t).href; } catch { return t; } };
 
 // ---- what to change ----
 // the same image: sha256 when Play gives one, else sha1
 const same = (img, shot) => img.sha256 ? img.sha256 === shot.sha256 : !!img.sha1 && img.sha1 === shot.sha1;
 // text: the fields whose file differs from Play. Images: Play's longest run of equal images from the first one stays; the rest of Play's
 // images are deleted and the rest of ours uploaded, in order (Play has no reorder, and a new image always goes last). So a changed last
-// screenshot replaces that one only, as the owner used to do in the console.
-export function plan(L, live, imgs) {
+// screenshot replaces that one only, as the owner used to do in the console. Website: whether the file differs from Play's contact website.
+export function plan(L, live, imgs, det = {}) {
   const text = Object.keys(L.text).filter(k => L.text[k] !== norm(live[k]));
   let shots = null;
   if (L.shots) {
@@ -115,7 +132,8 @@ export function plan(L, live, imgs) {
     while (k < imgs.length && k < L.shots.length && same(imgs[k], L.shots[k])) k++;
     if (k < imgs.length || k < L.shots.length) shots = { keep: k, drop: imgs.slice(k), add: L.shots.slice(k), total: L.shots.length };
   }
-  return { text, shots, same: !text.length && !shots };
+  const website = L.website !== null && siteKey(L.website) !== siteKey(det?.contactWebsite);
+  return { text, shots, website, same: !text.length && !shots && !website };
 }
 // the Hebrew list of what changed, for the Telegram and the job summary
 export function describe(P) {
@@ -125,6 +143,7 @@ export function describe(P) {
     parts.push(add.length ? `צילומי המסך (${total} בסך הכול, ${add.length === total ? "כולם חדשים" : add.length === 1 ? `מספר ${keep + 1} חדש` : `מספר ${keep + 1} עד ${total} חדשים`})`
       : `צילומי המסך (${drop.length} הוסרו, נשארו ${total})`);
   }
+  if (P.website) parts.push("כתובת האתר בפרטי הקשר");
   return parts.join(", ");
 }
 
@@ -161,7 +180,7 @@ async function accessToken(sa) {
 
 // ---- Play: the only calls this script can make ----
 // A dry run may write the Hebrew texts back as they are, inside an edit it then deletes (that checks the permission and changes nothing);
-// it can never upload, delete an image or commit.
+// it can never upload, delete an image, write the contact details or commit. The contact details call carries the website only (bodyOk).
 const APP = "/androidpublisher/v3/applications/[\\w.]+/edits", LST = `/listings/${LANG}`, SHOT = `${LST}/${KIND}`;
 const ALLOWED = [
   ["POST", new RegExp(`^${APP}$`)],                                 // edits.insert
@@ -170,6 +189,8 @@ const ALLOWED = [
   ["GET", new RegExp(`^${APP}/[\\w-]+${SHOT}$`)],                   // edits.images.list, phone screenshots only
   ["DELETE", new RegExp(`^${APP}/[\\w-]+${SHOT}/[\\w-]+$`)],        // edits.images.delete, one phone screenshot
   ["POST", new RegExp(`^/upload${APP}/[\\w-]+${SHOT}$`)],           // edits.images.upload, a phone screenshot
+  ["GET", new RegExp(`^${APP}/[\\w-]+/details$`)],                  // edits.details.get, the contact details
+  ["PATCH", new RegExp(`^${APP}/[\\w-]+/details$`)],                // edits.details.patch, the contact website only (bodyOk)
   ["POST", new RegExp(`^${APP}/[\\w-]+:(validate|commit)$`)],       // edits.validate, edits.commit
   ["DELETE", new RegExp(`^${APP}/[\\w-]+$`)],                       // edits.delete (throwaway and failed edits)
 ];
@@ -177,9 +198,12 @@ export function allowed(method, url, dry) {
   let u; try { u = new URL(url); } catch { return false; }
   const raw = url.startsWith(PLAY + "/") ? url.slice(PLAY.length).split("?")[0] : "";
   if (u.origin !== PLAY || raw !== u.pathname) return false;
-  if (dry && (/:commit$/.test(raw) || raw.startsWith("/upload/") || (method === "DELETE" && raw.includes(SHOT)))) return false;
+  if (dry && (/:commit$/.test(raw) || raw.startsWith("/upload/") || (method === "DELETE" && raw.includes(SHOT)) || (method === "PATCH" && /\/details$/.test(raw)))) return false;
   return ALLOWED.some(([m, re]) => m === method && re.test(raw));
 }
+// a write to the contact details sends the website and nothing else: never the e-mail, the phone or the default language
+export const bodyOk = (method, p, json) => !(method === "PATCH" && /\/details$/.test(p))
+  || (!!json && Object.keys(json).join() === "contactWebsite" && typeof json.contactWebsite === "string");
 // Play's 401/403 here is the store listing permission (Ship tail's own permissions are not enough); the rest as in play-alpha.mjs
 function listingFail(r) {
   if (r.status === 401 || r.status === 403) {
@@ -191,7 +215,7 @@ function listingFail(r) {
 }
 async function play(ctx, method, p, { json, buf, type, cleanup = false } = {}) {
   const url = PLAY + p;
-  if (!allowed(method, url, ctx.dry)) throw new Fail(`refused: ${method} ${p.replace(/edits\/[\w-]+/, "edits/<id>")}`, "", -1);
+  if (!allowed(method, url, ctx.dry) || !bodyOk(method, p.split("?")[0], json)) throw new Fail(`refused: ${method} ${p.replace(/edits\/[\w-]+/, "edits/<id>")}`, "", -1);
   const headers = { authorization: "Bearer " + ctx.token, ...(json ? { "content-type": "application/json" } : buf ? { "content-type": type } : {}) };
   const r = await call(method, url, { headers, body: json ? JSON.stringify(json) : buf, cleanup });
   if (!r.ok) throw listingFail(r);
@@ -200,13 +224,14 @@ async function play(ctx, method, p, { json, buf, type, cleanup = false } = {}) {
 const EDITS = ctx => `/androidpublisher/v3/applications/${ctx.pkg}/edits`;
 const insertEdit = async (ctx, cleanup = false) => (await play(ctx, "POST", EDITS(ctx), { json: {}, cleanup })).id;
 const dropEdit = (ctx, id) => play(ctx, "DELETE", `${EDITS(ctx)}/${id}`, { cleanup: true }).catch(() => null);   // best effort: an edit expires on its own
-async function readLive(ctx, id, cleanup = false) {
+async function readLive(ctx, id, cleanup = false, details = false) {
   let live;
   try { live = await play(ctx, "GET", `${EDITS(ctx)}/${id}${LST}`, { cleanup }); }
   catch (e) { if (e.status === 404) throw new Fail("ב-Google Play אין דף חנות בעברית (iw-IL)", "לבדוק ב-Play Console ← Main store listing שהשפה הראשית היא עברית"); throw e; }
   const imgs = (await play(ctx, "GET", `${EDITS(ctx)}/${id}${SHOT}`, { cleanup })).images || [];
   if (!Array.isArray(imgs)) throw new Fail("Google Play החזיר רשימת צילומים לא צפויה", "להריץ שוב בעוד כמה דקות");
-  return { live, imgs };
+  const det = details ? await play(ctx, "GET", `${EDITS(ctx)}/${id}/details`, { cleanup }) : null;
+  return { live, imgs, det };
 }
 
 // ---- the sync ----
@@ -229,13 +254,14 @@ export async function sync() {
     R.stage = "read";
     ctx.token = await accessToken(sa);
     id = await insertEdit(ctx);
-    const { live, imgs } = await readLive(ctx, id);
-    const P = plan(L, live, imgs);
+    const site = L.website !== null, { live, imgs, det } = await readLive(ctx, id, false, site);
+    const P = plan(L, live, imgs, det);
     R.what = describe(P);
     // the public job log: lengths and image hashes only (the texts are on the public store page anyway, but stay out of the log)
     for (const k of Object.keys(FIELDS)) if (k in L.text) R.lines.push(`${k}: Play ${chars(norm(live[k]))} characters, repo ${chars(L.text[k])}${P.text.includes(k) ? `, differs from character ${firstDiff(L.text[k], norm(live[k]))}` : ", same"}`);
     if (L.shots) R.lines.push(`${KIND}: Play ${imgs.length} [${imgs.map(i => short(i.sha256 || i.sha1)).join(" ")}], repo ${L.shots.length} [${L.shots.map(s => short(s.sha256)).join(" ")}]` +
       (P.shots ? `, keep ${P.shots.keep}, delete ${P.shots.drop.length}, upload ${P.shots.add.length}` : ", same"));
+    if (site) R.lines.push(`contactWebsite: Play has ${det?.contactWebsite ? "an address" : "none"}, ${P.website ? "differs" : "same"}`);
     for (const l of R.lines) IO.out(l);
     if (P.same) { IO.out("the listing on Play already matches the repo: nothing to send"); return { ...R, code: "same" }; }
 
@@ -261,10 +287,13 @@ export async function sync() {
         ids.push(up.id);
       }
     }
-    const back = await readLive(ctx, id);
+    if (P.website) await play(ctx, "PATCH", `${EDITS(ctx)}/${id}/details`, { json: { contactWebsite: L.website } });
+    const back = await readLive(ctx, id, false, site);
     const textOk = Object.keys(want).every(k => norm(back.live[k]) === norm(want[k]));
     const imgsOk = !L.shots || (back.imgs.map(i => i.id).join() === ids.join() && back.imgs.every((img, i) => i < P.shots?.keep || !img.sha256 || img.sha256 === L.shots[i].sha256));
-    if (!textOk || !imgsOk) throw new Fail(`מה ש-Google Play שמר שונה ממה שנשלח (${!textOk ? "טקסט" : "צילומי מסך"})`, "להריץ שוב; אם זה חוזר, לבדוק את הלוג");
+    // the website as sent, and the rest of the contact details exactly as they were (a write that replaced them instead is never committed)
+    const siteOk = !site || (siteKey(back.det?.contactWebsite) === siteKey(L.website) && ["defaultLanguage", "contactEmail", "contactPhone"].every(k => (back.det?.[k] ?? "") === (det?.[k] ?? "")));
+    if (!textOk || !imgsOk || !siteOk) throw new Fail(`מה ש-Google Play שמר שונה ממה שנשלח (${!textOk ? "טקסט" : !imgsOk ? "צילומי מסך" : "פרטי הקשר"})`, "להריץ שוב; אם זה חוזר, לבדוק את הלוג");
     await play(ctx, "POST", `${EDITS(ctx)}/${id}:validate`);
     R.stage = "commit";
     try { await play(ctx, "POST", `${EDITS(ctx)}/${id}:commit`); committed = true; }
@@ -283,7 +312,7 @@ const firstDiff = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i
 async function landed(ctx, L) {
   try {
     const id = await insertEdit(ctx, true);
-    try { const { live, imgs } = await readLive(ctx, id, true); return plan(L, live, imgs).same; }
+    try { const { live, imgs, det } = await readLive(ctx, id, true, L.website !== null); return plan(L, live, imgs, det).same; }
     finally { await dropEdit(ctx, id); }
   } catch { return false; }
 }
@@ -355,7 +384,7 @@ export async function cli(argv) {
     const L = readLocal();
     if (!L.managed) { IO.out(`${DIR}: no listing files`); return 0; }
     for (const p of L.problems) IO.out(`::error::${DIR}: ${p}`);
-    IO.out(`${DIR}: ${Object.keys(L.text).map(k => `${k} ${chars(L.text[k])}/${FIELDS[k][1]}`).join(", ")}${L.shots ? `, ${L.shots.length} screenshots` : ""}: ${L.problems.length ? "NOT OK" : "ok"}`);
+    IO.out(`${DIR}: ${Object.keys(L.text).map(k => `${k} ${chars(L.text[k])}/${FIELDS[k][1]}`).join(", ")}${L.shots ? `, ${L.shots.length} screenshots` : ""}${L.website !== null ? ", contact website" : ""}: ${L.problems.length ? "NOT OK" : "ok"}`);
     return L.problems.length ? 1 : 0;
   }
   if (cmd === "selftest") return selftest();
@@ -386,7 +415,8 @@ async function selftest() {
   const TITLE = "לוחית: בדיקת רכב ומספר רישוי", SHORT = "בדיקת רכב יד שנייה לפי מספר רישוי: בעלויות, ריקולים, טסט, ק״מ ושווי", FULL = "בדיקת רכב לפי מספר רישוי, בחינם.\nשורה שנייה.";
   const SHOTS8 = Array.from({ length: 8 }, (_, i) => png(1080, 1920, i + 1));
   const imgOf = (b, i) => ({ id: "img" + i + "x" + b[40], url: "https://play-lh.example/" + i, sha1: hash(b, "sha1"), sha256: hash(b) });
-  // the repo: files under a temporary root; o.text = { field: text or null (no file) }, o.shots = buffers or null (no folder)
+  // the repo: files under a temporary root; o.text = { field: text or null (no file) }, o.shots = buffers or null (no folder),
+  // o.website = the contact website file (none by default)
   const repoAt = (o = {}) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "listing-")), d = path.join(root, DIR);
     fs.mkdirSync(d, { recursive: true });
@@ -395,13 +425,15 @@ async function selftest() {
     const shots = "shots" in o ? o.shots : SHOTS8;
     if (shots) { fs.mkdirSync(path.join(d, SHOTS)); shots.forEach((b, i) => fs.writeFileSync(path.join(d, SHOTS, `${String(i + 1).padStart(2, "0")}-shot.${b[0] === 0xff ? "jpg" : "png"}`), b)); }
     for (const [n, b] of Object.entries(o.extra || {})) fs.writeFileSync(path.join(d, SHOTS, n), b);
+    if (o.website != null) fs.writeFileSync(path.join(d, WEBSITE), o.website);
     return root;
   };
   // a fake Play + Telegram: the listing and the images live per edit until a commit; fail[op] = statuses served before the real answer
   function world(o = {}) {
     const W = { calls: [], printed: [], outputs: {}, sums: [], tg: [], seq: 0, clock: Date.UTC(2026, 9, 18, 19), fail: structuredClone(o.fail || {}), edits: new Map(),
       listing: { language: LANG, title: TITLE, shortDescription: SHORT, fullDescription: FULL + "\n", video: "https://youtu.be/x", ...(o.live || {}) },
-      imgs: (o.liveShots ?? SHOTS8).map(imgOf), other: { "en-US": { title: "Luchit" } } };
+      imgs: (o.liveShots ?? SHOTS8).map(imgOf), other: { "en-US": { title: "Luchit" } },
+      details: { defaultLanguage: LANG, contactEmail: "help@example.com", ...(o.details || {}) } };
     const res = (status, body) => new Response(status === 204 ? null : JSON.stringify(body ?? {}), { status });
     const take = op => { const q = W.fail[op]; if (q && q.length) { const s = q.shift(); return typeof s === "object" ? res(s.status, { error: { message: s.msg || "x" } }) : s === 0 ? "drop" : res(s, { error: { message: "scripted " + s } }); } return null; };
     W.fetch = async (url, opt = {}) => {
@@ -412,10 +444,13 @@ async function selftest() {
       if (u.origin !== PLAY) return res(599, {});
       if (opt.headers?.authorization !== "Bearer " + TOKEN) return res(401, { error: { message: "no auth" } });
       const id = p.match(/edits\/([\w-]+)/)?.[1];
-      if (method === "POST" && p === PKGP) { const nid = "e" + ++W.seq; W.edits.set(nid, { listing: structuredClone(W.listing), imgs: structuredClone(W.imgs) }); return res(200, { id: nid }); }
+      if (method === "POST" && p === PKGP) { const nid = "e" + ++W.seq; W.edits.set(nid, { listing: structuredClone(W.listing), imgs: structuredClone(W.imgs), details: structuredClone(W.details) }); return res(200, { id: nid }); }
       const ed = W.edits.get(id);
       if (!ed) return res(404, { error: { message: "edit not found" } });
-      const lp = `${PKGP}/${id}/listings/${LANG}`;
+      const lp = `${PKGP}/${id}/listings/${LANG}`, dp = `${PKGP}/${id}/details`;
+      // the contact details: a patch merges (o.detailsReplace: Play replaces them instead, which the script must never commit)
+      if (method === "GET" && p === dp) return take("dget") || res(200, ed.details);
+      if (method === "PATCH" && p === dp) { const e = take("dpatch"); if (e) return e; ed.details = o.detailsReplace ? J(opt.body) : Object.assign(ed.details, J(opt.body)); return res(200, ed.details); }
       if (method === "GET" && p === lp) return take("get") || (o.noListing ? res(404, { error: { message: "not found" } }) : res(200, ed.listing));
       if (method === "PATCH" && p === lp) { const e = take("patch"); if (e) return e; Object.assign(ed.listing, J(opt.body)); return res(200, ed.listing); }
       if (method === "GET" && p === lp + "/" + KIND) return take("list") || res(200, { images: o.reorder ? [...ed.imgs].reverse() : ed.imgs });
@@ -431,7 +466,7 @@ async function selftest() {
       if (p.endsWith(":commit")) {
         const e = take("commit");
         if (e && e !== "drop") return e;
-        W.listing = ed.listing; W.imgs = ed.imgs; W.edits.delete(id);
+        W.listing = ed.listing; W.imgs = ed.imgs; W.details = ed.details; W.edits.delete(id);
         if (e === "drop") throw Object.assign(new Error("aborted"), { name: "AbortError" });
         return res(200, { id });
       }
@@ -459,8 +494,13 @@ async function selftest() {
     ok(allowed("POST", `${PLAY}/upload${PKGP}/e1/listings/iw-IL/phoneScreenshots?uploadType=media`, false) && !allowed("POST", `${PLAY}/upload${PKGP}/e1/listings/iw-IL/phoneScreenshots?uploadType=media`, true), "allowed: upload on, never dry");
     ok(allowed("POST", `${E}:commit`, false) && !allowed("POST", `${E}:commit`, true) && allowed("POST", `${E}:validate`, true), "allowed: commit on only");
     ok(allowed("DELETE", `${E}/listings/iw-IL/phoneScreenshots/abc`, false) && !allowed("DELETE", `${E}/listings/iw-IL/phoneScreenshots/abc`, true) && allowed("DELETE", E, true), "allowed: image delete on only, edit delete always");
+    ok(allowed("GET", `${E}/details`, true) && allowed("PATCH", `${E}/details`, false) && !allowed("PATCH", `${E}/details`, true), "allowed: contact details read always, written on only");
+    const D = `${PKGP}/e1/details`;
+    ok(bodyOk("PATCH", D, { contactWebsite: "https://luchit.app" }) && !bodyOk("PATCH", D, { contactWebsite: "https://luchit.app", contactEmail: "x@example.com" }) && !bodyOk("PATCH", D, { contactEmail: "x@example.com" })
+      && !bodyOk("PATCH", D, { defaultLanguage: "en-US" }) && !bodyOk("PATCH", D, undefined) && !bodyOk("PATCH", D, { contactWebsite: 1 }) && bodyOk("PATCH", `${PKGP}/e1/listings/iw-IL`, { language: LANG, title: "x" }) && bodyOk("GET", D),
+      "allowed: a contact details write carries the website only");
     for (const [m, u] of [["PATCH", `${E}/listings/en-US`], ["DELETE", `${E}/listings/iw-IL`], ["DELETE", `${E}/listings/iw-IL/phoneScreenshots`], ["POST", `${PLAY}/upload${PKGP}/e1/listings/iw-IL/featureGraphic`],
-      ["POST", `${PLAY}/upload${PKGP}/e1/listings/iw-IL/icon`], ["PUT", `${E}/tracks/production`], ["PUT", `${E}/listings/iw-IL`], ["PATCH", `${E}/details`], ["PATCH", `${E}/listings/iw-IL/../en-US`],
+      ["POST", `${PLAY}/upload${PKGP}/e1/listings/iw-IL/icon`], ["PUT", `${E}/tracks/production`], ["PUT", `${E}/listings/iw-IL`], ["PUT", `${E}/details`], ["DELETE", `${E}/details`], ["PATCH", `${E}/details/x`], ["PATCH", `${E}/listings/iw-IL/../en-US`],
       ["PATCH", `${E}/listings/iw-IL%2F..%2Fen-US`], ["GET", `https://evil.example${PKGP}/e1/listings/iw-IL`], ["DELETE", `${E}/listings/iw-IL/tenInchScreenshots/abc`]])
       ok(!allowed(m, u, false), `allowed: refuses ${m} ${u.replace(PLAY, "")}`);
   });
@@ -571,6 +611,53 @@ async function selftest() {
     ok(W.outputs.code === "error" && W.tg.length === 1, "broken secret: error, told");
   });
 
+  await group("website", async () => {
+    const SITE = "https://luchit.app", det = W => W.calls.filter(c => new URL(c.url).pathname.endsWith("/details"));
+    // no file: Play's contact details are never read or written
+    W = await run();
+    ok(W.outputs.code === "same" && det(W).length === 0, "website: no file = contact details untouched");
+    // Play has none: one write with the website only, read back, committed; the e-mail and the language stay as they were
+    W = await run({ repo: { website: SITE + "\n" } });
+    const dp = W.calls.find(c => c.method === "PATCH" && c.url.endsWith("/details"));
+    ok(W.outputs.code === "done" && committed(W) && W.details.contactWebsite === SITE && W.details.contactEmail === "help@example.com" && W.details.defaultLanguage === LANG, "website: sent " + W.outputs.code + W.printed.slice(-3));
+    ok(dp && Object.keys(J(dp.body)).join() === "contactWebsite" && !W.calls.some(c => c.method === "PATCH" && c.url.includes("/listings/")) && W.listing.title === TITLE, "website: the write carries the website only, the listing untouched");
+    ok(W.tg.length === 1 && W.tg[0].text.includes("כתובת האתר בפרטי הקשר") && W.tg[0].text.includes("נשלח לסקירה"), "website: one Telegram " + W.tg.map(x => x.text));
+    ok(W.printed.includes("contactWebsite: Play has none, differs") && !W.printed.some(l => l.includes("luchit.app")), "website: the log says differs, not the address " + W.printed);
+    // Play already has it (the slash after the host is the same address): nothing sent, no permission probe
+    W = await run({ repo: { website: SITE }, details: { contactWebsite: SITE + "/" } });
+    ok(W.outputs.code === "same" && !committed(W) && !W.calls.some(c => c.method === "PATCH") && W.edits.size === 0, "website: the same address = nothing sent");
+    // another address on Play: replaced
+    W = await run({ repo: { website: SITE }, details: { contactWebsite: "https://old.example" } });
+    ok(W.outputs.code === "done" && W.details.contactWebsite === SITE && W.details.contactEmail === "help@example.com", "website: another address is replaced");
+    // with a text change: one edit, one commit, both sent and named
+    W = await run({ repo: { website: SITE, text: { title: "חדש" } } });
+    ok(W.outputs.code === "done" && W.calls.filter(c => c.url.endsWith(":commit")).length === 1 && W.listing.title === "חדש" && W.details.contactWebsite === SITE && W.tg[0]?.text.includes("הכותרת, כתובת האתר בפרטי הקשר"), "website: with a text change, one commit");
+    // a bad file stops the run before Play is asked anything
+    for (const bad of ["http://luchit.app", "luchit.app", "https://user:pw@luchit.app", "https://luchit.app extra", "https://luchit.app\nhttps://x.example", "javascript:alert(1)", "", "https://localhost", "https://" + "a".repeat(200) + ".app"]) {
+      const L = readLocal(repoAt({ website: bad }));
+      ok(L.problems.some(p => p.startsWith(WEBSITE + ":")), "website: refused " + JSON.stringify(bad).slice(0, 40) + " " + L.problems);
+    }
+    ok(!readLocal(repoAt({ website: "﻿https://luchit.app/  \r\n" })).problems.length, "website: BOM, spaces and line end trimmed");
+    W = await run({ repo: { website: "http://luchit.app" } });
+    ok(W.outputs.code === "error" && W.calls.every(c => new URL(c.url).origin !== PLAY) && W.tg.length === 1 && W.tg[0].text.includes(WEBSITE), "website: a bad file is told, Play never asked");
+    W = await run({ repo: { website: "http://luchit.app" } }, {}, ["check"]);
+    ok(W.code === 1 && W.printed.some(l => l.startsWith("::error::") && l.includes(WEBSITE)), "website: check is red on a bad file");
+    W = await run({ repo: { website: SITE } }, {}, ["check"]);
+    ok(W.code === 0 && W.printed.some(l => l.endsWith(", contact website: ok")), "website: check ok " + W.printed);
+    // dry: reads the contact details, never writes them
+    W = await run({ repo: { website: SITE } }, { MODE: "dry", EVENT: "workflow_dispatch" });
+    ok(W.outputs.code === "dry" && !committed(W) && det(W).length === 1 && det(W)[0].method === "GET" && W.edits.size === 0 && W.sums.some(s => s.includes("כתובת האתר")), "website: dry reads only " + W.writes);
+    // Play replaced the details instead of merging (the e-mail gone): nothing committed, Play unchanged
+    W = await run({ repo: { website: SITE }, detailsReplace: true });
+    ok(W.outputs.code === "error" && !committed(W) && W.details.contactEmail === "help@example.com" && !W.details.contactWebsite && W.edits.size === 0 && W.tg[0]?.text.includes("שום דבר בחנות לא השתנה"), "website: anything else changed on read-back = not committed");
+    // Play refuses the write: nothing committed
+    W = await run({ repo: { website: SITE }, fail: { dpatch: [403] } });
+    ok(W.outputs.code === "error" && !committed(W) && W.edits.size === 0 && W.tg[0]?.text.includes(PERM_LISTING), "website: a refused write = not committed, the permission named");
+    // a commit without an answer that landed
+    W = await run({ repo: { website: SITE }, fail: { commit: [0] } });
+    ok(W.outputs.code === "done" && W.details.contactWebsite === SITE, "website: a commit that landed without an answer = done");
+  });
+
   await group("router", async () => {
     // through the router: level day, a valid key per kind, fresh on a manual run
     const seen = [], router = { alert: async (lv, key, text, link, o) => { seen.push({ lv, key, link, o }); return { delivered: true }; } };
@@ -592,7 +679,7 @@ async function selftest() {
 
   await group("secrets", async () => {
     const pemBody = PEM.split("\n").slice(2, 4).join("");
-    for (const [o, env] of [[{}, {}], [{ repo: { text: { title: "חדש" } } }, {}], [{ repo: { text: { title: "חדש" } }, fail: { patch: [403] } }, {}], [{}, { MODE: "dry", EVENT: "workflow_dispatch" }]]) {
+    for (const [o, env] of [[{}, {}], [{ repo: { text: { title: "חדש" } } }, {}], [{ repo: { text: { title: "חדש" } }, fail: { patch: [403] } }, {}], [{}, { MODE: "dry", EVENT: "workflow_dispatch" }], [{ repo: { website: "https://luchit.app" } }, {}]]) {
       W = await run(o, env);
       const all = [...W.printed, ...Object.values(W.outputs), ...W.sums, ...W.tg.map(x => x.text)].join("\n");
       ok(![pemBody, TOKEN, TG, "PRIVATE KEY", SA.client_email, FULL.slice(0, 20)].some(x => all.includes(x)), "secrets and texts stay out of the output " + JSON.stringify(o).slice(0, 60));

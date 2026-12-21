@@ -1,6 +1,6 @@
 name: Store listing
-# Keeps the Hebrew main store listing on Google Play (title, short and full description, phone screenshots) equal to .github/store-listing/
-# (play-listing.mjs), and sends data-safety.csv there as the Data safety declaration when it changed since the last push run that finished
+# Keeps the Hebrew main store listing on Google Play (title, short and full description, phone screenshots) and the contact website of the
+# store settings equal to .github/store-listing/ (play-listing.mjs), and sends data-safety.csv there as the Data safety declaration when it changed since the last push run that finished
 # green, or on a manual run with data_safety=send (play-data-safety.mjs; Google has no call that reads the declaration back). A push to main
 # that changes those files sends only what differs, in one edit, for review, with one Telegram; nothing
 # else on Play is touched (other languages, icon, feature graphic, tracks, production). Release threads put the new texts and screenshots
