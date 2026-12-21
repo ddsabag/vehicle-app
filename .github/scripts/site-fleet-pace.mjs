@@ -10,7 +10,8 @@
 //  4. paced    the site's own fetchVehicle + bulkRow (this checkout's index.html in Chromium), one car at a time, a car starting only when
 //              the last minute has room for its requests: the pace a server run would keep
 //  5. browser  the site's own free list check (runBulk, three cars at a time) on the same cars, as a browser runs it today
-// QUERIES: seed=2112;n=40;rare=5;big=200;page=50;limit=55;appslot=16 (all optional)
+// QUERIES: seed=2112;n=40;rare=5;big=200;page=50;limit=55;appslot=16;phases=single|batch|big|paced|browser;again=0 (all optional).
+// To check a branch's list check against the car page: phases=paced|browser;n=90;again=1 (the verdict line says PASS or FAIL)
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -19,6 +20,8 @@ const OPTS = Object.fromEntries(String(process.env.QUERIES || "").split(/[;,]\s*
 const SEED = String(OPTS.seed || "2112"), NACT = Number(OPTS.n || 40), NRARE = Number(OPTS.rare || 5), NBIG = Number(OPTS.big || 200);
 const PAGE_N = Number(OPTS.page || 50), APPSLOT = Number(OPTS.appslot || 16), GAP = Number(OPTS.gap || 450);
 let LIMIT = Number(OPTS.limit || 55);
+// phases=single|batch|big|paced|browser (default all; sampling always runs). again=1: a second list of other cars right after the first
+const PH = new Set(String(OPTS.phases || "single|batch|big|paced|browser").split(/[|+ ]/).filter(Boolean)), AGAIN = Number(OPTS.again || 0);
 const html = fs.readFileSync("index.html", "utf8");
 const block = html.slice(html.indexOf("const PLATE_SETS"), html.indexOf("const MODEL_SETS"));
 const SETS = [...block.matchAll(/\{key:"([^"]+)",\s*id:"([0-9a-f-]{36})"[^}]*?\}/g)].map(m => ({key: m[1], id: m[2], field: (m[0].match(/field:"([^"]+)"/) || [])[1] || "mispar_rechev", pad: /pad:true/.test(m[0])}));
@@ -69,7 +72,7 @@ async function get(params, tag, tries = 3) {
 
 /* ---------- 1. sample ---------- */
 const t00 = Date.now();
-console.log(`fleet probe ${new Date().toISOString().slice(0, 16)} UTC: seed ${SEED}, ${NACT} active cars, ${NRARE} per rare register, lists of ${NBIG}, ${PAGE_N} cars on the page; ${LIMIT} requests a minute, ${GAP} ms apart`);
+console.log(`fleet probe ${new Date().toISOString().slice(0, 16)} UTC: seed ${SEED}, ${NACT} active cars, ${NRARE} per rare register, lists of ${NBIG}, ${PAGE_N} cars on the page; ${LIMIT} requests a minute, ${GAP} ms apart; phases ${[...PH].join("|")}${AGAIN ? ", a second list" : ""}`);
 const seen = new Set(), ACT = [], RARE_P = {};
 const add = (arr, v) => { v = String(v ?? "").trim().replace(/^0+(?=\d{5})/, ""); if (/^\d{5,8}$/.test(v) && !seen.has(v)) { seen.add(v); arr.push(v); return true; } return false; };
 const act = SET("active");
@@ -99,12 +102,14 @@ async function single(s, p) {
   return {rows: []};
 }
 const ONE = {};   // set key -> plate -> rows
-const tS = Date.now();
-for (const s of EVERY) { ONE[s.key] = {}; for (const p of ACT) ONE[s.key][p] = await single(s, p); }
-for (const k of RARE) { const s = SET(k); ONE[k] = {}; for (const p of RARE_P[k]) ONE[k][p] = await single(s, p); }
-const nSingle = (MS.single || []).length, minS = (Date.now() - tS) / 60000;
-console.log(`\n== single requests (the page's own, one per register and plate) ==\n${nSingle} answered in ${minS.toFixed(1)} min (${Math.round(nSingle / minS)} a minute); answer ms ${dist(MS.single || [])}; size KB ${dist(KB.single || [])}`);
-console.log(`so far: ${JSON.stringify(ST)}`);
+if (PH.has("single")) {
+  const tS = Date.now();
+  for (const s of EVERY) { ONE[s.key] = {}; for (const p of ACT) ONE[s.key][p] = await single(s, p); }
+  for (const k of RARE) { const s = SET(k); ONE[k] = {}; for (const p of RARE_P[k]) ONE[k][p] = await single(s, p); }
+  const nSingle = (MS.single || []).length, minS = (Date.now() - tS) / 60000;
+  console.log(`\n== single requests (the page's own, one per register and plate) ==\n${nSingle} answered in ${minS.toFixed(1)} min (${Math.round(nSingle / minS)} a minute); answer ms ${dist(MS.single || [])}; size KB ${dist(KB.single || [])}`);
+  console.log(`so far: ${JSON.stringify(ST)}`);
+}
 
 /* ---------- 3. batch: one request for the whole group ---------- */
 const FT = {};
@@ -126,6 +131,7 @@ function mine(s, rows, p) {
   return [];
 }
 const byId = rows => rows.slice().sort((a, b) => (a._id || 0) - (b._id || 0));
+if (PH.has("single") && PH.has("batch")) {
 console.log(`\n== one request per register for the whole group (list filter), each plate compared with its own answer ==`);
 const CMP = [];
 for (const [s, plates] of [...EVERY.map(s => [s, ACT]), ...RARE.map(k => [SET(k), RARE_P[k]])]) {
@@ -145,8 +151,10 @@ for (const [s, plates] of [...EVERY.map(s => [s, ACT]), ...RARE.map(k => [SET(k)
 CMP.forEach(l => console.log(l));
 console.log(`batch answer ms ${dist(MS.batch || [])}; size KB ${dist(KB.batch || [])}`);
 if (BERR.length) console.log("refused lists:\n  " + BERR.join("\n  "));
+}
 
 // bigger lists: timing, size and URL length only (consecutive rows of the active register: no single answers to compare)
+if (PH.has("big")) {
 const BIG = [], actTotal = (await get({resource_id: act.id, limit: "0"}, "sample")).total || 0;
 for (let i = 0; BIG.length < NBIG + 200 && i < 12; i++) {
   const r = await get({resource_id: act.id, limit: "50", offset: String(pick("b" + i, Math.max(1, actTotal - 50))), fields: "mispar_rechev"}, "sample");
@@ -163,6 +171,7 @@ for (const n of [100, 400]) {
 }
 if (BERR.length) console.log("refused lists so far: " + BERR.length);
 console.log(`requests so far: ${JSON.stringify(ST)}; window limit now ${LIMIT}`);
+}
 
 /* ---------- 4 and 5. the site's own code in Chromium ---------- */
 const BLOCK = /cloudflareinsights|google-analytics|googletagmanager|doubleclick|googlesyndication|facebook\.(com|net)|clarity\.ms|hotjar|luchit\.app\/api\/e/;
@@ -196,14 +205,20 @@ async function openPage() {
 }
 const kindOf = r => !r ? "none" : r.err ? "error" : r.nf === "לא נמצא" ? "notfound" : r.nf ? "notchecked" : ["ok", "warn", "bad"][r.lvl] || "?";
 const tally = rows => { const t = {}; for (const r of rows) { const k = kindOf(r); t[k] = (t[k] || 0) + 1; } return JSON.stringify(t); };
-const sig = r => r && !r.err ? JSON.stringify([r.nf || "", r.lvl, r.status, r.test, r.days, r.recalls, r.owners, r.km, r.year, r.title, r.first || "", !!r.recallUnknown]) : "";
+// the row's fields as the table, the CSV and the PDF show them (bulkRow, bulkTable, bulkCsv)
+const KEYS = ["nf", "lvl", "status", "test", "days", "cell", "recalls", "owners", "km", "year", "title", "first", "recallUnknown"];
+const val = (o, k) => k === "recallUnknown" ? !!o[k] : o[k] ?? "";
+const sig = r => r && !r.err ? JSON.stringify(KEYS.map(k => val(r, k))) : "";
 const peak = times => { let m = 0, j = 0; const t = times.slice().sort((a, b) => a - b); for (let i = 0; i < t.length; i++) { while (t[i] - t[j] > 60000) j++; m = Math.max(m, i - j + 1); } return m; };
 const stDelta = (a, b) => Object.fromEntries(Object.keys(b).map(k => [k, b[k] - (a[k] || 0)]).filter(([, v]) => v));
-const CARS = [...ACT, ...RARE.flatMap(k => RARE_P[k].slice(0, 2))].slice(0, PAGE_N);
+const RSEL = RARE.flatMap(k => RARE_P[k].slice(0, 2)).slice(0, 10);
+const CARS = [...ACT.slice(0, PAGE_N - RSEL.length), ...RSEL], CARS2 = ACT.slice(PAGE_N - RSEL.length, PAGE_N - RSEL.length + PAGE_N);
 
+const PACED = {};
+if (PH.has("paced")) {
 console.log(`\n== the site's own check, one car at a time, a car starting when the last minute has room for ${APPSLOT} requests (server pace) ==`);
-let page = await openPage();
-const PACED = {}, perCar = [], carMs = [], st0 = {...NET.st}, f0 = NET.failed, n0 = NET.n, tP = Date.now();
+const page = await openPage();
+const perCar = [], carMs = [], st0 = {...NET.st}, f0 = NET.failed, n0 = NET.n, tP = Date.now();
 for (const p of CARS) {
   if (coolUntil > Date.now()) await sleep(coolUntil - Date.now());
   await slot(APPSLOT);
@@ -215,23 +230,50 @@ const minP = (Date.now() - tP) / 60000;
 console.log(`${CARS.length} cars in ${minP.toFixed(1)} min (${(CARS.length / minP).toFixed(1)} a minute, so 1,000 cars in about ${Math.round(1000 / (CARS.length / minP))} min); outcomes ${tally(Object.values(PACED))}`);
 console.log(`ministry requests per car ${dist(perCar)} (mean ${mean(perCar)}); ms per car ${dist(carMs)}; answers ${JSON.stringify(stDelta(st0, NET.st))}, failed ${NET.failed - f0}, total ${NET.n - n0}; peak in one minute ${peak(NET.times.filter(t => t >= tP))}`);
 await page.close();
+}
 
-console.log(`\n== the site's free list check as a browser runs it today (runBulk, three cars at a time), the same ${CARS.length} cars, after a quiet minute ==`);
-await sleep(65000);
-page = await openPage();
-const st1 = {...NET.st}, f1 = NET.failed, n1 = NET.n, tB = Date.now();
-const out = await page.evaluate(async plates => {
-  renderBulk(); document.querySelector("#bulkIn").value = plates.join("\n");
-  const t = performance.now(); await runBulk(document.querySelector('[data-act="bulkRun"]'));
-  return {ms: Math.round(performance.now() - t), rows: BULK.map(r => ({...r}))};
-}, CARS).catch(e => ({error: clean(e.message)}));
-if (out.error) console.log("harness: " + out.error);
-else {
-  const burstTimes = NET.times.filter(t => t >= tB);
-  let same = 0, differ = 0, offB = 0, offP = 0;
-  for (const r of out.rows) { const p = PACED[r.plate]; if (kindOf(r) === "notchecked") { offB++; continue; } if (!p || kindOf(p) === "notchecked" || p.err) { offP++; continue; } sig(r) === sig(p) ? same++ : differ++; }
-  console.log(`${out.rows.length} cars in ${(out.ms / 1000).toFixed(0)} s; outcomes ${tally(out.rows)}; ministry requests ${NET.n - n1}, peak in one minute ${peak(burstTimes)}; answers ${JSON.stringify(stDelta(st1, NET.st))}, failed ${NET.failed - f1}`);
-  console.log(`against the paced run: same row ${same}, a different row ${differ}, not checked in this run ${offB}, not checked in the paced run ${offP}`);
+async function runList(cars, label) {
+  const pg = await openPage();
+  const st1 = {...NET.st}, f1 = NET.failed, n1 = NET.n, tB = Date.now();
+  const out = await pg.evaluate(async plates => {
+    renderBulk(); document.querySelector("#bulkIn").value = plates.join("\n");
+    const t = performance.now(); await runBulk(document.querySelector('[data-act="bulkRun"]'));
+    return {ms: Math.round(performance.now() - t), rows: BULK.map(r => ({...r}))};
+  }, cars).catch(e => ({error: clean(e.message)}));
+  await pg.close();
+  if (out.error) { console.log(`${label}: harness ${out.error}`); return null; }
+  const r = {of: cars.length, n: out.rows.length, dup: out.rows.length - new Set(out.rows.map(x => x.plate)).size, notChecked: out.rows.filter(x => kindOf(x) === "notchecked").length,
+    req: NET.n - n1, peak: peak(NET.times.filter(t => t >= tB)), failed: NET.failed - f1, rows: out.rows};
+  console.log(`${label}: ${r.n} rows for ${r.of} cars (${r.dup} twice) in ${(out.ms / 1000).toFixed(0)} s; outcomes ${tally(out.rows)}; ministry requests ${r.req}, peak in one minute ${r.peak}; answers ${JSON.stringify(stDelta(st1, NET.st))}, failed ${r.failed}`);
+  return r;
+}
+// each list row against the same car's row from the car page's own code (fetchVehicle with everything, bulkRow), field by field; no value is printed
+function compare(rows) {
+  const c = {same: 0, differ: 0, notCheckedHere: 0, noRef: 0, by: {}};
+  for (const r of rows) {
+    const p = PACED[r.plate];
+    if (kindOf(r) === "notchecked") { c.notCheckedHere++; continue; }
+    if (!p || p.err || kindOf(p) === "notchecked") { c.noRef++; continue; }
+    if (sig(r) === sig(p)) { c.same++; continue; }
+    c.differ++; for (const k of KEYS) if (JSON.stringify(val(r, k)) !== JSON.stringify(val(p, k))) c.by[k] = (c.by[k] || 0) + 1;
+  }
+  return c;
+}
+if (PH.has("browser")) {
+  console.log(`\n== the site's free list check as a browser runs it (runBulk on this checkout), ${CARS.length} cars, after a quiet minute ==`);
+  await sleep(65000);
+  const one = await runList(CARS, "list 1");
+  if (one && PH.has("paced")) {
+    const c = compare(one.rows);
+    console.log(`list 1 against the car page's code: same row ${c.same}, a different row ${c.differ}${c.differ ? " " + JSON.stringify(c.by) : ""}, not checked in the list ${c.notCheckedHere}, no reference row ${c.noRef}`);
+    const pass = one.n === one.of && !one.dup && !one.notChecked && !c.differ && !c.noRef;
+    console.log(`VERDICT list 1: ${pass ? "PASS" : "FAIL"} (checked ${one.of - one.notChecked} of ${one.of}, rows ${one.n}, twice ${one.dup}, differing rows ${c.differ}, peak ${one.peak} requests a minute, failed requests ${one.failed})`);
+  }
+  if (AGAIN && CARS2.length) {
+    console.log(`\n== a second list of ${CARS2.length} other cars right after the first (a business checking list after list) ==`);
+    const two = await runList(CARS2, "list 2");
+    if (two) console.log(`VERDICT list 2: ${two.n === two.of && !two.dup && !two.notChecked ? "PASS" : "FAIL"} (checked ${two.of - two.notChecked} of ${two.of}, rows ${two.n}, twice ${two.dup}, peak ${two.peak} requests a minute, failed requests ${two.failed})`);
+  }
 }
 await browser.close();
 if (PERR.length) console.log(`page errors: ${PERR.length} (${[...new Set(PERR)].slice(0, 3).join(" | ")})`);
