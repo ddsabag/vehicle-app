@@ -637,6 +637,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .tool .tb .i{width:21px;height:21px}
 .tool small{font-weight:400;color:var(--muted);line-height:1.35}
 .bulk-acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.bulk-over a{color:var(--accent);font-weight:700;text-underline-offset:2px}
 .rep-brand.biz{background:var(--soft,#f2f4f8);border-bottom:3px solid #1d4ea8;border-radius:10px}.rep-brand.biz img{width:48px;height:48px;object-fit:contain;border-radius:8px;box-shadow:none}.rep-brand.biz b{font-size:1.375rem}
 .ft{width:100%;border-collapse:collapse;font-size:.875rem}.ft td,.ft th{padding:8px 4px;border-top:1px solid var(--line);text-align:center}.ft td:first-child,.ft th:first-child{text-align:start}.ft th{font-size:.8125rem;color:var(--muted);font-weight:700;border-top:0}button.lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .ft button.lnk small{display:block}.ft td.svl small{display:block;color:var(--muted);font-size:.8125rem}.ft button.lnk b{white-space:nowrap}.ft td small.rc{display:block;font-size:.8125rem;font-weight:700}.ft button.lnk{border:0;background:none;color:inherit;text-decoration:none;font-weight:inherit;font:inherit;text-align:start;padding:0;display:block;min-height:40px}
@@ -6147,9 +6148,9 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "addCompare") { openCompare(); return; }
   if (b.dataset.act === "compareHome") { cmp = []; renderCompare(); openCompare("search"); return; }
   if (b.dataset.act === "market") { openMarket(); return; }
-  if (b.dataset.act === "bulk") { BULK = []; BULK_D = {}; BULK_TEXT = ""; renderBulk(); return; }
+  if (b.dataset.act === "bulk") { BULK = []; BULK_D = {}; BULK_TEXT = ""; BULK_ALL = 0; renderBulk(); return; }
   if (b.dataset.act === "bulkRun") { runBulk(b); return; }
-  if (b.dataset.act === "bulkClear") { BULK = []; BULK_D = {}; BULK_TEXT = ""; renderBulk(); return; }
+  if (b.dataset.act === "bulkClear") { BULK = []; BULK_D = {}; BULK_TEXT = ""; BULK_ALL = 0; renderBulk(); return; }
   if (b.dataset.act === "bulkSave") { bulkSave(); return; }
   if (b.dataset.act === "bulkCsv") { bulkCsv(); return; }
   if (b.dataset.act === "bulkPdf") { bulkPdf(b); return; }
@@ -7932,11 +7933,12 @@ const loadImg = src => new Promise(ok => { if (!src) return ok(null); const im =
 async function bizPdfOpts(b){
   return {foot: [b.name, b.phone].filter(Boolean).join(" · "), logo: await loadImg(b.logo)};
 }
-let BULK = [], BULK_TEXT = "", BULK_D = {};
-const BULK_MAX = 100;
+let BULK = [], BULK_TEXT = "", BULK_D = {}, BULK_ALL = 0;   // BULK_ALL: how many plates the pasted list held (more than BULK_MAX: a note above the table)
+// the free check. A larger fleet is the paid business check (Dudu 21.12.2026: "אני רוצה שהדבר הזה יהיה פיצ'ר בתשלום. כל צי שמעל 50 רכבים")
+const BULK_MAX = 50;
 /* plates pasted any way: one per line, comma/semicolon separated, or several on one line separated by spaces/tabs.
    A line with space-separated groups is split into plates only when every group is a full plate (7-8 digits);
-   otherwise it is one plate written with spaces ("12 345 67"). */
+   otherwise it is one plate written with spaces ("12 345 67"). Every distinct plate comes back: runBulk checks the first BULK_MAX and says so. */
 const parsePlates = t => {
   const out = [];
   for (const seg of String(t).replace(/[\u200e\u200f\u202a-\u202e]/g, "").split(/[\n\r,;]+/)) {
@@ -7944,7 +7946,7 @@ const parsePlates = t => {
     const full = parts.length > 1 && parts.every(x => { const n = digits(x).length; return n >= 7 && n <= 8; });
     for (const x of (full ? parts : [seg])) out.push(digits(x).replace(/^0+(?=\d{5})/, ""));
   }
-  return [...new Set(out.filter(d => d.length >= 5 && d.length <= 8))].slice(0, BULK_MAX);
+  return [...new Set(out.filter(d => d.length >= 5 && d.length <= 8))];
 };
 function bulkRow(D){
   if (D.notFound) return {plate: D.plate, title: "לא נמצא במאגר", lvl: 1, nf: "לא נמצא", status: "לא נמצא", test: "", days: "", recalls: "", owners: "", km: "", year: ""};
@@ -7958,7 +7960,9 @@ function bulkRow(D){
 function bulkTable(running, total){
   const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate));
   const n = l => BULK.filter(r => !r.nf && r.lvl === l).length, nfc = BULK.filter(r => r.nf).length;
-  return `${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
+  // a list longer than the free check: say what was checked, and on the website where a larger fleet can go (the app links nowhere: Play's payment rules)
+  const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
+  return `${over}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נבדקו</div>` : ""}</div>
     <table class="ft"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "מקוריות: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.recalls ? `<b class="r">${r.recalls}</b>` : "—"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם.</p><div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
@@ -7975,11 +7979,12 @@ function renderBulk(){
   $("#out").innerHTML = toolHead("בדיקת כמה רכבים") + html.join(""); updateSavedBar(); window.scrollTo({top: 0});
 }
 async function runBulk(btn){
-  track("bulk_check");
   const ta = $("#bulkIn"); BULK_TEXT = ta.value;
-  const plates = parsePlates(ta.value);
+  const all = parsePlates(ta.value), plates = all.slice(0, BULK_MAX), L = all.length;
+  // the list's size in steps, so the lists longer than the free check can be counted ("100+" is 100 to 499: the Worker drops a value with five digits or more)
+  track("bulk_check", {n: !L ? "0" : L <= 10 ? "1-10" : L <= 50 ? "11-50" : L < 100 ? "51-99" : L < 500 ? "100+" : "500+"});
   if (!plates.length) { toast("לא מצאנו מספרי רישוי ברשימה"); return; }
-  BULK = []; BULK_D = {}; btn.disabled = true;
+  BULK = []; BULK_D = {}; BULK_ALL = L; btn.disabled = true;
   const queue = plates.slice(), ac = new AbortController();
   const worker = async () => { while (queue.length) {
     const p = queue.shift(); let D;
@@ -8044,6 +8049,7 @@ async function bulkPdf(btn){
     const el = document.createElement("div"); el.className = "report pdf";
     el.innerHTML = (has ? bizHead(b) : brandHead()) + `<div class="rep-head"><b>בדיקת רשימת רכבים</b><span>${pl(BULK.length, "רכב אחד", "רכבים")} · ${today}</span></div><section class="card">${bulkTable(false).replace(/<div class="bulk-acts">.*$/s, "")}</section><p class="rep-foot">${has ? bizFoot(b) : "המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il. " + BRAND_FOOT}</p>`;
     el.querySelectorAll("button.lnk").forEach(x => { const s = document.createElement("span"); s.innerHTML = x.innerHTML; x.replaceWith(s); });
+    el.querySelectorAll(".bulk-over").forEach(x => x.remove());   // the screen's note on a longer list is not part of the report, which may carry a business's name
     inlineIcons(el);
     const {canvas, breaks} = await captureEl(el, ".card, tr, .rep-foot");
     const blob = has ? await pdfFromCanvas(canvas, breaks, `${b.name} · בדיקת רשימת רכבים`, today, await bizPdfOpts(b)) : await pdfFromCanvas(canvas, breaks, "לוחית · בדיקת רשימת רכבים", today);
