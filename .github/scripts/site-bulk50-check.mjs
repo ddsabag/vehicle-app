@@ -12,11 +12,12 @@ const get = async p => { const r = await fetch(SITE + p + "?rc=" + Date.now(), {
 // 1. the files
 const home = await get(""), biz = await get("business/");
 check(home.s === 200, `/: HTTP ${home.s}`);
-check(home.t.includes("const BULK_MAX = 50;"), "/: the free list check holds 50 cars");
-check(home.t.includes('class="note bulk-over"') && home.t.includes('href="/business/#wl"'), "/: the note for a longer list, with the waitlist link");
+// the published page loads its script from a minified app.<hash>.js (web-build.mjs); a page served from the repo keeps it inline
+const src = (home.t.match(/<script src="\/(app\.[0-9a-f]+\.js)"/) || [])[1], js = src ? await get(src) : { s: 200, t: home.t };
+check(js.s === 200, `/: the page script answers (${src ? "app.<hash>.js" : "inline"}, HTTP ${js.s})`);
+check(js.t.includes("bulk-over") && js.t.includes("/business/#wl"), "/: the note for a longer list, with the waitlist link, is in the script");
+check(["1-10", "11-50", "51-99", "100+", "500+"].every(x => js.t.includes(`"${x}"`)), "/: bulk_check's list size steps are in the script");
 check(home.t.includes(".bulk-over a{color:var(--accent)"), "/: the note's link in the accent colour");
-check(home.t.includes('querySelectorAll(".bulk-over").forEach(x => x.remove())'), "/: the PDF leaves the note out");
-check(/track\("bulk_check", \{n: /.test(home.t), "/: bulk_check carries the list size in steps");
 check(biz.s === 200, `/business/: HTTP ${biz.s}`);
 check(biz.t.includes("<li>בדיקת צי רכב: רשימה של יותר מ-50 רכבים בבת אחת, עם התוצאות במייל.</li>"), "/business/: the fleet line");
 check(/<form id="wl"/.test(biz.t), "/business/: the waitlist form the link points to (#wl)");
