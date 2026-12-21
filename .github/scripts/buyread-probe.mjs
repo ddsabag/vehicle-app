@@ -34,14 +34,19 @@ const ga = body => call(`https://analyticsdata.googleapis.com/v1beta/properties/
 const eq = (f, v) => ({ filter: { fieldName: f, stringFilter: { value: v } } }), inList = (f, values) => ({ filter: { fieldName: f, inListFilter: { values } } });
 const and = (...x) => ({ andGroup: { expressions: x } });
 const D = n => ({ name: n }), M = n => ({ name: n }), C = p => ({ name: "customEvent:" + p });
-// 20.12 third use: saved-cars storage events (Sunday step 2e) since the first 1.38.5 day, app only.
-const APP = and(eq("platform", "Android"), eq("countryId", "IL"));
-const R = [{ startDate: "2026-11-10", endDate: "2026-12-19" }];
-await Promise.all([
-  part("st", () => ga({ dateRanges: R, dimensions: [D("eventName"), C("n")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: and(APP, inList("eventName", ["storage_restored", "storage_lost"])) })),
-  part("stTot", () => ga({ dateRanges: R, dimensions: [D("eventName")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: and(APP, inList("eventName", ["storage_restored", "storage_lost"])) })),
-  part("ver", () => ga({ dateRanges: R, dimensions: [D("appVersion")], metrics: [M("activeUsers")], dimensionFilter: APP })),
-]);
+// 21.12 fourth use: the seven reports of /live/range (live-77) as the Worker sends them, for 15.10-20.12 alone and for 7.12-13.12 against
+// 30.11-6.12, so the real answer of GA4 to those bodies is checked (dimension names, filters, the date_range column).
+const APP = and(eq("platform", "Android"), eq("countryId", "IL")), REAL = { orGroup: { expressions: [eq("platform", "web"), eq("countryId", "IL")] } }, wr = f => and(f, REAL);
+const runs = { all: [{ startDate: "2026-10-15", endDate: "2026-12-20" }], wk: [{ startDate: "2026-12-07", endDate: "2026-12-13" }, { startDate: "2026-11-30", endDate: "2026-12-06" }] };
+await Promise.all(Object.entries(runs).flatMap(([k, DRS]) => [
+  part(k + "_events", () => ga({ dateRanges: DRS, dimensions: [D("platform"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["car_lookup", "web_visit", "car_save", "share", "lookup_failed"])) })),
+  part(k + "_app", () => ga({ dateRanges: DRS, dimensions: [D("countryId")], metrics: [M("newUsers"), M("activeUsers")], dimensionFilter: APP })),
+  part(k + "_installs", () => ga({ dateRanges: [DRS[0]], dimensions: [D("date"), D("countryId")], metrics: [M("newUsers")], dimensionFilter: APP })),
+  part(k + "_days", () => ga({ dateRanges: [DRS[0]], dimensions: [D("date"), D("platform"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["car_lookup", "web_visit"])) })),
+  part(k + "_sources", () => ga({ dateRanges: DRS, dimensions: [D("platform"), C("src"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["web_visit", "car_lookup"])) })),
+  part(k + "_failures", () => ga({ dateRanges: DRS, dimensions: [C("kind"), C("why")], metrics: [M("eventCount")], dimensionFilter: wr(eq("eventName", "lookup_failed")) })),
+  part(k + "_durations", () => ga({ dateRanges: DRS, dimensions: [C("dur")], metrics: [M("eventCount")], dimensionFilter: wr(eq("eventName", "car_lookup")) })),
+]));
 const data = Buffer.from(JSON.stringify(out));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
 const enc = Buffer.concat([c.update(data), c.final()]);
