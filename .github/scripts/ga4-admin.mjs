@@ -366,7 +366,9 @@ async function selftest() {
     ok(real.errs.length === 0 && real.dims.length >= 14, "analytics/ga4-admin.json is valid " + real.errs);
     ok(real.timeZone === "Asia/Jerusalem", "analytics/ga4-admin.json keeps the property on Israel time (/live and the weekly report count Israel days)");
     ok(wrangler.includes(`GA_PROPERTY_ID = "${real.property}"`), "property = worker/live/wrangler.toml GA_PROPERTY_ID");
-    for (const d of real.dims) ok(new RegExp(`[{,]\\s*${d.parameterName}\\s*[:},]`).test(html), `index.html sends parameter ${d.parameterName}`);
+    // the /business/ forms' parameters (business_type, interest) are sent by worker/api through the Measurement Protocol, not by index.html
+    const sent = html + read("worker/api/worker.js");
+    for (const d of real.dims) ok(new RegExp(`[{,]\\s*${d.parameterName}\\s*[:},]`).test(sent), `index.html or worker/api sends parameter ${d.parameterName}`);
     for (const k of real.keys) ok(new RegExp(`track\\([^;\\n]*"${k.eventName}"`).test(html), `index.html sends event ${k.eventName}`);   // also track(on ? "car_save" : ...)
     const reports = read("analytics/ga.py") + read("analytics/experiments.py") + read("worker/live/worker.js");
     for (const p of ["kind", "dur", "partial", "make", "model", "fuel", "term", "tab", "from", "via", "exp", "exp_v"])
