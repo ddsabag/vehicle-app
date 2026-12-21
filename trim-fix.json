@@ -1,5 +1,5 @@
 {
- "u": "2026-12-18",
+ "u": "2026-12-21",
  "about": "Completions of trim names the register cut at 12 characters, added by the catalogue bot (catalog-rules.mjs). The app reads this file from the site; TRIM_FIX in index.html is the fallback and wins on a clash.",
  "fix": {
   "AUTOBI": "AUTOBIOGRAPHY",
@@ -9,6 +9,7 @@
   "CABR": "CABRIO",
   "CAL": "CALLIGRAPHY",
   "CARB": "CARBON",
+  "DAYN": "DAYNAMIC",
   "DELIV": "DELIVERY",
   "EXCELLE": "EXCELLENCE",
   "EXELLEN": "EXELLENCE",
