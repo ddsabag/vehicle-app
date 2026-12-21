@@ -1583,6 +1583,24 @@ const PROXY = "";
 let STALE_AT = 0;   // set when the proxy answered from its stored copy because the ministry was unreachable
 const AUTO_RETRY = new Set();   // plates whose "check again" waits for the browser's online event
 const DS_CACHE = new Map();   // identical queries (also while still in flight) are answered once: fewer requests, instant repeat lookups
+/* the list check's answers (bulkPreload): each plate's rows from one request per register for the whole list, under the URL the page asks for that
+   plate alone. Read before DS_CACHE, with no 60 s age or 300-entry limit, and emptied when the list check ends */
+const DS_PRE = new Map();
+/* every request the page sends to the ministry, stamped for one minute: data.gov.il refuses one address above about 80 requests a minute, and the
+   list check keeps every minute under DS_PACE (dsRoom). dsHeld: the requests the cars still running may yet send */
+const DS_HITS = [], DS_PACE = 50;
+let dsHeld = 0;
+const dsWin = () => { const t = Date.now() - 60000; while (DS_HITS.length && DS_HITS[0] < t) DS_HITS.shift(); return DS_HITS.length; };
+const dsHit = () => { DS_HITS.push(Date.now()); if (DS_HITS.length > 100) dsWin(); };
+/* waits until the last minute and the cars still running leave room for n more requests, then holds them until dsFree(n); false when quit() says
+   to stop waiting (nothing is held then) */
+async function dsRoom(n, quit){
+  while (dsWin() + dsHeld + n > DS_PACE && (dsHeld || DS_HITS.length)) { if (quit && quit()) return false; await new Promise(r => setTimeout(r, 250)); }
+  dsHeld += n; return true;
+}
+const dsFree = n => { dsHeld = Math.max(0, dsHeld - n); };
+/* the URL of one query, built one way for ds() and for the list check, so a plate's preloaded answer sits under the very key ds() reads */
+const dsUrl = (resource_id, filters, limit, sort) => { const p = new URLSearchParams({resource_id, filters: JSON.stringify(filters), limit: String(limit || 100)}); if (sort) p.set("sort", sort); return `${API}?${p}`; };
 /* The home "נסו לדוגמה" car (rule 10, 21.11): 76-543-21 is in no register, so it is a built-in sample with fixed data. Any query for its plate
    or its made-up model code (degem_cd 990001) is answered here and never reaches the ministry or our Worker; the page says it is a sample, it
    cannot be saved or made "my car", it counts as demo_open instead of car_lookup, and its share picture and PDF say so too. */
@@ -1605,8 +1623,10 @@ function demoRows(url){
 }
 function dsFetch(url, tmo = 15000){
   { const demo = demoRows(url); if (demo) return Promise.resolve(demo); }
+  { const pre = DS_PRE.get(url); if (pre) return Promise.resolve(pre); }
   const hit = DS_CACHE.get(url); if (hit && Date.now() - hit.t < 60000) return hit.p;
   const pr = (async () => {
+    dsHit();
     // a stalled mobile connection must not hang the lookup forever: give up after 15 s (the caller retries)
     const tc = new AbortController(), tt = setTimeout(() => tc.abort(), tmo);
     let j;
@@ -1628,11 +1648,9 @@ function dsFetch(url, tmo = 15000){
   return pr;
 }
 async function ds(resource_id, filters, limit, signal, sort, tmo){
-  const p = new URLSearchParams({resource_id, filters: JSON.stringify(filters), limit: String(limit || 100)});
-  if (sort) p.set("sort", sort);
   if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
   // the shared request keeps running for other callers, but this caller stops waiting the moment it is cancelled
-  const pend = dsFetch(`${API}?${p}`, tmo);
+  const pend = dsFetch(dsUrl(resource_id, filters, limit, sort), tmo);
   const rows = signal ? await Promise.race([pend, new Promise((_, rej) => signal.addEventListener("abort", () => rej(new DOMException("Aborted", "AbortError")), {once: true}))]) : await pend;
   if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
   return rows;
@@ -1890,6 +1908,7 @@ async function blobFromDataUrl(dataUrl){ return (await fetch(dataUrl)).blob(); }
 /* An empty ministry dataset answers "no rows" for every plate; tell that apart from a plate that does not exist */
 async function sourceTotal(signal, id = PLATE_SETS[0].id){
   try {
+    dsHit();
     const r = await fetch(`${API}?resource_id=${id}&limit=0`, {signal: signal || timeoutSignal(10000)});
     if (!r.ok) return null;
     const j = await r.json();
@@ -1899,6 +1918,7 @@ async function sourceTotal(signal, id = PLATE_SETS[0].id){
 }
 // the ministry's full-text search (dsSearch's tries): the parsed answer; throws on a network error or a page that is not JSON
 async function fetchCkanSearch(params, signal){
+  dsHit();
   const r = await fetch(`${API}?${new URLSearchParams(params)}`, {signal, headers: {Accept: "application/json"}});
   return r.json();
 }
@@ -3133,7 +3153,11 @@ function kmAtTest(v){
 const failReason = m => /timeout/.test(m || "") ? "timeout" : /HTTP 5\d\d/.test(m || "") ? "http5" : /HTTP 4\d\d/.test(m || "") ? "http4" : /JSON|Unexpected token|Unexpected end/i.test(m || "") ? "json" : /CKAN/.test(m || "") ? "ckan" : "net";
 const failWhy = (res, key) => { const r = (key && key !== "all" && res[key]) || res.active || {}; return `${failReason(r.err)}|${key || "main"}|${navigator.onLine === false ? 0 : 1}|${r.att || 1}`; };
 /* ---------- fetch one vehicle ---------- */
-async function fetchVehicle(plate, signal, onProgress){
+/* the rare vehicle registers (motorcycle, heavy, inactive, cancelled), asked only for a plate the active register does not hold (fetchVehicle, bulkPreload) */
+const isRare = s => s.role === "main" && s.key !== "active" && s.key !== "import" && s.key !== "public";
+/* list: a car of the list check (runBulk). Its model data comes from the daily catalogue, and only a model the catalogue lacks asks the ministry
+   (fetchModelData's useCat, as in the comparison); the repair details of an open recall are not looked up, since the list shows only the count */
+async function fetchVehicle(plate, signal, onProgress, list){
   const res = {}; let done = 0, recEmpty = null;
   const zombieP = zombieLookup(plate, signal).catch(e => { if (e.name === "AbortError") throw e; return null; });
   // the rare vehicle types (motorcycle, heavy, cancelled, ...) are asked only when the ordinary active register has no such plate: a normal car then costs 9 requests
@@ -3147,9 +3171,8 @@ async function fetchVehicle(plate, signal, onProgress){
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
     const r0 = s.role === "main" && res[s.key].rows[0];
-    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; fetchModelData(r0, signal).catch(() => {}); }
+    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; fetchModelData(r0, signal, list).catch(() => {}); }
   };
-  const isRare = s => s.role === "main" && s.key !== "active" && s.key !== "import" && s.key !== "public";
   const activeP = one(PLATE_SETS.find(s => s.key === "active"));
   const rest = PLATE_SETS.filter(s => s.key !== "active" && !isRare(s)).map(one);
   const rare = (async () => {
@@ -3196,13 +3219,13 @@ async function fetchVehicle(plate, signal, onProgress){
   if (res.import.rows[0] && empty(v.sug_yevu)) v.sug_yevu = res.import.rows[0].sug_yevu;   // the import kind is the plate's, like the pill (importKind)
   ["cont","tech"].forEach(k => res[k].rows[0] && fill(res[k].rows[0]));
 
-  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal);
+  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list);
   const pick = (...vals) => vals.find(x => !empty(x));
   const own = orderOwners(res.owners.rows.filter(r => !empty(r.baalut)), v.baalut);
   const recalls = uniqRecalls(res.recall.rows).map(r => ({...r, detail: modelRecalls.find(m => String(m.RECALL_ID) === String(r.RECALL_ID)) || null}));
   // the repair details live in the manufacturers' recall list; when the model name there differs from the
   // car's (or the maker has many recalls), look the open recall up directly by its number
-  await Promise.all(recalls.filter(r => !r.detail && !empty(r.RECALL_ID)).map(async r => {
+  if (!list) await Promise.all(recalls.filter(r => !r.detail && !empty(r.RECALL_ID)).map(async r => {
     for (const id of [num(r.RECALL_ID), String(r.RECALL_ID).trim()]) {
       try { const rows = await ds(MODEL_SETS.recalls, {RECALL_ID: id}, 5, signal); if (rows.length) { r.detail = rows[0]; return; } }
       catch (err) { if (err.name === "AbortError") throw err; }
@@ -7978,23 +8001,88 @@ function renderBulk(){
     <div id="bulkOut">${BULK.length ? bulkTable(false) : ""}</div>`, `${PT("PRO עסקי")}`));
   $("#out").innerHTML = toolHead("בדיקת כמה רכבים") + html.join(""); updateSavedBar(); window.scrollTo({top: 0});
 }
+/* The list check asks each register once for the whole list instead of once per plate. Per plate, three cars at a time, 50 cars sent 814 requests in
+   23 s, the ministry dropped 540 of them and 26 cars came out «לא נבדק» (data thread, 21.12.2026, from a GitHub address). A list filter answered every
+   plate with the same rows, in the same order, in all 16 registers, the padded archives too: so each plate's rows go into DS_PRE under the URL byPlate
+   asks for it, and fetchVehicle runs unchanged. As there, the rare registers are asked only for plates the active register does not hold, and not at
+   all when the active list failed. A list that fails is asked once more a second later (not a 4xx answer: a refused filter will not change); one that
+   fails again, or may be cut, leaves its register out, and those plates are asked one by one, as before. The sample plate stays out (demoRows answers
+   it, and would answer the whole list's URL with its own rows).
+   Returns need(plate), the requests that car may still send (dsRoom), and down: no list answered, and none was refused, so the ministry is not
+   answering now (or not this address: its firewall drops connections, data thread 21.12). */
+const PRE_VALS = 100, PRE_ROWS = 5000;   // values in one list (about 1,800 characters of URL; 200 plates as text answered on 21.12, 400 did not), rows asked for
+/* the requests one car may send: with every answer ready, the model data when the catalogue lacks the model, the recall list's total and a not-found
+   check (BULK_CAR_PRE); two for each register it asks itself; at most every register one by one (data thread 21.12: 13 a car on average, 21 at most) */
+const BULK_CAR_PRE = 6, BULK_CAR = 18;
+async function bulkPreload(plates){
+  const ps = plates.filter(p => p !== DEMO_PLATE), field = s => s.field || "mispar_rechev";
+  const forms = (s, p) => s.pad ? [...new Set([p, p.padStart(7, "0"), p.padStart(8, "0")])] : [p];
+  const key = (s, v) => dsUrl(s.id, {[field(s)]: v}, 100);
+  let answered = false, refused = false;
+  // the registers in sets, each asked in lists of PRE_VALS values: a register counts only when all its lists answered in full
+  const ask = async (sets, ps) => {
+    const jobs = ps.length ? sets.flatMap(s => { const vals = [...new Set(ps.flatMap(p => forms(s, p)))], out = []; for (let i = 0; i < vals.length; i += PRE_VALS) out.push({s, vals: vals.slice(i, i + PRE_VALS)}); return out; }) : [];
+    const got = jobs.map(() => null);   // rows, false (cut or refused) or null (failed: asked once more)
+    for (let round = 0; round < 2; round++) {
+      const todo = jobs.map((j, i) => i).filter(i => got[i] === null);
+      if (!todo.length) break;
+      if (round) await new Promise(r => setTimeout(r, 1000));
+      await dsRoom(todo.length);
+      await Promise.all(todo.map(i => dsFetch(dsUrl(jobs[i].s.id, {[field(jobs[i].s)]: jobs[i].vals}, PRE_ROWS), 20000)
+        .then(rows => { answered = true; got[i] = rows.length < PRE_ROWS && rows; }, e => { if (/HTTP 4\d\d/.test(e.message)) { refused = true; got[i] = false; } })));
+      dsFree(todo.length);
+    }
+    for (const s of sets) {
+      const mine = jobs.map((j, i) => j.s === s ? got[i] : []);
+      if (!mine.every(Array.isArray)) continue;
+      const rows = mine.flat(), f = field(s);
+      // a number column matches the plate as a number, the way the ministry reads a single plate's filter; a text column (the padded archives) only the same text
+      for (const p of ps) for (const v of forms(s, p)) DS_PRE.set(key(s, v), rows.filter(r => typeof r[f] === "number" ? r[f] === Number(v) : String(r[f] ?? "") === v).slice(0, 100));
+    }
+  };
+  const common = PLATE_SETS.filter(s => !isRare(s)), rare = PLATE_SETS.filter(isRare), active = PLATE_SETS.find(s => s.key === "active");
+  await ask(common, ps);
+  const act = p => DS_PRE.get(key(active, p));
+  await ask(rare, ps.filter(p => act(p) && !act(p).length));
+  const open = (s, p) => forms(s, p).filter(v => !DS_PRE.has(key(s, v))).length;   // the forms of a register this car asks itself
+  const need = p => p === DEMO_PLATE ? 0 : Math.min(BULK_CAR, BULK_CAR_PRE + 2 * common.reduce((a, s) => a + open(s, p), 0)
+    + (act(p) && act(p).length ? 0 : 2 * rare.reduce((a, s) => a + open(s, p), 0)));
+  return {need, down: !!ps.length && !answered && !refused};
+}
 async function runBulk(btn){
   const ta = $("#bulkIn"); BULK_TEXT = ta.value;
   const all = parsePlates(ta.value), plates = all.slice(0, BULK_MAX), L = all.length;
   // the list's size in steps, so the lists longer than the free check can be counted ("100+" is 100 to 499: the Worker drops a value with five digits or more)
-  track("bulk_check", {n: !L ? "0" : L <= 10 ? "1-10" : L <= 50 ? "11-50" : L < 100 ? "51-99" : L < 500 ? "100+" : "500+"});
-  if (!plates.length) { toast("לא מצאנו מספרי רישוי ברשימה"); return; }
+  const n = !L ? "0" : L <= 10 ? "1-10" : L <= 50 ? "11-50" : L < 100 ? "51-99" : L < 500 ? "100+" : "500+";
+  if (!plates.length) { track("bulk_check", {n}); toast("לא מצאנו מספרי רישוי ברשימה"); return; }
   BULK = []; BULK_D = {}; BULK_ALL = L; btn.disabled = true;
-  const queue = plates.slice(), ac = new AbortController();
-  const worker = async () => { while (queue.length) {
-    const p = queue.shift(); let D;
-    try { D = await fetchVehicle(p, ac.signal); } catch { D = {plate: p, offline: true}; }
-    BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D;
-    const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length);
-  } };
-  await Promise.all([worker(), worker(), worker()]);
+  const ac = new AbortController(), queue = plates.map(p => ({p, again: 0, at: 0}));
+  const add = D => { BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
+  let miss = 0;   // cars in a row that came out «לא נבדק»
+  try {
+    const {need, down} = await bulkPreload(plates);
+    // a car starts only when the last minute leaves room for its requests (dsRoom). A car that came out «לא נבדק» goes once more to the end of the list;
+    // after five such cars in a row the ministry is not answering now and the rest are not asked, nor any car when no list answered (down)
+    if (down) miss = 5;
+    const worker = async () => { while (queue.length) {
+      const it = queue.shift();
+      if (miss >= 5) { add({plate: it.p, offline: true}); continue; }
+      if (it.at > Date.now()) await new Promise(r => setTimeout(r, it.at - Date.now()));
+      const k = need(it.p);
+      if (miss >= 5 || !await dsRoom(k, () => miss >= 5)) { add({plate: it.p, offline: true}); continue; }
+      let D;
+      try { D = await fetchVehicle(it.p, ac.signal, null, true); } catch { D = {plate: it.p, offline: true}; }
+      finally { dsFree(k); }
+      miss = D.offline ? miss + 1 : 0;
+      if (D.offline && !it.again && miss < 5) queue.push({p: it.p, again: 1, at: Date.now() + 3000});
+      else add(D);
+    } };
+    await Promise.all([worker(), worker(), worker()]);
+  } finally { DS_PRE.clear(); btn.disabled = false; }
   const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(false);
-  btn.disabled = false;
+  // and how many came out «לא נבדק», in steps: from a GitHub address 26 of 50 at the old pace, from a home address not known (data thread 21.12)
+  const off = BULK.filter(r => r.nf === "לא נבדק").length;
+  track("bulk_check", {n, unk: !off ? "0" : off === 1 ? "1" : off <= 5 ? "2-5" : off <= 10 ? "6-10" : "11+"});
 }
 function bulkSave(){
   const list = store.get("savedVehicles"), have = new Set(list.map(x => x.plate));
