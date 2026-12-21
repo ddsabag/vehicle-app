@@ -34,19 +34,18 @@ const ga = body => call(`https://analyticsdata.googleapis.com/v1beta/properties/
 const eq = (f, v) => ({ filter: { fieldName: f, stringFilter: { value: v } } }), inList = (f, values) => ({ filter: { fieldName: f, inListFilter: { values } } });
 const and = (...x) => ({ andGroup: { expressions: x } });
 const D = n => ({ name: n }), M = n => ({ name: n }), C = p => ({ name: "customEvent:" + p });
-// 21.12 fourth use: the seven reports of /live/range (live-77) as the Worker sends them, for 15.10-20.12 alone and for 7.12-13.12 against
-// 30.11-6.12, so the real answer of GA4 to those bodies is checked (dimension names, filters, the date_range column).
+// 21.12 fifth use, for strategy's fleet-check pricing note: bulk_check 1.11-20.12 by platform, bulk_check by n on the site from 21.12
+// (n buckets released 09:03 UTC), b2b_lead_submit since 1.10 by interest and business_type (the /business/ forms).
 const APP = and(eq("platform", "Android"), eq("countryId", "IL")), REAL = { orGroup: { expressions: [eq("platform", "web"), eq("countryId", "IL")] } }, wr = f => and(f, REAL);
-const runs = { all: [{ startDate: "2026-10-15", endDate: "2026-12-20" }], wk: [{ startDate: "2026-12-07", endDate: "2026-12-13" }, { startDate: "2026-11-30", endDate: "2026-12-06" }] };
-await Promise.all(Object.entries(runs).flatMap(([k, DRS]) => [
-  part(k + "_events", () => ga({ dateRanges: DRS, dimensions: [D("platform"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["car_lookup", "web_visit", "car_save", "share", "lookup_failed"])) })),
-  part(k + "_app", () => ga({ dateRanges: DRS, dimensions: [D("countryId")], metrics: [M("newUsers"), M("activeUsers")], dimensionFilter: APP })),
-  part(k + "_installs", () => ga({ dateRanges: [DRS[0]], dimensions: [D("date"), D("countryId")], metrics: [M("newUsers")], dimensionFilter: APP })),
-  part(k + "_days", () => ga({ dateRanges: [DRS[0]], dimensions: [D("date"), D("platform"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["car_lookup", "web_visit"])) })),
-  part(k + "_sources", () => ga({ dateRanges: DRS, dimensions: [D("platform"), C("src"), D("eventName")], metrics: [M("eventCount")], dimensionFilter: wr(inList("eventName", ["web_visit", "car_lookup"])) })),
-  part(k + "_failures", () => ga({ dateRanges: DRS, dimensions: [C("kind"), C("why")], metrics: [M("eventCount")], dimensionFilter: wr(eq("eventName", "lookup_failed")) })),
-  part(k + "_durations", () => ga({ dateRanges: DRS, dimensions: [C("dur")], metrics: [M("eventCount")], dimensionFilter: wr(eq("eventName", "car_lookup")) })),
-]));
+const TO = E.TO || "yesterday";
+await Promise.all([
+  part("bulk_before", () => ga({ dateRanges: [{ startDate: "2026-11-01", endDate: "2026-12-20" }], dimensions: [D("platform")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: wr(eq("eventName", "bulk_check")) })),
+  part("bulk_before_week", () => ga({ dateRanges: [{ startDate: "2026-11-01", endDate: "2026-12-20" }], dimensions: [D("isoYearIsoWeek"), D("platform")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: wr(eq("eventName", "bulk_check")) })),
+  part("bulk_n", () => ga({ dateRanges: [{ startDate: "2026-12-21", endDate: "today" }], dimensions: [D("dateHour"), D("platform"), C("n")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: wr(eq("eventName", "bulk_check")) })),
+  part("bulk_n_tot", () => ga({ dateRanges: [{ startDate: "2026-12-21", endDate: "today" }], dimensions: [D("platform"), C("n")], metrics: [M("eventCount"), M("totalUsers")], dimensionFilter: wr(eq("eventName", "bulk_check")) })),
+  part("leads", () => ga({ dateRanges: [{ startDate: "2026-10-01", endDate: "today" }], dimensions: [D("date"), C("interest"), C("business_type")], metrics: [M("eventCount")], dimensionFilter: eq("eventName", "b2b_lead_submit") })),
+  part("leads_plain", () => ga({ dateRanges: [{ startDate: "2026-10-01", endDate: "today" }], dimensions: [D("date")], metrics: [M("eventCount")], dimensionFilter: eq("eventName", "b2b_lead_submit") })),
+]);
 const data = Buffer.from(JSON.stringify(out));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
 const enc = Buffer.concat([c.update(data), c.final()]);
