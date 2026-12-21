@@ -32,7 +32,7 @@ const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (
 const brevo = (env, path, body) => fetch("https://api.brevo.com/v3" + path, { method: "POST", headers: { "api-key": env.BREVO_KEY, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
 
 const BIZ_TYPES = ["סוחר רכב", "מוסך או מרכז שירות", "שמאי רכב", "מכון בדיקה", "ליסינג או צי רכב", "מימון או ביטוח", "יבואן או יצרן", "עיתונות או מדיה", "אחר"];
-const BIZ_INTERESTS = ["נתוני רכב מרוכזים (API)", "דוחות מגמות שוק", "שותפות שירות", "חסות או פרסום", "אחר"];
+const BIZ_INTERESTS = ["נתוני רכב מרוכזים (API)", "דוחות מגמות שוק", "שותפות שירות", "חסות או פרסום", "בדיקת צי רכב", "אחר"];
 const PHONE_RE = /^[0-9+\-() ]{7,20}$/;
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
