@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-76";   // shown in /live/data so the running version is visible
+const BUILD = "live-77";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -2409,6 +2409,22 @@ details.irow{display:block}
  .d-kpi .k-g{grid-area:g;margin-top:3px}.irow .vl{font-size:1.05rem}}
 .lg5.sq i{width:10px;height:10px;border:0;border-radius:2px;background:var(--link)}.lg5.sq i.w{background:var(--bm)}
 .d-home .brk .bb i{--c:var(--link) !important}
+html.v3 .rg-in{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0 10px}
+html.v3 .rg-in label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
+html.v3 .rg-in input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:38px}
+html.v3 .rg-pre{display:flex;flex-wrap:wrap;gap:8px}
+html.v3 .rg-pre button{font:inherit;font-size:.88rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+html.v3 .rg-pre button[aria-current]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+html.v3 .rg-err{color:var(--muted)}
+html.v3 .rg-in button,html.v3 .rg-err button{font:inherit;font-weight:600;background:var(--fg);color:var(--bg);border:0;border-radius:8px;padding:8px 16px;min-height:38px;cursor:pointer}
+html.v3 .rg-err button{padding:4px 12px;min-height:0;margin-inline-start:6px}
+html.v3 .rg-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+html.v3 .rg-big .d-card{padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+html.v3 .rg-big span{color:var(--muted);font-size:.9rem}html.v3 .rg-big b{font-size:1.9rem;font-weight:700;line-height:1.15}html.v3 .rg-big small{color:var(--muted);font-size:.82rem}
+html.v3 .rg{display:flex;flex-direction:column;gap:12px}
+html.v3 .rg .rg-t td.w small{display:block;color:var(--muted);font-size:.78rem;font-weight:400}
+html.v3 .rg-in input:focus-visible,html.v3 .rg-pre button:focus-visible,html.v3 .rg-in button:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+@media (max-width:640px){html.v3 .rg-big{grid-template-columns:1fr 1fr}html.v3 .rg-big .d-card:first-child{grid-column:1/-1}html.v3 .rg .d-low.k2{grid-template-columns:1fr}}
 </style></head><body>
 <header class="top">
  <div class="brand"><img class="lg" src="https://luchit.app/icon-192.png" alt="" width="38" height="38"><div class="bt"><span class="pl">לוחית</span><h1>מצב העסק</h1></div></div>
@@ -3105,7 +3121,7 @@ function qmine(C){const Cl=C.d.cal,td=C.td;if(!Cl)return null;
  return gp.concat([...(Cl.open||[]),...(Cl.items||[]).filter(o=>o.d>=td)].filter(o=>o.me&&o.id&&!C.done[o.id]&&!C.acts[o.id]).sort((x,y)=>(x.d||"0")+(x.t||"")<(y.d||"0")+(y.t||"")?-1:1))}
 function whenL(C,o){if(!o.d)return "עכשיו";const k=between(C.td,o.d);return (k<=0?"היום":k===1?"מחר":dm(o.d))+(o.t?" "+o.t:"")}
 const TD=()=>S.w==="today",MO=()=>S.w==="m28";
-function qseg(){return '<div class="qseg" role="group" aria-label="איזו תקופה להציג">'+[["today","היום"],["week","השבוע"],["m28","חודש"]].map(x=>'<a href="'+href({w:x[0]})+'" data-w="'+x[0]+'"'+(S.w===x[0]?' aria-current="true"':"")+">"+x[1]+"</a>").join("")+"</div>"}
+function qseg(){return '<div class="qseg" role="group" aria-label="איזו תקופה להציג">'+[["today","היום"],["week","השבוע"],["m28","חודש"],["rng","טווח"]].map(x=>'<a href="'+href({w:x[0]})+'" data-w="'+x[0]+'"'+(S.w===x[0]?' aria-current="true"':"")+">"+x[1]+"</a>").join("")+"</div>"}
 const asOf=C=>C.d&&C.d.at?hm(C.d.at):"";
 const tmo=(C,id)=>{const r=M(C,id);return r&&r.m28?r.m28:null};
 const mwin=C=>C.W&&C.W.M?dm(C.W.M[0])+" עד "+dm(C.W.M[1]):"";
@@ -3406,10 +3422,67 @@ function renderTasks(C){const Cl=C.d.cal,td=C.td,sy=Cl&&Cl.sync?hm(Cl.sync):"",d
 // the state in the address: v = the lens (ceo, a division or a department), w = the window, m = an open metric
 const S={v:NEW?"home":"ceo",w:"week",m:null,g:null};
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+// ---- a period of Dudu's choosing (21.12.2026: "תאריכים מותאמים אישית וגם מתחילת הזמן"): two dates, or a ready period. ?w=rng&f=&t= keeps it in the address.
+// The numbers come from /live/range (GA4, whole days to yesterday), each against the same number of days just before it.
+const RG={key:"",busy:false,d:null,err:""};
+const yday=()=>addD(today(),-1),dmy=s=>dm(s)+"."+String(s).slice(0,4),okD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"");
+function rgFix(){const y=yday();if(!okD(S.f))S.f=SITE_FROM;if(!okD(S.t))S.t=y;if(S.f<SITE_FROM)S.f=SITE_FROM;if(S.t>y)S.t=y;if(S.f>S.t){const x=S.f;S.f=S.t;S.t=x}}
+function rgPre(){const y=yday(),m1=y.slice(0,8)+"01",pe=addD(m1,-1),cl=a=>a<SITE_FROM?SITE_FROM:a;
+ return [["מתחילת הזמן",SITE_FROM,y],["החודש הזה",m1,y],["החודש הקודם",pe.slice(0,8)+"01",pe],["30 ימים",addD(y,-29),y],["90 ימים",addD(y,-89),y]].map(p=>[p[0],cl(p[1]),p[2]]).filter((p,i,a)=>p[1]<=p[2]&&a.findIndex(q=>q[1]===p[1]&&q[2]===p[2])===i)}
+async function loadRange(){const k=S.f+"|"+S.t;if(RG.busy)return;RG.busy=true;RG.key=k;RG.d=null;RG.err="";
+ try{const r=await fetch("/live/range?f="+S.f+"&t="+S.t,{cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(45e3):undefined});const j=await r.json().catch(()=>null);if(!r.ok||!j||j.error)throw (j&&j.error)||r.status;RG.d=j}
+ catch(e){RG.err=String(e&&e.message||e)}
+ RG.busy=false;if(S.w==="rng")render()}
+// buckets for the chart: a day each up to 60 days, then weeks that end on the last day, then months
+function rgBuckets(d){const ds=[];for(let x=d.f;x<=d.t;x=addD(x,1))ds.push(x);const v=x=>d.daily[x]||[0,0,0,0];
+ if(ds.length<=60)return {u:"day",b:ds.map(x=>({l:dm(x),k:[x],o:v(x)}))};
+ const sum=k=>k.reduce((a,x)=>{const o=v(x);return a.map((y,i)=>y+o[i])},[0,0,0,0]);
+ if(ds.length<=200){const b=[];for(let e=ds.length;e>0;e-=7){const k=ds.slice(Math.max(0,e-7),e);b.unshift({l:dm(k[0])+(k.length<7?"*":""),k,o:sum(k)})}return {u:"week",b}}
+ const by={};ds.forEach(x=>(by[x.slice(0,7)]||=[]).push(x));return {u:"month",b:Object.keys(by).sort().map(m=>({l:mname(m+"-01").slice(0,3)+"׳ "+m.slice(2,4),k:by[m],o:sum(by[m])}))}}
+function rgChart(B,pick,site){const cols=B.b.map(x=>({l:x.l,v:pick(x.o),s:site?x.o[1]:0}));
+ if(B.u==="day"&&cols.length>14)return spark(cols.map(c=>c.v),B.b.map(x=>dm(x.k[0])));
+ return bars(cols,{sm:true})}
+function renderRange(C){rgFix();const k=S.f+"|"+S.t,y=yday(),d=RG.key===k?RG.d:null;
+ if(!d&&!(RG.key===k&&RG.err)&&!RG.busy)setTimeout(loadRange,0);
+ const pre=rgPre();
+ let h='<div class="d-home rg">'+(S.v==="st"&&S.g&&QS[S.g]?crumb(QS[S.g].name):"")+'<section class="d-card d-lc"><h3 class="d-h">טווח תאריכים <small>ימים שלמים עד אתמול</small></h3>'
+  +'<div class="rg-pre" role="group" aria-label="תקופות מוכנות">'+pre.map(p=>'<button type="button" data-rgp="'+p[1]+"|"+p[2]+'"'+(p[1]===S.f&&p[2]===S.t?' aria-current="true"':"")+">"+p[0]+"</button>").join("")+"</div>"
+  +'<form class="rg-in" data-rg><label>מתאריך<input type="date" name="f" required min="'+SITE_FROM+'" max="'+y+'" value="'+S.f+'"></label><label>עד תאריך<input type="date" name="t" required min="'+SITE_FROM+'" max="'+y+'" value="'+S.t+'"></label><button type="submit">הצג</button></form>'
+  +note("הנתונים מתחילים ב-"+dmy(SITE_FROM)+", היום הראשון שבו נספרו גם האתר וגם האפליקציה. כל מספר מושווה לאותו מספר ימים שלפני התקופה.")+"</section>";
+ if(!d){h+='<section class="d-card d-lc">'+(RG.key===k&&RG.err?'<p class="rg-err">גוגל אנליטיקס לא ענה הפעם. <button type="button" data-rgr>לנסות שוב</button></p>':'<p class="rg-err">קוראת את '+esc(dmy(S.f))+" עד "+esc(dmy(S.t))+" מגוגל אנליטיקס…</p>")+"</section></div>";return h}
+ const E=i=>d.ev[i]||{},g=(i,e,p)=>{const x=E(i)[e];return x?(p==null?x[0]+x[1]:x[p]):0},hasP=!!d.P,days=d.days;
+ const chk=i=>g(i,"car_lookup"),per=(a,b)=>b?a/b*100:null,ap=i=>d.app&&d.app[i];
+ const fp=i=>{const o=d.fails&&d.fails[i];if(!o)return null;let f=0,a=0;for(const x in o){a+=o[x];if(x!=="not_found"&&x!=="devoff")f+=o[x]}return per(f,chk(i)+a)};
+ const sp=i=>{const o=d.durs&&d.durs[i];if(!o)return null;const k=(o.lt2||0)+(o["2to5"]||0)+(o["5to10"]||0)+(o.gt10||0);return k?((o["5to10"]||0)+(o.gt10||0))/k*100:null};
+ const cnt=(l,f,sub)=>{const a=f(0),b=hasP?f(1):null;return [l+(sub?"<small>"+sub+"</small>":""),n(a),a==null?"-":n1(a/days),hasP?n(b):"-",hasP?pcd(a,b):"-"]};
+ const rate=(l,f,sub,lower)=>{const a=f(0),b=hasP?f(1):null,df=a==null||b==null?"-":Math.abs(a-b)<.05?'<span class="flat">כמו קודם</span>':'<span class="'+((a>b)!==!!lower?"up":"down")+'">'+(a>b?"▲ ":"▼ ")+n1(Math.abs(a-b))+"</span> נקודות";return [l+(sub?"<small>"+sub+"</small>":""),pc(a),"-",hasP?pc(b):"-",df]};
+ const rows=[cnt("בדיקות רכב",i=>chk(i),"באפליקציה ובאתר"),cnt("בדיקות באפליקציה",i=>g(i,"car_lookup",0)),cnt("בדיקות באתר",i=>g(i,"car_lookup",1)),cnt("כניסות לאתר",i=>g(i,"web_visit",1),"לעמוד הראשי, פעם אחת לביקור"),
+  cnt("התקנות חדשות",i=>ap(i)?ap(i).installs:null,"מכשירים בישראל"),
+  ["מכשירים פעילים באפליקציה<small>בישראל, כל מכשיר פעם אחת בתקופה</small>",n(ap(0)&&ap(0).active),"-",hasP?n(ap(1)&&ap(1).active):"-",hasP&&ap(0)&&ap(1)?pcd(ap(0).active,ap(1).active):"-"],
+  rate("שמירות ל-100 בדיקות",i=>per(g(i,"car_save"),chk(i))),rate("שיתופים ל-100 בדיקות",i=>per(g(i,"share"),chk(i))),
+  rate("בדיקות שנכשלו",fp,"בלי מספר שלא נמצא ובלי טלפון בלי רשת",true),rate("בדיקות איטיות",sp,"יותר מ-5 שניות",true)];
+ const T=chk(0);
+ h+='<section class="rg-big">'+[["בדיקות רכב",T],["כניסות לאתר",g(0,"web_visit",1)],["התקנות חדשות",ap(0)?ap(0).installs:null]].map(x=>'<div class="d-card"><span>'+x[0]+"</span><b>"+n(x[1])+"</b><small>"+n1(x[1]==null?null:x[1]/days)+" ביום בממוצע</small></div>").join("")+"</section>";
+ h+='<section class="d-card d-lc"><h3 class="d-h">'+esc(dmy(d.f))+" עד "+esc(dmy(d.t))+" <small>"+n(days)+" ימים</small></h3>"
+  +tbl(hasP?["",'בתקופה','ממוצע ליום',"ב-"+n(days)+" הימים שלפני","שינוי"]:["","בתקופה","ממוצע ליום"],hasP?rows:rows.map(r=>r.slice(0,3)),"rg-t")
+  +note(hasP?"התקופה הקודמת: "+esc(dmy(d.P[0]))+" עד "+esc(dmy(d.P[1]))+".":"אין תקופה קודמת להשוואה: לפני "+esc(dmy(d.from))+" הנתונים לא נספרו במלואם.")+"</section>";
+ const B=rgBuckets(d),un=B.u==="day"?"ביום":B.u==="week"?"בשבוע":"בחודש";
+ h+='<section class="d-low k2"><div class="d-card d-lc"><h3 class="d-h">בדיקות רכב '+un+" <small>החלק העליון: באתר</small></h3>"+rgChart(B,o=>o[0]+o[1],true)+"</div>"
+  +'<div class="d-card d-lc"><h3 class="d-h">כניסות לאתר '+un+"</h3>"+rgChart(B,o=>o[2])+'<h3 class="d-h">התקנות חדשות '+un+"</h3>"+rgChart(B,o=>o[3])+"</div></section>"
+  +(B.u==="week"&&B.b[0]&&B.b[0].k.length<7?note("* השבוע הראשון חלקי: "+B.b[0].k.length+" ימים."):"");
+ const bs=d.bs||[{},{}],ks=Object.keys(bs[0]).filter(x=>(bs[0][x]||[0,0])[0]||(bs[0][x]||[0,0])[1]).sort((a,b)=>(a==="app"?-1:b==="app"?1:0)||((bs[0][b]||[0,0])[1]-(bs[0][a]||[0,0])[1]));
+ h+='<section class="d-card d-lc"><h3 class="d-h">מאיפה הגיעו <small>כניסות ובדיקות לפי מקור</small></h3>'+tbl(["מקור","כניסות לאתר","בדיקות"].concat(hasP?["בדיקות בתקופה הקודמת"]:[]),ks.map(x=>[esc(SL[x]||x),x==="app"?"-":n((bs[0][x]||[0,0])[0]),n((bs[0][x]||[0,0])[1])].concat(hasP?[n((bs[1][x]||[0,0])[1])]:[])))+"</section>";
+ const er=Object.keys(d.errors||{});if(er.length)h+='<section class="d-card d-lc"><p class="rg-err">חלק מהנתונים לא הגיעו מגוגל ('+er.length+' מתוך 7 קריאות), ומה שחסר מוצג כ-0 או כמקף. <button type="button" data-rgr>לנסות שוב</button></p></section>';
+ return h+"</div>"}
+document.addEventListener("click",e=>{const t=e.target;
+ const p=t.closest&&t.closest("[data-rgp]");if(p){e.preventDefault();const x=p.getAttribute("data-rgp").split("|");S.f=x[0];S.t=x[1];sync();render();return}
+ if(t.closest&&t.closest("[data-rgr]")){e.preventDefault();RG.key="";RG.err="";render()}});
+document.addEventListener("submit",e=>{const f=e.target;if(!f.matches||!f.matches("form[data-rg]"))return;e.preventDefault();const a=f.elements.f.value,b=f.elements.t.value;if(!okD(a)||!okD(b))return;
+ if(document.activeElement)document.activeElement.blur();S.f=a;S.t=b;rgFix();sync();render()});
 function readURL(){const q=new URLSearchParams(location.search),v=q.get("v")||"",w=q.get("w")||"",m=q.get("m")||"",g=q.get("g")||"";
- if(NEW){S.g=v==="st"&&own(QS,g)?g:own(G2,v)?G2[v]:null;S.v=S.g?"st":v==="tasks"||v==="live"?v:"home";S.w=w==="today"||w==="m28"?w:"week";S.m=own(REG,m)?m:null;return}
+ if(NEW){S.g=v==="st"&&own(QS,g)?g:own(G2,v)?G2[v]:null;S.v=S.g?"st":v==="tasks"||v==="live"?v:"home";S.w=w==="today"||w==="m28"||w==="rng"?w:"week";S.f=q.get("f")||"";S.t=q.get("t")||"";if(S.w==="rng")rgFix();S.m=own(REG,m)?m:null;return}
  S.v=v==="ceo"||v==="all"||own(DIVS,v)||own(DEPTS,v)?v:"ceo";S.w=own(WIN,w)?w:"week";S.m=own(REG,m)?m:null}
-function href(o){const v=o.v||S.v,w=o.w||S.w,m=o.m!==undefined?o.m:S.m,g=NEW&&v==="st"?(o.g!==undefined?o.g:S.g):null;return NEW?"?v="+v+(g?"&g="+g:"")+(w!=="week"?"&w="+w:"")+(m?"&m="+m:""):"?v="+v+"&w="+w+(m?"&m="+m:"")}
+function href(o){const v=o.v||S.v,w=o.w||S.w,m=o.m!==undefined?o.m:S.m,g=NEW&&v==="st"?(o.g!==undefined?o.g:S.g):null;return NEW?"?v="+v+(g?"&g="+g:"")+(w!=="week"?"&w="+w:"")+(w==="rng"&&S.f&&S.t?"&f="+S.f+"&t="+S.t:"")+(m?"&m="+m:""):"?v="+v+"&w="+w+(m?"&m="+m:"")}
 function sync(){try{history.replaceState(null,"",location.pathname+href({}))}catch(e){}}
 function push(){try{history.pushState(null,"",location.pathname+href({}))}catch(e){}}   // a new screen: the phone's back button returns to the one before
 const rs=w=>{const a=dm(w[0]),b=dm(w[1]),pa=a.split("."),pb=b.split(".");return pa[1]===pb[1]?pa[0]+"–"+b:a+"–"+b};
@@ -3418,8 +3491,8 @@ function renderNav(C){if(NEW){$("btm").hidden=true;$("win").hidden=true;return}
  $("btm").innerHTML=[["ceo","מנכ״ל"],["growth","צמיחה"],["product","מוצר"],["business","עסקים"]].map(x=>'<a href="'+href({v:x[0],m:null})+'" data-v="'+x[0]+'"'+(dv===x[0]?' class="on" aria-current="page"':"")+">"+x[1]+"</a>").join("");
  $("win").innerHTML=[["week","שבוע"+(W&&W.W?" "+rs(W.W):"")],["m28","28 ימים"],["today","היום"]].map(x=>'<option value="'+x[0]+'"'+(S.w===x[0]?" selected":"")+">"+x[1]+"</option>").join("")}
 let pendScroll=true;
-function render(){const d=window.LVD;if(!d)return;GKN={};const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"&&S.v!=="live"&&!(S.v==="st"&&S.g==="money")?qseg():"";if(NEW)$("onl").hidden=!window.lastOnl||S.v==="home"||S.v==="live";
- let h;try{h=NEW?(S.v==="st"?renderStation(C,S.g):S.v==="tasks"?renderTasks(C):S.v==="live"?renderLive(C):renderHome(C)):S.v==="ceo"?renderCeo(C):S.v==="all"?renderAll(C):renderDiv(C,DIVS[S.v]?S.v:DEPTS[S.v].div)}catch(e){h='<section class="card"><p>המסך לא הצליח להיבנות: '+esc(e&&e.message||e)+"</p></section>"}
+function render(){const d=window.LVD;if(!d)return;if(NEW&&S.w==="rng"&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest("form[data-rg]"))return;GKN={};const C=ctx(d);window.LVC=C;renderNav(C);$("per").innerHTML=NEW&&S.v!=="tasks"&&S.v!=="live"&&!(S.v==="st"&&S.g==="money")?qseg():"";if(NEW)$("onl").hidden=!window.lastOnl||S.v==="home"||S.v==="live";
+ let h;try{h=NEW&&S.w==="rng"&&(S.v==="home"||(S.v==="st"&&S.g!=="money"))?renderRange(C):NEW?(S.v==="st"?renderStation(C,S.g):S.v==="tasks"?renderTasks(C):S.v==="live"?renderLive(C):renderHome(C)):S.v==="ceo"?renderCeo(C):S.v==="all"?renderAll(C):renderDiv(C,DIVS[S.v]?S.v:DEPTS[S.v].div)}catch(e){h='<section class="card"><p>המסך לא הצליח להיבנות: '+esc(e&&e.message||e)+"</p></section>"}
  const L=C.LG;$("main").className=NEW?"narrow qm":S.v==="ceo"||S.v==="all"?"narrow":"";
  $("main").innerHTML=h+'<footer class="foot"><span>גרסה '+esc(d.build||"")+'</span><span>'+(d.at?"הנתונים מ-"+hm(d.at):"")+'</span><span>כל השעות בשעון ישראל. השבוע: 7 ימים עד אתמול. יעד שבועי יש רק לבדיקות רכב, לפי הקו ל-31.3.</span>'+(NEW?'<a href="/live/v2" rel="nofollow">המסך הקודם</a>':'<a href="/live/v1" rel="nofollow">המסך הקודם</a>')+'</footer>';
  if(pendScroll){pendScroll=false;const el=!NEW&&DEPTS[S.v]?$("d-"+S.v):null;if(el)el.scrollIntoView({block:"start"})}
@@ -3442,8 +3515,8 @@ async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"c
 document.addEventListener("click",async e=>{const t=e.target;
  const m=t.closest("[data-m]");if(m){e.preventDefault();if(window.LVC)openDrill(window.LVC,m.getAttribute("data-m"));return}
  if(t.closest("[data-close]")||t===$("shade")){closeDrill();return}
- const gg=NEW&&t.closest("[data-go]");if(gg){e.preventDefault();const p=gg.getAttribute("data-go").split("|");S.g=own(QS,p[1]||"")?p[1]:null;S.v=S.g?"st":p[0]==="tasks"||p[0]==="live"?p[0]:"home";S.w=p[2]==="today"||p[2]==="m28"?p[2]:"week";S.m=null;push();render();window.scrollTo(0,0);return}
- const sw=NEW&&t.closest("[data-w]");if(sw){e.preventDefault();const x=sw.getAttribute("data-w");S.w=x==="today"||x==="m28"?x:"week";sync();render();return}
+ const gg=NEW&&t.closest("[data-go]");if(gg){e.preventDefault();const p=gg.getAttribute("data-go").split("|");S.g=own(QS,p[1]||"")?p[1]:null;S.v=S.g?"st":p[0]==="tasks"||p[0]==="live"?p[0]:"home";S.w=p[2]==="today"||p[2]==="m28"||p[2]==="rng"?p[2]:"week";S.m=null;push();render();window.scrollTo(0,0);return}
+ const sw=NEW&&t.closest("[data-w]");if(sw){e.preventDefault();const x=sw.getAttribute("data-w");S.w=x==="today"||x==="m28"||x==="rng"?x:"week";if(S.w==="rng")rgFix();sync();render();return}
  const sl=NEW&&t.closest("[data-st]");if(sl){e.preventDefault();S.v="st";S.g=sl.getAttribute("data-st");S.m=null;push();render();window.scrollTo(0,0);return}
  const v=t.closest("[data-v]");if(v&&NEW){e.preventDefault();if(!$("panel").hidden){$("panel").hidden=true;$("shade").hidden=true;document.body.style.overflow=""}const x=v.getAttribute("data-v");S.g=G2[x]||null;S.v=S.g?"st":x==="tasks"||x==="live"?x:"home";S.m=null;push();render();window.scrollTo(0,0);return}
  if(v){e.preventDefault();S.v=v.getAttribute("data-v");S.m=null;sync();pendScroll=!!DEPTS[S.v];render();if(!DEPTS[S.v])window.scrollTo(0,0);return}
@@ -3465,6 +3538,54 @@ window.addEventListener("popstate",()=>{readURL();if(!S.m&&!$("panel").hidden)cl
 // Dudu 30.11 12:47 UTC (card): a check that failed while the phone had no network is not our failure; it is shown apart (devoff) and left out of the failures goal.
 // The site sends why = reason|register|online|attempts since 29.11, the app from 1.40.0; events without why stay in the goal.
 const failKind = (kind, why) => kind === "offline" && String(why || "").split("|")[2] === "0" ? "devoff" : kind;
+// A period of Dudu's choosing (21.12.2026: "תאריכים מותאמים אישית וגם מתחילת הזמן"): ?f=YYYY-MM-DD&t=YYYY-MM-DD, any whole days from RANGE_FROM
+// (the first day the site's checks and visits are counted) to yesterday, and the same number of days just before it for the comparison. Seven GA4
+// reports, kept for an hour per period in this Worker (a past period does not change, except for GA4's late processing of the last day or two).
+const RANGE_FROM = "2026-10-15", rngMem = new Map();
+async function rangeData(env, url) {
+  const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(Date.parse(s)), last = addDays(ilDay(Date.now()), -1);
+  let f = url.searchParams.get("f"), t = url.searchParams.get("t");
+  if (!ok(f) || !ok(t)) return json({ error: "dates" }, 400);
+  if (f < RANGE_FROM) f = RANGE_FROM;
+  if (t > last) t = last;
+  if (f > t) return json({ error: "order" }, 400);
+  const key = f + "|" + t, hit = rngMem.get(key);
+  if (hit && Date.now() - hit.t < 3600e3) return json({ ...hit.d, cached: true });
+  const days = Math.round((Date.parse(t) - Date.parse(f)) / 864e5) + 1, P = [addDays(f, -days), addDays(f, -1)], hasP = P[0] >= RANGE_FROM;
+  const dr = w => ({ startDate: w[0], endDate: w[1] }), R = [f, t], DRS = hasP ? [dr(R), dr(P)] : [dr(R)];
+  const any = vs => ({ filter: { fieldName: "eventName", inListFilter: { values: vs } } }), only = v => ({ filter: { fieldName: "eventName", stringFilter: { value: v } } });
+  const ri = r => { const v = r.dimensionValues[r.dimensionValues.length - 1].value; return /^date_range_\d$/.test(v) ? Number(v.slice(-1)) : 0; };
+  const errors = {}, safe = (pr, k) => pr.catch(e => { errors[k] = String(e.message || e).slice(0, 200); return null; });
+  const [evs, app, inst, byDay, bySrc, fails, durs] = await Promise.all([
+    safe(report(env, { dateRanges: DRS, dimensions: [{ name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["car_lookup", "web_visit", "car_save", "share", "lookup_failed"])), limit: 100 }), "events"),
+    safe(report(env, { dateRanges: DRS, dimensions: [{ name: "countryId" }], metrics: [{ name: "newUsers" }, { name: "activeUsers" }], dimensionFilter: APP, limit: 300 }), "app"),
+    safe(report(env, { dateRanges: [dr(R)], dimensions: [{ name: "date" }, { name: "countryId" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 10000 }), "installs"),
+    safe(report(env, { dateRanges: [dr(R)], dimensions: [{ name: "date" }, { name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["car_lookup", "web_visit"])), limit: 5000 }), "days"),
+    safe(report(env, { dateRanges: DRS, dimensions: [{ name: "platform" }, { name: "customEvent:src" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(any(["web_visit", "car_lookup"])), limit: 5000 }), "sources"),
+    safe(report(env, { dateRanges: DRS, dimensions: [{ name: "customEvent:kind" }, { name: "customEvent:why" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(only("lookup_failed")), limit: 200 }), "failures"),
+    safe(report(env, { dateRanges: DRS, dimensions: [{ name: "customEvent:dur" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(only("car_lookup")), limit: 20 }), "durations")]);
+  const nv = r => Number(r.metricValues[0].value);
+  // ev[i] = { event: [app, site] }; with a single date range GA4 adds no date_range column, so ri() reads 0
+  const ev = [{}, {}];
+  for (const r of evs || []) { const [pf, nm] = r.dimensionValues.map(x => x.value); (ev[ri(r)][nm] ||= [0, 0])[pf === "web" ? 1 : 0] += nv(r); }
+  const ap = [null, null];
+  // installs as the weekly number counts them: new app devices in Israel (newUsers, countryId IL); devices abroad apart
+  for (const r of app || []) { const o = (ap[ri(r)] ||= { installs: 0, active: 0, abroad: 0 }), il = r.dimensionValues[0].value === "IL"; if (il) { o.installs += nv(r); o.active += Number(r.metricValues[1].value); } else o.abroad += nv(r); }
+  // daily[date] = [app checks, site checks, site visits, installs in Israel]
+  const daily = {};
+  for (const r of byDay || []) { const [d, pf, nm] = r.dimensionValues.map(x => x.value), k = d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6), o = (daily[k] ||= [0, 0, 0, 0]);
+    if (nm === "car_lookup") o[pf === "web" ? 1 : 0] += nv(r); else if (nm === "web_visit" && pf === "web") o[2] += nv(r); }
+  for (const r of inst || []) { const [d, c] = r.dimensionValues.map(x => x.value); if (c !== "IL") continue; const k = d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6); (daily[k] ||= [0, 0, 0, 0])[3] += nv(r); }
+  const bs = [{}, {}];
+  for (const r of bySrc || []) { const [pf, so, nm] = r.dimensionValues.map(x => x.value), k = srcBucket(pf, so); (bs[ri(r)][k] ||= [0, 0])[nm === "car_lookup" ? 1 : 0] += nv(r); }
+  const fk = [{}, {}];
+  for (const r of fails || []) { const k = failKind(r.dimensionValues[0].value, r.dimensionValues[1].value), o = fk[ri(r)]; o[k] = (o[k] || 0) + nv(r); }
+  const du = [{}, {}];
+  for (const r of durs || []) { const o = du[ri(r)], k = r.dimensionValues[0].value; o[k] = (o[k] || 0) + nv(r); }
+  const d = { f, t, days, P: hasP ? P : null, from: RANGE_FROM, ev, app: ap, daily, bs, fails: fk, durs: du, errors, at: new Date().toISOString() };
+  if (!Object.keys(errors).length) { rngMem.set(key, { t: Date.now(), d }); if (rngMem.size > 40) rngMem.delete(rngMem.keys().next().value); }
+  return json(d);
+}
 export default {
   // every 10 minutes, whether or not anyone has the screen open: keep the realtime tally going (realtime covers only 30 minutes). Until
   // live-31 the tally saw only the minutes /live was open: on 20.10 it held about two thirds of the day's first opens. Just after midnight the run
@@ -3481,6 +3602,7 @@ export default {
     if (url.pathname === "/live/cal" && req.method === "POST") return calMark(req, env);
     if (url.pathname === "/live/act" && req.method === "POST") return actMark(req, env);
     if (url.pathname === "/live/data") return liveData(env, ctx);
+    if (url.pathname === "/live/range") return rangeData(env, url).catch(e => json({ error: String(e.message || e).slice(0, 160) }, 502));
     if (url.pathname === "/live/now") {
       try { return json({ online: await onlineNow(env), at: new Date(onlAt).toISOString() }); }
       catch (e) { if (/ 429/.test(String(e.message))) backoffUntil = Date.now() + 300e3; return onl ? json({ online: onl, at: new Date(onlAt).toISOString(), stale: true }) : json({ error: "unavailable" }, 502); }
