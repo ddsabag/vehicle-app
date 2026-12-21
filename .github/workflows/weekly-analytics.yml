@@ -48,14 +48,14 @@ jobs:
       sent: ${{ steps.build.outputs.sent }}
       done: ${{ steps.slot.outputs.done }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Was this slot already run (the backup clock or GitHub's late run)
         id: slot
         run: node .github/scripts/slot-done.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SLOT: ${{ github.event.schedule || inputs.schedule }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.slot.outputs.done != '1'
         with:
           python-version: "3.12"
@@ -146,7 +146,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts/alert.mjs
@@ -167,7 +167,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/alert.mjs
@@ -176,7 +176,7 @@ jobs:
             .github/scripts/ai-usage.mjs
             .github/seo-data.pub.pem
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: anomaly-review

@@ -56,7 +56,7 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # a dry run reads the branch it was started from, so a change to the writing can be read as a draft before it reaches main;
           # every other part runs main only

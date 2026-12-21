@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # which guardian, and the app code it ran (index.html, and android/ for the app): new code judges every shot again, since a changed
@@ -65,7 +65,7 @@ jobs:
           { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "code=$CODE"; echo "url=$URL"; } >> "$GITHUB_OUTPUT"
           echo "$SRC screenshots of $URL (${SHA::7}), app code $CODE"
       - name: Its screenshots
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true   # none (the guardian stopped before them, or they are past their 14 days): the review skips
         with:
           run-id: ${{ steps.run.outputs.id }}
