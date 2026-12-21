@@ -1,7 +1,7 @@
 name = "luchit-mail"
 main = "worker.js"
 compatibility_date = "2026-10-13"   # as set live in the dashboard
-workers_dev = true     # as live (an Email Worker has no route)
+workers_dev = false    # off since the 21.12 assets review (it answered 500 there; an Email Worker needs no URL). Turn it off in the dashboard first: the deploy guard refuses a mismatch
 preview_urls = false   # as live
 keep_vars = true   # a deploy never deletes a dashboard variable (ALERT_ROUTE); FORWARD_TO below is still set by every deploy
 # Email Workers have no route: attach it in Email > Email Routing > Routes (support@luchit.app > Send to a Worker > luchit-mail).
