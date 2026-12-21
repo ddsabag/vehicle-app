@@ -11,6 +11,7 @@
 //              the last minute has room for its requests: the pace a server run would keep
 //  5. browser  the site's own free list check (runBulk, three cars at a time) on the same cars, as a browser runs it today
 // QUERIES: seed=2112;n=40;rare=5;big=200;page=50;limit=55;appslot=16;phases=single|batch|big|paced|browser;again=0 (all optional).
+// rsel=cancel2010|cancel2000;rper=5: the rare cars on the page come only from these registers, this many from each (default: 2 from each, 10 at most)
 // To check a branch's list check against the car page: phases=paced|browser;n=90;again=1 (the verdict line says PASS or FAIL)
 import fs from "node:fs";
 import http from "node:http";
@@ -27,6 +28,7 @@ const block = html.slice(html.indexOf("const PLATE_SETS"), html.indexOf("const M
 const SETS = [...block.matchAll(/\{key:"([^"]+)",\s*id:"([0-9a-f-]{36})"[^}]*?\}/g)].map(m => ({key: m[1], id: m[2], field: (m[0].match(/field:"([^"]+)"/) || [])[1] || "mispar_rechev", pad: /pad:true/.test(m[0])}));
 const SET = k => SETS.find(s => s.key === k);
 const RARE = ["moto", "heavy", "inactive", "inactive2", "cancel", "cancel2010", "cancel2000"];
+const RPICK = OPTS.rsel ? String(OPTS.rsel).split(/[|+ ]/).filter(k => RARE.includes(k)) : RARE, RPER = Number(OPTS.rper || 2);
 const EVERY = SETS.filter(s => !RARE.includes(s.key));   // asked for every car (fetchVehicle: active, import, public and the extras)
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -84,7 +86,7 @@ for (let i = 0; ACT.length < NACT && i < 3 * Math.ceil(NACT / 5); i++) {
   for (const x of r.records || []) if (ACT.length < NACT) add(ACT, x.mispar_rechev);
 }
 for (const k of RARE) {
-  const s = SET(k); RARE_P[k] = [];
+  const s = SET(k); RARE_P[k] = []; if (!RPICK.includes(k)) continue;
   const t = await get({resource_id: s.id, limit: "0"}, "sample"); if (t.error || !t.total) continue;
   const r = await get({resource_id: s.id, limit: String(NRARE), offset: String(pick("r" + k, Math.max(1, t.total - NRARE))), fields: s.field}, "sample");
   for (const x of r.records || []) add(RARE_P[k], x[s.field]);
@@ -211,7 +213,7 @@ const val = (o, k) => k === "recallUnknown" ? !!o[k] : o[k] ?? "";
 const sig = r => r && !r.err ? JSON.stringify(KEYS.map(k => val(r, k))) : "";
 const peak = times => { let m = 0, j = 0; const t = times.slice().sort((a, b) => a - b); for (let i = 0; i < t.length; i++) { while (t[i] - t[j] > 60000) j++; m = Math.max(m, i - j + 1); } return m; };
 const stDelta = (a, b) => Object.fromEntries(Object.keys(b).map(k => [k, b[k] - (a[k] || 0)]).filter(([, v]) => v));
-const RSEL = RARE.flatMap(k => RARE_P[k].slice(0, 2)).slice(0, 10);
+const RSEL = RPICK.flatMap(k => RARE_P[k].slice(0, RPER)).slice(0, 10);
 const CARS = [...ACT.slice(0, PAGE_N - RSEL.length), ...RSEL], CARS2 = ACT.slice(PAGE_N - RSEL.length, PAGE_N - RSEL.length + PAGE_N);
 
 const PACED = {};
