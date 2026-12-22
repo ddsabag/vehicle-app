@@ -94,14 +94,18 @@ export function infraOnly(log) {
   return names.length > 0 && names.every(n => { const t = jobs[n].join("\n"); return !FINDING.test(t) && INFRA.some(r => r.test(t)); });
 }
 
+// Started by hand only: no later run repairs them, so their failure message does not say that one will (Production, 22.12.2026: "usually the
+// next run sorts it out" after a "פרסם" that did not go out would leave the version waiting)
+export const HAND = new Set(["Production", "Magazine unpublish", "CEO notify", "Model pages rebuild"]);
 // failure-alert.yml: a workflow that failed without its own alert. what = failed | repeat | lost | fixed | again; level from alert.mjs WF_LEVELS (passed in).
 //   fixed: it failed (or was pushed out of the queue) and the automatic re-run passed: silent ✅.   again: the automatic re-run failed too.
 // Returns {text (HTML), silent}: critical/day ring (repeat: silent), summary/silent never ring.
 export function wfFailure(what, runName, level, url) {
   const kind = LEVEL_KIND[level] || "today", quiet = kind === "info" || what === "repeat" || what === "fixed", name = botName(runName);
+  const hand = HAND.has(String(runName || "").replace(/ \([^)]*\)$/, ""));
   const T = {
     failed: [`הבוט "${name}" נכשל`, "הוא נעצר באמצע ולא שלח הודעה משלו, אז העבודה שלו הפעם לא הושלמה.",
-      kind === "info" ? "" : "לכתוב לי בשרשור \"תפעול, בוטים ומייל\". אם זו פעם ראשונה, לרוב ההרצה הבאה מסתדרת לבד."],
+      kind === "info" ? "" : "לכתוב לי בשרשור \"תפעול, בוטים ומייל\". " + (hand ? "הבוט הזה מופעל ידנית ולא ירוץ שוב לבד." : "אם זו פעם ראשונה, לרוב ההרצה הבאה מסתדרת לבד.")],
     // through the alert router a repeat is the same episode: not sent again within 22.5 h, then once as a reminder; the direct send is silent
     repeat: [`הבוט "${name}" נכשל שוב`, "גם ההרצה הקודמת נכשלה, כנראה זו אותה תקלה.", "אם זה נמשך יותר מיום, לכתוב לי בשרשור \"תפעול, בוטים ומייל\"."],
     fixed: [`הבוט "${name}" נתקע ותוקן לבד`, "ההרצה נכשלה או לא התחילה, אז הפעלתי אותה שוב אוטומטית, והפעם היא עברה.", ""],
@@ -145,6 +149,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(w.silent && w.text.startsWith("<b>🔵 לידיעה · בוטים</b>\n<b>הבוט \"המגזין (נתונים)\" נכשל</b>") && w.text.includes("👌") && w.text.endsWith("🔗 https://x/1"), "wf summary");
     ok(!wfFailure("failed", "Web deploy (build)", "critical", "").silent && wfFailure("failed", "Web deploy (build)", "critical", "").text.startsWith("<b>🔴 דחוף"), "wf critical");
     ok(wfFailure("repeat", "Data guard", "day", "").silent, "wf repeat silent");
+    ok(wfFailure("failed", "Data guard", "day", "").text.includes("ההרצה הבאה") && ["Production", "Magazine unpublish (mazda-cx-6e)"].every(n => wfFailure("failed", n, "day", "").text.includes("לא ירוץ שוב לבד")), "wf by hand only: no promise of a next run");
+    for (const w of HAND) ok(BOTS[w] && !RETRY.has(w), "by hand only: name known, never re-run by itself " + w);
     ok(wfFailure("lost", "Data guard", "day", "").text.includes("Re-run"), "wf lost");
     const f = wfFailure("fixed", "Data guard", "day", "");
     ok(f.silent && f.text.startsWith("<b>✅ בוצע · בוטים</b>") && f.text.includes("👌"), "wf fixed silent done");

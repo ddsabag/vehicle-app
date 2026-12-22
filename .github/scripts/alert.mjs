@@ -19,6 +19,7 @@
 //           case "$out" in *ALERT_DONE*) echo "${out##*$'\n'}" ;; *) <the original send line> ;; esac
 //   node alert.mjs send <level> <key> --today loud|silent|none (--text "<t>" | --file <path>) [--plain] [--link URL]... [--fresh]
 //   node alert.mjs wf "<run name>" [--of "<workflow name>"] [--html] --today loud|silent --text "<t>" --link URL [--repeat] [--outcome self]
+//   node alert.mjs told "<workflow name>" <ISO time>   failure-alert.yml on a red run: did its own script tell the failure since then (SELF_TOLD)?
 //   node alert.mjs recovered "<run name>" --link URL   failure-alert.yml on a green run: closes an open wf:<run name>, tells it quietly
 //   node alert.mjs --stdin          JSON {level,key,text,link,today,plain,fresh} (analytics/alert.py)
 //   node alert.mjs daily            alert-daily.yml: claim, Telegram self-test, morning ring, uptime and Monday checks, heartbeat, prune
@@ -60,20 +61,24 @@ export const WF_LEVELS = {
   "Settlements": "day", "Data truth": "day", "Social publish": "day",
   "Magazine launch": "day",   // launch pieces (magazine-launch.yml): a crash is told today; a held piece has its own mag:fail message
   "Model pages rebuild": "day",   // by hand only (pages-rebuild.yml): whoever ran it is waiting for the pages, so a failure is told today
-  "Recall explanations": "summary",   // Claude API use #2 (data): a crash is told quietly; its own API failures go to ai:recalls / ai:key
+  "Magazine unpublish": "day",   // by hand only: a failed one leaves an article up that someone asked to take off
+  "CEO notify": "day",   // started by the ops thread: a failed one means the message about the CEO's page did not go out
   "App guardian (real app)": "day", "UI guardian (browser)": "day",   // red = blocking findings on the real app / site (owner: product); at night: quiet, then the morning ring
   "Diff review": "summary",   // Claude Opus reads a change before release (owner: product, QA built it): suggestions only, so red is its own crash
   "Exploratory walk": "summary",   // Claude Sonnet uses the page on next once a week (owner: product, QA built it): report only, so red is its own crash
   "Visual review": "summary",   // Claude's look at the guardians' screenshots (owner: product): report only, so red is its own crash, never a finding
   "Alert router check": "summary", "ASO check": "summary",   // checks of a push to main: whoever released it fixes it; quiet, then the ledger and the morning triage
-  "Live watch": "summary",
+  "Live watch": "summary",   // the /live dashboard's own watch (owner: measurement); its findings alert by themselves (live:*)
   "Kit draft": "summary", "Kit visual QA": "summary",   // Claude API packages A5 and B (owner: marketing): drafts and reports only, so red is their own crash
-  "Competitor check": "summary",   // monthly, paid call: a crash is told quietly; the strategy thread checks by hand that month   // the /live dashboard's own watch (owner: measurement); its findings alert by themselves (live:*)
+  "Competitor check": "summary",   // monthly, paid call: a crash is told quietly; the strategy thread checks by hand that month
   "Copy audit": "summary",   // weekly, paid call (product): a crash is told quietly; the product thread checks the wording by hand that week
   "Release notes draft": "summary",   // on a release-* push, paid call (product): a crash is told quietly; the notes are written by hand as before
 };
 // a slot run's name ends with its cron line ("Weekly analytics report (20 6 * * 0)", the backup clock's slot check, 3.11.2026): without it
 export const noSlot = name => String(name ?? "").replace(/ \((?:[\d*,\/-]+ ){4}[\d*,\/-]+\)$/, "");
+// a workflow whose own script tells its failure (under these router keys) and still ends red: failure-alert.yml asks `told` first, so one failure
+// is not two messages, while a run that died before its script could tell has no such key and is told as any crash
+export const SELF_TOLD = { "Production": ["prod:fail:promote", "prod:fail:access"] };
 // a run name "Magazine (data)" takes its workflow's level
 export const wfLevel = name => (n => WF_LEVELS[n] ?? WF_LEVELS[n.replace(/ \([^)]*\)$/, "")] ?? "day")(noSlot(name));
 
@@ -618,6 +623,11 @@ export function closeKeys(list) {
 export async function closeByHand(keys) {
   return closeItems(k => keys.includes(k), { tell: false });
 }
+// the key under which a workflow's own script told its failure at or after `since` (ISO time, the run's start), or "": none, or the state was not read
+export async function toldItself(name, since) {
+  const keys = SELF_TOLD[noSlot(name)], t = t0(since), s = keys && Number.isFinite(t) ? await readState() : null;
+  return (s && Object.keys(s.items).find(k => keys.includes(k) && t0(s.items[k].last) >= t)) || "";
+}
 // failure-alert.yml on a green run of a watched workflow: its open failure, exactly "wf:<run name>", is closed and told
 export async function recovered(name, link = "") {
   name = noSlot(name);
@@ -821,6 +831,12 @@ export async function cli(argv, stdin = () => fs.readFileSync(0, "utf8")) {
       if (typeof name !== "string" || !name || !["loud", "silent"].includes(f.today) || typeof f.text !== "string" || ("outcome" in f && f.outcome !== "self")) throw new Usage("bad arguments");
       return await cliAlert(wfLevel(f.of || name), "wf:" + noSlot(name), f.text, f.link, { today: f.today, plain: !f.html, fresh: !f.repeat, outcome: f.outcome });
     }
+    if (cmd === "told") {
+      const [name, since, ...more] = rest;
+      if (!name || !Number.isFinite(t0(since)) || more.length) throw new Usage("bad arguments");
+      IO.out("told: " + (await toldItself(name, since) || "no"));
+      return 0;
+    }
     if (cmd === "recovered") {
       const [name, ...more] = rest, f = flags(more, { link: "v" });
       if (typeof name !== "string" || !name) throw new Usage("bad arguments");
@@ -845,7 +861,7 @@ export async function cli(argv, stdin = () => fs.readFileSync(0, "utf8")) {
     throw new Usage("unknown command");
   } catch (e) {
     if (!(e instanceof Usage)) throw e;
-    IO.err("usage: alert.mjs send|wf|recovered|close|--stdin|daily|mark-summary|selftest (" + e.message + ")");
+    IO.err("usage: alert.mjs send|wf|told|recovered|close|--stdin|daily|mark-summary|selftest (" + e.message + ")");
     return 2;
   }
 }
@@ -1262,9 +1278,10 @@ async function selftest() {
       put("e.yml", "name: Any push\non:\n  push:\n    paths: [\"x\"]\njobs: {}\n");
       put("f.yml", "name: Manual\non:\n  workflow_dispatch:\njobs: {}\n");
       put("g.yml", "name: Maintenance\non:\n  push:\n    branches: [maintenance]\njobs: {}\n");
+      put("h.yml", "name: Inspect datasets\non:\n  workflow_dispatch:\n    inputs:\n      script:\n        type: string\njobs: {}\n");
       const u = unwatched(tmp).map(x => x.replace(/ \(.*$/, "")).sort().join();
       fs.rmSync(tmp, { recursive: true, force: true });
-      ok(u === "Any push,Main push,Nightly", "unwatched: schedules and pushes that reach main, nothing else: " + u);
+      ok(u === "Any push,Main push,Manual,Nightly", "unwatched: schedules, pushes that reach main and starts by hand, nothing else: " + u);
     }
     out.length = 0;
 
@@ -1315,6 +1332,18 @@ async function selftest() {
       ok(c.last === "ALERT_DONE remind 1" && m.tg.length === 2 && m.tg[1].text.startsWith("🔁"), "wf --repeat after 22.5 h -> reminder");
       c = await runCli(["wf", "Production", "--today", "loud", "--text", "x"], { m, now: DAY + 24 * H });
       ok(c.last === "ALERT_DONE loud 1" && m.tg.length === 3, "wf without --repeat -> a fresh episode, loud");
+    }
+    {   // told: a workflow whose own script told the failure since the run started (Production's promote) is not told again
+      const st = base(), started = iso(DAY - 10 * 6e4);
+      st.items["prod:fail:promote"] = { lv: "day", first: iso(DAY - 5 * 6e4), last: iso(DAY - 5 * 6e4), n: 1, sent: iso(DAY - 5 * 6e4), pend: null, open: true, u: [] };
+      const ask = async (name, since, o = {}) => (await runCli(["told", name, since], { state: st, ...o })).last;
+      ok(await ask("Production", started) === "told: prod:fail:promote", "told: its own script's key was seen since the run started");
+      ok(await ask("Production", iso(DAY - 60e3)) === "told: no", "told: an older failure of the same key is not this run's");
+      ok(await ask("Data guard", started) === "told: no" && await ask("Release watch", started) === "told: no", "told: only the workflows of SELF_TOLD");
+      ok(await ask("Production", started, { get: ["bad"] }) === "told: no", "told: the state was not read, so the failure is told");
+      c = await runCli(["told", "Production", "yesterday"]);
+      ok(c.code === 2 && !c.out.length && (await runCli(["told", "Production"])).code === 2, "told: usage errors");
+      for (const [n, ks] of Object.entries(SELF_TOLD)) ok(WF_LEVELS[n] && ks.length && ks.every(k => validKey(k) && label(k).sect === "fail" && rings(k)), "told: a known workflow and the keys of real failures: " + n);
     }
     {   // recovered: a green run closes exactly its own open failure and tells it once
       const st = base(), f = t => ({ lv: "day", first: iso(t), last: iso(t), n: 2, sent: iso(t), pend: null, open: true, u: ["https://github.com/o/r/actions/runs/1"] });
@@ -1563,9 +1592,11 @@ function scanKeys(root) {
   return [...found];
 }
 
-// failure-alert.yml's watch list, and the workflows that run on main by themselves (a schedule, a push to main, a workflow_run on main) that
-// are not in it. With GitHub's own failure emails switched off (QA 26.10), such a workflow would fail silently. Failure alert cannot watch
-// itself (the morning triage reads its runs).
+// failure-alert.yml's watch list, and the workflows on main that are not in it: those that start by themselves (a schedule, a push to main, a
+// workflow_run on main) and, since 22.12.2026, those started by hand (Production, CEO notify and Magazine unpublish crashed with no word to
+// anyone). With GitHub's own failure emails switched off (QA 26.10), such a workflow would fail silently. Failure alert cannot watch itself
+// (the morning triage reads its runs), and the two of BY_HAND are read by whoever starts them.
+const BY_HAND = new Set(["Inspect datasets", "Telegram test"]);
 function watchList(root) {
   const fa = fs.readFileSync(`${root}/.github/workflows/failure-alert.yml`, "utf8"), list = fa.slice(fa.indexOf("workflows:"), fa.indexOf("types:"));
   return [...list.matchAll(/^\s+- "([^"]+)"/gm)].map(m => m[1]);
@@ -1581,7 +1612,7 @@ function unwatched(root) {
       const b = block(key) || "", br = /branches:[ \t]*\[([^\]]*)\]/.exec(b) || /branches:[ \t]*\n((?:[ \t]+- .*\n)+)/.exec(b);
       return !br || /(^|[\s,"'\[-])main([\s,"'\]]|$)/m.test(br[1]);
     };
-    if (name && name !== "Failure alert" && (onMain("schedule") || onMain("push") || onMain("workflow_run")) && !watched.has(name)) out.push(`${name} (${f})`);
+    if (name && name !== "Failure alert" && (onMain("schedule") || onMain("push") || onMain("workflow_run") || (onMain("workflow_dispatch") && !BY_HAND.has(name))) && !watched.has(name)) out.push(`${name} (${f})`);
   }
   return out;
 }
