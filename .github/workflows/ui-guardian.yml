@@ -19,6 +19,10 @@ on:
         default: ""
 permissions:
   contents: write   # only used to publish the screenshot baseline branch on a manual run
+# a newer push to the same pull request ends the run of the push before it, as in the App guardian; every other run is on its own
+concurrency:
+  group: ui-guardian-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   # GitHub starts the nightly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here when
   # the earlier one passed on the same code, by the paths of pull_request above (ops + product 22.12.2026). The day's first run always runs,
