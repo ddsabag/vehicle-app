@@ -103,6 +103,7 @@ export const LABELS = {
   "guard:warn":          { he: "שינוי לא שובר במבנה מאגר של משרד התחבורה", sect: "fyi" },
   "ministry":            { he: "מאגר של משרד התחבורה לא תקין: {ids}", sect: "fail",
                            ids: { active: "רכב פרטי ומסחרי", tech: "היסטוריית מפרט ורישוי", recalls: "ריקולים לפי רכב", modelRecalls: "ריקולים לפי דגם", wltp: "מפרט טכני", owners: "היסטוריית בעלויות" } },   // ids: SETS[].title from datasets.mjs (waiting.mjs)
+  "ministry:pulse":      { he: "משרד התחבורה לא ענה, ובדיקות הרכב נכשלו", sect: "fail" },   // ministry-pulse.mjs: the service, not one dataset
   "checker:data-health": { he: "בדיקת בריאות הנתונים קרסה", sect: "fail" },
   "review":              { he: "ביקורת 1–2 כוכבים בגוגל פליי, לענות", sect: "wait", ring: true },
   "review3":             { he: "ביקורת 3 כוכבים בגוגל פליי, כדאי לענות", sect: "wait", ring: true },
@@ -1250,6 +1251,7 @@ async function selftest() {
     }
     ok(label("smoke:home+lookup").he === "בדיקת האתר החי מצאה בעיה: דף הבית, בדיקת רכב" && label("wf:Data guard").he === 'הבוט "שומר הנתונים" נכשל' && label("wf:Magazine (data)").he === 'הבוט "המגזין (נתונים)" נכשל'
       && label("seo:daily").sect === "none" && label("nope:x").he === "התראה: nope:x" && label("mag:fail:2026-10").sect === "wait", "label rendering");
+    ok(label("ministry:pulse").he === "משרד התחבורה לא ענה, ובדיקות הרכב נכשלו" && label("ministry:recalls").he === "מאגר של משרד התחבורה לא תקין: ריקולים לפי רכב" && !rings("ministry:pulse"), "the ministry's service and its datasets");
     ok(label("catalog").sect === "wait" && label("catalog:info").sect === "fyi" && label("catalog:info").done === undefined && areaOf("catalog:info") === "נתונים",
       "the catalogue's news line is not a to-do");
     ok(label("zonea:fail:2026-10-25").he === "יותר מדי בדיקות רכב נכשלו" && label("zonea:fail+slow:2026-10-25").he === "יותר מדי בדיקות רכב נכשלו או היו איטיות"

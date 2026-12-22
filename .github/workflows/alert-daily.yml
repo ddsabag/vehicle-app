@@ -10,6 +10,8 @@ name: Alert daily
 # Manual runs skip the hour check and are dry by default (nothing sent, nothing written).
 # Job "prep" (Dudu 1.11, the monthly API credit): the facts of the morning triage (triage-prep.mjs) on branch triage-out, so the Claude Code
 # triage that follows reads one file and stops early on a clean morning; Haiku only writes a cause line when something is not clean.
+# Since 22.12.2026 it also looks every morning for what says nothing: a bot that did not run, ran without writing its output, or is stuck in
+# the queue (waiting.mjs, the same checks as the Sunday summary).
 # It never turns the run red (a failed prep leaves the triage to its full steps).
 on:
   schedule:
@@ -84,6 +86,11 @@ jobs:
             .github/scripts/triage-prep.mjs
             .github/scripts/ai-usage.mjs
             .github/scripts/alert-noise.mjs
+            .github/scripts/waiting.mjs
+            .github/scripts/datasets.mjs
+            .github/scripts/slot-done.mjs
+            .github/scripts/tg-text.mjs
+            .github/workflows/
             .github/seo-data.pub.pem
           sparse-checkout-cone-mode: false
       - name: Install the Claude SDK (the cause lines only; a failed install leaves them out)
@@ -93,6 +100,7 @@ jobs:
         run: node .github/scripts/triage-prep.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
           ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}   # Console workspace luchit-bots, capped; a clean morning makes no call
           AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
           AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
