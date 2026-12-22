@@ -273,7 +273,9 @@ for (const [name, m] of [["bulk", MAILS.bulk.m()], ["cold marketing", MAILS.prom
   for (const [name, K] of [["no KV", undefined], ["KV.put fails", store({ putThrows: true })], ["KV is down", store({ putThrows: true, getThrows: true })], ["luchit-uptime is down", store({ dead: true })]]) {
     const err = await run(fail(), { ALERT_ROUTE: "all", ...(K ? { ALERTS: K } : {}) }), last = tg.at(-1);
     ok(err?.message === "forward failed" && last.text.startsWith("<b>🟠 לטיפול היום · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\n") && last.text.includes("👉 מה לעשות: לבדוק בעוד כשעה") && last.disable_notification === false, name + ": nobody could ring tomorrow, so it rings now " + JSON.stringify(last)); }
-  { const K = store({ dead: true }), env = { ALERT_ROUTE: "all", ALERTS: K }; await run(fail(), env); await run(fail(), env, { at: DAY + 6e5 }); ok(!tg.length, "a mail that rang at once is not told again on the next try " + JSON.stringify(tg));
+  { const K = store({ dead: true }), env = { ALERT_ROUTE: "all", ALERTS: K }; await run(fail(), env);
+    { const v = JSON.parse(K.m.get(stuck(K)[0])); ok(RealDate.parse(v.due) - RealDate.parse(v.at) > K.ttl * 1e3, "a mail that rang at once does not ring again tomorrow: its pointer expires before it is due " + JSON.stringify(v)); }
+    await run(fail(), env, { at: DAY + 6e5 }); ok(!tg.length, "a mail that rang at once is not told again on the next try " + JSON.stringify(tg));
     await run(msg("בקשה", "תמחקו את הפרטים שלי", { "Message-ID": "<abc@sender.example>" }), env, { at: DAY + 12e5 }); ok(/^<b>✅ בוצע · מייל/.test(tg.at(-1).text) && !stuck(K).length, "and its end is told"); }
   let err = await run(fail(), { ALERT_ROUTE: "all", ALERTS: store() }, { plan: "throw" });
   ok(err?.message === "forward failed", "Telegram down too: the error still goes back");

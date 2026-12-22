@@ -265,13 +265,13 @@ async function inboxKey(message) {   // one key per mail, also for one without a
 async function inboxFailed(env, message, got, err) {
   if (got.silent || !routed(env, "summary")) return;
   const key = await inboxKey(message), now = Date.now(), iso = t => new Date(t).toISOString();
-  let kept = false;
+  let kept = await canDefer(env);   // tomorrow's ring is luchit-uptime's: with it down nobody would ring, as with no pointer, so it rings now
   if (env.ALERTS) {
     if (await within(env.ALERTS.get(key)).catch(() => null)) return;   // told on an earlier try
-    kept = await within(env.ALERTS.put(key, JSON.stringify({ c: "mail:" + got.cls, at: iso(now), due: iso(now + INBOX.due), why: redact(String(err?.message || err)).slice(0, 120) }),
-      { expirationTtl: INBOX.ttl })).then(() => true, () => false);
+    // for a mail that rings now the pointer only keeps the next tries quiet: it expires before it is due, so there is no second ring
+    kept = await within(env.ALERTS.put(key, JSON.stringify({ c: "mail:" + got.cls, at: iso(now), due: iso(now + (kept ? INBOX.due : INBOX.ttl * 2e3)), why: redact(String(err?.message || err)).slice(0, 120) }),
+      { expirationTtl: INBOX.ttl })).then(() => kept, () => false);
   }
-  kept = kept && await canDefer(env);   // tomorrow's ring is luchit-uptime's: with it down nobody would ring, as with no pointer
   const text = `<b>${kept ? "🔵 לידיעה" : "🟠 לטיפול היום"} · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\nמאת: ${esc(message.from)}\nנושא: ${esc(decodeWords(message.headers.get("subject") || "(בלי נושא)"))}\n` +
     (kept ? "👌 בינתיים לא צריך לעשות כלום: שרת הדואר של השולח אמור לנסות שוב לבד. אם הפנייה לא תעבור עד מחר, יגיע צלצול."
       : "👉 מה לעשות: לבדוק בעוד כשעה אם הפנייה הגיעה לג'ימייל. אם לא, לענות לכתובת שכאן.");
