@@ -1,48 +1,56 @@
 name: Back-on-road detector
-# Monthly: compares the active register with last month's snapshot and keeps the plates that left the road and came back (zombie-detector.mjs).
-# Its files are history that cannot be read again later, and real plates (constitution rule 10), so since 12.2026 they live in one place only:
-# the PRIVATE repository ddsabag/luchit-history, on a branch of its own, zombie (the km archive of vanished.yml writes to main there, sometimes on
-# the same morning), with the HISTORY_TOKEN secret. Every month is a commit, so a bad month can be undone. The log prints counts only.
-# Before that: the public zombie-data branch (snapshots to 22.11.2026, flagged plates to 6.12.2026), then an Actions cache, which GitHub drops after
-# 7 days without a read, so a weekly run had to keep it alive. zombie-data is not written any more.
-# The app does not read the flagged plates (index.html ZOMBIE_ON=false). Turning it back on needs a private way to serve one plate (a Worker).
-# No access to the private repository = red before the long read, and nothing is lost: the next run compares with the last month that was kept.
+# ONE-OFF, on the branch data/zombie-move only, never merged: copies the detector's files from the Actions cache (and the counts from the
+# zombie-data branch) to the private repository luchit-history, branch zombie. Without write it checks everything and writes nothing anywhere.
+# The log prints counts only.
 on:
-  schedule:
-    # 07:07 UTC (10:07 Israel summer time, 09:07 winter; off the full hour, when GitHub delays or drops the most scheduled runs): a failure alert never comes at night, and the heavy pull stays clear of the
-    # 04:00-04:30 data.gov.il latency checks (data health, data guard, infra watch)
-    - cron: "7 7 3 * *"
   workflow_dispatch:
+    inputs:
+      write:
+        description: "Write the files to the private repository (only after Dudu's approval); off = check only"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: zombie
 jobs:
-  detect:
+  move:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 15
+    env:
+      HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Load the history from the private repository
-        env:
-          HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
+      - name: The files from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: zombie-state
+          key: zombie-state-${{ github.run_id }}
+          restore-keys: zombie-state-
+      - name: Are they whole
         run: |
-          git clone -q --depth 1 --branch zombie "https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git" zombie-out \
-            || { echo "::error::no access to the private repository luchit-history (HISTORY_TOKEN missing or expired), or its branch zombie is gone"; exit 1; }
-          # without last month's files the detector would start again from nothing, so a missing one stops the run
-          for f in meta.json state/active.u32.gz state/gone.bin.gz z; do
-            test -s "zombie-out/$f" || test -d "zombie-out/$f" || { echo "::error::$f is missing from the private repository"; exit 1; }
-          done
-          echo "loaded: $(cat zombie-out/meta.json)"
-      - run: node --max-old-space-size=6144 .github/scripts/zombie-detector.mjs
-        env:
-          DIR: zombie-out
-      - name: Keep this month in the private repository
+          git clone -q --depth 1 --branch zombie-data "https://github.com/${{ github.repository }}.git" pub
+          mkdir out && cp -r zombie-state/state zombie-state/z out/ && cp pub/meta.json out/
+          printf '%s\n' "# Back on the road" "" "Written once a month by ddsabag/vehicle-app, .github/workflows/zombie.yml. What each file holds: the top of .github/scripts/zombie-detector.mjs there." "These are real plates: this repository stays private." > out/README.md
+          node .github/scripts/zombie-move-check.mjs out
+          du -sh out | cut -f1
+      - name: Is the private repository ready
         run: |
-          cd zombie-out && git add -A
-          if git diff --cached --quiet; then echo "nothing new to keep"; exit 0; fi
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Back on the road $(date -u +%F)"
-          git push -q origin HEAD:zombie || { sleep 30; git push -q origin HEAD:zombie; }
-          echo "kept: $(cat meta.json)"
+          URL="https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git"
+          git ls-remote --heads "$URL" > heads.txt
+          echo "the private repository answers, branches there: $(wc -l < heads.txt)"
+          if grep -q 'refs/heads/zombie$' heads.txt; then echo "::error::the branch zombie is there already: nothing is written over it"; exit 1; fi
+      - name: Write, read back and compare
+        if: ${{ inputs.write }}
+        run: |
+          URL="https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git"
+          git init -q -b zombie out && git -C out add -A
+          git -C out -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Back on the road: moved from the Actions cache $(date -u +%F)"
+          git -C out push -q "$URL" zombie
+          git clone -q --depth 1 --branch zombie "$URL" back
+          rm -rf back/.git out/.git
+          diff -rq out back
+          node .github/scripts/zombie-move-check.mjs back | tail -1
+          echo "written and read back: the same files"
