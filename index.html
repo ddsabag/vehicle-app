@@ -2116,7 +2116,7 @@ const isSaved = p => store.get("savedVehicles").some(x => x.plate === p);
    The alert choice is not kept: a car saved again starts as any saved car does. ביטול in the snack bar puts the same item back where it was */
 const KEPT_KEYS = ["nick", "ask", "fair"], unsaved = {item: null, at: -1};
 const keptAll = () => { try { return JSON.parse(localStorage.getItem("savedKept") || "{}") || {}; } catch { return {}; } };
-const keptSet = all => { try { localStorage.setItem("savedKept", JSON.stringify(all)); } catch {} };
+const keptSet = all => { try { localStorage.setItem("savedKept", JSON.stringify(all)); return true; } catch { return false; } };   // on a full disk the car is still removed, only its nickname is not kept for a later save
 function keepOwner(it){
   const o = Object.fromEntries(KEPT_KEYS.filter(k => it[k] != null && it[k] !== "").map(k => [k, it[k]]));
   if (!Object.keys(o).length) return;
