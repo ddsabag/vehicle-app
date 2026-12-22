@@ -206,7 +206,7 @@ async function tell(kind, o, extra = {}) {
 export async function run(o) {
   const env = IO.env, say = IO.out, note = t => say(`::notice title=Diff review (${o.branch})::${t}`);
   const result = (a, text) => { if (o.result) fs.writeFileSync(o.result, JSON.stringify({ ...a, summary: String(text).slice(0, 60000) })); };   // a check's text holds 65,535 characters
-  const stop = (t, a) => { note("skipped: " + t); summary(`### Diff review (${o.branch})\n\nSkipped: ${t}.\n`); result(a || { conclusion: "neutral", title: "not read: " + t }, `Skipped: ${t}.${a ? ` The last review here: ${a.title}.` : ""}`); return 0; };
+  const stop = (t, a) => { note("skipped: " + t); summary(`### Diff review (${o.branch})\n\nSkipped: ${t}.\n`); const { text = "", ...x } = a || { conclusion: "neutral", title: "not read: " + t }; result(x, `Skipped: ${t}.${text ? `\n\nThe last review here:\n\n${text}` : ""}`); return 0; };
   if (String(env.DIFF_REVIEW || "").toLowerCase() === "off") return stop("DIFF_REVIEW=off");
   if (!o.base || !o.head || !/^[0-9a-f]{7,40}$/i.test(o.head) || !/^[0-9a-f]{7,40}$/i.test(o.base)) return stop("no base and head commits");
   const statePath = path.join(o.out, "state.json"), now = new Date(IO.now()), month = now.toISOString().slice(0, 7);
@@ -218,13 +218,15 @@ export async function run(o) {
   const after = c => { try { IO.git(["merge-base", "--is-ancestor", c, o.head], IO.cwd); return true; } catch { return false; } };
   const since = last && last.head !== o.head && after(last.head) ? last.head : "";
   if (o.pr) Object.assign(o, since ? { kind: "push", base: since } : { kind: "release" });
-  if (st.done[o.head]) return stop(`${o.head.slice(0, 7)} was reviewed already`, last && { conclusion: last.conclusion, title: last.title });
+  // what the pull request had before stands, with its report, when this push has nothing of its own to read
+  const stands = last && { conclusion: last.conclusion, title: last.title, text: (() => { try { return fs.readFileSync(path.join(o.out, folder(o.branch), `${last.head.slice(0, 7)}.md`), "utf8"); } catch { return ""; } })() };
+  if (st.done[o.head]) return stop(`${o.head.slice(0, 7)} was reviewed already`, stands);
   if (st.reviews >= CAP) return stop(`this month's ${CAP} reviews are used`);
   if (!env.ANTHROPIC_API_KEY) return stop("no ANTHROPIC_API_KEY");
   const mine = o.kind === "push" && o.main ? own(o.base, o.head, o.main) : { skip: "", from: o.base };
-  if (mine.skip) return stop(mine.skip, o.pr && (last ? { conclusion: last.conclusion, title: last.title } : clean));
+  if (mine.skip) return stop(mine.skip, o.pr && (stands || clean));
   const g = gather(o.base, o.head, IO.cwd, mine.from);
-  if (!g.files.length) return stop("no code to read in this change", o.pr && g.notRead.every(x => x.why === "not code" || x.why === "binary") && (last ? { conclusion: last.conclusion, title: last.title } : clean));
+  if (!g.files.length) return stop("no code to read in this change", o.pr && g.notRead.every(x => x.why === "not code" || x.why === "binary") && (stands || clean));
   const { api, why } = await IO.claude.client(env, { timeout: 15 * 60000 });
   if (!api) { await tell("api", o, { why }); return stop(why); }
   const r = await IO.claude.ask(api, request(g, o));
@@ -373,12 +375,12 @@ async function selftest() {
     await pr(p1);
     ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && /line ten/.test(sent()) && ans().title === "1 point, 1 high, in 1 file" && ans().conclusion === "neutral" && /index\.html#L10/.test(ans().summary), "a pull request: all of it is read, and the answer is one line and the report");
     ok(told.join() === "resolve ai:diff+ai:key", "a high point on a pull request is in its check, not in the router");
-    fake.calls.length = 0; await pr(p1); ok(!fake.calls.length && ans().title === "1 point, 1 high, in 1 file" && ans().conclusion === "neutral", "the same commit again: nothing sent, the same answer");
+    fake.calls.length = 0; await pr(p1); ok(!fake.calls.length && ans().title === "1 point, 1 high, in 1 file" && ans().conclusion === "neutral" && /index\.html#L10/.test(ans().summary) && !("text" in ans()), "the same commit again: nothing sent, the same answer with its points");
     put("sw.js", "const SHELL = 'luchit-shell-9.0';\n"); const p2 = push("shell"); fake.answer = { note: "clean", points: [] }; await pr(p2);
     ok(fake.calls.length === 1 && /what was added since the last review/.test(sent()) && /luchit-shell-9/.test(sent()) && !/line ten/.test(sent()) && ans().title === `no points in 1 file changed since ${p1.slice(0, 7)}; 1 before it, 1 high` && ans().conclusion === "neutral"
       && new RegExp(`\\[${p1.slice(0, 7)}\\]\\([^)]*/blob/diff-review-out/product-x/${p1.slice(0, 7)}\\.md\\) 1 point, 1 high`).test(ans().summary), "a later push: only what was added is read, with a link to the review before it");
     g("checkout", "-q", "main"); put("worker/main-three.js", "export const three = 3;\n"); push("main moves"); g("checkout", "-q", "feat"); g("merge", "-q", "--no-edit", "main"); fake.calls.length = 0; await pr(g("rev-parse", "HEAD"));
-    ok(!fake.calls.length && /^no points in 1 file changed since /.test(ans().title), "main merged in: nothing to read, the last answer stands");
+    ok(!fake.calls.length && /^no points in 1 file changed since /.test(ans().title) && /The last review here:[\s\S]*Earlier on this pull request/.test(ans().summary), "main merged in: nothing to read, the last answer stands");
     { const a = answer([], { files: 2, since: "abcdef0", earlier: [{ n: 2, high: 0 }] }), b = answer([], { files: 3, earlier: [{ n: 3, high: 1 }] }), c = answer([], { files: 3, unread: 1 });
       ok(a.conclusion === "success" && a.title === "no points in 2 files changed since abcdef0; 2 before it" && b.conclusion === "success" && b.title === "no points in 3 files" && c.conclusion === "neutral" && c.title === "no points in 3 files, 1 not read",
         "no high point before it: green; a rewritten branch starts afresh; a file too long to read is said and is not green"); }

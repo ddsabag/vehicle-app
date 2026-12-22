@@ -328,10 +328,12 @@ export async function run(o) {
   if (!api) { if (env.ANTHROPIC_API_KEY && !/ANTHROPIC_API_KEY/.test(why)) await tell(false, why, false, o); return stop(why); }   // a key without the SDK is a broken install, not off; AI=off or no credit cycle is off (claude.mjs gate)
   const st = loadState(o.state), at = new Date(IO.now()).toISOString(), day = at.slice(0, 10), month = at.slice(0, 7), code = o.code || "";
   const main = o.pr ? loadState(o.base || path.join(o.state, "no-base")) : null, was = o.pr ? st.prs[o.pr] : null;
-  if (was && code && was.code === code && !was.left) {   // a push that did not touch the page: the answer it had stands
+  const own = pr => path.join(o.state, "reports", String(pr).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 80) + ".md");   // its last report, for the check of a later commit
+  if (was && code && was.code === code && !was.left) {   // a push that did not touch the page: the answer it had stands, with its findings
     note(`pull request ${o.pr}: this page was judged already (${was.title})`);
-    summary(`### Visual review (${o.source})\n\nThe page is the one judged before (${was.run || was.at}): ${was.title}.\n`);
-    result({ conclusion: was.conclusion, title: was.title, summary: `The page is the one judged before${was.run ? `, on the screenshots of ${was.run}` : ""}: ${was.title}. The findings are in the check of that commit${was.sha ? ` (${was.sha.slice(0, 7)})` : ""}.` });
+    const text = `The page is the one judged before${was.sha ? `, at ${was.sha.slice(0, 7)}` : ""}${was.run ? ` (${was.run})` : ""}: ${was.title}.\n\n${read(own(o.pr))?.toString("utf8") || ""}`;
+    summary(text);
+    result({ conclusion: was.conclusion, title: was.title, summary: text });
     return 0;
   }
   if (st.month !== month) Object.assign(st, { month, used: { first: 0, second: 0 } });
@@ -450,6 +452,10 @@ export async function run(o) {
   fs.writeFileSync(path.join(o.state, "report.json"), JSON.stringify(report, null, 1) + "\n");
   const md = reportMd(report);
   fs.writeFileSync(path.join(o.state, "report.md"), md);
+  if (o.pr) {
+    fs.mkdirSync(path.dirname(own(o.pr)), { recursive: true }); fs.writeFileSync(own(o.pr), md);
+    const now = new Set(Object.keys(st.prs).map(k => path.basename(own(k)))); for (const f of fs.readdirSync(path.dirname(own(o.pr)))) if (!now.has(f)) fs.rmSync(path.join(path.dirname(own(o.pr)), f));
+  }
   try { if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, "wrote=1\n"); } catch { /* the workflow then keeps the branch as it was */ }
   if (sent) {
     fs.writeFileSync(path.join(o.state, "usage", `${at.replace(/[:.]/g, "-")}.enc.json`), seal({ at, source: o.source, mode: o.mode, requests: tally.requests, tokens: tally.tokens, usd: +tally.usd.toFixed(4) }));
@@ -737,12 +743,13 @@ async function selftest() {
       "the check: one line, and the report with a link to each picture");
     ok(fs.readFileSync(path.join(md, "state.json"), "utf8") === mainWas && J2(path.join(ps, "state.json")).prs["146"].code === "p1", "main's state is only read; the page the pull request was judged on is kept");
     fake.calls = []; const before = fs.readFileSync(path.join(ps, "report.json"), "utf8"); fs.rmSync(res); await pr("p1", { sha: "b".repeat(40) });
-    ok(!fake.calls.length && out().title === "1 finding this pull request brings, 2 already on main" && /aaaaaaa/.test(out().summary) && fs.readFileSync(path.join(ps, "report.json"), "utf8") === before, "a push that leaves the page as it was: nothing sent, the same answer, pointing at the commit it was given on");
+    ok(!fake.calls.length && out().title === "1 finding this pull request brings, 2 already on main" && /judged before, at aaaaaaa/.test(out().summary) && /\[api35\/411-f100__light__sub-compareSheet__compare-compare\]/.test(out().summary) && fs.readFileSync(path.join(ps, "report.json"), "utf8") === before, "a push that leaves the page as it was: nothing sent, the same answer with its findings");
     tree(sh, { [k("sub-compareSheet__compare-compare")]: one(7) }); fake.calls = []; await pr("p2");
     ok(fake.calls.filter(p => p.model === MODELS.first).length === 1 && rp().counts.left === 0, "a push that moves one screen: only that one is sent");
     // a second pull request that fixes everything it touched
     fs.rmSync(sh, { recursive: true }); tree(sh, { [k("home__tour-home")]: one(1), [k("alerts__tour-alerts")]: one(30) }); fake.calls = []; await pr("q1", { pr: "147" });
     ok(fake.calls.length === 1 && out().conclusion === "success" && /^nothing new to fix in the \d+ screens? that differs? from main$/.test(out().title) && Object.keys(J2(path.join(ps, "state.json")).prs).join() === "146,147", "another pull request, clean: success, nothing new to fix");
+    ok(fs.readdirSync(path.join(ps, "reports")).join() === "146.md,147.md" && /compare-compare/.test(fs.readFileSync(path.join(ps, "reports", "146.md"), "utf8")), "each pull request keeps its last report");
     // a typo in a word only the pull request has: its own page counts as the app's text
     tree(sh, { [k("cars__tour-cars")]: one(40) }); fs.writeFileSync(page, "<p>מדריך לקנה</p>"); await pr("r1", { pr: "148" });
     const own = J2(path.join(ps, "state.json")).shots["api35/411-f100__light__cars__tour-cars"].first; tree(sh, { [k("cars__tour-cars")]: one(41) }); await pr("r2", { pr: "148", words: "" });
