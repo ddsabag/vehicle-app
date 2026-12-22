@@ -4,10 +4,11 @@ run-name: Kit draft${{ (github.event.schedule || inputs.schedule) && format(' ({
 # Dudu approved 1.11.2026, monthly API credit package A5). claude-opus-5-5 at medium effort, from the factory snapshot on branch kit-factory
 # (pushed by the kit run itself) and public data only; the factory's lint checks the copy and its violations go back to the model, at most 3
 # rounds. Output: branch kit-draft-out, folder draft-<Thursday>/ (a draft only: the Thursday run reviews every line, renders and lints again).
-# Off: repo variable KIT_DRAFT=off. No secret ANTHROPIC_API_KEY or no snapshot: it skips. Red only when the script itself crashes.
+# Off since 12.11.2026 (repo variable KIT_DRAFT=off), and since 22.12.2026 the weekly start is off too: it only woke up to skip. To bring it back:
+# the variable, the two schedule lines below, and its entry in CLOCK (worker/uptime/worker.js). No secret ANTHROPIC_API_KEY or no snapshot: it skips. Red only when the script itself crashes.
 on:
-  schedule:
-    - cron: "40 20 * * 3"   # Wednesday 22:40 Israel in winter (23:40 in summer), the night before the kit run (Thursday 10:22 Israel)
+  # schedule:
+  #   - cron: "40 20 * * 3"   # Wednesday 22:40 Israel in winter (23:40 in summer), the night before the kit run (Thursday 10:22 Israel)
   workflow_dispatch:
     inputs:
       date:

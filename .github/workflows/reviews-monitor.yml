@@ -1,12 +1,14 @@
 name: Reviews monitor
-# Three times a day, by day only: new 1-3 star Google Play reviews (last 7 days) and Play vitals crash/ANR thresholds, sent to Telegram.
+# Once a day, by day only (three times until 22.12.2026): new 1-3 star Google Play reviews (last 7 days) and Play vitals crash/ANR thresholds,
+# sent to Telegram. A new version's crashes are watched three times a day by Release watch.
 # Also an encrypted snapshot of the week's reviews (branch feedback-data), and once a week the feedback digest written by Claude
 # (review-digest.mjs, the monthly API credit; Dudu 1.11): quietly to Telegram and encrypted as digest.enc.json beside the snapshot, with
 # each review's themes. Without the key or the SDK the snapshot goes out as before and the morning triage reads the texts.
-# 06:15/11:15/17:15 UTC = 09:15/14:15/20:15 Israel summer time (UTC+3), 08:15/13:15/19:15 winter time (UTC+2): never at night in either.
+# 06:15 UTC = 09:15 Israel summer time (UTC+3), 08:15 winter time (UTC+2). GitHub starts it hours late; the backup clock (luchit-uptime) starts
+# it at about 09:30, and GitHub's own run later in the day is a second, light look.
 on:
   schedule:
-    - cron: "15 6,11,17 * * *"
+    - cron: "15 6 * * *"
   workflow_dispatch:
     inputs:
       preview:

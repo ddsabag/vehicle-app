@@ -21,6 +21,8 @@ const enc = s => (typeof s === "string" ? new TextEncoder().encode(s) : s);
 const HB = "https://raw.githubusercontent.com/ddsabag/vehicle-app/alert-state/heartbeat.json";
 const OKPAGE = ["<!doctype html><html><head>", '<input id="pl', 'ate" type="text">', "</body></html>"];   // the marker split across chunks
 let gh = { runs: {}, calls: [], sent: [], status: 0 };
+// the daily bots whose run name carries the cron line (22.12.2026): a run given here by its time only is a run of that line
+const LINE = { "app-guardian.yml": "37 1 * * *", "ui-guardian.yml": "17 2 * * *", "seo-data.yml": "30 3 * * *", "data-truth.yml": "47 4 * * *", "catalog.yml": "20 9 * * *" };
 let site, tg, chk, mails, brevo, hb, hbReads, tgDown, tgCode, chkCodes, homeHits, pulled, cancels, logs;
 const reset = () => { site = { home: { status: 200, chunks: OKPAGE }, api: { status: 302, loc: "https://luchit.app/magazine/?subscribed=expired" } }; hb = undefined; tgDown = false; tgCode = 0; chkCodes = []; };
 globalThis.fetch = async (u, o = {}) => {
@@ -31,15 +33,14 @@ globalThis.fetch = async (u, o = {}) => {
   }
   if (u.startsWith("https://api.github.com/")) {   // the backup clock: runs list and dispatch
     ok(o.headers?.authorization === "Bearer GHTOKEN" && /luchit-uptime/.test(o.headers?.["user-agent"] || ""), "clock calls carry the token and a user-agent");
-    const m = u.match(/workflows\/([a-z-]+\.yml)\/(runs|dispatches)/), jm = u.match(/actions\/runs\/(\d+)\/jobs/);
-    gh.calls.push(m ? m[1] + " " + m[2] : jm ? "jobs " + jm[1] : u);
+    const m = u.match(/workflows\/([a-z-]+\.yml)\/(runs|dispatches)/);
+    gh.calls.push(m ? m[1] + " " + m[2] : u);
     if (gh.status) return new Response("{}", { status: gh.status });
-    if (jm) return new Response(JSON.stringify({ jobs: (gh.jobs || {})[jm[1]] || [] }));
     if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
     // ministry pulse (in the clock since 27.11) ran on time unless a test sets its runs: the older checks keep their lists
-    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...r }));
+    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...(LINE[m[1]] ? { display_title: `Bot (${LINE[m[1]]})` } : {}), ...r }));
     ok(!m || /[?&]branch=main&/.test(u) && since > 0, "a runs read is on main, since a cut-off " + u);
     return new Response(JSON.stringify({ workflow_runs: list.filter(r => Date.parse(r.created_at) >= since).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) }));
   }
@@ -283,6 +284,29 @@ x = await tick(env, T("2026-10-20T05:20:00Z"));
 ok(x.tg.length === 1 && x.tg[0].text.split("\n").filter(l => l.startsWith("• ")).length === 20 && /\nועוד 6 פניות\n/.test(x.tg[0].text) && /^<b>🟠 לטיפול היום · מייל<\/b>\n☀️ <b>פניות שהגיעו בלילה<\/b>\n• פנייה התקבלה ב-19\.10 06:00\n• פנייה בנושא תקלה באפליקציה התקבלה ב-23:00\n/.test(x.tg[0].text),
   "26 pointers: 20 lines, 'ועוד 6', the old one dated " + JSON.stringify(x.tg));
 ok(![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "all listed pointers deleted");
+// a mail that did not reach the inbox ("p:f:<hash>", written by luchit-mail): waits for its due time, then rings once, beside the night's own lines
+const stuckAt = { c: "mail:privacy", at: "2026-10-19T11:05:00Z", due: "2026-10-20T11:05:00Z", why: "x" };
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:f:aa": stuckAt, "p:3": { c: "mail:crash", at: "2026-10-19T23:05:00Z" } }) };
+x = await tick(env, T("2026-10-20T05:20:00Z"));
+ok(x.tg.length === 1 && !/לא עברו/.test(x.tg[0].text) && env.ALERTS.m.has("p:f:aa") && !env.ALERTS.m.has("p:3"), "before its due time a stuck mail stays out of the ring and keeps its key " + JSON.stringify(x.tg));
+x = await tick(env, T("2026-10-20T11:00:00Z"));
+ok(x.tg.length === 0 && env.ALERTS.m.has("p:f:aa"), "still not due: nothing");
+tgDown = true; x = await tick(env, T("2026-10-20T11:10:00Z")); tgDown = false;
+ok(env.ALERTS.m.has("p:f:aa"), "a failed ring keeps the stuck mail's key");
+x = await tick(env, T("2026-10-20T11:20:00Z"));
+ok(x.tg.length === 1 && x.tg[0].disable_notification === false && /^<b>🟠 לטיפול היום · מייל<\/b>\n📪 <b>פניות שלא עברו לג'ימייל כבר יותר מיממה<\/b>\n• פנייה בנושא פרטיות או מחיקה התקבלה ב-19\.10 14:05\n👉 מה לעשות: לענות לכתובת/.test(x.tg[0].text) && !env.ALERTS.m.has("p:f:aa"),
+  "due: one loud ring with the date, the key gone " + JSON.stringify(x.tg));
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:f:aa": { ...stuckAt, due: "2026-10-20T03:00:00Z" }, "p:f:bb": { c: "mail:other", at: "2026-10-19T03:00:00Z", due: "2026-10-20T03:00:00Z" }, "p:3": { c: "mail:crash", at: "2026-10-19T23:05:00Z" } }) };
+x = await tick(env, T("2026-10-20T03:10:00Z"));
+ok(x.tg.length === 0 && env.ALERTS.m.has("p:f:aa"), "due at night: waits for the morning");
+x = await tick(env, T("2026-10-20T05:10:00Z"));
+ok(x.tg.length === 1 && (x.tg[0].text.match(/🟠 לטיפול היום · מייל/g) || []).length === 1 && /☀️ <b>פניות שהגיעו בלילה<\/b>\n• פנייה בנושא תקלה באפליקציה התקבלה ב-02:05\n👉[^\n]*\n\n📪 <b>[^\n]*\n• פנייה התקבלה ב-19\.10 06:00\n• פנייה בנושא פרטיות או מחיקה התקבלה ב-19\.10 14:05\n👉/.test(x.tg[0].text)
+  && ![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "both kinds in one ring, each with its own to-do " + JSON.stringify(x.tg));
+// a pointer whose read failed is neither told nor dropped: the next tick tells it (until 22.12.2026 it was deleted unread)
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:4": { c: "mail:privacy", at: "2026-10-19T23:05:00Z" } }) };
+{ const get = env.ALERTS.get; env.ALERTS.get = async (k, t) => { if (k === "p:4") throw new Error("kv read"); return get.call(env.ALERTS, k, t); };
+  x = await tick(env, T("2026-10-20T05:10:00Z")); ok(x.tg.length === 0 && env.ALERTS.m.has("p:4"), "a failed read keeps the pointer");
+  env.ALERTS.get = get; x = await tick(env, T("2026-10-20T05:20:00Z")); ok(x.tg.length === 1 && !env.ALERTS.m.has("p:4"), "and the next tick rings"); }
 
 // 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 28 h old -> one daytime alert (+ email in page mode)
 reset(); env = { ...PAGE(), ALERTS: seeded() };
@@ -336,17 +360,17 @@ h = await health(env);
 ok(h.status === 200 && h.j.tick === null && h.j.armed.home === false, "/health without KV");
 
 // 11. the backup clock (2.11.2026): off without a token; once an hour; starts what is late inside its hours, with its inputs; the morning
-// only while today's heartbeat is missing; a refused token = one day alert per 22.5 h and no further calls; one quiet line per day
+// only while today's heartbeat is missing; a refused token = one day alert per 22.5 h and no further calls; one quiet line a week
 {
   const { clockDue } = await import("data:text/javascript," + encodeURIComponent(src));
   const names = (t, hbT) => clockDue(T(t), hbT ? T(hbT) : null).map(c => c.wf).join();
   ok(names("2026-11-02T03:00:00Z") === "live-watch.yml,ministry-pulse.yml,app-guardian.yml", "03:00 UTC: the dashboard watch and the app guardian " + names("2026-11-02T03:00:00Z"));
-  ok(names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z").startsWith("social-publish.yml,live-watch.yml,ministry-pulse.yml,alert-daily.yml,"), "08:50 local, heartbeat from yesterday: the morning is due; reviews not before 07 UTC " + names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z"));
+  ok(names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z").startsWith("social-publish.yml,live-watch.yml,ministry-pulse.yml,alert-daily.yml,"), "08:50 local, heartbeat from yesterday: the morning is due " + names("2026-11-02T06:50:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T06:40:00Z", "2026-11-01T06:52:00Z").includes("alert-daily") === false, "08:40 local: the morning is not due yet");
   ok(names("2026-11-02T06:50:00Z", "2026-11-02T06:10:00Z").includes("alert-daily") === false, "today's heartbeat: the morning is done");
   ok(names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z") === "live-watch.yml,ministry-pulse.yml", "00:30 local: no morning at night, no posts or daily bots after 22 UTC " + names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z") === "social-publish.yml,live-watch.yml,ministry-pulse.yml", "22:30 local: posts until 22 UTC, no morning or daily bots " + names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z"));
-  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 5 + 12 + 3, "Monday midday after the morning: five frequent, twelve daily by the hours and the three Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
+  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 4 + 13 + 4, "Monday midday after the morning: four frequent, thirteen daily by the hours and the four Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
   ok(!names("2026-11-02T08:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch") && names("2026-11-02T09:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch"), "a daily bot waits about an hour after its slot");
 }
 reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
@@ -358,20 +382,20 @@ env.GH_DISPATCH_TOKEN = "GHTOKEN"; env.CLOCK = "off";
 x = await tick(env, NOON + 10 * M);
 ok(gh.calls.length === 0, "CLOCK=off: the clock is off");
 delete env.CLOCK;
-const DAILY = ["app-guardian", "ui-guardian", "seo-data", "own-data", "ministry-watch", "data-guard", "release-guard", "data-truth", "fuel", "site-smoke", "web-watch", "catalog"].map(w => w + ".yml");
+const DAILY = ["app-guardian", "ui-guardian", "seo-data", "own-data", "ministry-watch", "data-guard", "release-guard", "data-truth", "fuel", "site-smoke", "reviews-monitor", "web-watch", "catalog"].map(w => w + ".yml");
 const ranToday = () => Object.fromEntries(DAILY.map(w => [w, "2026-11-02T09:30:00Z"]));   // after every daily slot (catalog 09:20 is the last)
-gh.runs = { ...ranToday(), "social-publish.yml": "2026-11-02T12:18:00Z", "live-watch.yml": "2026-11-02T09:42:00Z", "reviews-monitor.yml": "2026-11-02T11:15:00Z", "release-watch.yml": "2026-11-01T17:40:00Z",
-  "copy-audit.yml": "2026-11-02T09:50:00Z", "seo-check.yml": "2026-11-02T06:23:00Z", "explore.yml": [{ created_at: "2026-11-02T10:52:00Z", display_title: "Exploratory walk (7 3 * * 1)" }] };   // Monday 2.11: the Monday bots ran late
+gh.runs = { ...ranToday(), "social-publish.yml": "2026-11-02T12:18:00Z", "live-watch.yml": "2026-11-02T09:42:00Z", "release-watch.yml": "2026-11-01T17:40:00Z",
+  "copy-audit.yml": [{ created_at: "2026-11-02T09:50:00Z", display_title: "Copy audit (41 5 * * 1)" }], "seo-daily.yml": [{ created_at: "2026-11-02T05:31:00Z", display_title: "SEO daily digest (37 3 * * 1)" }], "seo-check.yml": "2026-11-02T06:23:00Z", "explore.yml": [{ created_at: "2026-11-02T10:52:00Z", display_title: "Exploratory walk (7 3 * * 1)" }] };   // Monday 2.11: the Monday bots ran late
 x = await tick(env, NOON + 20 * M);
 ok(JSON.stringify(gh.sent) === JSON.stringify([["live-watch.yml", { ref: "main", inputs: { dry_run: "false" } }], ["release-watch.yml", { ref: "main", inputs: { mode: "on" } }]]), "starts only what is late, on main, with its inputs " + JSON.stringify(gh.sent));
-ok(x.tg.length === 1 && x.tg[0].disable_notification === true && /שעון הגיבוי הפעיל אותם: מעקב הדשבורד, מעקב הגרסה בחנות/.test(x.tg[0].text), "one quiet line names them " + JSON.stringify(x.tg.map(m => m.text)));
+ok(x.tg.length === 1 && x.tg[0].disable_notification === true && /^<b>🔵 לידיעה · בוטים<\/b>\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: מעקב הדשבורד, מעקב הגרסה בחנות\.\n👌/.test(x.tg[0].text), "one quiet line names them " + JSON.stringify(x.tg.map(m => m.text)));
 ok(U(env).clock.n === 2 && U(env).clock.told === "2026-11-02", "counted for /health");
 gh.calls = []; gh.sent = [];
 x = await tick(env, NOON + 30 * M);
 ok(gh.calls.length === 0, "once an hour: the next ticks do not call (social publish, read on every tick, ran 12 min ago and was seen)");
 gh.runs["social-publish.yml"] = "2026-11-02T11:49:00Z";
 x = await tick(env, NOON + 80 * M);
-ok(gh.sent.map(a => a[0]).join() === "social-publish.yml,live-watch.yml,release-watch.yml" && x.tg.length === 0, "an hour later: late ones again, no second line that day " + JSON.stringify(gh.sent));
+ok(gh.sent.map(a => a[0]).join() === "social-publish.yml,live-watch.yml,release-watch.yml" && x.tg.length === 0, "an hour later: late ones again, no second line " + JSON.stringify(gh.sent));
 h = await health(env);
 ok(h.j.clock.on === true && h.j.clock.today === 5 && h.j.clock.ok === true, "/health shows the clock " + JSON.stringify(h.j.clock));
 gh.calls = []; gh.sent = []; gh.status = 401;
@@ -396,11 +420,11 @@ for (const [w] of first) gh.runs[w] = "2026-11-03T12:30:00Z";   // what the firs
 x = await tick(env, T("2026-11-03T13:30:00Z"));
 const all = [...first, ...gh.sent];
 ok(gh.sent.some(a => a[0] === "catalog.yml") && DAILY.every(w => all.filter(a => a[0] === w).length === 1), "the next pass starts the rest, no daily bot twice " + gh.sent.map(a => a[0]).join());
-ok(JSON.stringify(all.find(a => a[0] === "data-truth.yml")[1].inputs) === '{"job":"audit"}' && JSON.stringify(all.find(a => a[0] === "release-guard.yml")[1].inputs) === '{"mode":"on"}', "daily bots get the inputs that act as their schedule");
+ok(JSON.stringify(all.find(a => a[0] === "data-truth.yml")[1].inputs) === '{"job":"audit","schedule":"47 4 * * *"}' && JSON.stringify(all.find(a => a[0] === "app-guardian.yml")[1].inputs) === '{"schedule":"37 1 * * *"}' && JSON.stringify(all.find(a => a[0] === "release-guard.yml")[1].inputs) === '{"mode":"on"}', "daily bots get the inputs that act as their schedule");
 
 
 // 11b. the weekly and monthly bots (3.11.2026): the last slot of a cron line; due from an hour after it for 14 hours; only a run of the bot's
-// own counts (not a push or pull-request run, not skipped, the magazine's data part, data truth's job); a bot seen done is not read again
+// own counts (not a push or pull-request run, not skipped, the magazine's data part, data truth's line); a bot seen done is not read again
 {
   const { clockSlot, clockDue, counts } = await import("data:text/javascript," + encodeURIComponent(src));
   const S = (c, t) => { const v = clockSlot(c, T(t)); return v ? new Date(v).toISOString().slice(0, 16) : 0; };
@@ -410,54 +434,45 @@ ok(JSON.stringify(all.find(a => a[0] === "data-truth.yml")[1].inputs) === '{"job
   ok(S("12,42 * * * *", "2026-11-03T12:50:00Z") === "2026-11-03T12:42" && S("17 1 * * 7", "2026-11-03T12:00:00Z") === "2026-11-01T01:17", "a minute list; weekday 7 is Sunday");
   ok(S("0 6 1 * 1", "2026-11-03T12:00:00Z") === "2026-11-02T06:00", "day of month and weekday both set: either one (cron)");
   ok(S("*/10 * * * *", "2026-11-03T12:00:00Z") === 0 && S("40 4 * *", "2026-11-03T12:00:00Z") === 0, "an unsupported or short line is never due");
-  const due = t => clockDue(T(t), T("2026-11-02T06:10:00Z")).filter(c => c.cron).map(c => c.wf + (c.job ? ":" + c.job : "")).join();
-  ok(due("2026-11-02T06:40:00Z") === "seo-check.yml,explore.yml" && due("2026-11-02T06:41:00Z") === "copy-audit.yml,seo-check.yml,explore.yml", "Monday: each from an hour after its slot " + due("2026-11-02T06:41:00Z"));
+  const due = t => clockDue(T(t), T("2026-11-02T06:10:00Z")).filter(c => c.cron).map(c => c.wf + (c.wf === "data-truth.yml" ? ":" + c.inputs.job : "")).join();
+  ok(due("2026-11-02T06:40:00Z") === "seo-check.yml,seo-daily.yml,explore.yml" && due("2026-11-02T06:41:00Z") === "seo-check.yml,copy-audit.yml,seo-daily.yml,explore.yml", "Monday: each from an hour after its slot " + due("2026-11-02T06:41:00Z"));
   ok(due("2026-11-02T19:35:00Z") === "copy-audit.yml" && due("2026-11-02T19:41:00Z") === "", "for 14 hours");
-  ok(due("2026-11-01T02:20:00Z") === "data-truth.yml:invariants" && due("2026-11-05T08:00:00Z") === "market.yml,kit-draft.yml,magazine.yml" && due("2026-11-05T08:10:00Z") === "market.yml,models.yml,kit-draft.yml,magazine.yml", "Sunday's full read; Thursday the 5th: market data, models, the kit draft (until 10:40), the data article " + due("2026-11-05T08:10:00Z"));
-  ok(due("2026-11-04T21:45:00Z") === "kit-draft.yml" && due("2026-11-05T15:00:00Z").includes("kit-qa.yml") && due("2026-11-06T09:10:00Z") === "modelstats.yml,magazine.yml", "the kit draft on Wednesday night, the kit QA on Thursday, the monthly article on the 6th " + due("2026-11-06T09:10:00Z"));
+  ok(due("2026-11-01T02:20:00Z") === "data-truth.yml:invariants" && due("2026-11-05T08:00:00Z") === "market.yml,magazine.yml" && due("2026-11-05T08:10:00Z") === "market.yml,models.yml,magazine.yml", "Sunday's full read; Thursday the 5th: market data, models, the data article " + due("2026-11-05T08:10:00Z"));
+  ok(due("2026-11-04T21:45:00Z") === "" && due("2026-11-06T09:10:00Z") === "modelstats.yml,magazine.yml", "Wednesday night: nothing (the kit draft is off); the monthly article on the 6th " + due("2026-11-06T09:10:00Z"));
   ok(due("2026-11-06T06:20:00Z") === "modelstats.yml" && due("2026-11-03T08:07:00Z") === "zombie.yml" && due("2026-11-04T05:40:00Z") === "camp-data.yml", "the 6th, the 3rd, Wednesday");
   const wk = t => clockDue(T(t), T("2026-11-02T06:10:00Z")).filter(c => c.wf === "weekly-analytics.yml").map(c => c.inputs.schedule).join();
   ok(wk("2026-11-08T07:25:00Z") === "20 6 * * 0" && wk("2026-06-07T06:25:00Z") === "20 5 * * 0", "the weekly report: only the line that is 08:xx in Israel, winter and summer");
-  ok(due("2026-11-01T06:20:00Z") === "data-truth.yml:invariants,settlements.yml,data-truth.yml,competitor-check.yml" && due("2026-11-02T06:20:00Z").includes("data-truth.yml,") === false, "the 1st: the deep audit and the competitors; not on the 2nd (GitHub's own retry) " + due("2026-11-01T06:20:00Z"));
-  ok(due("2026-11-19T12:20:00Z") === "data-truth.yml,data-truth.yml,magazine.yml", "the 19th (a Thursday): both deep lines and the data article");
+  ok(due("2026-11-01T06:20:00Z") === "data-truth.yml:invariants,settlements.yml,data-truth.yml:deep,competitor-check.yml" && !due("2026-11-02T06:20:00Z").includes("data-truth.yml"), "the 1st: the deep audit and the competitors; not on the 2nd (GitHub's own retry) " + due("2026-11-01T06:20:00Z"));
+  ok(due("2026-11-19T12:20:00Z") === "data-truth.yml:deep,data-truth.yml:deep,magazine.yml", "the 19th (a Thursday): both deep lines and the data article");
   const D = { wf: "x.yml" }, M = { wf: "magazine.yml", title: "(data)" }, W = { wf: "weekly-analytics.yml", title: "(20 6 * * 0)" };
   ok(counts(W, { event: "workflow_dispatch", display_title: "Weekly analytics report (20 6 * * 0)" }) && !counts(W, { event: "workflow_dispatch", display_title: "Weekly analytics report" }) && !counts(W, { event: "schedule", display_title: "Weekly analytics report (20 5 * * 0)" }), "a slot-checked bot: only a run of its line counts");
   ok(counts(D, { event: "schedule", conclusion: null }) && counts(D, { event: "workflow_dispatch", conclusion: "failure" }), "a scheduled or started run counts, running or failed");
   ok(!counts(D, { event: "push", conclusion: "success" }) && !counts(D, { event: "pull_request", conclusion: "success" }) && !counts(D, { event: "schedule", conclusion: "skipped" }), "a push, pull-request or skipped run does not");
-  { const K = { wf: "kit-qa.yml", title: "(40 13 * * 4)", off: true }, offs = (src.match(/wf: "[^"]+"[^\n]*off: true/g) || []).map(l => l.match(/wf: "([^"]+)"/)[1]).sort().join();
-    ok(offs === "kit-draft.yml,kit-qa.yml" && counts(K, { event: "workflow_dispatch", conclusion: "skipped", display_title: "Kit visual QA (40 13 * * 4)" }) && !counts(K, { event: "push", conclusion: "skipped", display_title: "Kit visual QA (40 13 * * 4)" })
-      && !counts({ ...K, off: false }, { event: "workflow_dispatch", conclusion: "skipped", display_title: "Kit visual QA (40 13 * * 4)" }), "a kit bot switched off: its skipped run counts, so the clock does not start it every hour"); }
   ok(counts(M, { event: "schedule", display_title: "Magazine (data)" }) && !counts(M, { event: "schedule", display_title: "Magazine (monthly)" }), "the magazine: only its data part");
 }
-reset(); gh = { runs: {}, calls: [], sent: [], status: 0, jobs: {} };
+reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN"; hb = "2026-11-03T06:10:00Z";
-const ranAll = t => Object.fromEntries(["social-publish", "live-watch", "reviews-monitor", "release-watch", "alert-daily", ...DAILY.map(w => w.slice(0, -4))].map(w => [w + ".yml", t]));
+const ranAll = t => Object.fromEntries(["social-publish", "live-watch", "release-watch", "alert-daily", ...DAILY.map(w => w.slice(0, -4))].map(w => [w + ".yml", t]));
 // 3.11.2026, 12:30 UTC: everything ran; site smoke's newest run is a push run (skipped) and today's scheduled one never came
 gh.runs = { ...ranAll("2026-11-03T12:10:00Z"), "site-smoke.yml": [{ created_at: "2026-11-03T12:20:00Z", event: "push", conclusion: "skipped" }, { created_at: "2026-11-02T06:28:00Z" }],
-  "data-truth.yml": [{ id: 7, created_at: "2026-11-03T12:15:00Z" }], "zombie.yml": "2026-11-03T07:40:00Z" };
-gh.jobs = { 7: [{ name: "audit", conclusion: "skipped" }, { name: "deep", conclusion: "success" }] };   // a deep run, not the daily audit
+  "data-truth.yml": [{ created_at: "2026-11-03T12:15:00Z", display_title: "Data truth (17 5 1-3 * *)" }, { created_at: "2026-11-03T12:16:00Z", event: "workflow_dispatch", display_title: "Data truth" }], "zombie.yml": "2026-11-03T07:40:00Z" };
 x = await tick(env, T("2026-11-03T12:30:00Z"));
-ok(gh.sent.map(a => a[0]).filter(w => w !== "social-publish.yml").sort().join() === "data-truth.yml,site-smoke.yml" && JSON.stringify(gh.sent.find(a => a[0] === "data-truth.yml")[1].inputs) === '{"job":"audit"}', "a push run is not site smoke's daily run, a deep run is not the audit " + JSON.stringify(gh.sent));
-ok(gh.calls.includes("jobs 7") && gh.calls.includes("zombie.yml runs") && !gh.calls.includes("zombie.yml dispatches"), "data truth's jobs read; the zombie ran on the 3rd: not started");
-ok(gh.calls.filter(c => / runs$/.test(c)).length <= 20, "at most 20 runs reads a pass");
-gh.runs["data-truth.yml"] = [{ id: 9, created_at: "2026-11-03T12:31:00Z", status: "in_progress", conclusion: null }, ...gh.runs["data-truth.yml"]];
-gh.jobs[9] = [{ name: "audit", conclusion: null }, { name: "deep", conclusion: "skipped" }];   // the audit the clock started, running
+ok(gh.sent.map(a => a[0]).filter(w => w !== "social-publish.yml").sort().join() === "data-truth.yml,site-smoke.yml" && JSON.stringify(gh.sent.find(a => a[0] === "data-truth.yml")[1].inputs) === '{"job":"audit","schedule":"47 4 * * *"}', "a push run is not site smoke's daily run; the deep audit and a check by hand after a web deploy are not the daily audit " + JSON.stringify(gh.sent));
+ok(gh.calls.includes("zombie.yml runs") && !gh.calls.includes("zombie.yml dispatches"), "the zombie ran on the 3rd: not started");
+ok(gh.calls.filter(c => / runs$/.test(c)).length <= 20 && gh.calls.every(c => / (runs|dispatches)$/.test(c)), "at most 20 runs reads a pass, and no other reads");
+gh.runs["data-truth.yml"] = [{ created_at: "2026-11-03T12:31:00Z", event: "workflow_dispatch", conclusion: null }, ...gh.runs["data-truth.yml"]];   // the audit the clock started, running
 gh.calls = []; gh.sent = [];
 x = await tick(env, T("2026-11-03T13:30:00Z"));
-ok(!gh.calls.some(c => /^(app-guardian|ui-guardian|seo-data|catalog|zombie)\.yml runs/.test(c)), "a bot seen done is not read again until its next cut-off " + gh.calls.join());
-ok(!gh.sent.some(a => a[0] === "data-truth.yml") && gh.calls.includes("jobs 9"), "the running audit counts, not started twice");
-gh.runs["data-truth.yml"][0] = { ...gh.runs["data-truth.yml"][0], status: "completed", conclusion: "success" }; gh.jobs[9][0].conclusion = "success"; gh.calls = []; gh.sent = [];
-x = await tick(env, T("2026-11-03T14:30:00Z"));
-ok(gh.calls.includes("data-truth.yml runs") && gh.calls.includes("jobs 9"), "a running one is read again the next hour");
+ok(!gh.calls.some(c => /^(app-guardian|ui-guardian|seo-data|catalog|zombie|reviews-monitor)\.yml runs/.test(c)), "a bot seen done is not read again until its next cut-off " + gh.calls.join());
+ok(!gh.sent.some(a => a[0] === "data-truth.yml") && gh.calls.includes("data-truth.yml runs"), "the running audit counts, not started twice");
 gh.calls = [];
-x = await tick(env, T("2026-11-03T15:30:00Z"));
-ok(!gh.calls.some(c => c.startsWith("data-truth") || c.startsWith("jobs")), "once it ended it is remembered " + gh.calls.join());
+x = await tick(env, T("2026-11-03T14:30:00Z"));
+ok(!gh.calls.some(c => c.startsWith("data-truth")), "and it is remembered " + gh.calls.join());
 // Sunday 1.11, 02:30 UTC: the weekly full read never came (the daily audit's run does not count for it); Wednesday 4.11: the campaign snapshot
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";   // a fresh KV: the clock goes back to 1.11
-gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-01T02:20:00Z"), "data-truth.yml": [{ id: 8, created_at: "2026-11-01T02:10:00Z", event: "workflow_dispatch" }] };
-gh.jobs = { 8: [{ name: "audit", conclusion: "success" }, { name: "invariants", conclusion: "skipped" }] };
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-01T02:20:00Z"), "data-truth.yml": [{ created_at: "2026-11-01T02:10:00Z", event: "workflow_dispatch" }] };
 x = await tick(env, T("2026-11-01T02:30:00Z"));
-ok(JSON.stringify(gh.sent) === JSON.stringify([["data-truth.yml", { ref: "main", inputs: { job: "invariants" } }]]), "Sunday: the full read started, with its job " + JSON.stringify(gh.sent));
+ok(JSON.stringify(gh.sent) === JSON.stringify([["data-truth.yml", { ref: "main", inputs: { job: "invariants", schedule: "17 1 * * 0" } }]]), "Sunday: the full read started, with its job " + JSON.stringify(gh.sent));
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-04T05:30:00Z"), "camp-data.yml": "2026-10-28T05:15:00Z" };
 x = await tick(env, T("2026-11-04T05:45:00Z"));
 ok(JSON.stringify(gh.sent.filter(a => a[0] !== "social-publish.yml")) === JSON.stringify([["camp-data.yml", { ref: "main", inputs: {} }]]), "Wednesday: last week's snapshot does not count " + JSON.stringify(gh.sent));
@@ -467,15 +482,16 @@ ok(!gh.sent.some(a => a[0] === "camp-data.yml") && gh.calls.includes("camp-data.
 // the 5th: the market data ran late by itself, the model names never came; nothing for the magazine (a second run publishes the next article)
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T08:20:00Z"), "market.yml": "2026-11-05T06:30:00Z" };
 x = await tick(env, T("2026-11-05T08:30:00Z"));
-ok(JSON.stringify(gh.sent) === JSON.stringify([["models.yml", { ref: "main", inputs: { skip_gate: "false" } }], ["kit-draft.yml", { ref: "main", inputs: { schedule: "40 20 * * 3" } }], ["magazine.yml", { ref: "main", inputs: { part: "data", schedule: "30 5 * * 4" } }]]), "Thursday the 5th: the model names, the kit draft and the data article, with their inputs " + JSON.stringify(gh.sent));
-ok(x.tg.length === 1 && /שעון הגיבוי הפעיל אותם: שמות הדגמים, טיוטת ערכת התוכן השבועית, כתבת הנתונים במגזין\./.test(x.tg[0].text), "named in the day's quiet line");
+ok(JSON.stringify(gh.sent) === JSON.stringify([["models.yml", { ref: "main", inputs: { skip_gate: "false" } }], ["magazine.yml", { ref: "main", inputs: { part: "data", schedule: "30 5 * * 4" } }]]), "Thursday the 5th: the model names and the data article, with their inputs " + JSON.stringify(gh.sent));
+ok(x.tg.length === 0 && U(env).clock.told === "2026-11-01", "told on Sunday the 1st: no second line on the 4th or the 5th " + U(env).clock.told);
 
 // Sunday 8.11, 07:30 UTC (winter): GitHub ran only the gated-out 05:20 line of the weekly report, and settlements only on a push
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-08T07:20:00Z"), "weekly-analytics.yml": [{ created_at: "2026-11-08T05:25:00Z", display_title: "Weekly analytics report (20 5 * * 0)" }],
-  "settlements.yml": [{ created_at: "2026-11-08T06:00:00Z", event: "push", display_title: "Settlements list update" }] };
+  "settlements.yml": [{ created_at: "2026-11-08T06:00:00Z", event: "push", display_title: "Settlements list update" }],
+  "data-truth.yml": ["47 4 * * *", "17 1 * * 0"].map((l, i) => ({ created_at: `2026-11-08T0${6 - 3 * i}:40:00Z`, display_title: `Data truth (${l})` })) };
 x = await tick(env, T("2026-11-08T07:30:00Z"));
 ok(JSON.stringify(gh.sent) === JSON.stringify([["weekly-analytics.yml", { ref: "main", inputs: { schedule: "20 6 * * 0" } }], ["settlements.yml", { ref: "main", inputs: { schedule: "43 4 * * 0", dry: "false" } }]]), "Sunday: the 08:20 line of the weekly report and the settlements watch, each with its line " + JSON.stringify(gh.sent));
-ok(x.tg.length === 1 && /שעון הגיבוי הפעיל אותם: הדוח השבועי, הסדרי פשרה\./.test(x.tg[0].text), "named once each " + JSON.stringify(x.tg.map(m => m.text)));
+ok(x.tg.length === 1 && x.tg[0].disable_notification === true && /שעון הגיבוי הפעיל אותם: הדוח השבועי, הסדרי פשרה\./.test(x.tg[0].text), "a week after the last line: told again, named once each " + JSON.stringify(x.tg.map(m => m.text)));
 gh.calls = []; gh.sent = []; gh.runs["weekly-analytics.yml"].unshift({ created_at: "2026-11-08T07:31:00Z", event: "workflow_dispatch", display_title: "Weekly analytics report (20 6 * * 0)" });
 x = await tick(env, T("2026-11-08T08:30:00Z"));
 ok(!gh.sent.some(a => a[0] === "weekly-analytics.yml"), "the next hour finds the clock's run of the line: not again");
@@ -499,7 +515,7 @@ ok(!gh.calls.includes("ministry-watch.yml runs"), "seen done since today's slot:
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-04T05:20:00Z"), "camp-data.yml": "2026-11-04T05:29:00Z", "data-truth.yml": "2026-11-04T04:40:00Z" };
 x = await tick(env, T("2026-11-04T06:30:00Z"));
-ok(JSON.stringify(gh.sent.filter(a => DAILY.includes(a[0]))) === JSON.stringify([["data-truth.yml", { ref: "main", inputs: { job: "audit" } }]]), "runs since each slot count; a run at 04:40, before the audit's 04:47 slot, does not " + JSON.stringify(gh.sent));
+ok(JSON.stringify(gh.sent.filter(a => DAILY.includes(a[0]))) === JSON.stringify([["data-truth.yml", { ref: "main", inputs: { job: "audit", schedule: "47 4 * * *" } }]]), "runs since each slot count; a run at 04:40, before the audit's 04:47 slot, does not " + JSON.stringify(gh.sent));
 // 5.11.2026: live watch is started every hour while GitHub skips it (gap 50, not 75)
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T12:20:00Z"), "live-watch.yml": "2026-11-05T12:21:00Z" };   // the clock's own start of the last pass
@@ -557,18 +573,28 @@ ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused to
 gh.status = 0;
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
-{ const NO_BACKUP = {
+{ const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {
     "magazine-launch.yml": "publishes content: a second start could publish twice; it already runs at several slots a day (05:00 and 11:30 UTC), its owner (SEO) decides",
-    "seo-daily.yml": "a digest; a late or missing one is noticed by SEO daily's own checks",
-    "seo-publish.yml": "publishes content: a second start could publish twice; its owner (SEO) decides",
     "vanished.yml": "data's twice-weekly detector; owner to decide",
     "web-deploy.yml": "a scheduled rebuild; every push deploys anyway",
   };
   const i = src.indexOf("const CLOCK = ["), blk = src.slice(i, src.indexOf("\n];", i)), inClock = new Set([...blk.matchAll(/wf:\s*"([^"]+)"/g)].map(x => x[1]));
-  const dir = new URL("../../.github/workflows/", import.meta.url), sched = fs.readdirSync(dir).filter(f => /^\s*schedule:/m.test(fs.readFileSync(new URL(f, dir), "utf8")));
+  const dir = new URL("../../.github/workflows/", import.meta.url), sched = fs.readdirSync(dir).filter(f => /^\s*- cron:/m.test(fs.readFileSync(new URL(f, dir), "utf8")));   // a "schedule" input alone is not a schedule
   const missing = sched.filter(f => !inClock.has(f) && !NO_BACKUP[f]);
   ok(!missing.length, "every scheduled workflow is in CLOCK or in NO_BACKUP" + (missing.length ? ": " + missing.join(", ") : ""));
   const gone = [...inClock].filter(f => !sched.includes(f)).concat(Object.keys(NO_BACKUP).filter(f => !sched.includes(f)));
-  ok(!gone.length, "CLOCK and NO_BACKUP name only scheduled workflows that exist" + (gone.length ? ": " + gone.join(", ") : "")); }
+  ok(!gone.length, "CLOCK and NO_BACKUP name only scheduled workflows that exist" + (gone.length ? ": " + gone.join(", ") : ""));
+  // an entry's line is a line of the workflow itself, and a slot-checked entry (title) is one the workflow can carry: the input "schedule",
+  // the run name that holds it and the slot check (22.12.2026: a line changed on one side only would start the bot twice a day, or never)
+  const CL = new Function("return [" + blk.slice(blk.indexOf("[") + 1) + "\n]")(), wrong = [];
+  for (const c of CL) {
+    const y = fs.readFileSync(new URL(c.wf, dir), "utf8"), lines = [...y.matchAll(/^\s*- cron:\s*"([^"]+)"/gm)].map(x => x[1]), line = c.inputs?.schedule || c.slot || c.cron;
+    // site smoke's daily slot is two lines in the workflow (the 1st, the other days), so without a title the slot has to be a firing time of a line
+    const at = line && !c.title && Array.from({ length: 62 }, (_, i) => clockSlot(line, T("2026-11-01T23:59:00Z") + i * 24 * H));
+    if (line && !(at ? at.every(t => lines.some(l => clockSlot(l, t) === t)) : lines.includes(line))) wrong.push(`${c.wf}: no line ${line}`);
+    if (!!c.title !== !!c.inputs?.schedule || (c.title && (c.title !== `(${line})` || (c.slot && c.slot !== line)))) wrong.push(`${c.wf}: title ${c.title}`);
+    if (c.title && !(/^run-name:.*inputs\.schedule/m.test(y) && /^      schedule:$/m.test(y) && y.includes("slot-done.mjs"))) wrong.push(`${c.wf}: no schedule input, run name or slot check`);
+  }
+  ok(!wrong.length && CL.filter(c => c.title).length >= 15, "every entry's line is in its workflow, with the slot check when it has a title" + (wrong.length ? ": " + wrong.join("; ") : "")); }
 log(bad ? `uptime test: ${bad} of ${n} checks FAILED` : `uptime test ok (${n} checks)`);
 process.exit(bad ? 1 : 0);
