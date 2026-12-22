@@ -156,7 +156,7 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .card.folded .chev{transform:rotate(90deg)}
 /* card icons are one neutral tone: red, amber and green are reserved for findings (pills, banners, insight rows) */
 .head .badge{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--t-slate);background:var(--t-slate-bg)}
-.head .count{margin-inline-start:auto;font-size:.875rem;font-weight:700;color:var(--tc);background:var(--tb);padding:2px 9px;border-radius:999px}@supports (color:color-mix(in srgb,red,blue)){.head .count{color:color-mix(in srgb,var(--tc) 72%,var(--fg))}}
+.head .count{margin-inline-start:auto;font-size:.875rem;font-weight:700;color:var(--muted);background:var(--soft);padding:2px 9px;border-radius:999px}.head .count.ok{color:var(--ok);background:var(--ok-bg)}   /* a count is grey; green only when it is a finding (a safety level of 6 or more, as in the insights) */
 .blue{--tc:var(--t-blue);--tb:var(--t-blue-bg)} .violet{--tc:var(--t-violet);--tb:var(--t-violet-bg)} .teal{--tc:var(--t-teal);--tb:var(--t-teal-bg)}
 .amber{--tc:var(--t-amber);--tb:var(--t-amber-bg)} .red{--tc:var(--t-red);--tb:var(--t-red-bg)} .slate{--tc:var(--t-slate);--tb:var(--t-slate-bg)}
 .green{--tc:var(--t-green);--tb:var(--t-green-bg)} .leaf{--tc:var(--t-leaf);--tb:var(--t-leaf-bg)} .pink{--tc:var(--t-pink);--tb:var(--t-pink-bg)}
@@ -186,9 +186,7 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .pills{display:flex;flex-wrap:wrap;gap:6px}.pills.fstrip{gap:4px}.pills.fstrip .pill{font-size:.8125rem;padding:3px 7px;white-space:nowrap;gap:3px}.pills.fstrip .pill svg.i{display:none}.pills.fstrip+.pills{margin-top:-4px}
 .est-tag{margin:0 0 8px;padding:6px 10px;border-radius:10px;background:var(--soft);font-size:.875rem;line-height:1.5}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:.875rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft)}.pill svg.i{width:14px;height:14px}
-.pill.info{background:var(--info-bg);color:var(--info)}
-.pill.drive{display:inline-flex;align-items:center;gap:4px;background:var(--info-bg);color:var(--info)}.pill.drive svg.i{width:14px;height:14px}
-.pill.drive.green{background:var(--t-leaf-bg);color:var(--leaf-ink)}
+.pill.drive{display:inline-flex;align-items:center;gap:4px}.pill.drive svg.i{width:14px;height:14px;color:var(--muted)}   /* fuel type, hand, year and import are facts, not findings: grey (design review 22.12) */
 .pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
 .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;border-top:1px solid var(--line);padding-top:12px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .act[data-act=share]{background:#3a3213;box-shadow:inset 0 0 0 1.5px #7a6a24}:root:not([data-theme="light"]) .act[data-act=share] svg.i{color:#f2c94c}}
@@ -237,15 +235,15 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .hook-box span{color:var(--muted);font-size:.875rem;margin-inline-start:auto}
 .hook-box.yes{background:var(--ok-bg,#e7f6ec);border-color:var(--ok,#15803d);color:var(--ok,#15803d)}
 .hook-box.no{background:var(--soft);border-color:var(--line);color:var(--fg)}
-.tow-grid>div,.tow-grid>.unit-flip{background:var(--tb);border-radius:12px;padding:12px 14px;min-width:0}
+.tow-grid>div,.tow-grid>.unit-flip{background:var(--soft);border-radius:12px;padding:12px 14px;min-width:0}
 @media(max-width:340px){.tow-grid .v{font-size:1.3rem}.tow-grid>div,.tow-grid>.unit-flip{padding:10px}}
 .unit-flip{border:0;text-align:start;font:inherit;color:inherit;width:100%}
 .unit-flip .flip{font-weight:800;opacity:.75;margin-inline-start:4px}
-.tow-grid .k{font-size:.875rem;color:var(--tc);font-weight:700}@supports (color:color-mix(in srgb,red,blue)){.tow-grid .k{color:color-mix(in srgb,var(--tc) 55%,var(--fg))}}
+.tow-grid .k{font-size:.875rem;color:var(--muted);font-weight:700}
 .tow-grid .v{font:600 clamp(1.5rem,7vw,2rem)/1.15 var(--f-num);font-variant-numeric:tabular-nums;margin-top:2px}
 .u{font-size:.875rem;color:var(--muted);margin-inline-start:4px;font-family:var(--f-body);font-weight:700}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stat.wide{grid-column:1/-1}
-.stat{background:var(--card);border-radius:16px;padding:14px 16px;min-width:0;box-shadow:var(--shadow);border-top:4px solid var(--tc)}
+.stat{background:var(--card);border-radius:16px;padding:14px 16px;min-width:0;box-shadow:var(--shadow)}
 .stat .k{font-size:.875rem;color:var(--muted);font-weight:700}
 .stat .v{font:600 clamp(1.25rem,5.6vw,1.55rem)/1.15 var(--f-num);font-variant-numeric:tabular-nums;margin-top:4px;overflow-wrap:anywhere}   /* wraps instead of being cut when the phone's text size is large */
 .stat .v .u,.tow-grid .v .u{white-space:nowrap}
@@ -269,11 +267,11 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .systems span{font-size:.875rem;padding:4px 10px;border-radius:8px;background:var(--tb);color:var(--tc);font-weight:700}
 .timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;position:relative}
 .timeline li{display:grid;grid-template-columns:16px 82px 1fr;gap:2px 10px;padding:8px 0;align-items:center}
-.timeline .dot{width:12px;height:12px;border-radius:50%;background:var(--tb);border:2px solid var(--tc);justify-self:center}
-.timeline li.cur .dot{background:var(--tc)}
+.timeline .dot{width:12px;height:12px;border-radius:50%;background:var(--t-slate-bg);border:2px solid var(--t-slate);justify-self:center}
+.timeline li.cur .dot{background:var(--t-slate)}
 .timeline .dur{grid-column:3;font-size:.8125rem;color:var(--muted)}
 .timeline time{font:500 .875rem var(--f-num);color:var(--muted);direction:ltr;text-align:right}
-.timeline .now{font-size:.8125rem;font-weight:700;color:var(--tc);background:var(--tb);padding:1px 7px;border-radius:999px;margin-inline-start:8px}
+.timeline .now{font-size:.8125rem;font-weight:700;color:var(--fg);background:var(--t-slate-bg);padding:1px 7px;border-radius:999px;margin-inline-start:8px}
 .timeline .reg{font-size:.8125rem;color:var(--muted)}
 .recall{border-inline-start:3px solid var(--bad);padding-inline-start:12px}
 .recall b{display:block}
@@ -999,7 +997,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 .trow .tb{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto}
 .trow .t{flex:1;min-width:0;display:grid}.trow .t b{font-weight:700}.trow .t small{color:var(--muted);font-size:.875rem}
 .trow > svg.i{color:var(--muted);opacity:.6;transform:rotate(90deg)}
-.trow .tb.violet{background:var(--t-violet-bg);color:var(--t-violet)}.trow .tb.blue{background:var(--t-blue-bg);color:var(--t-blue)}.trow .tb.slate{background:var(--t-slate-bg);color:var(--t-slate)}.trow .tb svg.i{width:20px;height:20px}
+.trow .tb{background:var(--t-slate-bg);color:var(--t-slate)}.trow .tb svg.i{width:20px;height:20px}   /* one neutral tone for the tools' icons: blue is for actions, red, amber and green for findings */
 .qhead{margin:6px 2px 0;font-size:.875rem;font-weight:700;color:var(--muted)}
 /* alerts */
 .aitems{display:grid;gap:10px}
@@ -3650,9 +3648,9 @@ function renderResult(){
   const pills = [], facts = [];
   // pills show only what is not the norm (a plain "active" status adds nothing) plus drive type and test
   if (D.primary && (D.primary.tone || "ok") !== "ok") pills.push(`<span class="pill ${D.primary.tone}">${esc(D.primary.status)}</span>`);
-  if (D.importKind) pills.push(`<span class="pill info">${esc(D.importKind)}</span>`);
+  if (D.importKind) pills.push(`<span class="pill">${esc(D.importKind)}</span>`);
   const dt = driveType(D);
-  if (dt) facts[2] = (`<span class="pill drive ${["ev", "phev", "hybrid"].includes(dt.k) ? "green" : ""}">${ico(["ev", "phev", "hybrid"].includes(dt.k) ? "bolt" : "fuel")}${dt.label}</span>`);
+  if (dt) facts[2] = (`<span class="pill drive">${ico(["ev", "phev", "hybrid"].includes(dt.k) ? "bolt" : "fuel")}${dt.label}</span>`);
   if (L) facts[0] = L.k === "ok" ? `<span class="pill ${L.days <= 60 ? "warn" : "ok"}">טסט עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}</span>` : L.k === "bad" ? `<span class="pill bad">טסט לא בתוקף</span>` : `<span class="pill warn">לא ברור אם הטסט חודש</span>`;
   if (D.own.length) facts[1] = `<span class="pill">${ownersLabel(D)}</span>`;
   if (!empty(v.shnat_yitzur)) facts[3] = `<span class="pill">${esc(v.shnat_yitzur)}</span>`;
@@ -5255,7 +5253,7 @@ function tabSpecs(D){
   html.push(card("בטיחות", "shield", "green", facts([
     ["רמת אבזור בטיחותי", empty(safetyLvl) ? "" : `${safetyLvl} מתוך 8`],
     ["כריות אוויר", e(specAirbags(D))],
-  ]) + sys + (empty(safetyLvl) ? "" : `<p class="note">${esc(safetyNote(safetyLvl))}</p>`), empty(safetyLvl) ? "" : `<span class="count">${esc(safetyLvl)} מתוך 8</span>`));   // folded: the level on the header
+  ]) + sys + (empty(safetyLvl) ? "" : `<p class="note">${esc(safetyNote(safetyLvl))}</p>`), empty(safetyLvl) ? "" : `<span class="count${safetyLvl >= 6 ? " ok" : ""}">${esc(safetyLvl)} מתוך 8</span>`));   // folded: the level on the header
   const equip = chkList(w, EQUIP);
   if (equip) html.push(card("אבזור", "star", "amber", `${equip}<p class="note">האבזור המלא מופיע בקטלוג של היבואן.</p>`));
   const zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
@@ -5928,7 +5926,7 @@ function showModel(y){
     const gear = !empty(r.automatic_ind) && !yes(r.automatic_ind) ? "ידנית" : "";
     const name = trimLabel(r), hp = isNum(r.koah_sus) && num(r.koah_sus) > 0 ? `${fmtN(r.koah_sus)} כ״ס` : "";   // electric cars are often registered without horsepower
     const eng = [dt && dt.k !== "ev" ? litres(r) : "", dt ? dt.label : "", hp, gear].filter(Boolean).join(" · ");
-    return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive ${green ? "green" : ""}">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b><bdi>${esc(name || hp || "גרסה בסיסית")}</bdi></b><small>${esc(name ? eng : [gear].filter(Boolean).join(" · ") || eng)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
+    return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b><bdi>${esc(name || hp || "גרסה בסיסית")}</bdi></b><small>${esc(name ? eng : [gear].filter(Boolean).join(" · ") || eng)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
   };
   $("#mres").innerHTML = modelHead(y)
     + `<div class="qsec">${official ? `היבואן הרשמי (${esc(official)}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : leading ? `היבואן העיקרי בשנתון (${esc(leading)}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : list.length > 1 ? `רמת גימור ומנוע · ${list.length} גרסאות ב-${esc(String(y))}` : list.length ? "גרסה אחת בשנה זו" : ""}</div>`
@@ -5964,7 +5962,7 @@ function showModelByEngine(y){
       const r = l[0], dt = driveType(rowD(r)), green = dt && ["ev", "phev", "hybrid"].includes(dt.k);
       const gear = !empty(r.automatic_ind) && !yes(r.automatic_ind) ? "ידנית" : "";
       const trims = [gear, l.length > 1 ? `${l.length} רמות גימור` : String(r.ramat_gimur || "").trim()];
-      return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive ${green ? "green" : ""}">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b>${posN(r.koah_sus) ? `${fmtN(r.koah_sus)} כ״ס` : "גרסה"}</b><small>${joinIsolated(trims)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
+      return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b>${posN(r.koah_sus) ? `${fmtN(r.koah_sus)} כ״ס` : "גרסה"}</b><small>${joinIsolated(trims)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
     }).join("");
 }
 function stepBack(){ mGroup = null; mYear = null; showGroups(); }
