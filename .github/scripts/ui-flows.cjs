@@ -240,6 +240,8 @@ const KEEPS_ON = ["app-360", "web-390", "web-1280"];
 const PNG1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";   // a photo of the policy (one pixel)
 // what the page told during the step: the toasts it showed (it clears one after 2.2 s, sooner than a slow step ends) and the one on screen
 const told = (p) => p.evaluate(() => [...(window.__toasts || []), (document.getElementById("toast") || {}).textContent || ""].filter((t, i, a) => t && a.indexOf(t) === i).join(" | "));
+// the nickname a saved car has in the stored list ("" when it has none or is not saved)
+const nickOf = (p, plate) => p.evaluate((pl) => { try { return (JSON.parse(localStorage.getItem("savedVehicles") || "[]").find((x) => x.plate === pl) || {}).nick || ""; } catch { return "?"; } }, plate);
 // opened again as a person opens it after closing it: the address without the screen (a car, a tab) it was on, so home
 const reopen = async (p, c) => {
   if (c.reopen) return c.reopen(p, c);
@@ -402,6 +404,16 @@ const JOURNEYS = [
       const k = await c.page.evaluate(() => ({ kind: (document.querySelector('#out [data-kind="service"]') || {}).checked, bell: (document.querySelector('#out [data-bell="1234567"]') || { getAttribute: () => "" }).getAttribute("aria-checked") }));
       const miss = [k.kind === false ? "" : "the service reminders switched off", k.bell === "false" ? "" : "the car's alerts switched off"].filter(Boolean);
       return m.screen === "alerts" && !miss.length || `after opening again התראות lost ${miss.join(", ") || "its screen"}`; }],
+  ] },
+  // a car taken out of הרכבים שלי: the snack bar offers ביטול, which puts it back with its nickname; taken out with the star and saved again,
+  // it gets its nickname back too (exploratory walks 23.11-21.12: "the nickname is gone, while the service I logged is still in the file")
+  { name: "unsave-keeps", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), steps: [
+    ["check", check("4444444"), (m) => m.screen === "car" && m.carPlate === "4444444" && m.starOn || `4444444 should open saved (star ${m.starOn}, ${m.screen} ${m.carPlate})`],
+    ["remove", async (p) => { await p.click("#chead [data-act=cmenu]"); await p.click(".ch-menu [data-act=unsaveCar]"); },
+      (m) => m.screen === "car" && !m.starOn && /הוסר/.test(m.snack) || `removing from the menu should offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
+    ["undo", tap("#snack [data-s=go]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) && !m.snack || `ביטול should put the car back with its nickname (star ${m.starOn}, nickname "${n}", snack "${m.snack}")`; }],
+    ["star-off", tap("#chead [data-act=save]"), (m) => !m.starOn && /הוסר/.test(m.snack) || `the star should take the car out and offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
+    ["star-on", tap("#chead [data-act=save]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) || `saved again, the car should get its nickname back (star ${m.starOn}, nickname "${n}")`; }],
   ] },
   { name: "offline", once: true, steps: [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],
