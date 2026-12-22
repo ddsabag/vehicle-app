@@ -7734,7 +7734,8 @@ function msCard(D){
   const vs = msVs;
   const all = c.n + c.c, off = c.c / all;
   rows.push(["רכבים שירדו מהכביש", pc(off), avg ? `בממוצע לשנתון: ${pc(avg.off)}` : "", avg ? vs(off, avg.off, Math.sqrt(avg.off * (1 - avg.off) / all)) : ""]);
-  // this car's own km against the model's: in colour, but it says nothing about the model, so the verdict leaves it out
+  // this car's own km against the model's: in colour, but it says nothing about the model, so the verdict leaves it out. The colour sits on what is
+  // judged: the model's own figure in the model rows (the average beside it is grey), this car's km in this row (design review 22.12)
   if (c.km) rows.push(["ק״מ אופייני בטסט האחרון", fmtN(c.km), D.km ? `הרכב הזה: ${fmtN(D.km)}` : "", D.km ? (D.km <= c.km * 1.1 ? "ok" : "bad") : "", "car"]);
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole), and otherwise it says how far the list runs
@@ -7745,7 +7746,7 @@ function msCard(D){
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
     : bad ? (bad === model.length ? "הדגם הזה, בשנתון הזה, פחות טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה פחות טוב מהממוצע.")
     : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
-  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
+  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k, own]) => `<tr><td>${a}</td><td><b class="${own ? "" : k}">${b}</b></td><td><small class="${own ? k : ""}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
 }
 function fillModelStats(){
   const el = document.getElementById("mstat"); if (!el || !current) return;
@@ -7763,11 +7764,16 @@ async function loadMarket(){
 /* maker names in the market data come in the registry's spelling; one display form per maker */
 const MK_NAMES = {"במוו": "BMW", "מג": "MG", "אםגי": "MG", "בייווידי": "BYD", "ביווידי": "BYD", "גילי": "ג׳ילי", "צרי": "צ׳רי", "גאקו": "ג׳אקו"};
 const mkMake = k => { const l = brandLabel(k); return l !== k ? l : MK_NAMES[String(k).replace(/[\s.'"׳״`-]/g, "")] || k; };
+/* a model's name from its market key ("maker|name"): the maker first, unless the name already starts with it ("JAECOO 5 HEV", "JAECOO7", "MG4"),
+   in the summary line and in the leading models alike */
+const mkModelName = k => { const [mk, ...r] = String(k).split("|"), m = mkMake(mk), rest = r.join(" "), up = rest.toUpperCase();
+  return up.startsWith(String(mk).toUpperCase() + " ") || rest.startsWith(m + " ") || (/^[A-Z]/.test(m) && up.startsWith(m.toUpperCase())) ? rest : `${m} ${rest}`; };
 const mkLocked = () => PRO_LOCK && !isPro();
 const MON = ["ינו׳","פבר׳","מרץ","אפר׳","מאי","יוני","יולי","אוג׳","ספט׳","אוק׳","נוב׳","דצמ׳"];
 const sumM = (o, ms) => ms.reduce((t, m) => t + ((o && o[m]) || 0), 0);
-const pctTxt = (a, b) => b >= 300 && a < b * 4 ? "\u200e" + (a >= b ? "+" : "−") + Math.abs(Math.round((a - b) / b * 100)) + "%" : "";
-const chgHtml = (a, b) => b >= 300 && a < b * 4 ? `<span class="mk-chg ${a >= b ? "up" : "dn"}">${pctTxt(a, b)}</span>` : "";
+/* the change against last year: a change that rounds to 0% says «ללא שינוי», with no arrow (it read "−0% ▼") */
+const pctTxt = (a, b) => { if (!(b >= 300 && a < b * 4)) return ""; const p = Math.round((a - b) / b * 100); return p ? "\u200e" + (p > 0 ? "+" : "−") + Math.abs(p) + "%" : "ללא שינוי"; };
+const chgHtml = (a, b) => { const t = pctTxt(a, b); return t && `<span class="mk-chg${/\d/.test(t) ? (a >= b ? " up" : " dn") : ""}">${t}</span>`; };
 function mkPeriod(M){
   const all = Object.keys(M.months).sort(), last = all[all.length - 1], ly = +last.slice(0, 4), lm = +last.slice(4);
   const years = [...new Set(all.map(m => +m.slice(0, 4)))];
@@ -7791,7 +7797,8 @@ function renderMarket(M){
   html.push(card("מסירות בתקופה", "chart", "blue", `<div class="mk-big">${fmtN(total)}</div><div>רכבים חדשים · ${periodLabel(P)} ${chgHtml(total, prevTotal)}${prevTotal ? ` <small style="color:var(--muted)">מול התקופה המקבילה אשתקד</small>` : ""}</div><div class="mk-bars">${P.ms.map(m => `<div title="${fmtN(M.months[m] || 0)}"><span>${((M.months[m] || 0) / 1000).toFixed(1)}K</span><i style="height:${Math.max(2, (M.months[m] || 0) / mx * 78)}%"></i><span>${MON[+m.slice(4) - 1]}</span></div>`).join("")}</div>`));
   { const top1 = o => Object.entries(o).map(([k, v]) => [k, sumM(v, P.ms)]).sort((a, b) => b[1] - a[1])[0] || ["", 0];
     const tm = top1(M.makers), td = top1(M.models), ch = pctTxt(total, prevTotal);
-    html[0] = html[0].replace(/<p class="note" style="margin-top:0">[^<]*<\/p>/, x => x + `<p class="mk-sum">בתקופה נמסרו ${fmtN(total)} רכבים חדשים${ch ? ` (${ch} מול התקופה המקבילה אשתקד)` : ""}.${tm[0] && td[0] ? ` היצרן המוביל: ${esc(mkMake(tm[0]))}, הדגם המוביל: ${esc([mkMake(td[0].split("|")[0]), ...td[0].split("|").slice(1)].join(" "))}.` : ""}</p>`); }
+    const pi = html.findIndex(h => h.includes('data-mkmode="year"'));   // the sentence goes under the period card's note (html[0] is the screen's title, so it never showed)
+    if (pi >= 0) html[pi] = html[pi].replace(/<p class="note" style="margin-top:0">[^<]*<\/p>/, x => x + `<p class="mk-sum">בתקופה נמסרו ${fmtN(total)} רכבים חדשים${ch ? ` (${ch} מול התקופה המקבילה אשתקד)` : ""}.${tm[0] && td[0] ? ` היצרן המוביל: ${esc(mkMake(tm[0]))}, הדגם המוביל: ${esc(mkModelName(td[0]))}.` : ""}</p>`); }
   const mkTop = (obj, ms, pms, n, nameFn) => {
     const rows = Object.entries(obj).map(([k, v]) => [k, sumM(v, ms), sumM(v, pms)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n), top = rows[0] ? rows[0][1] : 1;
     return rows.map(([k, c, p]) => `<div class="mk-row"><b>${esc(nameFn(k))}</b><span>${fmtN(c)} <small>· ${(c / (total || 1) * 100).toFixed(1)}%</small> ${chgHtml(c, p)}</span><div class="tr"><i style="width:${c / top * 100}%"></i></div></div>`).join("");
@@ -7801,7 +7808,7 @@ function renderMarket(M){
   if (cnt(M.models) <= 10) MK.mdMore = false;
   const mkMore = (obj, key) => cnt(obj) > 10 ? `<button type="button" class="link-btn" data-mkmore="${key}">${MK[key] ? "הצגת 10 המובילים" : "הצגת 20 המובילים"}</button>` : "";
   html.push(card(MK.mkMore ? `${Math.min(20, cnt(M.makers))} היצרנים המובילים` : "יצרנים מובילים", "star", "amber", mkTop(M.makers, P.ms, P.prevMs, MK.mkMore ? 20 : 10, mkMake) + mkMore(M.makers, "mkMore")));
-  html.push(card(MK.mdMore ? `${Math.min(20, cnt(M.models))} הדגמים המובילים` : "דגמים מובילים", "car", "violet", mkTop(M.models, P.ms, P.prevMs, MK.mdMore ? 20 : 10, k => { const [mk, ...r] = k.split("|"), m = mkMake(mk), rest = r.join(" "); return rest.toUpperCase().startsWith(String(mk).toUpperCase() + " ") || rest.startsWith(m + " ") ? rest : `${m} ${rest}`; }) + mkMore(M.models, "mdMore") + `<p class="note">לפי הכינוי המסחרי, כל המנועים והגימורים יחד.</p>`));
+  html.push(card(MK.mdMore ? `${Math.min(20, cnt(M.models))} הדגמים המובילים` : "דגמים מובילים", "car", "violet", mkTop(M.models, P.ms, P.prevMs, MK.mdMore ? 20 : 10, mkModelName) + mkMore(M.models, "mdMore") + `<p class="note">לפי הכינוי המסחרי, כל המנועים והגימורים יחד.</p>`));
   if (M.bodies && Object.keys(M.bodies).length) html.push(card("סוג מרכב", "car", "blue", mkTop(M.bodies, P.ms, P.prevMs, 8, k => k) + `<p class="note">לפי סוג המרכב בקטלוג של המשרד. ${M.bodyCover && M.bodyCover < 0.98 ? "חלק מהרכבים לא משויכים לסוג מרכב, ולכן הסכום קטן מסך המסירות." : ""}</p>`));
   const OWN = [["פרטי", "פרטי", "#2457c5"], ["ליסינג", "ליסינג", "#0f8a83"], ["חברה", "חברה", "#7a4fd1"], ["השכרה", "השכרה", "#c2407e"], ["סוחר", "סוחר", "#8a93a6"]];
   const own = M.ownership[P.year];
