@@ -161,13 +161,13 @@ function seal(obj) {
 }
 const cost = u => { const [i, o] = PRICE[MODEL]; return (u.input * i + u.cacheWrite * i * 1.25 + u.cacheRead * i * 0.05 + u.output * o) / 1e6; };
 const highs = ps => ps.filter(p => p.severity === "high").length;
-// the pull request's check in one line: how many files were read, and how many were too long for it, so a review that passed over the page never
+// the pull request's check in one line: how many files were read, and how many did not fit in it, so a review that passed over the page never
 // looks clean. earlier: its reviews before this one. Nobody here knows which of their points were fixed since, so a high one keeps the check
 // neutral, "look before the release"
 export function answer(points, { files = 0, unread = 0, since = "", earlier = [] } = {}) {
   const n = points.length, h = highs(points), was = since ? earlier.reduce((x, e) => x + e.n, 0) : 0, wasHigh = since ? earlier.reduce((x, e) => x + (e.high || 0), 0) : 0;
   return { conclusion: n || wasHigh || unread ? "neutral" : "success", title: (n ? `${n} point${n === 1 ? "" : "s"}${h ? `, ${h} high,` : ""}` : "no points")
-    + ` in ${files} file${files === 1 ? "" : "s"}${since ? ` changed since ${since.slice(0, 7)}` : ""}` + (unread ? `, ${unread} too long to read` : "") + (was ? `; ${was} before it${wasHigh ? `, ${wasHigh} high` : ""}` : "") };
+    + ` in ${files} file${files === 1 ? "" : "s"}${since ? ` changed since ${since.slice(0, 7)}` : ""}` + (unread ? `, ${unread} not read` : "") + (was ? `; ${was} before it${wasHigh ? `, ${wasHigh} high` : ""}` : "") };
 }
 const folder = b => String(b).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 60) || "branch";
 const repoUrl = env => `https://github.com/${env.GITHUB_REPOSITORY || "ddsabag/vehicle-app"}`;
@@ -380,7 +380,7 @@ async function selftest() {
     g("checkout", "-q", "main"); put("worker/main-three.js", "export const three = 3;\n"); push("main moves"); g("checkout", "-q", "feat"); g("merge", "-q", "--no-edit", "main"); fake.calls.length = 0; await pr(g("rev-parse", "HEAD"));
     ok(!fake.calls.length && /^no points in 1 file changed since /.test(ans().title), "main merged in: nothing to read, the last answer stands");
     { const a = answer([], { files: 2, since: "abcdef0", earlier: [{ n: 2, high: 0 }] }), b = answer([], { files: 3, earlier: [{ n: 3, high: 1 }] }), c = answer([], { files: 3, unread: 1 });
-      ok(a.conclusion === "success" && a.title === "no points in 2 files changed since abcdef0; 2 before it" && b.conclusion === "success" && b.title === "no points in 3 files" && c.conclusion === "neutral" && c.title === "no points in 3 files, 1 too long to read",
+      ok(a.conclusion === "success" && a.title === "no points in 2 files changed since abcdef0; 2 before it" && b.conclusion === "success" && b.title === "no points in 3 files" && c.conclusion === "neutral" && c.title === "no points in 3 files, 1 not read",
         "no high point before it: green; a rewritten branch starts afresh; a file too long to read is said and is not green"); }
     g("reset", "-q", "--hard", from); edit("line 12<", "line twelve<"); const p3 = push("again"); await pr(p3);
     ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && ans().title === "no points in 1 file", "a rewritten branch: everything is read again");

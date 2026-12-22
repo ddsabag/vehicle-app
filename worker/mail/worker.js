@@ -271,10 +271,11 @@ async function inboxFailed(env, message, got, err) {
     kept = await within(env.ALERTS.put(key, JSON.stringify({ c: "mail:" + got.cls, at: iso(now), due: iso(now + INBOX.due), why: redact(String(err?.message || err)).slice(0, 120) }),
       { expirationTtl: INBOX.ttl })).then(() => true, () => false);
   }
+  kept = kept && await canDefer(env);   // tomorrow's ring is luchit-uptime's: with it down nobody would ring, as with no pointer
   const text = `<b>${kept ? "🔵 לידיעה" : "🟠 לטיפול היום"} · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\nמאת: ${esc(message.from)}\nנושא: ${esc(decodeWords(message.headers.get("subject") || "(בלי נושא)"))}\n` +
     (kept ? "👌 בינתיים לא צריך לעשות כלום: שרת הדואר של השולח אמור לנסות שוב לבד. אם הפנייה לא תעבור עד מחר, יגיע צלצול."
       : "👉 מה לעשות: לבדוק בעוד כשעה אם הפנייה הגיעה לג'ימייל. אם לא, לענות לכתובת שכאן.");
-  await alert(env, kept ? "summary" : "day", "mail:inbox", text, "", { legacy: () => tgSend(env, text, { silent: kept }) });   // no pointer = nobody would ring tomorrow: it rings now
+  await alert(env, kept ? "summary" : "day", "mail:inbox", text, "", { legacy: () => tgSend(env, text, { silent: kept }) });   // nobody would ring tomorrow: it rings now
 }
 async function inboxDone(env, message, got) {
   if (got.silent || !env.ALERTS || !routed(env, "summary")) return;
