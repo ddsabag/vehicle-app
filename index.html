@@ -4830,6 +4830,10 @@ function stageChips(D, st){
    their own. A register that did not answer gives "not checked now", never "fine". The disabled-parking tag is personal: on the screen only, never
    in a report, a PDF or the shared picture (pub) */
 const XK = {ok: "✓", bad: "✗", warn: "!", unk: "?", info: "i"};
+// what the check reads: the main registers (the car's standing), the per-car recall list and the tag. A register outside it (owners, km, the
+// filter) that did not answer leaves the transfer checked, but the page partial, so the summary names what it rests on (xferSide)
+const XFER_IN = new Set([...PLATE_SETS.filter(s => s.role === "main").map(s => s.key), "recall", "tag"]);
+const xferSide = D => !!D.modelErr || (D.errs || []).some(s => !XFER_IN.has(s.key));
 function transferCheck(D, pub){
   const rows = [], add = (k, t, o) => rows.push({k, t, ...o}), failed = key => (D.errs || []).some(s => s.key === key);
   if (D.isCancelled) { add("bad", "הרכב ירד מהכביש. אי אפשר לקנות אותו כרכב לנסיעה.", {id: "off"}); return rows; }
@@ -4840,6 +4844,8 @@ function transferCheck(D, pub){
     : `${licLine(L)}. בודקים שהטסט בתוקף לפני העסקה: בלי טסט בתוקף אין העברה באינטרנט.`, {id: "test"});
   else add("unk", "תוקף הטסט לא מופיע במאגר לסוג הרכב הזה. בודקים ברישיון הרכב שהטסט בתוקף: בלי טסט בתוקף אין העברה באינטרנט.", {id: "test", reg: 1});
   if (D.hold) add("warn", `${D.hold.status}. בודקים במשרד הרישוי לפני העסקה.`, {id: "hold"});
+  // the car found in one register while another main register did not answer: its standing (off the road, inactive) is checked in part
+  if ((D.errs || []).some(isRare)) add("unk", "חלק ממאגרי הרכב לא ענו עכשיו, ולכן לא נבדק אם הרכב ירד מהכביש או רשום כלא פעיל.", {id: "status", reg: 1});
   if (!pub && !reportBuild) {
     if (D.tag) add("bad", "לרכב יש תג חניה לנכה. העברה באינטרנט לא אפשרית עד שהבעלים מסיר את התג במשרד הרישוי.", {id: "tag"});
     else if (failed("tag")) add("unk", "מאגר תגי החניה לנכה לא ענה עכשיו, ולכן תג לא נבדק.", {id: "tag", reg: 1});
@@ -4850,6 +4856,9 @@ function transferCheck(D, pub){
   // a model recall the per-car list cannot answer for this car is a question to the importer, not a thing to settle (deep audit 12/2026: "one thing to
   // settle, without it you may not transfer" for a recall not known to include the car)
   else if (pr.length || unl.length) add("unk", `${pr.length ? pendingWords(pr).line : unlistedLine(unl)}. אם הרכב נכלל ולא תוקן, זה עלול לעכב את ההעברה. בודקים באתר היבואן לפני העסקה.`, {id: "recall", note: 1});
+  // the model's recall list (the daily catalogue) did not load: a recall opened for the model and not yet on the car's list was not looked for,
+  // so the check is partial, never "no block found" (exploratory walks 30.11-21.12: «לא נמצא חסם» under «לא כל הנתונים נטענו»)
+  else if (D.modelRecallsUnknown) add("unk", "רשימת הריקולים לדגם לא נטענה עכשיו, ולכן ריקול חדש לדגם לא נבדק. בודקים באתר היבואן לפני העסקה.", {id: "recall", reg: 1});
   if (D.importKind) add("unk", "רכב ביבוא אישי. בררו במשרד הרישוי אם יש מגבלה על מכירה.", {id: "import", note: 1});
   else if (failed("import")) add("unk", "מאגר היבוא האישי לא ענה עכשיו, ולכן יבוא אישי לא נבדק.", {id: "import", reg: 1});
   // a live public registration is settled before the deal (deep audit 12/2026: a taxi licensed to 2027 shown as a note)
@@ -4870,6 +4879,7 @@ function transferBlock(D, full, print){
   if (D.isCancelled) return `<div class="xfer fix"><div class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></div><p class="xsum">${esc(rows[0].t)}</p></div>`;
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
     : regs ? "לא כל המאגרים ענו עכשיו, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
+    : xferSide(D) ? "המאגרים שנוגעים להעברה ענו, ולא מצאנו בהם חסם. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
   const link = r => r.link && !print ? `<button type="button" class="link-btn" data-url="${r.link[0]}" data-copyfirst="${D.plate}" data-tl="${r.link[1]}">${ico("search")}${r.link[2]}</button>` : "";
