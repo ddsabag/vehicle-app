@@ -3165,8 +3165,17 @@ async function fetchVehicle(plate, signal, onProgress, list){
   // in 10/2026), or has its licence deposited or was taken off the road by the police (about 2,550 taxis and other public vehicles, pubState)
   const one = async s => {
     const m = {};
-    try { res[s.key] = {rows: await byPlate(s, plate, signal, s.role === "main" && s.key !== "import" && s.key !== "public", m), hedge: m.hedge || ""}; }
-    catch (err) { if (err.name === "AbortError") throw err; res[s.key] = {rows: [], err: err.message, att: err.att || 1}; }
+    try {
+      res[s.key] = {rows: await byPlate(s, plate, signal, s.role === "main" && s.key !== "import" && s.key !== "public", m), hedge: m.hedge || ""};
+      // the technical register (km at the last test, first registration, changes made to the car) holds 96% of the active cars made since 2017 and
+      // none made before (22.12.2026). About once in 2,500 cars it answers "no rows" for a car it holds (20.12.2026): the page then showed no km, dropped the
+      // warning about a change in the car's structure, and said nothing. So an empty answer for such a car is asked once more (limit 101: not the
+      // answer DS_CACHE keeps); a second ask that fails leaves the car partial, and the page says so
+      if (s.key === "tech" && !list && !res.tech.rows.length) {
+        await activeP;
+        if (num((res.active.rows[0] || {}).shnat_yitzur) >= 2017) { res.tech = {rows: await ds(s.id, {mispar_rechev: plate}, 101, signal, undefined, 8000)}; if (res.tech.rows.length) reportErr("dataset_empty_tech"); }
+      }
+    } catch (err) { if (err.name === "AbortError") throw err; res[s.key] = {rows: [], err: err.message, att: err.att || 1}; }
     if (onProgress) onProgress(++done / (PLATE_SETS.length + 1));
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
