@@ -38,8 +38,9 @@ export const FILES = [
 ];
 // what each bot leaves behind: the branch it writes and how many hours old its last commit may be. A bot that runs green and writes nothing
 // looks healthy to every other check (ops review 22.12.2026). A daily bot has two days and 6 hours (one missed day passes; the visual review
-// three days, it waits for a guardian), a weekly one nine days, a monthly one 34. Not here: a bot that commits only when something changed
-// (Copy audit), the files in FILES, and the two detectors whose history is in the private repository (zombie.yml, vanished.yml)
+// three days, it waits for a guardian), a weekly one nine days, a monthly one 34. The vanished-cars detector (Sunday and Wednesday) six days:
+// its state is in a cache GitHub drops after 7 days without a run (data 22.12.2026). Not here: a bot that commits only when something changed
+// (Copy audit), the files in FILES, and the back-on-road detector, whose history is in the private repository (zombie.yml)
 export const OUT = [
   { b: "data-truth", wf: "Data truth", h: 54 }, { b: "seo-data", wf: "SEO data snapshot", h: 54 }, { b: "own-data", wf: "Ownership data mirror", h: 54 },
   { b: "app-guard-out", wf: "App guardian (real app)", h: 54 }, { b: "triage-out", wf: "Alert daily", h: 54 }, { b: "web-watch", wf: "Web watch", h: 54 },
@@ -47,6 +48,7 @@ export const OUT = [
   { b: "explore-out", wf: "Exploratory walk", h: 216 }, { b: "settlements-watch", wf: "Settlements", h: 216 }, { b: "seo-track", wf: "SEO daily digest", h: 216 },
   { b: "seo-weekly", wf: "SEO data snapshot", h: 216, part: "הטיוטה השבועית" }, { b: "camp-data", wf: "Campaign data snapshot", h: 216 },
   { b: "weekly-review", wf: "Weekly analytics report", h: 216, part: "סקירת החריגות" }, { b: "competitor-check", wf: "Competitor check", h: 34 * 24 },
+  { b: "vanished-data", wf: "Vanished cars", h: 144 },
 ];
 const STUCK_H = 12;   // a run that waits or runs this long is stuck: GitHub ends a job after 6 hours, and the longest queue here is under an hour
 const OFF_HE = { disabled_inactivity: "כבה אחרי 60 יום בלי פעילות במאגר", disabled_manually: "כובה ידנית", disabled_fork: "כבוי בפורק" };
