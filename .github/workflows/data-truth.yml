@@ -47,8 +47,46 @@ on:
 permissions:
   contents: write   # the data-truth branch
 jobs:
+  # GitHub starts the daily and the weekly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run
+  # ends here when the earlier one passed on the same page and scripts, and its answer was full and clean (ops + data 22.12.2026): both
+  # checks also end green when they found something or read too little, and then this run is the retry, or closes the alert after a fix.
+  # A run by hand (the check after a web deploy too) skips this job; the deep job has its own check
+  slot:
+    if: ${{ contains(fromJSON('["47 4 * * *", "17 1 * * 0"]'), github.event.schedule || inputs.schedule) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.full.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: "index.html .github/scripts/site-data-audit.mjs .github/scripts/site-data-truth.mjs .github/scripts/data-invariants.mjs"
+      - id: full
+        if: ${{ steps.slot.outputs.done == '1' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+        run: |
+          get() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=data-truth" -H 'accept: application/vnd.github.raw+json'; }
+          d=$(TZ=Asia/Jerusalem date +%F)
+          case "$SLOT" in
+            "47 4 * * *") get latest.json | jq -e --arg d "$d" '.d == $d and .cars >= 30 and .mism == 0' ;;
+            *) get invariants.json | jq -e --arg d "$d" '.d == $d and ([.checks[].ok] | length > 0 and all)' ;;
+          esac && echo "done=1" >> "$GITHUB_OUTPUT" || echo "today's answer was not full and clean: it runs"
   audit:
-    if: ${{ github.event.schedule == '47 4 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'audit') }}
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && (github.event.schedule == '47 4 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'audit')) }}
     runs-on: ubuntu-24.04   # Playwright 1.49.1 predates Ubuntu 26.04
     timeout-minutes: 75
     concurrency:
@@ -79,7 +117,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   invariants:
-    if: ${{ github.event.schedule == '17 1 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.job == 'invariants') }}
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && (github.event.schedule == '17 1 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.job == 'invariants')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     concurrency:
