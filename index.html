@@ -182,7 +182,7 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 .id-sub{margin:2px 0 0;color:var(--muted)}
 .id-nick{margin:0 0 2px;color:var(--accent);font-weight:800;font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
 .mini-plate{flex:0 0 auto;direction:ltr;background:var(--plate);color:#111;border:2px solid #0b0b0b;border-radius:6px;font:600 1rem var(--f-num);padding:2px 8px 2px 4px;display:flex;align-items:center;gap:6px}
-.mini-plate i{background:var(--il);width:8px;align-self:stretch;border-radius:2px}
+.mini-plate i{background:var(--il);width:8px;flex:none;align-self:stretch;border-radius:2px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}.pills.fstrip{gap:4px}.pills.fstrip .pill{font-size:.8125rem;padding:3px 7px;white-space:nowrap;gap:3px}.pills.fstrip .pill svg.i{display:none}.pills.fstrip+.pills{margin-top:-4px}
 .est-tag{margin:0 0 8px;padding:6px 10px;border-radius:10px;background:var(--soft);font-size:.875rem;line-height:1.5}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:.875rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft)}.pill svg.i{width:14px;height:14px}
@@ -337,7 +337,7 @@ a.row{color:var(--fg);text-decoration:none}a.row .t small{text-decoration:none}a
 .seg button{flex:1 1 0;min-width:max-content;border:0;background:transparent;border-radius:8px;padding:8px 6px;font-weight:700;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15),inset 0 0 0 1.5px var(--seg-ring)}   /* dark: card on soft was nearly the same colour (review 12.11), so the choice gets the accent */
 @media (max-width:379px){.seg button{padding-inline:2px}}@media (max-width:359px){.seg button{font-size:.875rem}}   /* "לפי המכשיר" and "ליטר ל-100 ק״מ" stay on one line on a small phone, also in the fallback font before Assistant has loaded (font-display:optional) */
-.link-btn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:10px 12px;font-weight:700;text-align:start}
+.link-btn{border:1px solid var(--line);background:transparent;border-radius:12px;padding:10px 14px;font-weight:700;text-align:start}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:16px;font-weight:700;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.2);width:max-content;max-width:calc(100vw - 32px);text-align:center}   /* left:50% alone would cap a long toast at half the screen */
 footer a{display:inline;padding:0;text-decoration:underline}
 .mini-plate{max-width:100%}.card table{display:block;max-width:100%;overflow-x:auto}.card table>tbody{display:table;width:100%}
@@ -496,7 +496,7 @@ button.cf-tile{cursor:pointer}
 .rlist li.dim{opacity:.6}
 .rhead{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .rhead time{font:500 .875rem var(--f-num);color:var(--muted)}
-.link-btn{display:flex;align-items:center;gap:8px;color:var(--fg);width:100%}
+.link-btn{display:flex;align-items:center;gap:8px;color:var(--accent);width:fit-content;max-width:100%}   /* a button's shape: blue words, as wide as its label; full width with dark words it read as a field to fill (design review 22.12) */
 .link-btn svg.i{color:var(--accent)}
 .lk-x{display:contents}   /* its words join the label's own text, so the label wraps as one run of words: as a flex item of its own, "השוואת" "מחירי" "ביטוח חובה" could not wrap between them and pushed the page sideways at a 200% font on a 360px phone */
 @media (max-width:359px){.bsteps .lk-x{display:none}}   /* one line on a 320px phone in any font: "בדיקת שעבוד", "השוואת ביטוח חובה" (the PDF keeps the whole words) */
@@ -906,6 +906,9 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 .chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);padding:0 14px 0 10px}.chead .ch-b.star:has(.ch-l):hover{filter:brightness(1.08)}.chead .ch-b.star:has(.ch-l):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.chead .ch-b.star:has(.ch-l) .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star:has(.ch-l) .ch-l{display:none}}
 .chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star:has(.ch-l) .ch-l{display:none}
+/* large text: when the plate does not fit (fitHead adds .tight), the share word and the documents word go too, and their icons stay: at 200% the digits ran
+   30px out of the plate at 390px and 60px at 360px, over the back arrow (design review 22.12) */
+.chead.tight .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b[data-act=share]:has(.ch-l) .ch-l{display:none}.chead.tight .ch-doc{padding:0 11px}.chead.tight .ch-doc .ch-dt{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.875rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -3358,7 +3361,7 @@ function buildInsights(D){
   const L = licOf(D), ln = licNote(L);
   if (ln) add(ln.level, ln.title, ln.text);
   else if (L && L.days <= 60) add("warn", "הטסט מתקרב", `רישיון הרכב בתוקף עד ${L.date}, ${L.days === 0 ? "היום" : L.days === 1 ? "מחר" : "בעוד " + L.days + " ימים"}.`);
-  if (D.kmPerYear) {
+  if (D.kmPerYear && !D.isCancelled) {   // the km pace is a buyer's question: a car off the road gets none («ק״מ סביר»)
     const ratio = D.kmPerYear / AVG_KM_YEAR;
     const base = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת ממוצע של כ-${fmtN(AVG_KM_YEAR)} ק״מ לרכב פרטי`;
     const caveat = ` (לפי הטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ", " + fmtDate(v.mivchan_acharon_dt)}).`;
@@ -3669,7 +3672,7 @@ function renderResult(){
   // the owner's own word, so a shared report or PDF leaves it out (data-priv)
   const nick = D.kind !== "model" && D.plate && (savedItem(D.plate) || {}).nick;
   html.push(`<section class="card id-card">
-    <div class="id-top"><div>${nick ? `<p class="id-nick" data-priv><bdi>${esc(nick)}</bdi></p>` : ""}<h2 class="id-title${D.title.length > 26 ? " long" : ""}" id="resHead" tabindex="-1">${esc(D.title)}</h2><p class="id-sub">${joinIsolated(!empty(v.shnat_yitzur) && !simpleOn() ? D.sub.split(" · ").slice(1) : D.sub.split(" · "))}</p></div>
+    <div class="id-top"><div>${nick ? `<p class="id-nick" data-priv><bdi>${esc(nick)}</bdi></p>` : ""}<h1 class="id-title${D.title.length > 26 ? " long" : ""}" id="resHead" tabindex="-1">${esc(D.title)}</h1><p class="id-sub">${joinIsolated(!empty(v.shnat_yitzur) && !simpleOn() ? D.sub.split(" · ").slice(1) : D.sub.split(" · "))}</p></div>
       <span class="mini-plate"><i></i>${fmtPlate(D.plate)}</span>${cmpBtn}</div>
     ${!simpleOn() && facts.some(Boolean) ? `<div class="pills fstrip" aria-label="עובדות עיקריות">${facts.filter(Boolean).join("")}</div>` : ""}
     ${pills.length && !simpleOn() ? `<div class="pills">${pills.join("")}</div>` : ""}
@@ -3700,7 +3703,7 @@ function renderResult(){
   if ((D.errs && D.errs.some(x => x.key !== "recall")) || D.modelErr) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
   if (!window.AndroidApp && !IS_IOS) html.push(appBox(D));
   html.push(`</div><div class="mainc">`);
-  const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file")).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
+  const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file") && (k !== "buy" || !D.isCancelled)).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
   if (!tabs.some(([k]) => k === currentTab)) currentTab = "overview";
   if (simpleOn()) html.push(simpleCard(D));
   else {
@@ -4574,7 +4577,7 @@ function tabOverview(D){
     const icon = {bad:"alert", warn:"alert", info:"info", ok:"check"};
     html.push(card("מידע חשוב שעלה מהנתונים", "bulb", "amber",
       `<ul class="insights">${ins.map(i => {
-        const todo = insightTodo(i.title);
+        const todo = D.isCancelled ? "" : insightTodo(i.title);   // a car off the road gets no buying step («בקשו הנחה במחיר»; design review 22.12)
         // flags (bad, warn) stay open; notes (info, ok) are one line each and open on tap, so the screen is not a wall of text
         if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"${i.svc ? ' data-svc="1"' : ""}><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
         return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}>${ico(icon[i.level])}<div><b>${esc(i.title)}</b><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></li>`;
@@ -4610,11 +4613,14 @@ function tabOverview(D){
   if (stats.length) html.push(`<div class="stats">${stats.map(([k,val,u,c]) => `<div class="stat ${c}${stats.length === 1 ? " wide" : ""}"><div class="k">${esc(k)}</div><div class="v">${esc(val)}${u ? `<span class="u">${esc(u)}</span>` : ""}</div></div>`).join("")}</div>`);
 
   const noTest = noTestFor(D);
+  // «עלה לכביש» and «רישום ראשון» in the same month are one date said twice: one row, the more precise of the two (design review 22.12)
+  const ymOf = x => (m => m ? m[1] + m[2].padStart(2, "0") : "")(String(x ?? "").match(/^(\d{4})-?(\d{1,2})/)), dayOf = x => /^\d{4}-?\d{2}-?\d{2}/.test(String(x ?? ""));
+  const oneDate = !empty(v.moed_aliya_lakvish) && !empty(v.rishum_rishon_dt) && ymOf(v.moed_aliya_lakvish) === ymOf(v.rishum_rishon_dt), firstOnly = oneDate && dayOf(v.rishum_rishon_dt) && !dayOf(v.moed_aliya_lakvish);
   html.push(card("רישוי וטסט", "doc", "blue", facts([
     !noTest && ["טסט אחרון", e(toDate(v.mivchan_acharon_dt) && fmtDate(v.mivchan_acharon_dt))],
     !noTest && [licKey(v), e(toDate(v.tokef_dt) && fmtDate(v.tokef_dt))],
-    ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
-    ["רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
+    !firstOnly && ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
+    (!oneDate || firstOnly) && ["רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
     D.isCancelled && ["ירד מהכביש", e(v.bitul_dt && fmtDate(v.bitul_dt))],
     D.isCancelled && ["סיבה", e(v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
@@ -4646,7 +4652,7 @@ function tabOverview(D){
   html.push(card("שינויים ברכב", "wrench", "teal", modsCard(v)));
   html.push(...towHtml);
   // the share at the end of the overview, with a small copy of the picture (not on the owner's own car, whose header holds "מסמכים")
-  if (D.plate && !isMine(D) && !reportBuild) html.push(`<section class="card share-end"><span class="thumb" aria-hidden="true"></span><div><b>שולחים למישהו שמתלבט איתכם?</b><p>תמונה אחת עם מה שחשוב, וקישור לדוח.</p><button type="button" class="btn" data-act="share" data-from="end">${ico("share")}שיתוף</button></div></section>`);
+  if (D.plate && !isMine(D) && !reportBuild && !D.isCancelled) html.push(`<section class="card share-end"><span class="thumb" aria-hidden="true"></span><div><b>שולחים למישהו שמתלבט איתכם?</b><p>תמונה אחת עם מה שחשוב, וקישור לדוח.</p><button type="button" class="btn" data-act="share" data-from="end">${ico("share")}שיתוף</button></div></section>`);
   if (!evFirst) html.push(evCard);
   html.push(fdBox(D, "result"));
   return html.join("");
@@ -6367,7 +6373,7 @@ function buildReport(D, full, biz){
   // with no recalls section, the checked line says what was checked (opened below with every details)
   else if (ck) parts.push(ck.outerHTML);
   // the owner's file holds the private service log and documents, so it is never part of a shared report (its own history PDF leaves out costs and notes)
-  const recTab = recTabOf(D), tabs = (full ? REPORT_TABS : REPORT_TABS.filter(([k]) => k === (currentTab === "file" ? "overview" : currentTab))).filter(([k]) => k !== "recalls" || recTab);
+  const recTab = recTabOf(D), tabs = (full ? REPORT_TABS : REPORT_TABS.filter(([k]) => k === (currentTab === "file" ? "overview" : currentTab))).filter(([k]) => (k !== "recalls" || recTab) && (k !== "buy" || !D.isCancelled));   // a car off the road has no buying section
   if (!full && !biz && simpleOn()) parts.push(simpleCard(D));
   else { reportBuild++; try { for (const [k, t] of tabs) { if (full) parts.push(`<h3 class="rep-sec">${t}</h3>`); parts.push(TAB_FN()[k](D)); } } finally { reportBuild--; } }
   parts.push(`<p class="rep-foot">${biz ? bizFoot(biz) : "המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il, ואינו מחליף נסח רישום רשמי. " + BRAND_FOOT}</p>`);
@@ -8045,7 +8051,7 @@ function renderBulk(){
   const html = [];
   if (PRO_LOCK && !isBiz()) html.push(proLockCard("בדיקת כמה רכבים בבת אחת", "הדביקו רשימת מספרי רישוי וקבלו טבלה אחת עם טסט, ריקולים ובעלויות לכל רכב. אפשר לייצא לאקסל ולהפיק דוח PDF עם המיתוג שלכם."));
   else html.push(card("רשימת מספרי רישוי", "doc", "blue", `<p style="margin:0 0 8px">הדביקו רשימת מספרי רישוי, אחד בכל שורה או מופרדים בפסיק (עד ${BULK_MAX}), ותקבלו טבלה אחת: טסט, ריקולים ובעלויות לכל רכב. אפשר להדביק ישר מאקסל.</p>
-    <textarea class="inp" id="bulkIn" rows="6" placeholder="76-543-21&#10;44-444-44" dir="ltr">${esc(BULK_TEXT)}</textarea>
+    <textarea class="inp" id="bulkIn" rows="6" placeholder="76-543-21&#10;44-444-44" dir="ltr" aria-label="רשימת מספרי רישוי">${esc(BULK_TEXT)}</textarea>
     <button type="button" class="link-btn" data-act="bulkRun" style="margin-top:8px">${ico("search")}בדיקת הרשימה</button>
     <div id="bulkOut">${BULK.length ? bulkTable(false) : ""}</div>`, `${PT("PRO עסקי")}`));
   $("#out").innerHTML = toolHead("בדיקת כמה רכבים") + html.join(""); updateSavedBar(); window.scrollTo({top: 0});
