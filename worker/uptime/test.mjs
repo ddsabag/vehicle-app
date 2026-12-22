@@ -284,6 +284,29 @@ x = await tick(env, T("2026-10-20T05:20:00Z"));
 ok(x.tg.length === 1 && x.tg[0].text.split("\n").filter(l => l.startsWith("• ")).length === 20 && /\nועוד 6 פניות\n/.test(x.tg[0].text) && /^<b>🟠 לטיפול היום · מייל<\/b>\n☀️ <b>פניות שהגיעו בלילה<\/b>\n• פנייה התקבלה ב-19\.10 06:00\n• פנייה בנושא תקלה באפליקציה התקבלה ב-23:00\n/.test(x.tg[0].text),
   "26 pointers: 20 lines, 'ועוד 6', the old one dated " + JSON.stringify(x.tg));
 ok(![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "all listed pointers deleted");
+// a mail that did not reach the inbox ("p:f:<hash>", written by luchit-mail): waits for its due time, then rings once, beside the night's own lines
+const stuckAt = { c: "mail:privacy", at: "2026-10-19T11:05:00Z", due: "2026-10-20T11:05:00Z", why: "x" };
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:f:aa": stuckAt, "p:3": { c: "mail:crash", at: "2026-10-19T23:05:00Z" } }) };
+x = await tick(env, T("2026-10-20T05:20:00Z"));
+ok(x.tg.length === 1 && !/לא עברו/.test(x.tg[0].text) && env.ALERTS.m.has("p:f:aa") && !env.ALERTS.m.has("p:3"), "before its due time a stuck mail stays out of the ring and keeps its key " + JSON.stringify(x.tg));
+x = await tick(env, T("2026-10-20T11:00:00Z"));
+ok(x.tg.length === 0 && env.ALERTS.m.has("p:f:aa"), "still not due: nothing");
+tgDown = true; x = await tick(env, T("2026-10-20T11:10:00Z")); tgDown = false;
+ok(env.ALERTS.m.has("p:f:aa"), "a failed ring keeps the stuck mail's key");
+x = await tick(env, T("2026-10-20T11:20:00Z"));
+ok(x.tg.length === 1 && x.tg[0].disable_notification === false && /^<b>🟠 לטיפול היום · מייל<\/b>\n📪 <b>פניות שלא עברו לג'ימייל כבר יותר מיממה<\/b>\n• פנייה בנושא פרטיות או מחיקה התקבלה ב-19\.10 14:05\n👉 מה לעשות: לענות לכתובת/.test(x.tg[0].text) && !env.ALERTS.m.has("p:f:aa"),
+  "due: one loud ring with the date, the key gone " + JSON.stringify(x.tg));
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:f:aa": { ...stuckAt, due: "2026-10-20T03:00:00Z" }, "p:f:bb": { c: "mail:other", at: "2026-10-19T03:00:00Z", due: "2026-10-20T03:00:00Z" }, "p:3": { c: "mail:crash", at: "2026-10-19T23:05:00Z" } }) };
+x = await tick(env, T("2026-10-20T03:10:00Z"));
+ok(x.tg.length === 0 && env.ALERTS.m.has("p:f:aa"), "due at night: waits for the morning");
+x = await tick(env, T("2026-10-20T05:10:00Z"));
+ok(x.tg.length === 1 && (x.tg[0].text.match(/🟠 לטיפול היום · מייל/g) || []).length === 1 && /☀️ <b>פניות שהגיעו בלילה<\/b>\n• פנייה בנושא תקלה באפליקציה התקבלה ב-02:05\n👉[^\n]*\n\n📪 <b>[^\n]*\n• פנייה התקבלה ב-19\.10 06:00\n• פנייה בנושא פרטיות או מחיקה התקבלה ב-19\.10 14:05\n👉/.test(x.tg[0].text)
+  && ![...env.ALERTS.m.keys()].some(k => k.startsWith("p:")), "both kinds in one ring, each with its own to-do " + JSON.stringify(x.tg));
+// a pointer whose read failed is neither told nor dropped: the next tick tells it (until 22.12.2026 it was deleted unread)
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:4": { c: "mail:privacy", at: "2026-10-19T23:05:00Z" } }) };
+{ const get = env.ALERTS.get; env.ALERTS.get = async (k, t) => { if (k === "p:4") throw new Error("kv read"); return get.call(env.ALERTS, k, t); };
+  x = await tick(env, T("2026-10-20T05:10:00Z")); ok(x.tg.length === 0 && env.ALERTS.m.has("p:4"), "a failed read keeps the pointer");
+  env.ALERTS.get = get; x = await tick(env, T("2026-10-20T05:20:00Z")); ok(x.tg.length === 1 && !env.ALERTS.m.has("p:4"), "and the next tick rings"); }
 
 // 9. GitHub heartbeat: 4 checks a day, armed after first sight, over 28 h old -> one daytime alert (+ email in page mode)
 reset(); env = { ...PAGE(), ALERTS: seeded() };

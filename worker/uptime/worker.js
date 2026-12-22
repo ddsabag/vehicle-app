@@ -28,7 +28,8 @@ const MAIL_CLS = { privacy: "פרטיות או מחיקה", crash: "תקלה ב�
 // the shared message shape of .github/scripts/tg-text.mjs (a Worker is one file, so the few lines it needs are copied): classification line, short text, what to do
 const TAG = { down: "<b>🔴 דחוף · אתר</b>", back: "<b>✅ בוצע · אתר</b>", mail: "<b>🟠 לטיפול היום · מייל</b>", gh: "<b>🟠 לטיפול היום · בוטים</b>", info: "<b>🔵 לידיעה · בוטים</b>" };
 const TODO = { down: '👉 מה לעשות: לפתוח את luchit.app בטלפון, ברשת סלולרית. אם גם שם הוא לא נפתח, לכתוב בשרשור "תפעול, בוטים ומייל". אם הוא נפתח, כנראה תקלה רגעית, וההודעה הבאה תגיד שהוא חזר.',
-  mail: "👉 מה לעשות: לענות מהג'ימייל. הפרטים בהודעות השקטות מהלילה.", gh: '👉 מה לעשות: לבדוק ב-githubstatus.com אם יש תקלה אצל GitHub. אם אין, לכתוב בשרשור "תפעול, בוטים ומייל".' };
+  mail: "👉 מה לעשות: לענות מהג'ימייל. הפרטים בהודעות השקטות מהלילה.",
+  stuck: '👉 מה לעשות: לענות לכתובת שבהודעה השקטה מאותה שעה, ולכתוב בשרשור "תפעול, בוטים ומייל" כדי לברר למה.', gh: '👉 מה לעשות: לבדוק ב-githubstatus.com אם יש תקלה אצל GitHub. אם אין, לכתוב בשרשור "תפעול, בוטים ומייל".' };
 
 // >>> alert-lib v1
 const QUIET = { tz: "Asia/Jerusalem", dayStart: 8, dayEnd: 22 };   // CI: must equal alert.mjs QUIET
@@ -424,15 +425,22 @@ async function tick(env) {
     for (const id of back) u.probes[id].back = null;   // a failed line is sent again on the next OK tick
 
   // the ring for luchit-mail's night pointers: listed on every daytime tick (84 lists/day of the free 1,000), so a pointer written
-  // just after 08:00 or late in KV's list still rings the same morning; one older than 12 h shows its date
+  // just after 08:00 or late in KV's list still rings the same morning; one older than 12 h shows its date. A pointer "p:f:<hash>" is a
+  // mail that did not reach the inbox (22.12.2026): it waits here until its `due` (a day), and luchit-mail removes it when the mail passes
   if (day) try {
     const names = (await within(env.ALERTS.list({ prefix: "p:" }))).keys.map(k => k.name);
-    const ptr = (await Promise.all(names.map(k => within(env.ALERTS.get(k, "json")).catch(() => null)))).filter(x => x && ms(x.at) > 0).sort((a, b) => ms(a.at) - ms(b.at));
-    const ring = ptr.slice(0, 20).map(x => { const c = MAIL_CLS[String(x.c).split(":").pop()], at = ilTime(new Date(ms(x.at)));
-      return `• ${c ? "פנייה בנושא " + c : "פנייה"} התקבלה ב-${now - ms(x.at) > 12 * 36e5 ? at : at.slice(-5)}`; });
-    if (ptr.length > 20) ring.push(`ועוד ${ptr.length - 20} פניות`);
-    if (!ring.length || await send(`${TAG.mail}\n☀️ <b>פניות שהגיעו בלילה</b>\n${ring.join("\n")}\n${TODO.mail}`))   // a failed ring keeps the keys
-      await Promise.all(names.map(k => within(env.ALERTS.delete(k)).catch(() => {})));   // a key left behind expires by its TTL (48 h)
+    const got = await Promise.all(names.map(async k => ({ k, v: await within(env.ALERTS.get(k, "json")).catch(() => ({ due: "9999-12-31" })) })));   // a failed read: the next tick tries again
+    const due = got.filter(x => !(ms(x.v?.due) > now)), ptr = due.filter(x => x.v && ms(x.v.at) > 0).sort((a, b) => ms(a.v.at) - ms(b.v.at));
+    const part = (stuck, head, todo) => {
+      const l = ptr.filter(x => x.k.startsWith("p:f:") === stuck).map(x => x.v);
+      const rows = l.slice(0, 20).map(x => { const c = MAIL_CLS[String(x.c).split(":").pop()], at = ilTime(new Date(ms(x.at)));
+        return `• ${c ? "פנייה בנושא " + c : "פנייה"} התקבלה ב-${now - ms(x.at) > 12 * 36e5 ? at : at.slice(-5)}`; });
+      if (l.length > 20) rows.push(`ועוד ${l.length - 20} פניות`);
+      return rows.length ? [`${head}\n${rows.join("\n")}\n${todo}`] : [];
+    };
+    const ring = [...part(false, "☀️ <b>פניות שהגיעו בלילה</b>", TODO.mail), ...part(true, "📪 <b>פניות שלא עברו לג'ימייל כבר יותר מיממה</b>", TODO.stuck)];
+    if (!ring.length || await send(`${TAG.mail}\n${ring.join("\n\n")}`))   // a failed ring keeps the keys
+      await Promise.all(due.map(x => within(env.ALERTS.delete(x.k)).catch(() => {})));   // a key left behind expires by its TTL (48 h)
   } catch (e) { console.log("morning ring: KV failed, next tick retries:", String(e).slice(0, 120)); }
 
   // GitHub watch: armed once a heartbeat was seen; over 28 h old (UP.stale) = day alert by day, at most once per 22.5 h, email in page mode
