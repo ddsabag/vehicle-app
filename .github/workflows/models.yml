@@ -2,7 +2,7 @@ name: Model names
 on:
   schedule:
     # monthly, the 5th: before the magazine (6th 08:07) rebuilds the model pages from models.json. 07:10 is well after market.yml (04:40)
-    # and clear of SEO auto-publish (10:40/18:40, same main-writer group: a third queued run would cancel a pending one)
+    # and clear of the other writers of main (group main-writer: they wait for each other)
     - cron: "10 7 5 * *"
   workflow_dispatch:
     inputs:
@@ -15,6 +15,7 @@ permissions:
 concurrency:
   group: main-writer
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   update:
     runs-on: ubuntu-24.04
