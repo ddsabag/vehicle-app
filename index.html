@@ -74,6 +74,7 @@
   --f-body:"Assistant",system-ui,"Segoe UI",Arial,sans-serif;
   --f-num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --shadow:0 1px 2px rgba(20,30,50,.06),0 2px 8px rgba(20,30,50,.04); --leaf-ink:#456a14;
+  --sw-off:#7b8596; /* the off track of every switch, one value for both themes (3.7:1 on the light card, 4.2:1 on the dark one) */
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -618,7 +619,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .vd.n{color:var(--fg);font-weight:700}
 .vd.ok{color:var(--ok);font-weight:700}.vd.bad{color:var(--bad);font-weight:700}.dtab .g,.sum3 .g{color:var(--ok)}.dtab .w,.sum3 .w{color:var(--warn)}.dtab .r,.sum3 .r{color:var(--bad)}.dtab td.g,.dtab td.w,.dtab td.r{font-weight:700}
 .sum3{display:flex;gap:6px;margin:10px 0}.sum3 div{flex:1;background:var(--soft);border-radius:10px;padding:6px;text-align:center;font-size:.875rem;color:var(--muted)}.sum3 b{display:block;font-size:1.375rem}
-.kinds{display:flex;flex-direction:column;gap:2px}.kinds label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:.875rem;cursor:pointer}.kinds input[type=checkbox]{order:2;appearance:none;-webkit-appearance:none;flex:none;margin:0;width:48px;height:28px;border-radius:999px;background:#7b8596;position:relative;transition:background .15s}.kinds input[type=checkbox]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}.kinds input[type=checkbox]:checked{background:var(--accent)}.kinds input[type=checkbox]:checked::after{transform:translateX(-20px);content:"✓";color:var(--il);font:800 14px/22px var(--f-body);text-align:center}.kinds input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media (prefers-reduced-motion:reduce){.kinds input[type=checkbox],.kinds input[type=checkbox]::after{transition:none}}.doc-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.doc-add .inp{flex:1 1 160px;min-width:0}
+.kinds{display:flex;flex-direction:column;gap:2px}.kinds label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:.875rem;cursor:pointer}.kinds input[type=checkbox]{order:2;appearance:none;-webkit-appearance:none;flex:none;margin:0;width:48px;height:28px;border-radius:999px;background:var(--sw-off);position:relative;transition:background .15s}.kinds input[type=checkbox]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}.kinds input[type=checkbox]:checked{background:var(--accent)}.kinds input[type=checkbox]:checked::after{transform:translateX(-20px);content:"✓";color:var(--il);font:800 14px/22px var(--f-body);text-align:center}.kinds input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media (prefers-reduced-motion:reduce){.kinds input[type=checkbox],.kinds input[type=checkbox]::after{transition:none}}.doc-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.doc-add .inp{flex:1 1 160px;min-width:0}
 .doc-acts{display:flex;gap:2px;flex:0 0 auto}
 .doc-view{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px}
 .doc-view img{max-width:100%;max-height:100%;object-fit:contain}
@@ -1018,9 +1019,9 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 .arow .acal{width:auto;margin:0;flex:0 0 auto;padding:8px 12px}
 .arow .t{flex:1;min-width:0;display:grid;justify-items:start;gap:3px}.arow .t small{color:var(--muted);font-size:.875rem}.arow .mini-plate{font-size:.875rem;padding:2px 7px 2px 3px}
 .aoff .sw{opacity:.45}.anote{background:var(--warn-bg)}.anote b{color:var(--warn)}.anote .t{flex:1;min-width:0}.anote .link-btn{width:auto;flex:0 0 auto;background:var(--card);color:var(--accent)}
-/* one switch for the whole app (alerts and settings): the off track #7b8596 is seen on the card (3.7:1 light, 4.2:1 dark; it was 1.24:1 here and 2.88:1 in
+/* one switch for the whole app (alerts and settings): the off track (--sw-off) is seen on the card (3.7:1 light, 4.2:1 dark; it was 1.24:1 here and 2.88:1 in
    settings), and the on knob carries a tick, so the state is not told by colour alone (design review 22.12) */
-.sw{position:relative;width:48px;height:28px;flex:0 0 auto;border:0;border-radius:999px;background:#7b8596;padding:0;transition:background .15s}
+.sw{position:relative;width:48px;height:28px;flex:0 0 auto;border:0;border-radius:999px;background:var(--sw-off);padding:0;transition:background .15s}
 .sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
 .sw[aria-checked=true]{background:var(--accent)}.sw[aria-checked=true]::after{transform:translateX(-20px);content:"✓";color:var(--il);font:800 14px/22px var(--f-body);text-align:center}
 .akinds{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:4px 14px}
