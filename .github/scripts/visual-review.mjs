@@ -12,7 +12,8 @@
 // A pull request (--pr, wave B of the ops review, 22.12.2026) is judged against main: a shot that is main's to the pixel keeps main's
 // verdict, the rest are looked at now, all in one run, and a finding is new when main does not have it. Once for each page the pull request
 // brings (--code): a push that leaves the page as it was is not judged again. The result, one line and the report, goes to --result, which the
-// workflow puts on the pull request as a check.
+// workflow puts on the pull request as a check. On main --base is the pull requests' state: a shot that looks as the one judged there (by the
+// same rule) takes its verdict once both looks are done, so a release that was judged on its way to main is not looked at again the night after.
 // Report only (until its false findings are measured): a finding never fails a run. No key, VISUAL_REVIEW=off or no screenshots: it skips.
 // An API error: the shots wait for the next run, and the router hears ai:shots (summary), or ai:key (day) when the key or the credit is
 // the cause; the next good run closes them. Only a crash of this script is red, which Failure alert reports (summary).
@@ -26,6 +27,7 @@
 // Node 20, node: builtins and ./claude.mjs (its SDK installed by the workflow). Commands:
 //   node visual-review.mjs --source app|ui --shots DIR --state DIR [--code ID] [--mode batch|sync] [--run URL]
 //       for a pull request also: --pr NUMBER|BRANCH --base DIR (main's state) [--words FILE (its index.html)] [--result FILE] [--sha COMMIT]
+//       for main: [--base DIR (the pull requests' state)]
 //   node visual-review.mjs selftest     offline: made-up screenshots, a fake API
 import fs from "node:fs";
 import path from "node:path";
@@ -253,6 +255,7 @@ const lv = x => { const k = LEVELS.indexOf(x); return k < 0 ? 1 : 3 - k; };   //
 const weight = i => lv(i.severity) * lv(i.confidence);
 const worth = e => (e.first?.issues || []).filter(i => weight(i) >= BAR);   // the first look's points the second look checks
 const score = e => Math.max(0, ...(e.first?.issues || []).map(weight));
+const whole = e => !!e.first && !e.first.failed && (score(e) < BAR || (!!e.second && !e.second.failed));   // both looks are done: another run may take it
 // one defect, as two looks quote it: the same kind, and the same text or, from 4 characters, one inside the other ("12-345-6" and
 // "12-345-67"), spaces aside; a short text such as a badge's "1" only as itself
 const flat = t => String(t || "").replace(/\s+/g, "");
@@ -328,6 +331,7 @@ export async function run(o) {
   if (!api) { if (env.ANTHROPIC_API_KEY && !/ANTHROPIC_API_KEY/.test(why)) await tell(false, why, false, o); return stop(why); }   // a key without the SDK is a broken install, not off; AI=off or no credit cycle is off (claude.mjs gate)
   const st = loadState(o.state), at = new Date(IO.now()).toISOString(), day = at.slice(0, 10), month = at.slice(0, 7), code = o.code || "";
   const main = o.pr ? loadState(o.base || path.join(o.state, "no-base")) : null, was = o.pr ? st.prs[o.pr] : null;
+  const pulls = !o.pr && o.base ? loadState(o.base) : null;   // on main: what was judged on the pull requests
   const own = pr => path.join(o.state, "reports", String(pr).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 80) + ".md");   // its last report, for the check of a later commit
   if (was && code && was.code === code && !was.left) {   // a push that did not touch the page: the answer it had stands, with its findings
     note(`pull request ${o.pr}: this page was judged already (${was.title})`);
@@ -338,23 +342,27 @@ export async function run(o) {
   }
   if (st.month !== month) Object.assign(st, { month, used: { first: 0, second: 0 } });
   const before = Object.fromEntries(Object.entries(st.shots).map(([k, e]) => [k, e.second?.issues || []]));
+  // a point keeps the night it was first confirmed: on this shot, or on another shot or under an earlier V (the same kind and text)
+  const since = (key, i) => [(before[key] || []).find(x => x.kind === i.kind)?.since, st.known.find(k => alike(k, i))?.since, day].filter(Boolean).sort()[0];
   const picture = (dir, k) => path.join(dir, "reviewed", k + ".png"), judged = k => picture(o.state, k);
   const keep = s => { fs.mkdirSync(path.dirname(judged(s.key)), { recursive: true }); fs.copyFileSync(s.file, judged(s.key)); };
   // 1. a shot that looks as the one judged before keeps its verdict: on the same app code a clock or a date may differ, on new code not one
-  // pixel. A pull request asks main's pictures first, and its verdict there is main's. The picture kept is always the last one, so a date that
-  // moved while the code stood still does not make tomorrow's page look new
-  const fresh = [];
+  // pixel. A pull request asks main's pictures first, and its verdict there is main's; main asks the pull requests' last, and a point taken from
+  // there starts on main tonight. The picture kept is always the last one, so a date that moved while the code stood still does not make
+  // tomorrow's page look new
+  const fresh = [], from = [...(main ? [[o.base, main.shots, "main"]] : []), [o.state, st.shots, ""], ...(pulls ? [[o.base, pulls.shots, "pull"]] : [])];
+  const here = (key, e) => (e.second?.issues ? { ...e, second: { ...e.second, issues: e.second.issues.map(i => ({ ...i, since: since(key, i) })) } } : e);
   for (const s of list) {
     const now = read(s.file); let b;   // decoded only when the bytes differ: most of a page's screens come out byte for byte the same
     s.same = false;
-    for (const [dir, shots, theirs] of [...(main ? [[o.base, main.shots, true]] : []), [o.state, st.shots, false]]) {
-      const e = shots[s.key], then = e ? read(picture(dir, s.key)) : null;
+    for (const [dir, shots, by] of from) {
+      const e = shots[s.key], then = e && (by !== "pull" || whole(e)) ? read(picture(dir, s.key)) : null;
       if (!then) continue;
       let same = then.equals(now);
       if (!same) { b ??= tryPng(now) || false; const a = b && tryPng(then);
-        same = !!a && (!theirs && e.code === code ? changed(a, b) < SAME : a.w === b.w && a.h === b.h && a.rgb.equals(b.rgb)); }
+        same = !!a && (by !== "main" && e.code === code ? changed(a, b) < SAME : a.w === b.w && a.h === b.h && a.rgb.equals(b.rgb)); }
       if (same) {
-        st.shots[s.key] = { ...e, code }; s.same = true; s.theirs = theirs; keep(s); break;
+        st.shots[s.key] = { ...(by === "pull" ? here(s.key, e) : e), code }; s.same = true; s.theirs = by === "main"; s.pull = by === "pull"; keep(s); break;
       }
     }
     if (!s.same) fresh.push(s);
@@ -405,12 +413,10 @@ export async function run(o) {
       const a = IO.claude.answer(res.msg), js = !a.why && J(a.text);
       if (/^refusal/.test(a.why)) { e.second = { refused: a.why, at }; continue; }
       if (!js || !Array.isArray(js.checked)) { flop(a.why || "the answer was not the JSON asked for"); continue; }
-      const asked = worth(e), n = asked.length, seen = before[s.key] || [];
+      const asked = worth(e), n = asked.length;
       const kept = sift(js.checked.filter(c => c && c.real === true).map(c => issue(c, s.n || 99)));
       const no = js.checked.filter(c => c && c.real === false && c.claim >= 1 && c.claim <= n);
-      // a point keeps the night it was first confirmed: on this shot, or on another shot or under an earlier V (the same kind and text)
-      const since = i => [seen.find(x => x.kind === i.kind)?.since, st.known.find(k => alike(k, i))?.since, day].filter(Boolean).sort()[0];
-      e.second = { ...kept, issues: kept.issues.map(i => ({ ...i, since: since(i) })),
+      e.second = { ...kept, issues: kept.issues.map(i => ({ ...i, since: since(s.key, i) })),
         rejected: no.length, ...(no.length ? { notes: no.map(c => ({ claim: clip(asked[c.claim - 1].what, 160), why: clip(c.why, 200) })) } : {}), at };
       delete e.tries2;
     }
@@ -438,7 +444,7 @@ export async function run(o) {
   const unsure = list.filter(s => st.shots[s.key]?.first?.issues?.length && score(st.shots[s.key]) < BAR).length;
   const rejected = list.reduce((n, s) => n + (st.shots[s.key]?.second?.rejected || 0), 0);
   const misreads = list.reduce((n, s) => n + (st.shots[s.key]?.first?.misread || 0) + (st.shots[s.key]?.second?.misread || 0), 0);
-  const counts = { shots: list.length, kept: list.filter(s => s.same).length, ...(main ? { main: list.filter(s => s.theirs).length } : {}), first: first.length, second: second.length, waitingFirst: fresh.length - first.length,
+  const counts = { shots: list.length, kept: list.filter(s => s.same).length, ...(main ? { main: list.filter(s => s.theirs).length } : pulls ? { pulls: list.filter(s => s.pull).length } : {}), first: first.length, second: second.length, waitingFirst: fresh.length - first.length,
     waitingSecond: pending.length, unsure, errors: errors.length, findings: findings.length, new: findings.filter(f => f.new).length, rejected, misreads,
     left: list.filter(s => st.shots[s.key]?.code !== code || pending.some(p => p.shot === s.key)).length };   // without a full verdict on this page
   const report = { v: V, at, source: o.source, dir: path.basename(o.state), ...(o.pr ? { pr: o.pr } : {}), run: o.run || "", code, mode: o.mode, counts, month: { first: st.used.first, second: st.used.second, caps: CAPS }, findings, pending,
@@ -464,7 +470,7 @@ export async function run(o) {
   }
   summary(md);
   if (o.pr) { const { conclusion, title } = verdict(report); result({ conclusion, title, summary: md }); }
-  say(`visual review ${o.source}${o.pr ? ` for ${/^\d+$/.test(o.pr) ? "pull request " : ""}${o.pr}` : ""}: ${counts.shots} shots, ${counts.kept} kept their verdict${main ? ` (${counts.main} are main's)` : ""}, ${counts.first} first looks, ${counts.second} second looks, `
+  say(`visual review ${o.source}${o.pr ? ` for ${/^\d+$/.test(o.pr) ? "pull request " : ""}${o.pr}` : ""}: ${counts.shots} shots, ${counts.kept} kept their verdict${main ? ` (${counts.main} are main's)` : counts.pulls ? ` (${counts.pulls} judged on a pull request)` : ""}, ${counts.first} first looks, ${counts.second} second looks, `
     + `${counts.findings} findings (${counts.new} new), ${counts.waitingFirst + counts.waitingSecond} waiting, ${counts.errors} errors`);
   for (const f of findings.filter(x => x.new).slice(0, 10)) say(`::notice title=Visual review: ${f.kind} (${f.severity})::${f.shot}, part ${f.part}, ${clip(f.where, 80)}: ${clip(f.what, 200)}`);
   if (errors.length) note(`${errors.length} of ${sent} requests got no answer (${report.errors.slice(0, 3).join("; ")}); those shots wait for the next run`);
@@ -496,7 +502,7 @@ export function reportMd(r) {
   const order = (a, b) => (b.new - a.new) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || a.kind.localeCompare(b.kind) || a.shot.localeCompare(b.shot);
   return [`### Visual review (${r.source}${r.pr ? `, ${/^\d+$/.test(r.pr) ? "pull request " : ""}${r.pr}` : ""}): ${c.findings} findings, ${c.new} new`, "",
     `${r.at.slice(0, 16).replace("T", " ")} UTC${r.run ? `, screenshots of ${r.run}` : ""}. Report only: nothing here fails a run.${r.pr ? " New: main does not have it." : ""}`, "",
-    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}${r.pr ? `, ${c.main} of them main's to the pixel` : ""}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
+    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}${r.pr ? `, ${c.main} of them main's to the pixel` : c.pulls ? `, ${c.pulls} of them judged on a pull request` : ""}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
     + `waiting for a second look: ${c.waitingSecond}; with first-look points under the bar only (not sent on): ${c.unsure}; points the second look rejected: ${c.rejected}; `
     + `typos dropped as misreadings (a word the app's text does not have): ${c.misreads}; `
     + `requests without an answer: ${c.errors}.`,
@@ -759,6 +765,27 @@ async function selftest() {
       ok(out().conclusion === "neutral" && /2 of 3 shots not judged$/.test(out().title), "over the cap: the check says how many shots were not judged");
       CAPS.prFirst = c.prFirst; fake.calls = []; await pr("s1", { pr: "149" }); ok(fake.calls.filter(p => p.model === MODELS.first).length === 2 && !/not judged/.test(out().title), "the same page again: the shots that waited are judged"); }
     IO.env = {}; await pr("t1", { pr: "150" }); ok(out().conclusion === "neutral" && /^not judged: no ANTHROPIC_API_KEY/.test(out().title), "no key: the check says it was not judged"); IO.env = { ANTHROPIC_API_KEY: "test" }; }
+
+  // the night after a release: what its pull request was judged on is not looked at again
+  { const md = path.join(tmp, "rel-main"), ps = path.join(tmp, "rel-pr"), sh = path.join(tmp, "rel-shots"), rm = () => J(fs.readFileSync(path.join(md, "report.json"), "utf8"));
+    const k = n => `api35/411-f100/shots/411-f100__light__${n}.png`, one = (c, dots = 0) => pic(54, 120, (x, y) => (y === 9 && x < dots ? [0, 0, 0] : [c, 90, (x + y) & 255]));
+    const HOME = k("home__tour-home"), CAR = k("car__check-check"), ALERTS = k("alerts__tour-alerts"), CARS = k("cars__tour-cars"), SHEET = k("sub-compareSheet__compare-compare");
+    const night = code => run({ source: "app", shots: sh, state: md, base: ps, code, mode: "sync" }), pr = (n, code) => run({ source: "app", shots: sh, state: ps, base: md, pr: n, code, mode: "sync" });
+    clock = Date.parse("2026-12-14T02:40:00Z"); tree(sh, { [HOME]: one(1), [CAR]: one(2), [ALERTS]: one(3), [CARS]: one(4) }); fake.calls = []; await night("m1");
+    ok(fake.calls.length === 5 && rm().counts.pulls === 0 && rm().counts.new === 1, "main before any pull request was judged: every shot is looked at");
+    // the pull request draws two screens again, one with main's own finding, and brings a sheet with a defect
+    clock += 864e5; tree(sh, { [CAR]: one(8), [ALERTS]: one(9), [SHEET]: one(6) }); await pr("151", "p1");
+    // released: the same page, and by then a date moved on one of its screens
+    clock += 864e5; tree(sh, { [ALERTS]: one(9, 6) }); fake.calls = []; await night("p1");
+    ok(!fake.calls.length && rm().counts.pulls === 3 && rm().counts.kept === 5 && rm().counts.left === 0 && /3 of them judged on a pull request/.test(fs.readFileSync(path.join(md, "report.md"), "utf8")),
+      "the night after the release: the three screens it brought keep the verdict of its pull request, main's own two keep theirs, nothing is sent");
+    ok(rm().findings.map(f => `${f.text} ${f.since} ${f.new}`).sort().join() === "12-345-6 2026-12-14 false,השוואה 2026-12-16 true", "its finding starts on main that night; the one main had keeps its first night");
+    clock += 864e5; await night("p1"); ok(!fake.calls.length && rm().counts.pulls === 0 && rm().counts.kept === 5 && rm().counts.new === 0, "from then on the verdicts are main's own");
+    // what the pull request did not finish, or drew otherwise on another page, main looks at itself
+    { const c = { ...CAPS }; CAPS.runSecond = 0; tree(sh, { [SHEET]: one(70) }); await pr("152", "p2"); Object.assign(CAPS, c); }
+    fake.calls = []; await night("p2"); ok(fake.calls.length === 2 && rm().counts.pulls === 0 && rm().counts.left === 0, "a verdict that waited for its second look is not taken: main asks both");
+    tree(sh, { [ALERTS]: one(20) }); await pr("153", "p3"); tree(sh, { [ALERTS]: one(20, 1) }); fake.calls = []; await night("p4");
+    ok(fake.calls.length === 1 && rm().counts.pulls === 0, "another page and one pixel apart: looked at again"); }
 
   fs.rmSync(tmp, { recursive: true, force: true });
   IO.out = print;

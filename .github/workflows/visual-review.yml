@@ -11,7 +11,8 @@ name: Visual review
 # in place of branch next since wave B of the ops review, 22.12.2026, agreed with product): after a guardian passed on it, once for each page
 # it brings. Only the screens that differ from main's are looked at; the answer is a check on the pull request's commit ("Visual review:
 # answer (ui)" or "(app)"), green or neutral, never red. A pull request that leaves the page and the app as they are gets no review. Its state
-# and report live apart from main's (pr-app/, pr-ui/ on the same branch), so main's first night of a finding stays new.
+# and report live apart from main's (pr-app/, pr-ui/ on the same branch), so main's first night of a finding stays new. After the release main
+# takes the verdicts its pull request was given, for the screens that look the same: no screen is paid for twice.
 # A manual run reviews one run of the two guardians (run_id), in a Batch too unless mode is sync: a run on main as main's, any other branch's
 # as a pull request's. Off main the alert router is dry.
 on:
@@ -82,9 +83,9 @@ jobs:
           code() { c=$(git rev-parse "$1:index.html" | cut -c1-12); [ "$SRC" = ui ] || c="$c.$(git ls-tree "$1:android" | grep -v 'release-notes\.txt$' | sha1sum | cut -c1-12)"; echo "$c"; }
           get "$SHA"; CODE=$(code "$SHA")
           # main's runs keep their state and report in app/ and ui/. A pull request (or, by hand, any other branch) has pr-app/ and pr-ui/
-          DIR=$SRC; PR=""
+          DIR=$SRC; BASE="pr-$SRC"; PR=""
           if [ "$BR" != main ]; then
-            DIR="pr-$SRC"; PR=$(jq -r '[(.pull_requests // [])[] | select(.base.ref == "main") | .number][0] // ""' run.json)
+            DIR="pr-$SRC"; BASE=$SRC; PR=$(jq -r '[(.pull_requests // [])[] | select(.base.ref == "main") | .number][0] // ""' run.json)
             if [ "$EVENT" != workflow_dispatch ]; then
               if [ -z "$PR" ]; then echo "::notice::run $ID is of a pull request that closed since, or that does not go to main: no review"; echo "none=1" >> "$GITHUB_OUTPUT"; exit 0; fi
               # what the pull request itself brings: its page against the page it started from
@@ -94,7 +95,7 @@ jobs:
             [ -n "$PR" ] || PR=$BR
             git show "$SHA:index.html" > "$RUNNER_TEMP/page.html"   # its words, for the look at typos
           fi
-          { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "code=$CODE"; echo "url=$URL"; echo "sha=$SHA"; echo "pr=$PR"; } >> "$GITHUB_OUTPUT"
+          { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "base=$BASE"; echo "code=$CODE"; echo "url=$URL"; echo "sha=$SHA"; echo "pr=$PR"; } >> "$GITHUB_OUTPUT"
           echo "$SRC screenshots of $URL (${SHA::7}), app code $CODE${PR:+, for $PR}"
       - name: Its screenshots
         if: ${{ steps.run.outputs.none != '1' }}
@@ -140,6 +141,7 @@ jobs:
           DRY_RUN: ${{ github.ref_name != 'main' && '1' || '0' }}   # off main the router sends nothing
           SRC: ${{ steps.run.outputs.source }}
           DIR: ${{ steps.run.outputs.dir }}
+          BASE: ${{ steps.run.outputs.base }}   # the other side's state: main's for a pull request, the pull requests' for main
           CODE: ${{ steps.run.outputs.code }}
           RUN_URL: ${{ steps.run.outputs.url }}
           PR: ${{ steps.run.outputs.pr }}   # empty for main
@@ -147,7 +149,7 @@ jobs:
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'batch' }}
         run: |
           node .github/scripts/visual-review.mjs --source "$SRC" --shots shots --state "vr-out/$DIR" --code "$CODE" --mode "$MODE" --run "$RUN_URL" \
-            --pr "$PR" --base "vr-out/$SRC" --words "$RUNNER_TEMP/page.html" --result "$RUNNER_TEMP/answer.json" --sha "$SHA"
+            --pr "$PR" --base "vr-out/$BASE" --words "$RUNNER_TEMP/page.html" --result "$RUNNER_TEMP/answer.json" --sha "$SHA"
       # where the release is decided: a check on the pull request's commit. A comment would mail everyone on it at every push
       - name: The answer on the pull request
         if: ${{ !cancelled() && steps.run.outputs.pr != '' }}
