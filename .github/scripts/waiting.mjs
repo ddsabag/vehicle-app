@@ -67,11 +67,19 @@ async function getJSON(url, dl, token) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return await r.json();
 }
-// workflow files on disk: [{file, name, scheduled}] (dynamic, so renamed or merged workflows need no edit here)
+// every cron line names days of the month, 20 days apart or more: a monthly job, by its schedule and not by its past runs. wfLate reads the past, and a
+// job that ran weekly until lately (zombie.yml to 22.12.2026) would be called late every month until its old runs leave the list
+export function monthly(s) {
+  const dom = [...s.matchAll(/^\s*-\s*cron:\s*["']([^"']+)["']/gm)].map(m => m[1].trim().split(/\s+/)[2]);
+  if (!dom.length || dom.some(d => d.startsWith("*"))) return false;
+  const days = [...new Set(dom.join(",").split(",").flatMap(p => { const [a, b = a] = p.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); }))].sort((x, y) => x - y);
+  return Math.max(...days.map((d, i) => (i ? d - days[i - 1] : d + 28 - days[days.length - 1]))) >= 20;
+}
+// workflow files on disk: [{file, name, scheduled, monthly}] (dynamic, so renamed or merged workflows need no edit here)
 export function wfFiles(dir = WF_DIR) {
   return fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f)).sort().map(file => {
     const s = fs.readFileSync(path.join(dir, file), "utf8");
-    return { file, name: ((/^name:\s*(.+?)\s*$/m.exec(s) || [])[1] || file).replace(/^["']|["']$/g, ""), scheduled: /^\s*schedule:/m.test(s) };
+    return { file, name: ((/^name:\s*(.+?)\s*$/m.exec(s) || [])[1] || file).replace(/^["']|["']$/g, ""), scheduled: /^\s*schedule:/m.test(s), monthly: monthly(s) };
   });
 }
 async function workflows(env, now, dl, list, late) {
@@ -83,7 +91,7 @@ async function workflows(env, now, dl, list, late) {
   await Promise.all(list.map(async w => {
     const a = byPath.get(".github/workflows/" + w.file), name = a?.name || w.name;
     if (a && a.state !== "active") { off.push({ name, state: a.state }); return; }   // GitHub lists deleted files too: only files on disk count
-    if (!w.scheduled) return;
+    if (!w.scheduled || w.monthly) return;
     try {
       const r = await Promise.race([getJSON(`${api}/${encodeURIComponent(w.file)}/runs?event=schedule&per_page=6`, dl, tok), late]);
       if (!r) { unchecked++; return; }
@@ -316,6 +324,13 @@ async function selftest() {
     ok(fileStale(F("meta"), { u: "2026-10-16" }, Date.parse("2026-10-18T23:30:00Z")) === null, "catalog: UTC dates, not Jerusalem dates");
     const real = wfFiles();
     ok(real.some(w => w.file === "weekly-analytics.yml" && w.scheduled) && real.some(w => w.file === "alert-check.yml" && !w.scheduled), "workflow files read from disk");
+    const cron = (...l) => monthly("on:\n  schedule:\n" + l.map(c => `    - cron: "${c}"\n`).join(""));
+    ok(cron("7 7 3 * *") && cron("7 7 3 * *", "7 9 3 * *") && real.some(w => w.file === "zombie.yml" && w.monthly), "a monthly job is known by its cron lines");
+    ok(!cron("30 5 2-31 * *", "30 5 1 * *") && !cron("17 5 1-3 * *", "17 5 18-19 * *") && !cron("7 7 3 * *", "27 5 * * 1") && !cron("5 5 * * *") && !cron(), "daily in two lines, twice a month, a weekly line beside it: not monthly");
+    const was = { "runs:models.yml": { workflow_runs: [20, 27, 34, 41].map(d => ({ created_at: iso(NOW - d * D) })) } }, lateWith = async m => {
+      globalThis.fetch = net({ state: stateRes(STATE), ...was }); setEnv(ENV);
+      return (await collect(ENV, NOW, WFS.map(w => ({ ...w, monthly: m })))).wf.late.some(w => w.name === "Model names"); };
+    ok(await lateWith(false) && !(await lateWith(true)), "weekly runs and then 20 days without one: late, unless the job is monthly now");
 
     // layout snapshot (shadow)
     let x = await run();
