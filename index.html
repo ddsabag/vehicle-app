@@ -699,7 +699,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .insp .row .copy-btn{flex:0 0 auto}
 .go.sm{width:48px;height:auto;min-height:46px}
 #mres .row small{color:var(--muted);display:block}
-#mres .row > svg.i{margin-inline-start:auto;color:var(--muted)}
+#mres .row > svg.i{margin-inline-start:auto;color:var(--muted);transform:rotate(90deg)}   /* a model opens its own screen: the chevron points inward, as in «כלים», not down like a list that opens */
 #mres .row > svg.i use[href="#i-chev"]{}
 #mres .row .t{flex:1;min-width:0}
 .years{gap:8px}.years .chip{font-size:1rem;padding:8px 14px}
@@ -1043,6 +1043,8 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <a class="skip" id="skipMain" href="#out">דילוג לתוכן הראשי</a>
 <svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/><path d="M14 4h6v6"/><path d="M20 4 11 13"/></symbol>
+  <symbol id="i-access" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="7" r="1.2"/><path d="M7.5 9.8 12 11l4.5-1.2M12 11v3.2M9.6 18l2.4-3.8 2.4 3.8"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2 2 9.3l6.9-1z"/></symbol>
@@ -1204,7 +1206,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
           <p class="note">עוזר לשפר את לוחית. לא נשלחים מספרי רישוי או פרטים אישיים.</p>
         </div>
         <a class="set-go" href="https://luchit.app/privacy.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-lock"/></svg><span class="t"><b>מדיניות פרטיות</b></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
-        <a class="set-go" href="https://luchit.app/accessibility/" target="_blank" rel="noopener"><svg class="i"><use href="#i-users"/></svg><span class="t"><b>הצהרת נגישות</b></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
+        <a class="set-go" href="https://luchit.app/accessibility/" target="_blank" rel="noopener"><svg class="i"><use href="#i-access"/></svg><span class="t"><b>הצהרת נגישות</b></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
         <a class="set-go" href="https://luchit.app/terms/" target="_blank" rel="noopener"><svg class="i"><use href="#i-doc"/></svg><span class="t"><b>תנאי שימוש</b></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
         <button class="set-go danger" type="button" id="clearRecent"><svg class="i"><use href="#i-trash"/></svg><span class="t"><b>מחיקת היסטוריית החיפושים</b></span></button>
         <button class="set-go danger" type="button" id="clearSaved"><svg class="i"><use href="#i-trash"/></svg><span class="t"><b>מחיקת כל הרכבים שלי</b></span></button>
@@ -1940,7 +1942,7 @@ function proLockCard(title, text){
   return card(title, "star", "amber", `<p style="margin:0">${esc(text)}</p><button type="button" class="link-btn" data-act="proInfo">הצטרפות ל-PRO</button>`, `${PT("PRO")}`);
 }
 const foldKey = t => "fold:" + t;
-const FOLD_DEFAULT = new Set(["שאלות נפוצות", "בעלות", "מסירות בתקופה", "שינויים ברכב", "היסטוריית בעלויות", "ריקולים שנפתחו לדגם", "בדקנו גם", "מסמכים", "הוצאות שרשמתם", "נתוני הדגם", "משקלים וצמיגים", "בטיחות", "אבזור", "סביבה", "מספרי זיהוי", "כמה מותר לגרור", "שווי שימוש (רכב צמוד)"]);
+const FOLD_DEFAULT = new Set(["שאלות נפוצות", "בעלות", "מסירות בתקופה", "שינויים ברכב", "היסטוריית בעלויות", "ריקולים שנפתחו לדגם", "בדקנו גם", "מסמכים", "הוצאות שרשמתם", "נתוני הדגם", "משקלים וצמיגים", "בטיחות", "אבזור", "סביבה", "מספרי זיהוי", "כמה מותר לגרור", "שווי שימוש (רכב צמוד)", "שווי שימוש (רכב צמוד, הערכה)"]);   // the usage value card carries both titles (with an amount it says «הערכה»)
 const foldDef = t => FOLD_DEFAULT.has(t) || /^סימני גיול/.test(t);
 const isFolded = t => { try { const k = localStorage.getItem(foldKey(t)); return k === null ? foldDef(t) : k === "1"; } catch { return foldDef(t); } };
 const card = (title, icon, color, inner, extra) => {
@@ -2474,7 +2476,7 @@ function settlementCard(D){
   if (!list.length) return "";
   const full = !PRO_LOCK || atLeast("pro");
   const items = list.map(s => `<li class="stl ${s.st === "ok" ? "ok" : "wait"}"><div class="stl-h"><b>${esc(s.t)}</b><span class="stl-st">${s.st === "ok" ? ico("check") + "אושר" : ico("clock") + "ממתין לאישור"}</span></div>${stlSoon(s)}${full
-    ? `<div class="stl-b"><small>מה מגיע</small>${esc(s.b)}</div><p class="note" style="margin:6px 0 0">${esc(s.cond)}${s.low ? " ההתאמה לרכב הזה פחות ודאית." : ""}</p><button type="button" class="link-btn" data-url="${esc(s.url)}">${ico("search")}לדף ההסדר אצל היבואן</button>` : ""}</li>`).join("");
+    ? `<div class="stl-b"><small>מה מגיע</small>${esc(s.b)}</div><p class="note" style="margin:6px 0 0">${esc(s.cond)}${s.low ? " ההתאמה לרכב הזה פחות ודאית." : ""}</p><button type="button" class="link-btn" data-url="${esc(s.url)}">${ico("ext")}לדף ההסדר אצל היבואן</button>` : ""}</li>`).join("");
   return card("ייתכן שמגיעה לכם הטבה מהסדר פשרה", "scale", "amber",
     `<p class="est-tag"><b>התאמה משוערת לפי דגם ושנתון</b>, לא רשומה אישית של הרכב. לא מצאנו אישור שהרכב הזה נכלל בהסדר.</p><p style="margin:0 0 8px">${list.length === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב." : `נמצאו ${list.length} הסדרי פשרה שעשויים לחול על הרכב.`}</p><ul class="stls">${items}</ul>${full ? `<p class="note">לפי הודעות היבואנים והעיתונות, נכון ל-${stlAsOf()}. הזכאות נקבעת לפי הרכב (לפעמים לפי מספר שלדה), וייתכן שהמועד חלף. לפני תיקון בתשלום כדאי לבדוק מול היבואן.</p>` : `<p class="note">פרטי ההטבה, התנאים והקישור ליבואן זמינים ב-PRO.</p><button type="button" class="link-btn" data-act="proInfo">הצטרפות ל-PRO</button>`}`, `<span class="count">${list.length}</span>`);
 }
@@ -4661,7 +4663,7 @@ const pendPill = r => r.fits === true ? `<span class="pill warn">בשנת היי
 function importerBtn(D){
   if (isDemo(D)) return "";   // the sample car's recall is made up: no link to a real importer's site
   const imp = importerRecall(D), copy = D.plate ? (imp.vin ? D.vin || D.plate : D.plate) : "";
-  return `<button type="button" class="link-btn" data-url="${esc(imp.url)}"${copy ? ` data-copyfirst="${esc(copy)}"` : ""}>${ico("search")}${imp.gov ? "חיפוש במאגר הריקולים של משרד התחבורה" : `בדיקת ריקולים וקמפיינים באתר ${esc(imp.name)}`}</button>
+  return `<button type="button" class="link-btn" data-url="${esc(imp.url)}"${copy ? ` data-copyfirst="${esc(copy)}"` : ""}>${ico("ext")}${imp.gov ? "חיפוש במאגר הריקולים של משרד התחבורה" : `בדיקת ריקולים וקמפיינים באתר ${esc(imp.name)}`}</button>
     <p class="note" style="margin:6px 0 0">${[copy && "מספר הרישוי יועתק, ותדביקו אותו באתר.", imp.gov ? `ל${esc(imp.name || "יבואן הזה")} לא מצאנו עמוד בדיקה לפי מספר רישוי, ובמאגר של משרד התחבורה מחפשים לפי יצרן ודגם.` : "באתר היבואן מופיעות גם קריאות שירות שאינן ריקול בטיחותי.", !imp.gov && imp.note && esc(imp.note)].filter(Boolean).join(" ")}</p>`;
 }
 /* The "checked" line above the tabs, for a car with no open recall and no settlement (with either, the recalls tab says it all): one line closed,
@@ -4911,7 +4913,7 @@ function transferBlock(D, full, print){
     : xferSide(D) ? "המאגרים שנוגעים להעברה ענו, ולא מצאנו בהם חסם. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
-  const link = r => r.link && !print ? `<button type="button" class="link-btn" data-url="${r.link[0]}" data-copyfirst="${D.plate}" data-tl="${r.link[1]}">${ico("search")}${r.link[2]}</button>` : "";
+  const link = r => r.link && !print ? `<button type="button" class="link-btn" data-url="${r.link[0]}" data-copyfirst="${D.plate}" data-tl="${r.link[1]}">${ico("ext")}${r.link[2]}</button>` : "";
   return `<div class="xfer${fix ? " fix" : ""}"><div class="qsec">אפשר להעביר בעלות?<small>${fix ? (fix === 1 ? "דבר אחד להסדיר" : `${fix} דברים להסדיר`) : regs ? "בדיקה חלקית" : "לא נמצא חסם"}</small></div>
     <p class="xsum">${sum}</p>${shown.length ? `<ul class="xrows">${shown.map(r => `<li class="${r.k}"><span class="xk" aria-hidden="true">${XK[r.k]}</span><span>${esc(r.t)}${link(r)}</span></li>`).join("")}</ul>` : ""}
     ${full ? `<p class="note xend"><b>משלמים רק במעמד העברת הבעלות.</b> דמי ההעברה מופיעים בדף האגרות של משרד התחבורה, שמתעדכן כל אפריל.</p>${print ? "" : `<button type="button" class="link-btn" data-url="${FEE_SOURCE}" data-tl="gov">${ico("doc")}דף האגרות של משרד התחבורה</button>`}` : ""}</div>`;
@@ -5077,8 +5079,8 @@ function buySteps(D, print){
   const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
     : `<p class="note">ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
   return {
-    1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "search", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
-       ${lk("https://www.gov.il/apps/police/stolencar/", "search", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}
+    1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "ext", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
+       ${lk("https://www.gov.il/apps/police/stolencar/", "ext", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}
        ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>`}`],
     2: ["המוכר והמסמכים", `<ul class="bq"><li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li><li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
     3: ["בפגישה עם הרכב", `<ul class="bq">${meet.map(t => `<li>${t}</li>`).join("")}</ul>`],
@@ -8028,11 +8030,12 @@ function bulkRow(D){
 }
 function bulkTable(running, total){
   const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate));
-  const n = l => BULK.filter(r => !r.nf && r.lvl === l).length, nfc = BULK.filter(r => r.nf).length;
+  // a plate the registers do not hold is «לא נמצאו», apart from one a connection error left unchecked («לא נבדקו»; design review 22.12)
+  const n = l => BULK.filter(r => !r.nf && r.lvl === l).length, nfound = BULK.filter(r => r.nf === "לא נמצא").length, nchk = BULK.filter(r => r.nf && r.nf !== "לא נמצא").length;
   // a list longer than the free check: say what was checked, and on the website where a larger fleet can go (the app links nowhere: Play's payment rules)
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   return `${over}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
-    <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נבדקו</div>` : ""}</div>
+    <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfound ? `<div><b>${nfound}</b>לא נמצאו</div>` : ""}${nchk ? `<div><b>${nchk}</b>לא נבדקו</div>` : ""}</div>
     <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "מקוריות: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.recalls ? `<b class="r">${r.recalls}</b>` : "—"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם.</p><div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
