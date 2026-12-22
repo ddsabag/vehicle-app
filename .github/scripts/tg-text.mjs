@@ -75,6 +75,13 @@ export const RETRY = new Set(["Data guard", "Fuel price", "Ministry watch", "Web
 // alert-noise review: the 8.11 run failed only on "adb ETIMEDOUT"). Real verdicts (NO_ALERT, NO_RUN_AFTER_REBOOT, blocking findings,
 // no result) and a failed build always ring as before.
 export const RETRY_INFRA = new Set(["App guardian (real app)"]);
+// Re-run once also when the same code already passed on main in the last 30 hours (slot-done.mjs `passed`: every file of the guardian's own
+// pull_request list is the same), whatever the finding: then the test phone, the browser or the network is the likely cause (product and ops
+// 22.12.2026, Dudu's plan of that day; the App guardian of 22.12 08:03 failed on code that had passed at 03:31). Passed on the second try =
+// one quiet "תוקן לבד" and a line in the morning ledger; failed again = told as any failure.
+export const RETRY_SAME = new Set(["App guardian (real app)", "UI guardian (browser)"]);
+// what failure-alert.yml may do for a workflow: "1" = re-run once, "0" = never, else the conditions that allow it, separated by a space
+export const retryKind = wf => (RETRY.has(wf) ? "1" : [RETRY_INFRA.has(wf) && "infra", RETRY_SAME.has(wf) && "same"].filter(Boolean).join(" ") || "0");
 // (a phone setting lost on every Android version fails the publish job, whose re-run would read the same results again: not listed)
 const INFRA = [/"verdict": "ERROR",?\s[^]*?"error": "[^"]*\b(adb|ETIMEDOUT)\b/, /Timeout waiting for emulator to boot/];
 const FINDING = /"verdict": "(NO_ALERT|NO_RUN_AFTER_REBOOT|ALERT_SHOWN)"|blocking findings|no result \(app-real\.cjs/;
@@ -106,7 +113,7 @@ export function wfFailure(what, runName, level, url) {
 }
 
 // CLI for shell callers: node tg-text.mjs bot "<workflow name>"   |   node tg-text.mjs tag <kind> <area>   |   node tg-text.mjs selftest
-//   node tg-text.mjs retry "<workflow name>"   prints 1 when the failure alert may re-run it once by itself
+//   node tg-text.mjs retry "<workflow name>"   prints 1 when the failure alert may re-run it once by itself, "infra", "same" or both when only then
 //   node tg-text.mjs wf <failed|repeat|lost|fixed|again> "<run name>" "<workflow name>" "<url>"   prints "0" or "1" (silent) on the first line, then the HTML text
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [cmd, a, b] = process.argv.slice(2);
@@ -116,7 +123,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const r = wfFailure(what, run, level, url);
     console.log((r.silent ? "1" : "0") + "\n" + r.text);
   } else if (cmd === "bot") console.log(botName(a));
-  else if (cmd === "retry") console.log(RETRY.has(a) ? "1" : RETRY_INFRA.has(a) ? "infra" : "0");
+  else if (cmd === "retry") console.log(retryKind(a));
   else if (cmd === "infra") {   // stdin: the failed log; exit 0 = emulator only (re-run once), 1 = a finding or unknown
     let t = ""; for await (const c of process.stdin) t += c;
     process.exit(infraOnly(t) ? 0 : 1);
@@ -145,7 +152,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(!g.silent && g.text.startsWith("<b>🟠 לטיפול היום") && g.text.includes("👉"), "wf again loud");
     ok(!RETRY.has("Android build") && !RETRY.has("Social publish") && !RETRY.has("Magazine") && RETRY.has("Data guard"), "retry list");
     for (const w of RETRY) ok(BOTS[w], "retry name known " + w);
-    for (const w of RETRY_INFRA) ok(BOTS[w] && !RETRY.has(w), "infra retry name known, not in RETRY " + w);
+    for (const w of [...RETRY_INFRA, ...RETRY_SAME]) ok(BOTS[w] && !RETRY.has(w), "conditional retry name known, not in RETRY " + w);
+    ok(retryKind("App guardian (real app)") === "infra same" && retryKind("UI guardian (browser)") === "same" && retryKind("Data guard") === "1" && retryKind("Android build") === "0" && retryKind("Social publish") === "0", "retry kinds");
     const L = (job, ...lines) => lines.map(x => `${job}\tA real alert\t2026-11-08T08:06:44.9Z ${x}`).join("\n");
     const adbErr = L("alerts (31)", ' "verdict": "ERROR",', ' "error": "Error: spawnSync adb ETIMEDOUT\\n    at Object.spawnSync"');
     ok(infraOnly(adbErr), "infra: ERROR with adb ETIMEDOUT (8.11)");
