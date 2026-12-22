@@ -5,7 +5,7 @@ name: SEO auto-publish
 # workflow, on main; before the 24 h are over it does nothing). Until 22.12.2026 a run looked twice a day, 36 runs a month with nothing staged and
 # nothing published. To bring it back: the two schedule lines below, and a line in NO_BACKUP of worker/uptime/test.mjs (a second start could publish twice).
 # Two jobs: "check" (notices, tags, the 24 h window) holds no lock; only a change that is due reaches "publish", which alone joins
-# main-writer (a run waiting there cancels another waiting data writer, which Failure alert then reports loudly).
+# main-writer, where the writers of main wait for each other, each in its turn.
 on:
   push:
     branches: [seo-auto]
@@ -51,6 +51,7 @@ jobs:
     concurrency:
       group: main-writer
       cancel-in-progress: false
+      queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
     steps:
       - uses: actions/checkout@v7
         with:

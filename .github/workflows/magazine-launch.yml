@@ -41,6 +41,7 @@ permissions:
 concurrency:
   group: ${{ inputs.part == 'dry' && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   launch:
     # format() keeps an unset variable a string: GitHub compares null and '0' as numbers (both 0), so a bare vars.X != '0' skipped every run

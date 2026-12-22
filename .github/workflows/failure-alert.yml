@@ -2,11 +2,12 @@ name: Failure alert
 # One Telegram message (loud) when a scheduled, push-triggered or hand-started production workflow crashes on main without having sent its own alert.
 # Scripts that already alert on their own finish green on purpose, so this only fires for the failures nobody else reported (e.g. a build or a job that died).
 # Runs by hand (workflow_dispatch) on main count too since 5.11.2026: the backup clock (luchit-uptime, 2.11) starts the daily and weekly bots by hand
-# when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The next-branch UI checks
-# are left out: the person who started them sees the result.
+# when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The checks of a
+# branch are left out: the person who started them sees the result.
 # Pull-request runs and runs from a fork are left out too: a fork's branch may be named main (24.10 ops review).
-# A run cancelled before any job started is not a failure when a newer run of the same workflow took its place (that run redoes the work); one pushed out of the shared
-# main-writer queue by another workflow lost its work and is reported loudly, as is one cancelled mid-job (e.g. a timeout).
+# A run cancelled before any job started is not a failure when a newer run of the same workflow took its place (that run redoes the work); one that another workflow
+# pushed out of a shared queue lost its work and is reported loudly, as is one cancelled mid-job (e.g. a timeout). In main-writer, the queue of the workflows that
+# write main, nothing is pushed out since "queue: max" (22.12.2026): every waiting run gets its turn.
 # A run whose only cancelled jobs never started (e.g. SEO auto-publish's publish job pushed out of the queue after its check job ran) counts as cancelled before it started.
 # A repeat failure (the previous run of the same workflow on main also failed, in one of the same jobs, at most 26 h earlier, with no manual run that succeeded in between
 # and no run in between in which one of those jobs ran and passed; in Site smoke test, SEO daily digest, Magazine and Data truth, whose jobs are skipped by the kind of run, a green

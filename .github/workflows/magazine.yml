@@ -51,6 +51,7 @@ concurrency:
   # the articles commit to main and share its queue; the newsletter only reads, as before, and the comparison writes only its own branch
   group: ${{ (github.event_name == 'push' || inputs.part == 'newsletter') && 'newsletter' || inputs.part == 'ai-test' && 'magazine-ai-test' || inputs.part == 'answers-test' && 'model-answers-test' || 'main-writer' }}
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   article:
     # the part is picked by the cron line that fired (github.event.schedule), not by the clock, since GitHub starts scheduled runs late;
