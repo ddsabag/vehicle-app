@@ -7,7 +7,12 @@
 // The first look (claude-haiku-5-5) sees every shot that is new or changed; the second look (claude-sonnet-5-5) sees only the shots the
 // first look found something on, and confirms or rejects each point. A finding is a point the second look confirmed. A shot that looks as
 // the one judged before (under 0.2% of its pixels changed: the clock, a date) on the same app code keeps that verdict and is not sent
-// again, so a quiet night costs next to nothing and a finding is new only on the night it first appears.
+// again, so a quiet night costs next to nothing and a finding is new only on the night it first appears. On new app code a shot keeps its
+// verdict only when not one pixel differs, since a changed word moves too few pixels to count (22.12.2026: 201 of 314 pages after a release).
+// A pull request (--pr, wave B of the ops review, 22.12.2026) is judged against main: a shot that is main's to the pixel keeps main's
+// verdict, the rest are looked at now, all in one run, and a finding is new when main does not have it. Once for each page the pull request
+// brings (--code): a push that leaves the page as it was is not judged again. The result, one line and the report, goes to --result, which the
+// workflow puts on the pull request as a check.
 // Report only (until its false findings are measured): a finding never fails a run. No key, VISUAL_REVIEW=off or no screenshots: it skips.
 // An API error: the shots wait for the next run, and the router hears ai:shots (summary), or ai:key (day) when the key or the credit is
 // the cause; the next good run closes them. Only a crash of this script is red, which Failure alert reports (summary).
@@ -20,6 +25,7 @@
 // bounded without a dollar figure in public; beyond a cap the rest waits for the next run, the oldest verdict first.
 // Node 20, node: builtins and ./claude.mjs (its SDK installed by the workflow). Commands:
 //   node visual-review.mjs --source app|ui --shots DIR --state DIR [--code ID] [--mode batch|sync] [--run URL]
+//       for a pull request also: --pr NUMBER|BRANCH --base DIR (main's state) [--words FILE (its index.html)] [--result FILE] [--sha COMMIT]
 //   node visual-review.mjs selftest     offline: made-up screenshots, a fake API
 import fs from "node:fs";
 import path from "node:path";
@@ -33,7 +39,7 @@ export const V = 5;   // the prompt and the schemas: a new V judges every shot a
 // 4: the second look judges the defect itself, more carefully, and says why it rejects a point; 5: a cut placeholder and a cut at a large
 // font are defects, which the second look had read as allowed)
 export const MODELS = { first: "claude-haiku-5-5", second: "claude-sonnet-5-5" };
-export const CAPS = { runFirst: 300, runSecond: 40, monthFirst: 4000, monthSecond: 400 };
+export const CAPS = { runFirst: 300, runSecond: 40, monthFirst: 4000, monthSecond: 400, prFirst: 420 };   // prFirst: a pull request has one run, so every shot fits in it
 // a point goes on to the second look from severity x confidence 3 up (each high 3, medium 2, low 1): medium/medium, low but sure, high but
 // unsure. In the first real run (28.10, 66 app shots) every true defect came at 4 or more and every point below 3 the second look kept was
 // a false one, so points under the bar stay first-look notes, counted in the report, at no cost
@@ -46,7 +52,7 @@ const PRICE = { [MODELS.first]: [0.10, 0.50], [MODELS.second]: [2, 10] };
 
 const IO = { env: process.env, out: s => process.stdout.write(s + "\n"), now: () => Date.now(), claude, router: () => import("./alert.mjs"),
   lexicon: () => lexicon(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")),
-  pub: () => fs.readFileSync(new URL("../seo-data.pub.pem", import.meta.url), "utf8"), wait: { minutes: 90, every: 30 } };   // a Batch: most end in minutes; at 90 the rest is cancelled and waits
+  pub: () => fs.readFileSync(new URL("../seo-data.pub.pem", import.meta.url), "utf8"), wait: { minutes: 90, every: 30 }, prWait: 30 };   // a Batch: most end in minutes; at 90 the rest is cancelled and waits. Someone waits for a pull request: 30
 const J = s => { try { return JSON.parse(s); } catch { return null; } };
 const read = f => { try { return fs.readFileSync(f); } catch { return null; } };
 
@@ -260,21 +266,28 @@ export function loadState(dir) {
   const j = J(read(path.join(dir, "state.json"))) || {};
   const prior = Object.values(j.shots || {}).flatMap(e => (e?.second?.issues || []).map(i => ({ kind: i.kind, text: i.text, since: i.since, seen: e.seen || i.since })));
   const known = [...(Array.isArray(j.known) ? j.known : []), ...prior].filter(k => k && KINDS.includes(k.kind) && flat(k.text) && /^\d{4}-\d{2}-\d{2}$/.test(k.since || ""));
-  return { v: V, month: j.month || "", used: { first: j.used?.first || 0, second: j.used?.second || 0 }, shots: j.v === V && j.shots ? j.shots : {}, fails: j.v === V && j.fails ? j.fails : {}, known };
+  return { v: V, month: j.month || "", used: { first: j.used?.first || 0, second: j.used?.second || 0 }, shots: j.v === V && j.shots ? j.shots : {}, fails: j.v === V && j.fails ? j.fails : {}, known,
+    prs: j.v === V && j.prs && typeof j.prs === "object" ? j.prs : {} };   // pull requests: the page each was last judged on, and what came out
+}
+// what a pull request's check says: one line, and "neutral" when there is something to read (a finding never fails anything)
+export function verdict(r) {
+  const c = r.counts, n = c.new, on = c.findings - c.new;
+  return { conclusion: n || c.left ? "neutral" : "success", left: c.left,
+    title: [n ? `${n} finding${n === 1 ? "" : "s"} this pull request brings` : "nothing new to fix", on ? `${on} already on main` : "", c.left ? `${c.left} of ${c.shots} shots not judged` : ""].filter(Boolean).join(", ") };
 }
 
 // requests to the API, in a Batch (half price; several at once, CHUNK shots each, so no request body grows past the Batch limit) or one by one
 // (POOL at a time); jobs: [{id, make()}] -> Map id -> {ok, msg} | {ok:false, why, answer} (answer: the shot itself is the problem, not the
 // API), and whether the key or the credit was the cause
 const UNREADABLE = { ok: false, why: "the screenshot is not a PNG this reads", answer: true };
-async function send(api, jobs, mode) {
+async function send(api, jobs, mode, pr) {
   const out = new Map(); let key = false;
   if (mode === "batch") {
     const chunks = []; for (let i = 0; i < jobs.length; i += CHUNK) chunks.push(jobs.slice(i, i + CHUNK));
     await Promise.all(chunks.map(async list => {
       const reqs = list.map(j => ({ custom_id: j.id, params: j.make() })).filter(q => q.params || (out.set(q.custom_id, UNREADABLE), false));
       if (!reqs.length) return;
-      let r = await IO.claude.batch(api, reqs, { ...IO.wait, cancel: true });
+      let r = await IO.claude.batch(api, reqs, { ...IO.wait, ...(pr ? { minutes: Math.min(IO.wait.minutes, IO.prWait) } : {}), cancel: true });
       if (r.id && !r.ended && r.error) r = { id: r.id, ...await IO.claude.collect(api, r.id, { minutes: 10, every: 15, cancel: true }) };   // the wait broke: stop it and keep what it did
       if (r.error?.key) key = true;
       for (const q of reqs) out.set(q.custom_id, r.results?.get(q.custom_id) || { ok: false, why: r.error?.why || (r.ended === false ? "not done in time" : "no result") });
@@ -305,41 +318,63 @@ function seal(obj) {
 
 export async function run(o) {
   const env = IO.env, say = IO.out, note = t => say(`::notice title=Visual review (${o.source})::${t}`);
-  const stop = t => { note("skipped: " + t); summary(`### Visual review (${o.source})\n\nSkipped: ${t}.\n`); return 0; };
+  const result = x => { if (o.result) fs.writeFileSync(o.result, JSON.stringify({ ...x, summary: x.summary.slice(0, 60000) })); };   // a check's text holds 65,535 characters
+  const stop = t => { note("skipped: " + t); summary(`### Visual review (${o.source})\n\nSkipped: ${t}.\n`); result({ conclusion: "neutral", title: "not judged: " + t, summary: `Skipped: ${t}.` }); return 0; };
   if (String(env.VISUAL_REVIEW || "").trim().toLowerCase() === "off") return stop("the repo variable VISUAL_REVIEW is off");
   const list = collect(o.source, o.shots);
   if (!list.length) return stop("no screenshots of the guardian in " + (o.shots || "(no folder)"));
   const { api, why } = await IO.claude.client(env);
   if (!api) { if (env.ANTHROPIC_API_KEY && !/ANTHROPIC_API_KEY/.test(why)) await tell(false, why, false, o); return stop(why); }   // a key without the SDK is a broken install, not off; AI=off or no credit cycle is off (claude.mjs gate)
   const st = loadState(o.state), at = new Date(IO.now()).toISOString(), day = at.slice(0, 10), month = at.slice(0, 7), code = o.code || "";
+  const main = o.pr ? loadState(o.base || path.join(o.state, "no-base")) : null, was = o.pr ? st.prs[o.pr] : null;
+  if (was && code && was.code === code && !was.left) {   // a push that did not touch the page: the answer it had stands
+    note(`pull request ${o.pr}: this page was judged already (${was.title})`);
+    summary(`### Visual review (${o.source})\n\nThe page is the one judged before (${was.run || was.at}): ${was.title}.\n`);
+    result({ conclusion: was.conclusion, title: was.title, summary: `The page is the one judged before${was.run ? `, on the screenshots of ${was.run}` : ""}: ${was.title}. The findings are in the check of that commit${was.sha ? ` (${was.sha.slice(0, 7)})` : ""}.` });
+    return 0;
+  }
   if (st.month !== month) Object.assign(st, { month, used: { first: 0, second: 0 } });
   const before = Object.fromEntries(Object.entries(st.shots).map(([k, e]) => [k, e.second?.issues || []]));
-  const judged = k => path.join(o.state, "reviewed", k + ".png");
-  // 1. a shot that looks as the one judged before, on the same app code, keeps its verdict
+  const picture = (dir, k) => path.join(dir, "reviewed", k + ".png"), judged = k => picture(o.state, k);
+  const keep = s => { fs.mkdirSync(path.dirname(judged(s.key)), { recursive: true }); fs.copyFileSync(s.file, judged(s.key)); };
+  // 1. a shot that looks as the one judged before keeps its verdict: on the same app code a clock or a date may differ, on new code not one
+  // pixel. A pull request asks main's pictures first, and its verdict there is main's. The picture kept is always the last one, so a date that
+  // moved while the code stood still does not make tomorrow's page look new
   const fresh = [];
   for (const s of list) {
-    const e = st.shots[s.key], now = read(s.file), then = e && e.code === code ? read(judged(s.key)) : null;
-    const a = then && tryPng(then), b = then && tryPng(now);
-    s.same = !!then && (a && b ? changed(a, b) < SAME : then.equals(now));
+    const now = read(s.file); let b;   // decoded only when the bytes differ: most of a page's screens come out byte for byte the same
+    s.same = false;
+    for (const [dir, shots, theirs] of [...(main ? [[o.base, main.shots, true]] : []), [o.state, st.shots, false]]) {
+      const e = shots[s.key], then = e ? read(picture(dir, s.key)) : null;
+      if (!then) continue;
+      let same = then.equals(now);
+      if (!same) { b ??= tryPng(now) || false; const a = b && tryPng(then);
+        same = !!a && (!theirs && e.code === code ? changed(a, b) < SAME : a.w === b.w && a.h === b.h && a.rgb.equals(b.rgb)); }
+      if (same) {
+        st.shots[s.key] = { ...e, code }; s.same = true; s.theirs = theirs; keep(s); break;
+      }
+    }
     if (!s.same) fresh.push(s);
   }
   // 2. the first look, oldest verdict first, within the caps
   fresh.sort((x, y) => (st.shots[x.key]?.at || "").localeCompare(st.shots[y.key]?.at || "") || (x.key < y.key ? -1 : 1));
-  const firstN = Math.max(0, Math.min(CAPS.runFirst, CAPS.monthFirst - st.used.first)), first = fresh.slice(0, firstN), tally = { requests: {}, tokens: {}, usd: 0 };
+  const firstN = Math.max(0, Math.min(o.pr ? CAPS.prFirst : CAPS.runFirst, CAPS.monthFirst - st.used.first)), first = fresh.slice(0, firstN), tally = { requests: {}, tokens: {}, usd: 0 };
   const count = (model, msg, half) => { const u = IO.claude.usage(msg), t = tally.tokens[model] ||= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     for (const k in t) t[k] += u[k]; tally.usd += cost(model, u, half); };
   const errors = [], half = o.mode === "batch";
   let lex = null;   // read once, when the first typo comes
-  const misread = i => { if (i.kind !== "typo") return false; const ws = hebrew(i.text); if (!ws.length) return false; lex ||= IO.lexicon(); return lex.size > 0 && ws.some(w => !lex.has(w)); };
+  const misread = i => { if (i.kind !== "typo") return false; const ws = hebrew(i.text); if (!ws.length) return false;
+    if (!lex) { lex = IO.lexicon(); if (o.words && lex.size) for (const w of hebrew(read(o.words)?.toString("utf8"))) lex.add(w); }   // a pull request's own words too, or a typo it brings would pass for a misreading
+    return lex.size > 0 && ws.some(w => !lex.has(w)); };
   const sift = list => { const out = list.filter(Boolean), mis = out.filter(misread).length; return { issues: out.filter(i => !misread(i)), ...(mis ? { misread: mis } : {}) }; };
   let ok = 0, keyFail = false;
   const failed = (s, why) => { errors.push(why); const f = st.fails[s.key] = { code, n: (st.fails[s.key]?.code === code ? st.fails[s.key].n : 0) + 1, why, at };
-    if (f.n >= TRIES) { st.shots[s.key] = { code, at, first: { failed: why }, second: null }; fs.mkdirSync(path.dirname(judged(s.key)), { recursive: true }); fs.copyFileSync(s.file, judged(s.key)); } };
+    if (f.n >= TRIES) { st.shots[s.key] = { code, at, first: { failed: why }, second: null }; keep(s); } };
   if (first.length) {
     for (const s of first) s.judged = s.file;
     const jobs = first.map((s, i) => ({ id: "f" + i, s, make: () => params("first", s) }));
     st.used.first += jobs.length; tally.requests[MODELS.first] = jobs.length;
-    const r = await send(api, jobs, o.mode); keyFail ||= r.key;
+    const r = await send(api, jobs, o.mode, o.pr); keyFail ||= r.key;
     for (const j of jobs) {
       const res = r.out.get(j.id), s = j.s;
       if (!res?.ok) { if (res?.answer) failed(s, res.why); else errors.push(res?.why || "no result"); continue; }   // an API error: the shot waits for the next run
@@ -348,17 +383,17 @@ export async function run(o) {
       if (/^refusal/.test(a.why)) { st.shots[s.key] = { code, at, first: { refused: a.why }, second: null }; }
       else if (!js || !Array.isArray(js.issues)) { failed(s, a.why || "the answer was not the JSON asked for"); continue; }
       else st.shots[s.key] = { code, at, first: sift(js.issues.map(i => issue(i, s.n || 99))), second: null };
-      delete st.fails[s.key]; fs.mkdirSync(path.dirname(judged(s.key)), { recursive: true }); fs.copyFileSync(s.file, judged(s.key));
+      delete st.fails[s.key]; keep(s);
     }
   }
   // 3. the second look, on the shots the first look found something on (this run's or an earlier one's), most serious first
   const byKey = Object.fromEntries(list.map(s => [s.key, s]));
-  const waiting = Object.entries(st.shots).filter(([k, e]) => byKey[k] && score(e) >= BAR && !e.second).sort(([, a], [, b]) => score(b) - score(a) || a.at.localeCompare(b.at));
+  const waiting = Object.entries(st.shots).filter(([k, e]) => byKey[k] && !byKey[k].theirs && score(e) >= BAR && !e.second).sort(([, a], [, b]) => score(b) - score(a) || a.at.localeCompare(b.at));
   const secondN = keyFail ? 0 : Math.max(0, Math.min(CAPS.runSecond, CAPS.monthSecond - st.used.second)), second = waiting.slice(0, secondN).map(([k, e]) => Object.assign(byKey[k], { entry: e, judged: judged(k) }));
   if (second.length) {
     const jobs = second.map((s, i) => ({ id: "s" + i, s, make: () => params("second", s) }));
     st.used.second += jobs.length; tally.requests[MODELS.second] = jobs.length;
-    const r = await send(api, jobs, o.mode); keyFail ||= r.key;
+    const r = await send(api, jobs, o.mode, o.pr); keyFail ||= r.key;
     for (const j of jobs) {
       const res = r.out.get(j.id), s = j.s, e = s.entry;
       const flop = why => { errors.push(why); if ((e.tries2 = (e.tries2 || 0) + 1) >= TRIES) e.second = { failed: why, at }; };   // the same answer problem twice: stop asking
@@ -383,7 +418,9 @@ export async function run(o) {
   for (const [k, e] of Object.entries(st.shots)) if (!byKey[k] && (e.seen || e.at.slice(0, 10)) < gone) { delete st.shots[k]; fs.rmSync(judged(k), { force: true }); }
   for (const k of Object.keys(st.fails)) if (!byKey[k]) delete st.fails[k];
   const sent = first.length + second.length, failedShare = sent ? errors.length / sent : 0;
-  const findings = list.flatMap(s => (st.shots[s.key]?.second?.issues || []).map(i => ({ shot: s.key, ...i, new: i.since === day })));
+  // new: first confirmed tonight; on a pull request: main has it neither on this shot nor anywhere else
+  const onMain = (s, i) => s.theirs || main.known.some(k => alike(k, i)) || (main.shots[s.key]?.second?.issues || []).some(x => x.kind === i.kind);
+  const findings = list.flatMap(s => (st.shots[s.key]?.second?.issues || []).map(i => ({ shot: s.key, ...i, new: main ? !onMain(s, i) : i.since === day })));
   for (const f of findings.filter(x => flat(x.text))) {
     const k = st.known.find(x => alike(x, f));
     if (k) Object.assign(k, { since: k.since < f.since ? k.since : f.since, seen: day }); else st.known.push({ kind: f.kind, text: f.text, since: f.since, seen: day });
@@ -394,16 +431,21 @@ export async function run(o) {
   st.known = merged.filter(k => (k.seen || k.since) >= gone).slice(-300);
   // the points the second look rejected, with its reason: kept in the report while the review is report only, to measure what it misses
   const dropped = list.flatMap(s => (st.shots[s.key]?.second?.notes || []).map(x => ({ shot: s.key, ...x })));
-  const pending = list.filter(s => st.shots[s.key] && score(st.shots[s.key]) >= BAR && !st.shots[s.key].second).map(s => ({ shot: s.key, issues: st.shots[s.key].first.issues }));
+  const pending = list.filter(s => st.shots[s.key] && !s.theirs && score(st.shots[s.key]) >= BAR && !st.shots[s.key].second).map(s => ({ shot: s.key, issues: st.shots[s.key].first.issues }));
   const unsure = list.filter(s => st.shots[s.key]?.first?.issues?.length && score(st.shots[s.key]) < BAR).length;
   const rejected = list.reduce((n, s) => n + (st.shots[s.key]?.second?.rejected || 0), 0);
   const misreads = list.reduce((n, s) => n + (st.shots[s.key]?.first?.misread || 0) + (st.shots[s.key]?.second?.misread || 0), 0);
-  const counts = { shots: list.length, kept: list.filter(s => s.same).length, first: first.length, second: second.length, waitingFirst: fresh.length - first.length,
-    waitingSecond: pending.length, unsure, errors: errors.length, findings: findings.length, new: findings.filter(f => f.new).length, rejected, misreads };
-  const report = { v: V, at, source: o.source, run: o.run || "", code, mode: o.mode, counts, month: { first: st.used.first, second: st.used.second, caps: CAPS }, findings, pending,
+  const counts = { shots: list.length, kept: list.filter(s => s.same).length, ...(main ? { main: list.filter(s => s.theirs).length } : {}), first: first.length, second: second.length, waitingFirst: fresh.length - first.length,
+    waitingSecond: pending.length, unsure, errors: errors.length, findings: findings.length, new: findings.filter(f => f.new).length, rejected, misreads,
+    left: list.filter(s => st.shots[s.key]?.code !== code || pending.some(p => p.shot === s.key)).length };   // without a full verdict on this page
+  const report = { v: V, at, source: o.source, dir: path.basename(o.state), ...(o.pr ? { pr: o.pr } : {}), run: o.run || "", code, mode: o.mode, counts, month: { first: st.used.first, second: st.used.second, caps: CAPS }, findings, pending,
     dropped, errors: [...new Set(errors)].slice(0, 10) };
+  if (o.pr) {   // the answer stands for the next pushes that leave the page as it is; the newest 60 pull requests
+    delete st.prs[o.pr]; st.prs[o.pr] = { code, at, sha: o.sha || "", run: o.run || "", ...verdict(report) };
+    st.prs = Object.fromEntries(Object.entries(st.prs).sort(([, a], [, b]) => a.at.localeCompare(b.at)).slice(-60));
+  }
   fs.mkdirSync(path.join(o.state, "usage"), { recursive: true });
-  fs.writeFileSync(path.join(o.state, "state.json"), JSON.stringify({ v: V, month: st.month, used: st.used, shots: st.shots, fails: st.fails, known: st.known }, null, 1) + "\n");
+  fs.writeFileSync(path.join(o.state, "state.json"), JSON.stringify({ v: V, month: st.month, used: st.used, shots: st.shots, fails: st.fails, known: st.known, ...(o.pr ? { prs: st.prs } : {}) }, null, 1) + "\n");
   fs.writeFileSync(path.join(o.state, "report.json"), JSON.stringify(report, null, 1) + "\n");
   const md = reportMd(report);
   fs.writeFileSync(path.join(o.state, "report.md"), md);
@@ -414,7 +456,8 @@ export async function run(o) {
     for (const f of old) fs.rmSync(path.join(o.state, "usage", f));
   }
   summary(md);
-  say(`visual review ${o.source}: ${counts.shots} shots, ${counts.kept} kept their verdict, ${counts.first} first looks, ${counts.second} second looks, `
+  if (o.pr) { const { conclusion, title } = verdict(report); result({ conclusion, title, summary: md }); }
+  say(`visual review ${o.source}${o.pr ? ` for ${/^\d+$/.test(o.pr) ? "pull request " : ""}${o.pr}` : ""}: ${counts.shots} shots, ${counts.kept} kept their verdict${main ? ` (${counts.main} are main's)` : ""}, ${counts.first} first looks, ${counts.second} second looks, `
     + `${counts.findings} findings (${counts.new} new), ${counts.waitingFirst + counts.waitingSecond} waiting, ${counts.errors} errors`);
   for (const f of findings.filter(x => x.new).slice(0, 10)) say(`::notice title=Visual review: ${f.kind} (${f.severity})::${f.shot}, part ${f.part}, ${clip(f.where, 80)}: ${clip(f.what, 200)}`);
   if (errors.length) note(`${errors.length} of ${sent} requests got no answer (${report.errors.slice(0, 3).join("; ")}); those shots wait for the next run`);
@@ -441,11 +484,12 @@ async function tell(keyFail, why, clean, o) {
 function summary(md) { try { if (IO.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(IO.env.GITHUB_STEP_SUMMARY, md + "\n"); } catch { /* the log has the counts */ } }
 
 export function reportMd(r) {
-  const c = r.counts, row = f => `| ${f.new ? "**new** " : ""}${f.kind} | ${f.severity} | \`${f.shot}\` part ${f.part} | ${clip(f.where, 80).replace(/\|/g, "/")}: ${clip(f.what, 240).replace(/\|/g, "/")} |`;
+  const c = r.counts, pic = k => `[${k}](https://github.com/${IO.env.GITHUB_REPOSITORY || "ddsabag/vehicle-app"}/blob/visual-review-out/${r.dir}/reviewed/${k}.png)`;
+  const row = f => `| ${f.new ? "**new** " : ""}${f.kind} | ${f.severity} | ${pic(f.shot)} part ${f.part} | ${clip(f.where, 80).replace(/\|/g, "/")}: ${clip(f.what, 240).replace(/\|/g, "/")} |`;
   const order = (a, b) => (b.new - a.new) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || a.kind.localeCompare(b.kind) || a.shot.localeCompare(b.shot);
-  return [`### Visual review (${r.source}): ${c.findings} findings, ${c.new} new`, "",
-    `${r.at.slice(0, 16).replace("T", " ")} UTC${r.run ? `, screenshots of ${r.run}` : ""}. Report only: nothing here fails a run.`, "",
-    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
+  return [`### Visual review (${r.source}${r.pr ? `, ${/^\d+$/.test(r.pr) ? "pull request " : ""}${r.pr}` : ""}): ${c.findings} findings, ${c.new} new`, "",
+    `${r.at.slice(0, 16).replace("T", " ")} UTC${r.run ? `, screenshots of ${r.run}` : ""}. Report only: nothing here fails a run.${r.pr ? " New: main does not have it." : ""}`, "",
+    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}${r.pr ? `, ${c.main} of them main's to the pixel` : ""}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
     + `waiting for a second look: ${c.waitingSecond}; with first-look points under the bar only (not sent on): ${c.unsure}; points the second look rejected: ${c.rejected}; `
     + `typos dropped as misreadings (a word the app's text does not have): ${c.misreads}; `
     + `requests without an answer: ${c.errors}.`,
@@ -460,7 +504,7 @@ export function reportMd(r) {
 
 function args(argv) {
   const o = { mode: "batch" };
-  for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ""); if (["source", "shots", "state", "code", "mode", "run"].includes(k)) o[k] = argv[++i]; }
+  for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ""); if (["source", "shots", "state", "code", "mode", "run", "pr", "base", "words", "result", "sha"].includes(k)) o[k] = argv[++i]; }
   return o;
 }
 
@@ -533,9 +577,9 @@ async function selftest() {
     if (fake.garble && fake.garble.test(name)) return { msg: { stop_reason: "end_turn", content: [{ type: "text", text: "not json" }], usage: {} } };
     const cut = { kind: "cut_text", part: 1, where: "the plate field", what: "the last digit is cut", severity: "medium", confidence: "high" }, badge = { kind: "overlap", part: 1, where: "the bell", what: "the badge covers the bell", severity: "low", confidence: "medium" };
     const misread = { kind: "typo", part: 1, where: "the footer", text: "מדריך לקנה", what: "a letter is missing", severity: "medium", confidence: "high" };
-    if (p.model === MODELS.first) return { msg: reply({ issues: /check-check|open-recall/.test(name) ? [badge, cut] : /tour-home/.test(name) ? [badge] : /tour-cars/.test(name) ? [misread] : [] }) };
+    if (p.model === MODELS.first) return { msg: reply({ issues: /check-check|open-recall|compare/.test(name) ? [badge, cut] : /tour-home/.test(name) ? [badge] : /tour-cars/.test(name) ? [misread] : [] }) };
     const real = !/open-recall/.test(name);
-    return { msg: reply({ checked: [{ claim: 1, real, kind: "cut_text", part: 1, where: "the plate field", text: /f200/.test(name) ? "12-345-" : "12-345-6", what: "the last digit \"7\" is cut", severity: "medium",
+    return { msg: reply({ checked: [{ claim: 1, real, kind: "cut_text", part: 1, where: "the plate field", text: /f200/.test(name) ? "12-345-" : /compare/.test(name) ? "השוואה" : "12-345-6", what: "the last digit \"7\" is cut", severity: "medium",
       why: real ? "visible" : "the digit is whole" }] }) };
   } };
   const api = { fake: true };
@@ -554,6 +598,10 @@ async function selftest() {
   IO.env = { ANTHROPIC_API_KEY: "test" };
   const go = (extra = {}) => run({ source: "app", shots, state, code: "c1", mode: "sync", run: "https://example.invalid/run/1", ...extra });
   const st = () => J(fs.readFileSync(path.join(state, "state.json"), "utf8")), rep = () => J(fs.readFileSync(path.join(state, "report.json"), "utf8"));
+  // a new build that draws every shot one pixel apart from the last (a picture that does not change at all keeps its verdict on new code too)
+  const dot = n => pic(54, 120, (x, y) => (x === 9 && y === 9 ? [n, 0, 0] : [250, 250, (x * 3 + y) & 255]));
+  const build = n => tree(shots, { "api35/411-f100/shots/411-f100__light__car__check-check.png": dot(n), "api35/411-f100/shots/411-f100__light__home__tour-home.png": dot(n),
+    "api35/320-f130/shots/320-f130__dark__cars__tour-cars.png": dot(n) });
 
   ok(await go() === 0 && fake.calls.length === 4, "night 1: three first looks, one second look (only the shot with a point)");
   ok(fake.calls.every(p => p.output_config.effort === (p.model === MODELS.first ? "low" : "medium") && p.output_config.format.type === "json_schema" && p.system[0].cache_control && !("temperature" in p) && !("thinking" in p)),
@@ -583,18 +631,20 @@ async function selftest() {
   fake.calls = []; clock += 864e5;
   tree(shots, { "api35/411-f100/shots/411-f100__light__home__tour-home.png": pic(54, 120, (x, y) => [10, 10, (x + y) & 255]) });
   await go(); ok(fake.calls.length === 1 && fake.calls[0].model === MODELS.first && /tour-home/.test(fake.calls[0].messages[0].content.at(-1).text), "a changed shot: only it is looked at again");
-  fake.calls = []; await go({ code: "c2" });
-  ok(fake.calls.filter(p => p.model === MODELS.first).length === 3 && fake.calls.filter(p => p.model === MODELS.second).length === 1, "new app code: every shot again");
+  fake.calls = []; await go({ code: "c1b" });
+  ok(fake.calls.length === 0 && rep().counts.kept === 3 && rep().counts.left === 0 && Object.values(st().shots).every(e => e.code === "c1b"), "new app code, not one pixel moved: every verdict stands, nothing sent");
+  fake.calls = []; build(2); await go({ code: "c2" });
+  ok(fake.calls.filter(p => p.model === MODELS.first).length === 3 && fake.calls.filter(p => p.model === MODELS.second).length === 1, "new app code and one pixel moved on each: every shot again");
   ok(rep().findings.length === 1 && rep().findings[0].since === "2026-10-29" && !rep().findings[0].new, "the same finding after a fresh look keeps its first night");
 
   // caps: the run's and the month's; the rest waits, oldest verdict first
-  { const c = { ...CAPS }; CAPS.runFirst = 1; fake.calls = []; await go({ code: "c3" });
-    ok(fake.calls.filter(p => p.model === MODELS.first).length === 1 && rep().counts.waitingFirst === 2, "run cap: one first look, two wait");
+  { const c = { ...CAPS }; CAPS.runFirst = 1; fake.calls = []; build(3); await go({ code: "c3" });
+    ok(fake.calls.filter(p => p.model === MODELS.first).length === 1 && rep().counts.waitingFirst === 2 && rep().counts.left === 2, "run cap: one first look, two wait");
     const done1 = Object.entries(st().shots).filter(([, e]) => e.code === "c3").map(([k]) => k);
     fake.calls = []; await go({ code: "c3" });
     const done2 = Object.entries(st().shots).filter(([, e]) => e.code === "c3").map(([k]) => k);
     ok(done2.length === 2 && done1.every(k => done2.includes(k)), "the next run takes a shot that waited, not the same one again");
-    CAPS.runFirst = c.runFirst; CAPS.monthFirst = st().used.first; fake.calls = []; await go({ code: "c4" });
+    CAPS.runFirst = c.runFirst; CAPS.monthFirst = st().used.first; fake.calls = []; build(4); await go({ code: "c4" });
     ok(fake.calls.length === 0 && rep().counts.waitingFirst === 3, "month cap reached: no request, everything waits");
     clock = Date.parse("2026-11-01T02:40:00Z"); await go({ code: "c4" });
     ok(fake.calls.filter(p => p.model === MODELS.first).length >= 1 && st().month === "2026-11", "a new month: the counts start again");
@@ -627,17 +677,17 @@ async function selftest() {
 
   // API errors: the shots wait (every night, however often), ai:shots once enough failed, ai:key when the key did; an answer that is no
   // answer (cut, not the JSON) twice for the same picture stops asking
-  { told.length = 0; fake.calls = []; fake.fail = /./; await go({ code: "c5" }); await go({ code: "c5" });
+  { told.length = 0; fake.calls = []; fake.fail = /./; build(5); await go({ code: "c5" }); await go({ code: "c5" });
     ok(rep().counts.errors === 3 && Object.values(st().shots).every(e => e.code !== "c5") && told.join() === "summary ai:shots,summary ai:shots", "a server error, twice: nothing recorded as judged, the shots wait, ai:shots (summary)");
     fake.fail = null; fake.garble = /./; told.length = 0; await go({ code: "c5" });
     ok(Object.values(st().shots).every(e => e.code !== "c5") && rep().counts.errors === 3, "an answer that is not the JSON: the shot waits once");
     await go({ code: "c5" }); fake.calls = []; await go({ code: "c5" });
     ok(Object.values(st().shots).every(e => e.code === "c5" && e.first.failed) && fake.calls.length === 0, "the same picture without an answer twice is recorded, not asked every night");
     fake.garble = null;
-    fake.fail = /./; fake.key = true; fake.why = "401 key"; told.length = 0; fake.calls = []; await go({ code: "c6" });
+    fake.fail = /./; fake.key = true; fake.why = "401 key"; told.length = 0; fake.calls = []; build(6); await go({ code: "c6" });
     ok(told.join() === "day ai:key" && fake.calls.length <= POOL, "the key refused: ai:key (day), and the run stops asking");
     fake.fail = null; fake.key = false; fake.why = null; }
-  { fake.refuse = /tour-cars/; fake.calls = []; await go({ code: "c7" });
+  { fake.refuse = /tour-cars/; fake.calls = []; build(7); await go({ code: "c7" });
     const e = st().shots["api35/320-f130__dark__cars__tour-cars"]; ok(e.first.refused && e.code === "c7", "a refusal is recorded, so it is not asked again for the same picture");
     fake.calls = []; await go({ code: "c7" }); ok(fake.calls.length === 0, "next run: the refused shot is not sent again"); fake.refuse = null; }
   // a shot the guardian stopped taking: kept 14 days, then dropped with its picture; the workflow hears that the state was written
@@ -664,8 +714,43 @@ async function selftest() {
     await run({ source: "ui", shots: ui, state: us, code: "u1", mode: "batch" });
     ok(fake.calls.length === 0 && J(fs.readFileSync(path.join(us, "report.json"), "utf8")).errors[0] === UNREADABLE.why, "a broken screenshot is not sent, and the report says so");
     fs.rmSync(path.join(ui, "screen-bulk-320-dark.png"));
+    tree(ui, { "open-recall-recalls-390-dark.png": pic(39, 210, (x, y) => [21, 20, (x + y) & 255]), "screen-home-390-light.png": pic(39, 90, () => [251, 250, 250]) });
     fake.batchFail = true; told.length = 0; await run({ source: "ui", shots: ui, state: us, code: "u2", mode: "batch" });
     ok(told.join() === "day ai:key" && J(fs.readFileSync(path.join(us, "report.json"), "utf8")).counts.errors === 2, "Batch refused for the key: ai:key, the shots wait"); fake.batchFail = false; }
+
+  // a pull request, judged against main: main's pictures keep main's verdicts, only the rest are sent, new = main does not have it
+  { const md = path.join(tmp, "pr-main"), ps = path.join(tmp, "pr-state"), sh = path.join(tmp, "pr-shots"), res = path.join(tmp, "pr-result.json"), page = path.join(tmp, "page.html");
+    const J2 = f => J(fs.readFileSync(f, "utf8")), out = () => J2(res), rp = () => J2(path.join(ps, "report.json")), k = n => `api35/411-f100/shots/411-f100__light__${n}.png`, one = c => pic(54, 120, (x, y) => [c, 90, (x + y) & 255]);
+    clock = Date.parse("2026-12-10T02:40:00Z"); IO.env = { ANTHROPIC_API_KEY: "test" };
+    tree(sh, { [k("home__tour-home")]: one(1), [k("car__check-check")]: one(2), [k("alerts__tour-alerts")]: one(3), [k("cars__tour-cars")]: one(4) });
+    await run({ source: "app", shots: sh, state: md, code: "m1", mode: "sync" });
+    const mainWas = fs.readFileSync(path.join(md, "state.json"), "utf8");
+    // the pull request: home and the car as on main, the alerts screen redrawn, the car at another font size (main's finding again), a new sheet with a defect of its own
+    clock += 6 * 36e5; fs.rmSync(sh, { recursive: true }); fake.calls = []; fs.writeFileSync(page, "<p>טקסט חדש</p>");
+    tree(sh, { [k("home__tour-home")]: one(1), [k("car__check-check")]: one(2), [k("alerts__tour-alerts")]: one(9), "api31/411-f200/shots/411-f200__light__car__check-check.png": one(5), [k("sub-compareSheet__compare-compare")]: one(6) });
+    const pr = (code, extra = {}) => run({ source: "app", shots: sh, state: ps, base: md, pr: "146", words: page, result: res, sha: "a".repeat(40), run: "https://example.invalid/run/9", code, mode: "sync", ...extra });
+    await pr("p1");
+    ok(fake.calls.filter(p => p.model === MODELS.first).length === 3 && rp().counts.main === 2 && rp().counts.kept === 2, "a pull request: the shots that are main's to the pixel are not sent, the other three are");
+    ok(rp().findings.length === 3 && rp().findings.filter(f => f.new).map(f => f.text).join() === "השוואה", "new = main does not have it: main's own shot and the same defect at another size are not new");
+    ok(out().conclusion === "neutral" && out().title === "1 finding this pull request brings, 2 already on main" && /blob\/visual-review-out\/pr-state\/reviewed\/api35\/411-f100__light__sub-compareSheet__compare-compare\.png/.test(out().summary),
+      "the check: one line, and the report with a link to each picture");
+    ok(fs.readFileSync(path.join(md, "state.json"), "utf8") === mainWas && J2(path.join(ps, "state.json")).prs["146"].code === "p1", "main's state is only read; the page the pull request was judged on is kept");
+    fake.calls = []; const before = fs.readFileSync(path.join(ps, "report.json"), "utf8"); fs.rmSync(res); await pr("p1", { sha: "b".repeat(40) });
+    ok(!fake.calls.length && out().title === "1 finding this pull request brings, 2 already on main" && /aaaaaaa/.test(out().summary) && fs.readFileSync(path.join(ps, "report.json"), "utf8") === before, "a push that leaves the page as it was: nothing sent, the same answer, pointing at the commit it was given on");
+    tree(sh, { [k("sub-compareSheet__compare-compare")]: one(7) }); fake.calls = []; await pr("p2");
+    ok(fake.calls.filter(p => p.model === MODELS.first).length === 1 && rp().counts.left === 0, "a push that moves one screen: only that one is sent");
+    // a second pull request that fixes everything it touched
+    fs.rmSync(sh, { recursive: true }); tree(sh, { [k("home__tour-home")]: one(1), [k("alerts__tour-alerts")]: one(30) }); fake.calls = []; await pr("q1", { pr: "147" });
+    ok(fake.calls.length === 1 && out().conclusion === "success" && out().title === "nothing new to fix" && Object.keys(J2(path.join(ps, "state.json")).prs).join() === "146,147", "another pull request, clean: success, nothing new to fix");
+    // a typo in a word only the pull request has: its own page counts as the app's text
+    tree(sh, { [k("cars__tour-cars")]: one(40) }); fs.writeFileSync(page, "<p>מדריך לקנה</p>"); await pr("r1", { pr: "148" });
+    const own = J2(path.join(ps, "state.json")).shots["api35/411-f100__light__cars__tour-cars"].first; tree(sh, { [k("cars__tour-cars")]: one(41) }); await pr("r2", { pr: "148", words: "" });
+    ok(own.issues.length === 1 && !own.misread && J2(path.join(ps, "state.json")).shots["api35/411-f100__light__cars__tour-cars"].first.misread === 1, "a typo in the pull request's own new words is kept; without them it would pass for a misreading");
+    // what could not be judged is said, and the same page is tried again
+    { const c = { ...CAPS }; CAPS.prFirst = 1; tree(sh, { [k("alerts__tour-alerts")]: one(50), [k("cars__tour-cars")]: one(51), [k("home__tour-home")]: one(52) }); await pr("s1", { pr: "149" });
+      ok(out().conclusion === "neutral" && /2 of 3 shots not judged$/.test(out().title), "over the cap: the check says how many shots were not judged");
+      CAPS.prFirst = c.prFirst; fake.calls = []; await pr("s1", { pr: "149" }); ok(fake.calls.filter(p => p.model === MODELS.first).length === 2 && !/not judged/.test(out().title), "the same page again: the shots that waited are judged"); }
+    IO.env = {}; await pr("t1", { pr: "150" }); ok(out().conclusion === "neutral" && /^not judged: no ANTHROPIC_API_KEY/.test(out().title), "no key: the check says it was not judged"); IO.env = { ANTHROPIC_API_KEY: "test" }; }
 
   fs.rmSync(tmp, { recursive: true, force: true });
   IO.out = print;

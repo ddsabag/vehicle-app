@@ -2,19 +2,23 @@
 // a change before it reaches people, for what the guardians and the lint cannot judge: right-to-left cuts, text that clips at a large font,
 // a page line that says more than the data shows, a dealer made a villain, a real plate, an event or an app call left out of its list, a
 // release bump that misses one of its three files, a rule changed in one reader and not in the others, and plain bugs.
-//   push     a push to next that touches the app (index.html, sw.js, android/, worker/): the push's own commits (before..after)
+//   a pull request to main that touches the app (index.html, sw.js, android/, worker/), since wave B of the ops review (22.12.2026; product):
+//     the first time everything it adds to main, then only what was added after the commit read last. In place of the pushes to next, which
+//     since 30.11 held only what main already had, so ten green runs in a row read nothing
 //   release  a manual run on a branch that waits for "שחרר": everything the branch adds to main (merge-base..head)
 // Each point is tied to a line the change touched (a point on an untouched line is dropped and counted), and the review only suggests:
 // it never fails a run and never blocks a release. Product's rules (1.11 21:17 UTC) are RULES below; QA's release-sync is rule 9.
 // The report: branch diff-review-out, a folder per branch (latest.md and <sha7>.md), state.json (reviews this month, commits done). The
 // repo is public and so is its code, so the report may quote code; tokens and dollars go only to usage/*.enc.json, encrypted with
 // .github/seo-data.pub.pem (visual-review's format). The cap is a count of reviews a month (CAP), so the spend is bounded in public.
-// Router: code:<branch>[:<sha>] (summary) when a review has a high point, so product reads it; ai:diff (summary) when the API failed and the
-// review was skipped, ai:key (day) when the key or the credit is why; a good review closes ai:diff and ai:key. No key, DIFF_REVIEW=off,
-// the month's cap or nothing to read: it skips quietly. Only a crash of this script is red (Failure alert, summary).
+// The answer on a pull request is one line and the report (--result), which the workflow puts on its commit as a check: green with no point,
+// neutral with one, or with a high one in an earlier review of it, never red. Router: code:<branch>[:<sha>] (summary) when a manual review has a high point, so product reads it (a pull
+// request has its check); ai:diff (summary) when the API failed and the review was skipped, ai:key (day) when the key or the credit is why; a
+// good review closes ai:diff and ai:key. No key, DIFF_REVIEW=off, the month's cap or nothing to read: it skips quietly. Only a crash of this
+// script is red (Failure alert, summary).
 // Node 20, node: builtins, git and ./claude.mjs (its SDK installed by the workflow). Commands:
-//   node diff-review.mjs --base SHA --head SHA --branch NAME --kind push|release --out DIR [--main REF] [--run URL]
-//   (--main: on a push, main's commits merged in are not read again)
+//   node diff-review.mjs --base SHA --head SHA --branch NAME --kind push|release --out DIR [--main REF] [--run URL] [--pr NUMBER] [--result FILE]
+//   (--main: what is read since the last review leaves out main's commits that were merged in; --pr: --base is where the pull request left main)
 //   node diff-review.mjs selftest     offline: a made-up repository and a fake API
 import fs from "node:fs";
 import path from "node:path";
@@ -24,9 +28,11 @@ import * as claude from "./claude.mjs";
 
 export const V = 1;
 export const MODEL = "claude-opus-5-5";
-export const CAP = 80;              // reviews a calendar month (~20 pushes to next and a few releases; at ~$0.5 a review well under $45)
+export const CAP = 80;              // reviews a calendar month (about 40 pull requests with a push or two each; at $0.1-0.4 a review well under $30)
 export const MAX_CHARS = 320000;    // the diff sent in one request (~100K tokens); the rest is listed as not read
 export const FILE_MAX = 90000;      // one file's diff above this is listed as not read (a data dump, a generated page)
+export const APP_MAX = 200000;      // the same for what people get (index.html, sw.js, android/, worker/): four of the releases since 13.12 changed the page by more than FILE_MAX
+const CONTEXT = [25, 8, 3];         // unchanged lines around a change: fewer when the file's diff is long, so a big release is read and not passed over
 export const NEAR = 3;              // a point may sit this many lines from a touched line
 const PRICE = { [MODEL]: [4, 20] };   // $ per million tokens, for the encrypted usage file only (cache write 1.25x, read 0.05x)
 const SKIP = [/^data\//, /\.(png|jpe?g|webp|gif|ico|svg|pdf|woff2?|ttf|otf|apk|aab|jar|zip|gz|mp4|webm|mp3)$/i, /(^|\/)package-lock\.json$/, /\.enc\.json$/, /\.min\.js$/];
@@ -103,10 +109,12 @@ export function gather(base, head, cwd = IO.cwd, from = base) {
   const { read, skipped } = pick(names), files = [], notRead = skipped.map(f => ({ file: f, why: "not code" }));
   let total = 0;
   for (const f of read) {
-    const d = IO.git(["diff", "--no-color", "--no-renames", "-U25", from, head, "--", f], cwd);
+    const most = RANK.findIndex(r => r.test(f)) <= 3 ? APP_MAX : FILE_MAX;
+    let d = "";
+    for (const u of CONTEXT) { d = IO.git(["diff", "--no-color", "--no-renames", "-U" + u, from, head, "--", f], cwd); if (d.length <= most) break; }
     if (!d.trim()) continue;
     if (/^Binary files /m.test(d)) { notRead.push({ file: f, why: "binary" }); continue; }
-    if (d.length > FILE_MAX) { notRead.push({ file: f, why: "too big to read" }); continue; }
+    if (d.length > most) { notRead.push({ file: f, why: "too big to read" }); continue; }
     if (total + d.length > MAX_CHARS) { notRead.push({ file: f, why: "over the size of one review" }); continue; }
     total += d.length; files.push({ file: f, diff: d, lines: touched(d) });
   }
@@ -115,15 +123,15 @@ export function gather(base, head, cwd = IO.cwd, from = base) {
 }
 
 export function request(g, o) {
-  const text = [`Branch: ${o.branch} (${o.kind === "release" ? "everything it adds to main, before release" : "one push"}). Commits:`, g.log || "(none listed)", "",
+  const text = [`Branch: ${o.branch} (${o.kind === "release" ? "everything it adds to main, before release" : o.pr ? "what was added since the last review" : "one push"}). Commits:`, g.log || "(none listed)", "",
     ...g.files.map(f => f.diff), "", g.notRead.length ? `Not shown: ${g.notRead.map(x => x.file).join(", ")}` : ""].join("\n");
   return { model: MODEL, max_tokens: 16000, system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } }, messages: [{ role: "user", content: [{ type: "text", text }] }] };
 }
 
-// a push to next that merges main in (product after every release, other threads too) carries main's commits, which were reviewed or
-// released already: only next's own commits of the push are read. None of its own: nothing to read. Some: the diff starts from "before"
-// with the main it took merged in (git merge-tree), so main's lines are not read again; a conflict there leaves the plain range.
+// a push that merges main into the branch carries main's commits, which were reviewed or released already: only the branch's own commits
+// are read. None of its own: nothing to read. Some: the diff starts from "before" with the main it took merged in (git merge-tree), so
+// main's lines are not read again; a conflict there leaves the plain range.
 export function own(base, head, main, cwd = IO.cwd) {
   const isMain = c => { try { IO.git(["merge-base", "--is-ancestor", c, main], cwd); return true; } catch { return false; } };
   const all = IO.git(["rev-list", "--no-merges", `${base}..${head}`], cwd).split("\n").filter(Boolean), mine = all.filter(c => !isMain(c));
@@ -152,17 +160,27 @@ function seal(obj) {
   return JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: ci.getAuthTag().toString("base64"), data: data.toString("base64") });
 }
 const cost = u => { const [i, o] = PRICE[MODEL]; return (u.input * i + u.cacheWrite * i * 1.25 + u.cacheRead * i * 0.05 + u.output * o) / 1e6; };
+const highs = ps => ps.filter(p => p.severity === "high").length;
+// the pull request's check in one line. earlier: its reviews before this one. Nobody here knows which of their points were fixed since, so a high
+// one keeps the check neutral, "look before the release"
+export function answer(points, since = "", earlier = []) {
+  const n = points.length, h = highs(points), was = since ? earlier.reduce((x, e) => x + e.n, 0) : 0, wasHigh = since ? earlier.reduce((x, e) => x + (e.high || 0), 0) : 0;
+  return { conclusion: n || wasHigh ? "neutral" : "success", title: (n ? `${n} point${n === 1 ? "" : "s"}${h ? `, ${h} high` : ""}` : "no points")
+    + (since ? ` in what was added since ${since.slice(0, 7)}` : "") + (was ? ` (${was} before it${wasHigh ? `, ${wasHigh} high` : ""})` : "") };
+}
 const folder = b => String(b).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 60) || "branch";
 const repoUrl = env => `https://github.com/${env.GITHUB_REPOSITORY || "ddsabag/vehicle-app"}`;
 
 export function reportMd(r, env = IO.env) {
   const blob = (f, l) => `${repoUrl(env)}/blob/${r.head}/${f}#L${l}`, cell = s => clip(s, 400).replace(/\|/g, "/");
-  return [`### Diff review: ${r.branch} ${r.head.slice(0, 7)} (${r.kind === "release" ? "before release" : "push"}): ${r.points.length} points, ${r.points.filter(p => p.severity === "high").length} high`, "",
+  const what = r.pr ? (r.since ? `pull request ${r.pr}, added since ${r.since.slice(0, 7)}` : `pull request ${r.pr}`) : r.kind === "release" ? "before release" : "push";
+  return [`### Diff review: ${r.branch} ${r.head.slice(0, 7)} (${what}): ${r.points.length} points, ${highs(r.points)} high`, "",
     `Base ${r.base.slice(0, 7)} → ${r.head.slice(0, 7)}. ${r.files} files read${r.notRead.length ? `, ${r.notRead.length} not read` : ""}. ${r.run ? `[run](${r.run}). ` : ""}Suggestions only: nothing here blocks a release.`, "",
     r.note ? `> ${r.note}\n` : "",
     ...(r.points.length ? ["| severity | rule | where | what | fix |", "|---|---|---|---|---|",
       ...r.points.map(p => `| ${p.severity}${p.confidence === "likely" ? " (likely)" : ""} | ${p.rule} | [${p.file}:${p.line}](${blob(p.file, p.line)}) | ${cell(p.what)} | ${cell(p.fix)} |`), ""] : ["No points.", ""]),
     ...(r.dropped.length ? [`Dropped (not tied to a line the change touched): ${r.dropped.length}.`, "", ...r.dropped.slice(0, 10).map(d => `- ${d.file}:${d.line} (${d.why}): ${clip(d.what, 160)}`), ""] : []),
+    ...(r.earlier?.length ? ["Earlier on this pull request: " + r.earlier.map(e => `[${e.sha}](${repoUrl(env)}/blob/diff-review-out/${folder(r.branch)}/${e.sha}.md) ${e.n} point${e.n === 1 ? "" : "s"}${e.high ? `, ${e.high} high` : ""}`).join("; ") + ".", ""] : []),
     ...(r.notRead.length ? ["Not read: " + r.notRead.slice(0, 40).map(x => `\`${x.file}\` (${x.why})`).join(", ") + (r.notRead.length > 40 ? ", …" : ""), ""] : []),
   ].join("\n");
 }
@@ -186,20 +204,26 @@ async function tell(kind, o, extra = {}) {
 
 export async function run(o) {
   const env = IO.env, say = IO.out, note = t => say(`::notice title=Diff review (${o.branch})::${t}`);
-  const stop = t => { note("skipped: " + t); summary(`### Diff review (${o.branch})\n\nSkipped: ${t}.\n`); return 0; };
+  const result = (a, text) => { if (o.result) fs.writeFileSync(o.result, JSON.stringify({ ...a, summary: String(text).slice(0, 60000) })); };   // a check's text holds 65,535 characters
+  const stop = (t, a) => { note("skipped: " + t); summary(`### Diff review (${o.branch})\n\nSkipped: ${t}.\n`); result(a || { conclusion: "neutral", title: "not read: " + t }, `Skipped: ${t}.${a ? ` The last review here: ${a.title}.` : ""}`); return 0; };
   if (String(env.DIFF_REVIEW || "").toLowerCase() === "off") return stop("DIFF_REVIEW=off");
   if (!o.base || !o.head || !/^[0-9a-f]{7,40}$/i.test(o.head) || !/^[0-9a-f]{7,40}$/i.test(o.base)) return stop("no base and head commits");
   const statePath = path.join(o.out, "state.json"), now = new Date(IO.now()), month = now.toISOString().slice(0, 7);
   const st = J(fs.existsSync(statePath) ? fs.readFileSync(statePath, "utf8") : "") || {};
   if (st.month !== month) Object.assign(st, { month, reviews: 0 });
-  st.done ||= {};
-  if (st.done[o.head]) return stop(`${o.head.slice(0, 7)} was reviewed already`);
+  st.done ||= {}; st.prs ||= {};
+  // a pull request: everything it adds to main, and from its second review on only what came after the commit read last (a rewritten branch: everything again)
+  const last = o.pr ? st.prs[o.pr] : null, clean = { conclusion: "success", title: "no code to read" };
+  const after = c => { try { IO.git(["merge-base", "--is-ancestor", c, o.head], IO.cwd); return true; } catch { return false; } };
+  const since = last && last.head !== o.head && after(last.head) ? last.head : "";
+  if (o.pr) Object.assign(o, since ? { kind: "push", base: since } : { kind: "release" });
+  if (st.done[o.head]) return stop(`${o.head.slice(0, 7)} was reviewed already`, last && { conclusion: last.conclusion, title: last.title });
   if (st.reviews >= CAP) return stop(`this month's ${CAP} reviews are used`);
   if (!env.ANTHROPIC_API_KEY) return stop("no ANTHROPIC_API_KEY");
   const mine = o.kind === "push" && o.main ? own(o.base, o.head, o.main) : { skip: "", from: o.base };
-  if (mine.skip) return stop(mine.skip);
+  if (mine.skip) return stop(mine.skip, o.pr && (last ? { conclusion: last.conclusion, title: last.title } : clean));
   const g = gather(o.base, o.head, IO.cwd, mine.from);
-  if (!g.files.length) return stop("no code to read in this change");
+  if (!g.files.length) return stop("no code to read in this change", o.pr && g.notRead.every(x => x.why === "not code" || x.why === "binary") && (last ? { conclusion: last.conclusion, title: last.title } : clean));
   const { api, why } = await IO.claude.client(env, { timeout: 15 * 60000 });
   if (!api) { await tell("api", o, { why }); return stop(why); }
   const r = await IO.claude.ask(api, request(g, o));
@@ -207,20 +231,27 @@ export async function run(o) {
   const a = IO.claude.answer(r.msg), reply = J(a.text);
   if (!reply) { await tell("api", o, { why: a.why || "an answer that is not JSON" }); return stop(`no usable answer (${a.why || "not JSON"})`); }
   const { kept, dropped, note: gist } = check(reply, g), at = now.toISOString(), u = IO.claude.usage(r.msg);
-  const rep = { v: V, at, branch: o.branch, kind: o.kind, base: o.base, head: o.head, run: o.run || "", files: g.files.length, notRead: g.notRead, note: gist, points: kept, dropped };
+  const earlier = last?.all || [];
+  const rep = { v: V, at, branch: o.branch, kind: o.kind, ...(o.pr ? { pr: o.pr, since, earlier } : {}), base: o.base, head: o.head, run: o.run || "", files: g.files.length, notRead: g.notRead, note: gist, points: kept, dropped };
   const md = reportMd(rep), dir = path.join(o.out, folder(o.branch));
   fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.join(o.out, "usage"), { recursive: true });
   fs.writeFileSync(path.join(dir, `${o.head.slice(0, 7)}.md`), md); fs.writeFileSync(path.join(dir, "latest.md"), md);
   fs.writeFileSync(path.join(dir, `${o.head.slice(0, 7)}.json`), JSON.stringify(rep, null, 1));
   fs.writeFileSync(path.join(o.out, "usage", `${at.replace(/[:.]/g, "-")}.enc.json`), seal({ at, branch: o.branch, model: MODEL, tokens: u, usd: +cost(u).toFixed(4) }));
   st.reviews++; st.done[o.head] = at;
+  const ans = answer(kept, since, earlier);
+  if (o.pr) {   // the newest 60 pull requests
+    delete st.prs[o.pr]; st.prs[o.pr] = { at, head: o.head, ...ans, all: [...earlier, { sha: o.head.slice(0, 7), n: kept.length, high: highs(kept) }].slice(-20) };
+    st.prs = Object.fromEntries(Object.entries(st.prs).sort(([, a], [, b]) => a.at.localeCompare(b.at)).slice(-60));
+    result(ans, md);
+  }
   for (const [k, t] of Object.entries(st.done)) if (IO.now() - Date.parse(t) > 120 * 864e5) delete st.done[k];   // four months is enough
   fs.writeFileSync(statePath, JSON.stringify(st, null, 1));
   summary(md);
-  say(`diff review ${o.branch} ${o.head.slice(0, 7)}: ${g.files.length} files read, ${g.notRead.length} not read, ${kept.length} points (${kept.filter(p => p.severity === "high").length} high), ${dropped.length} dropped`);
+  say(`diff review ${o.branch} ${o.head.slice(0, 7)}: ${g.files.length} files read, ${g.notRead.length} not read, ${kept.length} points (${highs(kept)} high), ${dropped.length} dropped`);
   for (const p of kept.slice(0, 20)) say(`::notice file=${p.file},line=${p.line},title=Diff review: ${p.rule} (${p.severity})::${clip(p.what, 300)}`);
-  const high = kept.filter(p => p.severity === "high").length;
-  if (high) {
+  const high = highs(kept);
+  if (high && !o.pr) {   // a pull request has its check, where the release is decided
     const sha = o.head.slice(0, 8), key = `code:${folder(o.branch)}` + (/[a-f]/.test(sha) ? `:${sha}` : "");
     await tell("points", o, { key, high, all: kept.length, link: `${repoUrl(env)}/blob/diff-review-out/${folder(o.branch)}/${o.head.slice(0, 7)}.md` });
   }
@@ -231,7 +262,7 @@ export async function run(o) {
 
 function args(argv) {
   const o = { kind: "push" };
-  for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ""); if (["base", "head", "branch", "kind", "out", "run", "main"].includes(k)) o[k] = argv[++i]; }
+  for (let i = 0; i < argv.length; i++) { const k = argv[i].replace(/^--/, ""); if (["base", "head", "branch", "kind", "out", "run", "main", "pr", "result"].includes(k)) o[k] = argv[++i]; }
   return o;
 }
 
@@ -312,8 +343,12 @@ async function selftest() {
   IO.now = () => Date.parse("2026-12-01T10:00:00Z");
   ok(await go({ head: h3 }) === 0 && fake.calls.length === 1 && J(fs.readFileSync(path.join(out, "state.json"), "utf8")).reviews === 1, "a new month: the count starts again");
   // a big file is listed, not sent
-  put("worker/big.js", "x".repeat(FILE_MAX + 10) + "\n"); g("add", "-A"); g("commit", "-q", "-m", "big"); const h4 = g("rev-parse", "HEAD");
-  ok(gather(h3, h4, repo).notRead.some(x => x.file === "worker/big.js" && x.why === "too big to read"), "a file over FILE_MAX is listed as not read");
+  put(".github/scripts/big.mjs", "x".repeat(FILE_MAX + 10) + "\n"); put("worker/big.js", "x".repeat(FILE_MAX + 10) + "\n"); g("add", "-A"); g("commit", "-q", "-m", "big"); const h4 = g("rev-parse", "HEAD");
+  { const b = gather(h3, h4, repo); ok(b.notRead.map(x => x.file + ":" + x.why).join() === ".github/scripts/big.mjs:too big to read" && b.files.map(f => f.file).join() === "worker/big.js", "a file over FILE_MAX is listed as not read, but what people get may be longer"); }
+  // a release that touches the page in a hundred places: read with fewer lines around each change, not passed over
+  { const long = Array.from({ length: 6000 }, (_, i) => `<p id="r${i}">${"word ".repeat(10)}</p>`); put("android/long.html", long.join("\n") + "\n"); g("add", "-A"); g("commit", "-q", "-m", "long"); const a0 = g("rev-parse", "HEAD");
+    for (let i = 30; i < 6000; i += 60) long[i] = `<p id="r${i}">changed</p>`; put("android/long.html", long.join("\n") + "\n"); g("commit", "-q", "-am", "a hundred places"); const a1 = g("rev-parse", "HEAD"), b = gather(a0, a1, repo);
+    ok(IO.git(["diff", "-U25", a0, a1], repo).length > APP_MAX && b.files.length === 1 && b.files[0].diff.length < APP_MAX && b.files[0].lines.has(31) && b.files[0].lines.has(5971), "a long diff of the app: fewer lines around each change, every change read"); }
   // a push that merges main in: main's commits are not read again
   { g("checkout", "-q", "-b", "next"); const nb = g("rev-parse", "HEAD"); g("checkout", "-q", "main");
     put("worker/main-only.js", "export const fromMain = 1;\n"); g("add", "-A"); g("commit", "-q", "-m", "on main"); g("checkout", "-q", "next");
@@ -327,6 +362,28 @@ async function selftest() {
     ok(!o3.skip && o3.mine === 1 && o3.all === 2 && g3.files.map(f => f.file).join() === "index.html" && g3.files[0].lines.has(5), "own commits and main's: only the own lines are read");
     ok(own(m1, m2, "main", repo).from === m1, "own commits only: the plain range");
     ok(own(base, head, "main", repo, ).skip !== "" && own(m2, m2, "main", repo).skip === "", "commits already on main: skipped; an empty range: nothing to skip for"); }
+  // a pull request: everything it adds to main, then only what was added since; the answer goes to its check, not to the router
+  { const res = path.join(tmp, "answer.json"), ans = () => J(fs.readFileSync(res, "utf8")), sent = () => fake.calls.at(-1).messages[0].content[0].text;
+    g("checkout", "-q", "main"); g("checkout", "-q", "-b", "feat"); const from = g("rev-parse", "HEAD"), edit = (a, b) => put("index.html", fs.readFileSync(path.join(repo, "index.html"), "utf8").replace(a, b));
+    const push = m => { g("add", "-A"); g("commit", "-q", "-m", m); return g("rev-parse", "HEAD"); };
+    const pr = (h, extra = {}) => run({ pr: "7", base: g("merge-base", "main", h), head: h, branch: "product/x", kind: "pr", main: "main", out, result: res, run: "https://example.invalid/run/2", ...extra });
+    edit("line 10<", "line ten<"); const p1 = push("line ten"); fake.calls.length = 0; told.length = 0; IO.now = () => Date.parse("2026-12-23T10:00:00Z");
+    fake.answer = { note: "n", points: [{ file: "index.html", line: 10, rule: "bug", severity: "high", confidence: "sure", what: "wrong word", fix: "-" }] };
+    await pr(p1);
+    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && /line ten/.test(sent()) && ans().title === "1 point, 1 high" && ans().conclusion === "neutral" && /index\.html#L10/.test(ans().summary), "a pull request: all of it is read, and the answer is one line and the report");
+    ok(told.join() === "resolve ai:diff+ai:key", "a high point on a pull request is in its check, not in the router");
+    fake.calls.length = 0; await pr(p1); ok(!fake.calls.length && ans().title === "1 point, 1 high" && ans().conclusion === "neutral", "the same commit again: nothing sent, the same answer");
+    put("sw.js", "const SHELL = 'luchit-shell-9.0';\n"); const p2 = push("shell"); fake.answer = { note: "clean", points: [] }; await pr(p2);
+    ok(fake.calls.length === 1 && /what was added since the last review/.test(sent()) && /luchit-shell-9/.test(sent()) && !/line ten/.test(sent()) && ans().title === `no points in what was added since ${p1.slice(0, 7)} (1 before it, 1 high)` && ans().conclusion === "neutral"
+      && new RegExp(`\\[${p1.slice(0, 7)}\\]\\([^)]*/blob/diff-review-out/product-x/${p1.slice(0, 7)}\\.md\\) 1 point, 1 high`).test(ans().summary), "a later push: only what was added is read, with a link to the review before it");
+    g("checkout", "-q", "main"); put("worker/main-three.js", "export const three = 3;\n"); push("main moves"); g("checkout", "-q", "feat"); g("merge", "-q", "--no-edit", "main"); fake.calls.length = 0; await pr(g("rev-parse", "HEAD"));
+    ok(!fake.calls.length && /^no points in what was added/.test(ans().title), "main merged in: nothing to read, the last answer stands");
+    ok(answer([], "abcdef0", [{ n: 2, high: 0 }]).conclusion === "success" && answer([], "abcdef0", [{ n: 2, high: 0 }]).title === "no points in what was added since abcdef0 (2 before it)" && answer([], "", [{ n: 3, high: 1 }]).conclusion === "success", "no high point before it: green; a rewritten branch starts afresh");
+    g("reset", "-q", "--hard", from); edit("line 12<", "line twelve<"); const p3 = push("again"); await pr(p3);
+    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && ans().title === "no points", "a rewritten branch: everything is read again");
+    IO.env = {}; edit("line 14<", "line fourteen<"); await pr(push("more")); ok(ans().conclusion === "neutral" && /^not read: no ANTHROPIC_API_KEY/.test(ans().title), "no key: the check says it was not read");
+    IO.env = { ANTHROPIC_API_KEY: "test" }; put("logo.png", "z"); g("reset", "-q", "--hard", from); put("logo.png", "zz"); fs.rmSync(res); await pr(push("a picture"), { pr: "8" });
+    ok(ans().conclusion === "success" && ans().title === "no code to read", "pictures only: no code to read, green"); }
   fs.rmSync(tmp, { recursive: true, force: true });
   print(bad ? `selftest: ${bad} failed` : "selftest: all passed");
   return bad ? 1 : 0;

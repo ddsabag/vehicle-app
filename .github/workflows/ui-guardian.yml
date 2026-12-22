@@ -5,9 +5,6 @@ run-name: ${{ (github.event.schedule || inputs.schedule) && format('UI guardian 
 on:
   pull_request:
     paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", "privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", ".github/workflows/ui-guardian.yml"]
-  push:
-    branches: [next]
-    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", "privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", ".github/workflows/ui-guardian.yml"]
   schedule:
     - cron: "17 2 * * *"   # every night on main, what people have now: a new Chromium can move the page without a commit (the App guardian checks the app at 01:37)
   workflow_dispatch:
@@ -25,7 +22,7 @@ permissions:
 jobs:
   # GitHub starts the nightly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here when
   # the earlier one passed on the same code, by the paths of pull_request above (ops + product 22.12.2026). The day's first run always runs,
-  # and so does this one after a failure or any doubt (slot-done.mjs, SLOT_SAME). A push, a pull request or a run by hand skips this job
+  # and so does this one after a failure or any doubt (slot-done.mjs, SLOT_SAME). A pull request or a run by hand skips this job
   slot:
     if: ${{ github.event.schedule || inputs.schedule }}
     runs-on: ubuntu-24.04

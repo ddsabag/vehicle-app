@@ -3,7 +3,8 @@
 // look at the guardians' screenshots (visual-review-out) and the weekly copy audit (copy-audit). Nobody answered them, so the same points came
 // back week after week (44 notes in 9 walks). Now every morning the prep job of Alert daily adds what is new in them to ONE list,
 // findings.json on branch findings, and the product thread answers it once a week:
-//   fix     to be fixed; it leaves the list by itself once the bots stop seeing it, and says so when it is still seen four weeks later
+//   fix     to be fixed, the why saying where (a branch or a version); it leaves the list by itself once the bots stop seeing it, and says
+//           so when it is still seen four weeks later
 //   no      not a fault          both never come back, however the bot words it next time
 //   meant   so on purpose
 //   same    the same defect as another line: the two become one
@@ -14,7 +15,7 @@
 // The branch is public, like the reports: the bots' own words about the example plates, nothing else.
 //   node findings.mjs collect           read the reports that are newer than the last read (DRY=1: print, write nothing)
 //   node findings.mjs list [all]        the weekly reading: what waits for an answer, what is to be fixed, what was folded
-//   node findings.mjs say <answers.json>  [{"id":"f12","say":"fix","why":"..."},{"id":"f13","same":"f12"}]
+//   node findings.mjs say <answers.json>  [{"id":"f12","say":"fix","why":"branch or version"},{"id":"f13","same":"f12"}]
 //   node findings.mjs --selftest        offline
 // Env: GITHUB_TOKEN, GITHUB_REPOSITORY; collect also reads the Claude settings (claude.mjs).
 import fs from "node:fs";

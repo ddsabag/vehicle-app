@@ -5,7 +5,7 @@
 //                                        2. coverage against the model catalogue (models.json): a rule that matches no model, a rule that now also takes
 //                                           a longer model code (CX5 in CX50), model names a rule took on since the last weekly run, entries past `until`
 //   node settlements.mjs watch           the weekly run: check, then the free news sources, into out/state.json (inbox + what was seen) and out/inbox.md;
-//                                        PREV_STATE = last week's state.json, NEXT_FILE = settlements.json on next (its `checked` date counts too)
+//                                        PREV_STATE = last week's state.json
 //   node settlements.mjs tell <old> <new>   one Telegram line (alert router, day) naming what a push to main added, changed or removed
 //   node settlements.mjs selftest        offline
 // Entry fields (index.html stlCompile has the matching): id, mk, md, not, y, m [{md, not, y}], color, fuel, nofuel, txt, cc, ccAny, age, made (the
@@ -199,9 +199,7 @@ async function watch(){
   const stlCompile = appCompile(), on = today();
   const j = JSON.parse(fs.readFileSync(path.join(ROOT, "settlements.json"), "utf8"));
   const prev = process.env.PREV_STATE && fs.existsSync(process.env.PREV_STATE) ? JSON.parse(fs.readFileSync(process.env.PREV_STATE, "utf8")) : {seen: {}, inbox: [], snap: {}, issues: {}};
-  let nextChecked = "";
-  try { if (process.env.NEXT_FILE && fs.existsSync(process.env.NEXT_FILE)) nextChecked = JSON.parse(fs.readFileSync(process.env.NEXT_FILE, "utf8")).checked || ""; } catch {}
-  const checked = [j.checked || j.updated || "", nextChecked].sort().pop();
+  const checked = j.checked || j.updated || "";
   const bad = validate(j, stlCompile);
   const rows = JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows;
   const cov = coverage(j.items, rows, stlCompile, prev.snap || {}, on);

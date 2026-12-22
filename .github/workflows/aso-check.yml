@@ -1,10 +1,12 @@
 name: ASO check
 # The Google Play texts in .github/store-listing/ against Play's limits and title rules, the search phrases people use, and the home page
-# title and description (aso-check.mjs). Runs on main and next when those files change, before the Store listing workflow sends them.
+# title and description (aso-check.mjs). Runs on a pull request and on main when those files change, before the Store listing workflow sends them.
 # Errors (over Play's length limit, a promotional word or emoji in the title) fail the run; warnings show as annotations and in the job summary.
 on:
+  pull_request:
+    paths: [".github/store-listing/*.txt", "index.html", ".github/scripts/aso-check.mjs", ".github/workflows/aso-check.yml"]
   push:
-    branches: [main, next]
+    branches: [main]
     paths: [".github/store-listing/*.txt", "index.html", ".github/scripts/aso-check.mjs", ".github/workflows/aso-check.yml"]
   workflow_dispatch:
 permissions:

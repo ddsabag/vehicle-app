@@ -7,14 +7,17 @@ name: Visual review
 # ANTHROPIC_API_KEY, or no screenshots (a guardian run that stopped early, or artifacts past their 14 days): it skips.
 # One review a day for each guardian (product 22.12.2026): GitHub's own nightly run, which comes hours late, starts it. When that run stood
 # down because the backup clock's run already passed on the same code (slot-done.mjs), the review takes that run's shots.
-# Also after a guardian run from a push to next (Dudu 1.11 21:16 UTC, credit package B): what is on its way to main is judged before
-# "שחרר"; its state and report live apart from main's (next-app/, next-ui/ on the same branch), so main's first night of a finding stays new.
-# A manual run reviews one run of the two guardians (run_id), in a Batch too unless mode is sync; off main the alert router is dry.
+# Also on a pull request to main (Dudu 1.11 21:16 UTC, credit package B: what is on its way to main is judged before "שחרר"; on pull requests
+# in place of branch next since wave B of the ops review, 22.12.2026, agreed with product): after a guardian passed on it, once for each page
+# it brings. Only the screens that differ from main's are looked at; the answer is a check on the pull request's commit ("Visual review:
+# answer (ui)" or "(app)"), green or neutral, never red. A pull request that leaves the page and the app as they are gets no review. Its state
+# and report live apart from main's (pr-app/, pr-ui/ on the same branch), so main's first night of a finding stays new.
+# A manual run reviews one run of the two guardians (run_id), in a Batch too unless mode is sync: a run on main as main's, any other branch's
+# as a pull request's. Off main the alert router is dry.
 on:
   workflow_run:
     workflows: ["App guardian (real app)", "UI guardian (browser)"]
     types: [completed]
-    branches: [main, next]
   workflow_dispatch:
     inputs:
       run_id:
@@ -29,25 +32,28 @@ on:
 permissions:
   contents: write   # branch visual-review-out, and the alert router's state (branch alert-state)
   actions: read     # the guardian's run and its screenshots
+  checks: write     # the answer on the pull request
 concurrency:
-  group: visual-review   # one at a time: the reviews of both guardians write branch visual-review-out
+  group: visual-review   # one at a time: every review writes branch visual-review-out
   cancel-in-progress: false
+  queue: max   # the others wait their turn; without it GitHub keeps one waiting run and drops the rest
 jobs:
   review:
-    # the nightly runs on main and the runs of a push to next (not a pull request or a manual run of a guardian), from this repository, not cancelled
-    if: ${{ vars.VISUAL_REVIEW != 'off' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository && ((github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_branch == 'main') || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'next')))) }}
+    # the nightly runs on main, not cancelled, and the runs that passed on a pull request, from this repository (not a manual run of a guardian)
+    if: ${{ vars.VISUAL_REVIEW != 'off' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_repository.full_name == github.repository && ((github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled') || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
-      # which guardian, and the app code it ran (index.html, and android/ for the app): new code judges every shot again, since a changed
-      # word moves too few pixels to count as a changed shot
+      # which guardian, and the app code it ran (index.html, and for the app android/ without the release notes): on new code a shot keeps its
+      # verdict only when not one pixel moved, since a changed word moves too few to count as a changed shot
       - name: The guardian run
         id: run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
           ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
         run: |
           case "$ID" in ""|*[!0-9]*) echo "::error::run_id is the number of a run"; exit 1 ;; esac
@@ -72,13 +78,24 @@ jobs:
             *) echo "::error::run $ID is not a run of App guardian (real app) or UI guardian (browser)"; exit 1 ;;
           esac
           [ "$FROM" = "$GITHUB_REPOSITORY" ] || { echo "::error::run $ID is from another repository"; exit 1; }
-          for i in 1 2 3 4; do git fetch -q --depth=1 origin "$SHA" && break; [ $i = 4 ] && exit 1; sleep $((i * 5)); done
-          CODE=$(git rev-parse "$SHA:index.html" | cut -c1-12)
-          [ "$SRC" = ui ] || CODE="$CODE.$(git rev-parse "$SHA:android" | cut -c1-12)"
-          # a run of a push to next keeps its own state and report (next-app, next-ui); main's nightly and a manual run of a main run keep app, ui
-          DIR=$SRC; if [ "$BR" = next ] && [ "$EV" = push ]; then DIR="next-$SRC"; fi
-          { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "code=$CODE"; echo "url=$URL"; } >> "$GITHUB_OUTPUT"
-          echo "$SRC screenshots of $URL (${SHA::7}), app code $CODE"
+          get() { for i in 1 2 3 4; do git fetch -q --depth=1 origin "$1" && return 0; [ $i = 4 ] || sleep $((i * 5)); done; return 1; }
+          code() { c=$(git rev-parse "$1:index.html" | cut -c1-12); [ "$SRC" = ui ] || c="$c.$(git ls-tree "$1:android" | grep -v 'release-notes\.txt$' | sha1sum | cut -c1-12)"; echo "$c"; }
+          get "$SHA"; CODE=$(code "$SHA")
+          # main's runs keep their state and report in app/ and ui/. A pull request (or, by hand, any other branch) has pr-app/ and pr-ui/
+          DIR=$SRC; PR=""
+          if [ "$BR" != main ]; then
+            DIR="pr-$SRC"; PR=$(jq -r '[(.pull_requests // [])[] | select(.base.ref == "main") | .number][0] // ""' run.json)
+            if [ "$EVENT" != workflow_dispatch ]; then
+              if [ -z "$PR" ]; then echo "::notice::run $ID is of a pull request that closed since, or that does not go to main: no review"; echo "none=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+              # what the pull request itself brings: its page against the page it started from
+              MB=$(api "repos/$GITHUB_REPOSITORY/compare/main...$SHA" --jq .merge_base_commit.sha); get "$MB"
+              if [ "$CODE" = "$(code "$MB")" ]; then echo "::notice::pull request $PR leaves the page$([ "$SRC" = ui ] || echo " and the app") as on main: nothing to look at"; echo "none=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            fi
+            [ -n "$PR" ] || PR=$BR
+            git show "$SHA:index.html" > "$RUNNER_TEMP/page.html"   # its words, for the look at typos
+          fi
+          { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "code=$CODE"; echo "url=$URL"; echo "sha=$SHA"; echo "pr=$PR"; } >> "$GITHUB_OUTPUT"
+          echo "$SRC screenshots of $URL (${SHA::7}), app code $CODE${PR:+, for $PR}"
       - name: Its screenshots
         if: ${{ steps.run.outputs.none != '1' }}
         uses: actions/download-artifact@v8
@@ -125,8 +142,27 @@ jobs:
           DIR: ${{ steps.run.outputs.dir }}
           CODE: ${{ steps.run.outputs.code }}
           RUN_URL: ${{ steps.run.outputs.url }}
+          PR: ${{ steps.run.outputs.pr }}   # empty for main
+          SHA: ${{ steps.run.outputs.sha }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'batch' }}
-        run: node .github/scripts/visual-review.mjs --source "$SRC" --shots shots --state "vr-out/$DIR" --code "$CODE" --mode "$MODE" --run "$RUN_URL"
+        run: |
+          node .github/scripts/visual-review.mjs --source "$SRC" --shots shots --state "vr-out/$DIR" --code "$CODE" --mode "$MODE" --run "$RUN_URL" \
+            --pr "$PR" --base "vr-out/$SRC" --words "$RUNNER_TEMP/page.html" --result "$RUNNER_TEMP/answer.json" --sha "$SHA"
+      # where the release is decided: a check on the pull request's commit. A comment would mail everyone on it at every push
+      - name: The answer on the pull request
+        if: ${{ !cancelled() && steps.run.outputs.pr != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SRC: ${{ steps.run.outputs.source }}
+          SHA: ${{ steps.run.outputs.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          F="$RUNNER_TEMP/answer.json"
+          [ -s "$F" ] || jq -n '{conclusion: "neutral", title: "not judged: the review stopped on an error of its own", summary: "The run says why."}' > "$F"
+          jq --arg sha "$SHA" --arg name "Visual review: answer ($SRC)" --arg run "$RUN" \
+            '{name: $name, head_sha: $sha, status: "completed", conclusion, details_url: $run, output: {title: .title[0:200], summary: (.summary + "\n\n[The review](" + $run + ")")}}' "$F" > "$RUNNER_TEMP/check.json"
+          for i in 1 2 3 4; do gh api "repos/$GITHUB_REPOSITORY/check-runs" --input "$RUNNER_TEMP/check.json" --jq '.output.title' && exit 0; sleep $((i * 5)); done
+          echo "::warning::the answer did not reach the pull request: it is in this run's summary and on branch visual-review-out"
       - name: Report and state to branch visual-review-out
         if: ${{ !cancelled() && steps.review.outputs.wrote == '1' }}
         env:

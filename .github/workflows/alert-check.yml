@@ -2,7 +2,7 @@ name: Alert router check
 # Offline checks of the alert router (no secrets, no network): syntax, the engine's self-test (decision table, DST, partial rollout,
 # failures, privacy, CLI marker contract), the Python wrapper's self-test, the Sunday block and weekly brief tests, the Worker tests, the
 # Workers deploy self-test (Ship Tail: guards, rollback, dry mode, on its own fixtures, so normal Worker edits never turn it red), the store
-# listing self-test and files (a too-long description or a bad screenshot on next is red here, before "שחרר") and the block compare.
+# listing self-test and files (a too-long description or a bad screenshot is red here on the pull request, before "שחרר") and the block compare.
 # The alert-fallback.test.sh step joins with the call sites (step C).
 # Paths: router files and every call-site directory (the self-test scans call-site keys; spec 15.1).
 on:
@@ -17,7 +17,7 @@ on:
       - ".github/ship-tail.json"
       - ".github/store-listing/**"
   push:
-    branches: [main, next]
+    branches: [main]
     paths:
       - "trim-fix.json"
       - "index.html"

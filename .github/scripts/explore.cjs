@@ -1,4 +1,4 @@
-// Exploratory walk (QA thread; Dudu 1.11.2026 21:16 UTC, monthly API credit, package B): once a week Claude Sonnet uses the page on next
+// Exploratory walk (QA thread; Dudu 1.11.2026 21:16 UTC, monthly API credit, package B): once a week Claude Sonnet uses the page on main
 // the way a curious person would, off the scripted paths the guardians walk: odd inputs, back and forth, a half-done check left and come
 // back to, long names, dark mode, a narrow phone, the website on a desktop. It looks at the screen, taps, types and scrolls through a few
 // tools, and writes down what looks broken, wrong or confusing, with the screen as it was.
@@ -195,7 +195,7 @@ function seal(obj) {
 function reportMd(date, results, run) {
   const all = results.flatMap((r) => r.notes), rank = { high: 0, medium: 1, low: 2 }, cell = (s) => clip(s, 500).replace(/\|/g, "/");
   return [`### Exploratory walk ${date}: ${all.length} notes, ${all.filter((n) => n.severity === "high").length} high`, "",
-    `${run ? `[run](${run}). ` : ""}Report only: Claude Sonnet used the page on next like a person, with the example plates and nothing leaving the machine. Notes are its own judgement, not checked yet.`, "",
+    `${run ? `[run](${run}). ` : ""}Report only: Claude Sonnet used the page on main like a person, with the example plates and nothing leaving the machine. Notes are its own judgement, not checked yet.`, "",
     ...results.flatMap((r) => [`#### ${r.name}: ${r.steps} steps, ${r.notes.length} notes${r.why ? ` (stopped: ${r.why})` : ""}`, "", r.summary ? `> ${r.summary}\n` : "",
       ...(r.notes.length ? ["| severity | kind | where | what | screen |", "|---|---|---|---|---|",
         ...[...r.notes].sort((a, b) => rank[a.severity] - rank[b.severity]).map((n) => `| ${n.severity} | ${n.kind} | ${cell(n.where)} | ${cell(n.what)} | [shot](${r.name}-${n.i}.png) |`), ""] : ["No notes.", ""])]),

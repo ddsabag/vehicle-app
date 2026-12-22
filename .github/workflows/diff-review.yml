@@ -1,14 +1,16 @@
 name: Diff review
 # Claude Opus reads a change before it reaches people (.github/scripts/diff-review.mjs; owner: product, built by the QA thread; Dudu
-# 1.11.2026 21:16 UTC, monthly API credit, package A). A push to next that touches the app is read as its own commits; a manual run on a
-# branch that waits for "שחרר" reads everything the branch adds to the base (main by default). Points tied to the lines the change touched,
-# against product's rules (right to left, text zoom, data accuracy, wording, plates, events, the app bridge, a release bump, release sync,
-# bugs). Suggestions only: a point never fails a run and never blocks a release. Report: branch diff-review-out (a folder per branch,
-# latest.md). A high point tells the router (code:<branch>, summary). Red only when the script itself crashes (Failure alert, summary).
-# Off: repo variable DIFF_REVIEW=off. No secret ANTHROPIC_API_KEY: it skips.
+# 1.11.2026 21:16 UTC, monthly API credit, package A). A pull request to main that touches the app is read when it opens, and after each push
+# only what was added (wave B of the ops review, 22.12.2026, agreed with product; it used to listen to branch next, which since 30.11 held
+# only what main already had). A manual run on a branch that waits for "שחרר" reads everything the branch adds to the base (main by default).
+# Points tied to the lines the change touched, against product's rules (right to left, text zoom, data accuracy, wording, plates, events, the
+# app bridge, a release bump, release sync, bugs). Suggestions only: a point never fails a run and never blocks a release. The answer on a pull
+# request is a check on its commit ("Diff review: answer"), green with no point, neutral with one. Report: branch diff-review-out (a folder per
+# branch, latest.md). A high point of a manual run tells the router (code:<branch>, summary). Red only when the script itself crashes (Failure
+# alert, summary). Off: repo variable DIFF_REVIEW=off. No secret ANTHROPIC_API_KEY: it skips.
 on:
-  push:
-    branches: [next]
+  pull_request:
+    branches: [main]
     paths: ["index.html", "sw.js", "android/**", "worker/**"]
   workflow_dispatch:
     inputs:
@@ -18,12 +20,15 @@ on:
         default: main
 permissions:
   contents: write   # branch diff-review-out, and the alert router's state (branch alert-state)
+  checks: write     # the answer on the pull request
 concurrency:
   group: diff-review   # one at a time: every review writes branch diff-review-out
   cancel-in-progress: false
+  queue: max   # the others wait their turn; without it GitHub keeps one waiting run and drops the rest
 jobs:
   review:
-    if: ${{ vars.DIFF_REVIEW != 'off' && github.repository == 'ddsabag/vehicle-app' }}
+    # not a pull request from another repository, and not Dependabot's: neither gets the secrets
+    if: ${{ vars.DIFF_REVIEW != 'off' && github.repository == 'ddsabag/vehicle-app' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -31,20 +36,19 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
-      # push: the push's own commits (a new branch or a forced push: what it adds to main); manual: what the branch adds to the base
+      # a pull request: what it adds to main (the checkout is its merge with main, so the scripts are the newest; the commit read is its own
+      # head); from its second review on diff-review.mjs reads only what came after the last one. Manual: what the branch adds to the base
       - name: What to read
         id: range
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
           BASE_BRANCH: ${{ inputs.base }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           HEAD=$(git rev-parse HEAD)
-          if [ "$EVENT" = push ]; then
-            KIND=push; BASE="$BEFORE"
-            if ! echo "$BASE" | grep -qE '^[0-9a-f]{40}$' || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git merge-base --is-ancestor "$BASE" "$HEAD" 2>/dev/null; then
-              BASE=$(git merge-base origin/main "$HEAD")
-            fi
+          if [ "$EVENT" = pull_request ]; then
+            KIND=pr; HEAD="$PR_HEAD"; BASE=$(git merge-base origin/main "$HEAD")
           else
             KIND=release
             case "$BASE_BRANCH" in ""|*[!A-Za-z0-9._/-]*) echo "::error::base is a branch name"; exit 1 ;; esac
@@ -52,7 +56,7 @@ jobs:
             BASE=$(git merge-base FETCH_HEAD "$HEAD")
           fi
           { echo "base=$BASE"; echo "head=$HEAD"; echo "kind=$KIND"; } >> "$GITHUB_OUTPUT"
-          echo "$KIND review of ${GITHUB_REF_NAME}: ${BASE::7}..${HEAD::7}"
+          echo "$KIND review of $BRANCH: ${BASE::7}..${HEAD::7}"
       - name: The Claude API SDK (this run only; the app never loads it)
         continue-on-error: true   # not installed: the review skips, and the router hears ai:diff
         run: npm install --no-save --no-audit --no-fund "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
@@ -85,13 +89,34 @@ jobs:
           BASE: ${{ steps.range.outputs.base }}
           HEAD_SHA: ${{ steps.range.outputs.head }}
           KIND: ${{ steps.range.outputs.kind }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PR: ${{ github.event.pull_request.number }}   # empty by hand
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node .github/scripts/diff-review.mjs --base "$BASE" --head "$HEAD_SHA" --branch "$GITHUB_REF_NAME" --kind "$KIND" --main origin/main --out dr-out --run "$RUN_URL"
+        run: |
+          node .github/scripts/diff-review.mjs --base "$BASE" --head "$HEAD_SHA" --branch "$BRANCH" --kind "$KIND" --main origin/main --out dr-out --run "$RUN_URL" \
+            --pr "$PR" --result "$RUNNER_TEMP/answer.json"
+      # where the release is decided: a check on the pull request's commit. A comment would mail everyone on it at every push
+      - name: The answer on the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          F="$RUNNER_TEMP/answer.json"
+          [ -s "$F" ] || jq -n '{conclusion: "neutral", title: "not read: the review stopped on an error of its own", summary: "The run says why."}' > "$F"
+          jq --arg sha "$SHA" --arg run "$RUN" \
+            '{name: "Diff review: answer", head_sha: $sha, status: "completed", conclusion, details_url: $run, output: {title: .title[0:200], summary: (.summary + "\n\n[The review](" + $run + ")")}}' "$F" > "$RUNNER_TEMP/check.json"
+          for i in 1 2 3 4; do gh api "repos/$GITHUB_REPOSITORY/check-runs" --input "$RUNNER_TEMP/check.json" --jq '.output.title' && exit 0; sleep $((i * 5)); done
+          echo "::warning::the answer did not reach the pull request: it is in this run's summary and on branch diff-review-out"
       - name: Report and state to branch diff-review-out
         if: ${{ !cancelled() && steps.review.outputs.wrote == '1' }}
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
         run: |
           cd dr-out
           git init -q -b diff-review-out && git add .
-          git -c user.name="diff-review" -c user.email="diff-review@users.noreply.github.com" commit -q -m "Diff review: ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          git -c user.name="diff-review" -c user.email="diff-review@users.noreply.github.com" commit -q -m "Diff review: $BRANCH ${HEAD_SHA::7}"
           for i in 1 2 3 4; do git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" diff-review-out && exit 0; sleep $((2 ** i)); done
           exit 1

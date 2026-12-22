@@ -1,13 +1,16 @@
 name: Release notes draft
-# Release-notes drafter (product thread; monthly API credit, Dudu 1.11.2026 21:16 "נלך על 2 החבילות"): on a push to a release-* branch whose
-# android/release-notes.txt does not yet carry its APP_VERSION, one Claude call (Sonnet 5.5, structured output) turns the commits since main
-# into a Hebrew draft that passes Ship tail's rules (notes-draft.mjs). It never edits the release branch: notes-<version>.txt goes to the
-# branch release-drafts and one quiet notes:<version> item to the router (owner: product), which edits it before "שחרר".
+# Release-notes drafter (product thread; monthly API credit, Dudu 1.11.2026 21:16 "נלך על 2 החבילות"): on a pull request to main that brings a
+# new APP_VERSION whose notes are not yet in android/release-notes.txt, one Claude call (Sonnet 5.5, structured output) turns the commits since
+# main into a Hebrew draft that passes Ship tail's rules (notes-draft.mjs). Any other pull request ends here in half a minute without a call
+# (by pull request and not by the branch's name since wave B of the ops review, product 22.12.2026: a version is built on any branch). It never
+# edits the branch: notes-<version>.txt goes to the branch release-drafts and one quiet notes:<version> item to the router (owner: product),
+# which edits it before "שחרר".
 # With no key, no SDK or an API error the run stays green: ai:notes (ai:key when the key or the credit is the cause) goes to the router.
 # Not in failure-alert's re-run list: a run sends a paid request, so a crash is told and never re-run by itself.
 on:
-  push:
-    branches: ["release-*"]
+  pull_request:
+    branches: [main]
+    paths: ["index.html", "android/release-notes.txt"]
   workflow_dispatch:
     inputs:
       dry:
@@ -21,10 +24,11 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: notes-draft-${{ github.ref_name }}
+  group: notes-draft-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   draft:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}   # a pull request from another repository has no secrets
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -57,9 +61,11 @@ jobs:
         if: ${{ hashFiles('out/notes-*.txt') != '' && !inputs.dry }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
+          echo "::notice title=Release notes draft::$(cd out && ls notes-*.txt) waits on branch release-drafts, to edit and copy to android/release-notes.txt"
           cp out/notes-*.txt "$RUNNER_TEMP/" && cd "$(mktemp -d)" && git init -q && git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin release-drafts 2>/dev/null; then git checkout -q -B release-drafts FETCH_HEAD; else git checkout -q --orphan release-drafts; fi
           cp "$RUNNER_TEMP"/notes-*.txt . && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Release notes draft from ${GITHUB_REF_NAME}" || { echo "nothing new"; exit 0; }
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Release notes draft from $BRANCH" || { echo "nothing new"; exit 0; }
           git push -q origin release-drafts
