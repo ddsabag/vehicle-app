@@ -6,6 +6,7 @@
 //     the first time everything it adds to main, then only what was added after the commit read last. In place of the pushes to next, which
 //     since 30.11 held only what main already had, so ten green runs in a row read nothing
 //   release  a manual run on a branch that waits for "שחרר": everything the branch adds to main (merge-base..head)
+// After the diff come the functions and the constants that its new lines use and the diff does not show (called), so a call is judged by what it does.
 // Each point is tied to a line the change touched (a point on an untouched line is dropped and counted), and the review only suggests:
 // it never fails a run and never blocks a release. Product's rules (1.11 21:17 UTC) are RULES below; QA's release-sync is rule 9.
 // The report: branch diff-review-out, a folder per branch (latest.md and <sha7>.md), state.json (reviews this month, commits done). The
@@ -34,6 +35,7 @@ export const FILE_MAX = 90000;      // one file's diff above this is listed as n
 export const APP_MAX = 200000;      // the same for what people get (index.html, sw.js, android/, worker/): four of the releases since 13.12 changed the page by more than FILE_MAX
 const CONTEXT = [25, 8, 3];         // unchanged lines around a change: fewer when the file's diff is long, so a big release is read and not passed over
 export const NEAR = 3;              // a point may sit this many lines from a touched line
+export const REF = { files: /\.(m?js|html|kt)$/, lines: 30, each: 2500, all: 40000 };   // the definitions sent beside the diff: of which files, the longest one, all of them
 const PRICE = { [MODEL]: [4, 20] };   // $ per million tokens, for the encrypted usage file only (cache write 1.25x, read 0.05x)
 const SKIP = [/^data\//, /\.(png|jpe?g|webp|gif|ico|svg|pdf|woff2?|ttf|otf|apk|aab|jar|zip|gz|mp4|webm|mp3)$/i, /(^|\/)package-lock\.json$/, /\.enc\.json$/, /\.min\.js$/];
 // the order a reviewer reads in: the app first, then what serves it, then the bots
@@ -62,9 +64,9 @@ const SEVERITIES = ["high", "medium", "low"];
 
 export const SYSTEM = `You review a code change to לוחית (luchit.app), an Israeli car-check app: a single-page Hebrew (right-to-left) web app in index.html that also ships inside an Android WebView app (android/), with a service worker (sw.js), Cloudflare Workers (worker/) and GitHub Actions bots (.github/). People type a licence plate and see the Ministry of Transport's open data about the car.
 
-Facts about the page that a diff does not show: index.html has a global [hidden]{display:none!important}, so setting .hidden always hides an element whatever its display rule; one-line names go through cutHtml() on a .cut element on purpose.
+Facts about the page that a diff does not show: index.html has a global [hidden]{display:none!important}, so setting .hidden always hides an element whatever its display rule; one-line names go through cutHtml() on a .cut element on purpose. About the bots: queue: max under a workflow's concurrency is a real GitHub key (runs wait for their turn, none is dropped).
 
-You get the change as a unified diff with context. Report only real problems the change brings, each tied to one line of the NEW version of a file in the diff (a line the change added or touched, or the line where something was removed). Judge by these rules:
+You get the change as a unified diff with context, and after it, for reference, the functions and constants its new lines use and the diff does not show. Read those before a point that rests on what they do, and make no point about them. Report only real problems the change brings, each tied to one line of the NEW version of a file in the diff (a line the change added or touched, or the line where something was removed). Judge by these rules:
 
 ${RULES.map((r, i) => `${i + 1}. [${r[0]}] ${r[1]}`).join("\n")}
 
@@ -101,6 +103,34 @@ export function touched(diff) {
   }
   return lines;
 }
+// what the new lines use and the diff does not show, as it is in the new version: functions by name, and constants in capitals. Without it a call was
+// judged by its name (22.12.2026: a point whose answer was the first line of the function it was about)
+const DEFS = [/(?:^|[\s;{}(,])function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g, /(?:^|[\s,;{(])([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>/g,
+  /(?:^|\s)fun\s+([A-Za-z_]\w*)\s*\(/g, /(?:^|[\s;])(?:const|let|var|val)\s+([A-Z][A-Z0-9_]+)\s*=/g];
+export function called(diff, text) {
+  const lines = text.split("\n"), defs = new Map(), shown = new Set(), uses = new Map(), out = []; let n = 0;
+  lines.forEach((l, i) => { for (const r of DEFS) for (const m of l.matchAll(r)) defs.set(m[1], [...(defs.get(m[1]) || []), i + 1]); });
+  for (const l of diff.split("\n")) {
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+    if (h) { n = +h[1]; continue; }
+    if (!n || l.startsWith("-") || l.startsWith("\\")) continue;
+    shown.add(n);
+    if (l.startsWith("+")) for (const m of l.slice(1).matchAll(/(?<![.\w$])(?:([A-Za-z_$][\w$]*)\s*\(|([A-Z][A-Z0-9_]+)\b)/g)) { const k = m[1] || m[2]; if (!uses.has(k)) uses.set(k, n); }
+    n++;
+  }
+  for (const [name, at] of uses) {
+    const all = defs.get(name), line = all && (all.filter(x => x <= at).at(-1) || all[0]);   // of two with one name, the nearest above
+    if (!line || shown.has(line)) continue;
+    let body = "", depth = 0;
+    for (const l of lines.slice(line - 1, line - 1 + REF.lines)) {   // to where its brackets close
+      body += (body ? "\n" : "") + l;
+      for (const c of l) depth += "([{".includes(c) ? 1 : ")]}".includes(c) ? -1 : 0;
+      if (depth <= 0 || body.length > REF.each) break;
+    }
+    out.push({ name, line, text: body.length > REF.each ? body.slice(0, REF.each) + " …" : body });
+  }
+  return out;
+}
 export const near = (set, line) => { for (let d = 0; d <= NEAR; d++) if (set.has(line - d) || set.has(line + d)) return true; return false; };
 
 // from: what the diff starts from (a commit, or the tree of "before" with main merged in, see own()); base..head still names the commits
@@ -118,13 +148,18 @@ export function gather(base, head, cwd = IO.cwd, from = base) {
     if (total + d.length > MAX_CHARS) { notRead.push({ file: f, why: "over the size of one review" }); continue; }
     total += d.length; files.push({ file: f, diff: d, lines: touched(d) });
   }
+  const refs = []; let room = REF.all;
+  for (const x of files.filter(x => REF.files.test(x.file))) {
+    let text = ""; try { text = IO.git(["show", `${head}:${x.file}`], cwd); } catch { continue; }   // a file the change removes
+    for (const r of called(x.diff, text)) if (r.text.length <= room) { room -= r.text.length; refs.push({ file: x.file, ...r }); }
+  }
   const log = IO.git(["log", "--no-merges", "--format=%h %s", "-n", "60", `${base}..${head}`], cwd).trim();
-  return { files, notRead, log, chars: total };
+  return { files, notRead, refs, log, chars: total };
 }
 
 export function request(g, o) {
   const text = [`Branch: ${o.branch} (${o.kind === "release" ? "everything it adds to main, before release" : o.pr ? "what was added since the last review" : "one push"}). Commits:`, g.log || "(none listed)", "",
-    ...g.files.map(f => f.diff), "", g.notRead.length ? `Not shown: ${g.notRead.map(x => x.file).join(", ")}` : ""].join("\n");
+    ...g.files.map(f => f.diff), "", ...(g.refs.length ? ["For reference, what the new lines use and the diff does not show, as it is now (not a part of the change):", "", ...g.refs.map(r => `=== ${r.file}:${r.line}\n${r.text}\n`)] : []), g.notRead.length ? `Not shown: ${g.notRead.map(x => x.file).join(", ")}` : ""].join("\n");
   return { model: MODEL, max_tokens: 16000, system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } }, messages: [{ role: "user", content: [{ type: "text", text }] }] };
 }
@@ -294,6 +329,19 @@ async function selftest() {
   const gg = gather(base, head, repo);
   ok(gg.files.map(f => f.file).join() === "index.html,.github/scripts/x.mjs" && gg.notRead.map(x => x.file).sort().join() === "data/big.json,logo.png", "gather: code read, data and pictures listed as not read");
   ok(gg.files[0].lines.has(60) && gg.files[0].lines.has(101) && /^Branch: next/.test(request(gg, { branch: "next", kind: "push" }).messages[0].content[0].text), "gather: the touched lines of index.html; the request names the branch");
+  // what the new lines use and the diff does not show
+  { const w = ["const DUE = { day: 24,", "  ttl: 48 };", "async function canWait(env) {", "  if (!env.KV) return false;", "  return true;", "}", "const twice = (a, b) => a * 2;", ...Array.from({ length: 60 }, (_, i) => `// ${i}`), "function shownOne() { return 1; }", "export function go(env) {", "  return 0;", "}"];
+    const after = [...w]; after[after.length - 2] = "  return canWait(env) && twice(DUE.day) + shownOne() + env.go(1) + parseInt(\"2\") + (() => 1)();";
+    const d = ["@@ -68,4 +68,4 @@", " function shownOne() { return 1; }", " export function go(env) {", "-  return 0;", "+" + after.at(-2), " }"].join("\n"), r = called(d, after.join("\n"));
+    ok(r.map(x => `${x.name}:${x.line}`).join() === "canWait:3,twice:7,DUE:1" && r[0].text.split("\n").length === 4 && r[1].text === w[6] && r[2].text === w.slice(0, 2).join("\n"), "called: the functions and constants the new line uses, whole; not the one the diff shows, a method or a builtin " + JSON.stringify(r.map(x => x.name)));
+    ok(called("@@ -1,1 +1,2 @@\n fun a() {\n+  val x = tidy(1)\n", "fun a() {\n  val x = tidy(1)\n}\n\nfun tidy(n: Int): Int = n\n")[0]?.line === 5, "called: Kotlin too");
+    const two = ["function f() {", "  const at = x => 1;", "  return at(1);", "}", "function g() {", "  const at = x => 2;", ...Array.from({ length: 9 }, () => "  //"), "  return at(3);", "}"].join("\n");
+    ok(called("@@ -16,1 +16,1 @@\n-  return 0;\n+  return at(3);", two)[0].line === 6, "called: of two with one name, the nearest above");
+    put("worker/w.js", w.join("\n") + "\n"); g("add", "-A"); g("commit", "-q", "-m", "a worker"); const b0 = g("rev-parse", "HEAD"); put("worker/w.js", after.join("\n") + "\n"); g("add", "-A"); g("commit", "-q", "-m", "it waits"); const h0 = g("rev-parse", "HEAD");
+    const x = gather(b0, h0, repo), t = request(x, { branch: "next", kind: "push" }).messages[0].content[0].text;
+    ok(x.refs.length === 3 && t.includes("For reference, what the new lines use") && t.indexOf("=== worker/w.js:3\nasync function canWait(env) {") > t.indexOf("+  return canWait(env)") && !/For reference/.test(request(gg, { branch: "next", kind: "push" }).messages[0].content[0].text), "the request: the diff, then what it uses; nothing when it uses nothing of the file");
+    { const all = REF.all; REF.all = 130; ok(gather(b0, h0, repo).refs.map(x => x.name).join() === "canWait,twice", "and not more than its share"); REF.all = all; }
+    g("reset", "-q", "--hard", head); }
   const p = request(gg, { branch: "next", kind: "push" });
   ok(p.model === MODEL && p.output_config.effort === "medium" && p.output_config.format.type === "json_schema" && p.system[0].cache_control && !("temperature" in p) && !("thinking" in p),
     "request: Opus, effort medium, a JSON schema, a cached instruction, no sampling, thinking left to the model");
