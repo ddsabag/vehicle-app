@@ -57,6 +57,7 @@ export const OUT = [
 ];
 const outId = o => (o.f ? o.b + "/" + o.f.split("/")[0] : o.b);
 const STUCK_H = 12;   // a run that waits or runs this long is stuck: GitHub ends a job after 6 hours, and the longest queue here is under an hour
+const LOST_H = 8 * 24;   // and an older one is lost: GitHub refuses to cancel it (409 to cancel and to force-cancel, 22.12.2026) and closes it by itself after 35 days, so it is told on one Sunday and not on five
 const OFF_HE = { disabled_inactivity: "כבה אחרי 60 יום בלי פעילות במאגר", disabled_manually: "כובה ידנית", disabled_fork: "כבוי בפורק" };
 const dm = t => ilTime(new Date(t)).slice(0, 5);                      // DD.MM, Jerusalem
 const day = t => Math.floor(t / D);                                  // UTC day number (the files' dates are UTC dates)
@@ -121,11 +122,11 @@ async function workflows(env, now, dl, list, late) {
   }));
   return { off: off.sort((x, y) => x.name.localeCompare(y.name)), late: lateL.sort((x, y) => x.t - y.t), unchecked };
 }
-// runs that wait in a queue or run for more than STUCK_H hours, oldest first (22.12.2026: five of 7.12 were "queued" for 15 days and no bot saw it)
+// runs that wait in a queue or run for more than STUCK_H hours, oldest first (22.12.2026: five of 7.12 were "queued" for 15 days and no bot saw it), up to LOST_H
 async function stuckRuns(api, now, dl, tok) {
   const lists = await Promise.all(["queued", "pending", "waiting", "in_progress"].map(s => getJSON(`${api}/actions/runs?status=${s}&per_page=100`, dl, tok)));
   return lists.flatMap(r => r.workflow_runs || []).map(r => ({ id: r.id, name: r.name || "", t: Date.parse(r.run_started_at || r.created_at) }))
-    .filter(r => now - r.t > STUCK_H * H).sort((x, y) => x.t - y.t);
+    .filter(r => now - r.t > STUCK_H * H && now - r.t < LOST_H * H).sort((x, y) => x.t - y.t);
 }
 // every source in parallel; a failed or late source is null (files and output branches: each its own). Never throws.
 export async function collect(env = process.env, now = Date.now(), wfs = null) {
@@ -500,8 +501,8 @@ async function selftest() {
     ok(x.text.includes("🪦 רשימת הממצאים של הבוטים: לא נקראה"), "findings: a list that is not read is said");
     // runs stuck in the queue
     const q = (name, h) => ({ id: 7, name, created_at: ago(h) });
-    x = await run({ "status:queued": { workflow_runs: [q("Social publish", 2), q("Failure alert", 360), q("Site smoke test (12,42 * * * *)", 361), q("Failure alert", 359)] } });
-    ok(deadman(x.src, NOW).out.some(o => o.id === "stuck" && o.he === "3 הרצות תקועות, הוותיקה מ-03.10: בדיקת האתר החי, התראת כשל"), "stuck runs: one line, each bot once " + JSON.stringify(deadman(x.src, NOW).out));
+    x = await run({ "status:queued": { workflow_runs: [q("Social publish", 2), q("Failure alert", 160), q("Site smoke test (12,42 * * * *)", 161), q("Failure alert", 159), q("Ministry pulse", 361)] } });
+    ok(deadman(x.src, NOW).out.some(o => o.id === "stuck" && o.he === "3 הרצות תקועות, הוותיקה מ-11.10: בדיקת האתר החי, התראת כשל"), "stuck runs: one line, each bot once, not one that GitHub lost two weeks ago " + JSON.stringify(deadman(x.src, NOW).out));
     x = await run({ "status:in_progress": { workflow_runs: [{ ...q("Model statistics", 300), run_started_at: ago(13) }] } });
     ok(deadman(x.src, NOW).out.some(o => o.he === "הרצה אחת תקועה מאז 17.10: סטטיסטיקת הדגמים"), "one stuck run, by the start of its last attempt");
     x = await run({ "status:pending": "500" });
