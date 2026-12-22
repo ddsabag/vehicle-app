@@ -39,6 +39,7 @@ jobs:
       - name: Is the private repository ready
         run: |
           URL="https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git"
+          cd "$RUNNER_TEMP"   # inside the checkout git sends this repository's own token instead, and the private one answers "not found"
           git ls-remote --heads "$URL" > heads.txt
           echo "the private repository answers, branches there: $(wc -l < heads.txt)"
           if grep -q 'refs/heads/zombie$' heads.txt; then echo "::error::the branch zombie is there already: nothing is written over it"; exit 1; fi
