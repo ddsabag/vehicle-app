@@ -161,12 +161,13 @@ function seal(obj) {
 }
 const cost = u => { const [i, o] = PRICE[MODEL]; return (u.input * i + u.cacheWrite * i * 1.25 + u.cacheRead * i * 0.05 + u.output * o) / 1e6; };
 const highs = ps => ps.filter(p => p.severity === "high").length;
-// the pull request's check in one line. earlier: its reviews before this one. Nobody here knows which of their points were fixed since, so a high
-// one keeps the check neutral, "look before the release"
-export function answer(points, since = "", earlier = []) {
+// the pull request's check in one line: how many files were read, and how many were too long for it, so a review that passed over the page never
+// looks clean. earlier: its reviews before this one. Nobody here knows which of their points were fixed since, so a high one keeps the check
+// neutral, "look before the release"
+export function answer(points, { files = 0, unread = 0, since = "", earlier = [] } = {}) {
   const n = points.length, h = highs(points), was = since ? earlier.reduce((x, e) => x + e.n, 0) : 0, wasHigh = since ? earlier.reduce((x, e) => x + (e.high || 0), 0) : 0;
-  return { conclusion: n || wasHigh ? "neutral" : "success", title: (n ? `${n} point${n === 1 ? "" : "s"}${h ? `, ${h} high` : ""}` : "no points")
-    + (since ? ` in what was added since ${since.slice(0, 7)}` : "") + (was ? ` (${was} before it${wasHigh ? `, ${wasHigh} high` : ""})` : "") };
+  return { conclusion: n || wasHigh || unread ? "neutral" : "success", title: (n ? `${n} point${n === 1 ? "" : "s"}${h ? `, ${h} high,` : ""}` : "no points")
+    + ` in ${files} file${files === 1 ? "" : "s"}${since ? ` changed since ${since.slice(0, 7)}` : ""}` + (unread ? `, ${unread} too long to read` : "") + (was ? `; ${was} before it${wasHigh ? `, ${wasHigh} high` : ""}` : "") };
 }
 const folder = b => String(b).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 60) || "branch";
 const repoUrl = env => `https://github.com/${env.GITHUB_REPOSITORY || "ddsabag/vehicle-app"}`;
@@ -239,7 +240,7 @@ export async function run(o) {
   fs.writeFileSync(path.join(dir, `${o.head.slice(0, 7)}.json`), JSON.stringify(rep, null, 1));
   fs.writeFileSync(path.join(o.out, "usage", `${at.replace(/[:.]/g, "-")}.enc.json`), seal({ at, branch: o.branch, model: MODEL, tokens: u, usd: +cost(u).toFixed(4) }));
   st.reviews++; st.done[o.head] = at;
-  const ans = answer(kept, since, earlier);
+  const ans = answer(kept, { files: g.files.length, unread: g.notRead.filter(x => /^(too big|over the size)/.test(x.why)).length, since, earlier });
   if (o.pr) {   // the newest 60 pull requests
     delete st.prs[o.pr]; st.prs[o.pr] = { at, head: o.head, ...ans, all: [...earlier, { sha: o.head.slice(0, 7), n: kept.length, high: highs(kept) }].slice(-20) };
     st.prs = Object.fromEntries(Object.entries(st.prs).sort(([, a], [, b]) => a.at.localeCompare(b.at)).slice(-60));
@@ -370,17 +371,19 @@ async function selftest() {
     edit("line 10<", "line ten<"); const p1 = push("line ten"); fake.calls.length = 0; told.length = 0; IO.now = () => Date.parse("2026-12-23T10:00:00Z");
     fake.answer = { note: "n", points: [{ file: "index.html", line: 10, rule: "bug", severity: "high", confidence: "sure", what: "wrong word", fix: "-" }] };
     await pr(p1);
-    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && /line ten/.test(sent()) && ans().title === "1 point, 1 high" && ans().conclusion === "neutral" && /index\.html#L10/.test(ans().summary), "a pull request: all of it is read, and the answer is one line and the report");
+    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && /line ten/.test(sent()) && ans().title === "1 point, 1 high, in 1 file" && ans().conclusion === "neutral" && /index\.html#L10/.test(ans().summary), "a pull request: all of it is read, and the answer is one line and the report");
     ok(told.join() === "resolve ai:diff+ai:key", "a high point on a pull request is in its check, not in the router");
-    fake.calls.length = 0; await pr(p1); ok(!fake.calls.length && ans().title === "1 point, 1 high" && ans().conclusion === "neutral", "the same commit again: nothing sent, the same answer");
+    fake.calls.length = 0; await pr(p1); ok(!fake.calls.length && ans().title === "1 point, 1 high, in 1 file" && ans().conclusion === "neutral", "the same commit again: nothing sent, the same answer");
     put("sw.js", "const SHELL = 'luchit-shell-9.0';\n"); const p2 = push("shell"); fake.answer = { note: "clean", points: [] }; await pr(p2);
-    ok(fake.calls.length === 1 && /what was added since the last review/.test(sent()) && /luchit-shell-9/.test(sent()) && !/line ten/.test(sent()) && ans().title === `no points in what was added since ${p1.slice(0, 7)} (1 before it, 1 high)` && ans().conclusion === "neutral"
+    ok(fake.calls.length === 1 && /what was added since the last review/.test(sent()) && /luchit-shell-9/.test(sent()) && !/line ten/.test(sent()) && ans().title === `no points in 1 file changed since ${p1.slice(0, 7)}; 1 before it, 1 high` && ans().conclusion === "neutral"
       && new RegExp(`\\[${p1.slice(0, 7)}\\]\\([^)]*/blob/diff-review-out/product-x/${p1.slice(0, 7)}\\.md\\) 1 point, 1 high`).test(ans().summary), "a later push: only what was added is read, with a link to the review before it");
     g("checkout", "-q", "main"); put("worker/main-three.js", "export const three = 3;\n"); push("main moves"); g("checkout", "-q", "feat"); g("merge", "-q", "--no-edit", "main"); fake.calls.length = 0; await pr(g("rev-parse", "HEAD"));
-    ok(!fake.calls.length && /^no points in what was added/.test(ans().title), "main merged in: nothing to read, the last answer stands");
-    ok(answer([], "abcdef0", [{ n: 2, high: 0 }]).conclusion === "success" && answer([], "abcdef0", [{ n: 2, high: 0 }]).title === "no points in what was added since abcdef0 (2 before it)" && answer([], "", [{ n: 3, high: 1 }]).conclusion === "success", "no high point before it: green; a rewritten branch starts afresh");
+    ok(!fake.calls.length && /^no points in 1 file changed since /.test(ans().title), "main merged in: nothing to read, the last answer stands");
+    { const a = answer([], { files: 2, since: "abcdef0", earlier: [{ n: 2, high: 0 }] }), b = answer([], { files: 3, earlier: [{ n: 3, high: 1 }] }), c = answer([], { files: 3, unread: 1 });
+      ok(a.conclusion === "success" && a.title === "no points in 2 files changed since abcdef0; 2 before it" && b.conclusion === "success" && b.title === "no points in 3 files" && c.conclusion === "neutral" && c.title === "no points in 3 files, 1 too long to read",
+        "no high point before it: green; a rewritten branch starts afresh; a file too long to read is said and is not green"); }
     g("reset", "-q", "--hard", from); edit("line 12<", "line twelve<"); const p3 = push("again"); await pr(p3);
-    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && ans().title === "no points", "a rewritten branch: everything is read again");
+    ok(fake.calls.length === 1 && /everything it adds to main/.test(sent()) && ans().title === "no points in 1 file", "a rewritten branch: everything is read again");
     IO.env = {}; edit("line 14<", "line fourteen<"); await pr(push("more")); ok(ans().conclusion === "neutral" && /^not read: no ANTHROPIC_API_KEY/.test(ans().title), "no key: the check says it was not read");
     IO.env = { ANTHROPIC_API_KEY: "test" }; put("logo.png", "z"); g("reset", "-q", "--hard", from); put("logo.png", "zz"); fs.rmSync(res); await pr(push("a picture"), { pr: "8" });
     ok(ans().conclusion === "success" && ans().title === "no code to read", "pictures only: no code to read, green"); }

@@ -1,6 +1,6 @@
 // The weekly review of the class-action settlements list, done by a bot on the monthly API credit (data thread; Dudu 1.11.2026 21:16 UTC
 // "נלך על 2 החבילות"). Until now a scheduled Claude Code task did it on the plan; this runs in the Sunday watch, right after Claude's reading
-// of the news (settlements-ai.mjs), and edits settlements.json, which the workflow then checks, commits to main and merges into next
+// of the news (settlements-ai.mjs), and edits settlements.json, which the workflow then checks and commits to main
 // (settlement data publishes without "שחרר", Dudu 19.10.2026).
 //   1. By rule, no model: an entry whose `until` passed is removed, and `checked` becomes today.
 //   2. Opus 5.5 (effort high, adaptive thinking) with the basic web search and fetch tools, on the same court, press and importer sites

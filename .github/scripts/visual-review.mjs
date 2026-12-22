@@ -269,11 +269,12 @@ export function loadState(dir) {
   return { v: V, month: j.month || "", used: { first: j.used?.first || 0, second: j.used?.second || 0 }, shots: j.v === V && j.shots ? j.shots : {}, fails: j.v === V && j.fails ? j.fails : {}, known,
     prs: j.v === V && j.prs && typeof j.prs === "object" ? j.prs : {} };   // pull requests: the page each was last judged on, and what came out
 }
-// what a pull request's check says: one line, and "neutral" when there is something to read (a finding never fails anything)
+// what a pull request's check says: one line, and "neutral" when there is something to read (a finding never fails anything). A clean one says how
+// many screens it brings: a green check that looked at nothing would read the same
 export function verdict(r) {
-  const c = r.counts, n = c.new, on = c.findings - c.new;
+  const c = r.counts, n = c.new, on = c.findings - c.new, own = c.shots - (c.main || 0);
   return { conclusion: n || c.left ? "neutral" : "success", left: c.left,
-    title: [n ? `${n} finding${n === 1 ? "" : "s"} this pull request brings` : "nothing new to fix", on ? `${on} already on main` : "", c.left ? `${c.left} of ${c.shots} shots not judged` : ""].filter(Boolean).join(", ") };
+    title: [n ? `${n} finding${n === 1 ? "" : "s"} this pull request brings` : own ? `nothing new to fix in the ${own} screen${own === 1 ? " that differs" : "s that differ"} from main` : "every screen is as on main", on ? `${on} already on main` : "", c.left ? `${c.left} of ${c.shots} shots not judged` : ""].filter(Boolean).join(", ") };
 }
 
 // requests to the API, in a Batch (half price; several at once, CHUNK shots each, so no request body grows past the Batch limit) or one by one
@@ -741,7 +742,7 @@ async function selftest() {
     ok(fake.calls.filter(p => p.model === MODELS.first).length === 1 && rp().counts.left === 0, "a push that moves one screen: only that one is sent");
     // a second pull request that fixes everything it touched
     fs.rmSync(sh, { recursive: true }); tree(sh, { [k("home__tour-home")]: one(1), [k("alerts__tour-alerts")]: one(30) }); fake.calls = []; await pr("q1", { pr: "147" });
-    ok(fake.calls.length === 1 && out().conclusion === "success" && out().title === "nothing new to fix" && Object.keys(J2(path.join(ps, "state.json")).prs).join() === "146,147", "another pull request, clean: success, nothing new to fix");
+    ok(fake.calls.length === 1 && out().conclusion === "success" && /^nothing new to fix in the \d+ screens? that differs? from main$/.test(out().title) && Object.keys(J2(path.join(ps, "state.json")).prs).join() === "146,147", "another pull request, clean: success, nothing new to fix");
     // a typo in a word only the pull request has: its own page counts as the app's text
     tree(sh, { [k("cars__tour-cars")]: one(40) }); fs.writeFileSync(page, "<p>מדריך לקנה</p>"); await pr("r1", { pr: "148" });
     const own = J2(path.join(ps, "state.json")).shots["api35/411-f100__light__cars__tour-cars"].first; tree(sh, { [k("cars__tour-cars")]: one(41) }); await pr("r2", { pr: "148", words: "" });
