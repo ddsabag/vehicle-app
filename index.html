@@ -618,7 +618,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .bq0{margin-top:0}.bgauge{display:block;margin-top:12px}.bgauge+.vd{margin:8px 0 0}.pval{margin-top:14px}.bq0~.pval{border-top:1px solid var(--line);padding-top:12px}.pval .note{margin-top:8px}
 .pm-dot.edge::after{content:"";position:absolute;top:50%;margin-top:-5px;border-block:5px solid transparent}.pm-dot.edge.hi::after{inset-inline-start:100%;margin-inline-start:4px;border-inline-start:7px solid var(--accent)}.pm-dot.edge.lo::after{inset-inline-end:100%;margin-inline-end:4px;border-inline-end:7px solid var(--accent)}
 .vd.n{color:var(--fg);font-weight:700}
-.vd.ok{color:var(--ok);font-weight:700}.vd.bad{color:var(--bad);font-weight:700}.ft .g,.sum3 .g{color:var(--ok)}.ft .w,.sum3 .w{color:var(--warn)}.ft .r,.sum3 .r{color:var(--bad)}.ft td.g,.ft td.w,.ft td.r{font-weight:700}
+.vd.ok{color:var(--ok);font-weight:700}.vd.bad{color:var(--bad);font-weight:700}.dtab .g,.sum3 .g{color:var(--ok)}.dtab .w,.sum3 .w{color:var(--warn)}.dtab .r,.sum3 .r{color:var(--bad)}.dtab td.g,.dtab td.w,.dtab td.r{font-weight:700}
 .sum3{display:flex;gap:6px;margin:10px 0}.sum3 div{flex:1;background:var(--soft);border-radius:10px;padding:6px;text-align:center;font-size:.875rem;color:var(--muted)}.sum3 b{display:block;font-size:1.375rem}
 .kinds{display:flex;flex-direction:column;gap:2px}.kinds label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:.875rem;cursor:pointer}.kinds input[type=checkbox]{order:2;appearance:none;-webkit-appearance:none;flex:none;margin:0;width:44px;height:26px;border-radius:999px;background:#8a93a3;position:relative;transition:background .15s}.kinds input[type=checkbox]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}.kinds input[type=checkbox]:checked{background:var(--accent)}.kinds input[type=checkbox]:checked::after{transform:translateX(-18px)}.kinds input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media (prefers-reduced-motion:reduce){.kinds input[type=checkbox],.kinds input[type=checkbox]::after{transition:none}}.doc-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.doc-add .inp{flex:1 1 160px;min-width:0}
 .doc-acts{display:flex;gap:2px;flex:0 0 auto}
@@ -639,8 +639,8 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .bulk-acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .bulk-over a{color:var(--accent);font-weight:700;text-underline-offset:2px}
 .rep-brand.biz{background:var(--soft,#f2f4f8);border-bottom:3px solid #1d4ea8;border-radius:10px}.rep-brand.biz img{width:48px;height:48px;object-fit:contain;border-radius:8px;box-shadow:none}.rep-brand.biz b{font-size:1.375rem}
-.ft{width:100%;border-collapse:collapse;font-size:.875rem}.ft td,.ft th{padding:8px 4px;border-top:1px solid var(--line);text-align:center}.ft td:first-child,.ft th:first-child{text-align:start}.ft th{font-size:.8125rem;color:var(--muted);font-weight:700;border-top:0}button.lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-.ft button.lnk small{display:block}.ft td.svl small{display:block;color:var(--muted);font-size:.8125rem}.ft button.lnk b{white-space:nowrap}.ft td small.rc{display:block;font-size:.8125rem;font-weight:700}.ft button.lnk{border:0;background:none;color:inherit;text-decoration:none;font-weight:inherit;font:inherit;text-align:start;padding:0;display:block;min-height:40px}
+.dtab{width:100%;border-collapse:collapse;font-size:.875rem}.dtab td,.dtab th{padding:8px 4px;border-top:1px solid var(--line);text-align:center}.dtab td:first-child,.dtab th:first-child{text-align:start}.dtab th{font-size:.8125rem;color:var(--muted);font-weight:700;border-top:0}button.lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.dtab button.lnk small{display:block}.dtab td.svl small{display:block;color:var(--muted);font-size:.8125rem}.dtab button.lnk b{white-space:nowrap}.dtab td small.rc{display:block;font-size:.8125rem;font-weight:700}.dtab button.lnk{border:0;background:none;color:inherit;text-decoration:none;font-weight:inherit;font:inherit;text-align:start;padding:0;display:block;min-height:40px}
 .mk-seg{margin-bottom:10px}.mk-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
 .mk-chips button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px;font-weight:700}
 .mk-chips button[aria-pressed="true"]{background:var(--fg);color:var(--card);border-color:var(--fg)}
@@ -864,7 +864,7 @@ body:has(> .snack) .sheet-in{padding-bottom:calc(84px + env(safe-area-inset-bott
   html.web .chead .ch-b:has(.ch-l){width:auto;height:40px;margin-inline:4px;padding:0 14px 0 12px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:.875rem}
   html.web .chead .ch-b:has(.ch-l) svg.i{width:19px;height:19px}
   html.web .chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}   /* the filled save button (1.41) keeps its fill here: the outlined pill above outranks the phone rule and painted it white on white */
-  html.web .chead .ch-l{display:inline}
+  html.web .chead .ch-b:has(.ch-l) .ch-l{display:inline}
   html.web body[data-screen=car] .tabs{top:113px;scroll-margin-top:113px}
   html.web body[data-screen=car] [data-fold],html.web body[data-screen=car] #tabpanel > *{scroll-margin-top:184px}
   html.web body:not(.kb) .toast{bottom:24px}
@@ -898,15 +898,16 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 .ch-t b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:1rem}
 .ch-b.star[aria-pressed=true] svg.i{fill:currentColor}
 .ch-l{display:none}   /* the words beside share and save, on the website's wide header (a site names its buttons; a phone has the icons) */
+/* a word shows only through a rule that names :has(.ch-l), as the pill that holds it does: an engine without :has() (WebView before 105, Safari before 15.4) kept the word and dropped the pill, so the words stood under the 44px icons and ran into each other (visual review, API 31 at 130% and 200%); there the header keeps the icons alone, as at 320px */
 /* share keeps its word on phones too: with the icon alone (1.38) the share sheet opened in 0.7% of checks against 2.0% with the word (1.37); a 320px header keeps the icon so the plate has its room */
-.chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.875rem}.chead .ch-b[data-act=share] .ch-l{display:inline}
-@media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share] .ch-l{display:none}}
+.chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.875rem}.chead .ch-b[data-act=share]:has(.ch-l) .ch-l{display:inline}
+@media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share]:has(.ch-l) .ch-l{display:none}}
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
 .chead .ch-b.star:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.875rem}
 /* the save button filled with the accent colour, so it reads as the screen's main action, not a link (Dudu 15.12, option A on the CEO card) */
-.chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);padding:0 14px 0 10px}.chead .ch-b.star:has(.ch-l):hover{filter:brightness(1.08)}.chead .ch-b.star:has(.ch-l):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.chead .ch-b.star .ch-l{display:inline}
-@media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star .ch-l{display:none}}
-.chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star .ch-l{display:none}
+.chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);padding:0 14px 0 10px}.chead .ch-b.star:has(.ch-l):hover{filter:brightness(1.08)}.chead .ch-b.star:has(.ch-l):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.chead .ch-b.star:has(.ch-l) .ch-l{display:inline}
+@media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star:has(.ch-l) .ch-l{display:none}}
+.chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star:has(.ch-l) .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.875rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -971,7 +972,7 @@ html.web main#out > .chead{grid-column:1/-1}
 .pm-lbl{position:relative;display:block;height:16px;margin-top:4px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}.pm-lbl span{position:absolute}
 .pmeter small{display:block;font-size:.8125rem;color:var(--muted)}
 .ctab-sum{display:flex;align-items:center;gap:16px;font-size:.875rem;font-weight:700;color:var(--muted);flex-wrap:wrap}.ctab-sum span{display:inline-flex;align-items:center;gap:6px}
-.ctable .ft td{vertical-align:middle}.ctable .ft .cr{display:flex;align-items:center;gap:8px}
+.ctable .dtab td{vertical-align:middle}.ctable .dtab .cr{display:flex;align-items:center;gap:8px}
 .ctable tr.on{background:var(--soft)}@supports (color:color-mix(in srgb,red,blue)){.ctable tr.on{background:color-mix(in srgb,var(--accent) 8%,transparent)}}
 .cfab{position:fixed;z-index:13;bottom:calc(74px + env(safe-area-inset-bottom,0px));inset-inline-end:16px;height:48px;padding:0 20px 0 16px;border-radius:999px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:1rem;border:1px solid var(--line);background:var(--card);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);color:var(--accent);box-shadow:0 14px 34px -12px rgba(20,30,50,.35)}@supports (color:color-mix(in srgb,red,blue)){.cfab{background:color-mix(in srgb,var(--card) 82%,transparent)}}
 .cfab.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
@@ -2110,13 +2111,41 @@ function syncAlertsSeg(){
 const alertSet = () => store.get("savedVehicles").filter(x => x.alerts !== false).slice(-alertCap()).map(x => x.plate);
 const trackedOk = p => alertSet().includes(p);
 const isSaved = p => store.get("savedVehicles").some(x => x.plate === p);
+/* a car taken out of "הרכבים שלי" keeps what the person wrote on it (its nickname, the asking price) for its plate, and saving it again brings
+   them back, as its file stays (exploratory walks 23.11-21.12: the nickname gone after removing and saving again, the services still there).
+   The alert choice is not kept: a car saved again starts as any saved car does. ביטול in the snack bar puts the same item back where it was */
+const KEPT_KEYS = ["nick", "ask", "fair"], unsaved = {item: null, at: -1};
+const keptAll = () => { try { return JSON.parse(localStorage.getItem("savedKept") || "{}") || {}; } catch { return {}; } };
+const keptSet = all => { try { localStorage.setItem("savedKept", JSON.stringify(all)); return true; } catch { return false; } };   // on a full disk the car is still removed, only its nickname is not kept for a later save
+function keepOwner(it){
+  const o = Object.fromEntries(KEPT_KEYS.filter(k => it[k] != null && it[k] !== "").map(k => [k, it[k]]));
+  if (!Object.keys(o).length) return;
+  const all = keptAll(); all[it.plate] = {...o, t: Date.now()};
+  keptSet(Object.fromEntries(Object.entries(all).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 30)));
+}
+const dropKept = p => { const all = keptAll(); if (all[p]) { delete all[p]; keptSet(all); } };
 function toggleSaved(item){
   if (item && String(item.plate) === DEMO_PLATE) { toast("זה רכב לדוגמה. בודקים רכב אמיתי כדי לשמור אותו."); return null; }   // null: nothing changed, false: removed, true: saved
-  const list = store.get("savedVehicles");
-  if (list.some(x => x.plate === item.plate)) { if (!store.set("savedVehicles", list.filter(x => x.plate !== item.plate))) return null; updateSavedBar(); return false; }
+  const list = store.get("savedVehicles"), at = list.findIndex(x => x.plate === item.plate);
+  if (at >= 0) { const was = list[at]; if (!store.set("savedVehicles", list.filter(x => x.plate !== item.plate))) return null; keepOwner(was); unsaved.item = was; unsaved.at = at; updateSavedBar(); return false; }
   if (list.length >= savedCap()) { toast(`הרשימה מלאה (${savedCap()} רכבים). הסירו רכב כדי להוסיף.`); return null; }
-  if (!store.set("savedVehicles", [item, ...list])) return null;
+  const kept = keptAll()[item.plate], it = kept ? {...item, ...Object.fromEntries(KEPT_KEYS.filter(k => kept[k] != null && item[k] == null).map(k => [k, kept[k]]))} : item;
+  if (!store.set("savedVehicles", [it, ...list])) return null;
+  if (kept) dropKept(item.plate);
   updateSavedBar(); if (current && current.plate === item.plate) snapPut(current); return true;
+}
+/* "הוסר מהרכבים שלי" with ביטול for 6 s (the snack bar of "+", 8.11): the removed item goes back as it was, in its place in the list */
+function unsavedSnack(after){
+  snack("הוסר מהרכבים שלי", "ביטול", () => {
+    const it = unsaved.item, list = store.get("savedVehicles"); unsaved.item = null;
+    if (!it || list.some(x => x.plate === it.plate)) return;
+    if (list.length >= savedCap()) { toast(`הרשימה מלאה (${savedCap()} רכבים). הסירו רכב כדי להוסיף.`); return; }
+    list.splice(Math.min(unsaved.at, list.length), 0, it);
+    if (!store.set("savedVehicles", list)) return;
+    dropKept(it.plate); updateSavedBar();
+    track("car_save", {n: String(Math.min(list.length, 4)) + (list.length > 3 ? "+" : ""), from: "undo"});
+    after();
+  }, 6000);
 }
 /* a car checked after "+": saved like the star saves it (from "add"), and the bar's "הרכבים שלי" tab is the one it belongs to now */
 function addFromPlus(D){
@@ -4830,6 +4859,10 @@ function stageChips(D, st){
    their own. A register that did not answer gives "not checked now", never "fine". The disabled-parking tag is personal: on the screen only, never
    in a report, a PDF or the shared picture (pub) */
 const XK = {ok: "✓", bad: "✗", warn: "!", unk: "?", info: "i"};
+// what the check reads: the main registers (the car's standing), the per-car recall list and the tag. A register outside it (owners, km, the
+// filter) that did not answer leaves the transfer checked, but the page partial, so the summary names what it rests on (xferSide)
+const XFER_IN = new Set([...PLATE_SETS.filter(s => s.role === "main").map(s => s.key), "recall", "tag"]);
+const xferSide = D => !!D.modelErr || (D.errs || []).some(s => !XFER_IN.has(s.key));
 function transferCheck(D, pub){
   const rows = [], add = (k, t, o) => rows.push({k, t, ...o}), failed = key => (D.errs || []).some(s => s.key === key);
   if (D.isCancelled) { add("bad", "הרכב ירד מהכביש. אי אפשר לקנות אותו כרכב לנסיעה.", {id: "off"}); return rows; }
@@ -4840,6 +4873,8 @@ function transferCheck(D, pub){
     : `${licLine(L)}. בודקים שהטסט בתוקף לפני העסקה: בלי טסט בתוקף אין העברה באינטרנט.`, {id: "test"});
   else add("unk", "תוקף הטסט לא מופיע במאגר לסוג הרכב הזה. בודקים ברישיון הרכב שהטסט בתוקף: בלי טסט בתוקף אין העברה באינטרנט.", {id: "test", reg: 1});
   if (D.hold) add("warn", `${D.hold.status}. בודקים במשרד הרישוי לפני העסקה.`, {id: "hold"});
+  // the car found in one register while another main register did not answer: its standing (off the road, inactive) is checked in part
+  if ((D.errs || []).some(isRare)) add("unk", "חלק ממאגרי הרכב לא ענו עכשיו, ולכן לא נבדק אם הרכב ירד מהכביש או רשום כלא פעיל.", {id: "status", reg: 1});
   if (!pub && !reportBuild) {
     if (D.tag) add("bad", "לרכב יש תג חניה לנכה. העברה באינטרנט לא אפשרית עד שהבעלים מסיר את התג במשרד הרישוי.", {id: "tag"});
     else if (failed("tag")) add("unk", "מאגר תגי החניה לנכה לא ענה עכשיו, ולכן תג לא נבדק.", {id: "tag", reg: 1});
@@ -4850,6 +4885,9 @@ function transferCheck(D, pub){
   // a model recall the per-car list cannot answer for this car is a question to the importer, not a thing to settle (deep audit 12/2026: "one thing to
   // settle, without it you may not transfer" for a recall not known to include the car)
   else if (pr.length || unl.length) add("unk", `${pr.length ? pendingWords(pr).line : unlistedLine(unl)}. אם הרכב נכלל ולא תוקן, זה עלול לעכב את ההעברה. בודקים באתר היבואן לפני העסקה.`, {id: "recall", note: 1});
+  // the model's recall list (the daily catalogue) did not load: a recall opened for the model and not yet on the car's list was not looked for,
+  // so the check is partial, never "no block found" (exploratory walks 30.11-21.12: «לא נמצא חסם» under «לא כל הנתונים נטענו»)
+  else if (D.modelRecallsUnknown) add("unk", "רשימת הריקולים לדגם לא נטענה עכשיו, ולכן ריקול חדש לדגם לא נבדק. בודקים באתר היבואן לפני העסקה.", {id: "recall", reg: 1});
   if (D.importKind) add("unk", "רכב ביבוא אישי. בררו במשרד הרישוי אם יש מגבלה על מכירה.", {id: "import", note: 1});
   else if (failed("import")) add("unk", "מאגר היבוא האישי לא ענה עכשיו, ולכן יבוא אישי לא נבדק.", {id: "import", reg: 1});
   // a live public registration is settled before the deal (deep audit 12/2026: a taxi licensed to 2027 shown as a note)
@@ -4870,6 +4908,7 @@ function transferBlock(D, full, print){
   if (D.isCancelled) return `<div class="xfer fix"><div class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></div><p class="xsum">${esc(rows[0].t)}</p></div>`;
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
     : regs ? "לא כל המאגרים ענו עכשיו, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
+    : xferSide(D) ? "המאגרים שנוגעים להעברה ענו, ולא מצאנו בהם חסם. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
   const link = r => r.link && !print ? `<button type="button" class="link-btn" data-url="${r.link[0]}" data-copyfirst="${D.plate}" data-tl="${r.link[1]}">${ico("search")}${r.link[2]}</button>` : "";
@@ -6161,13 +6200,13 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.bell) { const list = store.get("savedVehicles"), it = list.find(x => x.plate === b.dataset.bell); // the switch as drawn: on only for a car inside the plan's alert slots
     const on = !!it && it.alerts !== false && (!PRO_LOCK || trackedOk(it.plate));
     if (it && !on && list.filter(x => x.alerts !== false).length >= alertCap()) { toast(`התראות ליותר מ-${alertCap()} רכבים זמינות בחבילה גבוהה יותר`); return; } if (it) { it.alerts = !on; track("alerts_toggle", {on: it.alerts !== false ? "1" : "0"}); store.set("savedVehicles", list); toast(it.alerts === false ? "ההתראות לרכב הזה כבויות" : "תקבלו התראות על הרכב הזה"); refreshView(); } return; }
-  if (b.dataset.unsave) { store.set("savedVehicles", store.get("savedVehicles").filter(x => x.plate !== b.dataset.unsave)); refreshView(); return; }
+  if (b.dataset.unsave) { toggleSaved({plate: b.dataset.unsave}); refreshView(); return; }
   if (b.dataset.nick) { nickEdit(b); return; }
   if (b.dataset.nicksave) { const i = b.parentElement.querySelector("input"); nickSave(b.dataset.nicksave, i ? i.value : ""); return; }
   if (b.dataset.rm) { cmp.splice(+b.dataset.rm, 1); renderCompare(); return; }
   if (b.dataset.retryCmp) { retryCompare(+b.dataset.retryCmp); return; }
   if (b.dataset.sec) { const t = b.dataset.sec, y = window.scrollY; if (b.getAttribute("aria-expanded") === "true") cmpOpen.delete(t); else cmpOpen.add(t); renderCompare(); window.scrollTo(0, y); return; }
-  if (b.dataset.cmpsave) { const D = cmp[+b.dataset.cmpsave]; if (D && D.plate && D.kind !== "fail") { const on = toggleSaved(newSavedItem(D)); if (on === null) return; if (on) { startTrial(); cohSaved("compare"); } { const L = store.get("savedVehicles").length; track(on ? "car_save" : "car_unsave", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "compare"}); } toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי"); const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } return; }
+  if (b.dataset.cmpsave) { const D = cmp[+b.dataset.cmpsave]; if (D && D.plate && D.kind !== "fail") { const on = toggleSaved(newSavedItem(D)); if (on === null) return; if (on) { startTrial(); cohSaved("compare"); } { const L = store.get("savedVehicles").length; track(on ? "car_save" : "car_unsave", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "compare"}); } if (on) toast("נשמר ברכבים שלי"); else unsavedSnack(() => { if (inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } else refreshView(); }); const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } return; }
   if (b.dataset.act === "addCompare") { openCompare(); return; }
   if (b.dataset.act === "compareHome") { cmp = []; renderCompare(); openCompare("search"); return; }
   if (b.dataset.act === "market") { openMarket(); return; }
@@ -6226,7 +6265,7 @@ $("#out").addEventListener("click", ev => {
     if (on) { startTrial(); cohSaved(currentTab || "home"); }
     track(on ? "car_save" : "car_unsave", {n: String(Math.min(store.get("savedVehicles").length, 4)) + (store.get("savedVehicles").length > 3 ? "+" : ""), from: b.dataset.from || currentTab || "home"});
     b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "נשמר ברכבים שלי" : "שמירה ברכבים שלי"); { const sp = b.querySelector("span"); if (sp) sp.textContent = on ? "נשמר" : "שמירה"; }
-    toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי");
+    if (on) toast("נשמר ברכבים שלי"); else unsavedSnack(() => { if (current && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView(); });
     // the app asks for reminders on the overview card (its own "הפעלת תזכורות" and "לא עכשיו") instead of the phone's permission prompt at once
     ALERT_ASK.star = on && (window.AndroidApp ? alertsSupported() : IS_ANDROID && !alertsSupported()) ? current.plate : "";
     { const y = window.scrollY; renderResult(); window.scrollTo(0, y); }
@@ -7469,7 +7508,7 @@ function carsTable(list){
   // the legend names only the levels some car is at: no "0 טסט קרוב"
   const sum = [["ok", lv.ok === 1 ? "תקין" : "תקינים"], ["warn", "טסט קרוב"], ["bad", "ריקול או טסט שפג"]].filter(([k]) => lv[k]).map(([k, t]) => `<span><i class="dot ${k}"></i>${lv[k]} ${t}</span>`).join("");
   return `${sum ? `<div class="ctab-sum">${sum}</div>` : ""}
-    <section class="card ctable"><table class="ft"><tr><th>רכב</th><th>טסט</th><th>${buy ? "מבוקש" : "ריקול"}</th><th>טיפול אחרון</th></tr>${rows}</table>${list.length > fleetMax() ? `<p class="note">מוצגים ${fleetMax()} הרכבים הראשונים.</p>` : ""}</section>`;
+    <section class="card ctable"><table class="dtab"><tr><th>רכב</th><th>טסט</th><th>${buy ? "מבוקש" : "ריקול"}</th><th>טיפול אחרון</th></tr>${rows}</table>${list.length > fleetMax() ? `<p class="note">מוצגים ${fleetMax()} הרכבים הראשונים.</p>` : ""}</section>`;
 }
 function renderCars(){
   if (land) setLand(false, false);
@@ -7615,7 +7654,7 @@ $("#out").addEventListener("click", ev => {
   if (a === "cmenu") { ev.stopImmediatePropagation(); carMenu(b); return; }
   if (a === "nickCar") { ev.stopImmediatePropagation(); closeCarMenu(); nickInline(); return; }
   if (a === "mineMenu") { ev.stopImmediatePropagation(); closeCarMenu(); openFile(current, "menu"); return; }
-  if (a === "unsaveCar") { ev.stopImmediatePropagation(); closeCarMenu(); store.set("savedVehicles", store.get("savedVehicles").filter(x => x.plate !== current.plate)); track("car_unsave", {from: "menu"}); toast("הרכב הוסר מהרכבים שלי"); const y = window.scrollY; renderResult(); window.scrollTo({top: y}); return; }
+  if (a === "unsaveCar") { ev.stopImmediatePropagation(); closeCarMenu(); if (toggleSaved({plate: current.plate}) !== false) return; track("car_unsave", {from: "menu"}); const back = () => { if (current && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } else refreshView(); }; unsavedSnack(back); back(); return; }
   if (b.closest(".ch-menu")) closeCarMenu();
 }, true);
 
@@ -7706,7 +7745,7 @@ function msCard(D){
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
     : bad ? (bad === model.length ? "הדגם הזה, בשנתון הזה, פחות טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה פחות טוב מהממוצע.")
     : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
-  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="ft mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
+  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
 }
 function fillModelStats(){
   const el = document.getElementById("mstat"); if (!el || !current) return;
@@ -7987,7 +8026,7 @@ function bulkTable(running, total){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   return `${over}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נבדקו</div>` : ""}</div>
-    <table class="ft"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "מקוריות: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.recalls ? `<b class="r">${r.recalls}</b>` : "—"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
+    <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "מקוריות: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.recalls ? `<b class="r">${r.recalls}</b>` : "—"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם.</p><div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
