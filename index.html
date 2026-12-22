@@ -2110,13 +2110,41 @@ function syncAlertsSeg(){
 const alertSet = () => store.get("savedVehicles").filter(x => x.alerts !== false).slice(-alertCap()).map(x => x.plate);
 const trackedOk = p => alertSet().includes(p);
 const isSaved = p => store.get("savedVehicles").some(x => x.plate === p);
+/* a car taken out of "הרכבים שלי" keeps what the person wrote on it (its nickname, the asking price) for its plate, and saving it again brings
+   them back, as its file stays (exploratory walks 23.11-21.12: the nickname gone after removing and saving again, the services still there).
+   The alert choice is not kept: a car saved again starts as any saved car does. ביטול in the snack bar puts the same item back where it was */
+const KEPT_KEYS = ["nick", "ask", "fair"], unsaved = {item: null, at: -1};
+const keptAll = () => { try { return JSON.parse(localStorage.getItem("savedKept") || "{}") || {}; } catch { return {}; } };
+const keptSet = all => { try { localStorage.setItem("savedKept", JSON.stringify(all)); } catch {} };
+function keepOwner(it){
+  const o = Object.fromEntries(KEPT_KEYS.filter(k => it[k] != null && it[k] !== "").map(k => [k, it[k]]));
+  if (!Object.keys(o).length) return;
+  const all = keptAll(); all[it.plate] = {...o, t: Date.now()};
+  keptSet(Object.fromEntries(Object.entries(all).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 30)));
+}
+const dropKept = p => { const all = keptAll(); if (all[p]) { delete all[p]; keptSet(all); } };
 function toggleSaved(item){
   if (item && String(item.plate) === DEMO_PLATE) { toast("זה רכב לדוגמה. בודקים רכב אמיתי כדי לשמור אותו."); return null; }   // null: nothing changed, false: removed, true: saved
-  const list = store.get("savedVehicles");
-  if (list.some(x => x.plate === item.plate)) { if (!store.set("savedVehicles", list.filter(x => x.plate !== item.plate))) return null; updateSavedBar(); return false; }
+  const list = store.get("savedVehicles"), at = list.findIndex(x => x.plate === item.plate);
+  if (at >= 0) { const was = list[at]; if (!store.set("savedVehicles", list.filter(x => x.plate !== item.plate))) return null; keepOwner(was); unsaved.item = was; unsaved.at = at; updateSavedBar(); return false; }
   if (list.length >= savedCap()) { toast(`הרשימה מלאה (${savedCap()} רכבים). הסירו רכב כדי להוסיף.`); return null; }
-  if (!store.set("savedVehicles", [item, ...list])) return null;
+  const kept = keptAll()[item.plate], it = kept ? {...item, ...Object.fromEntries(KEPT_KEYS.filter(k => kept[k] != null && item[k] == null).map(k => [k, kept[k]]))} : item;
+  if (!store.set("savedVehicles", [it, ...list])) return null;
+  if (kept) dropKept(item.plate);
   updateSavedBar(); if (current && current.plate === item.plate) snapPut(current); return true;
+}
+/* "הוסר מהרכבים שלי" with ביטול for 6 s (the snack bar of "+", 8.11): the removed item goes back as it was, in its place in the list */
+function unsavedSnack(after){
+  snack("הוסר מהרכבים שלי", "ביטול", () => {
+    const it = unsaved.item, list = store.get("savedVehicles"); unsaved.item = null;
+    if (!it || list.some(x => x.plate === it.plate)) return;
+    if (list.length >= savedCap()) { toast(`הרשימה מלאה (${savedCap()} רכבים). הסירו רכב כדי להוסיף.`); return; }
+    list.splice(Math.min(unsaved.at, list.length), 0, it);
+    if (!store.set("savedVehicles", list)) return;
+    dropKept(it.plate); updateSavedBar();
+    track("car_save", {n: String(Math.min(list.length, 4)) + (list.length > 3 ? "+" : ""), from: "undo"});
+    after();
+  }, 6000);
 }
 /* a car checked after "+": saved like the star saves it (from "add"), and the bar's "הרכבים שלי" tab is the one it belongs to now */
 function addFromPlus(D){
@@ -6171,13 +6199,13 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.bell) { const list = store.get("savedVehicles"), it = list.find(x => x.plate === b.dataset.bell); // the switch as drawn: on only for a car inside the plan's alert slots
     const on = !!it && it.alerts !== false && (!PRO_LOCK || trackedOk(it.plate));
     if (it && !on && list.filter(x => x.alerts !== false).length >= alertCap()) { toast(`התראות ליותר מ-${alertCap()} רכבים זמינות בחבילה גבוהה יותר`); return; } if (it) { it.alerts = !on; track("alerts_toggle", {on: it.alerts !== false ? "1" : "0"}); store.set("savedVehicles", list); toast(it.alerts === false ? "ההתראות לרכב הזה כבויות" : "תקבלו התראות על הרכב הזה"); refreshView(); } return; }
-  if (b.dataset.unsave) { store.set("savedVehicles", store.get("savedVehicles").filter(x => x.plate !== b.dataset.unsave)); refreshView(); return; }
+  if (b.dataset.unsave) { toggleSaved({plate: b.dataset.unsave}); refreshView(); return; }
   if (b.dataset.nick) { nickEdit(b); return; }
   if (b.dataset.nicksave) { const i = b.parentElement.querySelector("input"); nickSave(b.dataset.nicksave, i ? i.value : ""); return; }
   if (b.dataset.rm) { cmp.splice(+b.dataset.rm, 1); renderCompare(); return; }
   if (b.dataset.retryCmp) { retryCompare(+b.dataset.retryCmp); return; }
   if (b.dataset.sec) { const t = b.dataset.sec, y = window.scrollY; if (b.getAttribute("aria-expanded") === "true") cmpOpen.delete(t); else cmpOpen.add(t); renderCompare(); window.scrollTo(0, y); return; }
-  if (b.dataset.cmpsave) { const D = cmp[+b.dataset.cmpsave]; if (D && D.plate && D.kind !== "fail") { const on = toggleSaved(newSavedItem(D)); if (on === null) return; if (on) { startTrial(); cohSaved("compare"); } { const L = store.get("savedVehicles").length; track(on ? "car_save" : "car_unsave", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "compare"}); } toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי"); const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } return; }
+  if (b.dataset.cmpsave) { const D = cmp[+b.dataset.cmpsave]; if (D && D.plate && D.kind !== "fail") { const on = toggleSaved(newSavedItem(D)); if (on === null) return; if (on) { startTrial(); cohSaved("compare"); } { const L = store.get("savedVehicles").length; track(on ? "car_save" : "car_unsave", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "compare"}); } if (on) toast("נשמר ברכבים שלי"); else unsavedSnack(() => { if (inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } else refreshView(); }); const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } return; }
   if (b.dataset.act === "addCompare") { openCompare(); return; }
   if (b.dataset.act === "compareHome") { cmp = []; renderCompare(); openCompare("search"); return; }
   if (b.dataset.act === "market") { openMarket(); return; }
@@ -6236,7 +6264,7 @@ $("#out").addEventListener("click", ev => {
     if (on) { startTrial(); cohSaved(currentTab || "home"); }
     track(on ? "car_save" : "car_unsave", {n: String(Math.min(store.get("savedVehicles").length, 4)) + (store.get("savedVehicles").length > 3 ? "+" : ""), from: b.dataset.from || currentTab || "home"});
     b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "נשמר ברכבים שלי" : "שמירה ברכבים שלי"); { const sp = b.querySelector("span"); if (sp) sp.textContent = on ? "נשמר" : "שמירה"; }
-    toast(on ? "נשמר ברכבים שלי" : "הוסר מהרכבים שלי");
+    if (on) toast("נשמר ברכבים שלי"); else unsavedSnack(() => { if (current && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView(); });
     // the app asks for reminders on the overview card (its own "הפעלת תזכורות" and "לא עכשיו") instead of the phone's permission prompt at once
     ALERT_ASK.star = on && (window.AndroidApp ? alertsSupported() : IS_ANDROID && !alertsSupported()) ? current.plate : "";
     { const y = window.scrollY; renderResult(); window.scrollTo(0, y); }
@@ -7625,7 +7653,7 @@ $("#out").addEventListener("click", ev => {
   if (a === "cmenu") { ev.stopImmediatePropagation(); carMenu(b); return; }
   if (a === "nickCar") { ev.stopImmediatePropagation(); closeCarMenu(); nickInline(); return; }
   if (a === "mineMenu") { ev.stopImmediatePropagation(); closeCarMenu(); openFile(current, "menu"); return; }
-  if (a === "unsaveCar") { ev.stopImmediatePropagation(); closeCarMenu(); store.set("savedVehicles", store.get("savedVehicles").filter(x => x.plate !== current.plate)); track("car_unsave", {from: "menu"}); toast("הרכב הוסר מהרכבים שלי"); const y = window.scrollY; renderResult(); window.scrollTo({top: y}); return; }
+  if (a === "unsaveCar") { ev.stopImmediatePropagation(); closeCarMenu(); if (toggleSaved({plate: current.plate}) !== false) return; track("car_unsave", {from: "menu"}); const back = () => { if (current && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } else refreshView(); }; unsavedSnack(back); back(); return; }
   if (b.closest(".ch-menu")) closeCarMenu();
 }, true);
 
