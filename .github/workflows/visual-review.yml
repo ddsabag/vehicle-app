@@ -49,7 +49,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # which guardian, and the app code it ran (index.html, and for the app android/ without the release notes): on new code a shot keeps its
-      # verdict only when not one pixel moved, since a changed word moves too few to count as a changed shot
+      # verdict only when nothing moved (on the phone: but for its clock), since a changed word moves too few pixels to count as a changed shot
       - name: The guardian run
         id: run
         env:

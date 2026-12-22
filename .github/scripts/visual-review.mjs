@@ -9,7 +9,8 @@
 // the one judged before (under 0.2% of its pixels changed: the clock, a date) on the same app code keeps that verdict and is not sent
 // again, so a quiet night costs next to nothing and a finding is new only on the night it first appears. On new app code a shot keeps its
 // verdict only when not one pixel differs, since a changed word moves too few pixels to count (22.12.2026: 201 of 314 pages after a release).
-// A pull request (--pr, wave B of the ops review, 22.12.2026) is judged against main: a shot that is main's to the pixel keeps main's
+// On the phone that leaves out its status bar and a few stray pixels (still): no two runs of the emulator draw the same picture.
+// A pull request (--pr, wave B of the ops review, 22.12.2026) is judged against main: a shot that looks as main's (still) keeps main's
 // verdict, the rest are looked at now, all in one run, and a finding is new when main does not have it. Once for each page the pull request
 // brings (--code): a push that leaves the page as it was is not judged again. The result, one line and the report, goes to --result, which the
 // workflow puts on the pull request as a check. On main --base is the pull requests' state: a shot that looks as the one judged there (by the
@@ -134,6 +135,19 @@ export function changed(a, b) {
   let n = 0;
   for (let i = 0; i < a.rgb.length; i += 3) if (Math.abs(a.rgb[i] - b.rgb[i]) + Math.abs(a.rgb[i + 1] - b.rgb[i + 1]) + Math.abs(a.rgb[i + 2] - b.rgb[i + 2]) > 48) n++;
   return n / (a.w * a.h);
+}
+
+// the same picture on another page. In the browser: not one pixel moved. On the phone the clock of the status bar moves in every run (it ends at line
+// 47 of 1,200), and the emulator leaves stray pixels: up to 21 on a screen that did not change, against 180 and more on one that did (22.12.2026, two
+// runs, 77 screens: 48 the same by this rule, none to the pixel)
+const PHONE = { bar: 48 / 540, stray: 5e-5 };   // of the short side; of all the pixels (32 of 540 x 1,200)
+export function still(a, b, app) {
+  if (!a || !b || a.w !== b.w || a.h !== b.h) return false;
+  if (!app) return a.rgb.equals(b.rgb);
+  const most = a.w * a.h * PHONE.stray; let n = 0;
+  for (let i = Math.round(Math.min(a.w, a.h) * PHONE.bar) * a.w * 3; i < a.rgb.length; i += 3)
+    if ((a.rgb[i] !== b.rgb[i] || a.rgb[i + 1] !== b.rgb[i + 1] || a.rgb[i + 2] !== b.rgb[i + 2]) && ++n > most) return false;
+  return true;
 }
 
 // ---- the shots: only the names the guardians give them
@@ -346,8 +360,8 @@ export async function run(o) {
   const since = (key, i) => [(before[key] || []).find(x => x.kind === i.kind)?.since, st.known.find(k => alike(k, i))?.since, day].filter(Boolean).sort()[0];
   const picture = (dir, k) => path.join(dir, "reviewed", k + ".png"), judged = k => picture(o.state, k);
   const keep = s => { fs.mkdirSync(path.dirname(judged(s.key)), { recursive: true }); fs.copyFileSync(s.file, judged(s.key)); };
-  // 1. a shot that looks as the one judged before keeps its verdict: on the same app code a clock or a date may differ, on new code not one
-  // pixel. A pull request asks main's pictures first, and its verdict there is main's; main asks the pull requests' last, and a point taken from
+  // 1. a shot that looks as the one judged before keeps its verdict: on the same app code a clock or a date may differ, on new code nothing
+  // (still). A pull request asks main's pictures first, and its verdict there is main's; main asks the pull requests' last, and a point taken from
   // there starts on main tonight. The picture kept is always the last one, so a date that moved while the code stood still does not make
   // tomorrow's page look new
   const fresh = [], from = [...(main ? [[o.base, main.shots, "main"]] : []), [o.state, st.shots, ""], ...(pulls ? [[o.base, pulls.shots, "pull"]] : [])];
@@ -360,7 +374,7 @@ export async function run(o) {
       if (!then) continue;
       let same = then.equals(now);
       if (!same) { b ??= tryPng(now) || false; const a = b && tryPng(then);
-        same = !!a && (by !== "main" && e.code === code ? changed(a, b) < SAME : a.w === b.w && a.h === b.h && a.rgb.equals(b.rgb)); }
+        same = !!a && (by !== "main" && e.code === code ? changed(a, b) < SAME : still(a, b, o.source === "app")); }
       if (same) {
         st.shots[s.key] = { ...(by === "pull" ? here(s.key, e) : e), code }; s.same = true; s.theirs = by === "main"; s.pull = by === "pull"; keep(s); break;
       }
@@ -502,7 +516,7 @@ export function reportMd(r) {
   const order = (a, b) => (b.new - a.new) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || a.kind.localeCompare(b.kind) || a.shot.localeCompare(b.shot);
   return [`### Visual review (${r.source}${r.pr ? `, ${/^\d+$/.test(r.pr) ? "pull request " : ""}${r.pr}` : ""}): ${c.findings} findings, ${c.new} new`, "",
     `${r.at.slice(0, 16).replace("T", " ")} UTC${r.run ? `, screenshots of ${r.run}` : ""}. Report only: nothing here fails a run.${r.pr ? " New: main does not have it." : ""}`, "",
-    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}${r.pr ? `, ${c.main} of them main's to the pixel` : c.pulls ? `, ${c.pulls} of them judged on a pull request` : ""}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
+    `Shots: ${c.shots}; kept their verdict (unchanged): ${c.kept}${r.pr ? `, ${c.main} of them the same as on main` : c.pulls ? `, ${c.pulls} of them judged on a pull request` : ""}; first look now: ${c.first}; second look now: ${c.second}; waiting for a first look: ${c.waitingFirst}; `
     + `waiting for a second look: ${c.waitingSecond}; with first-look points under the bar only (not sent on): ${c.unsure}; points the second look rejected: ${c.rejected}; `
     + `typos dropped as misreadings (a word the app's text does not have): ${c.misreads}; `
     + `requests without an answer: ${c.errors}.`,
@@ -558,6 +572,9 @@ async function selftest() {
   { const a = pic(100, 100, () => [200, 200, 200]), b = pic(100, 100, (x, y) => (x < 2 && y < 10 ? [0, 0, 0] : [200, 200, 200]));
     ok(changed(a, a) === 0 && Math.abs(changed(a, b) - 0.002) < 1e-9 && changed(a, pic(100, 101, () => [0, 0, 0])) === 1 && changed(null, a) === 1, "change measure: share of pixels, 1 on another size");
     ok(changed(a, pic(100, 100, () => [210, 205, 200])) === 0, "a faint shade is no change"); }
+  { const phone = (dots, y0 = 0, w = 540, h = 1200) => pic(w, h, (x, y) => (y >= y0 && (y - y0) * w + x < dots ? [1, 2, 3] : [250, 250, 250])), was = phone(0);
+    ok(still(was, phone(48 * 540), true) && !still(was, phone(48 * 540 + 33), true) && still(was, phone(32, 600), true) && !still(was, phone(33, 600), true), "the phone: its status bar and up to 32 stray pixels are no change, one more is");
+    ok(!still(was, phone(1), false) && still(was, phone(0), false) && !still(was, phone(0, 0, 1200, 540), true) && still(phone(0, 0, 1200, 540), phone(48 * 1200, 0, 1200, 540), true), "the browser: not one pixel; a turned phone has its bar on top too"); }
 
   // the names the guardians give
   const tree = (root, files) => { for (const [f, img] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), writePng(img)); } };
@@ -646,6 +663,8 @@ async function selftest() {
   await go(); ok(fake.calls.length === 1 && fake.calls[0].model === MODELS.first && /tour-home/.test(fake.calls[0].messages[0].content.at(-1).text), "a changed shot: only it is looked at again");
   fake.calls = []; await go({ code: "c1b" });
   ok(fake.calls.length === 0 && rep().counts.kept === 3 && rep().counts.left === 0 && Object.values(st().shots).every(e => e.code === "c1b"), "new app code, not one pixel moved: every verdict stands, nothing sent");
+  fake.calls = []; tree(shots, { "api35/320-f130/shots/320-f130__dark__cars__tour-cars.png": pic(54, 120, (x, y) => (y < 5 && x < 40 ? [9, 9, 9] : [250, 250, (x * 3 + y) & 255])) }); await go({ code: "c1c" });
+  ok(!fake.calls.length && rep().counts.kept === 3, "new app code and only the phone's clock moved: the verdict stands");
   fake.calls = []; build(2); await go({ code: "c2" });
   ok(fake.calls.filter(p => p.model === MODELS.first).length === 3 && fake.calls.filter(p => p.model === MODELS.second).length === 1, "new app code and one pixel moved on each: every shot again");
   ok(rep().findings.length === 1 && rep().findings[0].since === "2026-10-29" && !rep().findings[0].new, "the same finding after a fresh look keeps its first night");
