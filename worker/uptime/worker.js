@@ -26,7 +26,7 @@ const TRIAL = "🧪 (מצב ניסיון) ";
 const WHY = { timeout: "האתר לא ענה בזמן", net: "תקלת רשת בדרך לאתר", marker: "הדף נטען אבל בלי תיבת המספר", redirect: "הפניה לא צפויה" };   // else "השרת החזיר קוד <status>"
 const MAIL_CLS = { privacy: "פרטיות או מחיקה", crash: "תקלה באפליקציה" };
 // the shared message shape of .github/scripts/tg-text.mjs (a Worker is one file, so the few lines it needs are copied): classification line, short text, what to do
-const TAG = { down: "<b>🔴 דחוף · אתר</b>", back: "<b>✅ בוצע · אתר</b>", mail: "<b>🟠 לטיפול היום · מייל</b>", gh: "<b>🟠 לטיפול היום · בוטים</b>" };
+const TAG = { down: "<b>🔴 דחוף · אתר</b>", back: "<b>✅ בוצע · אתר</b>", mail: "<b>🟠 לטיפול היום · מייל</b>", gh: "<b>🟠 לטיפול היום · בוטים</b>", info: "<b>🔵 לידיעה · בוטים</b>" };
 const TODO = { down: '👉 מה לעשות: לפתוח את luchit.app בטלפון, ברשת סלולרית. אם גם שם הוא לא נפתח, לכתוב בשרשור "תפעול, בוטים ומייל". אם הוא נפתח, כנראה תקלה רגעית, וההודעה הבאה תגיד שהוא חזר.',
   mail: "👉 מה לעשות: לענות מהג'ימייל. הפרטים בהודעות השקטות מהלילה.", gh: '👉 מה לעשות: לבדוק ב-githubstatus.com אם יש תקלה אצל GitHub. אם אין, לכתוב בשרשור "תפעול, בוטים ומייל".' };
 
@@ -220,8 +220,8 @@ async function tgCheck(env) {
 // counts()), it starts one by hand (workflow_dispatch on main, with the inputs that make it act as its schedule). "morning" (Alert daily) goes
 // by Israel time: from 08:45 to 22:00 while today's heartbeat is missing. A scheduled run GitHub still starts late after that does no harm:
 // each of these bots keeps its own state (posted items in social-queue, the daily claim in alert-state, the watch states) or writes the same
-// thing again, and runs in its own concurrency group. A bot where a second run would cost or send twice is here only with the slot check
-// (slot-done.mjs, below). GitHub answers 401/403/404 to the token =
+// thing again, and runs in its own concurrency group. A bot where a second run would cost, send twice or repeat a long check is here with the
+// slot check (slot-done.mjs, below). GitHub answers 401/403/404 to the token =
 // one day alert at most once per 22.5 h (an expired or revoked token); any other failure is a log line and the next hour retries.
 const CLOCK = [
   // social publish: "every" = checked on each 10-minute tick, not only on the hourly pass, and started when no run of its own began in the
@@ -233,33 +233,33 @@ const CLOCK = [
   // ministry pulse (data's watch on the ministry's answers, :11 and :41): GitHub started 14 of its 240 runs 21-26.11 (data thread 27.11),
   // so the hourly pass starts it when no run of its own began in the last 50 min, as live watch: at least once an hour
   { wf: "ministry-pulse.yml", he: "דופק משרד התחבורה", utc: [0, 24], gap: 50, inputs: {} },
-  { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 330, inputs: { dry_run: "false" } },       // 06:15, 11:15, 17:15
   { wf: "release-watch.yml", he: "מעקב הגרסה בחנות", utc: [8, 20], gap: 330, inputs: { mode: "on" } },            // 06:40, 11:40, 17:40
   { wf: "alert-daily.yml", he: "סיכום הבוקר", morning: [845, 2200], gap: 60, inputs: { dry_run: "false" } },      // 05:05 / 06:05 (08:05 local)
   // the daily bots (3.11.2026: GitHub started none of the morning's data checks): due from an hour after today's slot ("slot", the
   // workflow's own daily line, UTC) inside the utc hours, while no run of its own started since that slot. Until 4.11 the cut-off was
   // "no run in 20 h", so GitHub's run of 11:49 the day before held the next morning's start until 07:49 and the start drifted later each day
-  // (ops thread 4.11.2026); a run of the day before never counts now. "gap" stays only for the read order
-  { wf: "app-guardian.yml", he: "שומר האפליקציה", utc: [3, 20], gap: 1200, slot: "37 1 * * *", inputs: {} },                              // 01:37
-  { wf: "ui-guardian.yml", he: "שומר האתר", utc: [4, 20], gap: 1200, slot: "17 2 * * *", inputs: {} },                                     // 02:17
-  { wf: "seo-data.yml", he: "נתוני החיפוש", utc: [5, 20], gap: 1200, slot: "30 3 * * *", inputs: {} },                                     // 03:30
+  // (ops thread 4.11.2026); a run of the day before never counts now. "gap" stays only for the read order. Five of them are slot-checked too
+  // (22.12.2026, "schedule" in the inputs, as below): GitHub's own run comes a median of 10 hours after the slot, and it repeated the whole
+  // check, up to half an hour of machine time a day for each; now it works only when the code changed since, or the first one did not pass
+  { wf: "app-guardian.yml", he: "שומר האפליקציה", utc: [3, 20], gap: 1200, slot: "37 1 * * *", title: "(37 1 * * *)", inputs: { schedule: "37 1 * * *" } },   // 01:37
+  { wf: "ui-guardian.yml", he: "שומר האתר", utc: [4, 20], gap: 1200, slot: "17 2 * * *", title: "(17 2 * * *)", inputs: { schedule: "17 2 * * *" } },          // 02:17
+  { wf: "seo-data.yml", he: "נתוני החיפוש", utc: [5, 20], gap: 1200, slot: "30 3 * * *", title: "(30 3 * * *)", inputs: { schedule: "30 3 * * *" } },          // 03:30
   { wf: "own-data.yml", he: "הנתונים שלנו", utc: [5, 20], gap: 1200, slot: "40 3 * * *", inputs: {} },                                     // 03:40
   { wf: "ministry-watch.yml", he: "מעקב משרד התחבורה", utc: [5, 20], gap: 1200, slot: "7 4 * * *", inputs: { dry_run: "false" } },        // 04:07
   { wf: "data-guard.yml", he: "שומר הנתונים", utc: [5, 20], gap: 1200, slot: "15 4 * * *", inputs: { dry_run: "false" } },                 // 04:15
   { wf: "release-guard.yml", he: "שומר הגרסה", utc: [5, 20], gap: 1200, slot: "23 4 * * *", inputs: { mode: "on" } },                       // 04:23
-  { wf: "data-truth.yml", he: "אמת הנתונים", utc: [6, 20], gap: 1200, slot: "47 4 * * *", job: "audit", inputs: { job: "audit" } },         // 04:47 (the daily audit only)
+  { wf: "data-truth.yml", he: "אמת הנתונים", utc: [6, 20], gap: 1200, slot: "47 4 * * *", title: "(47 4 * * *)", inputs: { job: "audit", schedule: "47 4 * * *" } },   // 04:47 (the daily audit only)
   { wf: "fuel.yml", he: "מחירי הדלק", utc: [6, 20], gap: 1200, slot: "17 5 * * *", inputs: {} },                                           // 05:17
   { wf: "site-smoke.yml", he: "בדיקת האתר", utc: [7, 20], gap: 1200, slot: "30 5 * * *", inputs: { dry_run: "false", infra: "true" } },     // 05:30
+  { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 1200, slot: "15 6 * * *", inputs: { dry_run: "false" } },            // 06:15 (once a day since 22.12.2026)
   { wf: "web-watch.yml", he: "מעקב האתר", utc: [9, 20], gap: 1200, slot: "25 7 * * *", inputs: { dry_run: "false" } },                     // 07:25
-  { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", inputs: {} },                                      // 09:20
+  { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", title: "(20 9 * * *)", inputs: { schedule: "20 9 * * *" } },          // 09:20
   // the weekly and monthly bots (3.11.2026): "cron" is the workflow's own line (UTC); due from an hour after its last slot, for 14 hours,
   // while no run of its own started since that slot. Only bots for which a start by hand is their schedule and a late GitHub run after
   // it changes nothing: the same snapshot or data again (no diff, no commit), the same text (no call), a check. Not the magazine: a second
   // data run the same week publishes the next article in line.
   { wf: "camp-data.yml", he: "צילום נתוני הקמפיינים", cron: "40 4 * * 3", inputs: {} },                                  // Wednesday
-  { wf: "copy-audit.yml", he: "בדיקת הנוסח השבועית", cron: "41 5 * * 1", inputs: { dry: "false", force: "false" } },   // Monday; the same text = no call
   { wf: "seo-check.yml", he: "בדיקת SEO", cron: "30 5 * * 1", inputs: {} },                                              // Monday: the live site too
-  { wf: "data-truth.yml", he: "הבדיקה השבועית מול משרד התחבורה", cron: "17 1 * * 0", job: "invariants", inputs: { job: "invariants" } },   // Sunday
   { wf: "market.yml", he: "נתוני השוק", cron: "40 4 5 * *", inputs: { skip_gate: "false" } },                            // the 5th
   { wf: "models.yml", he: "שמות הדגמים", cron: "10 7 5 * *", inputs: { skip_gate: "false" } },                           // the 5th
   { wf: "modelstats.yml", he: "סטטיסטיקת הדגמים", cron: "20 5 6 * *", inputs: { skip_gate: "false" } },                  // the 6th
@@ -269,21 +269,22 @@ const CLOCK = [
   // clock's start sends no second brief, Claude call or commit. "il": only the line whose slot is that hour in Israel (the other is gated out)
   { wf: "weekly-analytics.yml", he: "הדוח השבועי", cron: "20 5 * * 0", il: 8, title: "(20 5 * * 0)", inputs: { schedule: "20 5 * * 0" } },   // Sunday, summer time
   { wf: "weekly-analytics.yml", he: "הדוח השבועי", cron: "20 6 * * 0", il: 8, title: "(20 6 * * 0)", inputs: { schedule: "20 6 * * 0" } },   // Sunday, winter time
+  { wf: "data-truth.yml", he: "הבדיקה השבועית מול משרד התחבורה", cron: "17 1 * * 0", title: "(17 1 * * 0)", inputs: { job: "invariants", schedule: "17 1 * * 0" } },   // Sunday
+  { wf: "copy-audit.yml", he: "בדיקת הנוסח השבועית", cron: "41 5 * * 1", title: "(41 5 * * 1)", inputs: { dry: "false", force: "false", schedule: "41 5 * * 1" } },   // Monday; the same text = no call
+  { wf: "seo-daily.yml", he: "סיכום ה-SEO השבועי", cron: "37 3 * * 1", title: "(37 3 * * 1)", inputs: { schedule: "37 3 * * 1", dry_run: "false" } },    // Monday, before the SEO thread's weekly round (08:47 Israel)
   { wf: "settlements.yml", he: "הסדרי פשרה", cron: "43 4 * * 0", title: "(43 4 * * 0)", inputs: { schedule: "43 4 * * 0", dry: "false" } },    // Sunday
   { wf: "explore.yml", he: "הסיור השבועי באפליקציה", cron: "7 3 * * 1", title: "(7 3 * * 1)", inputs: { schedule: "7 3 * * 1" } },              // Monday (walks next)
   { wf: "data-truth.yml", he: "בדיקת העומק החודשית", cron: "17 5 1 * *", title: "(17 5 1-3 * *)", inputs: { job: "deep", schedule: "17 5 1-3 * *" } },   // the 1st (2nd, 3rd: GitHub's retries)
   { wf: "data-truth.yml", he: "בדיקת העומק הנוספת", cron: "17 5 18-19 * *", title: "(17 5 18-19 * *)", inputs: { job: "deep", schedule: "17 5 18-19 * *" } },
   { wf: "data-truth.yml", he: "בדיקת העומק הנוספת", cron: "17 11 18-19 * *", title: "(17 11 18-19 * *)", inputs: { job: "deep", schedule: "17 11 18-19 * *" } },
   { wf: "competitor-check.yml", he: "בדיקת המתחרים החודשית", cron: "23 4 1 * *", title: "(23 4 1 * *)", inputs: { schedule: "23 4 1 * *", dry: "false" } },     // the 1st
-  { wf: "kit-draft.yml", he: "טיוטת ערכת התוכן השבועית", cron: "40 20 * * 3", title: "(40 20 * * 3)", off: true, inputs: { schedule: "40 20 * * 3" } },     // Wednesday night
-  { wf: "kit-qa.yml", he: "הבדיקה הוויזואלית של ערכת התוכן", cron: "40 13 * * 4", title: "(40 13 * * 4)", off: true, inputs: { schedule: "40 13 * * 4" } },   // Thursday
   { wf: "magazine.yml", he: "כתבת הנתונים במגזין", cron: "30 5 * * 4", title: "(30 5 * * 4)", inputs: { part: "data", schedule: "30 5 * * 4" } },   // Thursday
   { wf: "magazine.yml", he: "הכתבה החודשית במגזין", cron: "7 8 6 * *", title: "(7 8 6 * *)", inputs: { part: "monthly", schedule: "7 8 6 * *" } },  // the 6th
 ];
-const clockKey = x => x.wf + (x.job ? ":" + x.job : "") + (x.title ? " " + x.title : "");
+const clockKey = x => x.wf + (x.title ? " " + x.title : "");
 const CLOCK_MAX = 10;     // starts per hourly pass
-const CLOCK_READS = 20;   // runs lists per pass (a bot seen done is not read again until its next cut-off), plus 3 job lists at most:
-                          // with the starts and the rest of the tick it stays inside a Worker's 50 subrequests
+const CLOCK_READS = 20;   // runs lists per pass (a bot seen done is not read again until its next cut-off): with the starts and the rest of the
+                          // tick it stays inside a Worker's 50 subrequests
 const GH_API = `https://api.github.com/repos/${REPO}/actions/`;
 const ilHM = d => +new Intl.DateTimeFormat("en-GB", { timeZone: QUIET.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d).replace(":", "");
 // the last time a cron line (UTC: minute hour day-of-month month weekday; numbers, lists, ranges and *) fired at or before now; 0 = none in 40 days
@@ -311,9 +312,7 @@ export function clockDue(now, hbT) {
 }
 // a run of the entry's own: started by GitHub's schedule or by hand (site smoke and the two guardians also run on pushes and pull requests,
 // which are other checks; 3.11.2026), not skipped, and with the entry's title when it has one (for a workflow with parts by run name)
-// off: the workflow's only job is gated by a repo switch (KIT_QA, KIT_DRAFT = off): a run of its own that was skipped is the switch, not a
-// missed slot, so it counts (12.11.2026: the clock started a skipped Kit QA every hour and told Dudu GitHub was late)
-export const counts = (x, r) => ["schedule", "workflow_dispatch"].includes(r?.event) && (r.conclusion !== "skipped" || !!x.off) && (!x.title || String(r.display_title || "").includes(x.title));
+export const counts = (x, r) => ["schedule", "workflow_dispatch"].includes(r?.event) && r.conclusion !== "skipped" && (!x.title || String(r.display_title || "").includes(x.title));
 async function gh(env, path, body) {
   const r = await fetch(GH_API + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": UA, ...(body ? { "content-type": "application/json" } : {}) } });
@@ -335,7 +334,7 @@ async function backupClock(env, u, now, fire) {
   // read order: the frequent ones and the morning, then the weekly and monthly (one slot, so not left behind on a heavy pass), then the daily
   const rank = x => x.cron ? 1 : x.gap >= 1200 ? 2 : 0;
   const due = clockDue(now, hourly && morningOpen ? await heartbeat() : null).filter(x => hourly || x.every).sort((a, b) => rank(a) - rank(b)), started = [];
-  let refused = 0, reads = 0, jobReads = 0;
+  let refused = 0, reads = 0;
   const errs = [];   // other errors this pass: a runs read that is not 200, a start that is not 204, a call that threw (audit 6.12 W1-03)
   for (const x of due) {
     if (started.length >= CLOCK_MAX || reads >= CLOCK_READS) break;
@@ -346,21 +345,8 @@ async function backupClock(env, u, now, fire) {
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
       if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
       if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
-      let own = null, sure = true;   // sure = remember it, so the next passes need no read until the next cut-off
-      for (const run of (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since)) {
-        if (!x.job) { own = run; break; }
-        // data truth: one workflow, three jobs by the cron line or the "job" input; the run counts when the entry's job is not skipped.
-        // Out of job reads this pass, or a list that cannot be read: nothing started and nothing remembered, the next hour reads again
-        if (jobReads >= 3) { own = run; sure = false; break; }
-        jobReads++;
-        const j = await gh(env, `runs/${run.id}/jobs?per_page=20`);
-        if ([401, 403, 404].includes(j.status)) { refused = j.status; break; }
-        const job = (j.j?.jobs || []).find(o => o.name === x.job);
-        if (j.status !== 200 || !job) { own = run; sure = false; break; }
-        if (job.conclusion !== "skipped") { own = run; sure = run.status === "completed"; break; }   // ran, or running (remembered once it ends)
-      }
-      if (refused) break;
-      if (own) { if (sure) c.seen[key] = own.created_at; continue; }
+      const own = (r.j?.workflow_runs || []).find(run => counts(x, run) && ms(run.created_at) >= since);
+      if (own) { c.seen[key] = own.created_at; continue; }   // remembered, so the next passes need no read until the next cut-off
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
       if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
@@ -380,8 +366,9 @@ async function backupClock(env, u, now, fire) {
   if (errs.length) { if (hourly) c.fails = (c.fails || 0) + 1; c.last = errs.slice(0, 4).join(", "); }
   else if (hourly) { c.fails = 0; c.last = null; }
   c.err = c.fails >= 3 ? "errors " + c.last : null;
-  // one quiet line per Israel day, on the first start: what GitHub was late with (later starts that day are counted in /health)
-  if (started.length && c.told !== today && await fire("summary", "up:clock", `${TAG.gh}\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: ${started.join(", ")}.\n👌 לא צריך לעשות כלום.`))
+  // one quiet line a week, on the first start: what GitHub was late with (every start is counted in /health). Until 22.12.2026 it came every
+  // day, under "to handle today", with nothing to do: GitHub is late every day, and the clock is what makes it not matter
+  if (started.length && !(now - ms(c.told) < 7 * 864e5) && await fire("summary", "up:clock", `${TAG.info}\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: ${started.join(", ")}.\n👌 לא צריך לעשות כלום.`))
     c.told = today;
 }
 
