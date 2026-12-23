@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ministryDown } from "./datasets.mjs";
+import { ministryDown, readHistory } from "./datasets.mjs";
 import { msg } from "./tg-text.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -97,6 +97,32 @@ export function addDay(hist, entry) {
   return { v: 1, days: days.slice(-KEEP_DAYS) };
 }
 
+// A check that stops running looks just like one that passes: the count of the model's cars went quiet on 26.10.2026, when the page's sentence
+// changed, and nobody saw it until 23.12. So history.json also keeps, for every field, on how many days it ran, the first and the last. Nearly
+// every field runs every day (112 of 120 over 65 days); one that ran steadily and is missing from the last three audits is named in one quiet line
+export const QUIET = 3, STEADY = 5, FULL = 20;   // audits without it, days it ran before that, and the cars that make a day's audit count
+export function addRan(ran, r, day) {
+  const out = { ...ran };
+  if (r.cars >= FULL) for (const [f, [cnt]] of Object.entries(r.fields)) { const [n, from, last] = out[f] || [0, day, ""]; if (cnt && last !== day) out[f] = [n + 1, from, day]; }
+  return out;
+}
+export function stopped(hist) {
+  const ds = hist.days.filter(x => x.cars >= FULL).map(x => x.d), between = (a, b) => ds.filter(d => d >= a && d <= b).length;
+  return Object.entries(hist.ran || {}).filter(([, [n, from, last]]) => n >= STEADY && n >= .9 * between(from, last) && ds.filter(d => d > last).length >= QUIET).map(([f]) => f).sort();
+}
+export function quietText(list) {
+  const areas = [...new Set(list.map(f => GROUPS[f.split(".")[0]] || f.split(".")[0]))].join(", ");
+  return msg({ kind: "info", area: "data", title: list.length === 1 ? "בדיקה אחת בבדיקת הנתונים היומית הפסיקה לרוץ" : `${list.length} בדיקות בבדיקת הנתונים היומית הפסיקו לרוץ`,
+    text: `כבר ${QUIET} ימים שהבדיקה לא מוצאת באפליקציה את מה שהיא אמורה להשוות (${areas}). בדרך כלל זה אומר שמשהו בעמוד שינה ניסוח או מקום, ולא שהנתון שגוי. השרשור "נתונים ואמינות" מתקן את הבדיקה.`, raw: list.join(", ") });
+}
+async function tellQuiet(list, links) {
+  if (list.length) IO.out(`stopped running: ${list.join(", ")}`);
+  if (IO.env.DRY_RUN === "1") return;
+  let router = null; try { router = await import("./alert.mjs"); } catch { return; }
+  if (list.length) await router.alert("summary", "truth:quiet", quietText(list), links, { today: "silent", legacy: () => false });
+  else if ((((await router.readState()) || {}).items || {})["truth:quiet"]?.open) IO.out(`closed ${await router.resolve(["truth:quiet"])} of truth:quiet`);
+}
+
 async function telegram(text, silent = false) {
   try {
     const r = await IO.fetch(`https://api.telegram.org/bot${IO.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
@@ -128,7 +154,7 @@ async function send(v, links) {
 
 // a clean run closes the truth items still open from an earlier run (Dudu 25.10: a bot reports what it fixed); the router tells the outcome
 // once ("✅ בוצע · חזר לתקין") and the morning ledger lists it. The weekly invariants and the monthly deep audit close their own items
-export const openTruth = s => Object.entries((s && s.items) || {}).filter(([k, it]) => it && it.open && /^truth:(?!inv|done|deep)/.test(k)).map(([k]) => k);
+export const openTruth = s => Object.entries((s && s.items) || {}).filter(([k, it]) => it && it.open && /^truth:(?!inv|done|deep|quiet)/.test(k)).map(([k]) => k);
 async function closeOpen() {
   if (IO.env.DRY_RUN === "1") return;
   let router = null; try { router = await import("./alert.mjs"); } catch { return; }
@@ -162,11 +188,14 @@ async function main() {
   fs.mkdirSync("out", { recursive: true });
   const latest = { v: 1, d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, skipped: r.skipped.length, refused: r.refused.length, fields: r.fields, list: r.list, partial: { cars: r.partial, still: r.still, looks: r.looks }, auditExit: code };
   fs.writeFileSync("out/latest.json", JSON.stringify(latest, null, 1));
-  let hist = null; try { const h = await IO.fetch(IO.env.HISTORY_URL || HISTORY_URL, { signal: AbortSignal.timeout(20000) }); if (h.ok) hist = await h.json(); } catch {}
+  const hist = await readHistory(IO.env.HISTORY_URL || HISTORY_URL, u => IO.fetch(u, { signal: AbortSignal.timeout(20000) }));
   const hard = Object.entries(r.fields).filter(([f, [, bad]]) => bad > 0 && !SOFT.has(f)).reduce((s, [, [, bad]]) => s + bad, 0);
-  fs.writeFileSync("out/history.json", JSON.stringify(addDay(hist, { d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, hard, ...(r.partial ? { partial: r.partial, still: r.still } : {}), f: Object.fromEntries(Object.entries(r.fields).filter(([, [, bad]]) => bad)) })));
+  const next = { ...addDay(hist, { d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, hard, ...(r.partial ? { partial: r.partial, still: r.still } : {}), f: Object.fromEntries(Object.entries(r.fields).filter(([, [, bad]]) => bad)) }), ran: addRan(hist && hist.ran, r, day) };
+  if (hist === undefined) IO.out("history.json could not be read: it stays as it is, without today");
+  else fs.writeFileSync("out/history.json", JSON.stringify(next));
   const v = verdict(r, day);
   const links = [IO.env.RUN_URL, LATEST_URL].filter(Boolean);
+  if (hist !== undefined) await tellQuiet(stopped(next), links);
   if (!v) { IO.out("every field that has to match did"); await closeOpen(); return 0; }
   return (await send(v, links)) ? 0 : 1;
 }
@@ -220,6 +249,22 @@ async function selftest() {
   const h = addDay({ v: 1, days: Array.from({ length: 130 }, (_, i) => ({ d: `2026-0${1 + Math.floor(i / 28)}-${String(1 + i % 28).padStart(2, "0")}` })) }, { d: "2026-10-21" });
   ok(h.days.length === KEEP_DAYS && h.days.at(-1).d === "2026-10-21", "history keeps the last 120 days");
   ok(addDay({ v: 1, days: [{ d: "2026-10-21", cars: 1 }] }, { d: "2026-10-21", cars: 2 }).days.length === 1, "a second run the same day replaces the entry");
+  // the history is read before today is added to it (23.12.2026)
+  { const reads = async (...a) => { let i = 0; const got = await readHistory("u", async () => { const x = a[Math.min(i++, a.length - 1)]; if (x === "off") throw new Error("offline"); return { ok: x === 200, status: x, json: async () => ({ v: 1 }) }; }, 0); return `${got === undefined ? "lost" : JSON.stringify(got)}/${i}`; };
+    ok(await reads(200) === '{"v":1}/1' && await reads("off", 503, 200) === '{"v":1}/3' && await reads(404) === "null/1" && await reads("off") === "lost/3" && await reads(503) === "lost/3", "a history that cannot be read is not taken for one that was never written"); }
+  // a check that stopped running (23.12.2026)
+  { const dd = i => `2026-11-${String(i).padStart(2, "0")}`, run = (h, i, fields, cars = 40) => ({ ...addDay(h, { d: dd(i), cars }), ran: addRan(h && h.ran, { cars, fields: Object.fromEntries(fields.map(f => [f, [12, 0]])) }, dd(i)) });
+    let q = null; const at = {};
+    for (let i = 1; i <= 20; i++) { q = run(q, i, ["test.pill", ...(i <= 10 ? ["counts.model_year_active"] : []), ...(i % 3 === 1 && i < 14 ? ["status.public_use"] : []), ...(i <= 3 ? ["page.result"] : [])]); at[i] = stopped(q).join(); }
+    ok(at[10] === "" && at[12] === "" && at[13] === "counts.model_year_active" && at[20] === "counts.model_year_active", "a steady check missing from three audits is named, and only it: not one that runs now and then, nor one seen on three days");
+    ok(q.ran["test.pill"].join() === `20,${dd(1)},${dd(20)}` && run(q, 20, ["test.pill"]).ran["test.pill"][0] === 20, "a second run the same day counts the day once");
+    let s = q; for (let i = 21; i <= 25; i++) s = run(s, i, [], 4);
+    ok(stopped(s).join() === "counts.model_year_active" && s.ran["test.pill"][2] === dd(20), "days on which the ministry did not answer say nothing about the checks");
+    ok(stopped(run(s, 26, ["test.pill", "counts.model_year_active"])).length === 0, "a check that runs again is not named");
+    ok(stopped({ v: 1, days: [{ d: dd(1), cars: 40 }] }).length === 0, "a history without the new part: nothing to say");
+    const t = quietText(["counts.model_year_active"]), { validKey, label } = await import("./alert.mjs");
+    ok(t.startsWith("<b>🔵 לידיעה") && t.includes("ספירת רכבים") && t.includes("👌") && validKey("truth:quiet") && /הפסיקה לרוץ$/.test(label("truth:quiet").he) && label("truth:quiet").sect === "fyi", "the quiet line and its label");
+    ok(openTruth({ items: { "truth:quiet": { open: true }, "truth:test": { open: true } } }).join() === "truth:test", "a clean run does not close it"); }
   // Ministry watch's morning reading (status.json), mocked
   const keep = { fetch: IO.fetch, env: IO.env };
   const status = (sets, checked = new Date(Date.now() - 36e5).toISOString()) => { IO.fetch = async () => ({ ok: true, json: async () => ({ checked, sets }) }); };
