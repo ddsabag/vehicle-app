@@ -1562,14 +1562,16 @@ function makeName(v){
   return canonMake(cutCountry(n).replace(/\s+ד\.?$/, ""));
 }
 // the registry's model names for old cars are cut at 20 characters and carry codes ("טורבו איפרזה 0002הנע"); tidy them for display only, matching still uses the raw name
-function niceModel(m) {
+// the codes stand in names written in Hebrew only: in ZEEKR 001 the number is the model (its 1,387 cars were titled "ZEEKR" until 24.12.2026)
+function niceModel(m, keepDrive) {
+  const old = /[א-ת]/.test(String(m || ""));
   return String(m || "")
-    .replace(/(^|\s)0\d{2,}(?:\s*(?:הנעה?|X4|4X))?(?=\s|$)/g, "$1")
+    .replace(/(^|\s)0\d{2,}(?:\s*(?:הנעה?|X4|4X))?(?=\s|$)/g, (x, a) => old ? a : x)
     .replace(/\s+הנעה?$/, "")
     .replace(/([א-ת])(\d)/g, "$1 $2")
     .replace(/\s{2,}/g, " ").trim()
     .replace(DRIVE_WORDS_RX, w => DRIVE_WORDS_HE[w.toUpperCase()])
-    .replace(/(^|\s)(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|\s|$)/gi, "$1").replace(/(^|\s)4MATIC(?=\s|$)/gi, "$1")   // the drive label is noise in a name (X5 XDRIVE40I -> X5 40I)
+    .replace(/(^|\s)(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|\s|$)/gi, (x, a) => keepDrive ? x : a).replace(/(^|\s)4MATIC(?=\s|$)/gi, (x, a) => keepDrive ? x : a)   // the drive label is noise in a name (X5 XDRIVE40I -> X5 40I)
     .replace(/\s{2,}/g, " ").trim() || String(m || "");
 }
 // the registry writes the drive in English; the screen says it in Hebrew (COROLLA HEV -> COROLLA היברידי)
@@ -5615,7 +5617,7 @@ async function fetchModel(r, signal){
   if (empty(r.kinuy_mishari) && !empty(w.kinuy_mishari)) { r = {...r, kinuy_mishari: w.kinuy_mishari, tozeret_nm: pick(r.tozeret_nm, w.tozeret_nm, w.tozar), degem_nm: pick(r.degem_nm, w.degem_nm)}; Object.assign(v, r); }
   const D = {kind: "model", plate: null, key: rowKey(r), v, ...md, w, tSrc: md.towRow || (hasTow(r) ? r : null),
     own: [], ownersFloor: false, recalls: [], tag: null, pick, make: rowMake(r), model: rowModel(r), km: null, kmYears: null, kmPerYear: null,
-    title: [rowMake(r), niceModel(cleanModelName(normModel(rowModel(r))))].filter(Boolean).join(" ") || "דגם", sub: [r.shnat_yitzur, pick(r.ramat_gimur, w.ramat_gimur)].filter(x => !empty(x)).join(" · ")};
+    title: modelTitle(r), sub: [r.shnat_yitzur, pick(r.ramat_gimur, w.ramat_gimur)].filter(x => !empty(x)).join(" · ")};
   D.cost = costs(D);
   return D;
 }
@@ -5705,6 +5707,13 @@ const normModel = m => {
 };
 // the same car built in two countries has two maker codes; it is still one model for the buyer
 const groupKey = r => [rowMake(r), normModel(rowModel(r))].join("|").toUpperCase();
+/* a chosen version's title in the comparison: the maker once ("טויוטה TOYOTA COROLLA" -> "טויוטה COROLLA"). Only its own maker's name goes: MINI COOPER is
+   registered under BMW, CUPRA ATECA under SEAT. The drive stays (X1 SDRIVE 20I beside X1 XDRIVE 20I): here two versions of one model stand side by side */
+const modelTitle = r => {
+  const mk = rowMake(r), m = normModel(rowModel(r)), t = m.split(" "), rest = t.slice(1).join(" ");
+  const own = rest.length > 1 && !/^\d+$/.test(rest) && !/\d/.test(t[0]) && canonMake(MAKE_ALIASES[t[0].toLowerCase()] || t[0]) === mk && !/^(AND|CO|&)$/.test(t[1]);
+  return [mk, niceModel(own ? rest : m, true)].filter(Boolean).join(" ") || "דגם";
+};
 /* the catalogue sometimes repeats the maker inside the model ("TOYOTA COROLLA"); the list shows the model alone */
 const LATIN_MAKERS = new Set(Object.keys(MAKE_ALIASES).map(k => k.toUpperCase()).concat(["MERCEDES-BENZ", "LANDROVER", "ROVER", "LAND-ROVER"]));
 // "LAND" is a maker word only before "ROVER": Toyota's LAND CRUISER keeps its name (model search showed "CRUISER", data thread 23.12)
