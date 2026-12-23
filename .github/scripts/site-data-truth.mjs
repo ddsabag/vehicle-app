@@ -16,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ministryDown } from "./datasets.mjs";
+import { ministryDown, readHistory } from "./datasets.mjs";
 import { msg } from "./tg-text.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -190,13 +190,14 @@ async function main() {
   fs.mkdirSync("out", { recursive: true });
   const latest = { v: 1, d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, skipped: r.skipped.length, refused: r.refused.length, fields: r.fields, list: r.list, partial: { cars: r.partial, still: r.still, looks: r.looks }, auditExit: code };
   fs.writeFileSync("out/latest.json", JSON.stringify(latest, null, 1));
-  let hist = null; try { const h = await IO.fetch(IO.env.HISTORY_URL || HISTORY_URL, { signal: AbortSignal.timeout(20000) }); if (h.ok) hist = await h.json(); } catch {}
+  const hist = await readHistory(IO.env.HISTORY_URL || HISTORY_URL, u => IO.fetch(u, { signal: AbortSignal.timeout(20000) }));
   const hard = Object.entries(r.fields).filter(([f, [, bad]]) => bad > 0 && !SOFT.has(f)).reduce((s, [, [, bad]]) => s + bad, 0);
   const next = { ...addDay(hist, { d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, hard, ...(r.partial ? { partial: r.partial, still: r.still } : {}), f: Object.fromEntries(Object.entries(r.fields).filter(([, [, bad]]) => bad)) }), ran: addRan(hist && hist.ran, r, day) };
-  fs.writeFileSync("out/history.json", JSON.stringify(next));
+  if (hist === undefined) IO.out("history.json could not be read: it stays as it is, without today");
+  else fs.writeFileSync("out/history.json", JSON.stringify(next));
   const v = verdict(r, day);
   const links = [IO.env.RUN_URL, LATEST_URL].filter(Boolean);
-  await tellQuiet(stopped(next), links);
+  if (hist !== undefined) await tellQuiet(stopped(next), links);
   if (!v) { IO.out("every field that has to match did"); await closeOpen(); return 0; }
   return (await send(v, links)) ? 0 : 1;
 }
@@ -250,6 +251,9 @@ async function selftest() {
   const h = addDay({ v: 1, days: Array.from({ length: 130 }, (_, i) => ({ d: `2026-0${1 + Math.floor(i / 28)}-${String(1 + i % 28).padStart(2, "0")}` })) }, { d: "2026-10-21" });
   ok(h.days.length === KEEP_DAYS && h.days.at(-1).d === "2026-10-21", "history keeps the last 120 days");
   ok(addDay({ v: 1, days: [{ d: "2026-10-21", cars: 1 }] }, { d: "2026-10-21", cars: 2 }).days.length === 1, "a second run the same day replaces the entry");
+  // the history is read before today is added to it (23.12.2026)
+  { const reads = async (...a) => { let i = 0; const got = await readHistory("u", async () => { const x = a[Math.min(i++, a.length - 1)]; if (x === "off") throw new Error("offline"); return { ok: x === 200, status: x, json: async () => ({ v: 1 }) }; }, 0); return `${got === undefined ? "lost" : JSON.stringify(got)}/${i}`; };
+    ok(await reads(200) === '{"v":1}/1' && await reads("off", 503, 200) === '{"v":1}/3' && await reads(404) === "null/1" && await reads("off") === "lost/3" && await reads(503) === "lost/3", "a history that cannot be read is not taken for one that was never written"); }
   // a check that stopped running (23.12.2026)
   { const dd = i => `2026-11-${String(i).padStart(2, "0")}`, run = (h, i, fields, cars = 40) => ({ ...addDay(h, { d: dd(i), cars }), ran: addRan(h && h.ran, { cars, fields: Object.fromEntries(fields.map(f => [f, [12, 0]])) }, dd(i)) });
     let q = null; const at = {};
