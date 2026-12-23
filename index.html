@@ -1559,7 +1559,7 @@ function makeName(v){
   const c = String(v.tozeret_eretz_nm || "").trim();
   if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1);
   // older records have no country field, so the country stays glued to the maker ("סובארו יפן"); canonMake then joins the register's spellings of one maker
-  return canonMake(cutCountry(n).replace(/\s+ד\.?$/, ""));
+  return makeOf(n);
 }
 // the registry's model names for old cars are cut at 20 characters and carry codes ("טורבו איפרזה 0002הנע"); tidy them for display only, matching still uses the raw name
 // the codes stand in names written in Hebrew only: in ZEEKR 001 the number is the model (its 1,387 cars were titled "ZEEKR" until 24.12.2026)
@@ -5367,7 +5367,7 @@ let MODELIDX = null, modelIdxP = null;
 function buildModelIndex(j){
   if (!j || !j.rows || !j.rows.length) return null;
   return j.rows.map(([mk0, md, y0, y1, pr, bd, fl, , , , , , py]) => ({   // py: the model year of the price, written when it is not the last year
-          mk: canonMake(mk0.replace(COUNTRY_SFX, "")), md, y0, y1, py: py || y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(mk0.replace(COUNTRY_SFX, "")) ? mk0.replace(COUNTRY_SFX, "") : ""))(canonMake(mk0.replace(COUNTRY_SFX, ""))).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
+          mk: makeOf(mk0), md, y0, y1, py: py || y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(cutCountry(mk0)) ? cutCountry(mk0) : ""))(makeOf(mk0)).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
           mtok: md.replace(/\./g, " ").replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[\s\-\/]+/).filter(Boolean)
         }));
 }
@@ -5570,7 +5570,7 @@ const BRAND_LABELS = [
   ["קייגימוביליט", 0, "KGM", "קיי גי אם קיי ג'י מוביליטי סאנגיונג ssangyong kgm"], ["במוו", 0, "BMW", "ב מ וו במוו ביימוו"], ["ביווידי", 0, "BYD", "בי ווי די"],
   ["מג", 1, "MG", "אם ג'י מ.ג"], ["אםגי", 1, "MG", "אם ג'י מ.ג"], ["מגי", 1, "MG", "אם ג'י מ.ג"], ["דיאס", 1, "DS", "די אס"], ["אסדאבליואמ", 0, "SWM", "אס דאבל יו אם"],
   ["אלאיויסי", 0, "LEVC", "אל אי וי סי"], ["אקסאיוי", 1, "XEV", "אקס אי וי"], ["אקספנג", 1, "XPeng", "אקספנג שיאופנג"],
-  ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
+  ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גיאםסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
   ["גאק", 1, "JAC", "ג'אק ג'יי איי סי"], ["גייאיסי", 1, "JAC", "ג'אק ג'יי איי סי"], ["גיאיסי", 1, "GAC", "ג'י איי סי"], ["גיאייסי", 1, "GAC", "ג'י איי סי"],
   ["גאקו", 1, "JAECOO", "ג'אקו"], ["דיאףאסקיי", 1, "DFSK", "די אף אס קיי"], ["מרצדסבנץ", 0, "מרצדס-בנץ", "מרצדס בנץ"], ["מרצדס", 1, "מרצדס-בנץ", "מרצדס בנץ"],
   ["קארמה", 0, "קארמה", ""], ["קואנגיאנג", 0, "KYMCO", "קימקו קואנג יאנג"], ["קימקו", 1, "KYMCO", "קימקו קואנג יאנג"]
@@ -5588,7 +5588,10 @@ const canonMake = raw => {
   for (const b of MAKE_BASES) if (n === b || (n.startsWith(b) && /[\s\-\/]/.test(n[b.length]))) return brandLabel(b);
   return brandLabel(n);
 };
-const rowMake = r => { let n = String(r.tozeret_nm || r.tozar || "").trim(); const c = String(r.tozeret_eretz_nm || "").trim(); if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1); return canonMake(n.replace(COUNTRY_SFX, "")); };
+/* one reading of a maker's name wherever it stands: a register, the catalogue's index or the model list. Until 12/2026 only the car page cut the short
+   country names, so the Lexus TX ("לקסוס ארהב"") stood under a maker of its own in the search and could not be opened from the catalogue */
+const makeOf = n => canonMake(cutCountry(String(n || "").trim()).replace(/\s+ד\.?$/, ""));
+const rowMake = r => { let n = String(r.tozeret_nm || r.tozar || "").trim(); const c = String(r.tozeret_eretz_nm || "").trim(); if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1); return makeOf(n); };
 const rowModel = r => String(r.kinuy_mishari || r.degem_nm || "").trim();
 const rowLabel = r => [rowMake(r), rowModel(r)].filter(Boolean).join(" ");
 const rowKey = r => [r.tozeret_cd, r.degem_cd, r.shnat_yitzur, r.ramat_gimur].map(x => String(x ?? "").trim()).join("|");
@@ -5679,7 +5682,7 @@ function filterGroups(F){
   const merged = new Map();
   for (const e of out) {
     const nm = cleanModelName(normModel(e.md)), k = e.mk + "|" + modelBase(nm), x = merged.get(k);
-    if (!x) merged.set(k, {make: e.mk, model: nm, names: new Set(), cds: new Set(), rows: [], list: [e], fromFilter: true});
+    if (!x) merged.set(k, {make: e.mk, model: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], list: [e], fromFilter: true});
     else { x.model = familyName(x.model, nm); x.list.push(e); }
   }
   return [...merged.values()]
@@ -5723,7 +5726,7 @@ const modelTitle = r => {
 /* the catalogue sometimes repeats the maker inside the model ("TOYOTA COROLLA"); the list shows the model alone */
 const LATIN_MAKERS = new Set(Object.keys(MAKE_ALIASES).map(k => k.toUpperCase()).concat(["MERCEDES-BENZ", "LANDROVER", "ROVER", "LAND-ROVER"]));
 // "LAND" is a maker word only before "ROVER": Toyota's LAND CRUISER keeps its name (model search showed "CRUISER", data thread 23.12)
-const cleanModelName = m => { const t = String(m).split(" "); if (t.length > 1 && LATIN_MAKERS.has(t[0]) && (t[0] !== "LAND" || t[1] === "ROVER") && !/^\d+$/.test(t.slice(1).join(" ")) && t.slice(1).join(" ").length > 1) return t.slice(1).join(" "); return m; };
+const cleanModelName = m => { const t = String(m).split(" "), own = t[0] === "LAND" ? (t[1] === "ROVER" ? 2 : 0) : LATIN_MAKERS.has(t[0]) ? 1 : 0, rest = t.slice(own).join(" "); return own && rest.length > 1 && !/^\d+$/.test(rest) ? rest : m; };
 /* the register writes one model several ways ("TIGGO 7 PRO", "TIGGO7 PRO") and one model name covers petrol and plug-in versions:
    spelling variants are one entry, and drive versions of the same name are told apart by a suffix (PHEV / HEV / EV) */
 /* one family key whatever the register's spelling: the key is the name without spaces, hyphens and dots, then folded so the drive,
@@ -5797,7 +5800,7 @@ async function runModelSearch(){
     for (const r of rows) {
       if (empty(r.tozeret_cd) || !rowModel(r)) continue;
       const nm = cleanModelName(normModel(rowModel(r))), k = [rowMake(r), modelBase(nm)].join("|");
-      if (!g.has(k)) g.set(k, {make: rowMake(r), model: nm, base: nm, names: new Set(), cds: new Set(), rows: [], sc: 0});
+      if (!g.has(k)) g.set(k, {make: rowMake(r), model: nm, base: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], sc: 0});
       const x = g.get(k); x.sc = Math.max(x.sc, r._sc || 0); x.model = x.base = familyName(x.model, nm); x.rows.push(r); x.names.add(rowModel(r)); x.cds.add(String(r.tozeret_cd));
     }
     await Promise.race([loadModelStats().catch(() => null), new Promise(r => setTimeout(r, 1200))]);
@@ -5832,8 +5835,8 @@ async function groupRows(x){
   // the registry's text search returns only the spellings that match the typed word ("CHR" but not "C-HR HEV"), so the catalogue's
   // index completes the family: every maker code of this make and every model name that normalises to the same family
   if (meta && meta.makers) {
-    const base = modelBase(cleanModelName(normModel(x.base || x.model))), fam = m => modelBase(cleanModelName(normModel(m))) === base;
-    for (const cd of Object.keys(meta.makers)) { const mk = meta.makers[cd]; if (canonMake(String(mk.n).replace(COUNTRY_SFX, "")) !== x.make) continue; const ms = mk.m.filter(fam); if (ms.length) { cds.add(String(cd)); for (const m of ms) names.add(String(m).trim().toUpperCase()); } }
+    const base = x.key || modelBase(cleanModelName(normModel(x.base || x.model))), fam = m => modelBase(cleanModelName(normModel(m))) === base;
+    for (const cd of Object.keys(meta.makers)) { const mk = meta.makers[cd]; if (makeOf(mk.n) !== x.make) continue; const ms = mk.m.filter(fam); if (ms.length) { cds.add(String(cd)); for (const m of ms) names.add(String(m).trim().toUpperCase()); } }
   }
   let answered = false;   // neither the catalogue nor the ministry answered for any maker code: the caller shows a retry, not "no versions"
   for (const cd of cds) {
@@ -5870,9 +5873,9 @@ async function pickFilterGroup(i){
   const g = mGroups[i]; if (!g) return;
   if (mCtrl) mCtrl.abort();
   $("#mres").innerHTML = ""; $("#compareMsg").textContent = "טוען…"; renderQuick();
-  const meta = await withTimeout(catMeta(), 2500), base = modelBase(cleanModelName(normModel(g.base || g.model)));
+  const meta = await withTimeout(catMeta(), 2500), base = g.key || modelBase(cleanModelName(normModel(g.base || g.model)));   // key: a name that was cleaned once is not cleaned again (SEAT CUPRA BORN)
   const fam = m => modelBase(cleanModelName(normModel(m))) === base;
-  const cds = meta ? Object.keys(meta.makers).filter(cd => canonMake(String(meta.makers[cd].n).replace(COUNTRY_SFX, "")) === g.make && meta.makers[cd].m.some(fam)) : [];
+  const cds = meta ? Object.keys(meta.makers).filter(cd => makeOf(meta.makers[cd].n) === g.make && meta.makers[cd].m.some(fam)) : [];
   if (mGroups[i] !== g) return;
   if (!cds.length) { mPending = {make: g.make, model: g.model}; $("#mq").value = g.make + " " + g.model; runModelSearch(); return; }
   const names = new Set(); for (const cd of cds) for (const m of meta.makers[cd].m) if (fam(m)) names.add(m);

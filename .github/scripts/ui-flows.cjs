@@ -265,6 +265,9 @@ const asked = (want) => async (m, c) => {
   const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-mg]")].map((x) => { const g = mGroups[+x.dataset.mg]; return [normModel(g.model).replace("0", "O"), (x.querySelector("small").textContent.match(/\d{4}/) || [])[0], g.price].join(" "); }).sort().join(", "));
   return got === want || `the search should list ${want || "nothing"}, got ${got || "nothing"}`;
 };
+// how the page reads the register's spelling of a maker and of a model
+const NAMES = [["makeOf", "לקסוס ארהב\"", "לקסוס"], ["makeOf", "קיה ד. קוריאה", "קיה"], ["cleanModelName", "LAND ROVER P400", "P400"], ["cleanModelName", "LAND CRUISER", "LAND CRUISER"], ["niceModel", ".SIRION", "SIRION"], ["niceModel", "PICANT0", "PICANTO"], ["niceModel", "TIGGO8PRO", "TIGGO 8 PRO"], ["niceModel", "ZEEKR 001", "ZEEKR 001"]];
+const named = (c) => c.page.evaluate((L) => L.map(([f, x, want]) => { const got = { makeOf, cleanModelName, niceModel }[f](x); return got === want ? "" : `${f} of ${x} should be ${want}, got ${got}`; }).filter(Boolean).join("; ") || true, NAMES).catch((e) => String(e.message).split("\n")[0]);
 const pickOnly = async (p) => { await tap("#mres [data-mg]")(p); await p.waitForSelector("#mres [data-my]", { timeout: 8000 }); };
 const onYear = (want) => async (m, c) => {
   const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-my]")].map((x) => x.dataset.my + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "));
@@ -372,7 +375,7 @@ const JOURNEYS = [
   // writes in two spellings is one row, at its newest year's price (until the end of March the year before counts too). The picker opens on the newest
   // year that has begun and that people bought, and the others stay among the years
   { name: "models", once: true, gov: "models", steps: [
-    ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, MODEL_LIST); }, (m) => /compare/i.test(m.sheet || "") || `חיפוש דגמים: ${m.screen} ${m.sheet}`],
+    ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, MODEL_LIST); }, (m, c) => /compare/i.test(m.sheet || "") ? named(c) : `חיפוש דגמים: ${m.screen} ${m.sheet}`],
     ["hybrid", ask("היברידי עד 200 אלף"), asked(`COROLLA ${YEAR} 140, OUTLANDER ${YEAR} 195`)],
     ["hybrid-budget", ask("היברידי עד 150 אלף"), asked(`COROLLA ${YEAR} 140`)],
     ["plug-in", ask("פלאג אין עד 200 אלף"), asked(`OUTLANDER ${YEAR} 195`)],
