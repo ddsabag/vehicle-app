@@ -3332,7 +3332,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
 /* ---------- insights ---------- */
 /* a concrete next step for the findings a buyer can act on */
 const INSIGHT_TODO = [
-  [/יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],
+  [/(^|\s)יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],   // not «כיד 2» (design check 23.12)
   [/השכרה/, "בקשו הנחה במחיר ובדיקה יסודית במכון."],
   [/ק״מ גבוה/, "בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."],
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
@@ -4939,8 +4939,9 @@ const xferFix = rows => rows.filter(r => r.k === "bad" || r.k === "warn").length
 function transferBlock(D, full, print){
   const rows = transferCheck(D, print), fix = xferFix(rows), regs = rows.filter(r => r.reg).length;
   if (D.isCancelled) return `<div class="xfer fix"><div class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></div><p class="xsum">${esc(rows[0].t)}</p></div>`;
+  // a register that publishes no test date (two-wheelers, heavy vehicles) answered: only a register that did not answer is named as one (data thread 23.12)
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
-    : regs ? "לא כל המאגרים ענו עכשיו, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
+    : regs ? `${rows.some(r => r.reg && r.id !== "test") ? "לא כל המאגרים ענו עכשיו" : "תוקף הטסט לא מתפרסם לרכב הזה"}, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.`
     : xferSide(D) ? "המאגרים שנוגעים להעברה ענו, ולא מצאנו בהם חסם. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
