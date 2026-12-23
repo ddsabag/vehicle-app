@@ -1039,7 +1039,16 @@ function compare(c, X, P) {
       oneOf("specs.co2", (spec("פליטת CO₂").match(/[\d.,]+/) || [""])[0], Ws.map(w => firstPosE(w.CO2_WLTP, w.kamut_CO2) ?? (ev(String(pickE(R.sug_delek_nm, w.delek_nm) || "")) && isN(w.CO2_WLTP) ? "0" : "")), numS); }
     // the consumption note names WLTP only for a WLTP figure (index.html costs c.wltp, 28.10): an older model's kamut_CO2 was measured before it
     { const n = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^הערכה לפי נתון הפליטה הרשמי של הדגם/.test(t)), exps = [...new Set(Ws.map(w => posV(w.CO2_WLTP)))];
-      if (n) check(c, "specs.wltp_note", exps.includes(n.includes("(WLTP)")), n.slice(0, 60), exps.map(b => b ? "(WLTP)" : "(no WLTP: a figure measured before it)").join(" or "), `CO2_WLTP=${vals(Ws, "CO2_WLTP").join("|")} kamut_CO2=${vals(Ws, "kamut_CO2").join("|")}`); }
+      if (n) check(c, "specs.wltp_note", exps.includes(n.includes("(WLTP)")), n.slice(0, 60), exps.map(b => b ? "(WLTP)" : "(no WLTP: a figure measured before it)").join(" or "), `CO2_WLTP=${vals(Ws, "CO2_WLTP").join("|")} kamut_CO2=${vals(Ws, "kamut_CO2").join("|")}`);
+      // and the number over the note, worked out a second time (12/2026): the model's official grams into litres (23.2 g/km a petrol litre per 100 km, 26.4 a
+      // diesel one), an electric car by its total weight, nothing for a plug-in. The older figure is measured by an easier test and reads 16.5% low: where the
+      // note says it was brought to today's scale ("מותאם לשיטת המדידה") it is 24 g more, for a diesel a quarter more, up to model year 2021; without the words, as it is
+      const cons = spec("צריכה (הערכה)"), adj = /מותאם לשיטת המדידה/.test(n || ""), says = /ק״מ לליטר/.test(cons);
+      oneOf("specs.consumption", cons, Ws.map(w => { const fuel = String(pickE(R.sug_delek_nm, w.delek_nm) || ""), tech = String(w.technologiat_hanaa_nm || R.technologiat_hanaa_nm || "").toUpperCase(), kg = N(w.mishkal_kolel), dsl = /דיזל|סולר/.test(fuel);
+        if (fuel.includes("חשמל") && !/בנזין|דיזל/.test(fuel)) return `${posV(w.mishkal_kolel) ? [[1900, 14], [2300, 16], [2700, 19], [Infinity, 21]].find(([to]) => kg < to)[1] : 17} קוט״ש ל-100 ק״מ`;
+        if (!tech.includes("חשמלי") && (/PLUG|פלאג|נטען/.test(tech) || !tech && /חשמל\//.test(String(R.sug_delek_nm || "")))) return "";
+        const now = posV(w.CO2_WLTP), g0 = N(firstPosE(w.CO2_WLTP, w.kamut_CO2) || 0), g = !now && adj && N(R.shnat_yitzur) <= 2021 ? (dsl ? g0 * 1.25 : g0 + 24) : g0, l = g / (dsl ? 26.4 : 23.2);
+        return !g0 ? "" : says ? `${(100 / l).toFixed(1)} ק״מ לליטר` : `${l.toFixed(1)} ל׳ ל-100 ק״מ`; }), sp, `CO2_WLTP=${vals(Ws, "CO2_WLTP").join("|")} kamut_CO2=${vals(Ws, "kamut_CO2").join("|")} fuel=${R.sug_delek_nm || ""}`); }
     { const d = spec("מסנן חלקיקים"), r = (X.sets.dpf || [])[0], ex = r ? "הותקן" + (E(r.taarich_hatkana) ? "" : " ב-" + fd(r.taarich_hatkana)) : "";
       if (X.sets.dpf && !X.errs.dpf) check(c, "specs.dpf", sp(d) === ex, d, ex || "(not shown)", ""); }
     oneOf("specs.importer", spec("יבואן"), imp ? [""] : importerMine(ofTypeR(X.price || [], R), R), sp, imp ? "personal import: none" : `price rows=${(X.price || []).length}`); }
