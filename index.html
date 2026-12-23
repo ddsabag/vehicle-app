@@ -5692,7 +5692,8 @@ const normModel = m => {
 const groupKey = r => [rowMake(r), normModel(rowModel(r))].join("|").toUpperCase();
 /* the catalogue sometimes repeats the maker inside the model ("TOYOTA COROLLA"); the list shows the model alone */
 const LATIN_MAKERS = new Set(Object.keys(MAKE_ALIASES).map(k => k.toUpperCase()).concat(["MERCEDES-BENZ", "LANDROVER", "ROVER", "LAND-ROVER"]));
-const cleanModelName = m => { const t = String(m).split(" "); if (t.length > 1 && LATIN_MAKERS.has(t[0]) && !/^\d+$/.test(t.slice(1).join(" ")) && t.slice(1).join(" ").length > 1) return t.slice(1).join(" "); return m; };
+// "LAND" is a maker word only before "ROVER": Toyota's LAND CRUISER keeps its name (model search showed "CRUISER", data thread 23.12)
+const cleanModelName = m => { const t = String(m).split(" "); if (t.length > 1 && LATIN_MAKERS.has(t[0]) && (t[0] !== "LAND" || t[1] === "ROVER") && !/^\d+$/.test(t.slice(1).join(" ")) && t.slice(1).join(" ").length > 1) return t.slice(1).join(" "); return m; };
 /* the register writes one model several ways ("TIGGO 7 PRO", "TIGGO7 PRO") and one model name covers petrol and plug-in versions:
    spelling variants are one entry, and drive versions of the same name are told apart by a suffix (PHEV / HEV / EV) */
 /* one family key whatever the register's spelling: the key is the name without spaces, hyphens and dots, then folded so the drive,
