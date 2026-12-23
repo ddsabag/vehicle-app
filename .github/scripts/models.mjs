@@ -30,11 +30,11 @@ async function call(params, tries = 4) {
   }
   throw new Error("failed " + JSON.stringify(params).slice(0, 120));
 }
-const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|קוריאה|ספרד|צ'כיה|צכיה|טורקיה|סין|ארה"ב|ארהב|איטליה|תאילנד|הודו|מקסיקו|הונגריה|סלובקיה|פולין|רומניה|בלגיה|שבדיה|אוסטריה|פורטוגל|דרום אפריקה|ברזיל|קנדה|הולנד|סלובניה|רוסיה|מרוקו|אינדונזיה|מלזיה|טייוואן|ישראל)$/;
+const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|קוריאה|ספרד|צ'כיה|צכיה|טורקיה|סין|ארה"ב|ארהב"?|איטליה|תאילנד|הודו|מקסיקו|הונגריה|סלובקיה|פולין|רומניה|בלגיה|שבדיה|אוסטריה|פורטוגל|דרום אפריקה|ברזיל|קנדה|הולנד|סלובניה|רוסיה|מרוקו|אינדונזיה|מלזיה|טייוואן|ישראל)$/;
 const NOISE = new Set(["HB", "H/B", "HATCHBACK", "SEDAN", "SDN", "SD", "SW", "S/W", "WAGON", "ESTATE", "STATION", "LIFTBACK", "TS", "TOURING", "SPORTS", "HSD", "HEV", "HYBRID", "HV", "PHEV", "PLUG-IN", "2D", "3D", "4D", "5D", "2DR", "3DR", "4DR", "5DR"]);
 const norm = m => { const t = String(m || "").trim().toUpperCase().replace(/\s+/g, " ").split(" "); const k = t.filter(x => !NOISE.has(x)); return (k.length ? k : t).join(" "); };
 const NOW = new Date(), YEAR = NOW.getFullYear(), MONTH = NOW.getMonth() + 1;
-const acc = new Map(), last = new Map(), spec = new Map(), act = new Map(), named = new Map(), prices = [], failed = [];
+const acc = new Map(), last = new Map(), spec = new Map(), act = new Map(), named = new Map(), makers = new Map(), prices = [], failed = [];
 // P private, M commercial: the ministry numbers their models apart, so one code can be two cars (BYD's 3 is the private ATTO 3 and the commercial TANG; 4,118 of
 // 54,099 codes, 23.12.2026). The type is part of the code everywhere here
 const typeOf = v => String(v ?? "").trim().toUpperCase();
@@ -56,6 +56,8 @@ for (const id of Object.keys(SETS)) {
       let mk = String(x.tozeret_nm || "").trim(); const c = String(x.tozeret_eretz_nm || "").trim();
       if (c && mk.endsWith(" " + c)) mk = mk.slice(0, -c.length - 1);
       mk = mk.replace(COUNTRY, "");
+      // one maker, one name: the price list writes some of them its own way (Kia as "קיה ד."), so there the catalogue's name for the maker's code goes
+      const cd = String(x.tozeret_cd); if (id !== WLTP) mk = makers.get(cd) || mk; else if (mk && !makers.has(cd)) makers.set(cd, mk);
       const md = norm(x.kinuy_mishari || x.degem_nm); if (!mk || !md) continue;
       const k = mk + "|" + md, e = acc.get(k) || [mk, md, 9999, 0];
       if (y) { e[2] = Math.min(e[2], y); e[3] = lastYear(e[3], y, YEAR); }
@@ -147,7 +149,7 @@ let prev = null; try { prev = JSON.parse(fs.readFileSync("models.json", "utf8"))
 const cur = shape(rows);
 if (!cur.rows) problems.push("no models");
 if (prev && Array.isArray(prev.rows) && prev.rows.length) {
-  const was = shape(prev.rows);
+  const was = shape(prev.rows.map(r => [String(r[0]).replace(COUNTRY, ""), ...r.slice(1)]));   // a country this list cuts off a maker's name is no maker less
   if (cur.rows < 0.8 * was.rows) problems.push(`${cur.rows} models, ${was.rows} before`);
   if (cur.makers < 0.9 * was.makers) problems.push(`${cur.makers} makers, ${was.makers} before`);
   for (const [k, what] of [["price", "with a list price"], ["body", "with a body type"], ["fuel", "with a price per fuel"]])
