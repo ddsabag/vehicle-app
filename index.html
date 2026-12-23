@@ -1811,26 +1811,23 @@ function towOf(ranked, v){
 /* "מקוריות" in the ministry's records is the first ownership type, when the car went on the road new
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
-/* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
-   Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
-   pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
-   (2012-2023): Japanese makers 1.15 -> 1.00 (they read about 20% high, the rest about 5%) and the French/GM/Ford/Fiat group back to 0.70
-   (at 0.80 it read about 15% high). 2026-12, second pass on 281 trims of 123 models (a change was kept only when it also held for models left
-   out of the fit): Mazda (1.12) and Chery (1.19) hold their value better than their groups, Tesla (1.15) better than other electric cars; the
-   French/GM/Ford/Fiat group falls rather than starting low: 0.88, then another 8% a year from 5.5 to 12.5 years; BMW, Mercedes and Audi with a
-   petrol or diesel engine lose another 9% a year from 4.5 to 10.5 years (not their hybrids or electric cars, and not a MINI, which the register
-   lists under BMW, or a van: neither was in the sample, lateSkip). late: [yearly factor, from age, to age]. A maker that is not listed stays at 1.00. */
+/* How well a maker holds its value in Israel (a factor on the car's value, in full from 3 years) and how wide the shown range is. Set 2026-12 against
+   a trade price guide's current values for 349 trims (model years 2010-2026): once the list price and the model's own counts are in the formula
+   (costs, modelDemand) most makers need no factor of their own. The ones here stayed because they also helped models left out of the fit: Mazda
+   and Chery hold their value better, Tesla better than other electric cars; the French/GM/Ford/Fiat group and MG's petrol cars worse. Porsche,
+   Ferrari and Lamborghini: the guide values held none of them, so their factor keeps them about where the earlier formula had them. A maker that is
+   not listed stays at 1.00. */
 const BRAND_TIERS = [
   {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
-  {k: 1.12, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
+  {k: 1.10, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
   {k: 1.00, r: 0.065, re: /יונדאי|קיה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|ניסאן|מיצובישי|HYUNDAI|KIA\b|SKODA|VOLKSWAGEN|SEAT|CUPRA|NISSAN|MITSUBISHI/i},
-  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?<![א-ת])אא?ודי|AUDI/i, late: [0.91, 4.5, 10.5], iceOnly: true,
-   lateSkip: /MINI|COOPER|COUNTRYMAN|CLUBMAN|PACEMAN|SPRINTER|VITO|V.?CLASS|CITAN/i},
-  {k: 0.88, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i, late: [0.92, 5.5, 12.5]},
-  {k: 0.80, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
-  {k: 1.15, r: 0.10, re: /טסלה|TESLA/i},
-  {k: 1.19, r: 0.10, re: /צ.?רי|CHERY/i},
-  {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
+  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?<![א-ת])אא?ודי|AUDI/i},
+  {k: 0.90, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
+  {k: 0.86, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
+  {k: 1.08, r: 0.10, re: /טסלה|TESLA/i},
+  {k: 1.12, r: 0.10, re: /צ.?רי|CHERY/i},
+  {k: 1.35, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
+  {k: 1.00, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
 ];
 /* the maker without its factory country, for the maker rules: "טורקיה" and "סלובקיה" end in "קיה" (Kia) */
 const makerOnly = D => [makeName(D.v), D.make].filter(x => !empty(x)).join(" ");
@@ -2248,8 +2245,23 @@ function driveType(D){
   return /בנזין/.test(fuel) ? {k: "petrol", label: "בנזין"} : null;   // another fuel the app does not name gets no pill, never "בנזין"
 }
 const PLUGIN_FUEL = "ברכב פלאג-אין נתוני הפליטה הרשמיים משקללים נסיעה על חשמל, ולכן המאגר לא נותן צריכת דלק אמיתית. הצריכה תלויה בכמה טוענים את הרכב, ולכן אין כאן הערכת צריכה ועלות דלק.";
+/* How wanted the car's model is, from public counts alone (modelstats.json "val": value-table.mjs builds it monthly from the ministry's registers).
+   rec: cars of the model line that went on the road in the last 36 months, a year. cnt: cars of this model year with the same drive (0 petrol, diesel or
+   gas, 1 hybrid or plug-in, 2 electric), or half of what sells in a year now when that is more (a new model year has only begun to sell). null: no
+   counts (the file is not here yet, a commercial vehicle, a car with no model name), and the value goes without them. A private model the table does
+   not hold has hardly any cars: zeros */
+function modelDemand(D, year, drive){
+  const T = MSTATS && MSTATS.val, cd = num(D.v.tozeret_cd), name = String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || "").trim().toUpperCase();
+  if (!T || !T.k || !(cd > 0) || !name || typeM(D)) return null;
+  const l = T.l[T.k[cd + "|" + name]]; if (!l) return {rec: 0, cnt: 0};
+  const a = l[1 + drive] || l.slice(1).find(Boolean) || [0, year];
+  return {rec: l[0], cnt: Math.max(year >= a[1] ? a[2 + year - a[1]] || 0 : 0, a[0] / 2)};
+}
+const typeM = D => (sdOf(D.v) || sdOf(D.w)) === "M";   // a commercial model in the ministry's catalogue
+/* a car priced before the counts arrived is priced again once they are here, wherever it is shown: one car shows one range on every screen and every open */
+const recost = D => { if (D && D.v && D.cost && !D.cost.counted && MSTATS && MSTATS.val) { try { D.cost = costs(D); } catch {} } return D; };
 function costs(D){
-  const c = {};
+  const c = {counted: !!(MSTATS && MSTATS.val)};
   if (D.importKind) D = {...D, price: null};   // a personal import: IMPORT_NO_PRICE
   const kind = fuelKind(D), plugIn = (driveType(D) || {}).k === "phev";
   const co2 = isNum(D.w.CO2_WLTP) && num(D.w.CO2_WLTP) > 0 ? num(D.w.CO2_WLTP) : isNum(D.w.kamut_CO2) && num(D.w.kamut_CO2) > 0 ? num(D.w.kamut_CO2) : null;
@@ -2275,7 +2287,7 @@ function costs(D){
     c.feeGroup = grp; c.fee = FEE_TABLE[grp][col] + 135;
   }
   if (D.price && isNum(D.price.mehir) && !isNaN(year)) {
-    // Base: list price and an average depreciation curve (first year steeper; electric and luxury cars lose value faster). Then adjustments in
+    // Base: the list price times the share of it a car of this age, drive, body, price and model still holds (VAL, BRAND_TIERS, modelDemand). Then adjustments in
     // the way the trade price guides apply them: compounded one after another, past fleet use counted in full when it was the car's first
     // ownership and at half when it came later, history capped at 30%, then the hands, the mileage and the gearbox (constants: VAL).
     // Age: a young car's age counts from the month it went on the road (a car registered in December is not a year older than one registered
@@ -2285,29 +2297,28 @@ function costs(D){
     const ageM = Math.max(0, monthsBetween(new Date(year, 5, 15), now) / 12), ageR = regOk ? Math.max(0, monthsBetween(reg, now) / 12) : ageM;
     const ageY = ageR + (ageM - ageR) * Math.min(1, Math.max(0, (ageM - VAL.monthTo) / (VAL.monthFull - VAL.monthTo)));
     const age = Math.floor(ageY);
-    const lux = num(D.price.mehir) > 300000, ev = kind === "ev", cheap = num(D.price.mehir) < 100000;
-    // calibrated 2026-10 on Yad2 asking prices (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
-    // ~10% a year after, small cheap cars ~9%, and from the eighth year every car loses another 5% a year (the market drops old cars faster).
-    // 2026-12, against a trade price guide's current values (281 trims): hybrids and plug-ins (except the Prius, which in Israel is mostly a taxi
-    // and sells like one) lose about 26% in their first year and then only about 3% a year until 7.5 years, 6% a year after (young ones read
-    // 10-40% high on the earlier curve); electric cars lose about 37% in the first year and 11% a year after, and one with a long range
-    // (VAL.evLong hp and up, or no power figure) only about 6% a year after its first 3.5 years (on the earlier curve most electric cars read
-    // 20-60% high; Tesla holds its value better, see BRAND_TIERS). Luxury cars keep their own curve (plug-in luxury cars read right on it). A maker
-    // group can add its own yearly fall between two ages (tier.late; with tier.iceOnly not for hybrids and electric cars).
-    const dk = (driveType(D) || {}).k, hp = num(D.w.koah_sus), kinuy = String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || "");
-    const hyb = (dk === "hybrid" || dk === "phev") && !/PRIUS|פריוס/i.test(kinuy);
-    const evFlat = ev && !(hp > 0 && hp < VAL.evLong) ? VAL.evFlatFrom : Infinity;
-    const [y1, yr] = ev ? [VAL.ev1, VAL.evYr] : lux ? [0.78, 0.90] : hyb ? [VAL.hyb1, VAL.hybYr] : cheap ? [0.90, 0.91] : [0.87, 0.90];
-    const curve = a => a < 1 ? 1 - (1 - y1) * a : y1 * Math.pow(yr, a - 1);
-    // from the bend the curve goes on at another yearly rate: a long-range electric car after VAL.evFlatFrom, a hybrid after VAL.hybTo
-    const [bend, bendYr] = ev ? [evFlat, VAL.evLateYr] : hyb && !lux ? [VAL.hybTo, VAL.hybLateYr] : [Infinity, 1];
-    const tier = brandTier(D, ev);
-    const late = tier.late && !(tier.iceOnly && (ev || hyb)) && !(tier.lateSkip && tier.lateSkip.test(kinuy)) ? Math.pow(tier.late[0], Math.min(tier.late[2], Math.max(tier.late[1], ageY)) - tier.late[1]) : 1;
-    const factor = (ageY > bend ? curve(bend) * Math.pow(bendYr, ageY - bend) : curve(ageY)) * Math.pow(VAL_LATE, Math.max(0, ageY - VAL_LATE_FROM)) * late;
-    // the maker factors were measured on cars aged 5-14: a car a few months old sells near any new car of its price, so its maker's factor comes in over
-    // the first 3 years (in full from day one, a 4-month-old ₪150,000 Corolla read 151-180 thousand and a French car lost 30% on its first day)
-    const k = 1 + (tier.k - 1) * Math.min(1, ageY / 3);
-    const base = num(D.price.mehir) * factor * k;
+    // Set 2026-12 against a trade price guide's current values (349 trims, 68 of them first read as a blind test of the formula fixed before it): a car loses
+    // about 16% in its first year and 9% a year after, and from 7 to 12 years another 9.5% a year, which an SUV or a 7-seater mostly escapes. A dearer
+    // car loses a larger share, a common model year a smaller one, and a petrol or diesel model that hardly sells new any more loses more as it ages
+    // (discontinued, or losing its buyers). Hybrids and plug-ins start lower than petrol cars and catch up (not the Prius, in Israel mostly a taxi, which
+    // sells like a petrol car); electric cars stay 30% lower at every age. One curve for every price: no jump at a price line. Commercial vehicles were
+    // not in the guide values: they get no counts and fall like an SUV, which keeps them close to the earlier formula.
+    const ev = kind === "ev", dk = (driveType(D) || {}).k, elec = dk === "hybrid" || dk === "phev", list = num(D.price.mehir), tier = brandTier(D, ev), work = typeM(D);
+    const hyb = elec && !/PRIUS|פריוס/i.test(String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || ""));
+    const a1 = Math.max(1, ageY), late = Math.min(VAL.lateTo, Math.max(VAL.lateFrom, a1)) - VAL.lateFrom;
+    // the maker's factor comes in over the first 3 years: a car a few months old sells near any new car of its price
+    let f = VAL.y1 * Math.pow(VAL.yr, a1 - 1) * Math.pow(VAL.late, late) * Math.pow(tier.k, Math.min(1, a1 / 3));
+    if (ev) f *= VAL.ev1;
+    else {
+      if (hyb) f *= VAL.hyb1 * Math.pow(VAL.hybUp, Math.min(a1, VAL.hybTo) - 1);
+      if (work || /פנאי/.test(String(D.w.merkav || ""))) f *= Math.pow(VAL.suv, late);
+      if (!work && num(D.w.mispar_moshavim) >= 7) f *= Math.pow(VAL.seats7, late);
+      f *= Math.pow(Math.min(list, VAL.priceTo) / VAL.priceMid, -VAL.priceFall);
+    }
+    const dm = modelDemand(D, year, ev ? 2 : elec ? 1 : 0);
+    if (dm) f *= Math.pow((dm.cnt + 30) / VAL.cntMid, VAL.cntUp);
+    if (dm && !ev && !elec) f *= Math.pow(Math.min(1, (dm.rec + 30) / VAL.recFull), VAL.recFall * Math.min(1, Math.max(0, (a1 - VAL.recFrom) / (VAL.recTo - VAL.recFrom))));
+    const base = list * (ageY < 1 ? 1 - (1 - f) * ageY : f);
     const adj = [];
     // first ownership: the registry's "מקוריות" field; failing that the oldest ownership record, unless the log
     // starts after the car's first years (it begins in 2017), when that record may not be the first owner
@@ -2336,13 +2347,13 @@ function costs(D){
     }
     // a manual gearbox: the guide takes 5-14% off against the automatic, and the manual's own list price is already lower, so a little more off
     if (!ev && !empty(D.w.automatic_ind) && !yes(D.w.automatic_ind)) adj.push([VAL.manual, "תיבת הילוכים ידנית"]);
-    const top = num(D.price.mehir), mid = Math.min(top, adj.reduce((v, [p]) => v * (1 + p / 100), base));   // never above the list price of the row it comes from
+    const top = list, mid = Math.min(top, adj.reduce((v, [p]) => v * (1 + p / 100), base));   // never above the list price of the row it comes from
     c.newPrice = top; c.age = age; c.baseValue = Math.round(base / 1000) * 1000; c.adj = adj;
     // the range widens with age (old cars spread more: condition counts more than the year) and when the mileage or the first owner is unknown
     const r = tier.r + Math.min(0.10, Math.max(0, ageY - 4) * 0.01) + (D.km && D.kmYears ? 0 : 0.04) + (first.k === "other" ? 0.02 : 0);
     // no value for a model (no registration date, owners or mileage: it read 110-115% of its list price) or for a car off the road (no market)
     if (D.kind !== "model" && !D.isCancelled) { c.valueLow = Math.round(mid * (1 - r) / 1000) * 1000; c.valueHigh = Math.round(Math.min(top, mid * (1 + r)) / 1000) * 1000; }
-    c.tierK = k; c.range = r; c.mid = Math.round(mid);   // the centre of the range, for checks of the estimate
+    c.tierK = tier.k; c.range = r; c.mid = Math.round(mid);   // the centre of the range, for checks of the estimate
   }
   // company-car taxable benefit (שווי שימוש), cars first registered from 2010: list price in the registration
   // year, indexed to the consumer price index, capped, × 2.48% a month, minus the green-car reduction
@@ -3325,14 +3336,18 @@ const INSIGHT_TODO = [
 ];
 const insightTodo = t => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return m ? m[1] : ""; };
 const AVG_KM_YEAR = 15000; // typical private car in Israel, rough benchmark
-const VAL_LATE = 0.95, VAL_LATE_FROM = 8;   // from the eighth year a car loses another 5% of its value a year
-/* The value estimate's other constants (costs()), set 2026-12 against a trade price guide's current values: its adjustment screen for a
-   4-year-old and a 10-year-old car (mileage, hands, first owner) and its values for hybrid and electric cars */
+/* The value estimate's constants (costs()), set 2026-12 against a trade price guide's current values, and its adjustment screen for a 4-year-old and a
+   10-year-old car (mileage, hands, first owner) */
 const VAL = {
   monthTo: 5, monthFull: 7,                       // the registration month counts up to 5 years, and from 7 years only the model year
-  hyb1: 0.74, hybYr: 0.97, hybTo: 7.5, hybLateYr: 0.94,   // hybrids and plug-ins (not the Prius): ~26% off in the first year, ~3% a year to 7.5 years, ~6% after
-  ev1: 0.63, evYr: 0.89,                                    // electric cars: about 37% off in the first year, then about 11% a year
-  evLong: 170, evFlatFrom: 3.5, evLateYr: 0.94,             // one of 170 hp and up (or with no power figure) loses ~6% a year after 3.5 years
+  y1: 0.835, yr: 0.91,                            // a petrol car of priceMid: the share left after a year, then each year's
+  lateFrom: 7, lateTo: 12, late: 0.905,           // on top of it, each year from 7 to 12 years
+  suv: 1.055, seats7: 1.07,                       // in those years an SUV (or a commercial vehicle) and a car with 7 seats or more get this back a year
+  hyb1: 0.92, hybUp: 1.04, hybTo: 7.5,            // hybrids and plug-ins (not the Prius): against a petrol car after a year, and what they regain a year until 7.5
+  ev1: 0.70,                                      // electric cars, against a petrol car of priceMid
+  priceMid: 130000, priceTo: 500000, priceFall: 0.19,   // twice the list price keeps 12% less of it, up to priceTo (not electric cars)
+  cntMid: 1097, cntUp: 0.05,                      // ten times the cars of the model year: 12% more (modelDemand cnt)
+  recFull: 2000, recFall: 0.075, recFrom: 3, recTo: 8,   // a petrol or diesel line that sells a tenth of recFull a year: 16% less, from 3 years of age and in full from 8
   fleet: -17, fleetShort: -11,                    // a rental, lease or company first owner: kept over a year / a year or less
   handYears: 5, handUp: 4, handDown: 1,           // one more hand every 5 years is normal; -4% for each hand above, +1% for each below
   manual: -3,                                     // a manual gearbox, beyond its lower list price
@@ -3497,7 +3512,7 @@ async function lookup(raw){
   const t0 = Date.now();
   const slowT = setTimeout(() => { if (!signal.aborted && $("#skl") && !$("#slowNote")) track("lookup_slow"); if (!signal.aborted && $("#skl") && !$("#slowNote")) out.insertAdjacentHTML("beforeend", `<p class="note" id="slowNote" role="status" style="text-align:center">בודקים, זה לוקח יותר מהרגיל. שרתי משרד התחבורה איטיים כרגע. <button type="button" class="link-btn" id="cancelLook">ביטול</button></p>`); const cb = $("#cancelLook"); if (cb) cb.addEventListener("click", () => { ctrl.abort(); goHome(); }); }, 5000);
   const side = Promise.race([Promise.all([loadModelStats().catch(() => null), loadService().catch(() => null), loadSettlements()]), new Promise(r => setTimeout(r, 1500))]);
-  let D; const hadStats = !!MSTATS;
+  let D;
   try { D = await fetchVehicle(plate, signal, () => {}); }
   catch (err) { if (err.name === "AbortError") { if (timedOut) { D = {plate, offline: true, why: `deadline|check|${navigator.onLine === false ? 0 : 1}|0`}; track("lookup_timeout"); } else { if (Date.now() - t0 > 1500) track("lookup_abort"); return; } } else throw err; }   // the user gave up on a slow lookup and typed another
   finally { if (ctrl && ctrl.signal === signal) $("#go").disabled = false; clearTimeout(slowT); clearTimeout(deadT); }
@@ -3505,8 +3520,7 @@ async function lookup(raw){
   if (signal.aborted && !timedOut) return;
   await side;
   if (signal.aborted && !timedOut) return;
-  // the value range reads the model statistics: when they arrived only after the car was built, compute it again, so one car shows one range on every open (data, D8)
-  if (!hadStats && MSTATS && D && D.v && D.cost && !D.offline && !D.notFound) { try { D.cost = costs(D); } catch {} }
+  recost(D);   // the value range reads the model counts, and they can arrive after the car was built (data, D8)
   if (D.offline || (D.notFound && isSaved(plate))) { const sn = snapGet(plate); if (sn) { track("lookup_from_cache"); current = sn; currentTab = ot && ot.p === plate ? ot.t : "overview"; renderResult(); focusResult(); window.scrollTo({top: 0}); return; } }
   if (D.sourceDown) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-wrench"/></svg></div>מאגר הרכבים של משרד התחבורה לא מחזיר נתונים כרגע, בלי קשר למספר שהקלדתם. זו תקלה אצל המשרד. נסו שוב מאוחר יותר.</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`; track("lookup_failed", {kind: "source_down", dur: durB}); return; }
   if (D.offline || D.notFound) track("lookup_failed", {kind: D.sourceDown ? "source_down" : D.offline ? "offline" : "not_found", dur: durB, ...(D.offline && D.why ? {why: D.why} : {})});
@@ -3531,6 +3545,8 @@ async function lookup(raw){
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
   if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  // the same for the model counts, when the page was drawn with a value range before they arrived (renderResult prices the car again)
+  if (!MSTATS && D.cost && D.cost.valueLow) loadModelStats().then(j => { if (j && j.val && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
 }
 // What the recall fixes, from the MoT fields: the affected system and the repair method
 // generic words say nothing about what is repaired, so they are left out
@@ -3651,7 +3667,7 @@ addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); }
 function renderResult(){
   if (land) setLand(false, false);
   inCompare = false; setScreen("car");
-  const D = current, v = D.v, w = D.w;
+  const D = recost(current), v = D.v, w = D.w;
   const html = [];
   const L = licOf(D);
   const pills = [], facts = [];
@@ -6055,7 +6071,7 @@ function renderCompare(){
   inCompare = true; setScreen("sub");
   // late model counts re-draw once, in place: the scroll position is kept so nothing jumps
   if (!MSTATS) loadModelStats().then(j => { if (j && inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } });
-  const L = cmp, n = L.length, OK = L.filter(D => D.kind !== "fail");
+  const L = cmp, n = L.length, OK = L.filter(D => D.kind !== "fail").map(recost);
   const anyCar = OK.some(D => D.kind !== "model");
   // a motorcycle against a family car, or a truck against a model: the rows still render, but the reader is told why many cells are empty
   const kinds = new Set(OK.map(D => D.kind === "model" ? "רכב" : (D.primary && D.primary.kind) || (isCommercial(D) ? "רכב מסחרי" : "רכב")));
@@ -7953,7 +7969,7 @@ function nickSave(p, v){
   if (v || had) { track("car_nick", {kind: v ? "set" : "clear"}); toast(v ? "הכינוי נשמר" : "הכינוי הוסר"); }
   if (current && current.plate === p && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } else refreshView();
 }
-const candFields = D => ({fair: D.cost && D.cost.valueLow ? [D.cost.valueLow, D.cost.valueHigh] : null});
+const candFields = D => { const c = recost(D).cost; return {fair: c && c.valueLow ? [c.valueLow, c.valueHigh] : null}; };
 const newSavedItem = D => ({plate: D.plate, title: D.title, sub: D.sub, at: Date.now(), reg: D.primary ? D.primary.key : undefined, tokef: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.tokef_dt) ? D.v.tokef_dt : "", mivchan: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.mivchan_acharon_dt) ? D.v.mivchan_acharon_dt : "", recalls: D.recallUnknown ? undefined : D.recalls.length, recIds: D.recallUnknown ? undefined : recallIds(D.recalls), checked: Date.now(), owners: D.own.length, ownLast: D.own.reduce((m, r) => Math.max(m, Number(r.baalut_dt) || 0), 0), active: !D.isCancelled, events: [], stlCar: stlCar(D), color: empty(D.v.tzeva_rechev) ? undefined : String(D.v.tzeva_rechev), ...candFields(D)});
 function askVerdict(ask, fair){
   if (!ask || !fair) return null;
