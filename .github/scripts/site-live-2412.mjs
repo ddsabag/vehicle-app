@@ -10,9 +10,9 @@ const text = async u => { for (let i = 0; ; i++) try { const r = await fetch(u, 
 git("fetch", "-q", "--depth", "1", "origin", "main"); const show = f => git("show", "FETCH_HEAD:" + f);
 console.log("main is " + git("log", "-1", "--format=%h %cI %s", "FETCH_HEAD").trim());
 
-// 1. the page itself
-const live = await text(SITE), main = show("index.html"), A = live.split("\n"), B = main.split("\n"), at = A.findIndex((x, i) => x !== B[i]);
-console.log(`page: ${live === main ? "the live page is main's" : `differs from main's at line ${at + 1} (${A.length} lines, main ${B.length})`}`); if (live !== main) bad.push("the live page is not main's");
+// 1. the commit the site serves (web-deploy.yml writes it into build.txt; the page itself is built, so it is not main's file)
+const built = (await text(SITE + "build.txt?n=" + Date.now())).trim(), head = git("rev-parse", "FETCH_HEAD").trim(), main = show("index.html");
+console.log(`the site serves ${built.slice(0, 9)}, ${built === head ? "main's last commit" : "NOT main's last commit " + head.slice(0, 9)}`); if (built !== head) bad.push("the site does not serve main's last commit yet");
 
 // 2. the model list
 const L = JSON.parse(await text(SITE + "models.json")), M = JSON.parse(show("models.json")); const same = JSON.stringify(L.rows) === JSON.stringify(M.rows);
