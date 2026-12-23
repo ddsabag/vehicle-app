@@ -1661,11 +1661,17 @@ async function ds(resource_id, filters, limit, signal, sort, tmo){
    types on 20.10.2026: on 12 random cars the number form and the padded forms never found a row the plain form missed, while asking them one
    after the other cost one or two more round trips whenever a car has no row in a register, which is most cars in most registers (6 of the 12
    asked the ownership register three times in a row, and that register finished last) */
-/* The register that decides whether there is a car (active, or a rare main one when active has none) is asked with a hedge: most
-   failed checks were one request hung until the abort. The first request keeps its 15 s; if it has not answered by 9 s (or failed fast, not 4xx), one
-   more identical query goes out (limit 101, so it bypasses DS_CACHE) and runs until about 25 s from the start, inside the check's 30 s deadline. The
-   first answer wins, so a slow success is never turned into a failure, and the extra request lands only on slow or failed ones */
-function hedge(ask){
+/* Every register is asked with a hedge: most failed checks were one request hung until the abort. The first request keeps its 15 s; if it has not
+   answered in time (or failed fast, not 4xx), one more identical query goes out. The first answer wins, so a slow success is never turned into a
+   failure, and the extra request lands only on slow or failed ones.
+   main: the register that decides whether there is a car (active, or a rare main one when active has none). The second request goes out at 9 s and
+   runs until about 25 s from the start, inside the check's 30 s deadline.
+   side: every other register and the model lists. Without one of them the car opens and says that part of the data is missing. That happened in
+   about 1 check of 100 (until 23.12.2026), nearly always after one hung request. The second request goes out at 6 s and both end at 15 s, so a
+   register that is really down holds the car no longer than before.
+   total: a register's own row count (sourceTotal), which "no open recall" and "not found" rest on */
+const HEDGE = {main: {at: 9000, till: 25000}, side: {at: 6000, till: 15000}, total: {at: 4000, till: 10000}};
+function hedge(ask, {at, till}){
   return new Promise((res, rej) => {
     const t0 = Date.now();
     let pending = 0, done = false, second = false, tm = 0, first = "wait", why = "";   // first: wait | timeout | failed
@@ -1680,25 +1686,25 @@ function hedge(ask){
       if (!second && !/HTTP 4\d\d/.test(e.message)) { clearTimeout(tm); why = "r"; tm = setTimeout(go, 700); return; }   // a 4xx answer will not change on a retry
       if (!pending) { end(); e.att = second ? 2 : 1; rej(e); }
     }); };
-    const go = () => { if (done || second) return; second = true; settle(ask(101, Math.max(8000, 25000 - (Date.now() - t0))), 2); };
-    settle(ask(100, 15000), 1);
-    tm = setTimeout(go, 9000);
+    const go = () => { if (done || second) return; second = true; settle(ask(1, Math.max(8000, till - (Date.now() - t0))), 2); };
+    settle(ask(0, 15000), 1);
+    tm = setTimeout(go, at);
   });
 }
-async function byPlate(set, plate, signal, critical, meta){
+/* ds with a hedge. The second request asks for one row more, so DS_CACHE does not hand it the first one's pending answer. An answer it brings is
+   kept for the first one's URL too, so the same car opened again does not wait for the hung one */
+async function dsHedged(id, filters, limit, signal, sort, plan){
+  const r = await hedge((more, tmo) => ds(id, filters, limit + more, signal, sort, tmo), plan);
+  if (r.kind) DS_CACHE.set(dsUrl(id, filters, limit, sort), {t: Date.now(), p: Promise.resolve(r.rows)});
+  return r;
+}
+async function byPlate(set, plate, signal, plan = HEDGE.side, meta){
   const field = set.field || "mispar_rechev";
   const forms = set.pad ? [plate, plate.padStart(7,"0"), plate.padStart(8,"0")] : [plate];
   let lastErr = null, ok = false, att = 0;
-  forms: for (const v of [...new Set(forms)]) {
-    if (critical) {
-      try { const r = await hedge((lim, tmo) => ds(set.id, {[field]: v}, lim, signal, undefined, tmo)); att += r.att; ok = true; if (r.kind && meta) meta.hedge = r.kind; if (r.rows.length) return r.rows; continue; }
-      catch (e) { if (e.name === "AbortError") throw e; att += e.att || 1; lastErr = e; if (/timeout/.test(e.message)) break; continue; }
-    }
-    for (let attempt = 0; attempt < 2; attempt++) {
-      att++;
-      try { const rows = await ds(set.id, {[field]: v}, 100, signal); ok = true; if (rows.length) return rows; break; }
-      catch (e) { if (e.name === "AbortError") throw e; lastErr = e; if (/timeout/.test(e.message)) break forms; /* a stalled server will not answer the next form either */ if (/HTTP 4\d\d/.test(e.message)) break; /* a 4xx answer will not change on a retry */ if (attempt === 0) await new Promise(r => setTimeout(r, 700)); }
-    }
+  for (const v of [...new Set(forms)]) {
+    try { const r = await dsHedged(set.id, {[field]: v}, 100, signal, undefined, plan); att += r.att; ok = true; if (r.kind && meta) meta.hedge = r.kind; if (r.rows.length) return r.rows; }
+    catch (e) { if (e.name === "AbortError") throw e; att += e.att || 1; lastErr = e; if (/timeout/.test(e.message)) break; }   // a stalled server will not answer the next form either
   }
   if (!ok && lastErr) { lastErr.att = att; throw lastErr; }
   return [];
@@ -1743,10 +1749,10 @@ async function modelRows(id, rec, signal){
     {tozeret_cd: num(rec.tozeret_cd), degem_cd: num(rec.degem_cd)},
     {tozeret_cd: String(rec.tozeret_cd).trim(), degem_cd: String(rec.degem_cd).trim()},
   ];
-  // no form answered at all: the list failed (the caller asks again and then says so), which is not the same as a model with no rows
+  // no form answered at all: the list failed (the caller says so), which is not the same as a model with no rows
   let err = null, answered = false;
   for (const f of forms) {
-    try { const rows = await ds(id, f, 300, signal, "shnat_yitzur desc"); answered = true; if (rows.length) return rows; }
+    try { const {rows} = await dsHedged(id, f, 300, signal, "shnat_yitzur desc", HEDGE.side); answered = true; if (rows.length) return rows; }
     catch (e) { if (e.name === "AbortError") throw e; err = e; if (/timeout/.test(e.message)) break; /* a stalled server will not answer the other form either */ }
   }
   if (!answered && err) throw err;
@@ -1906,16 +1912,24 @@ async function fetchMagazinePosts(){
 }
 // a picture shared into the app arrives as a data: URL; throws when it cannot be decoded
 async function blobFromDataUrl(dataUrl){ return (await fetch(dataUrl)).blob(); }
-/* An empty ministry dataset answers "no rows" for every plate; tell that apart from a plate that does not exist */
+/* An empty ministry dataset answers "no rows" for every plate; tell that apart from a plate that does not exist. "No open recall" and "not found" both
+   rest on this one number, so it is asked with a hedge as well: a second time after 4 s, both until 10 s. offset=0 only makes the second address
+   another one: a browser holds a request back while the same address is still being read. null = no number */
 async function sourceTotal(signal, id = PLATE_SETS[0].id){
-  try {
-    dsHit();
-    const r = await fetch(`${API}?resource_id=${id}&limit=0`, {signal: signal || timeoutSignal(10000)});
-    if (!r.ok) return null;
-    const j = await r.json();
-    const n = j && j.success ? Number(j.result && j.result.total) : NaN;
-    return Number.isFinite(n) ? n : null;
-  } catch (e) { if (e.name === "AbortError") throw e; return null; }
+  const cancelled = () => new DOMException("Aborted", "AbortError"), {at, till} = HEDGE.total;
+  if (signal && signal.aborted) throw cancelled();
+  const ask = async more => {
+    try {
+      dsHit();
+      const r = await fetch(`${API}?resource_id=${id}&limit=0${more ? "&offset=0" : ""}`, {signal: timeoutSignal(more ? till - at : till)});
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json(), n = j && j.success ? Number(j.result && j.result.total) : NaN;
+      if (!Number.isFinite(n)) throw new Error("CKAN error");
+      return n;
+    } catch (e) { throw /^(Abort|Timeout)Error$/.test(e.name) ? new Error("timeout") : e; }   // for hedge an AbortError is the user's own cancel
+  };
+  const total = hedge(ask, HEDGE.total).then(r => r.rows, () => null);
+  return signal ? Promise.race([total, new Promise((_, rej) => signal.addEventListener("abort", () => rej(cancelled()), {once: true}))]) : total;
 }
 // the ministry's full-text search (dsSearch's tries): the parsed answer; throws on a network error or a page that is not JSON
 async function fetchCkanSearch(params, signal){
@@ -3046,8 +3060,10 @@ async function catModelData(v, loadedOnly){
   return {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, fromCatalog: true};
 }
 /* Model-level data (specs, towing, counts, price list, recalls) for a maker + model code.
-   useCat: read the static catalogue (models in the comparison); otherwise it is used only when its file is already in memory. */
-async function fetchModelData(v, signal, useCat){
+   useCat: read the static catalogue (models in the comparison); otherwise it is used only when its file is already in memory.
+   lists: the model lists already asked for this car. fetchVehicle asks twice, once early and once with the whole car, and the second time takes
+   the same answer, or the same failure: asking a list that does not answer again would pass the check's 30 s deadline and lose the whole car */
+async function fetchModelData(v, signal, useCat, lists = {}){
   let w = {}, towRow = null, zeroTow = false, counts = null, price = null, priceRows = [], modelRecalls = [], modelRecallsUnknown = false, modelErr = false;
   if (!empty(v.tozeret_cd) && !empty(v.degem_cd)) {
     const fast = await catModelData(v, !useCat).catch(() => null);
@@ -3064,15 +3080,13 @@ async function fetchModelData(v, signal, useCat){
       modelRecallsUnknown = true;
       return [];
     })();
-    // a model list that fails is asked once more, and one that fails again says so (modelErr): the page then tells that part of the data is
-    // missing instead of leaving the specs and the list price blank (data audit 14.11: ZOE 2017 once with no specs, price or tow, and no word)
-    // a stalled list (timeout) is not asked again: a second 15 s would pass the lookup's 30 s deadline and lose the whole car
-    const again = set => modelRows(set, v, signal).catch(e => { if (e && (e.name === "AbortError" || /timeout/.test(e.message))) throw e; return modelRows(set, v, signal); })
-      .catch(e => { if (e && e.name === "AbortError") throw e; modelErr = true; reportErr("model_rows"); return []; });
+    // a model list that hangs or fails is asked once more (dsHedged), and one that fails again says so (modelErr): the page then tells that part of the
+    // data is missing instead of leaving the specs and the list price blank (data audit 14.11: ZOE 2017 once with no specs, price or tow, and no word)
+    const read = set => (lists[`${set}|${String(v.tozeret_cd).trim()}|${String(v.degem_cd).trim()}`] ||= modelRows(set, v, signal)).catch(e => { if (e && e.name === "AbortError") throw e; modelErr = true; reportErr("model_rows"); return []; });
     const [a, b, c, r] = await Promise.all([
-      again(MODEL_SETS.wltp),
-      again(MODEL_SETS.counts),
-      again(MODEL_SETS.price),
+      read(MODEL_SETS.wltp),
+      read(MODEL_SETS.counts),
+      read(MODEL_SETS.price),
       recallsByMaker.catch(() => { modelRecallsUnknown = true; return []; }),
     ]);
     const ranked = rankRows(ofType(a, v), v);
@@ -3187,29 +3201,30 @@ const isRare = s => s.role === "main" && s.key !== "active" && s.key !== "import
 /* list: a car of the list check (runBulk). Its model data comes from the daily catalogue, and only a model the catalogue lacks asks the ministry
    (fetchModelData's useCat, as in the comparison); the repair details of an open recall are not looked up, since the list shows only the count */
 async function fetchVehicle(plate, signal, onProgress, list){
-  const res = {}; let done = 0, recEmpty = null;
+  const res = {}, lists = {}; let done = 0, recEmpty = null;
   const zombieP = zombieLookup(plate, signal).catch(e => { if (e.name === "AbortError") throw e; return null; });
   // the rare vehicle types (motorcycle, heavy, cancelled, ...) are asked only when the ordinary active register has no such plate: a normal car then costs 9 requests
   // instead of 16. The personal-import and public registers are always asked: only they say that a car in the active register is a personal import (877 cars
   // in 10/2026), or has its licence deposited or was taken off the road by the police (about 2,550 taxis and other public vehicles, pubState)
   const one = async s => {
-    const m = {};
+    const m = {}, main = s.role === "main" && s.key !== "import" && s.key !== "public";
     try {
-      res[s.key] = {rows: await byPlate(s, plate, signal, s.role === "main" && s.key !== "import" && s.key !== "public", m), hedge: m.hedge || ""};
+      res[s.key] = {rows: await byPlate(s, plate, signal, main ? HEDGE.main : HEDGE.side, m)};
+      res[s.key].hedge = main ? m.hedge || "" : m.hedge ? "x" : "";
       // the technical register (km at the last test, first registration, changes made to the car) holds 96% of the active cars made since 2017 and
       // none made before (22.12.2026). About once in 2,500 cars it answers "no rows" for a car it holds (20.12.2026): the page then showed no km, dropped the
-      // warning about a change in the car's structure, and said nothing. So an empty answer for such a car is asked once more (limit 101: not the
-      // answer DS_CACHE keeps); a second ask that fails leaves the car partial, and the page says so
+      // warning about a change in the car's structure, and said nothing. So an empty answer for such a car is asked once more (limit 102: not the
+      // answers DS_CACHE keeps, 100 and the hedge's 101); a second ask that fails leaves the car partial, and the page says so
       if (s.key === "tech" && !list && !res.tech.rows.length) {
         await activeP;
-        if (num((res.active.rows[0] || {}).shnat_yitzur) >= 2017) { res.tech = {rows: await ds(s.id, {mispar_rechev: plate}, 101, signal, undefined, 8000)}; if (res.tech.rows.length) reportErr("dataset_empty_tech"); }
+        if (num((res.active.rows[0] || {}).shnat_yitzur) >= 2017) { res.tech = {rows: await ds(s.id, {mispar_rechev: plate}, 102, signal, undefined, 8000)}; if (res.tech.rows.length) reportErr("dataset_empty_tech"); }
       }
     } catch (err) { if (err.name === "AbortError") throw err; res[s.key] = {rows: [], err: err.message, att: err.att || 1}; }
     if (onProgress) onProgress(++done / (PLATE_SETS.length + 1));
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
     const r0 = s.role === "main" && res[s.key].rows[0];
-    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; fetchModelData(r0, signal, list).catch(() => {}); }
+    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; fetchModelData(r0, signal, list, lists).catch(() => {}); }
   };
   const activeP = one(PLATE_SETS.find(s => s.key === "active"));
   const rest = PLATE_SETS.filter(s => s.key !== "active" && !isRare(s)).map(one);
@@ -3257,7 +3272,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   if (res.import.rows[0] && empty(v.sug_yevu)) v.sug_yevu = res.import.rows[0].sug_yevu;   // the import kind is the plate's, like the pill (importKind)
   ["cont","tech"].forEach(k => res[k].rows[0] && fill(res[k].rows[0]));
 
-  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list);
+  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list, lists);
   const pick = (...vals) => vals.find(x => !empty(x));
   const own = orderOwners(res.owners.rows.filter(r => !empty(r.baalut)), v.baalut);
   const recalls = uniqRecalls(res.recall.rows).map(r => ({...r, detail: modelRecalls.find(m => String(m.RECALL_ID) === String(r.RECALL_ID)) || null}));
@@ -3303,7 +3318,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear,
     isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom};
   D.zombie = D.isCancelled ? null : res.zombie;
-  D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twr".indexOf(a) - "twr".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge)
+  D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
   D.cost = costs(D);
   return D;
 }
@@ -7386,10 +7401,13 @@ function navTo(v, opts = {}){
   if (!WEB_HIST) try { history.replaceState(history.state, "", location.pathname); } catch {}   // the website's screens set their own address
   window.scrollTo({top: 0});
 }
-/* the screen the user is on, drawn again with fresh data (a check that finished, a bell, a nickname); a car page or a tool stays as it is */
+/* the screen the user is on, drawn again with fresh data (a check that finished, a bell, a nickname); a car page or a tool stays as it is. So does a
+   check on its way, or the message it ended with, which stands in the screen's place: the daily check of the saved cars runs behind, and when it
+   ended just then it drew the home page over "אין חיבור לאינטרנט" (23.12.2026). The screen itself is drawn from the store when the user comes back */
 function refreshView(){
-  const s = document.body.dataset.screen, y = window.scrollY;
-  if (s === "home") renderHome(); else if (s === "cars") renderCars(); else if (s === "alerts") renderAlerts(); else { syncNav(); return; }
+  const s = document.body.dataset.screen, y = window.scrollY, head = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead"}[s];
+  if (!head || !$(head)) { syncNav(); return; }
+  if (s === "home") renderHome(); else if (s === "cars") renderCars(); else renderAlerts();
   window.scrollTo({top: y});
 }
 /* back from a car page: to the tab it was opened from */
