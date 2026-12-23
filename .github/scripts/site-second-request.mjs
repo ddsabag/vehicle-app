@@ -1,6 +1,7 @@
 // Probe (23.12.2026, not for main): the page's second request on real cars. inspect.yml script=site-second-request.mjs, QUERIES "n=33;old=6;seed=1".
 // Each sampled car is opened twice in this checkout's index.html: as it is, and with the first request to one register never answered (the ministry
 // itself answers the second). The two pages must read the same, tab by tab. old= opens some of them a third time, the same way, in main's page.
+// "count" = the recall list's own row count, read for a car with no open recall. only=count,tech limits the registers.
 // The report is public: counts, registers and seconds only. Plates are sampled inside the runner and never printed, nor is any text of a page.
 import fs from "node:fs";
 import http from "node:http";
@@ -12,7 +13,7 @@ const API = "https://data.gov.il/api/3/action/datastore_search", sleep = ms => n
 const html = fs.readFileSync("index.html", "utf8"), block = html.slice(html.indexOf("const PLATE_SETS"), html.indexOf("const MODEL_SETS"));
 const SETS = Object.fromEntries([...block.matchAll(/\{key:"([^"]+)",\s*id:"([0-9a-f-]{36})"/g)].map(m => [m[1], m[2]]));
 const MODEL = Object.fromEntries([...html.slice(html.indexOf("const MODEL_SETS")).slice(0, 600).matchAll(/(\w+):\s*"([0-9a-f-]{36})"/g)].map(m => [m[1], m[2]]));
-const REGS = [...["tech", "cont", "owners", "recall", "import", "public", "tag", "dpf"].map(k => [k, SETS[k]]), ...["wltp", "counts", "price"].map(k => [k, MODEL[k]])];
+const REGS = [...["tech", "cont", "owners", "recall", "import", "public", "tag", "dpf"].map(k => [k, SETS[k]]), ...["wltp", "counts", "price"].map(k => [k, MODEL[k]]), ["count", "count"]].filter(([k]) => !OPTS.only || OPTS.only.split(",").includes(k));
 const HITS = []; const room = async n => { for (;;) { const t = Date.now() - 60000; while (HITS.length && HITS[0] < t) HITS.shift(); if (HITS.length + n <= 56 || !HITS.length) return; await sleep(500); } };
 async function get(params) { await room(1); for (let a = 0; ; a++) { HITS.push(Date.now()); try { const r = await fetch(API + "?" + new URLSearchParams(params), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error("HTTP " + r.status); return (await r.json()).result; } catch (e) { if (a > 2) throw e; await sleep(4000 * (a + 1)); } } }
 try { console.log("ministry speaks HTTP/" + execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_version}", "-m", "30", `${API}?resource_id=${SETS.active}&limit=0`]).toString()); } catch (e) { console.log("curl: " + e.message.slice(0, 80)); }
@@ -38,15 +39,16 @@ async function open(base, plate, hang) {
   let held = 0, second = 0, n = 0; const page = await ctx.newPage(), perr = []; page.on("pageerror", e => perr.push(1));
   await ctx.route("**/*", route => { const u = route.request().url();
     if (/google-analytics|googletagmanager|cloudflareinsights|clarity|hotjar|\/api\/e/.test(u)) return route.abort();
-    if (/data\.gov\.il/.test(u)) { n++; HITS.push(Date.now()); const q = new URL(u).searchParams, id = q.get("resource_id"), lim = q.get("limit"); if (/^(101|102|301)$/.test(lim)) second++;
-      if (hang && id === hang && !held && /^(100|300)$/.test(lim)) { held++; return; } }   // never answered
+    if (/data\.gov\.il/.test(u)) { n++; HITS.push(Date.now()); const q = new URL(u).searchParams, id = q.get("resource_id"), lim = q.get("limit"); if (/^(101|102|301)$/.test(lim) || (lim === "0" && q.has("offset"))) second++;
+      const it = hang === "count" ? id === SETS.recall && lim === "0" && !q.has("offset") : id === hang && /^(100|300)$/.test(lim);
+      if (hang && it && !held) { held++; return; } }   // never answered
     return route.continue(); });
   const t0 = Date.now(); let out;
   try {
     await page.goto(base + "?plate=" + plate, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForFunction(() => document.querySelector("#out .id-card") || document.querySelector("#out .msg.edge"), null, { timeout: 50000 });
     const ms = Date.now() - t0; await page.waitForTimeout(1500);
-    const head = await page.evaluate(() => ({ car: !!document.querySelector("#out .id-card"), said: /חלק ממאגרי משרד התחבורה לא ענו/.test(document.querySelector("#out").textContent), lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key), ...(current.modelErr ? ["model"] : [])] : [], hedge: typeof current !== "undefined" && current ? current.hedge : "", tabs: [...document.querySelectorAll("#out .tabs [data-tab]")].map(x => x.dataset.tab), top: document.querySelector("#out").innerText.replace(/\s+/g, " ") }));
+    const head = await page.evaluate(() => ({ car: !!document.querySelector("#out .id-card"), said: /חלק ממאגרי משרד התחבורה לא ענו|מידע על ריקולים לא זמין/.test(document.querySelector("#out").textContent), lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key), ...(current.modelErr ? ["model"] : [])] : [], hedge: typeof current !== "undefined" && current ? current.hedge : "", tabs: [...document.querySelectorAll("#out .tabs [data-tab]")].map(x => x.dataset.tab), top: document.querySelector("#out").innerText.replace(/\s+/g, " ") }));
     const tabs = {}; for (const k of head.tabs) { await page.click(`.tabs [data-tab="${k}"]`); await page.waitForTimeout(k === "buy" ? 900 : 300); tabs[k] = await page.evaluate(() => document.querySelector("#tabpanel").textContent.replace(/\s+/g, " ").trim()); }
     out = { ...head, tabs, ms };
   } catch (e) { out = { car: false, err: e.message.slice(0, 60), ms: Date.now() - t0 }; }
