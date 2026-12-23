@@ -5008,14 +5008,16 @@ function kmJudge(D, km){
   if (!base) return {res: "none", k: "unk", t: "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות. מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
-  // a reading no car drives to since its test is first a typing question (design pass 23.12: 250,000 read as about 368,000 km a year)
+  // the range expected today, half to one and a half times the car's own pace since the test; only with a pace and a test over a month ago
+  const drive = pace * since, lo = Math.round(base + drive * .5), hi = Math.round(base + drive * 1.5), paced = !!(t && since >= 1 / 12 && pace);
+  // a reading no car drives to since its test is first a typing question, beside the range expected (design pass 23.12: 250,000 read as about 368,000 km a year)
   const yr = t ? (km - base) / Math.max(since, .25) : 0;
-  if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, t: `${fmtN(km)} ק״מ הם כ-${fmtN(Math.round(yr / 1000) * 1000)} ק״מ בשנה מאז הטסט${at}, הרבה יותר ממה שרכב נוסע. בודקים שהמספר הוקלד נכון.`};
+  if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, ...(paced ? {lo, hi} : {}), t: `${fmtN(km)} ק״מ הם כ-${fmtN(Math.round(yr / 1000) * 1000)} ק״מ בשנה מאז הטסט${at}, הרבה יותר ממה שרכב נוסע. בודקים שהמספר הוקלד נכון.`};
   if (km < base - 500) return {res: "below_test", k: "bad", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, פחות מ-${fmtN(base)} שנרשמו בטסט${at}. לפעמים יש לזה הסבר, כמו החלפת לוח מחוונים, אבל מבקשים מסמך שמסביר את זה לפני שממשיכים.`,
     ask: "הק״מ בלוח נמוך ממה שנרשם בטסט האחרון. יש מסמך שמסביר את זה, למשל החלפת לוח מחוונים?"};
   // a test less than a month ago, or no pace to go by: the reading itself is the only yardstick
-  if (!t || since < 1 / 12 || !pace) return {res: "in", k: "ok", base, km, t: t && since < 1 / 12 ? "הק״מ בלוח מתאים לטסט האחרון, שהיה לפני פחות מחודש." : `הק״מ בלוח לא נמוך מזה שנרשם בטסט${at}. אין קצב נסיעה של הרכב להשוואה, ולכן ההשוואה היא לטסט בלבד.`};
-  const drive = pace * since, lo = Math.round(base + drive * .5), hi = Math.round(base + drive * 1.5), o = {base, km, lo, hi, at};
+  if (!paced) return {res: "in", k: "ok", base, km, t: t && since < 1 / 12 ? "הק״מ בלוח מתאים לטסט האחרון, שהיה לפני פחות מחודש." : `הק״מ בלוח לא נמוך מזה שנרשם בטסט${at}. אין קצב נסיעה של הרכב להשוואה, ולכן ההשוואה היא לטסט בלבד.`};
+  const o = {base, km, lo, hi, at};
   if (km < lo) return {...o, res: "low", k: "warn", t: "הרכב נסע מאז הטסט הרבה פחות מהקצב הרגיל שלו. זה אפשרי (רכב שעמד), אבל שואלים למה, ובודקים מול חשבוניות.", ask: "הרכב נסע מעט מאז הטסט האחרון. הוא עמד תקופה? יש חשבוניות טיפול עם ק״מ?"};
   if (km > hi) return {...o, res: "high", k: "info", t: `הרכב נוסע יותר מהרגיל: כ-${fmtN(Math.round((km - base) / Math.max(since, .25) / 1000) * 1000)} ק״מ בשנה (הערכה). זה משפיע על המחיר ועל הטיפולים הקרובים.`};
   return {...o, res: "in", k: "ok", t: "הק״מ בלוח מתאים לטסט האחרון ולקצב של הרכב."};
@@ -8044,7 +8046,7 @@ function bulkTable(running, total){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   return `${over}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נבדקו</div>` : ""}</div>
-    <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "בעלות ראשונה: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "אין"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
+    <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "אין"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם.</p><div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
