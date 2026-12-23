@@ -1,6 +1,6 @@
 // luchit-mail: Cloudflare Email Worker for support@luchit.app.
 // Every incoming mail is (1) summarised and classified into a Telegram message and (2) always forwarded to the normal inbox (in finally,
-// so no error and no new code can skip it).
+// so no error and no new code can skip it). A forward that fails is told too, quietly, and with its end (inboxFailed, inboxDone).
 // Setup: Cloudflare > Email > Email Routing > Routes: point support@luchit.app at this Worker ("Send to a Worker").
 // Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID; optional ANTHROPIC_API_KEY (copied from the GitHub secret by the Workers deploy) for a
 // reply draft under the message (var MAIL_AI=off stops it).  Var: FORWARD_TO (a verified destination address in Email Routing).
@@ -252,9 +252,43 @@ async function mailDraft(env, cls, subject, text) {   // the draft, or ""
   } catch (e) { return no("failed " + String(e?.name || "error").slice(0, 40)); }
 }
 
+// ---- the inbox step failed (wave 1 of the ops review, Dudu 22.12.2026). The error goes back to the sender's mail server, which usually tries
+// again by itself, so this is told quietly and once per mail. The KV pointer "p:f:<hash>" holds the class, the times and a short reason,
+// never the mail: a later try that passes removes it, and one still there at `due` (a day) rings through luchit-uptime. Mail that is
+// "Gmail only" by rule (lists, cold marketing, our own) is not told: nobody waits for it, and Gmail may well refuse it as spam.
+const INBOX = { due: 24 * 36e5, ttl: 172800 };
+async function inboxKey(message) {   // one key per mail, also for one without a Message-ID; a hash, so KV keeps no address and no subject
+  const h = n => (message.headers.get(n) || "").trim();
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(h("message-id") || [message.from, h("date"), h("subject")].join("\n")));
+  return "p:f:" + [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function inboxFailed(env, message, got, err) {
+  if (got.silent || !routed(env, "summary")) return;
+  const key = await inboxKey(message), now = Date.now(), iso = t => new Date(t).toISOString();
+  let kept = false;
+  if (env.ALERTS) {
+    if (await within(env.ALERTS.get(key)).catch(() => null)) return;   // told on an earlier try
+    kept = await within(env.ALERTS.put(key, JSON.stringify({ c: "mail:" + got.cls, at: iso(now), due: iso(now + INBOX.due), why: redact(String(err?.message || err)).slice(0, 120) }),
+      { expirationTtl: INBOX.ttl })).then(() => true, () => false);
+  }
+  const text = `<b>${kept ? "🔵 לידיעה" : "🟠 לטיפול היום"} · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\nמאת: ${esc(message.from)}\nנושא: ${esc(decodeWords(message.headers.get("subject") || "(בלי נושא)"))}\n` +
+    (kept ? "👌 בינתיים לא צריך לעשות כלום: שרת הדואר של השולח אמור לנסות שוב לבד. אם הפנייה לא תעבור עד מחר, יגיע צלצול."
+      : "👉 מה לעשות: לבדוק בעוד כשעה אם הפנייה הגיעה לג'ימייל. אם לא, לענות לכתובת שכאן.");
+  await alert(env, kept ? "summary" : "day", "mail:inbox", text, "", { legacy: () => tgSend(env, text, { silent: kept }) });   // no pointer = nobody would ring tomorrow: it rings now
+}
+async function inboxDone(env, message, got) {
+  if (got.silent || !env.ALERTS || !routed(env, "summary")) return;
+  const key = await inboxKey(message), was = await within(env.ALERTS.get(key, "json")).catch(() => null);
+  await within(env.ALERTS.delete(key));   // always: a pointer written a moment ago in another data center may not be readable here yet
+  if (!was) return;
+  const text = `<b>✅ בוצע · מייל</b>\nהפנייה מ-${esc(message.from)}, שלא עברה לג'ימייל ב-${ilTime(new Date(was.at))}, עברה עכשיו.\n👌 לא צריך לעשות כלום.`;
+  await alert(env, "summary", "mail:inbox", text, "", { legacy: () => tgSend(env, text, { silent: true }) });
+}
+
 export default {
   async email(message, env) {
     let body = "", tried = false;
+    const got = { cls: "other", silent: false };   // what the inbox step may tell about this mail
     // today's request, verbatim (loud, HTML): the router's legacy, and the only send while ALERT_ROUTE is unset. true = Telegram took it
     const legacy = async () => {
       tried = true;
@@ -275,6 +309,8 @@ export default {
       // our own mail: an address of luchit.app copied in (Dudu's CC to dudu@luchit.app on 2.11.2026 came back as "a new request" with a
       // Claude draft answering himself); Gmail keeps it, Telegram gets nothing, as bulk
       const bulk = isBulk(message.headers) || isOwn(message.from);
+      got.cls = cls.key;
+      got.silent = bulk || LEVEL[cls.key] === "silent";
       if (!bulk && DRAFT_FOR.has(cls.key) && text && aiOn(env)) {
         const d = await mailDraft(env, cls.key, subject, text);
         if (d) body += `\n\n✍️ טיוטת תשובה (Claude, לבדוק לפני ששולחים מהג'ימייל):\n<pre>${esc(d)}</pre>`;
@@ -293,7 +329,9 @@ export default {
       console.log("mail error", String(e).slice(0, 200));
       if (body && !tried) await legacy();   // the router broke before any send: today's message
     } finally {
-      await message.forward(env.FORWARD_TO);   // always keep the original in the inbox
+      try { await message.forward(env.FORWARD_TO); }   // always keep the original in the inbox
+      catch (e) { try { await inboxFailed(env, message, got, e); } catch { /* the mail's own message is out */ } throw e; }   // the sender's server must still see the failure
+      try { await inboxDone(env, message, got); } catch { /* at worst a pointer stays and rings tomorrow */ }
     }
   },
 };

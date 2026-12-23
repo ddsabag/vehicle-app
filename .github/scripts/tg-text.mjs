@@ -75,6 +75,13 @@ export const RETRY = new Set(["Data guard", "Fuel price", "Ministry watch", "Web
 // alert-noise review: the 8.11 run failed only on "adb ETIMEDOUT"). Real verdicts (NO_ALERT, NO_RUN_AFTER_REBOOT, blocking findings,
 // no result) and a failed build always ring as before.
 export const RETRY_INFRA = new Set(["App guardian (real app)"]);
+// Re-run once also when the same code already passed on main in the last 30 hours (slot-done.mjs `passed`: every file of the guardian's own
+// pull_request list is the same), whatever the finding: then the test phone, the browser or the network is the likely cause (product and ops
+// 22.12.2026, Dudu's plan of that day; the App guardian of 22.12 08:03 failed on code that had passed at 03:31). Passed on the second try =
+// one quiet "תוקן לבד" and a line in the morning ledger; failed again = told as any failure.
+export const RETRY_SAME = new Set(["App guardian (real app)", "UI guardian (browser)"]);
+// what failure-alert.yml may do for a workflow: "1" = re-run once, "0" = never, else the conditions that allow it, separated by a space
+export const retryKind = wf => (RETRY.has(wf) ? "1" : [RETRY_INFRA.has(wf) && "infra", RETRY_SAME.has(wf) && "same"].filter(Boolean).join(" ") || "0");
 // (a phone setting lost on every Android version fails the publish job, whose re-run would read the same results again: not listed)
 const INFRA = [/"verdict": "ERROR",?\s[^]*?"error": "[^"]*\b(adb|ETIMEDOUT)\b/, /Timeout waiting for emulator to boot/];
 const FINDING = /"verdict": "(NO_ALERT|NO_RUN_AFTER_REBOOT|ALERT_SHOWN)"|blocking findings|no result \(app-real\.cjs/;
@@ -87,14 +94,18 @@ export function infraOnly(log) {
   return names.length > 0 && names.every(n => { const t = jobs[n].join("\n"); return !FINDING.test(t) && INFRA.some(r => r.test(t)); });
 }
 
+// Started by hand only: no later run repairs them, so their failure message does not say that one will (Production, 22.12.2026: "usually the
+// next run sorts it out" after a "פרסם" that did not go out would leave the version waiting)
+export const HAND = new Set(["Production", "Magazine unpublish", "CEO notify", "Model pages rebuild"]);
 // failure-alert.yml: a workflow that failed without its own alert. what = failed | repeat | lost | fixed | again; level from alert.mjs WF_LEVELS (passed in).
 //   fixed: it failed (or was pushed out of the queue) and the automatic re-run passed: silent ✅.   again: the automatic re-run failed too.
 // Returns {text (HTML), silent}: critical/day ring (repeat: silent), summary/silent never ring.
 export function wfFailure(what, runName, level, url) {
   const kind = LEVEL_KIND[level] || "today", quiet = kind === "info" || what === "repeat" || what === "fixed", name = botName(runName);
+  const hand = HAND.has(String(runName || "").replace(/ \([^)]*\)$/, ""));
   const T = {
     failed: [`הבוט "${name}" נכשל`, "הוא נעצר באמצע ולא שלח הודעה משלו, אז העבודה שלו הפעם לא הושלמה.",
-      kind === "info" ? "" : "לכתוב לי בשרשור \"תפעול, בוטים ומייל\". אם זו פעם ראשונה, לרוב ההרצה הבאה מסתדרת לבד."],
+      kind === "info" ? "" : "לכתוב לי בשרשור \"תפעול, בוטים ומייל\". " + (hand ? "הבוט הזה מופעל ידנית ולא ירוץ שוב לבד." : "אם זו פעם ראשונה, לרוב ההרצה הבאה מסתדרת לבד.")],
     // through the alert router a repeat is the same episode: not sent again within 22.5 h, then once as a reminder; the direct send is silent
     repeat: [`הבוט "${name}" נכשל שוב`, "גם ההרצה הקודמת נכשלה, כנראה זו אותה תקלה.", "אם זה נמשך יותר מיום, לכתוב לי בשרשור \"תפעול, בוטים ומייל\"."],
     fixed: [`הבוט "${name}" נתקע ותוקן לבד`, "ההרצה נכשלה או לא התחילה, אז הפעלתי אותה שוב אוטומטית, והפעם היא עברה.", ""],
@@ -106,7 +117,7 @@ export function wfFailure(what, runName, level, url) {
 }
 
 // CLI for shell callers: node tg-text.mjs bot "<workflow name>"   |   node tg-text.mjs tag <kind> <area>   |   node tg-text.mjs selftest
-//   node tg-text.mjs retry "<workflow name>"   prints 1 when the failure alert may re-run it once by itself
+//   node tg-text.mjs retry "<workflow name>"   prints 1 when the failure alert may re-run it once by itself, "infra", "same" or both when only then
 //   node tg-text.mjs wf <failed|repeat|lost|fixed|again> "<run name>" "<workflow name>" "<url>"   prints "0" or "1" (silent) on the first line, then the HTML text
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [cmd, a, b] = process.argv.slice(2);
@@ -116,7 +127,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const r = wfFailure(what, run, level, url);
     console.log((r.silent ? "1" : "0") + "\n" + r.text);
   } else if (cmd === "bot") console.log(botName(a));
-  else if (cmd === "retry") console.log(RETRY.has(a) ? "1" : RETRY_INFRA.has(a) ? "infra" : "0");
+  else if (cmd === "retry") console.log(retryKind(a));
   else if (cmd === "infra") {   // stdin: the failed log; exit 0 = emulator only (re-run once), 1 = a finding or unknown
     let t = ""; for await (const c of process.stdin) t += c;
     process.exit(infraOnly(t) ? 0 : 1);
@@ -138,6 +149,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(w.silent && w.text.startsWith("<b>🔵 לידיעה · בוטים</b>\n<b>הבוט \"המגזין (נתונים)\" נכשל</b>") && w.text.includes("👌") && w.text.endsWith("🔗 https://x/1"), "wf summary");
     ok(!wfFailure("failed", "Web deploy (build)", "critical", "").silent && wfFailure("failed", "Web deploy (build)", "critical", "").text.startsWith("<b>🔴 דחוף"), "wf critical");
     ok(wfFailure("repeat", "Data guard", "day", "").silent, "wf repeat silent");
+    ok(wfFailure("failed", "Data guard", "day", "").text.includes("ההרצה הבאה") && ["Production", "Magazine unpublish (mazda-cx-6e)"].every(n => wfFailure("failed", n, "day", "").text.includes("לא ירוץ שוב לבד")), "wf by hand only: no promise of a next run");
+    for (const w of HAND) ok(BOTS[w] && !RETRY.has(w), "by hand only: name known, never re-run by itself " + w);
     ok(wfFailure("lost", "Data guard", "day", "").text.includes("Re-run"), "wf lost");
     const f = wfFailure("fixed", "Data guard", "day", "");
     ok(f.silent && f.text.startsWith("<b>✅ בוצע · בוטים</b>") && f.text.includes("👌"), "wf fixed silent done");
@@ -145,7 +158,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(!g.silent && g.text.startsWith("<b>🟠 לטיפול היום") && g.text.includes("👉"), "wf again loud");
     ok(!RETRY.has("Android build") && !RETRY.has("Social publish") && !RETRY.has("Magazine") && RETRY.has("Data guard"), "retry list");
     for (const w of RETRY) ok(BOTS[w], "retry name known " + w);
-    for (const w of RETRY_INFRA) ok(BOTS[w] && !RETRY.has(w), "infra retry name known, not in RETRY " + w);
+    for (const w of [...RETRY_INFRA, ...RETRY_SAME]) ok(BOTS[w] && !RETRY.has(w), "conditional retry name known, not in RETRY " + w);
+    ok(retryKind("App guardian (real app)") === "infra same" && retryKind("UI guardian (browser)") === "same" && retryKind("Data guard") === "1" && retryKind("Android build") === "0" && retryKind("Social publish") === "0", "retry kinds");
     const L = (job, ...lines) => lines.map(x => `${job}\tA real alert\t2026-11-08T08:06:44.9Z ${x}`).join("\n");
     const adbErr = L("alerts (31)", ' "verdict": "ERROR",', ' "error": "Error: spawnSync adb ETIMEDOUT\\n    at Object.spawnSync"');
     ok(infraOnly(adbErr), "infra: ERROR with adb ETIMEDOUT (8.11)");

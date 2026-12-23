@@ -3,11 +3,12 @@ run-name: Kit visual QA${{ (github.event.schedule || inputs.schedule) && format(
 # Claude looks at every image of the queued weekly kit before the autopost bot publishes it (.github/scripts/kit-qa.mjs; owner: marketing
 # thread; Dudu approved 1.11.2026, monthly API credit package B): the PNG posts, the reel cover and five frames of each reel, one
 # claude-sonnet-5-5 look each. Report only: branch kit-draft-out, qa-<kit date>/report.md; a finding never fails a run or stops a post.
-# The kit run starts it by hand right after it queues a kit (input kit); the schedule is the fallback for a kit no run has looked at.
-# Off: repo variable KIT_QA=off. No secret ANTHROPIC_API_KEY or no kit: it skips. Red only when the script itself crashes.
+# The kit run starts it by hand right after it queues a kit (input kit); the schedule was the fallback for a kit no run has looked at.
+# Off since 12.11.2026 (repo variable KIT_QA=off), and since 22.12.2026 the weekly start is off too: it only woke up to skip. To bring it back:
+# the variable, the two schedule lines below, and its entry in CLOCK (worker/uptime/worker.js). No secret ANTHROPIC_API_KEY or no kit: it skips. Red only when the script itself crashes.
 on:
-  schedule:
-    - cron: "40 13 * * 4"   # Thursday afternoon, after the kit run queued the week's kit
+  # schedule:
+  #   - cron: "40 13 * * 4"   # Thursday afternoon, after the kit run queued the week's kit
   workflow_dispatch:
     inputs:
       kit:

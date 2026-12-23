@@ -2,31 +2,38 @@
 // credit, so the Claude Code triage stops early on a clean morning instead of collecting everything itself). Runs in Alert daily, after the
 // morning ring, and writes triage.json on branch triage-out (public: names, links and router keys only, never a business number).
 // What it checks, over the last 26 h on main (the triage task's own list):
-//   - open router items of sections fail and wait (alert-state, the same labels the router uses), and any open prod:halt or zonea item;
+//   - open router items of sections fail and wait (alert-state, the same labels the router uses), and any open prod:halt or zonea item; a
+//     fault of level day or critical stays on the list for three days after it was last seen (since 22.12.2026 such a fault reaches Dudu
+//     quietly and rings only when it is open for more than a day, so this list is what gets its owner to close it);
 //   - every failed run, whatever its event, and whether a later run of the same name passed;
 //   - the latest run of Alert daily, Site smoke test, Release guard, Data truth, Web watch and App guardian (real app);
-//   - yesterday's autopost results (social-queue) and whether this week's review digest asks for product (feedback-data, its public flag).
+//   - yesterday's autopost results (social-queue) and whether this week's review digest asks for product (feedback-data, its public flag);
+//   - since 22.12.2026, what looks healthy because it says nothing (waiting.mjs deadmanNow, the Sunday summary's own checks): a bot that did
+//     not run within a day of its time, a bot that ran and wrote nothing, a run stuck in the queue, a stale data file. "watch" lists them,
+//     "unread" what could not be read this morning (not a finding by itself).
 // clean = nothing to route. Only when it is not clean, one claude-haiku-5-5 call reads the failed jobs' log tails (public already) and
 // writes one line per problem: its likely cause and whether it looks like a flake. No key, no SDK or an API error: no note, the facts
 // still go out (the triage reads the logs itself), never a red run over it.
 //   node triage-prep.mjs            gather and write triage-out/triage.json (DRY=1: print it, write nothing, no Claude call)
 //   node triage-prep.mjs --selftest offline
 import fs from "node:fs";
-import { label } from "./alert.mjs";
+import { label, noSlot } from "./alert.mjs";
 import { client, ask, answer } from "./claude.mjs";
 
 export const MODEL = "claude-haiku-5-5";
 export const CHECKS = ["Alert daily", "Site smoke test", "Release guard", "Data truth", "Web watch", "App guardian (real app)"];
-const WINDOW = 26 * 36e5, BAD = ["failure", "timed_out", "startup_failure"];
+const WINDOW = 26 * 36e5, FAULT = 72 * 36e5, BAD = ["failure", "timed_out", "startup_failure"];
 
 // the facts, from plain inputs (selftest feeds them directly)
-export function facts({ state, runs, social, digest, now = Date.now() }) {
+export function facts({ state, runs, social, digest, watch, now = Date.now() }) {
   const since = now - WINDOW, t = s => Date.parse(s || "") || 0;
   const items = Object.entries((state && state.items) || {}).filter(([k, x]) => x && x.open && (
     k === "prod:halt" || k.startsWith("prod:halt:") || k.startsWith("zonea:") ||
-    (["fail", "wait"].includes(label(k).sect) && Math.max(t(x.last), t(x.first)) >= since)))
-    .map(([k, x]) => ({ key: k, level: x.lv, src: x.src || "", last: x.last || x.first || "", link: (x.u || [])[0] || "" }));
-  const recent = (runs || []).filter(r => t(r.created_at) >= since).sort((a, b) => t(b.created_at) - t(a.created_at));
+    (["fail", "wait"].includes(label(k).sect) && Math.max(t(x.last), t(x.first)) >= since) ||
+    (label(k).sect === "fail" && ["day", "critical"].includes(x.lv) && t(x.last) >= now - FAULT)))
+    .map(([k, x]) => ({ key: k, level: x.lv, src: x.src || "", since: x.first || "", last: x.last || x.first || "", link: (x.u || [])[0] || "" }));
+  // a slot run's name ends with its cron line; without it a check is found under its own name and a later run of the same bot counts
+  const recent = (runs || []).filter(r => t(r.created_at) >= since).map(r => ({ ...r, name: noSlot(r.name) })).sort((a, b) => t(b.created_at) - t(a.created_at));
   const failed = recent.filter(r => BAD.includes(r.conclusion)).map(r => ({ name: r.name, event: r.event, at: r.created_at, url: r.html_url, id: r.id,
     later_ok: recent.some(o => o.name === r.name && t(o.created_at) > t(r.created_at) && o.conclusion === "success") }));
   // a check's verdict is its latest finished run that did its work (a run whose jobs were skipped by its kind, or cancelled for a newer one, says nothing)
@@ -35,8 +42,10 @@ export function facts({ state, runs, social, digest, now = Date.now() }) {
   const y = new Date(now - 864e5).toISOString().slice(0, 10), posts = {};
   for (const [, p] of Object.entries((social && social.posts) || {})) if (String(p && p.at || "").startsWith(y)) posts[p.status || "?"] = (posts[p.status || "?"] || 0) + 1;
   const dg = digest && digest.at ? { at: digest.at, flag: !!digest.flag, forward: !!digest.flag && t(digest.at) >= since } : { at: "", flag: false, forward: false };
-  const clean = !items.length && !failed.some(f => !f.later_ok) && CHECKS.every(n => checks[n] === "success") && !dg.forward;
-  return { at: new Date(now).toISOString(), clean, items, failed, checks, posts, digest: dg };
+  // watch null = the check itself crashed: a finding too, or the bots nobody hears would be unheard again
+  const silent = watch === undefined ? [] : watch ? watch.out : [{ id: "watch", he: "הבדיקה של בוטים שלא רצו לא רצה בעצמה" }];
+  const clean = !items.length && !failed.some(f => !f.later_ok) && CHECKS.every(n => checks[n] === "success") && !dg.forward && !silent.length;
+  return { at: new Date(now).toISOString(), clean, items, failed, checks, posts, digest: dg, watch: silent, unread: watch?.bad || [] };
 }
 
 // the autopilot-log row of a clean morning (strategy/autopilot-log.md schema), for the triage to append as is
@@ -45,7 +54,7 @@ export function row(f) {
   const posts = Object.entries(f.posts).map(([s, n]) => `${n} ${s}`).join(", ") || "none";
   const healed = f.failed.filter(x => x.later_ok).map(x => x.name);
   return `| ${d} | A | on | daily-triage | nothing changed | prepared by Triage prep ${f.at.slice(11, 16)} UTC: no open fail/wait item and no prod:halt or zonea; ` +
-    `${healed.length ? `failed then passed again: ${[...new Set(healed)].join(", ")}; ` : "no failed run on main; "}${CHECKS.join(", ")} green; autopost yesterday: ${posts} | - | ${next} | - | ok | בדיקת הבוקר: הכול ירוק |`;
+    `${healed.length ? `failed then passed again: ${[...new Set(healed)].join(", ")}; ` : "no failed run on main; "}${CHECKS.join(", ")} green; no bot late, stuck or without its output${f.unread?.length ? ` (${f.unread.length} sources not read)` : ""}; autopost yesterday: ${posts} | - | ${next} | - | ok | בדיקת הבוקר: הכול ירוק |`;
 }
 
 const SYSTEM = [
@@ -104,7 +113,9 @@ async function main() {
     const { workflow_runs = [] } = await gh(`/repos/${R}/actions/runs?branch=main&per_page=100&page=${page}&created=>=${new Date(now - WINDOW).toISOString()}`);
     runs.push(...workflow_runs); if (workflow_runs.length < 100) break;
   }
-  const f = facts({ state: await file("alert-state", "state.json"), runs, social: await file("social-queue", "state.json"), digest: await file("feedback-data", "digest.enc.json"), now });
+  let watch = null;
+  try { watch = await (await import("./waiting.mjs")).deadmanNow(process.env, now); } catch (e) { console.log("watch: did not run:", e.message); }
+  const f = facts({ state: await file("alert-state", "state.json"), runs, social: await file("social-queue", "state.json"), digest: await file("feedback-data", "digest.enc.json"), watch, now });
   if (!f.clean) f.row = "";
   else f.row = row(f);
   const todo = f.failed.filter(x => !x.later_ok).slice(0, 3);
@@ -114,7 +125,7 @@ async function main() {
     if (n.lines) f.note = { by: MODEL, lines: n.lines }; else f.note = { why: n.why };
     console.log(n.lines ? "note: written" : `note: none (${n.why})`);
   }
-  console.log(`clean: ${f.clean}; open items ${f.items.length}, failed runs ${f.failed.length}, checks ${Object.values(f.checks).join("/")}`);
+  console.log(`clean: ${f.clean}; open items ${f.items.length}, failed runs ${f.failed.length}, checks ${Object.values(f.checks).join("/")}, watch ${f.watch.map(x => x.id).join(" ") || "nothing"}${f.unread.length ? `, not read ${f.unread.length}` : ""}`);
   if (process.env.DRY === "1") { console.log(JSON.stringify(f, null, 1)); return; }
   fs.mkdirSync("triage-out", { recursive: true });
   fs.writeFileSync("triage-out/triage.json", JSON.stringify(f, null, 1));
@@ -135,10 +146,21 @@ if (process.argv[1] && process.argv[1].endsWith("triage-prep.mjs")) {
     f = facts({ state: { items: { "catalog": { open: true, lv: "day", last: h(5), u: ["https://x/run"] }, "prod:halt": { open: true, lv: "critical", last: h(90) }, "zonea:slow:2026-10-31": { open: true, lv: "summary", last: h(30) },
       "truth:done": { open: true, lv: "summary", last: h(1) }, "closed": { open: false, lv: "day", last: h(1) } } }, runs: green, now });
     ok(!f.clean && f.items.map(i => i.key).join() === "catalog,prod:halt,zonea:slow:2026-10-31" && f.items[0].link === "https://x/run", "a new wait item, any prod:halt and any zonea item; closed and fyi ones left out");
+    f = facts({ state: { items: { "wf:Data truth": { open: true, lv: "day", first: h(60), last: h(50) }, "wf:SEO check": { open: true, lv: "summary", last: h(50) }, "truth:km": { open: true, lv: "day", last: h(80) } } }, runs: green, now });
+    ok(!f.clean && f.items.map(i => i.key).join() === "wf:Data truth" && f.items[0].since === h(60), "an open fault stays on the list for three days after it was last seen, with its start; a quiet-level one does not");
+    f = facts({ state: {}, runs: [...green.filter(r => !["Data truth", "App guardian (real app)"].includes(r.name)), run("App guardian (real app) (37 1 * * *)", "success", 3), run("Data truth (47 4 * * *)", "success", 2),
+      run("Data truth", "failure", 5)], now });
+    ok(f.clean && f.checks["Data truth"] === "success" && f.checks["App guardian (real app)"] === "success" && f.failed[0].later_ok, "a slot run (its name ends with the cron line) counts for its bot");
     f = facts({ state: {}, runs: [...green, run("Magazine", "failure", 10), run("Magazine", "success", 5), run("Data guard", "timed_out", 4), run("Old", "failure", 30)], now });
     ok(!f.clean && f.failed.length === 2 && f.failed.find(x => x.name === "Magazine").later_ok === true && f.failed.find(x => x.name === "Data guard").later_ok === false, "failed runs in 26 h, and whether they passed again");
     f = facts({ state: {}, runs: [...green, run("Magazine", "failure", 10), run("Magazine", "success", 5)], now });
     ok(f.clean === true && row(f).includes("failed then passed again: Magazine"), "a failure that passed again does not need the triage, the row says so");
+    f = facts({ state: {}, runs: green, watch: { out: [], bad: ["קובצי נתונים לא נקראו: fuel.json"] }, now });
+    ok(f.clean === true && f.unread.length === 1 && row(f).includes("without its output (1 sources not read)") && row(f).split("|").length === 13, "a source that was not read is in the row, not a finding");
+    f = facts({ state: {}, runs: green, watch: { out: [{ id: "late:settlements.yml", he: 'הבוט "הסדרי פשרה" לא רץ כמתוכנן (ריצה אחרונה 20.12 08:33)' }], bad: [] }, now });
+    ok(f.clean === false && f.watch[0].id === "late:settlements.yml", "a bot that did not run is for the triage");
+    f = facts({ state: {}, runs: green, watch: null, now });
+    ok(f.clean === false && f.watch[0].id === "watch", "the check of silent bots crashed: a finding, never a clean morning");
     f = facts({ state: {}, runs: green.filter(r => r.name !== "Web watch").concat([run("Site smoke test", "failure", 1)]), now });
     ok(!f.clean && f.checks["Web watch"] === "none" && f.checks["Site smoke test"] === "failure", "a missing or red check run is news");
     f = facts({ state: {}, runs: [run("Site smoke test", "skipped", 1), run("Data truth", "", 0.5, { status: "in_progress" }), ...green], now });
