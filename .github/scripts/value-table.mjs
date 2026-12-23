@@ -26,7 +26,8 @@ export function loadNames(file = "index.html") {
   return new Function(src + "\nreturn {maker: (nm, eretz) => rowMake({tozeret_nm: nm, tozeret_eretz_nm: eretz}), base: kinuy => modelBase(cleanModelName(normModel(kinuy)))};")();
 }
 
-/* what the folding leaves apart: [the start of the folded name, the line's name when it is not the first group] */
+/* what the folding leaves apart, and the names the register spells in more than one way: [the start of the folded name, the line's name when it is not
+   the first group] */
 const LINES = {
   "BMW": [[/^M?(\d)\d\d/, m => "SERIES" + m], [/^(X\d|Z\d|IX\d?|I\d)/]],
   "מרצדס-בנץ": [[/^([A-Z]{1,3})\d{2,3}/, m => "CLASS" + m]],
@@ -41,11 +42,11 @@ const LINES = {
   "מזדה": [[/^(?:MAZDA)?(\d|CX\d+|BT50|MX5|LANTIS323|323)/]],
   "יונדאי": [[/^(IONIQ\d|I\d0|I\d5|IX35|TUCSON|TOCSON|KONA|ELANTRA|SANTAFE|ACCENT|SONATA|VENUE|BAYON)/, {TOCSON: "TUCSON"}]],
   "רנו": [[/^(GRANDCOUPE|MEGANE|CLIO|CAPTUR|KADJAR|FLUENCE|SCENIC|GRANDSCENIC|KANGOO|ARKANA|KOLEOS|ZOE)/, {GRANDCOUPE: "MEGANE"}]],
-  "קיה": [[/^(EV\d|NIRO|PICANT|SPORTAGE|CEED|STONIC|RIO|RI0|FORTE|SORENTO|SELTOS|CARNIVAL|OPTIMA|SOUL|XCEED)/, {RI0: "RIO", PICANT: "PICANTO"}]],
+  "קיה": [[/^(EV\d|NIRO|PICANT|SPORTAGE|CEED|STONIC|RIO|RI0|FORTE|SORENT[O0]|SELTOS|CARNIVAL|OPTIMA|SOUL|XCEED)/, {RI0: "RIO", PICANT: "PICANTO", SORENT0: "SORENTO"}]],
   "סקודה": [[/^(OCTAV|SUPERB|FABIA|KAROQ|KAMIQ|KODIAQ|SCALA|RAPID|ENYA|ROOMSTER|YETI|CITIGO|ELROQ)/]],
-  "טויוטה": [[/^(COROLLACROSS|COROLLA|YARISCROSS|YARIS|RAV4|CHR|AURIS|PRIUSPLUS|PRIUSV|PRIUS|CAMRY|BZ4X|AYGOX|AYGO|VERSO|AVENSIS|HIGHLANDER)/]],
+  "טויוטה": [[/^(COROLLACROSS|COROLLA|YARISCROSS|YARIS|RAV4|CHR|AURIS|PRIUSPLUS|PRIUSV|PRIUS|CAMRY|BZ4X|AYGOX|AYGO|VERSO|AVENSIS|HIGHLANDER|SIENNA|LANDCR|CRIUSER)/, {LANDCR: "CRUISER", CRIUSER: "CRUISER"}]],
   "הונדה": [[/^(CIVIC|JAZZ|CRV|HRV|ACCORD|INSIGHT|ENY1)/]],
-  "סובארו": [[/^(IMPREZA|FORESTER|XV|OUTBACK|CROSSTREK|B[34]|SOLTERRA)/]],
+  "סובארו": [[/^(IMPREZA|F[O0]RESTER|XV|OUTBACK|CROSSTREK|B[34]|SOLTERRA)/, {F0RESTER: "FORESTER"}]],
   "פולקסווגן": [[/^(GOLFPLUS|GOLF|POLO|TIGUAN|PASSAT|JETTA|TCROSS|TROC|TOUAREG|TOURAN|CADDY|ID\d|UP)/]],
   "מיצובישי": [[/^(LANCER|OUTLANDER|ASX|ATTRAGE|SPACESTAR|ECLIPSECROSS|GRANDIS|PAJERO|COLT)/]],
   "סוזוקי": [[/^(SWIFT|BALENO|IGNIS|VITARA|GRANDVITARA|SX4CROSSOVER|SX4|SCROSS|CROSSOVER|ALTO|SPLASH|CELERIO|JIMNY|ACROSS|SWACE)/]],
@@ -58,7 +59,8 @@ const LINES = {
   "דאצ'יה": [[/^(DUSTER|SANDERO|JOGGER|LOGANMCV|LOGAN|LODGY|DOKKER|SPRING|BIGSTER)/]],
   "BYD": [[/^(ATTO\d|DOLPHINSURF|DOLPHIN|SEALION\d|SEALU|SEAL|HAN|TANG)/]],
   "ג'ילי": [[/^(GEOMETRYC|EX5|STARRAY|E5)/]],
-  "ג'יפ": [[/^(COMPASS|RENEGADE|GRANDCHEROKEE|CHEROKEE|WRANGLER|AVENGER)/]],
+  "ג'יפ": [[/^(COMPASS|RENEGADE|GRANDCH|GCHEROKEE|CHEROKEE|WRANGLER|AVENGER)/, {GRANDCH: "GRANDCHEROKEE", GCHEROKEE: "GRANDCHEROKEE"}]],
+  "קרייזלר": [[/^(GRANDCH|GCHEROKEE)/, {GRANDCH: "GRANDCHEROKEE", GCHEROKEE: "GRANDCHEROKEE"}]],
 };
 export function lineOf(maker, base) {
   for (const [re, name] of LINES[maker] || []) { const m = base.match(re); if (m) return typeof name === "function" ? name(m[1]) : (name && name[m[1]]) || m[1]; }
@@ -144,7 +146,8 @@ function selftest() {
   const names = loadNames(), fail = m => { console.log("selftest FAILED " + m); process.exit(1); };
   const id = (nm, eretz, kinuy) => { const mk = names.maker(nm, eretz); return mk + "|" + lineOf(mk, names.base(kinuy)); };
   for (const [nm, eretz, kinuy, want] of [["טויוטה יפן", "יפן", "COROLLA HSD SDN", "טויוטה|COROLLA"], ["טויוטה טורקיה", "טורקיה", "COROLLA CROSS", "טויוטה|COROLLACROSS"], ["רנו טורקיה", "טורקיה", "CLIO", "רנו|CLIO"], ["ב מ וו גרמניה", "גרמניה", "X5 XDRIVE40I", "BMW|X5"],
-    ["ב מ וו גרמניה", "גרמניה", "330E", "BMW|SERIES3"], ["מרצדס בנץ גרמנ", "גרמניה", "GLC 300 E 4MATIC", "מרצדס-בנץ|CLASSGLC"], ["סקודה צ'כיה", "צ'כיה", "OCTAVIA COMBI", "סקודה|OCTAV"], ["פיג'ו צרפת", "צרפת", "E-2008", "פיג'ו|2008"]]) {
+    ["ב מ וו גרמניה", "גרמניה", "330E", "BMW|SERIES3"], ["מרצדס בנץ גרמנ", "גרמניה", "GLC 300 E 4MATIC", "מרצדס-בנץ|CLASSGLC"], ["סקודה צ'כיה", "צ'כיה", "OCTAVIA COMBI", "סקודה|OCTAV"], ["פיג'ו צרפת", "צרפת", "E-2008", "פיג'ו|2008"], ["ג'יפ ארהב\"", "ארהב\"", "GRAND CHEROKE L", "ג'יפ|GRANDCHEROKEE"], ["קרייזלר ארהב\"", "ארהב\"", "JEEP GRAND CHER", "קרייזלר|GRANDCHEROKEE"],
+    ["קרייזלר ארהב\"", "ארהב\"", "GRAND VOYAGER", "קרייזלר|GRANDVOYAGER"], ["טויוטה יפן", "יפן", "LAND CRIUSER", "טויוטה|CRUISER"], ["טויוטה יפן", "יפן", "LAND CRUISER", "טויוטה|CRUISER"]]) {
     const got = id(nm, eretz, kinuy); if (got !== want) fail(`${nm} ${kinuy}: ${got}, not ${want}`);
   }
   const row = (name, code, year, on, off, tech = "הנעה רגילה", type = "P", maker = "קיה") => ({cd: 1, maker, base: names.base(name), name, code, type, year, tech, on, off});
