@@ -481,6 +481,36 @@ div.fnd.fnd-open{align-items:flex-start}.fnd-open>svg.i{margin-top:2px}.fnd-open
 .appbox.ab-side{display:none}.tab-body .appbox{order:0}
 @media (min-width:1000px){html.web .appbox.ab-side{display:block}html.web .appbox.ab-ov{display:none}}
 .report .fnd-chev{display:none}
+/* the buy tab, version B2: the value first (bv), the four stages in one list (bl), the rest as rows (bm) */
+.bv{gap:6px}.bv>.head h2{font-size:.875rem;font-weight:700;color:var(--muted)}
+.bv-n{margin:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font:500 1.75rem/1.2 var(--f-num);font-variant-numeric:tabular-nums}.bv-n small{font:700 1rem/1 var(--f-body);color:var(--muted)}
+.bv-new{margin:0;font-size:.875rem;color:var(--muted)}.bv-new bdi{font-family:var(--f-num)}.bv-none{margin:0}.bv .note{margin:0}
+.bv-ask{display:grid;gap:8px;margin-top:8px;padding-top:14px;border-top:1px solid var(--line)}.bv-ask .qsec{margin:0;font-size:1rem;font-weight:700}.bv-ask .askrow{font-size:1rem}.bv-ask .bgauge{margin-top:4px}.bv-ask .bgauge+.vd{margin:0}
+.bl{padding:6px;gap:0}.bl>.head{padding:10px 10px 8px;justify-content:space-between;align-items:baseline}.bl>.head small{font-size:.875rem;color:var(--muted)}
+.bl-prog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px 8px}.bl-prog i{height:4px;border-radius:2px;background:var(--line)}.bl-prog i.done,.bl-prog i.cur{background:var(--accent)}
+.bl-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin:0;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--fg);font:inherit;text-align:start;position:relative}
+.bl-row .t{flex:1;min-width:0;display:grid;gap:1px}.bl-row .t b{font-size:1rem;font-weight:700}.bl-row .t small{font-size:.875rem;color:var(--muted);line-height:1.4}.bl-row.cur .t b{font-weight:800}
+.bl-n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--muted);font:500 .875rem/1 var(--f-num)}.bl-n .i{width:16px;height:16px}
+.bl-row.cur .bl-n,.bl-n.done{background:var(--accent);color:var(--accent-fg)}
+.bl-row svg.fnd-chev{flex:none;width:18px;height:18px;transform:rotate(90deg);opacity:.75}
+.bl-row+.bl-row::before,.bstage+.bl-row::before{content:"";position:absolute;top:0;inset-inline:48px 10px;height:1px;background:var(--line)}
+.bl .bstage{padding:0 10px 10px;display:grid;gap:12px;min-width:0}.bl .bstage[hidden]{display:none}.bl .kmchk,.bl .mchk{margin:0}.bl .cf-cta.bought{margin:4px 0 0}
+.bl-ask{display:grid;gap:1px;padding-inline-start:38px}.bl-ask b{font-size:1rem}.bl-ask small{font-size:.875rem;color:var(--muted)}
+.link-btn.bl-main{width:100%;margin:0;min-height:48px;justify-content:center;border:0;background:var(--accent);color:var(--accent-fg);font-size:1rem}.link-btn.bl-main .i{color:inherit}
+.bl .smsg{margin-top:0}
+.bl .bsteps{gap:0}.bl .bsteps>li{grid-template-columns:44px minmax(0,1fr);gap:0 4px}.bl .bsteps>li+li{border-top:1px solid var(--line)}
+.bl .bsteps>li>.n{justify-self:center;margin-top:8px}
+.bl .bsteps .ck{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:44px;height:48px;margin:0;border-radius:10px}
+.bl .bsteps .ck::before{content:"";grid-area:1/1;box-sizing:border-box;width:22px;height:22px;border:2px solid var(--muted);border-radius:6px;background:none;box-shadow:none}
+.bl .bsteps .ck::after{content:"";grid-area:1/1;width:6px;height:11px;margin-top:-3px;border:solid transparent;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.bl .bsteps .ck:is([aria-pressed="true"],.on)::before{background:var(--accent);border-color:var(--accent)}.bl .bsteps .ck:is([aria-pressed="true"],.on)::after{border-color:var(--accent-fg)}
+.bl .bsteps .ck:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.bl .bstep summary{gap:10px;min-height:48px}.bl .bstep summary .t{flex:1;min-width:0;display:grid;gap:1px}.bl .bstep summary .t b{font-size:1rem;font-weight:700}
+.bl .bstep summary .t small{font-size:.875rem;color:var(--muted);line-height:1.4}.bl .bstep[open] summary .t small{display:none}.bl li.done .bstep summary .t b{color:var(--muted)}
+.bl .bstep svg.fnd-chev{flex:none;width:18px;height:18px;transform:rotate(90deg);opacity:.75}.bl .bstep[open] svg.fnd-chev{transform:none}.bl .bstep summary::after{display:none}
+.bl .bs-body{padding:0 0 12px}
+.fx .bm-ms[hidden]+.fnd::before{content:"";position:absolute;top:0;inset-inline:10px;height:1px;background:var(--line)}
+.fnd-card .xfer.bare{margin:0;padding:0;background:none}.fnd-card .xfer.bare .xsum{margin-top:0}
 /* "תיק הרכב" */
 .cf-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cf-top p{margin:0;color:var(--muted);font-size:.875rem;min-width:0}
@@ -3960,13 +3990,18 @@ function intervalInner(D, info){
 }
 const intervalCard = (D, info, extra) => info ? card("מרווח טיפולים", "wrench", "teal", intervalInner(D, info) + (extra || ""), `<span class="src-tag db">מאגר לוחית</span>`) : "";
 /* the buyer's view of the model's service interval: where the next periodic service falls by the km at the last test, and what to ask the seller */
-function buyService(D){
+// its parts: the old card (buyService) and the row of «עוד לקונים» (B2) draw the same text
+function buySvc(D){
   const info = serviceInfo(D);
-  if (!info) return !window.AndroidApp && !IS_IOS && !SERVICE && D.kind !== "model" && !isCommercial(D) ? card("מרווחי טיפול מלאים", "wrench", "teal", `<p style="margin:0">הטבלה המלאה של מרווחי הטיפול לפי דגם, גרסה ונפח מנוע זמינה באפליקציית לוחית באנדרואיד.</p><button type="button" class="link-btn" data-url="${playWeb("buy_service")}" data-hint="buy-service">${ico("share")}להורדה מ-Google Play</button>`) : "";
-  if (!maintOk()) return info.none ? "" : card("מרווח טיפולים", "wrench", "amber", `<p style="margin:0 0 6px"><span class="blur" aria-hidden="true">כל ••,••• ק״מ או •••</span></p><p class="note" style="margin:0 0 8px">יש לדגם הזה מרווח טיפולים מוכר. ב-PRO תראו אותו, ומתי הטיפול הבא לפי הק״מ.</p><button type="button" class="link-btn" data-act="proInfo">${ico("star")}מה כולל PRO</button>`, PT("PRO"));
-  const est = info.none ? null : svcEst(D, info);
-  return intervalCard(D, info, info.none ? "" : `<p style="margin:10px 0 0">${est ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול התקופתי הבא הוא סביב <b>${fmtN(est)} ק״מ</b> (הערכה). ` : ""}כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן.</p>`);
+  if (!info) return !window.AndroidApp && !IS_IOS && !SERVICE && D.kind !== "model" && !isCommercial(D) ? {t: "מרווחי טיפול מלאים", c: "teal", v: "באפליקציה", inner: `<p style="margin:0">הטבלה המלאה של מרווחי הטיפול לפי דגם, גרסה ונפח מנוע זמינה באפליקציית לוחית באנדרואיד.</p><button type="button" class="link-btn" data-url="${playWeb("buy_service")}" data-hint="buy-service">${ico("share")}להורדה מ-Google Play</button>`} : null;
+  if (!maintOk()) return info.none ? null : {t: "מרווח טיפולים", c: "amber", v: "ב-PRO", extra: PT("PRO"), inner: `<p style="margin:0 0 6px"><span class="blur" aria-hidden="true">כל ••,••• ק״מ או •••</span></p><p class="note" style="margin:0 0 8px">יש לדגם הזה מרווח טיפולים מוכר. ב-PRO תראו אותו, ומתי הטיפול הבא לפי הק״מ.</p><button type="button" class="link-btn" data-act="proInfo">${ico("star")}מה כולל PRO</button>`};
+  const est = info.none ? null : svcEst(D, info), o = info.opts || [];
+  return {t: "מרווח טיפולים", c: "teal", extra: `<span class="src-tag db">מאגר לוחית</span>`,
+    v: info.none ? "אין קבוע" : o.length === 1 ? `${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "תלוי בגרסה",
+    inner: intervalInner(D, info) + (info.none ? "" : `<p style="margin:10px 0 0">${est ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול התקופתי הבא הוא סביב <b>${fmtN(est)} ק״מ</b> (הערכה). ` : ""}כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן.</p>`)};
 }
+function buyService(D){ const v = buySvc(D); return v ? card(v.t, "wrench", v.c, v.inner, v.extra) : ""; }
+const buySvcRow = D => { const v = buySvc(D); return v ? moreRow(v.t, v.v, v.inner) : ""; };
 /* ---------- maintenance tab: service log, next service, km timeline, cumulative cost (the log stays on the phone) ---------- */
 const SVC_TYPES = ["טיפול תקופתי", "שמן ומסננים", "בלמים", "צמיגים", "מצבר", "מזגן", "אחר"];
 const SVC_KEYS = ["periodic", "oil", "brakes", "tires", "battery", "ac", "other"];   // the same types, as the usage count names them
@@ -4673,7 +4708,7 @@ function findCard(D, ins){
     plain.push(reportBuild ? info.join("") : `<details class="fnd more"><summary>${ico("info")}<span class="t"><b>עוד ${info.length === 1 ? "פרט אחד" : info.length + " פרטים"}</b><small>${t}</small></span>${FND_CHEV}</summary><div class="fnd-in">${info.join("")}</div></details>`);
   }
   const rows = [...top, ...bad, ...warn, ...ok, ...plain], n = bad.length + warn.length + (D.recallUnknown ? 1 : 0);
-  return rows.length ? `<section class="card fx"><div class="head"><h2>${FX_FIND}</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
+  return rows.length ? `<section class="card fx" data-card="מידע חשוב שעלה מהנתונים"><div class="head"><h2>${FX_FIND}</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
 }
 /* the other tabs keep one thin line for what must never be missed: an open recall (not in the recalls tab, which holds it), a recall list that did
    not answer, data that came back partial */
@@ -4686,7 +4721,8 @@ function flagLines(D){
   return out.join("");
 }
 // a row of «עוד על הרכב»: the topic and its answer; a tap opens the topic's whole card of before in place (on paper every row is open)
-const moreRow = (t, val, inner, attrs = "") => inner ? `<details class="fnd np"${attrs}><summary><span class="t">${t}</span><span class="v">${val}</span>${FND_CHEV}</summary><div class="fnd-card">${inner}</div></details>` : "";
+// data-card: the name the card had before version B, word for word; the daily data check (site-data-audit.mjs) finds the row by it
+const moreRow = (t, val, inner, attrs = "") => inner ? `<details class="fnd np" data-card="${t}"${attrs}><summary><span class="t">${t}</span><span class="v">${val}</span>${FND_CHEV}</summary><div class="fnd-card">${inner}</div></details>` : "";
 const ymShort = x => fmtDate(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, "");   // 14/07/2026 -> 07/2026
 function tabOverview(D){
   const v = D.v, html = [];
@@ -4901,9 +4937,9 @@ function usageCard(D){
 /* the buyer view, this car first: buying help, estimated value, what the registers were checked for, what to do before paying (open: it is the
    tab's next step, and the line above points to it); then the model: how it holds up, its service intervals */
 /* what the open registers were checked for, with ticks, and what they cannot answer */
-function checksCard(D){
-  const v = D.v, L = licOf(D), rows = [];
-  const row = (ok, t) => rows.push(`<li class="ins ${ok ? "ok" : "warn"}">${ico(ok ? "check" : "alert")}<div><b>${esc(t)}</b></div></li>`);
+function checksBody(D){
+  const v = D.v, L = licOf(D), rows = [], n = {ok: 0, warn: 0};
+  const row = (ok, t) => { n[ok ? "ok" : "warn"]++; rows.push(`<li class="ins ${ok ? "ok" : "warn"}">${ico(ok ? "check" : "alert")}<div><b>${esc(t)}</b></div></li>`); };
   const off = D.primary && /^inactive/.test(D.primary.key);   // found only in the inactive registers: not "active", as the insights already say
   row(!D.isCancelled && !off && !D.hold && !!D.primary, D.isCancelled ? "הרכב ירד מהכביש" : off ? "הרכב רשום כלא פעיל" : D.hold ? D.hold.status : !D.primary ? "הרכב לא מופיע כרגע במאגר הרכבים הפעילים" : "הרכב פעיל ולא בוטל");
   if (L) row(L.k === "ok", licLine(L));
@@ -4915,9 +4951,10 @@ function checksCard(D){
   if (mods) row(!mods.length, mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
   if (D.kind !== "model" && !D.isCancelled && !D.importKind) { const stl = settlementsFor(D).length; row(!stl && !!SETTLEMENTS.length, !SETTLEMENTS.length ? "הסדרי פשרה: מידע לא זמין כרגע" : stl ? "ייתכן שהרכב נכלל בהסדר פשרה מול היבואן" : "לא נמצא הסדר פשרה מוכר לדגם ולשנתון"); }
-  return card(`מה נבדק (${rows.length} בדיקות)`, "check", "green", `<ul class="insights plain">${rows.join("")}</ul>
-    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים". דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.</p>`);
+  return {n: rows.length, ok: n.ok, warn: n.warn, html: `<ul class="insights plain">${rows.join("")}</ul>
+    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים". דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.</p>`};
 }
+function checksCard(D){ const b = checksBody(D); return card(`מה נבדק (${b.n} בדיקות)`, "check", "green", b.html); }
 /* ---------- the price (spec 3.5 ו) ----------
    Where the asking price falls against the estimate, at a glance and without judging the deal: a range on a line with the asking price on it,
    and one sentence in neutral words only (under, inside, over; "bargain" and "recommended" were shelved for good, Dudu 15.10). The scale runs
@@ -5023,7 +5060,7 @@ const xferFix = rows => rows.filter(r => r.k === "bad" || r.k === "warn").length
 /* the summary and its rows: in the first stages the summary with what needs settling (and a personal import or a public registration, which
    the buyer asks about early), on the day of the transfer every row (full). print: for the
    checklist PDF, with no buttons and no tag */
-function transferBlock(D, full, print){
+function transferBlock(D, full, print, bare){
   const rows = transferCheck(D, print), fix = xferFix(rows), regs = rows.filter(r => r.reg).length;
   if (D.isCancelled) return `<div class="xfer fix"><div class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></div><p class="xsum">${esc(rows[0].t)}</p></div>`;
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
@@ -5032,7 +5069,7 @@ function transferBlock(D, full, print){
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
   const link = r => r.link && !print ? `<button type="button" class="link-btn" data-url="${r.link[0]}" data-copyfirst="${D.plate}" data-tl="${r.link[1]}">${ico("ext")}${r.link[2]}</button>` : "";
-  return `<div class="xfer${fix ? " fix" : ""}"><div class="qsec">אפשר להעביר בעלות?<small>${fix ? (fix === 1 ? "דבר אחד להסדיר" : `${fix} דברים להסדיר`) : regs ? "בדיקה חלקית" : "לא נמצא חסם"}</small></div>
+  return `<div class="xfer${fix ? " fix" : ""}${bare ? " bare" : ""}">${bare ? "" : `<div class="qsec">אפשר להעביר בעלות?<small>${fix ? (fix === 1 ? "דבר אחד להסדיר" : `${fix} דברים להסדיר`) : regs ? "בדיקה חלקית" : "לא נמצא חסם"}</small></div>`}
     <p class="xsum">${sum}</p>${shown.length ? `<ul class="xrows">${shown.map(r => `<li class="${r.k}"><span class="xk" aria-hidden="true">${XK[r.k]}</span><span>${esc(r.t)}${link(r)}</span></li>`).join("")}</ul>` : ""}
     ${full ? `<p class="note xend"><b>משלמים רק במעמד העברת הבעלות.</b> דמי ההעברה מופיעים בדף האגרות של משרד התחבורה, שמתעדכן כל אפריל.</p>${print ? "" : `<button type="button" class="link-btn" data-url="${FEE_SOURCE}" data-tl="gov">${ico("doc")}דף האגרות של משרד התחבורה</button>`}` : ""}</div>`;
 }
@@ -5233,7 +5270,78 @@ function stageCard(D, chips){
     ${BUY_STAGES.map(stage).join("")}
     <button type="button" class="link-btn" data-act="checklistPdf">${ico("doc")}הורדה או הדפסה של רשימת הבדיקות (PDF)</button>`);
 }
+/* ---------- the buy tab, version B2 of the app design plan (spec-for-product.md ב2; Dudu «לפי התוכנית» 22.12.2026 13:14 UTC) ----------
+   The value first, then one list of the four stages (the questions to the seller and the six steps in one card), one coloured button (the
+   questions), and what the other cards held as rows that open them («עוד לקונים»). The marks (buychk, buyin), the events and the six steps on
+   the page (the site's data audit reads .bsteps > li.st) stay as they were. A locked plan, a model and a car off the road keep the old tab */
+const BV_H = "שווי היום (הערכה)", BL_H = "לפני שקונים", BM_H = "עוד לקונים";
+const STAGE_SUB = {1: "שאלות למוכר, שעבוד ומי הבעלים", 2: "ק״מ, התאמה לרישום ובדיקה ליד הרכב", 3: "בדיקה במכון, ומה לשקלל במחיר", 4: "משלמים רק במעמד ההעברה"};
+const stageSub = (D, n) => n === 2 && isTrailer(D) ? "התאמה לרישום ובדיקה ליד הגרור" : STAGE_SUB[n];
+// a step's row says in a few words what it holds; the text inside is the plan's own (buySteps)
+function stepSub(D, n){
+  const trailer = isTrailer(D), ev = fuelKind(D) === "ev", moto = !!D.primary && D.primary.key === "moto";
+  return {1: "שעבוד, רכב גנוב ודוח עבר ביטוחי", 2: "מי הבעלים, ואיפה נפגשים",
+    3: trailer ? "חיבור, פנסים, שלדה וצמיגים" : ev ? "נורות אזהרה, טעינה וטווח" : moto ? "הנעה, טמפרטורה ואגזוז" : "הנעה, מזגן, טמפרטורה ואגזוז",
+    4: "מכון מורשה, אחרי שמסכמים מחיר", 5: trailer ? "צמיגים, טסט ותיקונים" : "מצבר, צמיגים, טסט וטיפולים", 6: "סדר ההעברה, ומשלמים רק במעמדה"}[n];
+}
+// the value, its source and the asking price with its gauge: what the price card held, the value first (a gauge only beside a typed price)
+function valueCard(D){
+  const c = D.cost, f = candFields(D), plate = reportBuild ? "" : D.plate;
+  const it = plate ? savedItem(plate) : null, ask = it && it.ask || null, vd = askVerdict(ask, f.fair);
+  // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it
+  const val = c && c.valueLow ? `<p class="bv-n"><bdi dir="ltr">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</bdi> <small>אלף ₪</small></p>
+      <p class="bv-new">מחיר מחירון כחדש: <bdi dir="ltr">${fmtN(c.newPrice)}</bdi> ₪</p>${priceFrom(D)}
+      ${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
+      ${D.pubUse ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}`
+    : `<p class="bv-none">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
+  const askRow = plate ? `<div class="bv-ask"><label class="qsec bq0" for="askIn">כמה המוכר מבקש?</label>
+      <div class="askrow"><input class="inp" id="askIn" inputmode="numeric" placeholder="₪" value="${ask ? fmtN(ask) : ""}"><button type="button" class="link-btn" data-act="candSave">${ico("star")}${it ? "עדכון" : "שמירה כמועמד"}</button></div>
+      ${f.fair && ask ? askGauge(ask, f.fair) : ""}${vd ? `<p class="vd n">${esc(vd.t)}</p>` : ""}</div>` : "";
+  const how = c && c.valueLow ? `<p class="note bv-how">הערכה לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות. לחוות דעת שנייה: מחירון לוי יצחק או יד2.</p>` : "";
+  return `<section class="card bv" data-card="המחיר"><div class="head"><h2>${BV_H}</h2></div>${val}${askRow}${how}</section>`;
+}
+// the questions to the seller open in place, as the buyer guide's button did (#smsg, seller_msg)
+function sellerRow(D){
+  if (reportBuild) return "";
+  const m = sellerState(D.plate), n = sellerQs(D).length;
+  return `<div class="bl-ask"><b>לשאול את המוכר</b><small>${n} שאלות שמתאימות לרכב הזה</small></div>
+    <button type="button" class="link-btn bl-main" data-bm="msg" aria-expanded="${m.open}" aria-controls="smsg">${ico("share")}שאלות למוכר בוואטסאפ</button>
+    <div class="smsg" id="smsg"${m.open ? "" : " hidden"}>${m.open ? sellerSheet(D) : ""}</div>`;
+}
+// the four stages in one list: the current one open with its steps, the others one row each (a tap opens it: buy_stage from "tap")
+function stageList(D, st){
+  const S = buySteps(D), live = !reportBuild;
+  if (live && !BUY.seen.has("st:" + D.plate)) { BUY.seen.add("st:" + D.plate); track("buy_stage", {stage: st.n, from: "auto"}); }
+  const step = n => { const done = st.done.includes(n);
+    return `<li class="st${done ? " done" : ""}">${live ? `<button type="button" class="ck" data-ck="${n}" aria-pressed="${done}" aria-label="${S[n][0]}: ${done ? "בוצע" : "סימון כבוצע"}"></button>` : `<span class="ck${done ? " on" : ""}" aria-hidden="true"></span>`}<details class="bstep"><summary><span class="t"><b>${S[n][0]}</b><small>${stepSub(D, n)}</small></span>${FND_CHEV}</summary><div class="bs-body">${S[n][1]}</div></details></li>`; };
+  const row = s => { const done = stageDone(s, st.done), n = `<span class="bl-n${done ? " done" : ""}" aria-hidden="true">${done ? ico("check") : s.n}</span>`;
+    return s.n === st.n ? `<h3 class="bl-row cur" data-bstage="${s.n}" tabindex="-1">${n}<span class="t"><b>${s.t}</b></span></h3>`
+      : `<button type="button" class="bl-row" data-bstage="${s.n}">${n}<span class="t"><b>${s.t}</b><small>${stageSub(D, s.n)}</small></span>${FND_CHEV}</button>`; };
+  // every stage is drawn and the others are hidden: the plan keeps its six steps on the page (the site's data audit reads them)
+  const stage = s => `${row(s)}<div class="bstage" data-stage="${s.n}"${s.n === st.n ? "" : " hidden"}>${s.n === 1 ? sellerRow(D) : ""}${stageExtra(D, s.n)}<ol class="bsteps">${s.steps.map(step).join("")}${s.n === 4 ? S.after : ""}</ol>${s.n === 4 ? boughtRow(D) : ""}</div>`;
+  const seg = BUY_STAGES.map(s => `<i class="${stageDone(s, st.done) ? "done" : s.n === st.n ? "cur" : ""}"></i>`).join("");
+  return `<section class="card bl"><div class="head"><h2>${BL_H}</h2><small>שלב ${st.n} מתוך 4</small></div><div class="bl-prog" aria-hidden="true">${seg}</div>${BUY_STAGES.map(stage).join("")}</section>`;
+}
+// the count beside «מה נבדק»: how many checks came out fine and how many ask for attention
+const ckVal = (ok, warn) => [ok ? (ok === 1 ? "תקינה אחת" : `${ok} תקינות`) : "", warn ? `${warn} לתשומת לב` : ""].filter(Boolean).join(", ");
+// the rest as rows, each opening what its card held: the transfer check, what was checked, the model's figures, the service interval, the PDF
+function buyMore(D, xr){
+  const fix = xferFix(xr), regs = xr.filter(r => r.reg).length, ck = checksBody(D), ms = msRow(D);
+  // a shared report never carried the transfer check (it sat in the buyer guide and in the stages), so it stays on the screen
+  const rows = [reportBuild ? "" : moreRow("אפשר להעביר בעלות?", fix ? (fix === 1 ? "דבר אחד להסדיר" : `${fix} דברים להסדיר`) : regs ? "בדיקה חלקית" : "לא נמצא חסם", transferBlock(D, false, false, true)),
+    moreRow("מה נבדק", ckVal(ck.ok, ck.warn), ck.html), ms || `<div id="mstat" class="bm-ms" hidden></div>`, buySvcRow(D),
+    reportBuild ? "" : `<button type="button" class="fnd np" data-act="checklistPdf"><span class="t">רשימת הבדיקות להדפסה</span><span class="v">PDF</span>${FND_CHEV}</button>`];
+  return `<section class="card fx fx-more bm"><div class="head"><h2>${BM_H}</h2></div>${rows.join("")}</section>`;
+}
 function tabBuy(D){
+  if (D.isCancelled || D.kind === "model" || !D.plate || (PRO_LOCK && !isPro())) return tabBuyOld(D);
+  // the buyer guide's two counts, at the same moment as before: buy_card_open once per car, transfer_check once per car per visit
+  if (!reportBuild && !bcSeen.has(D.plate)) { bcSeen.add(D.plate); track("buy_card_open", {locked: 0}); }
+  const st = buyStage(D), xr = transferCheck(D);
+  if (!reportBuild && !BUY.seen.has("tc:" + D.plate)) { BUY.seen.add("tc:" + D.plate); track("transfer_check", {red: xferFix(xr), unk: xr.filter(r => r.reg).length, stage: st.n}); }
+  return valueCard(D) + stageList(D, st) + buyMore(D, xr);
+}
+function tabBuyOld(D){
   const html = [];
   const paid = tier("ב-PRO ובחבילת הקנייה", buyerCard(D));
   const entitled = !PRO_LOCK || isPro();
@@ -5260,7 +5368,7 @@ function buyRedraw(){
   const sel = a && a !== document.body && a.attributes ? [...a.attributes].filter(t => /^data-(bstage|ck|bm|bmatch|v|g|act|cf)$/.test(t.name)).map(t => `[${t.name}="${CSS.escape(t.value)}"]`).join("") : "";
   renderResult();
   Object.keys(keep).forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; });
-  const n = sel && document.querySelector("#out " + a.tagName.toLowerCase() + sel); if (n) { try { n.focus({preventScroll: true}); } catch {} }
+  const n = sel && (document.querySelector("#out " + a.tagName.toLowerCase() + sel) || document.querySelector("#out " + sel + "[tabindex]")); if (n) { try { n.focus({preventScroll: true}); } catch {} }
   window.scrollTo(0, y);
 }
 document.addEventListener("click", ev => {
@@ -5316,7 +5424,7 @@ function fdBox(D, place){
 document.addEventListener("click", ev => {
   const go = ev.target.closest && ev.target.closest("[data-fdgo]");
   // "לרשימת המכונים": the buy tab at stage 3, where the inspection centres are, with the city field ready (D3)
-  if (go && current) { BUY.pick[buyId(current)] = 3; if (currentTab !== "buy") track("tab_view", {tab: "buy", own: current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); currentTab = "buy"; renderResult(); setTimeout(() => { const f = $("#inspCity"); if (f) { f.scrollIntoView({block: "center"}); f.focus(); } }, 0); return; }
+  if (go && current) { BUY.pick[buyId(current)] = 3; if (currentTab !== "buy") track("tab_view", {tab: "buy", own: current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); currentTab = "buy"; renderResult(); setTimeout(() => { const f = $("#inspCity"); if (f) { const d = f.closest("details"); if (d) d.open = true; f.scrollIntoView({block: "center"}); f.focus(); } }, 0); return; }
   const b = ev.target.closest && ev.target.closest("[data-fd]"); if (!b || !current) return;
   const place = b.dataset.fd, box = b.closest(".fd"), k = current.plate + ":" + place;
   track("inspect_fake_door", {place, role: roleOf(current)}); fdDone.add(k);
@@ -6501,8 +6609,9 @@ function buildReport(D, full, biz){
   // a clean recall result is already stated in the recalls section of a full report, so it is not repeated in the checks list
   if (full) el.querySelectorAll(".insights.plain li").forEach(li => {
     if (!li.textContent.trim().startsWith("לא נמצא ריקול פתוח")) return;
-    const c = li.closest(".card"), h = c && c.querySelector(".head h2"), m = h && h.textContent.match(/\((\d+) בדיקות\)/);
+    const c = li.closest(".card"), h = c && c.querySelector(".head h2"), m = h && h.textContent.match(/\((\d+) בדיקות\)/), row = li.closest("details.fnd"), ul = li.parentNode;
     li.remove(); if (m) h.textContent = h.textContent.replace(m[0], `(${m[1] - 1} בדיקות)`);
+    const v = row && row.querySelector(":scope > summary .v"); if (v) v.textContent = ckVal(ul.querySelectorAll("li.ok").length, ul.querySelectorAll("li.warn").length);
   });
   // the disabled-parking tag is personal, so it is never printed: every place that shows it (header pill, overview note, simple-view row) is marked
   // data-priv, and a notes card left empty by it goes too
@@ -6510,7 +6619,7 @@ function buildReport(D, full, biz){
   el.querySelectorAll("ul.insights:empty").forEach(u => { const c = u.closest(".card"); (c && c.querySelectorAll(".fold-body > *").length === 1 ? c : u).remove(); });
   el.querySelectorAll(".card.fx").forEach(c => { if (!c.querySelector(".fnd, .ckl")) c.remove(); });   // a findings card left empty by a personal row
   // a dealer's own branded PDF carries no value estimate or costs unless the dealer switched them on in settings
-  if (biz && !biz.value) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^(שווי משוער|המחיר$)/.test(t.trim())) c.remove(); });
+  if (biz && !biz.value) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^(שווי משוער|שווי היום|המחיר$)/.test(t.trim())) c.remove(); });
   if (biz && !biz.costs) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^שווי שימוש/.test(t.trim())) c.remove(); });
   el.querySelectorAll("details").forEach(d => d.setAttribute("open", ""));
   el.querySelectorAll(".card.folded").forEach(c => c.classList.remove("folded"));
@@ -7851,8 +7960,8 @@ function modelQs(D){
   if (avg && all && msVs(c.c / all, avg.off, Math.sqrt(avg.off * (1 - avg.off) / all)) === "bad") q.push({id: "crash", buyer: "מהשנתון הזה ירדו מהכביש יותר רכבים מהממוצע. שאלו על תאונות ותיקונים גדולים.", seller: "היו לרכב תאונות או תיקונים גדולים?"});
   return q.slice(0, 2);
 }
-function msCard(D){
-  const c = msCohort(D); if (!c) return "";
+function msBody(D){
+  const c = msCohort(D); if (!c) return null;
   const avg = msYearAvg(c.year), rows = [], pc = x => (x * 100).toFixed(x < .1 ? 1 : 0) + "%";
   // 100 cars cannot tell 3% from 5%: in between there is no colour, and the row counts as the average
   const vs = msVs;
@@ -7870,12 +7979,17 @@ function msCard(D){
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
     : bad ? (bad === model.length ? "הדגם הזה, בשנתון הזה, פחות טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה פחות טוב מהממוצע.")
     : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
-  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k, own]) => `<tr><td>${a}</td><td><b class="${own ? "" : k}">${b}</b></td><td><small class="${own ? k : ""}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
+  // the row of «עוד לקונים» says the verdict in two or three words (B2)
+  const short = !avg ? "" : good && bad ? "תלוי במדד" : good ? "טוב מהממוצע" : bad ? "פחות טוב מהממוצע" : "קרוב לממוצע";
+  return {short, html: `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k, own]) => `<tr><td>${a}</td><td><b class="${own ? "" : k}">${b}</b></td><td><small class="${own ? k : ""}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`};
 }
+function msCard(D){ const m = msBody(D); return m ? card("איך הדגם הזה מחזיק", "chart", "teal", m.html) : ""; }
+// the row of «עוד לקונים» (B2) carries the id the late fill looks for, so a row drawn before the model figures came is replaced once they do
+const msRow = D => { const m = msBody(D); return m ? moreRow("איך הדגם הזה מחזיק", m.short || "נתוני הדגם", m.html, ' id="mstat"') : ""; };
 function fillModelStats(){
   const el = document.getElementById("mstat"); if (!el || !current) return;
   const D = current;
-  loadModelStats().then(() => { if (current === D && el.isConnected && !el.innerHTML) el.innerHTML = msCard(D); });
+  loadModelStats().then(() => { if (current !== D || !el.isConnected || el.innerHTML) return; if (!el.classList.contains("bm-ms")) { el.innerHTML = msCard(D); return; } const r = msRow(D); if (r) el.outerHTML = r; });
 }
 let MARKET = null, MK = {mode: "year", sel: null};
 async function loadMarket(){

@@ -236,16 +236,16 @@ async function buyChecks(page, fx, label, out) {
   const ex = fx.buy, shot = async (sel, name) => { if (!out) return; const el = await page.$(sel); if (el) await el.screenshot({ path: path.join(out, `${fx.name}-${name}.png`) }); };
   if (out) await page.addStyleTag({ content: "#bnav,.skip,#toast{display:none!important}.chead,.tabs{position:static!important}" });   // the bottom bar and the sticky head would cover the card in its picture
   await page.click(".tabs [data-tab=buy]"); await page.waitForTimeout(300);
-  await shot("#tabpanel .buyer-card", "stages");
-  const b = await page.evaluate(() => ({ rows: transferCheck(current).map((r) => r.k + ":" + r.t), pub: transferCheck(current, true).map((r) => r.t), msg: sellerText(current), chips: document.querySelectorAll(".bchips [data-bstage]").length }));
-  if (b.chips !== 4) fail(`[${label}] the buy tab shows ${b.chips} stage chips, not 4`);
+  await shot("#tabpanel .buyer-card, #tabpanel section.bl", "stages");   // the four stages: in the buyer guide's chips, or since version B2 in the one list
+  const b = await page.evaluate(() => ({ rows: transferCheck(current).map((r) => r.k + ":" + r.t), pub: transferCheck(current, true).map((r) => r.t), msg: sellerText(current), chips: document.querySelectorAll("#tabpanel [data-bstage]").length }));
+  if (b.chips !== 4) fail(`[${label}] the buy tab shows ${b.chips} stages, not 4`);
   if (ex.transfer && !b.rows.some((r) => ex.transfer.test(r))) fail(`[${label}] no transfer row matches ${ex.transfer}: ${b.rows.join(" | ")}`);
   if (/תג חניה לנכה|לרכב יש תג/.test(await page.evaluate(() => buyPrint(current)))) fail(`[${label}] the disabled-parking tag reaches the checklist PDF`);
   if (b.pub.some((t) => /נכה/.test(t)) || /נכה/.test(b.msg)) fail(`[${label}] the disabled-parking tag reaches a report or the seller message`);
   if (/לוחית/.test(b.msg)) fail(`[${label}] the seller message names לוחית without the buyer ticking it`);
   await page.click("[data-bm=msg]"); await page.waitForTimeout(150);
   if (!(await page.$("#smsg:not([hidden]) #smPrev"))) fail(`[${label}] the seller message did not open`);
-  await shot("#tabpanel .buyer-card", "seller-msg");
+  await shot("#tabpanel .buyer-card, #tabpanel section.bl", "seller-msg");
   if (fx.app) { await page.click("[data-bm=wa]"); const sh = await page.evaluate(() => window.__app.shared); if (sh.length !== 1 || !/^היי, ראיתי את המודעה/.test(sh[0])) fail(`[${label}] in the app the seller message did not reach the share menu: ${JSON.stringify(sh)}`); }
   await page.click("[data-bm=msg]");
   if (ex.km) {
