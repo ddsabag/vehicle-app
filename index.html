@@ -442,7 +442,7 @@ footer a{color:var(--accent)}
 .report .ckl summary .chev{display:none}.report .bstep summary::after{display:none}
 /* the car page, version B (app design review 22.12, spec B1): four facts under the name (fx4), the findings and the rest as rows (fnd) in two cards
    (fx), two action rows (fx-act). Colours, corners and shadows stay in the shared tokens, so the look chosen later changes them in one place */
-.fx4{display:grid;grid-template-columns:repeat(auto-fit,minmax(3.9rem,auto));justify-content:space-between;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
+.fx4{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 14px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
 .fx4 div{min-width:0}.fx4 dt{font-size:.8125rem;line-height:1.35;color:var(--muted)}
 .fx4 dd{margin:1px 0 0;font:500 1rem/1.35 var(--f-num);white-space:nowrap;font-variant-numeric:tabular-nums}.fx4 dd.w{font-family:var(--f-body);font-weight:700}
 .fx4 .bad dd{color:var(--bad)}.fx4 .warn dd{color:var(--warn)}
@@ -461,7 +461,7 @@ div.fnd.fnd-open{align-items:flex-start}.fnd-open>svg.i{margin-top:2px}.fnd-open
 .fnd-body{padding:0 10px 14px;padding-inline-start:44px;display:grid;gap:8px}.fnd-body p{margin:0}
 .fnd-src{font-size:.875rem;line-height:1.45;color:var(--muted)}
 .fnd-card{padding:2px 10px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.fnd.np .t{display:block}.fnd .v{flex:none;font-size:.875rem;font-weight:700;color:var(--fg)}
+.fnd.np .t{display:block;font-size:1rem}.fnd .v{flex:none;font-size:.875rem;font-weight:700;color:var(--fg)}
 /* a hairline between rows, from under the icon; none beside a red row, and edge to edge between the rows of «עוד על הרכב» */
 .fx :is(.fnd,.ckl)+:is(.fnd,.ckl)::before{content:"";position:absolute;top:0;inset-inline:44px 10px;height:1px;background:var(--line)}
 .fx .fnd.bad+*::before,.fx .fnd.bad::before{display:none}.fx .fnd.np+.fnd.np::before{inset-inline:10px}
@@ -3643,8 +3643,9 @@ function srcFoot(){
   const names = {active: "רכבים פעילים", tech: "היסטוריה טכנית", owners: "בעלויות", recalls: "ריקולים", wltp: "מפרטים"};
   // the ownership register is empty at the ministry for now and our own copy fills in; only warn when this car really lacks the data
   const hasOwn = current && current.own && current.own.length;
+  const sa = current && current.staleAt;   // this check's oldest stored copy, when the ministry did not answer
   const down = st ? Object.keys(st.sets).filter(k => !st.sets[k].ok && !(k === "owners" && hasOwn)).map(k => names[k]) : [];
-  return `<p class="src-foot" id="srcFoot">המידע נשלף מנתוני משרד התחבורה ב-data.gov.il${a && a.modified ? `, המאגר הראשי עודכן ב-${fmtDay(a.modified)}` : ""}.${down.length ? `<br>מאגרי המשרד האלה אינם מגיבים כרגע, ולכן ייתכן שחסר מידע: ${down.join(", ")}.` : ""}${STALE_AT ? `<br><b>המשרד לא ענה, והמידע נלקח מעותק שמור מ-${fmtDay(STALE_AT)}.</b>` : ""}<span class="sf-l"><br>לוחית אינה קשורה למשרד התחבורה, והמידע אינו מחליף נסח רישום רשמי או בדיקה במכון מורשה.</span></p>`;
+  return `<p class="src-foot" id="srcFoot">המידע נשלף מנתוני משרד התחבורה ב-data.gov.il${a && a.modified ? `, המאגר הראשי עודכן ב-${fmtDay(a.modified)}` : ""}.${down.length ? `<br>מאגרי המשרד האלה אינם מגיבים כרגע, ולכן ייתכן שחסר מידע: ${down.join(", ")}.` : ""}${sa ? `<br><b>המשרד לא ענה, והמידע נלקח מעותק שמור מ-${fmtDay(sa)}.</b>` : ""}<span class="sf-l"><br>לוחית אינה קשורה למשרד התחבורה, והמידע אינו מחליף נסח רישום רשמי או בדיקה במכון מורשה.</span></p>`;
 }
 async function loadStatus(){
   if (DATA_STATUS) return;
@@ -4644,8 +4645,10 @@ function findRow(D, i){
 // a finding the recalls tab says in full: the row goes there, as its banner did; on paper it is a plain row with the banner's whole text
 const findTab = (k, icon, t, sub, body) => reportBuild ? `<div class="fnd ${k} fnd-open">${ico(icon)}<span class="t"><b>${t}</b><span class="fnd-txt">${body}</span></span></div>`
   : `<button type="button" class="fnd ${k}" data-tab="recalls">${ico(icon)}<span class="t"><b>${t}</b><small>${sub}</small></span>${FND_CHEV}</button>`;
-const RECALL_FIX = "התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב";
+const RECALL_FIX = "התיקון בדרך כלל ללא עלות אצל היבואן";
 const partialData = D => (D.errs && D.errs.some(x => x.key !== "recall")) || D.modelErr;
+// the overview's two cards (ui-contract.json, overview)
+const FX_FIND = "מה עלה בבדיקה", FX_MORE = "עוד על הרכב";
 function findCard(D, ins){
   const top = [], bad = [], warn = [], ok = [], plain = [], info = [];
   const fr = D.isCancelled ? [] : pendingRecalls(D), recTab = recTabOf(D);
@@ -4670,7 +4673,7 @@ function findCard(D, ins){
     plain.push(reportBuild ? info.join("") : `<details class="fnd more"><summary>${ico("info")}<span class="t"><b>עוד ${info.length === 1 ? "פרט אחד" : info.length + " פרטים"}</b><small>${t}</small></span>${FND_CHEV}</summary><div class="fnd-in">${info.join("")}</div></details>`);
   }
   const rows = [...top, ...bad, ...warn, ...ok, ...plain], n = bad.length + warn.length + (D.recallUnknown ? 1 : 0);
-  return rows.length ? `<section class="card fx"><div class="head"><h2>מה עלה בבדיקה</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
+  return rows.length ? `<section class="card fx"><div class="head"><h2>${FX_FIND}</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
 }
 /* the other tabs keep one thin line for what must never be missed: an open recall (not in the recalls tab, which holds it), a recall list that did
    not answer, data that came back partial */
@@ -4758,7 +4761,7 @@ function tabOverview(D){
     ${ban ? "" : `<p class="note">משקל הנגרר המותר כולל את המטען שבו. כדי לגרור צריך וו גרירה מאושר ורשום ברישיון הרכב.</p>`}`));
   }
   const mr = more.filter(Boolean);
-  if (mr.length) html.push(`<section class="card fx fx-more"><div class="head"><h2>עוד על הרכב</h2></div>${mr.join("")}</section>`);
+  if (mr.length) html.push(`<section class="card fx fx-more"><div class="head"><h2>${FX_MORE}</h2></div>${mr.join("")}</section>`);
   // two actions: a file for the car (fileOk: not on paper, a sample, a shared report or the owner's own car), and the share (not on the owner's own
   // car, whose header holds "מסמכים")
   { const fc = fileCta(D); if (fc) html.push(`<section class="card fx-act">${fc}</section>`); }
