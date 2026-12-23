@@ -307,26 +307,40 @@ async function startBrowser() {
   if (LOCAL_MOCK) await ctx.route(/data\.gov\.il/, route => LOCAL_MOCK.hang && LOCAL_MOCK.hang(route.request().url()) ? null : route.fulfill({status: 200, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(LOCAL_MOCK.answer(route.request().url()))}));   // local harness test only
   if (LOCAL_MOCK && LOCAL_MOCK.rawFile) await ctx.route(/raw\.githubusercontent\.com/, route => { const f = LOCAL_MOCK.rawFile(route.request().url()); return f ? route.fulfill({status: 200, contentType: f.type, headers: {"access-control-allow-origin": "*"}, body: f.body}) : route.fulfill({status: 404, body: ""}); });
 }
+// version B of the car page (app design review 22.12.2026): four facts under the name (dl.fx4) in place of the pills, the findings as the rows of one
+// card, and most cards as rows that open in place and carry the card's old name (data-card). Both pages are read into one shape, so one set of
+// checks serves both
+const FX = html.includes('<dl class="fx4"');
 function collect(deep) {
   const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim();
   const panel = document.querySelector("#tabpanel");
-  const cards = panel ? [...panel.querySelectorAll("section.card")].map(c => ({
-    title: T(c.querySelector(".head h2")), count: T(c.querySelector(".head .count")),
-    facts: [...c.querySelectorAll("dl.facts > div")].map(d => [T(d.querySelector("dt")), T(d.querySelector("dd"))]),
-    text: T(c.querySelector(".fold-body")),
-    recalls: [...c.querySelectorAll(".recall")].map(r => ({b: T(r.querySelector("b")), note: T(r.querySelector(".note"))})),
-    rlist: [...c.querySelectorAll(".rlist > li")].map(li => ({dim: li.classList.contains("dim"), time: T(li.querySelector("time")), pill: T(li.querySelector(".pill")), b: T(li.querySelector(":scope > b")), note: T(li.querySelector(":scope > .note"))})),
-    timeline: [...c.querySelectorAll(".timeline > li")].map(li => ({time: T(li.querySelector("time")), text: T(li.querySelectorAll(":scope > span")[1]), dur: T(li.querySelector(".dur"))})), ownNow: T(c.querySelector(".own-now b")),
-    grid: [...c.querySelectorAll(".tow-grid > *")].map(d => ({k: T(d.querySelector(".k")), v: T(d.querySelector(".v"))})),
-    hook: T(c.querySelector(".hook-box")), ban: T(c.querySelector(".tow-ban")), firstOwn: T(c.querySelector(".first-own b")),
-    items: [...c.querySelectorAll(".insights > li")].map(li => T(li.querySelector("b"))),
-    stl: [...c.querySelectorAll(".stl-h b")].map(T),
-    steps: [...c.querySelectorAll(".bsteps > li.st")].map(li => ({t: T(li.querySelector("summary b")), body: T(li.querySelector(".bs-body"))})),   // the buy plan's steps
+  // what sits in a row with a card's name belongs to that row alone, not to the card around it
+  const BOX = "section.card, [data-card]";
+  const cards = panel ? [...panel.querySelectorAll(BOX)].map(c => { const all = q => [...c.querySelectorAll(q)].filter(e => e.closest(BOX) === c), one = q => all(q)[0]; return {
+    title: c.dataset.card || T(one(".head h2")), count: T(one(".head .count")), val: T(c.querySelector(":scope > summary .v")),   // val: what a closed row says
+    // the findings card: the number beside its title, its amber and red rows, and the closed row that folds the plain facts with what it folds
+    head: T(one(".head small")), flagged: c.querySelectorAll(":scope > .fnd.bad, :scope > .fnd.warn, :scope > .ckl.warn").length,
+    more: all("details.fnd.more").map(d => ({t: T(d.querySelector("summary b")), s: T(d.querySelector("summary small")), in: [...d.querySelectorAll(".fnd-in > details.fnd > summary .t b")].map(T)}))[0] || null,
+    facts: all("dl.facts > div").map(d => [T(d.querySelector("dt")), T(d.querySelector("dd"))]),
+    text: T(one(".fold-body") || (c.dataset.card ? c.querySelector(".fnd-card") || c : null)),
+    recalls: all(".recall").map(r => ({b: T(r.querySelector("b")), note: T(r.querySelector(".note"))})),
+    rlist: all(".rlist > li").map(li => ({dim: li.classList.contains("dim"), time: T(li.querySelector("time")), pill: T(li.querySelector(".pill")), b: T(li.querySelector(":scope > b")), note: T(li.querySelector(":scope > .note"))})),
+    timeline: all(".timeline > li").map(li => ({time: T(li.querySelector("time")), text: T(li.querySelectorAll(":scope > span")[1]), dur: T(li.querySelector(".dur"))})), ownNow: T(one(".own-now b")),
+    // version B's value card writes its range under its title and the list price as a line
+    grid: [...all(".tow-grid > *").map(d => ({k: T(d.querySelector(".k")), v: T(d.querySelector(".v"))})), ...all(".bv-n").map(e => ({k: T(one(".head h2")), v: T(e)})), ...all(".bv-new").map(e => ({k: T(e).split(":")[0], v: T(e.querySelector("bdi"))}))],
+    hook: T(one(".hook-box")), ban: T(one(".tow-ban")), firstOwn: T(one(".first-own b")),
+    items: [...all(".insights > li").map(li => T(li.querySelector("b"))), ...all("details.fnd:not(.more)").map(d => T(d.querySelector("summary .t b")))],
+    marks: all(".insights > li").map(li => li.classList.contains("ok") ? "ok" : "warn"),
+    finds: all("details.fnd:not(.more)").map(d => ({t: T(d.querySelector("summary .t b")), p: T(d.querySelector(".fnd-body"))})),
+    stl: all(".stl-h b").map(T),
+    steps: all(".bsteps > li.st").map(li => ({t: T(li.querySelector("summary b")), body: T(li.querySelector(".bs-body"))})),   // the buy plan's steps
     // "אפשר להעביר בעלות?": its summary and rows (a row's class is its mark: ok, bad, warn, unk, info), in the buyer card and in the fourth stage
-    xfer: [...c.querySelectorAll(".xfer")].map(x => ({sum: T(x.querySelector(".xsum")), rows: [...x.querySelectorAll(".xrows > li")].map(li => ({k: li.className, t: T(li.querySelectorAll(":scope > span")[1])}))})),
-    notes: [...c.querySelectorAll("p.note")].map(T),
-  })) : [];
+    xfer: all(".xfer").map(x => ({sum: T(x.querySelector(".xsum")), rows: [...x.querySelectorAll(".xrows > li")].map(li => ({k: li.className, t: T(li.querySelectorAll(":scope > span")[1])}))})),
+    notes: all("p.note").map(T),
+  }; }) : [];
   const stats = panel ? [...panel.querySelectorAll(".stats .stat")].map(s => ({k: T(s.querySelector(".k")), v: T(s.querySelector(".v"))})) : [];
+  // version B: the thin lines above the other tabs (an open recall, recall data or a register that did not load), and what every row says closed
+  const lines = panel ? [...panel.querySelectorAll(".fnd-line")].map(T) : [], rows = panel ? [...panel.querySelectorAll(".fnd.np")].map(r => ({t: T(r.querySelector(".t")), v: T(r.querySelector(".v"))})) : [];
   // the deep audit's reader gets the panel as lines (a line per block, ": " after a label, a space after any other element); the rules use text
   const read = !deep || !panel ? "" : (() => { const c = panel.cloneNode(true);
     // an icon that carries a yes or a no becomes a mark (a safety system the model lacks is listed crossed out, not left out)
@@ -337,7 +351,7 @@ function collect(deep) {
       if (t !== "DD") e.before(document.createTextNode(block || t === "DT" ? "\n" : " "));
       e.after(document.createTextNode(t === "DT" ? ": " : block || t === "DD" ? "\n" : " ")); });
     return c.textContent.split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"); })();
-  return {cards, stats, text: T(panel), ...(deep ? {read} : {})};
+  return {cards, stats, lines, rows, text: T(panel), ...(deep ? {read} : {})};
 }
 // the register a request asks, by its id: the page's own keys ("tech"), "model.wltp" for a model list, "other" for anything else; ".count" = only its row count
 const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) || [])[1], s = SETS.find(x => x.id === id), m = Object.keys(MODEL).find(k => MODEL[k] === id); return (s ? s.key : m ? "model." + m : "other") + (/[?&]limit=0(&|$)/.test(u) ? ".count" : ""); };
@@ -360,8 +374,12 @@ async function readPage(plate) {
     await page.waitForTimeout(1200);
     const head = await page.evaluate(() => {
       const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim(), o = document.querySelector("#out");
-      return {title: T(o.querySelector(".id-title")), sub: T(o.querySelector(".id-sub")), pills: [...o.querySelectorAll(".id-card .pill")].map(T), drive: T(o.querySelector(".id-card .pill.drive")),
-        banners: [...o.querySelectorAll(".alert-banner")].map(T), msgs: [...o.querySelectorAll(".side .msg, .side p.msg")].map(T),
+      // version B: the fuel closes the grey line, a banner that led to the recalls tab is a row of the findings that leads there, and a "did not load"
+      // message is an open row
+      const last = T([...o.querySelectorAll(".id-sub > bdi")].pop()), fuel = ["חשמלי", "פלאג-אין", "היברידי", "דיזל", "גז טבעי", "גפ״מ", "בנזין"].includes(last) ? last : "";
+      return {title: T(o.querySelector(".id-title")), sub: T(o.querySelector(".id-sub")), pills: [...o.querySelectorAll(".id-card .pill")].map(T), drive: T(o.querySelector(".id-card .pill.drive")) || fuel,
+        facts4: [...o.querySelectorAll("dl.fx4 > div")].map(d => ({k: T(d.querySelector("dt")), v: T(d.querySelector("dd")), cls: d.className})),
+        banners: [...o.querySelectorAll('.alert-banner, button.fnd[data-tab="recalls"]:not(.fnd-line)')].map(T), msgs: [...o.querySelectorAll(".side .msg, .side p.msg, .fnd-open[role=status]")].map(T),
         errs: typeof current !== "undefined" && current && current.errs ? current.errs.map(s => s.key) : [],
         // what the page knows it lacks: registers (not the recall list when it is empty for every car, recallEmpty below), "model" = a model
         // list, "catalog" = the catalogue's recalls of the maker
@@ -564,14 +582,17 @@ function compare(c, X, P) {
     if (w1 && w1 !== want.trim()) NOTES.push(`${c.id}: the register writes the VIN with runs of white space (${shape(want)}), compared with them collapsed as a page shows them`);
     check(c, "identity.vin", !w1 || vin.includes(w1), "(vin hidden)", "(vin hidden)", w1 ? `register VIN (${shape(want)}) not found in the card${!card ? " (no ID card)" : /מספר שלדה/.test(vin) ? "" : " (the card shows no VIN)"}` : ""); }
   // status: which register is the car, and the public register's hold
-  const pills = P.head.pills.join(" | "), regs = `primary=${X.primary} registers=${X.mains.join(",")}${X.lent.size ? " lent=" + [...X.lent].join(",") : ""}`;
-  check(c, "status.inactive_pill", inactive === P.head.pills.includes("לא פעיל"), pills, inactive ? "לא פעיל" : "(no inactive pill)", regs);
-  check(c, "status.cancel_pill", cancelled === P.head.pills.includes("ירד מהכביש") && cancelled === P.head.banners.some(b => /הרכב ירד מהכביש/.test(b)), pills + " || " + P.head.banners.join(" | ").slice(0, 80), cancelled ? "pill+banner ירד מהכביש" : "(none)", regs + (X.gone ? " public=permanent" : ""));
+  const fact4 = k => (P.head.facts4.find(f => f.k === k) || {v: ""}).v, pills = FX ? P.head.facts4.map(f => `${f.k} ${f.v}`).join(" | ") + " || " + ins.join(" | ").slice(0, 80) : P.head.pills.join(" | "), regs = `primary=${X.primary} registers=${X.mains.join(",")}${X.lent.size ? " lent=" + [...X.lent].join(",") : ""}`;
+  // version B has no pills: a status is a row of the findings, and "off the road" is the banner alone
+  if (FX) check(c, "identity.year_fact", sp(fact4("שנה")) === sp(R.shnat_yitzur || ""), fact4("שנה"), R.shnat_yitzur || "(not shown)", "");
+  check(c, "status.inactive_pill", inactive === (FX ? ins.includes("הרכב לא פעיל") : P.head.pills.includes("לא פעיל")), pills, inactive ? "לא פעיל" : "(not said to be inactive)", regs);
+  check(c, "status.cancel_pill", (FX || cancelled === P.head.pills.includes("ירד מהכביש")) && cancelled === P.head.banners.some(b => /הרכב ירד מהכביש/.test(b)), pills + " || " + P.head.banners.join(" | ").slice(0, 80), cancelled ? "pill+banner ירד מהכביש" : "(none)", regs + (X.gone ? " public=permanent" : ""));
   { const pub = (X.sets.public || [])[0], st = pub ? `public bitul_cd=${pub.bitul_cd ?? ""} bitul_nm=${pub.bitul_nm || ""}` : "no public row";
-    check(c, "status.hold_pill", hold ? P.head.pills.includes(hold.status) : !P.head.pills.some(p => /^הרישיון מופקד$|^הורד מהכביש/.test(p)), pills, hold ? hold.status : "(no hold pill)", `${regs}; ${st}`);
+    if (!FX) check(c, "status.hold_pill", hold ? P.head.pills.includes(hold.status) : !P.head.pills.some(p => /^הרישיון מופקד$|^הורד מהכביש/.test(p)), pills, hold ? hold.status : "(no hold pill)", `${regs}; ${st}`);
     check(c, "status.hold_insight", hold ? ins.includes(hold.status) : !ins.some(t => /^הרישיון מופקד$|^הורד מהכביש/.test(t)), ins.join(" | ").slice(0, 120), hold ? hold.status : "(none)", st); }
   { const want = imp ? String(X.sets.import[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : "", got = P.head.pills.filter(p => /יבוא/.test(p));
-    check(c, "status.import_pill", imp ? got.includes(want) : !got.length, got.join(" | ") || "(none)", want || "(no import pill)", `in import dataset: ${imp}; ${regs}`); }
+    if (FX) check(c, "status.import_pill", imp === ins.includes("יבוא אישי"), ins.join(" | ").slice(0, 120), imp ? "יבוא אישי" : "(none)", `in import dataset: ${imp}; ${regs}`);   // its kind is checked in "סוג יבוא"
+    else check(c, "status.import_pill", imp ? got.includes(want) : !got.length, got.join(" | ") || "(none)", want || "(no import pill)", `in import dataset: ${imp}; ${regs}`); }
   // 12.11 (full review F1, F2, F7; deep audit 2.11 c086 c099 c048 c053 c056 c060 c064 c066 c001 c025 c043): guards the daily check counts before
   // the 22.11 fixes ship; they sit in site-data-truth.mjs SOFT until then
   const recUnknown = P.head.msgs.some(t => /מידע על ריקולים לא זמין/.test(t));
@@ -584,12 +605,16 @@ function compare(c, X, P) {
   const pubType = pubUse ? sp(pubRow.sug_rechev_nm || R.sug_rechev_nm || "רכב ציבורי") : "";
   if (pubUse || ins.some(t => /במאגר הרכב הציבורי/.test(t)))
     check(c, "status.public_use", pubUse === ins.some(t => /במאגר הרכב הציבורי|מונית/.test(t)), ins.join(" | ").slice(0, 120), pubUse ? `an insight that the car is in the public register (${pubType})` : "(none)", `${regs}; public sug_rechev_nm=${pubRow ? pubRow.sug_rechev_nm || "" : "-"} owner="${R.baalut || ""}"`);
+  // version B: the number beside the findings' title counts the rows that need attention, and the row that folds the plain facts names what it folds
+  if (FX) { const f = cardOf(P, "overview", /^מידע חשוב/), m = f && f.more;
+    if (f) check(c, "insight.count_value", f.head === (f.flagged ? `${f.flagged} לתשומת לב` : ""), f.head || "(no number)", f.flagged ? `${f.flagged} rows` : "(no number)", ins.join(" | ").slice(0, 120));
+    if (m) check(c, "insight.more_value", m.t === (m.in.length === 1 ? "עוד פרט אחד" : `עוד ${m.in.length} פרטים`) && m.s === m.in.join(" · "), `${m.t}: ${m.s}`.slice(0, 160), m.in.join(" · ").slice(0, 160), ""); }
   // F2: "no red flags" is a claim about everything the page knows: never with a rental owner now, a public-register car or recall data that did not load
   { const buyT = (P.tabs.buy || {}).text || "", none = /לא עלו דגלים אדומים/.test(buyT);
     const why = [kindOf(R.baalut) === "rental" && "rental owner now", pubUse && `public register (${pubType})`, recUnknown && "recall data did not load"].filter(Boolean);
-    if (!cancelled && buyT) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
+    if (!cancelled && buyT && (none || !FX)) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
     // a disabled parking tag is personal: counted quietly, never printed
-    if (!cancelled && buyT && X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
+    if (!cancelled && buyT && (none || !FX) && X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
   // "אפשר להעביר בעלות?" (deep audit 12/2026): what the registers show that stops a transfer is a row to settle (bad or warn: an inactive car, a live
   // public registration), a model recall the per-car list cannot answer is a question (unk), and the summary counts the rows to settle. Every block
   // is read: the buyer card's summary and the fourth stage's full list
@@ -606,14 +631,24 @@ function compare(c, X, P) {
         check(c, "status.public_wording", pt.length > 0 && pt.every(t => /הוסב לפרטי/.test(t) !== pubMainR), pt.map(t => t.slice(0, 50)).join(" / ").slice(0, 160),
           pubMainR ? "the vehicle's own public registration: what the transfer needs, not 'converted to private'" : "still registered as public: check it was converted to private", regs); }
       const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|בלי רשימת רכבים/.test(r.t));
-      if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", ""); } }
+      if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", "");
+      // version B: the closed row says how many, or that nothing was found, and "לא נמצא חסם" is a claim about everything the page knows, as "no red
+      // flags" was: never with something the registers show against a transfer, nor when a register that bears on one did not load
+      if (FX) { const row = cardOf(P, "buy", /^אפשר להעביר בעלות/), b = (row && row.xfer[0]) || {sum: "", rows: []}, n = fix(b), clear = !!row && row.val === "לא נמצא חסם";
+        check(c, "status.transfer_value", !!row && row.val === (n === 1 ? "דבר אחד להסדיר" : n ? `${n} דברים להסדיר` : /הבדיקה חלקית/.test(b.sum) ? "בדיקה חלקית" : "לא נמצא חסם"), row ? row.val : "(no row)", `${n} rows to settle: ${b.sum.slice(0, 60)}`, rowsT);
+        const L = X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td), lost = P.head.lost.filter(k => !/^(tech|owners|cont|dpf|model)$/.test(k)), why = [inactive && "registered as inactive", hold && hold.status, L && L.k !== "ok" && "the test is over or not clear", (X.sets.recall || []).length > 0 && "an open recall",
+          pubUse && `public register (${pubType})`, recUnknown && "recall data did not load", lost.length > 0 && `did not load: ${lost.join(", ")}`].filter(Boolean);
+        check(c, "buyer.no_block", !(clear && why.length), row ? row.val : "(no row)", why.length ? `not "nothing found": ${why.join(", ")}` : "(either)", regs);
+        if (X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_block_tag", !(clear && (X.sets.tag || []).length > 0), "", "", "", true); } } }
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
   { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
     if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
   const noBuy = cancelled && !P.head.tabs.includes("buy");   // since 1.42.0 a car off the road has no buy tab at all (index.html renderResult)
   if (!noBuy) { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
     const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
-    check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
+    check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs);
+    if (FX) { const ok = ck ? ck.marks.filter(m => m === "ok").length : 0, no = ck ? ck.marks.length - ok : 0, exV = [ok === 1 ? "תקינה אחת" : ok ? `${ok} תקינות` : "", no ? `${no} לתשומת לב` : ""].filter(Boolean).join(", ");
+      check(c, "status.checks_value", !!exV && ck.val === exV, ck ? ck.val : "(no row)", exV || "(checks)", ck ? ck.items.join(" | ").slice(0, 160) : ""); } }
   // the buy plan follows what the vehicle is (index.html tabBuy, 28.10): an electric one is checked for its battery, charging port and range
   // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets no tab, or one line and no plan
   { const bc = cardOf(P, "buy", /^לפני שקונים$/), st = bc ? bc.steps : [], svc = (P.tabs.buy || {cards: []}).cards.some(x => /^מרווח/.test(x.title));
@@ -654,14 +689,23 @@ function compare(c, X, P) {
     const L = cancelled || X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
     const noTokef = lc.notes.some(t => /לא מראה תאריך תוקף לטסט/.test(t));
     check(c, "test.no_tokef_note", noTokef === (!cancelled && !X.noTest && !L), noTokef ? "note shown" : "(none)", !cancelled && !X.noTest && !L ? "note: no licence date" : "(none)", `tokef_dt=${R.tokef_dt || ""}`);
-    const pill = P.head.pills.find(p => /^טסט|^לא ברור אם הטסט חודש$/.test(p)) || "";
-    const expPill = !L ? "" : L.k === "ok" ? `טסט עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}` : L.k === "bad" ? "טסט לא בתוקף" : "לא ברור אם הטסט חודש";
+    const my = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`, tf = P.head.facts4.find(f => /טסט עד|הטסט פג/.test(f.k));
+    // version B: a fact with its month, red once it is over and amber when it is near or not clear
+    const pill = FX ? (tf ? `${tf.k} ${tf.v}${tf.cls ? ` [${tf.cls}]` : ""}` : "") : P.head.pills.find(p => /^טסט|^לא ברור אם הטסט חודש$/.test(p)) || "";
+    const expPill = !L ? "" : FX ? `${L.k === "bad" ? "הטסט פג" : "טסט עד"} ${my(L.ex)}${L.k === "bad" ? " [bad]" : L.k !== "ok" || L.days <= 60 ? " [warn]" : ""}`
+      : L.k === "ok" ? `טסט עד ${my(L.ex)}` : L.k === "bad" ? "טסט לא בתוקף" : "לא ברור אם הטסט חודש";
+    if (FX) { const m = x => fd(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, ""), road = pickE(R.moed_aliya_lakvish, R.rishum_rishon_dt), v = (cardOf(P, "overview", /^רישוי וטסט$/) || {val: ""}).val;
+      const exV = expL ? `טסט אחרון ${m(R.mivchan_acharon_dt)}` : cancelled && !E(R.bitul_dt) ? `ירד מהכביש ${m(R.bitul_dt)}` : !E(road) ? `עלה לכביש ${m(road)}` : "";
+      check(c, "test.row_value", sp(v) === exV, v || "(nothing)", exV || "(nothing)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""} bitul_dt=${R.bitul_dt || ""} road=${road || ""}`); }
     check(c, "test.pill", pill === expPill, pill || "(none)", expPill || "(none)", `tokef_dt=${R.tokef_dt || ""} mivchan=${R.mivchan_acharon_dt || ""} state=${L ? L.k + " " + L.days + "d" : "-"}`);
     const tIns = ins.filter(t => /^הטסט לא בתוקף$|^לא ברור אם הטסט חודש$|^הטסט מתקרב$/.test(t)).join(" | ");
     const expIns = !L ? "" : L.k === "bad" ? "הטסט לא בתוקף" : L.k !== "ok" ? "לא ברור אם הטסט חודש" : L.days <= 60 ? "הטסט מתקרב" : "";
     check(c, "test.insight", tIns === expIns, tIns || "(none)", expIns || "(none)", `state=${L ? L.k + " " + L.days + "d" : "-"}`); }
   // km
-  { const st = P.tabs.overview.stats, km = st.find(s => s.k === "ק״מ בטסט האחרון"), per = st.find(s => s.k === "ממוצע לשנה"), K = kmMine(R);
+  // version B: the km is one of the four facts, and the yearly pace is said in the km finding, which a car off the road does not get
+  { const st = P.tabs.overview.stats, K = kmMine(R), pace = ((cardOf(P, "overview", /^מידע חשוב/) || {finds: []}).finds.map(f => f.p.match(/כ-([\d,]+) ק״מ בשנה, לעומת/)).find(Boolean) || [])[1];
+    const km = FX ? fact4("ק״מ בטסט") && {v: fact4("ק״מ בטסט")} : st.find(s => s.k === "ק״מ בטסט האחרון"), per = FX ? pace && {v: pace} : st.find(s => s.k === "ממוצע לשנה");
+    if (FX && cancelled) K.per = 0;
     const ev = `km=${R.kilometer_test_aharon || ""} test=${R.mivchan_acharon_dt || ""} road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""}${K.years ? " years=" + K.years.toFixed(2) : ""}`;
     check(c, "km.last_test", K.km ? !!km && N(dig(km.v)) === K.km : !km, km ? km.v : "(no tile)", K.km || "(no tile)", ev);
     check(c, "km.per_year", K.per ? !!per && N(dig(per.v)) === K.per : !per, per ? per.v : "(no tile)", K.per || "(no tile)", ev); }
@@ -690,10 +734,11 @@ function compare(c, X, P) {
     const ev = `log=${own.map(r => `${r.baalut}@${r.baalut_dt}`).join(">")} road=${R.moed_aliya_lakvish || ""} mkoriut=${fo}${extra ? ` +current "${R.baalut}" not in the log` : ""}`;
     if (mirror) NOTES.push(`${c.id}: ownership from the app's mirror (API returned no rows to the app); my API rows=${own.length}`);
     else {
-      const shown = card ? card.count : "";
+      const h4 = fact4("יד"), shown = FX ? (!h4 || /^(לפחות|אצל)/.test(h4) ? h4 : "יד " + h4) : card ? card.count : "";
       check(c, "owners.hands", shown === exp, shown, exp, ev);
       const pill = P.head.pills.find(p => /יד |אצל סוחר/.test(p)) || "";
-      check(c, "owners.hands_pill", pill === exp, pill, exp, "");
+      if (!FX) check(c, "owners.hands_pill", pill === exp, pill, exp, "");
+      else if (card) { const exV = inLog ? `${cancelled ? "האחרון" : "הנוכחי"} מ-${fd(last.baalut_dt)}` : exp; check(c, "owners.row_value", sp(card.val) === sp(exV), card.val || "(nothing)", exV, ev); }
       // the current record carries the register's type when it names another fleet kind (deep audit 12/2026: "rental company now" beside "החכר")
       const regN = r => regK !== "other" && regK !== ownK(r.baalut) ? ` · במאגר הרכבים: ${sp(R.baalut)}` : "";
       const expTl = own.slice().reverse().map((r, i) => `${fd(r.baalut_dt)} ${sp(r.baalut)}${i === 0 && inLog ? regN(r) + (cancelled ? "אחרון" : "נוכחי") : ""}`).join(" / ");
@@ -754,8 +799,15 @@ function compare(c, X, P) {
     const card = cardOf(P, "recalls", /^ריקולים פתוחים לרכב הזה$/), shown = card ? card.recalls.map(r => (r.note.match(/מספר (\d+)/) || [])[1] || "?").sort() : [];
     const ban = P.head.banners.find(b => /ריקול/.test(b) && /פתוח/.test(b)) || "";
     check(c, "recalls.open", ids.join(",") === shown.join(","), shown.join(",") || "(none)", ids.join(",") || "(none)", X.errs.recall ? "my query failed: " + X.errs.recall : (X.sets.recall || []).length > ids.length ? `${(X.sets.recall || []).length} rows for ${ids.length} recalls` : "");
-    const bn = ban ? (/יש ריקול פתוח/.test(ban) ? 1 : N((ban.match(/(\d+) ריקולים/) || [])[1])) : 0;
+    const bn = ban ? (/יש ריקול פתוח|^ריקול פתוח/.test(ban) ? 1 : N((ban.match(/(\d+) ריקולים/) || [])[1])) : 0;
     check(c, "recalls.open_banner", bn === ids.length, ban.slice(0, 60) || "(no banner)", ids.length, "");
+    // version B names the system of a single open recall in the row itself, as its register row or the recall list says it
+    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, (RECALL_LIST.find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
+      check(c, "recalls.open_title", !/^ריקול פתוח: /.test(ban) || !!sys && ban.startsWith("ריקול פתוח: " + sys), ban.slice(0, 60), sys || "(no system named)", ""); }
+    // version B keeps the banner's place on the other tabs by a thin line: an open recall, and recall data that did not load, are never missed there
+    if (FX) { const has = (t, re) => P.tabs[t].lines.some(x => re.test(x)), want = ids.length === 1 ? /^ריקול פתוח/ : new RegExp("^" + ids.length + " ריקולים פתוחים"), others = P.head.tabs.filter(t => t !== "overview" && t !== "recalls" && P.tabs[t]);
+      const off = others.filter(t => has(t, /^(ריקול פתוח|\d+ ריקולים פתוחים)/) !== ids.length > 0 || ids.length > 0 && !has(t, want) || has(t, /^מידע על ריקולים לא זמין/) !== recUnknown);
+      check(c, "recalls.tab_lines", !off.length, off.map(t => `${t}: ${P.tabs[t].lines.join(" | ").slice(0, 60) || "(no line)"}`).join("; "), ids.length ? `the open recall line on ${others.join(", ")}` : recUnknown ? "the line that the recall data did not load" : "(no recall line)", ""); }
     for (const r of X.sets.recall || []) { const s = card && card.recalls.find(x => x.note.includes("מספר " + String(r.RECALL_ID).trim()));
       if (s && !E(r.TAARICH_PTICHA)) check(c, "recalls.open_date", s.note.includes("נפתח ב-" + fd(r.TAARICH_PTICHA)), s.note, "נפתח ב-" + fd(r.TAARICH_PTICHA), ""); } }
   // model recalls: the recall list's rows that name this model, as the app lists them (one entry per defect and build range, the per-car list's reach)
@@ -903,7 +955,7 @@ function compare(c, X, P) {
           const unl = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !pendKey.has(recKey(x.r)));
           if (unl.length) { const ck = cardOf(P, "buy", /^מה נבדק/), items = ck ? ck.items : [], buyT = (P.tabs.buy || {}).text || "", ev = unl.slice(0, 4).map(x => `#${x.r.RECALL_ID} (${x.r.SHNAT_RECALL}) build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ");
             if (ck) check(c, "recalls.checks_unlisted", items.some(t => /בלי רשימת רכבים/.test(t)), items.filter(t => /ריקול/.test(t)).join(" | ").slice(0, 120) || "(no recall row)", "a row: a recall of the production year with no car list", ev);
-            if (buyT) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with no car list", ev); } } }
+            if (buyT && (!FX || /לא עלו דגלים אדומים/.test(buyT))) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with no car list", ev); } } }
     } }
   // settlements: never for a personal import or a car off the road; the banner, the card and the checklist must agree
   { const card = cardOf(P, "recalls", /הסדר פשרה/), list = card ? card.stl : [];
@@ -945,6 +997,8 @@ function compare(c, X, P) {
     const yr = (card.notes.join(" ").match(/לפי נתוני הדגם משנת (\d{4})/) || [])[1] || "";
     check(c, "tow.limits", outs.some(o => o.shown === shown), shown, [...new Set(outs.map(o => o.shown))].join(" or "),
       `car ${R.sug_degem || ""} ${sp(R.kinuy_mishari)} ${y} ${R.ramat_gimur || ""}${hk ? ` hook "${hk.text}"` : ""}; model rows: ${MT.map(r => `${r.sug_degem || "?"}/${sp(r.kinuy_mishari)}/${r.shnat_yitzur}/${sp(r.ramat_gimur)}:${r.kosher_grira_im_blamim ?? ""}/${r.kosher_grira_bli_blamim ?? ""}`).join(", ").slice(0, 260)}`);
+    if (FX) { const n = shown.split("/").find(x => /^\d+$/.test(x)), exV = shown === "ban" ? "0 ק״ג" : shown === "none" ? "אין נתון" : shown.startsWith("0/0") ? "לא ברור" : n ? `${n} ק״ג` : "";
+      check(c, "tow.row_value", sp(card.val).replace(/,/g, "") === exV, card.val || "(nothing)", exV, `inside: ${shown}`); }
     check(c, "tow.year_note", outs.some(o => o.year === yr), yr || "(no year note)", [...new Set(outs.map(o => o.year || "(no year note)"))].join(" or "), "");
     // the hook box (registration's own towing-hook field), not beside the 0/0 ban
     if (hk && shown !== "ban") check(c, "tow.hook", hk.none ? /^לא מותקן וו גרירה/.test(card.hook) : /^מותקן וו גרירה/.test(card.hook), card.hook, hk.none ? "לא מותקן וו גרירה" : "מותקן וו גרירה " + hk.text, `${hk.k}=${hk.text}`); }
@@ -989,6 +1043,7 @@ function compare(c, X, P) {
   { const mods = cardOf(P, "overview", /^שינויים ברכב$/), f = l => { const x = mods && mods.facts.find(([k]) => k === l); return x ? x[1] : ""; };
     for (const [l, k] of [["שינוי מבנה", "shinui_mivne_ind"], ["התקנת גפ״מ (גז)", "gapam_ind"], ["שינוי צבע", "shnui_zeva_ind"], ["שינוי מידת צמיגים", "shinui_zmig_ind"]]) {
       const ex = E(R[k]) ? "" : String(R[k]).trim() === "1" ? "כן" : "לא"; check(c, "mods." + k, sp(f(l)) === ex, f(l), ex, ""); }
+    if (FX && mods) { const exV = mods.facts.some(([, x]) => x === "כן") ? "נרשמו" : "לא נרשמו"; check(c, "mods.row_value", mods.val === exV, mods.val || "(nothing)", exV, ""); }
     // "מה נבדק" has a changes line only when the register has the flags: a vehicle without them (no technical row) was not checked for changes,
     // so the line is left out rather than ticked "none" (index.html modsOf, 28.10)
     { const ck = cardOf(P, "buy", /^מה נבדק/), MK = ["shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"];
@@ -1018,8 +1073,9 @@ function compare(c, X, P) {
     check(c, "price.list", ex.length ? ex.includes(sh) : !sh, sh || "(none)", ex.join(" / ") || (imp ? "(none: a personal import)" : cancelled ? "(none: off the road)" : "(none)"), `price rows for model=${(X.price || []).length}, years=${[...new Set((X.price || []).map(r => r.shnat_yitzur))].sort().join(",")}`);
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
       check(c, "price.borrowed_note", expN.includes(note), note ? "note shown" : "(none)", expN.map(b => b ? "note: the price of another year or type" : "(none)").join(" or "), cand.map(x => `${x.r.sug_degem || ""}/${x.r.shnat_yitzur}/${sp(x.r.ramat_gimur)}`).join(" | "));
-      const vt = (g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {}).v || "";
-      check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && /\d+–\d+/.test(vt), vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", "");
+      const vg = g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {k: "", v: ""}, vt = vg.v;
+      // version B says so in the title and in the line under the price
+      check(c, "value.labelled_estimate", (FX ? /\(הערכה\)/.test(vg.k) && card.notes.some(t => /^הערכה לפי מחירון/.test(t)) : /הערכה בלבד/.test(card.text)) && /\d+–\d+/.test(vt), `${FX ? vg.k + " " : ""}${vt} / ${(card.notes.slice(-1)[0] || "").slice(0, 40)}`, FX ? "a range under '(הערכה)', and a line on what it is made of" : "range + 'הערכה בלבד'", "");
       // an inactive car's range is a car on the road's: the card says so (deep audit 12/2026: a car off the road since 2017 valued as one that drives)
       if (inactive && /\d+–\d+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs);
       // so is a public registration that stands: the range is a private car's (deep audit 12/2026: two taxis of 2026 valued as private cars)
@@ -1027,15 +1083,23 @@ function compare(c, X, P) {
     else { const want = cancelled ? "הרכב ירד מהכביש, ולכן אין לו הערכת שווי." : imp ? "מחירון היבואן הרשמי לא חל על רכב ביבוא אישי, ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי.";
       // since 1.39 the card also holds the asking-price field and the save button, so the sentence is read inside it; a car off the road has no price card
       const vf = sp(card.text); check(c, "value.fallback", (cancelled && !vf) || (vf.includes(want) && !/\d+–\d+/.test(vf)), vf.slice(Math.max(0, vf.indexOf("אין") - 10), Math.max(0, vf.indexOf("אין")) + 80) || vf.slice(0, 80), want, ""); } }
-  // cars of this model and year on the road (modelstats, monthly) vs a live count of the active register
-  { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), m = ms ? (ms.text.match(/\(([\d,]+) רכבים פעילים משנתון (\d{4})/) || null) : null;
+  // version B: the overview's row says the range of the buy tab, and is not there without one
+  if (FX) { const rg = t => (String(t || "").match(/\d+–\d+/) || [""])[0], row = P.tabs.overview.rows.find(r => /^שווי היום/.test(r.t)), b = rg(((cardOf(P, "buy", /^המחיר$/) || {grid: []}).grid.find(x => /^שווי היום/.test(x.k)) || {}).v);
+    check(c, "value.row_value", row ? !!b && rg(row.v) === b : !b, row ? row.v : "(no row)", b || "(no row)", "the overview's row beside the buy tab"); }
+  // cars of this model and year (modelstats, monthly: on the road and off it) vs a live count of the active register
+  { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;
+    // version B: the closed row says the verdict in two or three words
+    if (FX && ms) { const v = (ms.text.match(/^(?:במדד אחד הדגם הזה|הדגם הזה, בשנתון הזה,|בסך הכול הדגם הזה) [^.]*\./) || [""])[0], exV = !v ? "נתוני הדגם" : /^במדד אחד/.test(v) ? "תלוי במדד" : /פחות טוב מהממוצע/.test(v) ? "פחות טוב מהממוצע" : /טוב מהממוצע/.test(v) ? "טוב מהממוצע" : "קרוב לממוצע";
+      check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, v); }
     if (m && X.cohort != null) { const sh = N(m[1]); check(c, "counts.model_year_active", sh >= X.cohort * 0.85, sh, `>= ~${X.cohort} (active rows with kinuy_mishari="${R.kinuy_mishari}" and year ${y})`, "");
       if (sh > X.cohort * 2.5 + 50) NOTES.push(`${c.id}: "איך הדגם הזה מחזיק" counts ${sh} cars for ${sp(R.kinuy_mishari)} ${y}, of which ${X.cohort} carry this exact model name (variants folded together)`); } }
   // "partial data" message: said when, and only when, the page lacks a register or a model list (its missing recall list has words of its own).
   // By now the page was opened again (the run's later looks), so one that still lacks a register that answers me is a finding by itself
   { const said = P.head.msgs.some(t => /חלק ממאגרי משרד התחבורה לא ענו/.test(t)), tells = P.head.lost.some(k => k !== "recall" && k !== "catalog"), miss = lacks(P, X).filter(k => k !== "catalog");
     check(c, "message.partial_data", !miss.length && said === tells, said ? "partial-data message shown" : "(none)", miss.length ? `a page with every register (it lacks ${miss.join(", ")}, which answered my reads)` : tells ? "message" : "(none)",
-      `the page lacks ${P.head.lost.join(", ") || "nothing"}; my failed reads: ${Object.keys(X.errs).join(", ") || "none"}`); }
+      `the page lacks ${P.head.lost.join(", ") || "nothing"}; my failed reads: ${Object.keys(X.errs).join(", ") || "none"}`);
+    if (FX) { const off = P.head.tabs.filter(t => t !== "overview" && P.tabs[t] && P.tabs[t].lines.some(x => /^חלק ממאגרי משרד התחבורה לא ענו/.test(x)) !== said);
+      check(c, "message.tab_lines", !off.length, off.map(t => `${t}: ${P.tabs[t].lines.join(" | ").slice(0, 60) || "(no line)"}`).join("; "), said ? "the partial-data line on every other tab" : "(no such line)", ""); } }
 }
 
 /* ---------- the monthly deep audit's snapshot (DEEP_OUT=<dir>, deep-audit.mjs) ----------
@@ -1052,7 +1116,7 @@ function deepSnap(c, X, P, mis) {
   const R = X.R || {}, clean = deepClean([c.plate, R.misgeret, R.mispar_shilda, R.shilda, R.mispar_manoa]);
   const row = o => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => !PRIV.test(k) && !E(v)).map(([k, v]) => [k, clean(String(v).trim().slice(0, 120))]));
   const rows = (a, n) => (a || []).slice(0, n).map(row), cut = (t, n) => { t = clean(t); return t.length > n ? t.slice(0, n) + "…" : t; };
-  const H = P.head, head = {title: H.title, sub: H.sub, pills: H.pills, banners: H.banners, msgs: H.msgs, line: H.line && {state: H.line.state, title: H.line.title, text: H.line.text}, tabs: H.tabs};
+  const H = P.head, head = {title: H.title, sub: H.sub, pills: FX ? H.facts4.map(f => `${f.k}: ${f.v}`) : H.pills, banners: H.banners, msgs: H.msgs, line: H.line && {state: H.line.state, title: H.line.title, text: H.line.text}, tabs: H.tabs};
   const snap = {id: c.id, from: c.from, primary: X.primary, mains: X.mains, cancelled: !!X.cancelled, publicGone: !!X.gone, noTest: !!X.noTest, datesFrom: X.datesFrom || null,
     car: {maker: clean(sp(R.tozeret_nm)), model: clean(sp(R.kinuy_mishari || R.degem_nm)), year: clean(R.shnat_yitzur || "")},
     page: {head: JSON.parse(JSON.stringify(head, (k, v) => typeof v === "string" ? clean(v) : v)), tabs: Object.fromEntries(Object.entries(P.tabs).map(([k, t]) => [k, cut(t.read || t.text, 6000)]))},
