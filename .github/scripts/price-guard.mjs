@@ -21,8 +21,9 @@ const MAKERS = ["TOYOTA", "HYUNDAI", "KIA", "MAZDA", "SKODA", "SEAT", "VOLKSWAGE
   "CHEVROLET", "JEEP", "CHRYSLER", "DODGE", "CADILLAC", "BUICK", "GMC", "BMW", "MERCEDES", "MERCEDES-BENZ", "AUDI", "PORSCHE", "VOLVO", "JAGUAR", "LAND ROVER", "TESLA", "BYD", "MG", "CHERY", "GEELY", "ISUZU"];
 const flat = s => String(s || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
 const MAKER_FLAT = new Set(MAKERS.map(flat));
-/* a name that says nothing: one sign repeated three times or more ("11111", "JJJJJJ"; TT and CC are cars), or the maker's own name again */
-export const notAName = name => /^(.)\1{2,}$/.test(flat(name)) || MAKER_FLAT.has(flat(name));
+/* a name that says nothing: one sign repeated three times or more ("11111", "JJJJJJ"; TT and CC are cars), "TEST" (BYD, 12/2026), or the maker's own
+   name again */
+export const notAName = name => /^(.)\1{2,}$|^TEST$/.test(flat(name)) || MAKER_FLAT.has(flat(name));
 
 // one family per model across importers: TOYOTA COROLLA = COROLLA, SUPERB FL = SUPERB, SANTA FE = SANTAFE
 const MAKER_FIRST = new RegExp(`^(${[...MAKERS].sort((a, b) => b.length - a.length).join("|")})\\s+(?=\\S)`);
@@ -102,8 +103,8 @@ if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.ar
   ok(why(armoured) === "high" && superb.every(r => !why(r)), "the armoured Superb goes, the others stay");
   ok(!why(bare) && !why(old), "nothing to compare with: stays");
   ok(judged > rows.length * 0.9 && judged < rows.length, "judged counts the rows that had something to be compared with");
-  for (const n of ["11111", "JJJJJJ", "Toyota", "LAND ROVER", "MG"]) ok(notAName(n), n + " is not a name");
-  for (const n of ["TT", "CC", "CUPRA", "SMART", "MINI", "MG4", "TOYOTA COROLLA", "500", "3008", "X"]) ok(!notAName(n), n + " is a name");
+  for (const n of ["11111", "JJJJJJ", "TEST", "Toyota", "LAND ROVER", "MG"]) ok(notAName(n), n + " is not a name");
+  for (const n of ["TT", "CC", "CUPRA", "SMART", "MINI", "MG4", "TOYOTA COROLLA", "TESTAROSSA", "500", "3008", "X"]) ok(!notAName(n), n + " is a name");
   ok(family("טויוטה", "TOYOTA COROLLA") === family("טויוטה יפן", "COROLLA") && family("סקודה", "SUPERB FL") === family("סקודה", "SUPERB") && family("א", "SANTA FE") === family("א", "SANTAFE") && family("א", "C3") !== family("ב", "C3"), "family");
   if (bad.length) { console.log("selftest FAILED\n- " + bad.join("\n- ")); process.exit(1); }
   console.log("selftest ok");
