@@ -1,11 +1,12 @@
-// Which prices of the ministry's price list no buyer was ever asked for, and which model names are not names. Used by models.mjs, whose list feeds
-// the search by budget (filterGroups in index.html) and the list-price line of the model pages (pages.mjs): there one wrong row sets the price of a
-// whole model, because both show the lowest price.
+// Which prices of the ministry's price list must not set the price of a model, and which model names are not names. Used by models.mjs, whose list feeds
+// the search by budget (filterGroups in index.html), the similar cars and the list-price line of the model pages (pages.mjs). All of them show a
+// model's lowest price, so there one row sets the price of the whole model.
 //   node .github/scripts/price-guard.mjs --selftest
 // Why (23.12.2026, reported by the design thread): the search "SUV עד 100 אלף" held five results, all of them wrong rows of small parallel importers:
 // a Land Cruiser at 40,000, a Suburban at 55,000, a Toyota called "11111" at 50,000. The register holds what the importer typed: a price in another
 // currency, a digit too few or too many, a price before tax.
-// The thresholds were read off all 103,877 priced rows (22.12.2026), not guessed:
+// The thresholds were read off all 103,877 priced rows (22.12.2026), not guessed. Two questions, two functions.
+// oddPrices, a price no buyer was ever asked for:
 //   same  the price against the same model with a similar engine power, a year or two either way, from at least two other importers (one voice each, so
 //         an importer with 17 rows of one wrong price does not outvote the others). Skipped under 0.5: no official importer's price with a car on the
 //         road stands under 0.54 (Outlander 2021), and what stands under 0.5 is a single import at a third of everybody's price.
@@ -13,8 +14,15 @@
 //         the model. Skipped under 0.25: the cheapest true ones start at 0.29 (new Chinese plug-in cars: iCar V27, Wey Coffee 01, Zeekr 7GT).
 //   high  over 3 times both: a digit too many (Wrangler 3,540,000), and the armoured Superb at 1,482,239, a true price that is nobody's list price.
 // 104 of the 103,877 rows are skipped, on 119 cars.
+// fewPrices, a price hardly anybody paid: an importer who brought two Yaris Cross at 110,000 made it "from 110,000", and the other 17,987 cost 158,990 and
+// up (Niro 120,000 for 176,900, RAV4 150,000 for 209,990). The row may be true and stays true on that car's own page; it does not speak for the model.
+//   A price counts when its importer has at least 2% of the model's cars on the road (same fuel, two years back to one ahead), or when it is no more than
+//   10% under the lowest price of those importers that year. Below 50 cars there is nothing to measure and every price counts. An importer's own new
+//   cheaper trim counts from its first day, because the share is the importer's and not the row's.
+// 1,691 rows, on 2,170 of the 4.26 million cars of the list; 214 of them are of the years 2026 and 2027. Before both rules 29 of the 237 current models with
+// 200 cars or more started over 10% under what 5% of their cars cost, after them 13 (Corolla 100,000 the furthest: 2% of its few cars were sold there).
 
-export const LIMIT = {same: 0.5, like: 0.25, high: 3};
+export const LIMIT = {same: 0.5, like: 0.25, high: 3}, FEW = {share: 0.02, under: 0.9, cars: 50};
 // Latin maker names that stand in the register as a whole model name on a handful of rows ("טויוטה TOYOTA"). Not here, because they are true names there:
 // CUPRA (6,500 cars), SERES, INFINITI, LEXUS (sold by Toyota's importer), SMART, MINI, GENESIS, HUMMER, LINCOLN.
 const MAKERS = ["TOYOTA", "HYUNDAI", "KIA", "MAZDA", "SKODA", "SEAT", "VOLKSWAGEN", "SUZUKI", "MITSUBISHI", "HONDA", "NISSAN", "SUBARU", "RENAULT", "DACIA", "PEUGEOT", "CITROEN", "OPEL", "FIAT", "FORD",
@@ -73,6 +81,28 @@ export function oddPrices(rows) {
   return {skip, judged};
 }
 
+/* the same rows with act (cars on the road at that model code and year): Map(row -> the lowest price of the importers who do bring the model) of the
+   prices to leave out. skip: what oddPrices left out, which is no measure for anything */
+export function fewPrices(rows, skip = new Map()) {
+  const fam = new Map(), few = new Map(), sum = a => a.reduce((n, x) => n + (x.r.act || 0), 0);
+  for (const r of rows) if (r.price > 0 && r.y && r.fuel && !skip.has(r)) add(fam, family(r.brand, r.name) + "|" + r.fuel, {r, i: importer(r.imp)});
+  for (const all of fam.values()) {
+    const years = new Map();
+    for (const x of all) {
+      let w = years.get(x.r.y);
+      if (!w) {
+        const near = all.filter(o => o.r.y >= x.r.y - 2 && o.r.y <= x.r.y + 1), cars = sum(near), by = new Map(); for (const o of near) add(by, o.i, o);
+        const main = new Set(cars >= FEW.cars ? [...by].filter(([, a]) => sum(a) >= FEW.share * cars).map(([i]) => i) : []);
+        // their lowest price of that same year, else of the nearest one: a year apart can be another generation (the E-Class of 2024)
+        const base = [0, -1, 1, -2].map(d => near.filter(o => main.has(o.i) && o.r.y === x.r.y + d).map(o => o.r.price)).find(a => a.length);
+        years.set(x.r.y, w = {main, base: base ? Math.min(...base) : 0});
+      }
+      if (w.base && !w.main.has(x.i) && x.r.price < FEW.under * w.base) few.set(x.r, w.base);
+    }
+  }
+  return few;
+}
+
 if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.argv.includes("--selftest")) {
   const bad = []; const ok = (c, what) => { if (!c) bad.push(what); };
   // a made-up register: 40 ordinary cars to compare with, then one case per rule
@@ -103,6 +133,16 @@ if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.ar
   ok(why(armoured) === "high" && superb.every(r => !why(r)), "the armoured Superb goes, the others stay");
   ok(!why(bare) && !why(old), "nothing to compare with: stays");
   ok(judged > rows.length * 0.9 && judged < rows.length, "judged counts the rows that had something to be compared with");
+  // who sets the price of a model: 17,000 cars of one importer and two of another
+  const f = [], fcar = (imp, price, act, o = {}) => { const r = {brand: "טויוטה", name: "YARIS CROSS", imp, fuel: "p", y: 2026, price, act, ...o}; f.push(r); return r; };
+  const main1 = fcar("רשמי", 158990, 9000, {y: 2025}), main2 = fcar("רשמי בע\"מ", 163990, 8000), two = fcar("קטן", 110000, 2), near = fcar("קטן", 149000, 1), trim = fcar("רשמי", 129900, 0, {y: 2027});
+  const some = fcar("בינוני", 120000, 700, {name: "RAV4"}); fcar("רשמי", 209990, 9000, {name: "RAV4"});
+  const rareA = fcar("קטן", 300000, 1, {name: "SEQUOIA"}), rareB = fcar("קטן 2", 600000, 20, {name: "SEQUOIA"}), other = fcar("קטן", 110000, 2, {fuel: "e"});
+  let few = fewPrices(f);
+  ok(!few.has(trim) && few.get(two) === 163990, "a new cheaper trim of the importer who sells the model counts from its first day, and is no measure for the year before");
+  f.splice(f.indexOf(trim), 1); few = fewPrices(f);
+  ok(few.get(two) === 163990 && few.size === 1 && ![main1, main2, near, some, rareA, rareB, other].some(r => few.has(r)), "only the two cars at 110,000 do not speak for the model");
+  ok(fewPrices(f, new Map([[main1, 1], [main2, 1]])).size === 0, "a price left out as wrong is no measure");
   for (const n of ["11111", "JJJJJJ", "TEST", "Toyota", "LAND ROVER", "MG"]) ok(notAName(n), n + " is not a name");
   for (const n of ["TT", "CC", "CUPRA", "SMART", "MINI", "MG4", "TOYOTA COROLLA", "TESTAROSSA", "500", "3008", "X"]) ok(!notAName(n), n + " is a name");
   ok(family("טויוטה", "TOYOTA COROLLA") === family("טויוטה יפן", "COROLLA") && family("סקודה", "SUPERB FL") === family("סקודה", "SUPERB") && family("א", "SANTA FE") === family("א", "SANTAFE") && family("א", "C3") !== family("ב", "C3"), "family");
