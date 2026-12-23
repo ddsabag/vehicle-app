@@ -304,7 +304,7 @@ async function startBrowser() {
   ctx = await browser.newContext({viewport: {width: 1100, height: 900}, locale: "he-IL", timezoneId: "Asia/Jerusalem", serviceWorkers: "block"});
   await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); localStorage.setItem("reviewAsked", "1"); } catch {} });
   await ctx.route("**/*", route => BLOCK.test(route.request().url()) ? route.abort() : route.continue());
-  if (LOCAL_MOCK) await ctx.route(/data\.gov\.il/, route => route.fulfill({status: 200, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(LOCAL_MOCK.answer(route.request().url()))}));   // local harness test only
+  if (LOCAL_MOCK) await ctx.route(/data\.gov\.il/, route => LOCAL_MOCK.hang && LOCAL_MOCK.hang(route.request().url()) ? null : route.fulfill({status: 200, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(LOCAL_MOCK.answer(route.request().url()))}));   // local harness test only
   if (LOCAL_MOCK && LOCAL_MOCK.rawFile) await ctx.route(/raw\.githubusercontent\.com/, route => { const f = LOCAL_MOCK.rawFile(route.request().url()); return f ? route.fulfill({status: 200, contentType: f.type, headers: {"access-control-allow-origin": "*"}, body: f.body}) : route.fulfill({status: 404, body: ""}); });
 }
 function collect(deep) {
@@ -339,15 +339,18 @@ function collect(deep) {
     return c.textContent.split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"); })();
   return {cards, stats, text: T(panel), ...(deep ? {read} : {})};
 }
+// the register a request asks, by its id: the page's own keys ("tech"), "model.wltp" for a model list, "other" for anything else; ".count" = only its row count
+const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) || [])[1], s = SETS.find(x => x.id === id), m = Object.keys(MODEL).find(k => MODEL[k] === id); return (s ? s.key : m ? "model." + m : "other") + (/[?&]limit=0(&|$)/.test(u) ? ".count" : ""); };
 async function readPage(plate) {
   if (coolUntil > Date.now()) await sleep(coolUntil - Date.now());
   await slot(Number(OPTS.appslot || 16));
-  const page = await ctx.newPage(); const perr = [], net = {n: 0, bad: [], failed: 0, t0: Date.now(), ms: 0};
+  const page = await ctx.newPage(); const perr = [], net = {n: 0, bad: [], failed: 0, fails: [], t0: Date.now(), ms: 0}, at = new Map();
   page.on("pageerror", e => perr.push(String(e).slice(0, 140).replace(/\d{6,8}/g, "<n>")));
-  page.on("request", r => { if (/data\.gov\.il/.test(r.url())) { net.n++; HITS.push(Date.now()); } });
+  page.on("request", r => { if (/data\.gov\.il/.test(r.url())) { net.n++; at.set(r, Date.now()); HITS.push(Date.now()); } });
+  const fell = (r, why) => net.over || net.fails.push(`${regOf(r.url())} ${((Date.now() - (at.get(r) || net.t0)) / 1000).toFixed(1)}s ${why}`);
   // 403/429/5xx = the ministry refused or failed; a request the browser reports as failed is usually an error answer without CORS headers (a numeric filter on a text column), which the app expects
-  page.on("response", r => { if (/data\.gov\.il/.test(r.url()) && (r.status() === 403 || r.status() === 429 || r.status() >= 500)) net.bad.push(r.status()); });
-  page.on("requestfailed", r => { if (/data\.gov\.il/.test(r.url())) net.failed++; });
+  page.on("response", r => { if (!/data\.gov\.il/.test(r.url())) return; if (r.status() >= 400) fell(r.request(), "HTTP " + r.status()); if (r.status() === 403 || r.status() === 429 || r.status() >= 500) net.bad.push(r.status()); });
+  page.on("requestfailed", r => { if (/data\.gov\.il/.test(r.url())) { net.failed++; fell(r, ((r.failure() || {}).errorText || "failed").replace(/^net::/, "")); } });
   try {
     await page.goto(BASE + "?plate=" + plate, {waitUntil: "domcontentloaded", timeout: 30000});
     await page.waitForFunction(() => document.querySelector("#out .id-card") || document.querySelector("#out .msg.edge"), null, {timeout: 50000});
@@ -359,13 +362,20 @@ async function readPage(plate) {
       const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim(), o = document.querySelector("#out");
       return {title: T(o.querySelector(".id-title")), sub: T(o.querySelector(".id-sub")), pills: [...o.querySelectorAll(".id-card .pill")].map(T), drive: T(o.querySelector(".id-card .pill.drive")),
         banners: [...o.querySelectorAll(".alert-banner")].map(T), msgs: [...o.querySelectorAll(".side .msg, .side p.msg")].map(T),
-        errs: typeof current !== "undefined" && current && current.errs ? current.errs.map(s => s.key) : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
+        errs: typeof current !== "undefined" && current && current.errs ? current.errs.map(s => s.key) : [],
+        // what the page knows it lacks: registers (not the recall list when it is empty for every car, recallEmpty below), "model" = a model
+        // list, "catalog" = the catalogue's recalls of the maker
+        recallEmpty: !!(typeof current !== "undefined" && current && current.recallEmpty),
+        lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key).filter(k => k !== "recall" || !current.recallEmpty), ...(current.modelErr ? ["model"] : []), ...(current.modelRecallsUnknown ? ["catalog"] : [])] : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
         srcFoot: T(o.querySelector("#srcFoot")),
         // the "checked" line above the tabs (a car without an open recall or a settlement): its state, title, text and the recalls it lists
         line: (l => l ? {state: l.dataset.line || "", title: T(l.querySelector("summary b")), text: T(l),
           rlist: [...l.querySelectorAll(".rlist > li")].map(li => ({dim: li.classList.contains("dim"), time: T(li.querySelector("time")), pill: T(li.querySelector(".pill")), b: T(li.querySelector(":scope > b")), note: T(li.querySelector(":scope > .note"))}))} : null)(o.querySelector("details.ckl")),
         tabs: [...o.querySelectorAll(".tabs [data-tab]")].map(b => b.dataset.tab)};
     });
+    // for a car with no open recall the page reads the recall list's row count, and one it could not read looks to it like the overnight reload
+    // (an empty list): a request of that count that failed is a register that did not answer
+    if (head.recallEmpty && net.fails.some(f => f.startsWith("recall.count "))) head.lost.push("recall");
     const tabs = {};
     for (const k of head.tabs) {
       await page.click(`.tabs [data-tab="${k}"]`);
@@ -375,7 +385,7 @@ async function readPage(plate) {
     }
     return {head, tabs, perr, net};
   } catch (e) { return {edge: "harness: " + e.message.slice(0, 120), perr, net}; }
-  finally { await page.close().catch(() => {}); }
+  finally { net.over = true; await page.close().catch(() => {}); }   // what the closing cancels is no failure of the page
 }
 
 /* ---------- expectations from the raw rows (my own rules, written from the app's stated wording) ---------- */
@@ -579,7 +589,7 @@ function compare(c, X, P) {
     const why = [kindOf(R.baalut) === "rental" && "rental owner now", pubUse && `public register (${pubType})`, recUnknown && "recall data did not load"].filter(Boolean);
     if (!cancelled && buyT) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
     // a disabled parking tag is personal: counted quietly, never printed
-    if (!cancelled && buyT && X.sets.tag !== undefined && !X.errs.tag) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
+    if (!cancelled && buyT && X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
   // "אפשר להעביר בעלות?" (deep audit 12/2026): what the registers show that stops a transfer is a row to settle (bad or warn: an inactive car, a live
   // public registration), a model recall the per-car list cannot answer is a question (unk), and the summary counts the rows to settle. Every block
   // is read: the buyer card's summary and the fourth stage's full list
@@ -737,7 +747,7 @@ function compare(c, X, P) {
     }
   }
   { const has = (X.sets.tag || []).length > 0, said = /לרכב יש תג חניה לנכה/.test(P.tabs.overview.text);
-    if (X.sets.tag !== undefined && !X.errs.tag) check(c, "tag.insight", has === said, "", "", "", true); }
+    if (X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.insight", has === said, "", "", "", true); }
   // open recalls on this car (the per-car list; a recall listed twice for one plate is one recall)
   const openIds = [...new Set((X.sets.recall || []).map(r => String(r.RECALL_ID ?? "").trim()))];
   { const ids = openIds.slice().sort();
@@ -1021,9 +1031,11 @@ function compare(c, X, P) {
   { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), m = ms ? (ms.text.match(/\(([\d,]+) רכבים פעילים משנתון (\d{4})/) || null) : null;
     if (m && X.cohort != null) { const sh = N(m[1]); check(c, "counts.model_year_active", sh >= X.cohort * 0.85, sh, `>= ~${X.cohort} (active rows with kinuy_mishari="${R.kinuy_mishari}" and year ${y})`, "");
       if (sh > X.cohort * 2.5 + 50) NOTES.push(`${c.id}: "איך הדגם הזה מחזיק" counts ${sh} cars for ${sp(R.kinuy_mishari)} ${y}, of which ${X.cohort} carry this exact model name (variants folded together)`); } }
-  // "partial data" message: a register that did not answer (the app asks the same ones, plus the tag list)
-  { const said = P.head.msgs.some(t => /חלק ממאגרי משרד התחבורה לא ענו/.test(t)), myErr = Object.keys(X.errs).filter(k => k !== "recall");
-    check(c, "message.partial_data", said === (myErr.length > 0), said ? "partial-data message shown" : "(none)", myErr.length ? "message (my reads failed: " + myErr.map(k => k + " " + X.errs[k]).join(", ") + ")" : "(none: every dataset answered my reads)", `app errs=${P.head.errs.join(",")}`); }
+  // "partial data" message: said when, and only when, the page lacks a register or a model list (its missing recall list has words of its own).
+  // By now the page was opened again (the run's later looks), so one that still lacks a register that answers me is a finding by itself
+  { const said = P.head.msgs.some(t => /חלק ממאגרי משרד התחבורה לא ענו/.test(t)), tells = P.head.lost.some(k => k !== "recall" && k !== "catalog"), miss = lacks(P, X).filter(k => k !== "catalog");
+    check(c, "message.partial_data", !miss.length && said === tells, said ? "partial-data message shown" : "(none)", miss.length ? `a page with every register (it lacks ${miss.join(", ")}, which answered my reads)` : tells ? "message" : "(none)",
+      `the page lacks ${P.head.lost.join(", ") || "nothing"}; my failed reads: ${Object.keys(X.errs).join(", ") || "none"}`); }
 }
 
 /* ---------- the monthly deep audit's snapshot (DEEP_OUT=<dir>, deep-audit.mjs) ----------
@@ -1059,34 +1071,61 @@ for (const c of cases) console.log(`SAMPLE ${c.id} ${mask(c.plate)} ${c.from} ${
 try { await recallList(); console.log(`recall list: ${RECALL_LIST.length} rows`); } catch (e) { console.log("recall list failed: " + e.message); }
 await startBrowser();
 let audited = 0, skipped = [], infra = []; const CASE_MAKERS = new Set();
+// A page can lack a register that answered me: one request that hung until the page's own limit (23.12.2026: 3 cars of 40 in a slow half hour at
+// the ministry, another register each time; before that about one car in 300). The page says so and asks to try again in a minute, so that is
+// what happens here before anything is compared: again a minute later, and once more after the other cars, at least three minutes on. A page
+// that is whole then is judged like any other, and its earlier looks are only counted (the PARTIAL lines). A register the page never gets is
+// judged as shown (lacks= in the CASE line): a fault of the page, or what people see now too
+const LOOKS = {}, later = [], AGAIN = 1000 * Number(OPTS.again || 60), LAST = 1000 * Number(OPTS.last || 180);   // again=, last=: seconds before the second look and before the last
+// the app's "the ministry does not answer" page after requests that failed in the browser (25.10.2026: 18 of 18 within a second, one car of 40):
+// a network blip between the runner and the ministry, not something the app shows wrong. Opened again once; twice in a row it counts as refused,
+// so many such cars still ring through "too few cars read"
+const blip = P => !!P.edge && /לא עונים/.test(P.edge) && P.net.failed > 0;
+const lacks = (P, X) => !P.head ? [] : P.head.lost.filter(k => k === "model" || (k === "catalog" ? !!X.catRec : !X.errs[k]));
+const partial = (c, P, regs) => { const n = LOOKS[c.id] = (LOOKS[c.id] || 0) + 1; console.log(`PARTIAL ${c.id} look=${n} regs=${regs.join("+") || "?"} | ${Math.round(P.net.ms / 1000)}s/${P.net.n}req | ${P.net.fails.slice(0, 8).join("; ") || (P.edge ? P.edge.slice(0, 60) : "no failed request seen")}`); };
 const act = cases.filter(c => c.from === "active"), rar = cases.filter(c => c.from !== "active"), order = [];
 // the other registers' cars spread between the active ones, all before the last active ones, so the time limit never cuts a register out
 const every = Math.max(1, Math.floor(act.length / (rar.length + 1)));
 for (let i = 0, j = 0; i < act.length || j < rar.length; i++) { if (i < act.length) order.push(act[i]); if (j < rar.length && (i >= act.length || (i + 1) % every === 0)) order.push(rar[j++]); }
+function judge(c, X, P) {
+  const R = X.R;
+  if (P.edge) { const ln = `CASE ${c.id} ${mask(c.plate)} ${X.primary || "-"} page: ${P.edge.slice(0, 90)} | after ${Math.round(P.net.ms / 1000)}s, app requests=${P.net.n} failed-in-browser=${P.net.failed} | in my reads: ${Object.entries(X.sets).filter(([, r]) => r.length).map(([k]) => k).join(",") || "nothing"} errs: ${Object.keys(X.errs).join(",") || "-"}`; console.log(ln);
+    check(c, "page.result", !X.primary, P.edge.slice(0, 60), X.primary ? `the car (found in ${X.primary})` : "not found", `after ${Math.round(P.net.ms / 1000)}s, ${P.net.n} app requests, ${P.net.failed} failed in the browser`); audited++; return; }
+  if (!E(R.tozeret_nm)) CASE_MAKERS.add(String(R.tozeret_nm).trim());
+  const before = MIS.length;
+  try { compare(c, X, P); } catch (e) { console.log(`CASE ${c.id} compare error: ${e.stack.split("\n").slice(0, 3).join(" / ")}`); }
+  const still = lacks(P, X);
+  if (DEEP_OUT && !still.length) try { deepSnap(c, X, P, MIS.slice(before)); } catch (e) { console.log(`CASE ${c.id} deep snapshot failed: ${String(e.message).slice(0, 80)}`); }
+  audited++;
+  console.log(`CASE ${c.id} ${mask(c.plate)} ${X.primary} ${Math.round(P.net.ms / 1000)}s/${P.net.n}req${P.net.failed ? "/" + P.net.failed + "failed" : ""} | ${sp(R.tozeret_nm)} ${sp(R.kinuy_mishari)} ${R.shnat_yitzur || ""} | fuel=${R.sug_delek_nm || ""} own=${R.baalut || ""} | owners=${(X.sets.owners || []).length} recalls=${(X.sets.recall || []).length} wltp=${(X.wltp || []).length} price=${(X.price || []).length} | errs=${Object.keys(X.errs).join(",") || "-"} app-errs=${P.head.errs.join(",") || "-"}${still.length ? " lacks=" + still.join(",") : ""} | mismatches=${MIS.length - before}${P.perr.length ? " | page errors: " + P.perr.join(" ; ") : ""} | t=${Math.round((Date.now() - T0) / 1000)}s`);
+}
 for (const c of order) {
   if (ONLY && !ONLY.has(c.id)) continue;
   if (Date.now() - T0 > BUDGET) { skipped.push(c.id); continue; }
   let P = await readPage(c.plate);
   if (P.net.bad.length) { LIMIT = Math.max(30, Math.round(LIMIT * 0.9)); console.log(`  ${c.id}: the ministry refused ${P.net.bad.length} of the app's ${P.net.n} requests (${[...new Set(P.net.bad)].join(",")}); cooling down 75s, limit now ${LIMIT}/min, opening it again`); cool(75000); P = await readPage(c.plate); }
-  // the app's "the ministry does not answer" page after requests that failed in the browser (25.10.2026: 18 of 18 within a second, one car of 40):
-  // a network blip between the runner and the ministry, not something the app shows wrong. Opened again once; twice in a row it counts as refused,
-  // so many such cars still ring through "too few cars read"
-  const blip = P => !!P.edge && /לא עונים/.test(P.edge) && P.net.failed > 0;
   if (blip(P)) { console.log(`  ${c.id}: the app could not reach the ministry (${P.net.failed} of ${P.net.n} requests failed in the browser); opening it again in 30s`); cool(30000); P = await readPage(c.plate); }
   let X; try { X = await raw(c); } catch (e) { console.log(`CASE ${c.id} ${mask(c.plate)} raw read failed: ${e.message}`); continue; }
   if (blip(P) && X.primary) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the app could not reach the ministry twice (${P.net.failed} of ${P.net.n} requests failed in the browser), while my reads did`); continue; }
   // 22.11 audit: my own register reads failed and found no car: an outage on both sides, not "the app says not found, and so do I"
   if (!X.primary && Object.keys(X.errs).length) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: my reads failed too (${Object.keys(X.errs).join(", ")})`); continue; }
   if (P.net.bad.length) { infra.push(c.id); cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the ministry refused ${P.net.bad.length} of the app's requests again`); continue; }
-  const R = X.R;
-  if (P.edge) { const ln = `CASE ${c.id} ${mask(c.plate)} ${X.primary || "-"} page: ${P.edge.slice(0, 90)} | after ${Math.round(P.net.ms / 1000)}s, app requests=${P.net.n} failed-in-browser=${P.net.failed} | in my reads: ${Object.entries(X.sets).filter(([, r]) => r.length).map(([k]) => k).join(",") || "nothing"} errs: ${Object.keys(X.errs).join(",") || "-"}`; console.log(ln);
-    check(c, "page.result", !X.primary, P.edge.slice(0, 60), X.primary ? `the car (found in ${X.primary})` : "not found", `after ${Math.round(P.net.ms / 1000)}s, ${P.net.n} app requests, ${P.net.failed} failed in the browser`); audited++; continue; }
-  if (!E(R.tozeret_nm)) CASE_MAKERS.add(String(R.tozeret_nm).trim());
-  const before = MIS.length;
-  try { compare(c, X, P); } catch (e) { console.log(`CASE ${c.id} compare error: ${e.stack.split("\n").slice(0, 3).join(" / ")}`); }
-  if (DEEP_OUT) try { deepSnap(c, X, P, MIS.slice(before)); } catch (e) { console.log(`CASE ${c.id} deep snapshot failed: ${String(e.message).slice(0, 80)}`); }
-  audited++;
-  console.log(`CASE ${c.id} ${mask(c.plate)} ${X.primary} ${Math.round(P.net.ms / 1000)}s/${P.net.n}req${P.net.failed ? "/" + P.net.failed + "failed" : ""} | ${sp(R.tozeret_nm)} ${sp(R.kinuy_mishari)} ${R.shnat_yitzur || ""} | fuel=${R.sug_delek_nm || ""} own=${R.baalut || ""} | owners=${(X.sets.owners || []).length} recalls=${(X.sets.recall || []).length} wltp=${(X.wltp || []).length} price=${(X.price || []).length} | errs=${Object.keys(X.errs).join(",") || "-"} app-errs=${P.head.errs.join(",") || "-"} | mismatches=${MIS.length - before}${P.perr.length ? " | page errors: " + P.perr.join(" ; ") : ""} | t=${Math.round((Date.now() - T0) / 1000)}s`);
+  let regs = lacks(P, X);
+  if (regs.length) {
+    partial(c, P, regs);
+    // many cars in one run = the ministry is slow now: no minute's wait for each, they all come back after the other cars
+    if (Object.keys(LOOKS).length <= 6) { cool(AGAIN); P = await readPage(c.plate); regs = lacks(P, X); if (P.edge || regs.length) partial(c, P, regs); }
+    if (P.edge || regs.length) { later.push({c, X, t: Date.now()}); continue; }
+  }
+  judge(c, X, P);
+}
+for (const {c, X, t} of later) {
+  if (Date.now() - T0 > BUDGET) { skipped.push(c.id); continue; }
+  if (t + LAST > Date.now()) cool(t + LAST - Date.now());
+  const P = await readPage(c.plate);
+  if (P.net.bad.length || blip(P)) { infra.push(c.id); if (P.net.bad.length) cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: on the last look ${P.net.bad.length ? `the ministry refused ${P.net.bad.length} of the app's requests` : "the app could not reach the ministry"}`); continue; }
+  const regs = lacks(P, X); if (P.edge || regs.length) partial(c, P, regs);
+  judge(c, X, P);
 }
 /* ---------- maker-name rules, over every maker name in the registers ----------
    The app decides a few things from the maker name alone (the shown make, the importer's recall page, the brand's resale tier,
