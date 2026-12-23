@@ -2012,12 +2012,12 @@ function parseYM(v){ const m = String(v || "").match(/^(\d{4})-?(\d{1,2})/); ret
 let toastTimer = null;
 function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", 2200); }
 const bridge = () => window.AndroidApp || null;
-async function copyText(t, label){
+async function copyText(t, label, fem){
   let ok = false;
   try { if (bridge() && bridge().copy) { bridge().copy(t); ok = true; } } catch {}
   if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch {}
   if (!ok) try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {}
-  toast(ok ? `${label || "הטקסט"} הועתק` : "לא הצלחנו להעתיק");
+  toast(ok ? `${label || "הטקסט"} ${fem ? "הועתקה" : "הועתק"}` : "לא הצלחנו להעתיק");
 }
 /* every share carries a store link; whoever installs from it lands on the same car on first launch */
 /* web visitors who go to Google Play carry a campaign tag, so Play Console can show how many store visits and installs come from luchit.app */
@@ -3326,7 +3326,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
 /* ---------- insights ---------- */
 /* a concrete next step for the findings a buyer can act on */
 const INSIGHT_TODO = [
-  [/יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],
+  [/(^|\s)יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],   // not «כיד 2» (design check 23.12)
   [/השכרה/, "בקשו הנחה במחיר ובדיקה יסודית במכון."],
   [/ק״מ גבוה/, "בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."],
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
@@ -4930,8 +4930,9 @@ const xferFix = rows => rows.filter(r => r.k === "bad" || r.k === "warn").length
 function transferBlock(D, full, print){
   const rows = transferCheck(D, print), fix = xferFix(rows), regs = rows.filter(r => r.reg).length;
   if (D.isCancelled) return `<div class="xfer fix"><div class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></div><p class="xsum">${esc(rows[0].t)}</p></div>`;
+  // a register that publishes no test date (two-wheelers, heavy vehicles) answered: only a register that did not answer is named as one (data thread 23.12)
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
-    : regs ? "לא כל המאגרים ענו עכשיו, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
+    : regs ? `${rows.some(r => r.reg && r.id !== "test") ? "לא כל המאגרים ענו עכשיו" : "תוקף הטסט לא מתפרסם לרכב הזה"}, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.`
     : xferSide(D) ? "המאגרים שנוגעים להעברה ענו, ולא מצאנו בהם חסם. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי."
     : "לפי המאגרים, לא מצאנו חסם להעברה. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.";
   const shown = full ? rows : rows.filter(r => r.k === "bad" || r.k === "warn" || r.reg || r.note);
@@ -4963,7 +4964,10 @@ function sellerText(D){
   const m = sellerState(D.plate), qs = sellerQs(D).filter(q => !m.off.has(q.id)), g = setting("sellerG", "");
   const yr = empty(D.v.shnat_yitzur) || String(D.title).includes(String(D.v.shnat_yitzur)) ? "" : " " + D.v.shnat_yitzur;
   const name = (/^[א-ת]/.test(D.title) ? "ה" : "ה-") + D.title + yr;
-  return [`היי, ראיתי את המודעה על ${name}. לפני שאני ${g === "f" ? "מגיעה" : g === "m" ? "מגיע" : "מגיע/ה"}, כמה שאלות:`, ...qs.map((q, i) => `${i + 1}. ${q.t}`), "מתי נוח להיפגש, באור יום?", ...(m.lu ? ["", "בדקתי את הרכב בלוחית: luchit.app"] : [])].join("\n");
+  const come = g === "f" ? "מגיעה" : g === "m" ? "מגיע" : "מגיע/ה";
+  // every question unticked: the greeting alone, never «כמה שאלות:» with nothing after it (design pass 23.12)
+  const head = qs.length ? `היי, ראיתי את המודעה על ${name}. לפני שאני ${come}, ${qs.length === 1 ? "שאלה אחת" : "כמה שאלות"}:` : `היי, ראיתי את המודעה על ${name}.`;
+  return [head, ...qs.map((q, i) => qs.length === 1 ? q.t : `${i + 1}. ${q.t}`), "מתי נוח להיפגש, באור יום?", ...(m.lu ? ["", "בדקתי את הרכב בלוחית: luchit.app"] : [])].join("\n");
 }
 function sellerSheet(D){
   const m = sellerState(D.plate), g = setting("sellerG", ""), gb = (v, t) => `<button type="button" data-bm="g" data-g="${v}" aria-pressed="${g === v}">${t}</button>`;
@@ -4985,7 +4989,7 @@ document.addEventListener("click", ev => {
     return;
   }
   if (a === "g") { try { localStorage.setItem("sellerG", b.dataset.g); } catch { toast("הבחירה לא נשמרה במכשיר הזה"); } if (box) box.innerHTML = sellerSheet(D); return; }
-  if (a === "copy") { track("seller_msg", sellerParams(D, "copy")); copyText(sellerText(D), "ההודעה"); return; }
+  if (a === "copy") { track("seller_msg", sellerParams(D, "copy")); copyText(sellerText(D), "ההודעה", 1); return; }
   if (a === "wa") {
     // "send" counts the open of WhatsApp or the share menu, never whether the message was sent
     track("seller_msg", sellerParams(D, "send"));
@@ -5012,12 +5016,16 @@ function kmPace(D){
   return yrs >= 0.5 ? Math.round(c.km / yrs / 100) * 100 : null;
 }
 const mY = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+const KM_TYPO_YEAR = 100000;   // km a year since the test above which a typed reading is asked about first (a taxi drives about 100,000)
 function kmJudge(D, km){
   const base = D.km, t = toDate(D.v.mivchan_acharon_dt);
   if (!base && (D.errs || []).some(s => s.key === "tech")) return {res: "none", k: "unk", t: "מאגר קריאות הק״מ לא ענה כרגע, ולכן אי אפשר להשוות. נסו שוב מאוחר יותר, ובינתיים מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};   // data D3
   if (!base) return {res: "none", k: "unk", t: "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות. מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
+  // a reading no car drives to since its test is first a typing question (design pass 23.12: 250,000 read as about 368,000 km a year)
+  const yr = t ? (km - base) / Math.max(since, .25) : 0;
+  if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, t: `${fmtN(km)} ק״מ הם כ-${fmtN(Math.round(yr / 1000) * 1000)} ק״מ בשנה מאז הטסט${at}, הרבה יותר ממה שרכב נוסע. בודקים שהמספר הוקלד נכון.`};
   if (km < base - 500) return {res: "below_test", k: "bad", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, פחות מ-${fmtN(base)} שנרשמו בטסט${at}. לפעמים יש לזה הסבר, כמו החלפת לוח מחוונים, אבל מבקשים מסמך שמסביר את זה לפני שממשיכים.`,
     ask: "הק״מ בלוח נמוך ממה שנרשם בטסט האחרון. יש מסמך שמסביר את זה, למשל החלפת לוח מחוונים?"};
   // a test less than a month ago, or no pace to go by: the reading itself is the only yardstick
@@ -5069,7 +5077,8 @@ document.addEventListener("submit", ev => {
   ev.preventDefault();
   const D = current, km = Number(digits($("#kmIn").value)) || null;
   BUY.keep(buyId(D), {km});
-  const j = kmJudge(D, km), el = $("#kmRes"); if (el) el.innerHTML = kmResult(D, km);
+  const j = kmJudge(D, km), el = $("#kmRes"); if (el) el.innerHTML = km ? kmResult(D, km) : `<p class="note">מקלידים את הק״מ שמראה לוח המחוונים, למשל 104,300, ואז «בדיקה».</p>`;
+  if (!km) { $("#kmIn").focus(); return; }
   if (j) track("km_check", {res: j.res});   // the result only, never the km
 });
 document.addEventListener("click", ev => {
@@ -8053,7 +8062,7 @@ function bulkTable(running, total){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   return `${over}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>תקין</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נבדקו</div>` : ""}</div>
-    <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "מקוריות: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.recalls ? `<b class="r">${r.recalls}</b>` : "—"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
+    <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? "בעלות ראשונה: " + esc(r.first) : ""].filter(Boolean).join(" · ")}</small>`}</button></td><td class="${r.nf ? "" : r.cell[0] || "g"}">${r.nf || r.cell[1]}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "אין"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם.</p><div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
@@ -8831,6 +8840,19 @@ if (window.indexedDB) (window.requestIdleCallback || (f => setTimeout(f, 1500)))
 /* web: the catalogues are warmed when the browser is idle, so the first model search answers from memory */
 if (!window.AndroidApp) (window.requestIdleCallback || (f => setTimeout(f, 2500)))(() => { loadModelIndex(); loadModelStats().catch(() => null); });
 
+/* a km for the file: none above an odometer's reach, and a reading below an earlier one (the file's own or the last test's) or above a later one
+   is asked about once, because it bends the pace and the next service (design pass 23.12: 99,999,999 and readings that go back were kept) */
+const SVC_KM_MAX = 2000000;
+function svcKmOk(D, s, d, km){
+  if (!(km > 0)) return true;
+  if (km > SVC_KM_MAX) { toast("הק״מ נראה גבוה מדי. בדקו שהמספר הוקלד נכון."); return false; }
+  const reads = s.log.filter(x => x.km > 0).map(x => ({d: String(x.d), km: x.km}));
+  if (D && D.km && D.v && !empty(D.v.mivchan_acharon_dt)) reads.push({d: String(D.v.mivchan_acharon_dt).slice(0, 10), km: D.km, test: 1});
+  const before = reads.filter(x => x.d <= d && x.km > km + 100).sort((a, b) => b.km - a.km)[0], after = before ? null : reads.filter(x => x.d > d && x.km < km - 100).sort((a, b) => a.km - b.km)[0], r = before || after;
+  if (!r) return true;
+  const what = r.test ? `ממה שנרשם בטסט ב-${fmtDate(r.d)} (${fmtN(r.km)} ק״מ)` : `מקריאה ${before ? "קודמת" : "מאוחרת יותר"} בתיק (${fmtN(r.km)} ק״מ ב-${fmtDate(r.d)})`;
+  return confirm(`הק״מ ${before ? "נמוך" : "גבוה"} ${what}. לשמור בכל זאת?`);
+}
 /* the file's service actions: add a service or a km reading, delete an entry, the next service in the calendar */
 $("#out").addEventListener("click", ev => {
   const b = ev.target.closest("[data-svc]"); if (!b || !current) return;
@@ -8839,7 +8861,8 @@ $("#out").addEventListener("click", ev => {
     const d = $("#kmDate").value, km = Math.round(Number($("#kmVal").value) || 0);
     if (!d || isNaN(new Date(d))) { toast("בחרו תאריך"); return; }
     if (!(km > 0)) { toast("הקלידו את הק״מ שבמד המרחק"); return; }
-    const s = svcOf(p); s.log.push({id: Date.now(), d, km, type: SVC_KM, cost: 0, note: ""});
+    const s = svcOf(p); if (!svcKmOk(current, s, d, km)) return;
+    s.log.push({id: Date.now(), d, km, type: SVC_KM, cost: 0, note: ""});
     s.log = s.log.slice(-200); if (!svcSave(p, s)) return; renderResult(); toast("הק״מ נשמר בתיק");
     track("svc_add", {kind: "km", n: s.log.length, km: 1, cost: 0});
     return;
@@ -8849,7 +8872,9 @@ $("#out").addEventListener("click", ev => {
   if (a === "save") {
     const d = $("#svcDate").value, km = Math.round(Number($("#svcKm").value) || 0), cost = Math.round((Number($("#svcCost").value) || 0) * 100) / 100;
     if (!d || isNaN(new Date(d))) { toast("בחרו תאריך לטיפול"); return; }
-    const s = svcOf(p); s.log.push({id: Date.now(), d, km: km > 0 ? km : 0, type: $("#svcType").value, cost: cost > 0 ? cost : 0, note: $("#svcNote").value.trim().slice(0, 80)});
+    if (km < 0) { toast("הק״מ לא יכול להיות שלילי. הקלידו את הק״מ שבמד המרחק, או השאירו ריק"); return; }
+    const s = svcOf(p); if (!svcKmOk(current, s, d, km)) return;
+    s.log.push({id: Date.now(), d, km: km > 0 ? km : 0, type: $("#svcType").value, cost: cost > 0 ? cost : 0, note: $("#svcNote").value.trim().slice(0, 80)});
     s.log = s.log.slice(-200); if (!svcSave(p, s)) return; renderResult(); toast("הטיפול נשמר בתיק");
     const t = s.log[s.log.length - 1]; track("svc_add", {kind: SVC_KEYS[SVC_TYPES.indexOf(t.type)] || "other", n: s.log.length, km: t.km > 0 ? 1 : 0, cost: t.cost > 0 ? 1 : 0});
   }

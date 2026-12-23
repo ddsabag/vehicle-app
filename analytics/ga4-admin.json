@@ -46,7 +46,7 @@
     { "parameterName": "unk", "description": "transfer_check: registers that did not answer, a count (buy spec 20.11); bulk_check: cars of the list that came out «לא נבדק», in steps 0, 1, 2-5, 6-10, 11+ (product 21.12)" },
     { "parameterName": "q", "description": "seller_msg: how many questions the message holds (buy spec 20.11)" },
     { "parameterName": "infocar", "description": "seller_msg: 1 when the message asks for the InfoCar report (buy spec 20.11)" },
-    { "parameterName": "res", "description": "km_check: below_test, low, in, high or none; alert_ask: granted, denied or later (buy spec 20.11)" },
+    { "parameterName": "res", "description": "km_check: below_test, low, in, high, typo (a reading no car drives to since its test, 23.12) or none; alert_ask: granted, denied or later (buy spec 20.11)" },
     { "parameterName": "mismatch", "description": "match_check: 1 when something on the car does not match the registration (buy spec 20.11)" },
     { "parameterName": "pos", "description": "ask_gauge: below, in or above the estimated range, never the price (buy spec 20.11)" },
     { "parameterName": "business_type", "description": "b2b_lead_submit, biz_key_issued: the business type chosen in the /business/ forms (registered by hand 13.10)" },
