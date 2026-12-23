@@ -26,6 +26,14 @@ export async function ministryDown(now = Date.now(), get = u => fetch(u, { signa
     return SETS.filter(s => j.sets[s.key]?.ok === false).map(s => ({ key: s.key, title: s.title }));
   } catch { return null; }
 }
+// A history a bot published on its data branch, read so that today can be added to it. null = nothing published yet (404); undefined = three reads
+// failed, and then the bot leaves the file as it is: written from nothing, a history of months would start again from one day.
+export async function readHistory(url, get = u => fetch(u, { signal: AbortSignal.timeout(20000) }), wait = 5000) {
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(r => setTimeout(r, wait));
+    try { const h = await get(url); if (h.ok) return await h.json(); if (h.status === 404) return null; } catch {}
+  }
+}
 // maxAge = days since last_modified before we call the data stale (per-car sets update daily-ish, per-model sets rarely)
 // filter = a known-good lookup (also proves the filter column still works); expectEmpty = known ministry outage, reported as a note, not an alert
 // (none today: owners carried it until it answered again, with 5.5 million rows and the sample plate found, in October 2026)

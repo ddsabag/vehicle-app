@@ -113,7 +113,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       - name: Publish on the data-truth branch
         if: ${{ always() && hashFiles('out/latest.json') != '' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
-        run: .github/scripts/data-truth-publish.sh "audit" out/latest.json out/history.json
+        run: .github/scripts/data-truth-publish.sh "audit" $(ls out/latest.json out/history.json 2>/dev/null)   # no history.json: the published one could not be read, and stays
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   invariants:
@@ -140,7 +140,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       - name: Publish on the data-truth branch
         if: ${{ always() && hashFiles('out/invariants.json') != '' }}
-        run: .github/scripts/data-truth-publish.sh "invariants" out/invariants.json out/inv-history.json
+        run: .github/scripts/data-truth-publish.sh "invariants" $(ls out/invariants.json out/inv-history.json 2>/dev/null)   # as above
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   deep:
