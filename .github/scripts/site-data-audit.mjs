@@ -630,6 +630,10 @@ function compare(c, X, P) {
         const pt = [...xs.flatMap(b => b.rows).filter(r => /רכב ציבורי/.test(r.t)).map(r => r.t), ...(/במאגר הרכב הציבורי/.test(insT) ? [insT.slice(insT.indexOf("במאגר הרכב הציבורי"))] : [])];
         check(c, "status.public_wording", pt.length > 0 && pt.every(t => /הוסב לפרטי/.test(t) !== pubMainR), pt.map(t => t.slice(0, 50)).join(" / ").slice(0, 160),
           pubMainR ? "the vehicle's own public registration: what the transfer needs, not 'converted to private'" : "still registered as public: check it was converted to private", regs); }
+      // "did not answer" is said only of a register that did not (23.12.2026: every two-wheeler and heavy vehicle read «לא כל המאגרים ענו עכשיו», because
+      // its register publishes no test date)
+      const says = xs.flatMap(b => [b.sum, ...b.rows.map(r => r.t)]).find(t => /לא כל המאגרים ענו|לא ענ[הו] עכשיו|לא נטענה עכשיו/.test(t));
+      check(c, "buyer.partial_said", !says || P.head.lost.length > 0 || recUnknown || P.head.recallEmpty, says ? says.slice(0, 90) : "(none)", "(none): the page has every register", rowsT);
       const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|בלי רשימת רכבים/.test(r.t));
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", "");
       // version B: the closed row says how many, or that nothing was found, and "לא נמצא חסם" is a claim about everything the page knows, as "no red
