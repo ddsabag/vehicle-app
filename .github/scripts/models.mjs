@@ -5,7 +5,7 @@
 // 40,000), one of an importer who hardly brings the model (two Yaris Cross at 110,000), and one of a model year that has not begun (a Golf of 2027 at
 // 425,000). Names that are not names ("11111") stay out.
 import fs from "node:fs";
-import {oddPrices, fewPrices, priceYears, notAName} from "./price-guard.mjs";
+import {oddPrices, fewPrices, priceYears, lastYear, notAName} from "./price-guard.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const WLTP = "142afde2-6228-49f9-8a29-9b6c3a0cbe40", PRICE = "39f455bf-6db0-4926-859d-017f34eacbcb", COUNTS = "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6";
 const NAMES = "tozeret_cd,degem_cd,sug_degem,tozeret_nm,tozeret_eretz_nm,kinuy_mishari,degem_nm,shnat_yitzur";
@@ -25,6 +25,7 @@ async function call(params, tries = 4) {
 const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|קוריאה|ספרד|צ'כיה|צכיה|טורקיה|סין|ארה"ב|ארהב|איטליה|תאילנד|הודו|מקסיקו|הונגריה|סלובקיה|פולין|רומניה|בלגיה|שבדיה|אוסטריה|פורטוגל|דרום אפריקה|ברזיל|קנדה|הולנד|סלובניה|רוסיה|מרוקו|אינדונזיה|מלזיה|טייוואן|ישראל)$/;
 const NOISE = new Set(["HB", "H/B", "HATCHBACK", "SEDAN", "SDN", "SD", "SW", "S/W", "WAGON", "ESTATE", "STATION", "LIFTBACK", "TS", "TOURING", "SPORTS", "HSD", "HEV", "HYBRID", "HV", "PHEV", "PLUG-IN", "2D", "3D", "4D", "5D", "2DR", "3DR", "4DR", "5DR"]);
 const norm = m => { const t = String(m || "").trim().toUpperCase().replace(/\s+/g, " ").split(" "); const k = t.filter(x => !NOISE.has(x)); return (k.length ? k : t).join(" "); };
+const NOW = new Date(), YEAR = NOW.getFullYear(), MONTH = NOW.getMonth() + 1;
 const acc = new Map(), last = new Map(), spec = new Map(), act = new Map(), prices = [], failed = [];
 // P private, M commercial: the ministry numbers their models apart, so one code can be two cars (BYD's 3 is the private ATTO 3 and the commercial TANG; 4,118 of
 // 54,099 codes, 23.12.2026). The type is part of the code everywhere here
@@ -49,7 +50,7 @@ for (const id of Object.keys(SETS)) {
       mk = mk.replace(COUNTRY, "");
       const md = norm(x.kinuy_mishari || x.degem_nm); if (!mk || !md) continue;
       const k = mk + "|" + md, e = acc.get(k) || [mk, md, 9999, 0];
-      if (y) { e[2] = Math.min(e[2], y); e[3] = Math.max(e[3], y); }
+      if (y) { e[2] = Math.min(e[2], y); e[3] = lastYear(e[3], y, YEAR); }
       acc.set(k, e);
       const mh = Number(x.mehir) || 0;
       if (id === WLTP) {
@@ -74,7 +75,7 @@ const asked = prices.map(r => { const w = specOf(r); return {row: r, brand: w.br
 const guard = oddPrices(asked), few = fewPrices(asked, guard.skip), fewOf = fewPrices(asked, guard.skip, true);
 for (const a of [...guard.skip.keys(), ...few.keys()]) a.row.out = true;
 for (const a of fewOf.keys()) a.row.aside = true;
-const per = new Map(), NOW = new Date(), YEAR = NOW.getFullYear(), MONTH = NOW.getMonth() + 1;
+const per = new Map();
 for (const r of prices) { const a = per.get(r.k); if (a) a.push(r); else per.set(r.k, [r]); }
 const K = n => Math.round(n).toLocaleString("en-US"), kilo = n => Math.round(n / 100) / 10, low = l => kilo(Math.min(...l.map(r => r.mh)));
 for (const [k, list] of per) {

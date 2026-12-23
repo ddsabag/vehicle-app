@@ -24,10 +24,11 @@
 //   Asked twice: per fuel, for the price of each fuel, and over the whole model, for its own price (a plug-in Wrangler at 195,000, the others from 260,000).
 //   Measured on the 374 models with 100 cars or more in their last two years (23.12.2026): the list starts over 10% under what the cheapest 5% of the cars
 //   cost for 13 of them (11 of those are a trim of the model's biggest importer), and over 10% above the cheapest tenth for 6, whose newest year is dearer.
-//   The list before this file: 50 and 7, and 26 with no price at all.
+//   The list before this file: 50 and 7, out of 348.
 // priceYears, whose price it is today: a model year that has not begun sets no price. Its first rows come in the autumn before, often one costly version
 // of a small importer: on 23.12.2026 the only Golf of 2027 cost 425,000, and the ones people were buying cost from 169,900. Until the end of March last
 // year's cars are still sold beside the new ones, and the lowest price of both years counts.
+// lastYear, the year the app shows beside that price: it waits in the same way, so a price of 2026 does not stand beside "2027".
 
 export const LIMIT = {same: 0.5, like: 0.25, high: 3}, FEW = {share: 0.05, cars: 50};
 // Latin maker names that stand in the register as a whole model name on a handful of rows ("טויוטה TOYOTA"). Not here, because they are true names there:
@@ -119,6 +120,8 @@ export function priceYears(years, now, month) {
   const begun = years.filter(y => y <= now), l = begun.length ? begun : years; if (!l.length) return [];
   const y = Math.max(...l); return month <= 3 && y === now && l.includes(y - 1) ? [y, y - 1] : [y];
 }
+/* a name's last model year, row after row (0: none yet): the newest that has begun, next year's only when there is no other */
+export const lastYear = (last, y, now) => !last ? y : last > now === y > now ? Math.max(last, y) : Math.min(last, y);
 
 if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.argv.includes("--selftest")) {
   const bad = []; const ok = (c, what) => { if (!c) bad.push(what); };
@@ -177,6 +180,8 @@ if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.ar
   const yrs = (a, now, m) => priceYears(a, now, m).join();
   ok(yrs([2025, 2026, 2027], 2026, 12) === "2026" && yrs([2026, 2027], 2027, 1) === "2027,2026" && yrs([2026, 2027], 2027, 3) === "2027,2026" && yrs([2026, 2027], 2027, 4) === "2027", "next year's prices wait for the year, and last year's count until the end of March");
   ok(yrs([2027], 2026, 12) === "2027" && yrs([2024, 2025], 2026, 12) === "2025" && yrs([2024, 2025], 2026, 1) === "2025" && yrs([], 2026, 5) === "", "a model with nothing but next year's cars, one no longer sold, and one without a price");
+  const last = (a, now) => a.reduce((l, y) => lastYear(l, y, now), 0);
+  ok(last([2025, 2027, 2026], 2026) === 2026 && last([2027, 2026], 2026) === 2026 && last([2026, 2027], 2027) === 2027 && last([2027], 2026) === 2027 && last([2019, 2015], 2026) === 2019, "the last year waits for its year too, whatever the order of the rows");
   for (const n of ["11111", "JJJJJJ", "TEST", "Toyota", "LAND ROVER", "MG"]) ok(notAName(n), n + " is not a name");
   for (const n of ["TT", "CC", "CUPRA", "SMART", "MINI", "MG4", "TOYOTA COROLLA", "TESTAROSSA", "500", "3008", "X"]) ok(!notAName(n), n + " is a name");
   ok(family("טויוטה", "TOYOTA COROLLA") === family("טויוטה יפן", "COROLLA") && family("סקודה", "SUPERB FL") === family("סקודה", "SUPERB") && family("א", "SANTA FE") === family("א", "SANTAFE") && family("א", "C3") !== family("ב", "C3"), "family");
