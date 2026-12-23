@@ -16,13 +16,20 @@
 // 104 of the 103,877 rows are skipped, on 119 cars.
 // fewPrices, a price hardly anybody paid: an importer who brought two Yaris Cross at 110,000 made it "from 110,000", and the other 17,987 cost 158,990 and
 // up (Niro 120,000 for 176,900, RAV4 150,000 for 209,990). The row may be true and stays true on that car's own page; it does not speak for the model.
-//   A price counts when its importer has at least 2% of the model's cars on the road (same fuel, two years back to one ahead), or when it is no more than
-//   10% under the lowest price of those importers that year. Below 50 cars there is nothing to measure and every price counts. An importer's own new
-//   cheaper trim counts from its first day, because the share is the importer's and not the row's.
-// 1,691 rows, on 2,170 of the 4.26 million cars of the list; 214 of them are of the years 2026 and 2027. Before both rules 29 of the 237 current models with
-// 200 cars or more started over 10% under what 5% of their cars cost, after them 13 (Corolla 100,000 the furthest: 2% of its few cars were sold there).
+//   A price counts when its importer has at least 5% of the model's cars on the road (same fuel, two years back to one ahead) or more than anybody else, or
+//   when at least 5% of the cars of its own year and the ones beside it cost that or less. Below 50 cars there is nothing to measure and every price
+//   counts. An importer's own new cheaper trim counts from its first day, because the share is the importer's and not the row's.
+//   Why 5%, and why the buyers too: 2% let through a Corolla at 100,000 (18 cars, everybody else from 120,000), and 5% alone put the GLC 300 Coupe at
+//   529,000, when one buyer in ten had paid 470,000 or less, to importers of 2% to 4% each.
+//   Asked twice: per fuel, for the price of each fuel, and over the whole model, for its own price (a plug-in Wrangler at 195,000, the others from 260,000).
+//   Measured on the 374 models with 100 cars or more in their last two years (23.12.2026): the list starts over 10% under what the cheapest 5% of the cars
+//   cost for 13 of them (11 of those are a trim of the model's biggest importer), and over 10% above the cheapest tenth for 6, whose newest year is dearer.
+//   The list before this file: 50 and 7, and 26 with no price at all.
+// priceYears, whose price it is today: a model year that has not begun sets no price. Its first rows come in the autumn before, often one costly version
+// of a small importer: on 23.12.2026 the only Golf of 2027 cost 425,000, and the ones people were buying cost from 169,900. Until the end of March last
+// year's cars are still sold beside the new ones, and the lowest price of both years counts.
 
-export const LIMIT = {same: 0.5, like: 0.25, high: 3}, FEW = {share: 0.02, under: 0.9, cars: 50};
+export const LIMIT = {same: 0.5, like: 0.25, high: 3}, FEW = {share: 0.05, cars: 50};
 // Latin maker names that stand in the register as a whole model name on a handful of rows ("טויוטה TOYOTA"). Not here, because they are true names there:
 // CUPRA (6,500 cars), SERES, INFINITI, LEXUS (sold by Toyota's importer), SMART, MINI, GENESIS, HUMMER, LINCOLN.
 const MAKERS = ["TOYOTA", "HYUNDAI", "KIA", "MAZDA", "SKODA", "SEAT", "VOLKSWAGEN", "SUZUKI", "MITSUBISHI", "HONDA", "NISSAN", "SUBARU", "RENAULT", "DACIA", "PEUGEOT", "CITROEN", "OPEL", "FIAT", "FORD",
@@ -82,25 +89,35 @@ export function oddPrices(rows) {
 }
 
 /* the same rows with act (cars on the road at that model code and year): Map(row -> the lowest price of the importers who do bring the model) of the
-   prices to leave out. skip: what oddPrices left out, which is no measure for anything */
-export function fewPrices(rows, skip = new Map()) {
+   prices to leave out. skip: what oddPrices left out, which is no measure for anything. whole: all the fuels of the model weighed together */
+export function fewPrices(rows, skip = new Map(), whole = false) {
   const fam = new Map(), few = new Map(), sum = a => a.reduce((n, x) => n + (x.r.act || 0), 0);
-  for (const r of rows) if (r.price > 0 && r.y && r.fuel && !skip.has(r)) add(fam, family(r.brand, r.name) + "|" + r.fuel, {r, i: importer(r.imp)});
+  for (const r of rows) if (r.price > 0 && r.y && r.fuel && !skip.has(r)) add(fam, family(r.brand, r.name) + (whole ? "" : "|" + r.fuel), {r, i: importer(r.imp)});
   for (const all of fam.values()) {
     const years = new Map();
     for (const x of all) {
       let w = years.get(x.r.y);
       if (!w) {
         const win = all.filter(o => o.r.y >= x.r.y - 2 && o.r.y <= x.r.y + 1), cars = sum(win), by = new Map(); for (const o of win) add(by, o.i, o);
-        const main = new Set(cars >= FEW.cars ? [...by].filter(([, a]) => sum(a) >= FEW.share * cars).map(([i]) => i) : []);
+        const share = cars >= FEW.cars ? [...by].map(([i, a]) => [i, sum(a) / cars]).sort((a, b) => b[1] - a[1]) : [], main = new Set(share.filter(([, s], n) => !n || s >= FEW.share).map(([i]) => i));
         // their lowest price of that same year, else of the nearest one: a year apart can be another generation (the E-Class of 2024)
         const base = [0, -1, 1, -2].map(d => win.filter(o => main.has(o.i) && o.r.y === x.r.y + d).map(o => o.r.price)).find(a => a.length);
-        years.set(x.r.y, w = {main, base: base ? Math.min(...base) : 0});
+        years.set(x.r.y, w = {win, main, base: base ? Math.min(...base) : 0});
       }
-      if (w.base && !w.main.has(x.i) && x.r.price < FEW.under * w.base) few.set(x.r, w.base);
+      if (w.main.has(x.i) || x.r.price >= w.base) continue;
+      // what buyers paid is read off the car's own year and the ones beside it: two years back it was often another generation, and cheaper
+      const paid = w.win.filter(o => o.r.y >= x.r.y - 1), n = sum(paid);
+      if (!n || sum(paid.filter(o => o.r.price <= x.r.price)) < FEW.share * n) few.set(x.r, w.base);
     }
   }
   return few;
+}
+
+/* the model years whose prices speak for a model on that day, out of the years that have one: the newest that has begun (a model with nothing but next
+   year's cars: that), and until the end of March the year before it as well */
+export function priceYears(years, now, month) {
+  const begun = years.filter(y => y <= now), l = begun.length ? begun : years; if (!l.length) return [];
+  const y = Math.max(...l); return month <= 3 && y === now && l.includes(y - 1) ? [y, y - 1] : [y];
 }
 
 if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.argv.includes("--selftest")) {
@@ -135,14 +152,31 @@ if (process.argv[1] && process.argv[1].endsWith("price-guard.mjs") && process.ar
   ok(judged > rows.length * 0.9 && judged < rows.length, "judged counts the rows that had something to be compared with");
   // who sets the price of a model: 17,000 cars of one importer and two of another
   const f = [], fcar = (imp, price, act, o = {}) => { const r = {brand: "טויוטה", name: "YARIS CROSS", imp, fuel: "p", y: 2026, price, act, ...o}; f.push(r); return r; };
-  const main1 = fcar("רשמי", 158990, 9000, {y: 2025}), main2 = fcar("רשמי בע\"מ", 163990, 8000), two = fcar("קטן", 110000, 2), near = fcar("קטן", 149000, 1), trim = fcar("רשמי", 129900, 0, {y: 2027});
+  const main1 = fcar("רשמי", 158990, 9000, {y: 2025}), main2 = fcar("רשמי בע\"מ", 163990, 8000), two = fcar("קטן", 110000, 2), near = fcar("קטן", 149000, 1), dear = fcar("קטן", 189000, 1), trim = fcar("רשמי", 129900, 0, {y: 2027});
   const some = fcar("בינוני", 120000, 700, {name: "RAV4"}); fcar("רשמי", 209990, 9000, {name: "RAV4"});
   const rareA = fcar("קטן", 300000, 1, {name: "SEQUOIA"}), rareB = fcar("קטן 2", 600000, 20, {name: "SEQUOIA"}), other = fcar("קטן", 110000, 2, {fuel: "e"});
   let few = fewPrices(f);
   ok(!few.has(trim) && few.get(two) === 163990, "a new cheaper trim of the importer who sells the model counts from its first day, and is no measure for the year before");
   f.splice(f.indexOf(trim), 1); few = fewPrices(f);
-  ok(few.get(two) === 163990 && few.size === 1 && ![main1, main2, near, some, rareA, rareB, other].some(r => few.has(r)), "only the two cars at 110,000 do not speak for the model");
+  ok(few.get(two) === 163990 && few.get(near) === 163990 && few.size === 2 && ![main1, main2, dear, some, rareA, rareB, other].some(r => few.has(r)), "the two cars at 110,000 and the one at 149,000 do not speak for the model, a dearer one takes nothing away");
   ok(fewPrices(f, new Map([[main1, 1], [main2, 1]])).size === 0, "a price left out as wrong is no measure");
+  // a small importer far under everybody else: 3% of the cars do not make the price, and the same price does once other importers' buyers paid it too
+  const g = [], gcar = (imp, price, act, o = {}) => { const r = {brand: "טויוטה", name: "COROLLA", imp, fuel: "p", y: 2026, price, act, ...o}; g.push(r); return r; };
+  gcar("רשמי", 159990, 700); gcar("בינוני", 145000, 90); const cheap = gcar("קטן", 100000, 25);
+  ok(fewPrices(g).get(cheap) === 145000, "3% of the cars do not make a model's price");
+  for (const i of ["א", "ב"]) gcar(i, 99000, 20, {y: 2024});
+  ok(fewPrices(g).has(cheap), "what buyers paid two years back is not what they pay now");
+  for (const i of ["ג", "ד"]) gcar(i, 99000, 20);
+  ok(!fewPrices(g).has(cheap), "a price that one buyer in twenty paid, whoever the importer was, does");
+  // nobody holds 5%: the biggest one still speaks for the model
+  const h = Array.from({length: 40}, (_, i) => ({brand: "פורשה", name: "MACAN", imp: "יבואן " + i, fuel: "e", y: 2026, price: 500000 + i * 1000, act: i ? 5 : 9})), odd = {brand: "פורשה", name: "MACAN", imp: "אחר", fuel: "e", y: 2026, price: 300000, act: 1}; h.push(odd);
+  ok(fewPrices(h).get(odd) === 500000 && fewPrices(h).size === 1, "many small importers: the biggest one is the measure");
+  // one plug-in among four hundred petrol cars: a price of its fuel, not of the model
+  const j = [{brand: "ג'יפ", name: "WRANGLER", imp: "ראשון", fuel: "p", y: 2026, price: 295000, act: 400}, {brand: "ג'יפ", name: "WRANGLER", imp: "שני", fuel: "h", y: 2026, price: 195000, act: 1}];
+  ok(fewPrices(j).size === 0 && fewPrices(j, new Map(), true).get(j[1]) === 295000, "over the whole model a single plug-in does not make the price");
+  const yrs = (a, now, m) => priceYears(a, now, m).join();
+  ok(yrs([2025, 2026, 2027], 2026, 12) === "2026" && yrs([2026, 2027], 2027, 1) === "2027,2026" && yrs([2026, 2027], 2027, 3) === "2027,2026" && yrs([2026, 2027], 2027, 4) === "2027", "next year's prices wait for the year, and last year's count until the end of March");
+  ok(yrs([2027], 2026, 12) === "2027" && yrs([2024, 2025], 2026, 12) === "2025" && yrs([2024, 2025], 2026, 1) === "2025" && yrs([], 2026, 5) === "", "a model with nothing but next year's cars, one no longer sold, and one without a price");
   for (const n of ["11111", "JJJJJJ", "TEST", "Toyota", "LAND ROVER", "MG"]) ok(notAName(n), n + " is not a name");
   for (const n of ["TT", "CC", "CUPRA", "SMART", "MINI", "MG4", "TOYOTA COROLLA", "TESTAROSSA", "500", "3008", "X"]) ok(!notAName(n), n + " is a name");
   ok(family("טויוטה", "TOYOTA COROLLA") === family("טויוטה יפן", "COROLLA") && family("סקודה", "SUPERB FL") === family("סקודה", "SUPERB") && family("א", "SANTA FE") === family("א", "SANTAFE") && family("א", "C3") !== family("ב", "C3"), "family");
