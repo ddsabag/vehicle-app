@@ -1,6 +1,7 @@
 // One-off (data, 27.11.2026, CEO for Dudu "הבדיקות שנכשלות"): failed car checks 12.10 to 26.11 by day, hour, platform, version, kind and duration.
 // Rerun 29.11.2026 for measurement's weekly review: 15.11 to 28.11, failures, durations and partial results by hour, platform and version.
 // Rerun 13.12.2026: the after-read of the site's retry and hedge (15.11 to 12.12), with the hedge param.
+// Rerun 23.12.2026: how often a check comes out partial (a register that did not answer), by day, version and duration.
 // Read only; the output is encrypted with .github/seo-data.pub.pem (business numbers), never printed in the clear.
 import crypto from "node:crypto"; import fs from "node:fs";
 const PROP = "557990379", sa = JSON.parse(process.env.GA_SERVICE_ACCOUNT_JSON);
@@ -14,19 +15,18 @@ const ga = async body => { const out = { dims: body.dimensions.map(d => d.name),
       out.rows.push(...(j.rows || []).map(x => [...x.dimensionValues.map(v => v.value), ...x.metricValues.map(v => +v.value)])); out.rowCount = j.rowCount; if (out.rows.length >= (j.rowCount || 0)) break; } }
   catch (e) { out.err = String(e.message || e).slice(0, 200); }
   return out; };
-const D = [{ startDate: "2026-11-15", endDate: "2026-12-12" }], dims = a => a.map(name => ({ name }));
+const D = [{ startDate: "2026-11-15", endDate: "today" }], dims = a => a.map(name => ({ name }));
 const evs = v => ({ filter: { fieldName: "eventName", inListFilter: { values: v } } });
 const REAL = { orGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "web" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
 const f = v => ({ andGroup: { expressions: [evs(v), REAL] } });
 const out = {};
-// 13.12 after-read of product's lookup fix (site live 29.11 13:30 UTC, main 1292e5c; Android gets it with 1.40.0): failures, durations and
-// the hedge (t = sure save, w = possible save, r = not a save) by hour, platform and app version, before and after the site release
-out.hour = await ga({ dateRanges: D, dimensions: dims(["dateHour", "platform", "eventName", "customEvent:kind", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
-out.hedge = await ga({ dateRanges: D, dimensions: dims(["dateHour", "platform", "appVersion", "customEvent:hedge"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
-out.ver = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "appVersion", "eventName", "customEvent:kind", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
-// users per period (users do not add up over days): before the site fix, the release day, and after it
-for (const [k, s, e] of [["usrPre", "2026-11-15", "2026-11-28"], ["usrDay", "2026-11-29", "2026-11-29"], ["usrPost", "2026-11-30", "2026-12-12"]])
-  out[k] = await ga({ dateRanges: [{ startDate: s, endDate: e }], dimensions: dims(["platform", "appVersion", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
+// 23.12: the daily audit saw the page's "part of the data is missing" message on 3 of 40 cars (23.12 06:31-07:00 UTC). How often do people get it,
+// and how long did such a check take: checks by day, platform, version, partial and duration, and by hour for the last three days
+out.day = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "appVersion", "customEvent:partial", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
+out.hour = await ga({ dateRanges: [{ startDate: "2026-12-20", endDate: "today" }], dimensions: dims(["dateHour", "platform", "eventName", "customEvent:partial", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
+out.hedge = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "customEvent:partial", "customEvent:hedge"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
+// what people who got a partial answer did next: the same car asked again (lookup_repeat) by day, partial or whole
+out.rep = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "eventName", "customEvent:partial"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_repeat"]) });
 for (const [k, v] of Object.entries(out)) console.log(`${k}: rows ${v.rows.length}${v.err ? " error " + v.err.replace(/\d{3,}/g, "#") : ""}`);
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
