@@ -440,6 +440,47 @@ footer a{color:var(--accent)}
 .ckl .rlist{margin:0}
 @media (prefers-reduced-motion:reduce){.ckl summary .chev{transition:none}}
 .report .ckl summary .chev{display:none}.report .bstep summary::after{display:none}
+/* the car page, version B (app design review 22.12, spec B1): four facts under the name (fx4), the findings and the rest as rows (fnd) in two cards
+   (fx), two action rows (fx-act). Colours, corners and shadows stay in the shared tokens, so the look chosen later changes them in one place */
+.fx4{display:grid;grid-template-columns:repeat(auto-fit,minmax(3.9rem,auto));justify-content:space-between;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
+.fx4 div{min-width:0}.fx4 dt{font-size:.8125rem;line-height:1.35;color:var(--muted)}
+.fx4 dd{margin:1px 0 0;font:500 1rem/1.35 var(--f-num);white-space:nowrap;font-variant-numeric:tabular-nums}.fx4 dd.w{font-family:var(--f-body);font-weight:700}
+.fx4 .bad dd{color:var(--bad)}.fx4 .warn dd{color:var(--warn)}
+.fx{padding:6px;gap:0}.fx>.head{padding:10px 10px 8px;justify-content:space-between;align-items:baseline}.fx>.head small{font-size:.875rem;color:var(--muted)}
+.fnd{display:block;width:100%;border:0;border-radius:12px;background:none;color:var(--fg);text-align:start;font:inherit;position:relative;padding:0}
+.fnd>summary,button.fnd,div.fnd{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px}
+.fnd>summary{list-style:none;cursor:pointer}.fnd>summary::-webkit-details-marker{display:none}
+.fnd svg.i{flex:none;width:22px;height:22px;color:var(--muted)}
+.fnd .t{flex:1;min-width:0;display:grid;gap:1px}.fnd .t b{font-weight:700;font-size:1rem}.fnd .t small{font-size:.875rem;color:var(--muted);line-height:1.4}
+.fnd svg.fnd-chev{width:18px;height:18px;transform:rotate(90deg);opacity:.75}.fnd[open]>summary svg.fnd-chev{transform:none}.fnd[open]>summary .t small{display:none}
+.fnd.bad{background:var(--bad-bg)}.fnd.bad>svg.i:first-child,.fnd.bad>summary>svg.i:first-child,.fnd.bad .t b{color:var(--bad)}.fnd.bad .t small{color:var(--fg)}
+.fnd.warn>svg.i:first-child,.fnd.warn>summary>svg.i:first-child{color:var(--warn)}.fnd.ok>svg.i:first-child,.fnd.ok>summary>svg.i:first-child{color:var(--ok)}
+.fnd.bad+.fnd.bad{margin-top:4px}
+div.fnd.fnd-open{align-items:flex-start}.fnd-open>svg.i{margin-top:2px}.fnd-open.warn{background:var(--warn-bg)}.fnd-open.warn .t b{color:var(--warn)}
+.fnd-txt{font-size:.875rem;line-height:1.45}.fnd-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.fnd-acts .link-btn{width:auto;margin:0}
+.fnd-body{padding:0 10px 14px;padding-inline-start:44px;display:grid;gap:8px}.fnd-body p{margin:0}
+.fnd-src{font-size:.875rem;line-height:1.45;color:var(--muted)}
+.fnd-card{padding:2px 10px 14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.fnd.np .t{display:block}.fnd .v{flex:none;font-size:.875rem;font-weight:700;color:var(--fg)}
+/* a hairline between rows, from under the icon; none beside a red row, and edge to edge between the rows of «עוד על הרכב» */
+.fx :is(.fnd,.ckl)+:is(.fnd,.ckl)::before{content:"";position:absolute;top:0;inset-inline:44px 10px;height:1px;background:var(--line)}
+.fx .fnd.bad+*::before,.fx .fnd.bad::before{display:none}.fx .fnd.np+.fnd.np::before{inset-inline:10px}
+/* the checked line is a row of the findings */
+.fx .ckl{border:0;border-radius:12px;background:none;position:relative}.fx .ckl summary{min-height:52px;padding:8px 10px;gap:12px;font-size:1rem}
+.fx .ckl summary>svg.i{width:22px;height:22px}.fx .ckl.warn summary b{color:var(--fg)}
+.fx .ckl summary .chev{transform:rotate(90deg);opacity:.75}.fx .ckl[open] summary .chev{transform:none}.fx .ckl-body{padding:0 10px 14px;padding-inline-start:44px}
+/* the other tabs: one thin line */
+.fnd.fnd-line{min-height:44px;border-radius:12px}.fnd-line.warn{background:var(--warn-bg)}.fnd-line.plain{background:var(--soft)}.fnd-line .t b{font-size:.875rem}
+/* the two action rows: the car's file and the share */
+.fx-act{padding:12px 14px}
+.fx-act .cf-cta,.fx-a{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:none;border-radius:0;padding:0;font-size:.875rem;color:var(--muted)}
+.fx-act .cf-cta span,.fx-a span{flex:1 1 180px;min-width:0}.fx-act b{display:block;color:var(--fg);font-size:1rem}
+.fx-act .link-btn{flex:none;display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;min-height:40px;padding:0 14px;border-radius:999px;color:var(--accent);font-size:.875rem;white-space:nowrap}
+.fx-act .link-btn svg.i{width:18px;height:18px}
+/* the website's app card: under the findings on a phone (ab-ov), in the side column on a wide screen (ab-side) */
+.appbox.ab-side{display:none}.tab-body .appbox{order:0}
+@media (min-width:1000px){html.web .appbox.ab-side{display:block}html.web .appbox.ab-ov{display:none}}
+.report .fnd-chev{display:none}
 /* "תיק הרכב" */
 .cf-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cf-top p{margin:0;color:var(--muted);font-size:.875rem;min-width:0}
@@ -763,7 +804,7 @@ body.land .band{display:none}
 .edge-i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:var(--soft);background:color-mix(in srgb,currentColor 12%,transparent)}.edge-i svg.i{width:26px;height:26px}.msg.edge+.link-btn{align-self:center}
 button:not(:disabled):active,.link-btn:active,.act:active,.tabs button:active,a.row:active,[data-url]:active,[data-tab]:active,.head[data-fold]:active{box-shadow:none}
 @media (prefers-reduced-motion:no-preference){button:not(:disabled),.link-btn,.act,a.row,[data-url],[data-tab],.head[data-fold]{transition:transform .08s ease-out,box-shadow .12s}button:not(:disabled):active,.link-btn:active,.act:active,a.row:active,[data-url]:active,[data-tab]:active,.head[data-fold]:active{transform:scale(.98)}}
-@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:#fff}.brand-r,#f,.in-alt,.in-msg,.tabs,.actions,.link-btn,.apphint,.appbox,.webcta,.savedbar,.toast,.plate-strip,#settings,.chev,.copy-btn,[data-url],[data-copy]{display:none!important}.band{background:#fff;border-bottom:3px solid var(--plate)}.card,.alert-banner,.msg{box-shadow:none!important;border:1px solid #dde2ea;break-inside:avoid}.card.folded .fold-body{display:flex!important}}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:#fff}.brand-r,#f,.in-alt,.in-msg,.tabs,.actions,.link-btn,.apphint,.appbox,.webcta,.savedbar,.toast,.plate-strip,#settings,.chev,.fnd-chev,.copy-btn,[data-url],[data-copy]{display:none!important}.band{background:#fff;border-bottom:3px solid var(--plate)}.card,.alert-banner,.msg{box-shadow:none!important;border:1px solid #dde2ea;break-inside:avoid}.card.folded .fold-body{display:flex!important}}
 @keyframes rise{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:no-preference){#out.rise .card{animation:rise .18s ease-out both}}
 
@@ -1587,7 +1628,9 @@ const DRIVE_WORDS_RX = /(?<![A-Za-z0-9-])(?:PHEV|HEV|HYBRID|HSD|PLUG-IN)(?![A-Za
 const loadFlags = () => fetch("https://raw.githubusercontent.com/ddsabag/vehicle-app/flags/flags.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).then(j => j && typeof j === "object" ? j : {}).catch(() => ({}));
 /* Optional caching proxy (worker/ in this repo). Empty = every phone talks to data.gov.il directly. When set and it fails, the phone falls back to direct. */
 const PROXY = "";
-let STALE_AT = 0;   // set when the proxy answered from its stored copy because the ministry was unreachable
+/* the time (ms) of each stored copy the proxy answered with because the ministry was unreachable (X-Stale-At), in the order they came: a
+   check keeps the oldest of its own (D.staleAt), and an opened finding then says "נתונים שמורים מ-" instead of "נבדק היום" (findSrc) */
+const STALE = [];
 const AUTO_RETRY = new Set();   // plates whose "check again" waits for the browser's online event
 const DS_CACHE = new Map();   // identical queries (also while still in flight) are answered once: fewer requests, instant repeat lookups
 /* the list check's answers (bulkPreload): each plate's rows from one request per register for the whole list, under the URL the page asks for that
@@ -1631,7 +1674,9 @@ function demoRows(url){
 function dsFetch(url, tmo = 15000){
   { const demo = demoRows(url); if (demo) return Promise.resolve(demo); }
   { const pre = DS_PRE.get(url); if (pre) return Promise.resolve(pre); }
-  const hit = DS_CACHE.get(url); if (hit && Date.now() - hit.t < 60000) return hit.p;
+  // a repeat of a query the proxy answered from its stored copy is that copy too: it is counted again for the check that asks
+  const hit = DS_CACHE.get(url); if (hit && Date.now() - hit.t < 60000) return hit.st ? hit.p.then(r => { STALE.push(hit.st); return r; }) : hit.p;
+  const ent = {t: Date.now(), p: null, st: 0};
   const pr = (async () => {
     dsHit();
     // a stalled mobile connection must not hang the lookup forever: give up after 15 s (the caller retries)
@@ -1640,7 +1685,7 @@ function dsFetch(url, tmo = 15000){
     try {
       let r = null;
       if (PROXY) { try { r = await fetch(url.replace(API, PROXY + "/api"), {headers:{Accept:"application/json"}, signal: tc.signal}); if (!r.ok) r = null; } catch (e) { if (tc.signal.aborted) throw e; r = null; } }
-      if (r) { const st = Number(r.headers.get("X-Stale-At")); if (st) STALE_AT = Math.max(STALE_AT, st); }
+      if (r) { const st = Number(r.headers.get("X-Stale-At")); if (st) { ent.st = st; STALE.push(st); } }
       else r = await fetch(url, {headers:{Accept:"application/json"}, signal: tc.signal});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       j = await r.json();
@@ -1650,7 +1695,7 @@ function dsFetch(url, tmo = 15000){
     return j.result.records || [];
   })();
   if (DS_CACHE.size > 300) DS_CACHE.clear();
-  DS_CACHE.set(url, {t: Date.now(), p: pr});
+  ent.p = pr; DS_CACHE.set(url, ent);
   pr.catch(() => { if (DS_CACHE.get(url) && DS_CACHE.get(url).p === pr) DS_CACHE.delete(url); });
   return pr;
 }
@@ -3193,7 +3238,7 @@ const isRare = s => s.role === "main" && s.key !== "active" && s.key !== "import
 /* list: a car of the list check (runBulk). Its model data comes from the daily catalogue, and only a model the catalogue lacks asks the ministry
    (fetchModelData's useCat, as in the comparison); the repair details of an open recall are not looked up, since the list shows only the count */
 async function fetchVehicle(plate, signal, onProgress, list){
-  const res = {}; let done = 0, recEmpty = null;
+  const res = {}, stale0 = STALE.length; let done = 0, recEmpty = null;
   const zombieP = zombieLookup(plate, signal).catch(e => { if (e.name === "AbortError") throw e; return null; });
   // the rare vehicle types (motorcycle, heavy, cancelled, ...) are asked only when the ordinary active register has no such plate: a normal car then costs 9 requests
   // instead of 16. The personal-import and public registers are always asked: only they say that a car in the active register is a personal import (877 cars
@@ -3307,7 +3352,8 @@ async function fetchVehicle(plate, signal, onProgress, list){
     title: (nm => [/^[A-Za-z]/.test(make) && nm.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/i.test(nm.slice(make.length)) ? "" : make, nm].filter(Boolean).join(" "))(niceModel(model)) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear,
-    isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom};
+    isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom,
+    staleAt: STALE.length > stale0 ? Math.min(...STALE.slice(stale0)) : 0};   // a stored copy answered for this check: the oldest one's time
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twr".indexOf(a) - "twr".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge)
   D.cost = costs(D);
@@ -3353,7 +3399,8 @@ const kmNormal = a => {
 /* the public row is the vehicle's own registration (a taxi or a bus), not an old one beside a private car's; a copy saved before 12/2026 has no pubMain */
 const pubOwn = D => D.pubMain ?? !!(D.primary && D.primary.key === "public");
 function buildInsights(D){
-  const v = D.v, out = []; const add = (level, title, text, priv) => out.push({level, title, text, priv});
+  // src: the register a finding's facts come from, said under it when it is opened on the car page (findSrc)
+  const v = D.v, out = []; let src = "reg"; const add = (level, title, text, priv) => out.push({level, title, text, priv, src});
   const now = new Date();
   // a cancelled car gets the red banner above the tabs, not a card here
   if (!D.isCancelled && D.primary && /^inactive/.test(D.primary.key)) add("warn", "הרכב לא פעיל", "הרכב רשום כלא פעיל במאגר משרד התחבורה.");
@@ -3362,15 +3409,19 @@ function buildInsights(D){
   // a deposited licence or a removal from the road in the public register: the ministry's own words and date
   // the public row is live (pubUse): the vehicle is registered as public now, not "used or still used" (deep audit 12/2026: taxis of 2024-2025 whose
   // public licence runs to 2027, read by the buyer as a private car)
+  src = "pub";
   if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, pubOwn(D)
     ? "הרכב רשום במאגר הרכב הציבורי של משרד התחבורה, כרכב ציבורי. רכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, ומבקשים מהמוכר את היסטוריית הטיפולים."
     : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.");
   if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`);
   // open recalls are not repeated here: the red banner above the tabs already says it
+  src = "stl";
   { const n = D.kind === "model" || D.isCancelled ? 0 : settlementsFor(D).length; if (n) add("info", "ייתכן שמגיעה לכם הטבה מהסדר פשרה", `${n === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב" : `נמצאו ${n} הסדרי פשרה שעשויים לחול על הרכב`}. הפרטים בלשונית ${recTabOf(D)}.`); }
+  src = "reg";
   const L = licOf(D), ln = licNote(L);
   if (ln) add(ln.level, ln.title, ln.text);
   else if (L && L.days <= 60) add("warn", "הטסט מתקרב", `רישיון הרכב בתוקף עד ${L.date}, ${L.days === 0 ? "היום" : L.days === 1 ? "מחר" : "בעוד " + L.days + " ימים"}.`);
+  src = "km";
   if (D.kmPerYear && !D.isCancelled) {   // the km pace is a buyer's question: a car off the road gets none («ק״מ סביר»)
     const ratio = D.kmPerYear / AVG_KM_YEAR;
     const base = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת ממוצע של כ-${fmtN(AVG_KM_YEAR)} ק״מ לרכב פרטי`;
@@ -3380,6 +3431,7 @@ function buildInsights(D){
     else if (ratio <= 0.5) add("info", "ק״מ נמוך ביחס לשנת הייצור", base + caveat);
     else add("ok", "ק״מ סביר ביחס לשנת הייצור", base + caveat);
   }
+  src = "own";
   // the current owner is the register's type when it names one (ownNow); every other ownership record is a past owner
   const own = D.own, cur = ownNow(D), past = (cur.inLog ? own.slice(0, -1) : own).map(r => String(r.baalut || "")), spans = ownSpans(D);
   // a past owner that held the car SHORT_HOLD months or less says nothing about how it was driven: a new car is often registered to the leasing
@@ -3420,19 +3472,24 @@ function buildInsights(D){
   else if (fk && fk.k === "lease" && !/ליסינג|החכר/.test(logText)) add("info", "התחיל את דרכו כרכב ליסינג", fk.text);
   else if (fk && fk.k === "special") add("warn", `התחיל את דרכו כ${fo}`, fk.text);
   else if (fk && fk.k === "company" && !/חברה/.test(logText)) add("info", "התחיל את דרכו כרכב חברה", fk.text);
+  src = "tech";
   if (yes(v.shinui_mivne_ind)) add("warn", "בוצע שינוי מבנה", "נרשם שינוי במבנה הרכב.");
   if (yes(v.gapam_ind)) add("warn", "הותקנה מערכת גפ״מ", "הרכב הוסב לנסיעה על גז.");
   if (yes(v.shnui_zeva_ind)) add("info", "הצבע שונה", "צבע הרכב שונה מהצבע המקורי.");
+  src = "reg";
   if (D.importKind) add("info", "יבוא אישי", "הרכב יובא ביבוא אישי, ולא דרך יבואן רשמי. חלפים, שירות וריקולים עשויים להיות פחות זמינים, וחלק מהנתונים על הדגם חסרים במאגר.");
   // the heavy register holds light trailers too (750 kg): "over 3.5 tonnes" only where the registered total weight says so (deep audit 12/2026)
   if (D.primary && D.primary.key === "heavy") { const tr = isTrailer(D), light = posN(v.mishkal_kolel) && num(v.mishkal_kolel) <= 3500;
     add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים."
       : `במאגר של משרד התחבורה לרכבים כבדים${light ? "" : " (מעל 3.5 טון)"} יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.`); }
+  src = "tag";
   if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}.`, true);   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
+  src = "model";
   const lvl = safetyLevel(D);
   if (lvl >= 6) add("ok", "אבזור בטיחות מתקדם", `רמת אבזור בטיחותי ${lvl} מתוך 8, לפי הרשימה העדכנית של משרד התחבורה.`);
+  src = "reg";
   const age = isNum(v.shnat_yitzur) ? now.getFullYear() - num(v.shnat_yitzur) : null;
   if (age !== null && age >= 15 && !D.isCancelled) add("info", `רכב בן ${age}`, "ברכבים ותיקים כדאי לבדוק במיוחד בלמים, מתלים וחלודה.");
   const order = {bad:0, warn:1, info:2, ok:3};
@@ -3659,17 +3716,18 @@ function renderResult(){
   inCompare = false; setScreen("car");
   const D = current, v = D.v, w = D.w;
   const html = [];
-  const L = licOf(D);
-  const pills = [], facts = [];
-  // pills show only what is not the norm (a plain "active" status adds nothing) plus drive type and test
-  if (D.primary && (D.primary.tone || "ok") !== "ok") pills.push(`<span class="pill ${D.primary.tone}">${esc(D.primary.status)}</span>`);
-  if (D.importKind) pills.push(`<span class="pill">${esc(D.importKind)}</span>`);
-  const dt = driveType(D);
-  if (dt) facts[2] = (`<span class="pill drive">${ico(["ev", "phev", "hybrid"].includes(dt.k) ? "bolt" : "fuel")}${dt.label}</span>`);
-  if (L) facts[0] = L.k === "ok" ? `<span class="pill ${L.days <= 60 ? "warn" : "ok"}">טסט עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}</span>` : L.k === "bad" ? `<span class="pill bad">טסט לא בתוקף</span>` : `<span class="pill warn">לא ברור אם הטסט חודש</span>`;
-  if (D.own.length) facts[1] = `<span class="pill">${ownersLabel(D)}</span>`;
-  if (!empty(v.shnat_yitzur)) facts[3] = `<span class="pill">${esc(v.shnat_yitzur)}</span>`;
-  if (D.tag) pills.push(`<span class="pill" data-priv>תג נכה</span>`);
+  // B: the car page of the app design review (version B, spec B1): tabs under the name, the findings in the overview. The simple view keeps its layout
+  const L = licOf(D), B = !simpleOn();
+  const fr = D.isCancelled ? [] : pendingRecalls(D), recTab = recTabOf(D);
+  const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file") && (k !== "buy" || !D.isCancelled)).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
+  if (!tabs.some(([k]) => k === currentTab)) currentTab = "overview";
+  // four facts under the name, as a car ad gives them: one with no value is left out, and colour only on a test that is near or over. The fuel
+  // joins the grey line; what the pills said besides (a status, a personal import, a disabled tag) is a row of the findings (spec B1)
+  const dt = driveType(D), fx = [];
+  if (!empty(v.shnat_yitzur)) fx.push(["", "שנה", esc(v.shnat_yitzur)]);
+  if (D.own.length && ownersLabel(D)) fx.push(["", "יד", esc(ownersLabel(D).replace(/^יד /, "")), 1]);
+  if (D.km) fx.push(["", "ק״מ בטסט", fmtN(D.km)]);
+  if (L) fx.push([L.k === "bad" ? "bad" : L.k !== "ok" || L.days <= 60 ? "warn" : "", L.k === "bad" ? "הטסט פג" : "טסט עד", `${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}`]);
   html.push(carHead(D));
   if (isDemo(D)) html.push(`<p class="msg demo-note" role="note">${DEMO_NOTE}</p>`);
   html.push(`<div class="side">`);
@@ -3682,44 +3740,37 @@ function renderResult(){
   // the owner's own word, so a shared report or PDF leaves it out (data-priv)
   const nick = D.kind !== "model" && D.plate && (savedItem(D.plate) || {}).nick;
   html.push(`<section class="card id-card">
-    <div class="id-top"><div>${nick ? `<p class="id-nick" data-priv><bdi>${esc(nick)}</bdi></p>` : ""}<h1 class="id-title${D.title.length > 26 ? " long" : ""}" id="resHead" tabindex="-1">${esc(D.title)}</h1><p class="id-sub">${joinIsolated(!empty(v.shnat_yitzur) && !simpleOn() ? D.sub.split(" · ").slice(1) : D.sub.split(" · "))}</p></div>
+    <div class="id-top"><div>${nick ? `<p class="id-nick" data-priv><bdi>${esc(nick)}</bdi></p>` : ""}<h1 class="id-title${D.title.length > 26 ? " long" : ""}" id="resHead" tabindex="-1">${esc(D.title)}</h1><p class="id-sub">${joinIsolated([...(!empty(v.shnat_yitzur) && B ? D.sub.split(" · ").slice(1) : D.sub.split(" · ")), B && dt ? dt.label : ""])}</p></div>
       <span class="mini-plate"><i></i>${fmtPlate(D.plate)}</span>${cmpBtn}</div>
-    ${!simpleOn() && facts.some(Boolean) ? `<div class="pills fstrip" aria-label="עובדות עיקריות">${facts.filter(Boolean).join("")}</div>` : ""}
-    ${pills.length && !simpleOn() ? `<div class="pills">${pills.join("")}</div>` : ""}
+    ${B && fx.length ? `<dl class="fx4" aria-label="עובדות עיקריות">${fx.map(([k, t, x, w]) => `<div${k ? ` class="${k}"` : ""}><dt>${t}</dt><dd${w ? ' class="w"' : ""}>${x}</dd></div>`).join("")}</dl>` : ""}
   </section>`);
 
-  // Off the road, and a test that ended in the simple view (the full view says it in the overview cards): banners above everything else
+  // Off the road: the one banner that stays above the tabs. The simple view keeps its banners (a test that ended, the recalls, the settlement); on
+  // the car page they are rows of the findings in the overview, and the other tabs keep a thin line for an open recall (findCard, flagLines)
   if (D.isCancelled) html.push(`<div class="alert-banner" role="alert">${ico("alert")}<span><b>הרכב ירד מהכביש</b>הרכב בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + esc(fmtDate(v.bitul_dt))} ואינו יכול לנסוע.</span></div>`);
-  else if (simpleOn()) { const ln = licNote(L); if (ln) html.push(`<div class="alert-banner${ln.level === "bad" ? "" : " warn"}" role="${ln.level === "bad" ? "alert" : "status"}">${ico("alert")}<span><b>${esc(ln.title)}</b>${esc(ln.text)}</span></div>`); }
-  // a banner that leads to the recalls tab is a button on the other tabs; on the recalls tab it only says it (a press would change nothing)
-  const toRecalls = (cls, inner) => currentTab === "recalls" ? `<div class="${cls}">${inner}</div>` : `<button type="button" class="${cls}" data-tab="recalls">${inner}</button>`;
-  // An open recall is the one thing that must never be missed: banner above the tabs
-  if (D.recalls.length) {
-    html.push(toRecalls("alert-banner", `${ico("alert")}<span><b>${D.recalls.length === 1 ? "לרכב יש ריקול פתוח" : `לרכב ${D.recalls.length} ריקולים פתוחים`}</b>לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב.</span>`));
+  else if (!B) { const ln = licNote(L); if (ln) html.push(`<div class="alert-banner${ln.level === "bad" ? "" : " warn"}" role="${ln.level === "bad" ? "alert" : "status"}">${ico("alert")}<span><b>${esc(ln.title)}</b>${esc(ln.text)}</span></div>`); }
+  if (!B) {
+    // a banner that leads to the recalls tab is a button on the other tabs; on the recalls tab it only says it (a press would change nothing)
+    const toRecalls = (cls, inner) => currentTab === "recalls" ? `<div class="${cls}">${inner}</div>` : `<button type="button" class="${cls}" data-tab="recalls">${inner}</button>`;
+    if (D.recalls.length) html.push(toRecalls("alert-banner", `${ico("alert")}<span><b>${D.recalls.length === 1 ? "לרכב יש ריקול פתוח" : `לרכב ${D.recalls.length} ריקולים פתוחים`}</b>לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. ${RECALL_FIX}.</span>`));
+    if (fr.length && recTab) { const pw = pendingWords(fr); html.push(toRecalls("alert-banner warn", `${ico("alert")}<span><b>${pw.title}</b>${pw.body}</span>`)); }
+    if (D.kind !== "model" && !D.isCancelled) {
+      const stl = settlementsFor(D);
+      if (stl.length) html.push(toRecalls("alert-banner warn", `${ico("scale")}<span><b>${stl.length === 1 ? "ייתכן שמגיעה הטבה מהסדר פשרה" : `ייתכן שמגיעות ${stl.length} הטבות מהסדרי פשרה`}</b>ההטבה תלויה בהתאמה לרכב שלכם. הפרטים ${currentTab === "recalls" ? "בהמשך" : `בלשונית ${recTab}`}.</span>`));
+    }
+    if (D.recallUnknown) html.push(`<div class="msg err"><b>מידע על ריקולים לא זמין כרגע.</b> ${D.recallEmpty ? "רשימת הריקולים של משרד התחבורה מתעדכנת כרגע" : "מאגר הריקולים של משרד התחבורה לא ענה"}, ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב. אל תסיקו מכך שאין. נסו שוב ${D.recallEmpty ? "מאוחר יותר" : "בעוד דקה"}, או בדקו באתר היבואן.${D.kind !== "model" && !recTab ? `<div style="margin-top:10px">${importerBtn(D)}</div>` : ""}</div>`);
+    // the simple view has its own "open recalls" row, so it gets the line only when the line asks for something
+    else if (!recTab && fr.length) html.push(checkLine(D, fr));
+    if (partialData(D)) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
   }
-  // a model recall that may include this car while the ministry's per-car list cannot say whether it does (pendingRecalls): a banner to the
-  // recalls tab when the car has one, else the checked line turns amber and opens in place; a car off the road has the red banner above
-  // and keeps these in its recalls tab, without a second banner
-  const fr = D.isCancelled ? [] : pendingRecalls(D), recTab = recTabOf(D);
-  if (fr.length && recTab) { const pw = pendingWords(fr); html.push(toRecalls("alert-banner warn", `${ico("alert")}<span><b>${pw.title}</b>${pw.body}</span>`)); }
-
-  if (D.kind !== "model" && !D.isCancelled) {
-    const stl = settlementsFor(D);
-    if (stl.length) html.push(toRecalls("alert-banner warn", `${ico("scale")}<span><b>${stl.length === 1 ? "ייתכן שמגיעה הטבה מהסדר פשרה" : `ייתכן שמגיעות ${stl.length} הטבות מהסדרי פשרה`}</b>ההטבה תלויה בהתאמה לרכב שלכם. הפרטים ${currentTab === "recalls" ? "בהמשך" : `בלשונית ${recTab}`}.</span>`));
-  }
-  if (D.recallUnknown) html.push(`<div class="msg err"><b>מידע על ריקולים לא זמין כרגע.</b> ${D.recallEmpty ? "רשימת הריקולים של משרד התחבורה מתעדכנת כרגע" : "מאגר הריקולים של משרד התחבורה לא ענה"}, ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב. אל תסיקו מכך שאין. נסו שוב ${D.recallEmpty ? "מאוחר יותר" : "בעוד דקה"}, או בדקו באתר היבואן.${D.kind !== "model" && !recTab ? `<div style="margin-top:10px">${importerBtn(D)}</div>` : ""}</div>`);
-  // the simple view has its own "open recalls" row, so it gets the line only when the line asks for something
-  else if (!recTab && (fr.length || !simpleOn())) html.push(checkLine(D, fr));
-  if ((D.errs && D.errs.some(x => x.key !== "recall")) || D.modelErr) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
-  if (!window.AndroidApp && !IS_IOS) html.push(appBox(D));
+  // the website's app card: the side column on a wide screen; on a phone the overview holds it under the findings (ab-ov), so this one shows
+  // there on the other tabs only, at the end of the page
+  if (!window.AndroidApp && !IS_IOS) html.push(B && currentTab === "overview" ? appBox(D).replace('<section class="appbox">', '<section class="appbox ab-side">') : appBox(D));
   html.push(`</div><div class="mainc">`);
-  const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file") && (k !== "buy" || !D.isCancelled)).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
-  if (!tabs.some(([k]) => k === currentTab)) currentTab = "overview";
-  if (simpleOn()) html.push(simpleCard(D));
+  if (!B) html.push(simpleCard(D));
   else {
       html.push(`<div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k === currentTab}" aria-controls="tabpanel" tabindex="${k === currentTab ? 0 : -1}">${t}${k === "recalls" && recallCount ? `<i class="hot">${recallCount}</i>` : ""}</button>`).join("")}</div>`);
-      html.push(`<div class="tab-body" id="tabpanel" role="tabpanel" aria-labelledby="tab-${currentTab}">${TAB_FN()[currentTab](D)}</div>`);
-  }
+      html.push(`<div class="tab-body" id="tabpanel" role="tabpanel" aria-labelledby="tab-${currentTab}">${flagLines(D)}${TAB_FN()[currentTab](D)}</div>`);  }
   html.push(`</div>`);
   html.push(srcFoot());
   if (sharedHere(D)) html.push(sharedBar(D));
@@ -3821,15 +3872,6 @@ function modsCard(v){
 }
 
 const EV_ICON = {owner: "🔔", recall: "⚠️", test: "✅", status: "🔄", settlement: "⚖️"};
-function eventsCard(D){
-  const it = store.get("savedVehicles").find(x => x.plate === D.plate);
-  if (!it) return "";
-  if (!trackedOk(D.plate)) return proLockCard("יומן אירועים", "מעקב אחרי בעלות חדשה, ריקולים, טסט ושינוי סטטוס לכל הרכבים השמורים.");
-  const ev = it.events || [];
-  if (!ev.length) return "";
-  const body = ev.slice(0, 8).map(e => `<div class="ev"><span>${EV_ICON[e.k] || "•"} ${esc(e.x)}</span><small>${esc(dmy(e.t).slice(0, 5))}</small></div>`).join("");
-  return card("יומן אירועים", "clock", "teal", body, `${PT("PRO")}`);
-}
 /* service interval by maker: only rows with a stated source; anything else shows nothing */
 const SERVICE_RULES = [
   {re:/טויוטה/, except:/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i, km:15000, months:12, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
@@ -4572,73 +4614,92 @@ function zombieCard(D){
     `<ul class="insights"><li class="ins bad">${ico("alert")}<div><b>${esc(what)}</b><span>${esc(where)} סיבות אפשריות: אובדן להלכה (טוטאל-לוס) ושיקום, השבתה ארוכה או רישום מחדש. זה סימן לבירור, לא קביעה.</span><span class="todo"><strong>מה לעשות:</strong> שאלו את המוכר למה הרכב ירד מהכביש, בקשו מסמכי שמאי ותיקון, ועשו בדיקה מלאה במכון כולל שלדה ומרכב.</span></div></li></ul>
      <p class="note">לפי השוואה חודשית של מאגרי משרד התחבורה, מהחודשים שבהם התחלנו לעקוב.</p>`, PT("PRO"));
 }
+/* ---------- the car page's findings (app design review 22.12, version B: spec B1) ----------
+   «מה עלה בבדיקה»: one card with one row per finding: red, then amber, then what is fine, and the notes that ask for nothing in one last row,
+   «עוד N פרטים». The rows say what the page said before in the banners above the tabs, the insights card and the checked line: no new finding
+   and no new wording. A row opens in place with its text, «מה לעשות» and where it comes from; an open recall, a possible recall and a settlement
+   go to the recalls tab, as their banners did. On paper (reportBuild) every row is open. */
+const FIND_SRC = {own: "היסטוריית הבעלויות", km: "הק״מ שנרשם בטסט האחרון", tech: "היסטוריה טכנית", reg: "מאגר הרכבים", pub: "מאגר הרכב הציבורי", model: "נתוני הדגם", tag: "מאגר תו נכה"};
+// the last line of an opened finding: its register and the check's date. "נבדק היום" only on the ministry's own answer of this check; a saved
+// copy (no connection, or the proxy's stored copy) says so, and an ownership log from our daily copy says that, as the ownership card does
+function findSrc(D, src){
+  if (!FIND_SRC[src]) return "";
+  const saved = D.fromCache || D.staleAt;
+  return `<small class="fnd-src">מקור: ${FIND_SRC[src]}, משרד התחבורה. ${saved ? "נתונים שמורים מ-" + esc(dmy(saved)) : src === "own" && D.ownMirror ? "מעותק יומי שלנו" : "נבדק היום"}</small>`;
+}
+// a closed row's second line: the text's first sentence, or its first clause when the sentence is long (the whole text opens below)
+function findBrief(t){
+  const s = String(t || "").split(/[.:](?=\s|$)/)[0].trim();
+  if (s.length <= 60) return s;
+  const c = s.split(", ")[0];
+  return c.length >= 12 ? c : s;
+}
+const FIND_ICO = {bad: "alert", warn: "alert", ok: "check", info: "info"};
+const FND_CHEV = `<svg class="i fnd-chev" aria-hidden="true"><use href="#i-chev"/></svg>`;
+// one finding of buildInsights: closed, its title and one line; open, the text, «מה לעשות» and the source
+function findRow(D, i){
+  const todo = D.isCancelled ? "" : insightTodo(i.title);   // a car off the road gets no buying step («בקשו הנחה במחיר»; design review 22.12)
+  return `<details class="fnd ${i.level}"${i.priv ? " data-priv" : ""}><summary>${ico(FIND_ICO[i.level])}<span class="t"><b>${esc(i.title)}</b><small>${esc(findBrief(i.text))}</small></span>${FND_CHEV}</summary><div class="fnd-body"><p>${esc(i.text)}</p>${todo ? `<p><strong>מה לעשות:</strong> ${esc(todo)}</p>` : ""}${findSrc(D, i.src)}</div></details>`;
+}
+// a finding the recalls tab says in full: the row goes there, as its banner did; on paper it is a plain row with the banner's whole text
+const findTab = (k, icon, t, sub, body) => reportBuild ? `<div class="fnd ${k} fnd-open">${ico(icon)}<span class="t"><b>${t}</b><span class="fnd-txt">${body}</span></span></div>`
+  : `<button type="button" class="fnd ${k}" data-tab="recalls">${ico(icon)}<span class="t"><b>${t}</b><small>${sub}</small></span>${FND_CHEV}</button>`;
+const RECALL_FIX = "התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב";
+const partialData = D => (D.errs && D.errs.some(x => x.key !== "recall")) || D.modelErr;
+function findCard(D, ins){
+  const top = [], bad = [], warn = [], ok = [], plain = [], info = [];
+  const fr = D.isCancelled ? [] : pendingRecalls(D), recTab = recTabOf(D);
+  // the per-car recall list did not answer: the first row, amber and open, never folded away (it must not read as "no recall")
+  if (D.recallUnknown) top.push(`<div class="fnd warn fnd-open" role="status">${ico("alert")}<span class="t"><b>מידע על ריקולים לא זמין כרגע</b><span class="fnd-txt">${D.recallEmpty ? "רשימת הריקולים של משרד התחבורה מתעדכנת כרגע" : "מאגר הריקולים של משרד התחבורה לא ענה"}, ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב. אל תסיקו מכך שאין. נסו שוב ${D.recallEmpty ? "מאוחר יותר" : "בעוד דקה"}, או בדקו באתר היבואן.</span>${reportBuild ? "" : `<span class="fnd-acts">${D.plate ? `<button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button>` : ""}${D.kind !== "model" && !recTab ? importerBtn(D) : ""}</span>`}</span></div>`);
+  if (partialData(D)) top.push(`<div class="fnd plain fnd-open" role="status">${ico("info")}<span class="t"><b>חלק ממאגרי משרד התחבורה לא ענו כרגע</b><span class="fnd-txt">המידע על הרכב חלקי. נסו שוב בעוד דקה.</span></span></div>`);
+  if (D.recalls.length) {
+    const r = D.recalls[0], sys = D.recalls.length === 1 ? D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA) : "";
+    bad.push(findTab("bad", "alert", D.recalls.length === 1 ? (saysSomething(sys) ? `ריקול פתוח: ${esc(sys)}` : "לרכב יש ריקול פתוח") : `לרכב ${D.recalls.length} ריקולים פתוחים`, RECALL_FIX,
+      `לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. ${RECALL_FIX}.`));
+  }
+  // a model recall that may include this car while the per-car list cannot say whether it does: to the recalls tab when the car has one, else the
+  // checked line below turns amber and opens in place (checkLine)
+  if (fr.length && recTab) { const pw = pendingWords(fr); warn.push(findTab("warn", "alert", pw.title, pw.body.split(". ").pop().replace(/\.$/, ""), pw.body)); }
+  if (D.kind !== "model" && !D.isCancelled) { const n = settlementsFor(D).length;
+    if (n) warn.push(findTab("warn", "scale", n === 1 ? "ייתכן שמגיעה הטבה מהסדר פשרה" : `ייתכן שמגיעות ${n} הטבות מהסדרי פשרה`, "ההטבה תלויה בהתאמה לרכב שלכם", `ההטבה תלויה בהתאמה לרכב שלכם. הפרטים בלשונית ${recTab}.`)); }
+  for (const i of ins) ({bad, warn, ok, info})[i.level].push(findRow(D, i));
+  // the checked line (recalls and settlements, for a car with neither): a row of its own, by its colour
+  if (!recTab) { const ck = checkLine(D, fr), k = (ck.match(/^<details class="ckl( warn| plain)?"/) || [])[1]; if (ck) (k === " warn" ? warn : k === " plain" ? plain : ok).push(ck); }
+  if (info.length) {
+    const t = ins.filter(i => i.level === "info").map(i => esc(i.title)).join(" · ");
+    plain.push(reportBuild ? info.join("") : `<details class="fnd more"><summary>${ico("info")}<span class="t"><b>עוד ${info.length === 1 ? "פרט אחד" : info.length + " פרטים"}</b><small>${t}</small></span>${FND_CHEV}</summary><div class="fnd-in">${info.join("")}</div></details>`);
+  }
+  const rows = [...top, ...bad, ...warn, ...ok, ...plain], n = bad.length + warn.length + (D.recallUnknown ? 1 : 0);
+  return rows.length ? `<section class="card fx"><div class="head"><h2>מה עלה בבדיקה</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
+}
+/* the other tabs keep one thin line for what must never be missed: an open recall (not in the recalls tab, which holds it), a recall list that did
+   not answer, data that came back partial */
+function flagLines(D){
+  if (currentTab === "overview") return "";
+  const out = [];
+  if (D.recalls.length && currentTab !== "recalls") out.push(`<button type="button" class="fnd bad fnd-line" data-tab="recalls">${ico("alert")}<span class="t"><b>${D.recalls.length === 1 ? "ריקול פתוח" : D.recalls.length + " ריקולים פתוחים"}</b><small>לא תוקן לפי משרד התחבורה</small></span>${FND_CHEV}</button>`);
+  if (D.recallUnknown && currentTab !== "recalls") out.push(`<button type="button" class="fnd warn fnd-line" data-tab="overview">${ico("alert")}<span class="t"><b>מידע על ריקולים לא זמין כרגע</b></span>${FND_CHEV}</button>`);
+  if (partialData(D)) out.push(`<div class="fnd plain fnd-line">${ico("info")}<span class="t"><b>חלק ממאגרי משרד התחבורה לא ענו כרגע</b></span></div>`);
+  return out.join("");
+}
+// a row of «עוד על הרכב»: the topic and its answer; a tap opens the topic's whole card of before in place (on paper every row is open)
+const moreRow = (t, val, inner, attrs = "") => inner ? `<details class="fnd np"${attrs}><summary><span class="t">${t}</span><span class="v">${val}</span>${FND_CHEV}</summary><div class="fnd-card">${inner}</div></details>` : "";
+const ymShort = x => fmtDate(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, "");   // 14/07/2026 -> 07/2026
 function tabOverview(D){
-  const v = D.v, w = D.w, html = [];
+  const v = D.v, html = [];
   html.push(zombieCard(D));
   if (ALERT_ASK.star && ALERT_ASK.star === D.plate && isSaved(D.plate)) html.push(alertAsk(D, "save_ask"));   // right after a save: in the app the reminders ask (the file's own card), in an Android browser the pointer to the app
-  // the settlement banner above already says this; the card in the recalls tab has the details
-  const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
-  // the model's service interval as one closed line at the top (Dudu 7.12): the interval is the title; the next-service estimate stays inside,
-  // marked as an estimate, because the km at the last test can be a year old. The full card stays in the buy tab and the file.
-  { const si = serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), e = n ? null : svcEst(D, si);
-    ins.push({level: "info", svc: 1, title: o.length === 1 ? `טיפול תקופתי: כל ${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "טיפול תקופתי: המרווח תלוי בגרסה",
-      text: `${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${o.map(svWhen).join(" · ")}. `}${e ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}) הטיפול הבא הוא סביב ${fmtN(e)} ק״מ, הערכה בלבד. ` : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`}); } }
-  if (ins.length) {
-    const icon = {bad:"alert", warn:"alert", info:"info", ok:"check"};
-    html.push(card("מידע חשוב שעלה מהנתונים", "bulb", "amber",
-      `<ul class="insights">${ins.map(i => {
-        const todo = D.isCancelled ? "" : insightTodo(i.title);   // a car off the road gets no buying step («בקשו הנחה במחיר»; design review 22.12)
-        // flags (bad, warn) stay open; notes (info, ok) are one line each and open on tap, so the screen is not a wall of text
-        if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"${i.svc ? ' data-svc="1"' : ""}><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
-        return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}>${ico(icon[i.level])}<div><b>${esc(i.title)}</b><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></li>`;
-      }).join("")}</ul>`));
-  }
-  const evCard = tier("ב-PRO: מעקב אחרי הרכב", eventsCard(D)), evFirst = !PRO_LOCK || isPro();
-  if (evFirst) html.push(evCard);
-  const tw = towInfo(D), tv = x => x ? fmtN(x) : "—", ban = tw.ban;
-  const towNote = [];
-  if (tw.year) towNote.push(`לפי נתוני הדגם משנת ${esc(tw.year)}, כי לשנת הייצור של הרכב אין נתון.`);
-  const hook = hookField(v);
-  const hookBox = hook && !ban ? `<div class="hook-box ${hook.none ? "no" : "yes"}">${ico(hook.none ? "x" : "check")}<b>${hook.none ? "לא מותקן וו גרירה" : "מותקן וו גרירה"}</b>${hook.none ? "" : `<span>${esc(hook.text)}</span>`}</div>` : "";
-  const towHtml = [];   // towing is a niche question, so it comes after the test, mileage and ownership cards
-  // a 0/0 is said as what the model data writes, not as a ruling on this car
-  const zeroTxt = "בנתוני הדגם במשרד התחבורה כושר הגרירה המותר רשום כ-0 ק״ג, עם בלמים ובלי בלמים.";
-  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026)
-  if (!isTrailer(D)) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
-      <div><div class="k">עם בלמים</div><div class="v">${tv(tw.b)}<span class="u">ק״ג</span></div></div>
-      <div><div class="k">בלי בלמים</div><div class="v">${tv(tw.u)}<span class="u">ק״ג</span></div></div>
-    </div>` : tw.zeroHook ? `<p style="margin:0">${zeroTxt} ברישום של הרכב מותקן וו גרירה, והמאגר לא מראה כמה מותר לגרור איתו. בררו מול היבואן.</p>` : `<p style="margin:0">אין במאגר של משרד התחבורה נתוני גרירה לדגם הזה.</p>`}
-    ${hookBox}
-    ${towNote.map(t => `<p class="note">${t}</p>`).join("")}
-    ${ban ? "" : `<p class="note">משקל הנגרר המותר כולל את המטען שבו. כדי לגרור צריך וו גרירה מאושר ורשום ברישיון הרכב.</p>`}`));
-
-  const stats = [];
-  if (D.km) stats.push(["ק״מ בטסט האחרון", fmtN(D.km), "ק״מ", "teal"]);
-  if (D.kmPerYear) stats.push(["ממוצע לשנה", fmtN(D.kmPerYear), "ק״מ", "teal"]);
-  const hp = specPower(D);
-  if (hp) stats.push(["כוח", fmtN(hp.v), hp.u, "teal"]);
-  // tiles come in pairs: the power tile only completes one, and a km reading without a yearly pace (a test too soon after the car went on
-  // the road, or no test date) stands alone across the row rather than be dropped
-  if (stats.length % 2 && hp) stats.pop();
-  if (stats.length) html.push(`<div class="stats">${stats.map(([k,val,u,c]) => `<div class="stat ${c}${stats.length === 1 ? " wide" : ""}"><div class="k">${esc(k)}</div><div class="v">${esc(val)}${u ? `<span class="u">${esc(u)}</span>` : ""}</div></div>`).join("")}</div>`);
-
-  const noTest = noTestFor(D);
-  // «עלה לכביש» and «רישום ראשון» in the same month are one date said twice: one row, the more precise of the two (design review 22.12)
-  const ymOf = x => (m => m ? m[1] + m[2].padStart(2, "0") : "")(String(x ?? "").match(/^(\d{4})-?(\d{1,2})/)), dayOf = x => /^\d{4}-?\d{2}-?\d{2}/.test(String(x ?? ""));
-  const oneDate = !empty(v.moed_aliya_lakvish) && !empty(v.rishum_rishon_dt) && ymOf(v.moed_aliya_lakvish) === ymOf(v.rishum_rishon_dt), firstOnly = oneDate && dayOf(v.rishum_rishon_dt) && !dayOf(v.moed_aliya_lakvish);
-  html.push(card("רישוי וטסט", "doc", "blue", facts([
-    !noTest && ["טסט אחרון", e(toDate(v.mivchan_acharon_dt) && fmtDate(v.mivchan_acharon_dt))],
-    !noTest && [licKey(v), e(toDate(v.tokef_dt) && fmtDate(v.tokef_dt))],
-    !firstOnly && ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
-    (!oneDate || firstOnly) && ["רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
-    D.isCancelled && ["ירד מהכביש", e(v.bitul_dt && fmtDate(v.bitul_dt))],
-    D.isCancelled && ["סיבה", e(v.bitul_nm)],
-    ["סוג יבוא", e(v.sug_yevu)],
-    !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
-  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי לשנת 2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
-    + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : "")));
-
-  html.push(fileCta(D));
+  // the settlement row says this; the card in the recalls tab has the details
+  html.push(findCard(D, buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה")));
+  // the website on a phone: the app's card under the findings (spec B1; before, it sat at the end of the page); a wide screen keeps it in the side column
+  if (!window.AndroidApp && !IS_IOS && !reportBuild) html.push(appBox(D).replace('<section class="appbox">', '<section class="appbox ab-ov">'));
+  const more = [];
+  // the value: its own card is in the buy tab, or in the file of the owner's own car. Not on paper: the report's buy section has it, and a dealer's
+  // own PDF may leave the value out (buildReport)
+  if (!reportBuild && D.cost && D.cost.valueLow && D.cost.valueHigh) more.push(`<button type="button" class="fnd np" data-tab="${isMine(D) ? "file" : "buy"}"><span class="t">שווי היום (הערכה)</span><span class="v"><bdi dir="ltr">${Math.round(D.cost.valueLow / 1000)}–${Math.round(D.cost.valueHigh / 1000)}</bdi> אלף ₪</span>${FND_CHEV}</button>`);
+  // the owner's own log of what changed (a saved car): personal, so never on paper
+  { const it = !reportBuild && store.get("savedVehicles").find(x => x.plate === D.plate), ev = it && trackedOk(D.plate) ? it.events || [] : [];
+    if (ev.length) more.push(moreRow("יומן אירועים", esc(dmy(ev[0].t).slice(0, 5)), ev.slice(0, 8).map(e => `<div class="ev"><span>${EV_ICON[e.k] || "•"} ${esc(e.x)}</span><small>${esc(dmy(e.t).slice(0, 5))}</small></div>`).join(""))); }
   const fo = firstOwner(v);
   const foLine = fo ? `<div class="first-own"><b>בעלות ראשונה: ${esc(fo)}</b>${ownerKind(fo).text ? `<span>${esc(ownerKind(fo).text)}</span>` : ""}</div>` : "";
   if (D.own.length) {
@@ -4651,19 +4712,57 @@ function tabOverview(D){
     const li = (r, i) => { const isNow = i === n - 1 && cur.inLog, m = spans[i];
       return `<li${isNow ? ' class="cur"' : ""}><span class="dot"></span><time>${esc(fmtDate(r.baalut_dt))}</time><span>${esc(r.baalut || "")}${isNow ? regNote(r) : ""}${isNow ? `<span class="now">${D.isCancelled ? "אחרון" : "נוכחי"}</span>` : ""}</span>${m === null ? "" : `<small class="dur">${esc(fmtSpan(m) + (i < n - 1 ? "" : D.isCancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום"))}</small>`}</li>`; };
     const nowLine = cur.inLog ? "" : `<div class="own-now"><b>${ownNowKey(D)}: ${esc(v.baalut)}</b><span>לפי מאגר הרכבים. ההעברה הזו לא מופיעה בהיסטוריית הבעלויות שלמטה.</span></div>`;
-    html.push(card("היסטוריית בעלויות", "users", "violet",
+    more.push(moreRow("היסטוריית בעלויות", cur.inLog ? `${D.isCancelled ? "האחרון" : "הנוכחי"} מ-${esc(fmtDate(D.own[n - 1].baalut_dt))}` : esc(ownersLabel(D)),
       `${foLine}${nowLine}<ol class="timeline">${D.own.map(li).reverse().join("")}</ol>
-       <p class="note">${D.own.some(isDealerRec) ? "סוחר שמחזיק את הרכב למכירה לא נספר כיד. " : ""}משך הבעלות מחושב לפי חודש ההעברה בלבד, ולכן הוא מדויק עד כדי חודש. ${D.ownMirror ? "המאגר של המשרד לא החזיר בעלויות כרגע, והרשימה כאן מעותק יומי שלנו, ולכן ייתכן שבעלות שנרשמה היום חסרה. " : ""}${D.ownersFloor ? "יומן הבעלויות מתחיל בינואר 2017, ולכן ברכבים ותיקים יותר ייתכן שהיו בעלים נוספים לפני כן." : ""}</p>`,
-      `<span class="count">${ownersLabel(D)}</span>`));
+       <p class="note">${D.own.some(isDealerRec) ? "סוחר שמחזיק את הרכב למכירה לא נספר כיד. " : ""}משך הבעלות מחושב לפי חודש ההעברה בלבד, ולכן הוא מדויק עד כדי חודש. ${D.ownMirror ? "המאגר של המשרד לא החזיר בעלויות כרגע, והרשימה כאן מעותק יומי שלנו, ולכן ייתכן שבעלות שנרשמה היום חסרה. " : ""}${D.ownersFloor ? "יומן הבעלויות מתחיל בינואר 2017, ולכן ברכבים ותיקים יותר ייתכן שהיו בעלים נוספים לפני כן." : ""}</p>`));
   } else if (!empty(v.baalut)) {
     const ownErr = D.errs && D.errs.some(x => x.key === "owners");
-    html.push(card("בעלות", "users", "violet", foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (ownErr ? `<p class="note">היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע.</p>` : ""), `<span class="count">${e(v.baalut)}</span>`));   // folded: the current owner on the header, as the history card shows its count
+    more.push(moreRow("בעלות", e(v.baalut), foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (ownErr ? `<p class="note">היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע.</p>` : "")));
   }
-  html.push(card("שינויים ברכב", "wrench", "teal", modsCard(v)));
-  html.push(...towHtml);
-  // the share at the end of the overview, with a small copy of the picture (not on the owner's own car, whose header holds "מסמכים")
-  if (D.plate && !isMine(D) && !reportBuild && !D.isCancelled) html.push(`<section class="card share-end"><span class="thumb" aria-hidden="true"></span><div><b>שולחים למישהו שמתלבט איתכם?</b><p>תמונה אחת עם מה שחשוב, וקישור לדוח.</p><button type="button" class="btn" data-act="share" data-from="end">${ico("share")}שיתוף</button></div></section>`);
-  if (!evFirst) html.push(evCard);
+  const noTest = noTestFor(D);
+  // «עלה לכביש» and «רישום ראשון» in the same month are one date said twice: one row, the more precise of the two (design review 22.12)
+  const ymOf = x => (m => m ? m[1] + m[2].padStart(2, "0") : "")(String(x ?? "").match(/^(\d{4})-?(\d{1,2})/)), dayOf = x => /^\d{4}-?\d{2}-?\d{2}/.test(String(x ?? ""));
+  const oneDate = !empty(v.moed_aliya_lakvish) && !empty(v.rishum_rishon_dt) && ymOf(v.moed_aliya_lakvish) === ymOf(v.rishum_rishon_dt), firstOnly = oneDate && dayOf(v.rishum_rishon_dt) && !dayOf(v.moed_aliya_lakvish);
+  const lastTest = !noTest && toDate(v.mivchan_acharon_dt), onRoad = !empty(v.moed_aliya_lakvish) ? v.moed_aliya_lakvish : v.rishum_rishon_dt;
+  more.push(moreRow("רישוי וטסט", lastTest ? `טסט אחרון ${esc(ymShort(v.mivchan_acharon_dt))}` : D.isCancelled && !empty(v.bitul_dt) ? `ירד מהכביש ${esc(ymShort(v.bitul_dt))}` : !empty(onRoad) ? `עלה לכביש ${esc(ymShort(onRoad))}` : "", facts([
+    !noTest && ["טסט אחרון", e(toDate(v.mivchan_acharon_dt) && fmtDate(v.mivchan_acharon_dt))],
+    !noTest && [licKey(v), e(toDate(v.tokef_dt) && fmtDate(v.tokef_dt))],
+    !firstOnly && ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
+    (!oneDate || firstOnly) && ["רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
+    D.isCancelled && ["ירד מהכביש", e(v.bitul_dt && fmtDate(v.bitul_dt))],
+    D.isCancelled && ["סיבה", e(v.bitul_nm)],
+    ["סוג יבוא", e(v.sug_yevu)],
+    !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
+  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי לשנת 2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
+    + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : "")));
+  // the model's service interval (Dudu 7.12): the interval is the answer; the next-service estimate stays inside, marked as an estimate, because the
+  // km at the last test can be a year old. The full card stays in the buy tab and the file.
+  { const si = serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), es = n ? null : svcEst(D, si);
+    more.push(moreRow("טיפול תקופתי", o.length === 1 ? `${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "תלוי בגרסה",
+      `<p>${esc(`${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${o.map(svWhen).join(" · ")}. `}${es ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}) הטיפול הבא הוא סביב ${fmtN(es)} ק״מ, הערכה בלבד. ` : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`)}</p>`, ' data-svc="1"')); } }
+  { const mods = modsOf(v); more.push(moreRow("שינויים ברכב", mods && mods.length ? "נרשמו" : "לא נרשמו", modsCard(v))); }
+  // a trailer tows nothing: no towing row, and no "no hook fitted" read as a missing part (deep audit 12/2026)
+  if (!isTrailer(D)) {
+    const tw = towInfo(D), tv = x => x ? fmtN(x) : "—", ban = tw.ban, towNote = [];
+    if (tw.year) towNote.push(`לפי נתוני הדגם משנת ${esc(tw.year)}, כי לשנת הייצור של הרכב אין נתון.`);
+    const hook = hookField(v);
+    const hookBox = hook && !ban ? `<div class="hook-box ${hook.none ? "no" : "yes"}">${ico(hook.none ? "x" : "check")}<b>${hook.none ? "לא מותקן וו גרירה" : "מותקן וו גרירה"}</b>${hook.none ? "" : `<span>${esc(hook.text)}</span>`}</div>` : "";
+    // a 0/0 is said as what the model data writes, not as a ruling on this car
+    const zeroTxt = "בנתוני הדגם במשרד התחבורה כושר הגרירה המותר רשום כ-0 ק״ג, עם בלמים ובלי בלמים.";
+    more.push(moreRow("כמה מותר לגרור", ban ? "0 ק״ג" : D.tSrc && (tw.b || tw.u) ? `${fmtN(tw.b || tw.u)} ק״ג` : tw.zeroHook ? "לא ברור" : "אין נתון", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
+      <div><div class="k">עם בלמים</div><div class="v">${tv(tw.b)}<span class="u">ק״ג</span></div></div>
+      <div><div class="k">בלי בלמים</div><div class="v">${tv(tw.u)}<span class="u">ק״ג</span></div></div>
+    </div>` : tw.zeroHook ? `<p style="margin:0">${zeroTxt} ברישום של הרכב מותקן וו גרירה, והמאגר לא מראה כמה מותר לגרור איתו. בררו מול היבואן.</p>` : `<p style="margin:0">אין במאגר של משרד התחבורה נתוני גרירה לדגם הזה.</p>`}
+    ${hookBox}
+    ${towNote.map(t => `<p class="note">${t}</p>`).join("")}
+    ${ban ? "" : `<p class="note">משקל הנגרר המותר כולל את המטען שבו. כדי לגרור צריך וו גרירה מאושר ורשום ברישיון הרכב.</p>`}`));
+  }
+  const mr = more.filter(Boolean);
+  if (mr.length) html.push(`<section class="card fx fx-more"><div class="head"><h2>עוד על הרכב</h2></div>${mr.join("")}</section>`);
+  // two actions: a file for the car (fileOk: not on paper, a sample, a shared report or the owner's own car), and the share (not on the owner's own
+  // car, whose header holds "מסמכים")
+  { const fc = fileCta(D); if (fc) html.push(`<section class="card fx-act">${fc}</section>`); }
+  if (D.plate && !isMine(D) && !reportBuild && !D.isCancelled) html.push(`<section class="card fx-act"><div class="fx-a"><span><b>שולחים למישהו שמתלבט איתכם?</b> תמונה אחת עם מה שחשוב, וקישור לדוח.</span><button type="button" class="link-btn" data-act="share" data-from="end">${ico("share")}שיתוף</button></div></section>`);
   html.push(fdBox(D, "result"));
   return html.join("");
 }
@@ -6378,13 +6477,16 @@ function buildReport(D, full, biz){
   const today = D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : dmy(Date.now());
   const parts = [biz ? bizHead(biz) : brandHead(), `<div class="rep-head"><b>דוח רכב</b><span>${fmtPlate(D.plate)} · ${today}${isDemo(D) ? " · " + DEMO_NOTE : ""}</span></div>`];
   const idc = $("#out .id-card"), banner = $("#out .alert-banner"), ck = $("#out details.ckl");
-  if (idc) parts.push(idc.outerHTML);
-  if (banner) parts.push(banner.outerHTML.replace(/^<button/, "<div").replace(/<\/button>$/, "</div>"));
-  // with no recalls section, the checked line says what was checked (opened below with every details)
-  else if (ck) parts.push(ck.outerHTML);
   // the owner's file holds the private service log and documents, so it is never part of a shared report (its own history PDF leaves out costs and notes)
   const recTab = recTabOf(D), tabs = (full ? REPORT_TABS : REPORT_TABS.filter(([k]) => k === (currentTab === "file" ? "overview" : currentTab))).filter(([k]) => (k !== "recalls" || recTab) && (k !== "buy" || !D.isCancelled));   // a car off the road has no buying section
-  if (!full && !biz && simpleOn()) parts.push(simpleCard(D));
+  const simple = !full && !biz && simpleOn();
+  if (idc) parts.push(idc.outerHTML);
+  if (banner) parts.push(banner.outerHTML.replace(/^<button/, "<div").replace(/<\/button>$/, "</div>"));
+  // with no recalls section, the checked line says what was checked (opened below with every details): the simple view's from the screen; on the
+  // car page it is a row of the overview's findings, so a report of another tab says the open recall, or the checked line, itself (spec B1)
+  else if (simple) { if (ck) parts.push(ck.outerHTML); }
+  else if (!tabs.some(([k]) => k === "overview" || k === "recalls")) parts.push(D.recalls.length ? `<div class="fnd bad fnd-open">${ico("alert")}<span class="t"><b>${D.recalls.length === 1 ? "לרכב יש ריקול פתוח" : `לרכב ${D.recalls.length} ריקולים פתוחים`}</b><span class="fnd-txt">לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. ${RECALL_FIX}.</span></span></div>` : recTab ? "" : checkLine(D, D.isCancelled ? [] : pendingRecalls(D)));
+  if (simple) parts.push(simpleCard(D));
   else { reportBuild++; try { for (const [k, t] of tabs) { if (full) parts.push(`<h3 class="rep-sec">${t}</h3>`); parts.push(TAB_FN()[k](D)); } } finally { reportBuild--; } }
   parts.push(`<p class="rep-foot">${biz ? bizFoot(biz) : "המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il, ואינו מחליף נסח רישום רשמי. " + BRAND_FOOT}</p>`);
   el.innerHTML = parts.join("");
@@ -6403,6 +6505,7 @@ function buildReport(D, full, biz){
   // data-priv, and a notes card left empty by it goes too
   el.querySelectorAll("[data-priv]").forEach(x => x.remove());
   el.querySelectorAll("ul.insights:empty").forEach(u => { const c = u.closest(".card"); (c && c.querySelectorAll(".fold-body > *").length === 1 ? c : u).remove(); });
+  el.querySelectorAll(".card.fx").forEach(c => { if (!c.querySelector(".fnd, .ckl")) c.remove(); });   // a findings card left empty by a personal row
   // a dealer's own branded PDF carries no value estimate or costs unless the dealer switched them on in settings
   if (biz && !biz.value) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^(שווי משוער|המחיר$)/.test(t.trim())) c.remove(); });
   if (biz && !biz.costs) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^שווי שימוש/.test(t.trim())) c.remove(); });
@@ -6426,7 +6529,7 @@ const SNAP_PROPS = ["display", "position", "top", "right", "bottom", "left", "in
 async function captureReport(D, full, biz){
   const el = buildReport(D, full, biz); if (full) el.classList.add("pdf");
   // page-break candidates for the PDF: below cards and below the blocks inside them, never right after a section title
-  return captureEl(el, ".card, .alert-banner, .rep-foot, .fold-body > *, .fold-body > * > *, .grid2 > *", full ? 1.5 : 2);
+  return captureEl(el, ".card, .alert-banner, .rep-foot, .fold-body > *, .fold-body > * > *, .grid2 > *, .fx > *, .fnd-card > *", full ? 1.5 : 2);
 }
 /* The page's own stylesheet text, sent once inside the snapshot. html/body/:root selectors are pointed at the snapshot's wrapper
    so inherited text styles and variables carry over. (The parsed rules cannot be used: they blank shorthands that contain var().) */
