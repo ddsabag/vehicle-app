@@ -1815,8 +1815,8 @@ function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").t
    a trade price guide's current values for 349 trims (model years 2010-2026): once the list price and the model's own counts are in the formula
    (costs, modelDemand) most makers need no factor of their own. The ones here stayed because they also helped models left out of the fit: Mazda
    and Chery hold their value better, Tesla better than other electric cars; the French/GM/Ford/Fiat group and MG's petrol cars worse. Porsche,
-   Ferrari and Lamborghini: the guide values held none of them, so their factor keeps them about where the earlier formula had them. A maker that is
-   not listed stays at 1.00. */
+   Ferrari and Lamborghini: the guide values held none of them, and all their models are rare and dear, so their factor keeps them near the value the
+   earlier formula gave. A maker that is not listed stays at 1.00. */
 const BRAND_TIERS = [
   {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
   {k: 1.10, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
@@ -1826,7 +1826,7 @@ const BRAND_TIERS = [
   {k: 0.86, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
   {k: 1.08, r: 0.10, re: /טסלה|TESLA/i},
   {k: 1.12, r: 0.10, re: /צ.?רי|CHERY/i},
-  {k: 1.35, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
+  {k: 1.50, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
   {k: 1.00, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
 ];
 /* the maker without its factory country, for the maker rules: "טורקיה" and "סלובקיה" end in "קיה" (Kia) */
@@ -2286,7 +2286,7 @@ function costs(D){
     const col = year >= 2024 ? 0 : year >= 2021 ? 1 : year >= 2017 ? 2 : 3;
     c.feeGroup = grp; c.fee = FEE_TABLE[grp][col] + 135;
   }
-  if (D.price && isNum(D.price.mehir) && !isNaN(year)) {
+  if (D.price && posN(D.price.mehir) && !isNaN(year)) {
     // Base: the list price times the share of it a car of this age, drive, body, price and model still holds (VAL, BRAND_TIERS, modelDemand). Then adjustments in
     // the way the trade price guides apply them: compounded one after another, past fleet use counted in full when it was the car's first
     // ownership and at half when it came later, history capped at 30%, then the hands, the mileage and the gearbox (constants: VAL).
@@ -2302,8 +2302,9 @@ function costs(D){
     // car loses a larger share, a common model year a smaller one, and a petrol or diesel model that hardly sells new any more loses more as it ages
     // (discontinued, or losing its buyers). Hybrids and plug-ins start lower than petrol cars and catch up (not the Prius, in Israel mostly a taxi, which
     // sells like a petrol car); electric cars stay 30% lower at every age. One curve for every price: no jump at a price line. Commercial vehicles were
-    // not in the guide values: they get no counts and fall like an SUV, which keeps them close to the earlier formula.
-    const ev = kind === "ev", dk = (driveType(D) || {}).k, elec = dk === "hybrid" || dk === "phev", list = num(D.price.mehir), tier = brandTier(D, ev), work = typeM(D);
+    // not in the guide values. Its public price bands of 3.2023 held 30 of them: next to the private cars there, a pickup ("תא כפול") falls like an SUV
+    // and a dear van loses much more (VAL.vanFall). They get no counts: the table holds private cars alone.
+    const ev = kind === "ev", dk = (driveType(D) || {}).k, elec = dk === "hybrid" || dk === "phev", list = num(D.price.mehir), tier = brandTier(D, ev), work = typeM(D), body = String(D.w.merkav || "");
     const hyb = elec && !/PRIUS|פריוס/i.test(String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || ""));
     const a1 = Math.max(1, ageY), late = Math.min(VAL.lateTo, Math.max(VAL.lateFrom, a1)) - VAL.lateFrom;
     // the maker's factor comes in over the first 3 years: a car a few months old sells near any new car of its price
@@ -2311,9 +2312,9 @@ function costs(D){
     if (ev) f *= VAL.ev1;
     else {
       if (hyb) f *= VAL.hyb1 * Math.pow(VAL.hybUp, Math.min(a1, VAL.hybTo) - 1);
-      if (work || /פנאי/.test(String(D.w.merkav || ""))) f *= Math.pow(VAL.suv, late);
+      if (/פנאי/.test(body) || (work && /תא/.test(body))) f *= Math.pow(VAL.suv, late);
       if (!work && num(D.w.mispar_moshavim) >= 7) f *= Math.pow(VAL.seats7, late);
-      f *= Math.pow(Math.min(list, VAL.priceTo) / VAL.priceMid, -VAL.priceFall);
+      f *= Math.pow(Math.min(list, VAL.priceTo) / VAL.priceMid, -(work && /קומבי|משלוח|משא|ואן/.test(body) ? VAL.vanFall : VAL.priceFall));
     }
     const dm = modelDemand(D, year, ev ? 2 : elec ? 1 : 0);
     if (dm) f *= Math.pow((dm.cnt + 30) / VAL.cntMid, VAL.cntUp);
@@ -3342,10 +3343,10 @@ const VAL = {
   monthTo: 5, monthFull: 7,                       // the registration month counts up to 5 years, and from 7 years only the model year
   y1: 0.835, yr: 0.91,                            // a petrol car of priceMid: the share left after a year, then each year's
   lateFrom: 7, lateTo: 12, late: 0.905,           // on top of it, each year from 7 to 12 years
-  suv: 1.055, seats7: 1.07,                       // in those years an SUV (or a commercial vehicle) and a car with 7 seats or more get this back a year
+  suv: 1.055, seats7: 1.07,                       // in those years an SUV (or a pickup) and a private car with 7 seats or more get this back a year
   hyb1: 0.92, hybUp: 1.04, hybTo: 7.5,            // hybrids and plug-ins (not the Prius): against a petrol car after a year, and what they regain a year until 7.5
   ev1: 0.70,                                      // electric cars, against a petrol car of priceMid
-  priceMid: 130000, priceTo: 500000, priceFall: 0.19,   // twice the list price keeps 12% less of it, up to priceTo (not electric cars)
+  priceMid: 130000, priceTo: 500000, priceFall: 0.19, vanFall: 0.6,   // twice the list price keeps 12% less of it (a commercial van 34% less), up to priceTo; not electric cars
   cntMid: 1097, cntUp: 0.05,                      // ten times the cars of the model year: 12% more (modelDemand cnt)
   recFull: 2000, recFall: 0.075, recFrom: 3, recTo: 8,   // a petrol or diesel line that sells a tenth of recFull a year: 16% less, from 3 years of age and in full from 8
   fleet: -17, fleetShort: -11,                    // a rental, lease or company first owner: kept over a year / a year or less
@@ -5346,7 +5347,7 @@ function skScore(q, m){
   if (q.length >= 3 && m.length >= 3 && editLe1(q, m)) return 1;
   return 0;
 }
-/* The catalogues (models.json ~430 KB, modelstats.json ~160 KB) are kept in Cache Storage: a repeat visit reads the local copy at once
+/* The catalogues (models.json ~450 KB, modelstats.json ~250 KB) are kept in Cache Storage: a repeat visit reads the local copy at once
    (typing in the model search then costs no request) and a fresh copy is fetched in the background; when it differs, onFresh swaps it in. */
 const DATA_CACHE = "luchit-data-1";
 /* maxAge (days): the stored copy of a file dated by `u` (the catalogue files) is not used once it is older than that while the browser is online: the
@@ -7686,7 +7687,8 @@ $("#out").addEventListener("click", ev => {
 
 /* ---------- market screen ("שוק הרכב"): reads market.json, built monthly by a GitHub Action from the Ministry's delivery datasets ---------- */
 const PREMIUM_MARKET = false;   // later: require a purchase here
-/* per-model statistics (modelstats.json, built monthly): typical km, off-road rate, ownership records, open recalls, by model and production year */
+/* per-model statistics (modelstats.json, built monthly): typical km, off-road rate, ownership records, open recalls, by model and production year (m),
+   and the counts the value estimate reads (val: modelDemand) */
 let MSTATS = null, msP = null;
 function loadModelStats(){
   if (MSTATS) return Promise.resolve(MSTATS);
