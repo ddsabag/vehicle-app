@@ -468,9 +468,9 @@ div.fnd.fnd-open{align-items:flex-start}.fnd-open>svg.i{margin-top:2px}.fnd-open
 /* the checked line is a row of the findings */
 .fx .ckl{border:0;border-radius:12px;background:none;position:relative}.fx .ckl summary{min-height:52px;padding:8px 10px;gap:12px;font-size:1rem}
 .fx .ckl summary>svg.i{width:22px;height:22px}.fx .ckl.warn summary b{color:var(--fg)}
-.fx .ckl summary .chev{transform:rotate(90deg);opacity:.75}.fx .ckl[open] summary .chev{transform:none}.fx .ckl-body{padding:0 10px 14px;padding-inline-start:44px}
+.fx .ckl summary .chev{transform:rotate(90deg);opacity:.75}.fx .ckl summary>svg.i.chev{width:18px;height:18px;flex:none}.fx .ckl[open] summary .chev{transform:none}.fx .ckl-body{padding:0 10px 14px;padding-inline-start:44px}
 /* the other tabs: one thin line */
-.fnd.fnd-line{min-height:44px;border-radius:12px}.fnd-line.warn{background:var(--warn-bg)}.fnd-line.plain{background:var(--soft)}.fnd-line .t b{font-size:.875rem}
+.fnd.fnd-line{min-height:44px;border-radius:12px;padding-inline:14px}.fnd.fnd-line .t{display:block}.fnd.fnd-line .t small{margin-inline-start:6px}.fnd-line.warn{background:var(--warn-bg)}.fnd-line.plain{background:var(--soft)}.fnd-line .t b{font-size:.875rem}
 /* the two action rows: the car's file and the share */
 .fx-act{padding:12px 14px}
 .fx-act .cf-cta,.fx-a{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:none;border-radius:0;padding:0;font-size:.875rem;color:var(--muted)}
@@ -498,14 +498,15 @@ div.fnd.fnd-open{align-items:flex-start}.fnd-open>svg.i{margin-top:2px}.fnd-open
 .bl-ask{display:grid;gap:1px;padding-inline-start:38px}.bl-ask b{font-size:1rem}.bl-ask small{font-size:.875rem;color:var(--muted)}
 .link-btn.bl-main{width:100%;margin:0;min-height:48px;justify-content:center;border:0;background:var(--accent);color:var(--accent-fg);font-size:1rem}.link-btn.bl-main .i{color:inherit}
 .bl .smsg{margin-top:0}
-.bl .bsteps{gap:0}.bl .bsteps>li{grid-template-columns:44px minmax(0,1fr);gap:0 4px}.bl .bsteps>li+li{border-top:1px solid var(--line)}
-.bl .bsteps>li>.n{justify-self:center;margin-top:8px}
-.bl .bsteps .ck{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:44px;height:48px;margin:0;border-radius:10px}
+.bl .bsteps{gap:0}.bl .bsteps>li{grid-template-columns:26px minmax(0,1fr);gap:0 12px;position:relative}
+.bl .bsteps>li+li::before{content:"";position:absolute;top:0;inset-inline:38px 0;height:1px;background:var(--line)}
+.bl .bsteps>li.bsteps-end{padding:12px 0}.bl .bsteps>li>.n{width:26px;height:26px;margin:0}
+.bl .bsteps .ck{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;margin:-2px -9px 0;border-radius:10px}
 .bl .bsteps .ck::before{content:"";grid-area:1/1;box-sizing:border-box;width:22px;height:22px;border:2px solid var(--muted);border-radius:6px;background:none;box-shadow:none}
 .bl .bsteps .ck::after{content:"";grid-area:1/1;width:6px;height:11px;margin-top:-3px;border:solid transparent;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .bl .bsteps .ck:is([aria-pressed="true"],.on)::before{background:var(--accent);border-color:var(--accent)}.bl .bsteps .ck:is([aria-pressed="true"],.on)::after{border-color:var(--accent-fg)}
 .bl .bsteps .ck:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-.bl .bstep summary{gap:10px;min-height:48px}.bl .bstep summary .t{flex:1;min-width:0;display:grid;gap:1px}.bl .bstep summary .t b{font-size:1rem;font-weight:700}
+.bl .bstep summary{gap:10px;min-height:52px;padding:8px 0;box-sizing:border-box}.bl .bstep summary .t{flex:1;min-width:0;display:grid;gap:1px}.bl .bstep summary .t b{font-size:1rem;font-weight:700}
 .bl .bstep summary .t small{font-size:.875rem;color:var(--muted);line-height:1.4}.bl .bstep[open] summary .t small{display:none}.bl li.done .bstep summary .t b{color:var(--muted)}
 .bl .bstep svg.fnd-chev{flex:none;width:18px;height:18px;transform:rotate(90deg);opacity:.75}.bl .bstep[open] svg.fnd-chev{transform:none}.bl .bstep summary::after{display:none}
 .bl .bs-body{padding:0 0 12px}
@@ -3393,7 +3394,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
 /* ---------- insights ---------- */
 /* a concrete next step for the findings a buyer can act on */
 const INSIGHT_TODO = [
-  [/יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],
+  [/(^|\s)יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],   // not «כיד 2» (design check 23.12)
   [/השכרה/, "בקשו הנחה במחיר ובדיקה יסודית במכון."],
   [/ק״מ גבוה/, "בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."],
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
@@ -4663,19 +4664,23 @@ function findSrc(D, src){
   const saved = D.fromCache || D.staleAt;
   return `<small class="fnd-src">מקור: ${FIND_SRC[src]}, משרד התחבורה. ${saved ? "נתונים שמורים מ-" + esc(dmy(saved)) : src === "own" && D.ownMirror ? "מעותק יומי שלנו" : "נבדק היום"}</small>`;
 }
-// a closed row's second line: the text's first sentence, or its first clause when the sentence is long (the whole text opens below)
+// a closed row's second line: the text's first sentence, or its first clause when the sentence is long (the whole text opens below). The
+// register's name waits for the source line of the opened row
 function findBrief(t){
-  const s = String(t || "").split(/[.:](?=\s|$)/)[0].trim();
+  const s = String(t || "").split(/[.:](?=\s|$)/)[0].trim().replace(/^לפי מאגר משרד התחבורה, /, "");
   if (s.length <= 60) return s;
   const c = s.split(", ")[0];
   return c.length >= 12 ? c : s;
 }
+// with no figure in that sentence it only says the title again («היה רכב השכרה» / «בעבר הרכב היה בבעלות חברת השכרה»), so the row says its advice,
+// as the approved mock did (design check 23.12)
+const findSub = (i, todo) => { const b = findBrief(i.text); return todo && !/\d/.test(b) ? todo.replace(/\.$/, "") : b; };
 const FIND_ICO = {bad: "alert", warn: "alert", ok: "check", info: "info"};
 const FND_CHEV = `<svg class="i fnd-chev" aria-hidden="true"><use href="#i-chev"/></svg>`;
 // one finding of buildInsights: closed, its title and one line; open, the text, «מה לעשות» and the source
 function findRow(D, i){
   const todo = D.isCancelled ? "" : insightTodo(i.title);   // a car off the road gets no buying step («בקשו הנחה במחיר»; design review 22.12)
-  return `<details class="fnd ${i.level}"${i.priv ? " data-priv" : ""}><summary>${ico(FIND_ICO[i.level])}<span class="t"><b>${esc(i.title)}</b><small>${esc(findBrief(i.text))}</small></span>${FND_CHEV}</summary><div class="fnd-body"><p>${esc(i.text)}</p>${todo ? `<p><strong>מה לעשות:</strong> ${esc(todo)}</p>` : ""}${findSrc(D, i.src)}</div></details>`;
+  return `<details class="fnd ${i.level}"${i.priv ? " data-priv" : ""}><summary>${ico(FIND_ICO[i.level])}<span class="t"><b>${esc(i.title)}</b><small>${esc(findSub(i, todo))}</small></span>${FND_CHEV}</summary><div class="fnd-body"><p>${esc(i.text)}</p>${todo ? `<p><strong>מה לעשות:</strong> ${esc(todo)}</p>` : ""}${findSrc(D, i.src)}</div></details>`;
 }
 // a finding the recalls tab says in full: the row goes there, as its banner did; on paper it is a plain row with the banner's whole text
 const findTab = (k, icon, t, sub, body) => reportBuild ? `<div class="fnd ${k} fnd-open">${ico(icon)}<span class="t"><b>${t}</b><span class="fnd-txt">${body}</span></span></div>`
@@ -4705,7 +4710,7 @@ function findCard(D, ins){
   if (!recTab) { const ck = checkLine(D, fr), k = (ck.match(/^<details class="ckl( warn| plain)?"/) || [])[1]; if (ck) (k === " warn" ? warn : k === " plain" ? plain : ok).push(ck); }
   if (info.length) {
     const t = ins.filter(i => i.level === "info").map(i => esc(i.title)).join(" · ");
-    plain.push(reportBuild ? info.join("") : `<details class="fnd more"><summary>${ico("info")}<span class="t"><b>עוד ${info.length === 1 ? "פרט אחד" : info.length + " פרטים"}</b><small>${t}</small></span>${FND_CHEV}</summary><div class="fnd-in">${info.join("")}</div></details>`);
+    plain.push(reportBuild ? info.join("") : `<details class="fnd fnd-more"><summary>${ico("info")}<span class="t"><b>עוד ${info.length === 1 ? "פרט אחד" : info.length + " פרטים"}</b><small>${t}</small></span>${FND_CHEV}</summary><div class="fnd-in">${info.join("")}</div></details>`);
   }
   const rows = [...top, ...bad, ...warn, ...ok, ...plain], n = bad.length + warn.length + (D.recallUnknown ? 1 : 0);
   return rows.length ? `<section class="card fx" data-card="מידע חשוב שעלה מהנתונים"><div class="head"><h2>${FX_FIND}</h2>${n ? `<small>${n} לתשומת לב</small>` : ""}</div>${rows.join("")}</section>` : "";
@@ -5275,6 +5280,7 @@ function stageCard(D, chips){
    questions), and what the other cards held as rows that open them («עוד לקונים»). The marks (buychk, buyin), the events and the six steps on
    the page (the site's data audit reads .bsteps > li.st) stay as they were. A locked plan, a model and a car off the road keep the old tab */
 const BV_H = "שווי היום (הערכה)", BL_H = "לפני שקונים", BM_H = "עוד לקונים";
+const STEP_T = {1: "בדיקות מהבית"};   // the list's own name for a step, where the plan's title repeats its stage (design check 23.12)
 const STAGE_SUB = {1: "שאלות למוכר, שעבוד ומי הבעלים", 2: "ק״מ, התאמה לרישום ובדיקה ליד הרכב", 3: "בדיקה במכון, ומה לשקלל במחיר", 4: "משלמים רק במעמד ההעברה"};
 const stageSub = (D, n) => n === 2 && isTrailer(D) ? "התאמה לרישום ובדיקה ליד הגרור" : STAGE_SUB[n];
 // a step's row says in a few words what it holds; the text inside is the plan's own (buySteps)
@@ -5312,8 +5318,8 @@ function sellerRow(D){
 function stageList(D, st){
   const S = buySteps(D), live = !reportBuild;
   if (live && !BUY.seen.has("st:" + D.plate)) { BUY.seen.add("st:" + D.plate); track("buy_stage", {stage: st.n, from: "auto"}); }
-  const step = n => { const done = st.done.includes(n);
-    return `<li class="st${done ? " done" : ""}">${live ? `<button type="button" class="ck" data-ck="${n}" aria-pressed="${done}" aria-label="${S[n][0]}: ${done ? "בוצע" : "סימון כבוצע"}"></button>` : `<span class="ck${done ? " on" : ""}" aria-hidden="true"></span>`}<details class="bstep"><summary><span class="t"><b>${S[n][0]}</b><small>${stepSub(D, n)}</small></span>${FND_CHEV}</summary><div class="bs-body">${S[n][1]}</div></details></li>`; };
+  const step = n => { const done = st.done.includes(n), t = STEP_T[n] || S[n][0];
+    return `<li class="st${done ? " done" : ""}">${live ? `<button type="button" class="ck" data-ck="${n}" aria-pressed="${done}" aria-label="${t}: ${done ? "בוצע" : "סימון כבוצע"}"></button>` : `<span class="ck${done ? " on" : ""}" aria-hidden="true"></span>`}<details class="bstep"><summary><span class="t"><b>${t}</b><small>${stepSub(D, n)}</small></span>${FND_CHEV}</summary><div class="bs-body">${S[n][1]}</div></details></li>`; };
   const row = s => { const done = stageDone(s, st.done), n = `<span class="bl-n${done ? " done" : ""}" aria-hidden="true">${done ? ico("check") : s.n}</span>`;
     return s.n === st.n ? `<h3 class="bl-row cur" data-bstage="${s.n}" tabindex="-1">${n}<span class="t"><b>${s.t}</b></span></h3>`
       : `<button type="button" class="bl-row" data-bstage="${s.n}">${n}<span class="t"><b>${s.t}</b><small>${stageSub(D, s.n)}</small></span>${FND_CHEV}</button>`; };
