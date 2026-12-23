@@ -1,6 +1,7 @@
 // Builds modelstats.json: per model (tozeret_cd|kinuy_mishari) and production year, from the Ministry of Transport open datasets:
 // active cars, cars taken off the road, typical km at the last test, ownership records per car, open recalls.
-// Runs on a GitHub runner (data.gov.il blocks other networks). Writes out/modelstats.json.
+// Runs on a GitHub runner (data.gov.il blocks other networks). Writes out/modelstats.json, with the value estimate's counts (key "val") that
+// value-table.mjs left in out/val.json before it; without that file the published ones stay.
 // A failed or short scan, or a big drop against the published modelstats.json, writes nothing and exits 1 (SKIP_GATE=1 writes anyway).
 import fs from "node:fs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
@@ -93,6 +94,8 @@ const shape = j => {
   return {models: Object.keys(j.m).length, km: share(c("kmAvg")), own: share(c("ownRecords")), off: share(c("offRoad")), offSum: c("offRoad") < 0 ? null : rows.reduce((s, r) => s + (r[c("offRoad")] || 0), 0), rec: c("recallsPer1000") < 0 ? null : rows.filter(r => r[c("recallsPer1000")] > 0).length};
 };
 let prev = null; try { prev = JSON.parse(fs.readFileSync("modelstats.json", "utf8")); } catch {}
+let val = null; try { val = JSON.parse(fs.readFileSync("out/val.json", "utf8")); } catch {}
+if (val || (prev && prev.val)) res.val = val || prev.val;
 const cur = shape(res);
 if (!cur.models) problems.push("no models");
 if (prev && prev.m && prev.cols) {
