@@ -1,23 +1,23 @@
 {
  "v": 1,
- "d": "2026-12-22",
- "seed": "20261222",
+ "d": "2026-12-23",
+ "seed": "20261223",
  "cars": 40,
  "sampled": 40,
- "mism": 0,
+ "mism": 11,
  "skipped": 0,
  "refused": 0,
  "fields": {
   "buyer.no_red_flags": [
-   36,
+   37,
    0
   ],
   "buyer.no_red_flags_tag": [
-   14,
+   15,
    0
   ],
   "fee.borrowed_note": [
-   26,
+   27,
    0
   ],
   "fee.licence": [
@@ -25,7 +25,7 @@
    0
   ],
   "identity.buy_steps": [
-   36,
+   37,
    0
   ],
   "identity.colour": [
@@ -69,7 +69,7 @@
    0
   ],
   "insight.age_cancelled": [
-   4,
+   3,
    0
   ],
   "insight.safety_low": [
@@ -78,42 +78,42 @@
   ],
   "km.last_test": [
    40,
-   0
+   1
   ],
   "km.per_year": [
    40,
-   0
+   1
   ],
   "message.partial_data": [
    40,
-   0
+   3
   ],
   "mods.checks_line": [
-   40,
+   39,
    0
   ],
   "mods.gapam_ind": [
    40,
-   0
+   1
   ],
   "mods.shinui_mivne_ind": [
    40,
-   0
+   1
   ],
   "mods.shinui_zmig_ind": [
    40,
-   0
+   1
   ],
   "mods.shnui_zeva_ind": [
    40,
-   0
+   1
   ],
   "owners.current_no_log": [
-   27,
+   26,
    0
   ],
   "owners.durations": [
-   10,
+   11,
    0
   ],
   "owners.first_owner": [
@@ -129,7 +129,7 @@
    0
   ],
   "owners.insight_company_now": [
-   10,
+   11,
    0
   ],
   "owners.insight_dealer_now": [
@@ -137,27 +137,27 @@
    0
   ],
   "owners.insight_lease": [
-   10,
+   11,
    0
   ],
   "owners.insight_new_dealer": [
-   10,
+   11,
    0
   ],
   "owners.insight_rental": [
-   10,
+   11,
    0
   ],
   "owners.insight_short_lease": [
-   10,
+   11,
    0
   ],
   "owners.insight_was_dealer": [
-   10,
+   11,
    0
   ],
   "owners.now_line": [
-   10,
+   11,
    0
   ],
   "owners.timeline": [
@@ -181,7 +181,7 @@
    0
   ],
   "recalls.checked_unlisted": [
-   28,
+   26,
    0
   ],
   "recalls.checks_unlisted": [
@@ -189,11 +189,11 @@
    0
   ],
   "recalls.hv_on_plain": [
-   23,
+   20,
    0
   ],
   "recalls.line_honest": [
-   33,
+   32,
    0
   ],
   "recalls.model_count": [
@@ -205,7 +205,7 @@
    0
   ],
   "recalls.model_fits": [
-   9,
+   12,
    0
   ],
   "recalls.model_missing": [
@@ -221,7 +221,7 @@
    0
   ],
   "recalls.pending_after_road": [
-   3,
+   9,
    0
   ],
   "recalls.pending_banner": [
@@ -229,7 +229,7 @@
    0
   ],
   "recalls.pending_listed": [
-   9,
+   12,
    0
   ],
   "recalls.tab_shown": [
@@ -237,19 +237,19 @@
    0
   ],
   "recalls.thin_check": [
-   40,
+   39,
    0
   ],
   "recalls.thin_line": [
-   29,
+   27,
    0
   ],
   "recalls.thin_rows": [
-   33,
+   32,
    0
   ],
   "recalls.transfer_possible": [
-   10,
+   16,
    0
   ],
   "road.first_date": [
@@ -258,14 +258,14 @@
   ],
   "road.first_registration": [
    40,
-   0
+   1
   ],
   "settlements.consistent": [
    40,
    0
   ],
   "settlements.import_line": [
-   1,
+   2,
    0
   ],
   "settlements.scope": [
@@ -357,7 +357,11 @@
    0
   ],
   "specs.wltp_note": [
-   20,
+   18,
+   0
+  ],
+  "stats.recall_rate_unknown": [
+   1,
    0
   ],
   "status.buy_checklist": [
@@ -365,11 +369,11 @@
    0
   ],
   "status.buy_plan": [
-   36,
+   37,
    0
   ],
   "status.cancel_date": [
-   4,
+   3,
    0
   ],
   "status.cancel_pill": [
@@ -377,15 +381,19 @@
    0
   ],
   "status.cancel_reason": [
-   4,
+   3,
    0
   ],
   "status.cancelled_buy": [
-   4,
+   3,
    0
   ],
   "status.heavy_note": [
    2,
+   0
+  ],
+  "status.heavy_weight": [
+   1,
    0
   ],
   "status.hold_insight": [
@@ -401,7 +409,7 @@
    0
   ],
   "status.import_type": [
-   1,
+   2,
    0
   ],
   "status.inactive_pill": [
@@ -409,19 +417,19 @@
    0
   ],
   "status.public_now": [
-   2,
+   1,
    0
   ],
   "status.public_use": [
-   2,
+   1,
    0
   ],
   "status.public_wording": [
-   2,
+   1,
    0
   ],
   "status.transfer_count": [
-   36,
+   37,
    0
   ],
   "status.transfer_inactive": [
@@ -457,15 +465,19 @@
    0
   ],
   "tow.hook": [
-   25,
-   0
+   23,
+   1
   ],
   "tow.limits": [
-   40,
+   39,
+   0
+  ],
+  "tow.trailer": [
+   1,
    0
   ],
   "tow.year_note": [
-   40,
+   39,
    0
   ],
   "value.fallback": [
@@ -481,6 +493,106 @@
    0
   ]
  },
- "list": [],
+ "list": [
+  {
+   "id": "c014",
+   "field": "km.last_test",
+   "shown": "(no tile)",
+   "expected": "141889",
+   "evidence": "km=141889 test=2026-01-11 road=2018-1 first-reg=2018-01-18 years=8.03",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "km.per_year",
+   "shown": "(no tile)",
+   "expected": "17700",
+   "evidence": "km=141889 test=2026-01-11 road=2018-1 first-reg=2018-01-18 years=8.03",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "road.first_registration",
+   "shown": "",
+   "expected": "18/01/2018",
+   "evidence": "",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "mods.shinui_mivne_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "mods.gapam_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "mods.shnui_zeva_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "mods.shinui_zmig_ind",
+   "shown": "",
+   "expected": "לא",
+   "evidence": "",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c014",
+   "field": "message.partial_data",
+   "shown": "partial-data message shown",
+   "expected": "(none: every dataset answered my reads)",
+   "evidence": "app errs=tech",
+   "car": "קיה ד. קוריאה OPTIMA HEV 2018",
+   "from": "active"
+  },
+  {
+   "id": "c016",
+   "field": "tow.hook",
+   "shown": "",
+   "expected": "לא מותקן וו גרירה",
+   "evidence": "grira_nm=אין וו גרירה",
+   "car": "טויוטה טורקיה COROLLA SDN HSD 2020",
+   "from": "active"
+  },
+  {
+   "id": "c016",
+   "field": "message.partial_data",
+   "shown": "partial-data message shown",
+   "expected": "(none: every dataset answered my reads)",
+   "evidence": "app errs=cont",
+   "car": "טויוטה טורקיה COROLLA SDN HSD 2020",
+   "from": "active"
+  },
+  {
+   "id": "c019",
+   "field": "message.partial_data",
+   "shown": "partial-data message shown",
+   "expected": "(none: every dataset answered my reads)",
+   "evidence": "app errs=recall,tag",
+   "car": "טויוטה יפן RAV 4 HYBRID 2023",
+   "from": "active"
+  }
+ ],
  "auditExit": 0
 }
