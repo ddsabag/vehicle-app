@@ -600,14 +600,15 @@ function compare(c, X, P) {
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
   { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
     if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
-  { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
+  const noBuy = cancelled && !P.head.tabs.includes("buy");   // since 1.42.0 a car off the road has no buy tab at all (index.html renderResult)
+  if (!noBuy) { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
     const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
   // the buy plan follows what the vehicle is (index.html tabBuy, 28.10): an electric one is checked for its battery, charging port and range
-  // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets one line and no plan
+  // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets no tab, or one line and no plan
   { const bc = cardOf(P, "buy", /^לפני שקונים$/), st = bc ? bc.steps : [], svc = (P.tabs.buy || {cards: []}).cards.some(x => /^מרווח/.test(x.title));
-    if (cancelled) check(c, "status.cancelled_buy", !!bc && !st.length && /^הרכב ירד מהכביש ואינו יכול לנסוע/.test(sp(bc.text)) && !svc,
-      !bc ? "(no card)" : (st.length ? `${st.length} steps` : sp(bc.text).slice(0, 50)) + (svc ? " + the service card" : ""), "one line that the car cannot be driven, no steps, no service card", regs);
+    if (cancelled) check(c, "status.cancelled_buy", noBuy || !!bc && !st.length && /^הרכב ירד מהכביש ואינו יכול לנסוע/.test(sp(bc.text)) && !svc,
+      !bc ? "(no card)" : (st.length ? `${st.length} steps` : sp(bc.text).slice(0, 50)) + (svc ? " + the service card" : ""), "no buy tab, or one line that the car cannot be driven, no steps, no service card", regs);
     else {
       check(c, "status.buy_plan", st.length === 6, bc ? `${st.length} steps` : "(no card)", "6 steps", regs);
       const s3 = (st.find(s => s.t === "בפגישה עם הרכב") || {}).body || "", s4 = (st.find(s => s.t === "בדיקה במכון") || {}).body || "";
@@ -654,9 +655,12 @@ function compare(c, X, P) {
     const ev = `km=${R.kilometer_test_aharon || ""} test=${R.mivchan_acharon_dt || ""} road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""}${K.years ? " years=" + K.years.toFixed(2) : ""}`;
     check(c, "km.last_test", K.km ? !!km && N(dig(km.v)) === K.km : !km, km ? km.v : "(no tile)", K.km || "(no tile)", ev);
     check(c, "km.per_year", K.per ? !!per && N(dig(per.v)) === K.per : !per, per ? per.v : "(no tile)", K.per || "(no tile)", ev); }
-  // road dates
-  { const sh = factOf(P, "overview", /^רישוי וטסט$/, "עלה לכביש"); check(c, "road.first_date", E(R.moed_aliya_lakvish) ? E(sh) : sh === fd(R.moed_aliya_lakvish), sh, E(R.moed_aliya_lakvish) ? "" : fd(R.moed_aliya_lakvish), "");
-    const rr = factOf(P, "overview", /^רישוי וטסט$/, "רישום ראשון"); check(c, "road.first_registration", E(R.rishum_rishon_dt) ? E(rr) : rr === fd(R.rishum_rishon_dt), rr, E(R.rishum_rishon_dt) ? "" : fd(R.rishum_rishon_dt), ""); }
+  // road dates. Two dates of one month are one date said twice: since 1.42.0 the page writes only the more precise of the two (index.html oneDate),
+  // so the other row may be left out, and only while the row that stays is right
+  { const a = R.moed_aliya_lakvish, b = R.rishum_rishon_dt, sh = factOf(P, "overview", /^רישוי וטסט$/, "עלה לכביש"), rr = factOf(P, "overview", /^רישוי וטסט$/, "רישום ראשון");
+    const full = x => /^\d{4}-?\d{2}-?\d{2}/.test(String(x)), one = !E(a) && !E(b) && !!ym(a) && +ym(a) === +ym(b), left = one ? (full(b) && !full(a) ? "a" : "b") : "";
+    check(c, "road.first_date", E(a) ? E(sh) : sh === fd(a) || left === "a" && E(sh) && rr === fd(b), sh, E(a) ? "" : fd(a) + (left === "a" ? ` (or left out beside ${fd(b)})` : ""), "");
+    check(c, "road.first_registration", E(b) ? E(rr) : rr === fd(b) || left === "b" && E(rr) && sh === fd(a), rr, E(b) ? "" : fd(b) + (left === "b" ? ` (or left out beside ${fd(a)})` : ""), ""); }
   // ownership
   { const own = ordOwn((X.sets.owners || []).filter(r => !E(r.baalut)), R.baalut);
     // the current owner: the register's type when it names one; "נוכחי" goes on the log's last record only when it is that owner
