@@ -508,6 +508,8 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${String(shown).slice(0, 140)}" | expected="${String(expected).slice(0, 140)}"${evidence ? " | evidence: " + String(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
+// makers' own names as the register writes them in front of a model ("TOYOTA COROLLA", "LEXUS NX350H"): the title says the maker in Hebrew
+const LATIN_MAKER = /^(?:TOYOTA|LEXUS|MAZDA|HONDA|NISSAN|SUBARU|SUZUKI|MITSUBISHI|ISUZU|HYUNDAI|KIA|AUDI|BMW|MERCEDES(?:-BENZ)?|VOLKSWAGEN|VW|SKODA|SEAT|CUPRA|PORSCHE|MINI|SMART|OPEL|FORD|FIAT|JEEP|VOLVO|JAGUAR|RENAULT|DACIA|PEUGEOT|CITROEN|DS|CHEVROLET|GMC|TESLA|POLESTAR|BYD|MG|GEELY|CHERY|JAECOO|ZEEKR|LYNK|SSANGYONG|KGM)$/;
 const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.test(c.title));
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
@@ -529,6 +531,11 @@ function compare(c, X, P) {
   // the car's name at the top carries the maker whenever the register names one (26.10: a card titled "EX5" alone)
   check(c, "identity.title_make", E(R.tozeret_nm) || !E(mk) && sp(P.head.title).toUpperCase().includes(sp(mk).toUpperCase()), P.head.title, `${mk || "(maker missing)"} in the title`, `tozeret_nm=${R.tozeret_nm || ""}`);
   oneOf("identity.model", spec("דגם"), Ws.map(w => pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)), sp, `kinuy=${R.kinuy_mishari || ""} degem_nm=${R.degem_nm || ""}`);
+  // and every word of the model's name when the register writes it in Latin letters (12/2026: ZEEKR 001 was titled "ZEEKR"). The maker's own name in
+  // front, a drive word and a hybrid word may be missing or said in Hebrew; a name with Hebrew letters is an old one, cut and coded, and is tidied freely
+  { const T = sp(P.head.title).toUpperCase(), names = [...new Set(Ws.map(w => sp(pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)).toUpperCase()))];
+    const words = n => n.split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, "")).filter(Boolean);
+    check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
   oneOf("identity.fuel", spec("דלק"), Ws.map(w => pickE(R.sug_delek_nm, w.delek_nm)));
