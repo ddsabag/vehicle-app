@@ -7401,10 +7401,13 @@ function navTo(v, opts = {}){
   if (!WEB_HIST) try { history.replaceState(history.state, "", location.pathname); } catch {}   // the website's screens set their own address
   window.scrollTo({top: 0});
 }
-/* the screen the user is on, drawn again with fresh data (a check that finished, a bell, a nickname); a car page or a tool stays as it is */
+/* the screen the user is on, drawn again with fresh data (a check that finished, a bell, a nickname); a car page or a tool stays as it is. So does a
+   check on its way, or the message it ended with, which stands in the screen's place: the daily check of the saved cars runs behind, and when it
+   ended just then it drew the home page over "אין חיבור לאינטרנט" (23.12.2026). The screen itself is drawn from the store when the user comes back */
 function refreshView(){
-  const s = document.body.dataset.screen, y = window.scrollY;
-  if (s === "home") renderHome(); else if (s === "cars") renderCars(); else if (s === "alerts") renderAlerts(); else { syncNav(); return; }
+  const s = document.body.dataset.screen, y = window.scrollY, head = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead"}[s];
+  if (!head || !$(head)) { syncNav(); return; }
+  if (s === "home") renderHome(); else if (s === "cars") renderCars(); else renderAlerts();
   window.scrollTo({top: y});
 }
 /* back from a car page: to the tab it was opened from */
