@@ -5320,7 +5320,7 @@ function sellerRow(D){
   if (reportBuild) return "";
   const m = sellerState(D.plate), n = sellerQs(D).length;
   return `<div class="bl-ask"><b>לשאול את המוכר</b><small>${n} שאלות שמתאימות לרכב הזה</small></div>
-    <button type="button" class="link-btn bl-main" data-bm="msg" aria-expanded="${m.open}" aria-controls="smsg">${ico("share")}שאלות למוכר בוואטסאפ</button>
+    <button type="button" class="link-btn bl-main" data-bm="msg" aria-expanded="${m.open}" aria-controls="smsg">${ico("share")}שליחת השאלות בוואטסאפ</button>
     <div class="smsg" id="smsg"${m.open ? "" : " hidden"}>${m.open ? sellerSheet(D) : ""}</div>`;
 }
 // the four stages in one list: the current one open with its steps, the others one row each (a tap opens it: buy_stage from "tap")
