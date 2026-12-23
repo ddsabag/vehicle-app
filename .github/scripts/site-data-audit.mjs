@@ -315,12 +315,12 @@ function collect(deep) {
   const T = el => (el ? el.textContent : "").replace(/\s+/g, " ").trim();
   const panel = document.querySelector("#tabpanel");
   // what sits in a row with a card's name belongs to that row alone, not to the card around it
-  const BOX = "section.card, [data-card]";
+  const BOX = "section.card, [data-card]", folds = d => !!d.querySelector(":scope > .fnd-in");   // folds: the row that folds the plain facts, not a finding
   const cards = panel ? [...panel.querySelectorAll(BOX)].map(c => { const all = q => [...c.querySelectorAll(q)].filter(e => e.closest(BOX) === c), one = q => all(q)[0]; return {
     title: c.dataset.card || T(one(".head h2")), count: T(one(".head .count")), val: T(c.querySelector(":scope > summary .v")),   // val: what a closed row says
     // the findings card: the number beside its title, its amber and red rows, and the closed row that folds the plain facts with what it folds
     head: T(one(".head small")), flagged: c.querySelectorAll(":scope > .fnd.bad, :scope > .fnd.warn, :scope > .ckl.warn").length,
-    more: all("details.fnd.more").map(d => ({t: T(d.querySelector("summary b")), s: T(d.querySelector("summary small")), in: [...d.querySelectorAll(".fnd-in > details.fnd > summary .t b")].map(T)}))[0] || null,
+    more: all("details.fnd").filter(folds).map(d => ({t: T(d.querySelector("summary b")), s: T(d.querySelector("summary small")), in: [...d.querySelectorAll(".fnd-in > details.fnd > summary .t b")].map(T)}))[0] || null,
     facts: all("dl.facts > div").map(d => [T(d.querySelector("dt")), T(d.querySelector("dd"))]),
     text: T(one(".fold-body") || (c.dataset.card ? c.querySelector(".fnd-card") || c : null)),
     recalls: all(".recall").map(r => ({b: T(r.querySelector("b")), note: T(r.querySelector(".note"))})),
@@ -329,9 +329,9 @@ function collect(deep) {
     // version B's value card writes its range under its title and the list price as a line
     grid: [...all(".tow-grid > *").map(d => ({k: T(d.querySelector(".k")), v: T(d.querySelector(".v"))})), ...all(".bv-n").map(e => ({k: T(one(".head h2")), v: T(e)})), ...all(".bv-new").map(e => ({k: T(e).split(":")[0], v: T(e.querySelector("bdi"))}))],
     hook: T(one(".hook-box")), ban: T(one(".tow-ban")), firstOwn: T(one(".first-own b")),
-    items: [...all(".insights > li").map(li => T(li.querySelector("b"))), ...all("details.fnd:not(.more)").map(d => T(d.querySelector("summary .t b")))],
+    items: [...all(".insights > li").map(li => T(li.querySelector("b"))), ...all("details.fnd").filter(d => !folds(d)).map(d => T(d.querySelector("summary .t b")))],
     marks: all(".insights > li").map(li => li.classList.contains("ok") ? "ok" : "warn"),
-    finds: all("details.fnd:not(.more)").map(d => ({t: T(d.querySelector("summary .t b")), p: T(d.querySelector(".fnd-body"))})),
+    finds: all("details.fnd").filter(d => !folds(d)).map(d => ({t: T(d.querySelector("summary .t b")), p: T(d.querySelector(".fnd-body"))})),
     stl: all(".stl-h b").map(T),
     steps: all(".bsteps > li.st").map(li => ({t: T(li.querySelector("summary b")), body: T(li.querySelector(".bs-body"))})),   // the buy plan's steps
     // "אפשר להעביר בעלות?": its summary and rows (a row's class is its mark: ok, bad, warn, unk, info), in the buyer card and in the fourth stage
