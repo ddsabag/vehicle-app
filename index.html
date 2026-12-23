@@ -5600,7 +5600,7 @@ async function fetchModel(r, signal){
   if (empty(r.kinuy_mishari) && !empty(w.kinuy_mishari)) { r = {...r, kinuy_mishari: w.kinuy_mishari, tozeret_nm: pick(r.tozeret_nm, w.tozeret_nm, w.tozar), degem_nm: pick(r.degem_nm, w.degem_nm)}; Object.assign(v, r); }
   const D = {kind: "model", plate: null, key: rowKey(r), v, ...md, w, tSrc: md.towRow || (hasTow(r) ? r : null),
     own: [], ownersFloor: false, recalls: [], tag: null, pick, make: rowMake(r), model: rowModel(r), km: null, kmYears: null, kmPerYear: null,
-    title: [rowMake(r), normModel(rowModel(r))].filter(Boolean).join(" ") || "דגם", sub: [r.shnat_yitzur, pick(r.ramat_gimur, w.ramat_gimur)].filter(x => !empty(x)).join(" · ")};
+    title: [rowMake(r), niceModel(cleanModelName(normModel(rowModel(r))))].filter(Boolean).join(" ") || "דגם", sub: [r.shnat_yitzur, pick(r.ramat_gimur, w.ramat_gimur)].filter(x => !empty(x)).join(" · ")};
   D.cost = costs(D);
   return D;
 }
@@ -6726,11 +6726,20 @@ async function pdfFromCanvas(canvas, breaks, headText, headLeft, opts = {}){
 }
 // the comparison as a PDF: the wide layout (labels column + one column per car), printed on white
 async function makeComparePdf(){
-  const sec = $("#out section.card"); if (!sec) return;
+  const out = $("#out"); if (!$("#out section.card")) return;
   await loadScript(LIBS.pdf);
+  if (!inCompare || !$("#out section.card")) return;
   const today = dmy(Date.now());
   const el = document.createElement("div"); el.className = "report pdf";
-  const card = sec.cloneNode(true); card.classList.add("cmp-wide");
+  // a folded section has no rows (they open on a tap since 25.10), so the file is drawn from the comparison with every section open; the screen's own
+  // nodes wait aside and come back as they were (the busy button, the focus, the scroll) before anything is painted (design pass 23.12: titles only)
+  const keep = [...cmpOpen], y = window.scrollY, focus = document.activeElement, live = document.createDocumentFragment();
+  out.querySelectorAll("[data-sec]").forEach(b => cmpOpen.add(b.dataset.sec));
+  while (out.firstChild) live.appendChild(out.firstChild);
+  renderCompare();
+  const card = $("#out section.card").cloneNode(true); card.classList.add("cmp-wide");
+  out.replaceChildren(live); cmpOpen.clear(); keep.forEach(t => cmpOpen.add(t));
+  window.scrollTo(0, y); if (focus && focus !== document.body && focus.isConnected) focus.focus({preventScroll: true});
   card.querySelectorAll(".trim-sel").forEach(x => { const o = x.querySelector("option[selected]") || x.options[0], sm = x.parentElement.querySelector("small"); if (o && sm) sm.textContent += " · " + o.textContent; });
   card.querySelectorAll(".cmp-bar, .head .count, .cmp-top .x, .trim-sel, .sim-box").forEach(x => x.remove());
   el.innerHTML = brandHead() + `<div class="rep-head"><b>השוואת רכבים</b><span>${today}</span></div>`;
