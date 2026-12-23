@@ -339,8 +339,8 @@ function collect(deep) {
     return c.textContent.split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"); })();
   return {cards, stats, text: T(panel), ...(deep ? {read} : {})};
 }
-// the register a request asks, by its id: the page's own keys ("tech"), "model.wltp" for a model list, "other" for anything else
-const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) || [])[1], s = SETS.find(x => x.id === id), m = Object.keys(MODEL).find(k => MODEL[k] === id); return s ? s.key : m ? "model." + m : "other"; };
+// the register a request asks, by its id: the page's own keys ("tech"), "model.wltp" for a model list, "other" for anything else; ".count" = only its row count
+const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) || [])[1], s = SETS.find(x => x.id === id), m = Object.keys(MODEL).find(k => MODEL[k] === id); return (s ? s.key : m ? "model." + m : "other") + (/[?&]limit=0(&|$)/.test(u) ? ".count" : ""); };
 async function readPage(plate) {
   if (coolUntil > Date.now()) await sleep(coolUntil - Date.now());
   await slot(Number(OPTS.appslot || 16));
@@ -363,8 +363,9 @@ async function readPage(plate) {
       return {title: T(o.querySelector(".id-title")), sub: T(o.querySelector(".id-sub")), pills: [...o.querySelectorAll(".id-card .pill")].map(T), drive: T(o.querySelector(".id-card .pill.drive")),
         banners: [...o.querySelectorAll(".alert-banner")].map(T), msgs: [...o.querySelectorAll(".side .msg, .side p.msg")].map(T),
         errs: typeof current !== "undefined" && current && current.errs ? current.errs.map(s => s.key) : [],
-        // what the page knows it lacks: registers (not the recall list when it is empty for every car), "model" = a model list, "catalog" = the
-        // catalogue's recalls of the maker
+        // what the page knows it lacks: registers (not the recall list when it is empty for every car, recallEmpty below), "model" = a model
+        // list, "catalog" = the catalogue's recalls of the maker
+        recallEmpty: !!(typeof current !== "undefined" && current && current.recallEmpty),
         lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key).filter(k => k !== "recall" || !current.recallEmpty), ...(current.modelErr ? ["model"] : []), ...(current.modelRecallsUnknown ? ["catalog"] : [])] : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
         srcFoot: T(o.querySelector("#srcFoot")),
         // the "checked" line above the tabs (a car without an open recall or a settlement): its state, title, text and the recalls it lists
@@ -372,6 +373,9 @@ async function readPage(plate) {
           rlist: [...l.querySelectorAll(".rlist > li")].map(li => ({dim: li.classList.contains("dim"), time: T(li.querySelector("time")), pill: T(li.querySelector(".pill")), b: T(li.querySelector(":scope > b")), note: T(li.querySelector(":scope > .note"))}))} : null)(o.querySelector("details.ckl")),
         tabs: [...o.querySelectorAll(".tabs [data-tab]")].map(b => b.dataset.tab)};
     });
+    // for a car with no open recall the page reads the recall list's row count, and one it could not read looks to it like the overnight reload
+    // (an empty list): a request of that count that failed is a register that did not answer
+    if (head.recallEmpty && net.fails.some(f => f.startsWith("recall.count "))) head.lost.push("recall");
     const tabs = {};
     for (const k of head.tabs) {
       await page.click(`.tabs [data-tab="${k}"]`);
