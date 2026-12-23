@@ -2,16 +2,16 @@
 // the search by budget (filterGroups in index.html), the similar cars and the list-price line of the model pages (pages.mjs). All of them show a
 // model's lowest price, so there one row sets the price of the whole model.
 //   node .github/scripts/price-guard.mjs --selftest
-// Why (23.12.2026, reported by the design thread): the search "SUV עד 100 אלף" held five results, all of them wrong rows of small parallel importers:
-// a Land Cruiser at 40,000, a Suburban at 55,000, a Toyota called "11111" at 50,000. The register holds what the importer typed: a price in another
-// currency, a digit too few or too many, a price before tax.
+// Why (23.12.2026, reported by the design thread): the search "SUV עד 100 אלף" held five results, and all five were single cars typed wrong: a Land Cruiser
+// at 40,000, a Suburban at 55,000, a Toyota called "11111" at 50,000. The register holds what was typed: a price in another currency, a digit too few or
+// too many, a price before tax. Official importers have such rows too (a Range Rover at 138,000).
 // The thresholds were read off all 103,877 priced rows (22.12.2026), not guessed. Two questions, two functions.
 // oddPrices, a price no buyer was ever asked for:
 //   same  the price against the same model with a similar engine power, a year or two either way, from at least two other importers (one voice each, so
 //         an importer with 17 rows of one wrong price does not outvote the others). Skipped under 0.5: no official importer's price with a car on the
-//         road stands under 0.54 (Outlander 2021), and what stands under 0.5 is a single import at a third of everybody's price.
+//         road stands under 0.55 (Outlander 2021), and what stands under 0.5 is mostly a single car at a third of everybody's price.
 //   like  the price against cars of the same type and fuel, power and weight within 15%, a year either way. It only decides when nobody else imports
-//         the model. Skipped under 0.25: the cheapest true ones start at 0.29 (new Chinese plug-in cars: iCar V27, Wey Coffee 01, Zeekr 7GT).
+//         the model. Skipped under 0.25: the cheapest true ones start at 0.28 (a Shelby Mustang, and just above it iCar V27 and Wey Coffee 01).
 //   high  over 3 times both: a digit too many (Wrangler 3,540,000), and the armoured Superb at 1,482,239, a true price that is nobody's list price.
 // 104 of the 103,877 rows are skipped, on 119 cars.
 // fewPrices, a price hardly anybody paid: an importer who brought two Yaris Cross at 110,000 made it "from 110,000", and the other 17,987 cost 158,990 and
@@ -40,7 +40,7 @@ export const family = (brand, name) => {
   const t = String(name || "").trim().toUpperCase().replace(/\s+/g, " ").replace(MAKER_FIRST, "").split(" "), k = t.filter(x => !GEN.test(x));
   return String(brand || "").trim().split(/\s+/)[0] + "|" + flat((k.length ? k : t).join(""));
 };
-// "יוניון מוטורס בע"מ" and "יוניון מוטורס" are one importer
+// "שם החברה בע"מ" and "שם החברה" are one importer
 const importer = s => flat(s).replace(/בעמ$/, "");
 const median = a => { const s = Float64Array.from(a).sort(), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 const add = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
@@ -91,10 +91,10 @@ export function fewPrices(rows, skip = new Map()) {
     for (const x of all) {
       let w = years.get(x.r.y);
       if (!w) {
-        const near = all.filter(o => o.r.y >= x.r.y - 2 && o.r.y <= x.r.y + 1), cars = sum(near), by = new Map(); for (const o of near) add(by, o.i, o);
+        const win = all.filter(o => o.r.y >= x.r.y - 2 && o.r.y <= x.r.y + 1), cars = sum(win), by = new Map(); for (const o of win) add(by, o.i, o);
         const main = new Set(cars >= FEW.cars ? [...by].filter(([, a]) => sum(a) >= FEW.share * cars).map(([i]) => i) : []);
         // their lowest price of that same year, else of the nearest one: a year apart can be another generation (the E-Class of 2024)
-        const base = [0, -1, 1, -2].map(d => near.filter(o => main.has(o.i) && o.r.y === x.r.y + d).map(o => o.r.price)).find(a => a.length);
+        const base = [0, -1, 1, -2].map(d => win.filter(o => main.has(o.i) && o.r.y === x.r.y + d).map(o => o.r.price)).find(a => a.length);
         years.set(x.r.y, w = {main, base: base ? Math.min(...base) : 0});
       }
       if (w.base && !w.main.has(x.i) && x.r.price < FEW.under * w.base) few.set(x.r, w.base);
