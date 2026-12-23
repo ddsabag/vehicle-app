@@ -59,14 +59,21 @@ const MANY = [
 const OWNER = { mine: '{"1234567":1}', svc: JSON.stringify({ 1234567: { log: [{ id: 1, d: day(-140), km: 63900, type: "טיפול תקופתי", cost: 1250, note: "" }, { id: 2, d: day(-20), km: 66100, type: "קריאת ק״מ", cost: 0, note: "" }], meta: null } }) };
 // every saved car of the fixtures answers from the registry mock too (its maker and model from the saved title)
 for (const it of MANY) if (!RECS[+it.plate]) { const [mk, ...md] = it.title.split(" "); RECS[+it.plate] = { ...CAR, _id: +it.plate, mispar_rechev: +it.plate, tozeret_nm: mk, kinuy_mishari: md.join(" "), shnat_yitzur: +it.sub, tzeva_rechev: it.color }; }
+// the "models" journey: a list as models.mjs writes it (a fuel's letter and its price: p petrol, y a hybrid that is not plugged in, h a plug-in), with one
+// model written in two spellings, the older one cheaper. And two models' versions: next year's is in the register before that year begins, and with the
+// counts of cars, which the catalogue adds, two years that nobody bought and one that hardly anybody did
+const YEAR = new Date().getFullYear();
+const MODEL_LIST = [["טויוטה", "COROLLA", YEAR - 6, YEAR, 125, "סדאן", "p125|y140"], ["מיצובישי", "OUTLANDER", YEAR - 6, YEAR, 160, "פנאי-שטח", "p160|h195"], ["קיה", "PICANTO", YEAR - 6, YEAR + 1, 62, "הצ'בק", "p62", 1400, 5, 60, 900, 0, YEAR], ["קיה", "PICANT0", YEAR - 6, YEAR - 1, 50, "הצ'בק", "p50"]];
+const VERSIONS = [["PICANTO", YEAR + 1, "GT"], ["PICANTO", YEAR, "BASE"], ["PICANTO", YEAR, "PLUS"], ["PICANTO", YEAR - 1, "BASE"], ["COROLLA", YEAR, "SUN", 0], ["COROLLA", YEAR - 1, "SUN", 0], ["COROLLA", YEAR - 2, "SUN", 3], ["COROLLA", YEAR - 3, "SUN", 900]].map(([name, y, trim, cars], i) => ({ _id: i + 1, tozeret_cd: name === "COROLLA" ? 413 : 81, tozeret_nm: name === "COROLLA" ? "טויוטה" : "קיה", tozeret_eretz_nm: "יפן", degem_cd: i + 1, degem_nm: "TEST" + i, sug_degem: "P", kinuy_mishari: name, shnat_yitzur: y, ramat_gimur: trim, koah_sus: 84 + i, nefah_manoa: 1248, delek_nm: "בנזין", technologiat_hanaa_nm: "הנעה רגילה", automatic_ind: 1, merkav: "הצ'בק", mispar_dlatot: 5, mispar_moshavim: 5, ...(cars === undefined ? {} : { mispar_rechavim_pailim: cars }) }));
 // the registry (data.gov.il) as the journeys see it: the fixture cars, an empty answer for everything else; gov = "500", "abort" or
-// "slow" for the error journeys
+// "slow" for the error journeys, "models" for the versions above
 const govRoute = (r, gov) => {
   const u = r.request().url(), json = (body) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
   if (gov === "500") return r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" });   // an error the page can read, as the registry sends it
   if (gov === "abort") return r.abort("internetdisconnected");
   if (gov === "slow") return new Promise((ok) => setTimeout(ok, 25000)).then(() => r.abort()).catch(() => {});
   if (/[?&]limit=0\b/.test(u)) return json({ success: true, result: { records: [], total: 120000 } });
+  if (gov === "models" && u.includes("142afde2")) { const q = decodeURIComponent(u), got = VERSIONS.filter((v) => q.includes(v.kinuy_mishari)); return json({ success: true, result: { records: got, total: got.length } }); }
   const m = decodeURIComponent(u).match(/(\d{7,8})/), rec = u.includes("053cea08") && m && RECS[+m[1]];
   const recs = rec ? [rec] : u.includes("36bf1404") && m && OPEN_RECALLS[+m[1]] || [];
   return json({ success: true, result: { records: recs, total: recs.length } });
@@ -249,6 +256,20 @@ const reopen = async (p, c) => {
   await p.waitForSelector("#homeMark, #chead .mini-plate, #carsHead, #alertsHead", { state: "attached", timeout: 15000 });
   await p.addStyleTag({ content: "*{animation:none!important;transition:none!important;scroll-behavior:auto!important;caret-color:transparent!important}" });
 };
+// the model search: a question typed into it, then the models it lists with the year and the price beside them, and the picker's years (* the one it stands on)
+const ask = (text) => async (p) => {
+  await p.fill("#mq", ""); await p.fill("#mq", text);
+  await p.waitForFunction(() => document.querySelector("#mres [data-mg]") && !/מחפשים|טוען/.test(document.getElementById("compareMsg").textContent), null, { timeout: 8000 }).catch(() => {});
+};
+const asked = (want) => async (m, c) => {
+  const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-mg]")].map((x) => { const g = mGroups[+x.dataset.mg]; return [normModel(g.model).replace("0", "O"), (x.querySelector("small").textContent.match(/\d{4}/) || [])[0], g.price].join(" "); }).sort().join(", "));
+  return got === want || `the search should list ${want || "nothing"}, got ${got || "nothing"}`;
+};
+const pickOnly = async (p) => { await tap("#mres [data-mg]")(p); await p.waitForSelector("#mres [data-my]", { timeout: 8000 }); };
+const onYear = (want) => async (m, c) => {
+  const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-my]")].map((x) => x.dataset.my + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "));
+  return got === want || `the picker's years should read ${want}, got ${got}`;
+};
 const JOURNEYS = [
   { name: "tour", steps: [
     ["home", null, (m, c) => m.screen === "home" && m.home && (c.state !== "empty" || m.intro) || (m.home ? "a first visit (no cars, no checks) should open with the example plate and how it works" : "home did not draw")],
@@ -346,6 +367,23 @@ const JOURNEYS = [
     ["bulk", tap("#out [data-act=bulk]"), (m) => m.screen === "sub" || `בדיקת כמה רכבים: ${m.screen}`],
     ["bulk-cars", nav("cars"), (m) => m.screen === "cars" || `cars from a tool: ${m.screen}`],
     ["bulk-search", nav("search"), (m) => m.screen === "home" || m.screen === "sub" || `search from cars after a tool: ${m.screen}`],
+  ] },
+  // the model search by words (23.12.2026): "היברידי" finds the hybrids that are not plugged in too, "פלאג אין" the plug-ins alone; a model the register
+  // writes in two spellings is one row, at its newest year's price (until the end of March the year before counts too). The picker opens on the newest
+  // year that has begun and that people bought, and the others stay among the years
+  { name: "models", once: true, gov: "models", steps: [
+    ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, MODEL_LIST); }, (m) => /compare/i.test(m.sheet || "") || `חיפוש דגמים: ${m.screen} ${m.sheet}`],
+    ["hybrid", ask("היברידי עד 200 אלף"), asked(`COROLLA ${YEAR} 140, OUTLANDER ${YEAR} 195`)],
+    ["hybrid-budget", ask("היברידי עד 150 אלף"), asked(`COROLLA ${YEAR} 140`)],
+    ["plug-in", ask("פלאג אין עד 200 אלף"), asked(`OUTLANDER ${YEAR} 195`)],
+    ["plug-in-hybrid", ask("היברידי נטען עד 200 אלף"), asked(`OUTLANDER ${YEAR} 195`)],
+    ["one-model", ask("בנזין עד 100 אלף"), asked(new Date().getMonth() < 3 ? `PICANTO ${YEAR - 1} 50` : `PICANTO ${YEAR} 62`)],
+    ["pick", pickOnly, onYear(`${YEAR + 1} ${YEAR}* ${YEAR - 1}`)],
+    ["next-year", async (p) => p.click(`#mres [data-my="${YEAR + 1}"]`), async (m, c) => (await c.page.locator("#mres [data-mi]").count()) === 1 || "next year's one version should be listed when its year is pressed"],
+    ["pick-back", (p, c) => back(p, c), async (m, c) => /compare/i.test(m.sheet || "") && (await c.page.locator("#mres [data-mg]").count()) > 0 || `Back from a model should return to the list of models, got ${m.screen} ${m.sheet || ""}`],
+    ["sold", async (p) => { await ask("סדאן עד 200 אלף")(p); await pickOnly(p); }, onYear(`${YEAR} ${YEAR - 1} ${YEAR - 2} ${YEAR - 3}*`)],
+    ["sold-back", (p, c) => back(p, c), (m) => /compare/i.test(m.sheet || "") || `Back from a model should return to the list of models, got ${m.screen} ${m.sheet || ""}`],
+    ["models-close", back, (m) => m.screen === "home" && !m.sheet || `Back from חיפוש דגמים: ${m.screen} ${m.sheet || ""}`],
   ] },
   { name: "owner", only: "owner", steps: [
     ["check", check(), isCar()],

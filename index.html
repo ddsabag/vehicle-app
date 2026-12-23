@@ -1565,7 +1565,7 @@ function makeName(v){
 // the codes stand in names written in Hebrew only: in ZEEKR 001 the number is the model (its 1,387 cars were titled "ZEEKR" until 24.12.2026)
 function niceModel(m, keepDrive) {
   const old = /[א-ת]/.test(String(m || ""));
-  return String(m || "")
+  return fixSlips(m)
     .replace(/(^|\s)0\d{2,}(?:\s*(?:הנעה?|X4|4X))?(?=\s|$)/g, (x, a) => old ? a : x)
     .replace(/\s+הנעה?$/, "")
     .replace(/([א-ת])(\d)/g, "$1 $2")
@@ -5366,8 +5366,8 @@ async function cachedJson(urls, onFresh, maxAge){
 let MODELIDX = null, modelIdxP = null;
 function buildModelIndex(j){
   if (!j || !j.rows || !j.rows.length) return null;
-  return j.rows.map(([mk0, md, y0, y1, pr, bd, fl]) => ({
-          mk: canonMake(mk0.replace(COUNTRY_SFX, "")), md, y0, y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(mk0.replace(COUNTRY_SFX, "")) ? mk0.replace(COUNTRY_SFX, "") : ""))(canonMake(mk0.replace(COUNTRY_SFX, ""))).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
+  return j.rows.map(([mk0, md, y0, y1, pr, bd, fl, , , , , , py]) => ({   // py: the model year of the price, written when it is not the last year
+          mk: canonMake(mk0.replace(COUNTRY_SFX, "")), md, y0, y1, py: py || y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(mk0.replace(COUNTRY_SFX, "")) ? mk0.replace(COUNTRY_SFX, "") : ""))(canonMake(mk0.replace(COUNTRY_SFX, ""))).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
           mtok: md.replace(/\./g, " ").replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[\s\-\/]+/).filter(Boolean)
         }));
 }
@@ -5647,32 +5647,44 @@ function addToCompare(D){
 let mGroups = [], mGroup = null, mYear = null, mShowAll = false, mNote = "", mPending = null;
 /* free text with a budget and/or a type ("משפחתי חשמלי עד 200 אלף") answered from the catalogue (price, body, fuel) */
 const BODY_WORDS = [[/^(משפחתי|משפחתית|משפחה)$/, ["סדאן", "הצ'בק", "קומבי", "סטיישן", "MPV", "פנאי-שטח"], "משפחתי"], [/^(ג'יפ|גיפ|ג׳יפ|סוv|suv|פנאי|שטח|ג'יפון|קרוסאובר)$/i, ["פנאי-שטח"], "SUV"], [/^(סדאן|סלון)$/, ["סדאן"], "סדאן"], [/^(האצ'בק|הצ'בק|האצבק|הצבק|האצ׳בק)$/, ["הצ'בק"], "הצ'בק"], [/^(סטיישן|קומבי|סטישן)$/, ["סטיישן", "קומבי"], "סטיישן"], [/^(מיניוואן|מיניוון|mpv|גדול)$/i, ["MPV"], "מיניוואן"], [/^(קופה|ספורט)$/, ["קופה"], "קופה"], [/^(קבריולט|קבריולט)$/, ["קבריולט"], "קבריולט"]];
-const FUEL_WORDS = [[/^(חשמלי|חשמלית|חשמל|ev)$/i, "ev", "חשמלי"], [/^(היברידי|היברידית|היבריד|הייבריד|פלאגין|פלאג-אין|phev)$/i, "hyb", "היברידי"], [/^(דיזל|סולר)$/, "diesel", "דיזל"], [/^(בנזין)$/, "petrol", "בנזין"]];
+const FUEL_WORDS = [[/^(חשמלי|חשמלית|חשמל|ev)$/i, "ev", "חשמלי"], [/^(היברידי|היברידית|היבריד|הייבריד|hybrid|hev)$/i, "hyb", "היברידי"], [/^(פלאגין|פלאג-אין|נטען|נטענת|phev)$/i, "phev", "פלאג-אין"], [/^(דיזל|סולר)$/, "diesel", "דיזל"], [/^(בנזין)$/, "petrol", "בנזין"]];
 function parseFilters(text){
   let t = String(text).replace(/[׳’`]/g, "'"), maxP = 0; const body = [], fuel = new Set(), labels = [];
   t = t.replace(/(?:עד|מתחת\s*ל|לא\s*יותר\s*מ|תקציב(?:\s*של)?)\s*([\d][\d.,]*)\s*(אלף|k|K|ש"ח|₪)?/, (m, n, u) => { let v = parseFloat(n.replace(/,/g, "")); if (!(v > 0)) return m; if (v >= 5000) v /= 1000; if (v >= 20 && v <= 3000) { maxP = v; labels.push(`עד ${fmtN(v)} אלף ₪`); return " "; } return m; });
+  t = t.replace(/פלאג\s+אין/g, "פלאג-אין");
   const rest = [];
   for (const w of t.split(/\s+/).filter(Boolean)) {
     const bw = BODY_WORDS.find(x => x[0].test(w)), fw = FUEL_WORDS.find(x => x[0].test(w));
     if (bw) { body.push(...bw[1]); labels.push(bw[2]); } else if (fw) { fuel.add(fw[1]); labels.push(fw[2]); } else rest.push(w);
   }
   if (!maxP && !body.length && !fuel.size) return null;
+  if (fuel.has("phev")) fuel.delete("hyb");   // "היברידי נטען" asks for the plug-ins alone
   return {maxP, body, fuel, rest, label: labels.join(" · ")};
 }
-const FUEL_CODE = {ev: "e", hyb: "h", diesel: "d", petrol: "p"};
+/* the fuels of models.json: h is a plug-in and y a hybrid that is not plugged in. The register writes the second one's fuel as petrol, so until the list had y
+   "היברידי" found the plug-ins alone and missed the 594,000 cars like the Corolla and the Niro (data thread, 12/2026) */
+const FUEL_CODE = {ev: "e", hyb: "hy", phev: "h", diesel: "d", petrol: "p"};
+/* one model is often several rows of the list (COOPER S, MINI COOPER S), and its price today is that of its newest year that has begun; until the end of
+   March the year before counts too. The same rule as inside a row (priceYears in price-guard.mjs): an older row had set the price of 16 models */
+function newestPrices(l){
+  const now = new Date(), Y = now.getFullYear(), begun = l.filter(e => e.py <= Y), y = Math.max(...(begun.length ? begun : l).map(e => e.py));
+  return l.filter(e => e.py === y || y === Y && now.getMonth() < 3 && e.py === y - 1);
+}
 function filterGroups(F){
   if (!MODELIDX) return [];
-  const minY = new Date().getFullYear() - 1, rt = F.rest.map(w => skOf(w)).filter(Boolean), fk = [...F.fuel].map(k => FUEL_CODE[k]);
+  const minY = new Date().getFullYear() - 1, rt = F.rest.map(w => skOf(w)).filter(Boolean), fk = [...F.fuel].flatMap(k => [...FUEL_CODE[k]]);
   const priceOf = e => fk.length ? Math.min(...fk.map(c => e.fp[c] || Infinity)) : e.pr;
-  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && isFinite(priceOf(e)) && priceOf(e) > 0 && (!F.maxP || priceOf(e) <= F.maxP)
+  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && isFinite(priceOf(e)) && priceOf(e) > 0
     && rt.every(t => e.mkw.some(w => skScore(t, w) >= 2) || e.mtok.some(x => skScore(t, skOf(x)) >= 2)));
   const merged = new Map();
   for (const e of out) {
     const nm = cleanModelName(normModel(e.md)), k = e.mk + "|" + modelBase(nm), x = merged.get(k);
-    if (!x) merged.set(k, {make: e.mk, model: nm, names: new Set(), cds: new Set(), rows: [], from: e.y1, to: e.y1, price: priceOf(e), fromFilter: true});
-    else { x.model = familyName(x.model, nm); x.to = Math.max(x.to, e.y1); x.price = Math.min(x.price, priceOf(e)); }
+    if (!x) merged.set(k, {make: e.mk, model: nm, names: new Set(), cds: new Set(), rows: [], list: [e], fromFilter: true});
+    else { x.model = familyName(x.model, nm); x.list.push(e); }
   }
   return [...merged.values()]
+    .map(({list, ...x}) => { const e = newestPrices(list).sort((a, b) => priceOf(a) - priceOf(b))[0]; return {...x, price: priceOf(e), from: e.py, to: e.py}; })
+    .filter(x => !F.maxP || x.price <= F.maxP)
     .sort((a, b) => a.make.localeCompare(b.make, "he") || a.price - b.price);
 }
 const MODEL_SHOWN = 8, CUR_Y = new Date().getFullYear();
@@ -5682,8 +5694,16 @@ const NOISE_TOKENS = new Set(["HB", "H/B", "HATCHBACK", "SEDAN", "SDN", "SD", "S
 // generation / facelift / body suffixes (OCTAVIA FL, OCTAVIA IV, NEW OCTAVIA; COMBI / SPACE stay separate) are the same family for the buyer
 const GEN_TOKENS = new Set(["FL", "FACELIFT", "II", "III", "IV", "V", "VI", "VII", "VIII", "NEW", "החדש", "חדש"]);
 const NOT_FAMILY = new Set(["MODEL", "CLASS", "SERIES", "TYPE", "PRIUS"]);   // PRIUS V is a different body from the Prius
+/* slips of the register's typing in a model's name: a sign in front (.SIRION), two hyphens (CX--5), spaces around one (PICK - UP), a zero for the letter O
+   (PICANT0, MONDE0, ACTY0N: 5,000 cars stood apart from their own model), and a number glued to the word before it (JAECOO8, TIGGO8PRO, RECHARGET8).
+   For the screen, and for telling which names are one model. The register itself is always asked by its own spelling */
+function fixSlips(m){
+  return String(m || "").replace(/^[^A-Za-z0-9א-ת(]+/, "").replace(/-{2,}/g, "-").replace(/(?<=[A-Z0-9])(?: +- *| *- +)(?=[A-Z])/gi, "-")
+    .replace(/(?<![A-Z0-9])([A-Z]{3,})0(?![A-Z0-9.])/gi, "$1O").replace(/(?<=[A-Z]{2})0(?=[A-Z])/gi, "O")
+    .replace(/(?<![A-Z0-9])(JAECOO|OMODA|TIGGO|POLESTAR|AVATR)(?=\d)/gi, "$1 ").replace(/(?<=TIGGO \d)(?=PRO)/gi, " ").replace(/(?<=RECHARGE)(?=T\d)/gi, " ") || String(m || "");
+}
 const normModel = m => {
-  const toks = String(m || "").trim().toUpperCase().replace(/\s+/g, " ").split(" ");
+  const toks = fixSlips(String(m || "").trim()).toUpperCase().replace(/\s+/g, " ").split(" ");
   let kept = toks.filter(t => !NOISE_TOKENS.has(t));
   if (!kept.length) kept = toks;
   if (kept.length > 1) kept = kept.filter(t => t !== "NEW" && t !== "החדש" && t !== "חדש");
@@ -5697,7 +5717,8 @@ const groupKey = r => [rowMake(r), normModel(rowModel(r))].join("|").toUpperCase
 const modelTitle = r => {
   const mk = rowMake(r), m = normModel(rowModel(r)), t = m.split(" "), rest = t.slice(1).join(" ");
   const own = rest.length > 1 && !/^\d+$/.test(rest) && !/\d/.test(t[0]) && canonMake(MAKE_ALIASES[t[0].toLowerCase()] || t[0]) === mk && !/^(AND|CO|&)$/.test(t[1]);
-  return [mk, niceModel(own ? rest : m, true)].filter(Boolean).join(" ") || "דגם";
+  const nm = niceModel(own ? rest : m, true);   // JAECOO 7: the number alone is no name, so there the model carries the maker and the maker goes
+  return [nm.toUpperCase().startsWith(mk.toUpperCase() + " ") ? "" : mk, nm].filter(Boolean).join(" ") || "דגם";
 };
 /* the catalogue sometimes repeats the maker inside the model ("TOYOTA COROLLA"); the list shows the model alone */
 const LATIN_MAKERS = new Set(Object.keys(MAKE_ALIASES).map(k => k.toUpperCase()).concat(["MERCEDES-BENZ", "LANDROVER", "ROVER", "LAND-ROVER"]));
@@ -5858,6 +5879,12 @@ async function pickFilterGroup(i){
   Object.assign(g, {cds: new Set(cds), names, rows: g.rows || [], base: g.base || g.model});
   pickGroup(i);
 }
+/* the cars on the road of one model year: the catalogue writes a code's count on each of its rows, so a code (and its type, private or commercial) counts once */
+function yearCars(rows, y){
+  const seen = new Set(); let n = 0;
+  for (const r of rows) { const c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, r.sug_degem].join("|"); if (num(r.shnat_yitzur) !== y || !(c > 0) || seen.has(k)) continue; seen.add(k); n += c; }
+  return n;
+}
 async function pickGroup(i){
   const g0 = mGroups[i]; mGroup = g0; mYear = null; if (!mGroup) return;
   if (mCtrl) mCtrl.abort();   // a registry answer that arrives later must not replace the picker with the group list
@@ -5871,7 +5898,12 @@ async function pickGroup(i){
   // the trim completions from the site, if they come within 0.8 s (cached after the first time); otherwise the in-app list alone
   const [imp] = await Promise.all([brandImporter(g0), Promise.race([loadTrimFix(), new Promise(r => setTimeout(r, 800))])]); if (mGroup !== g0) return;
   mGroup.imp = imp;
-  showModel(String(years[0] || ""));
+  // the picker opens on the newest year that has begun and that people bought: 20 cars on the road, or a twentieth of the year before. A year's first rows
+  // come months early, often one costly version of a small importer (a Golf of 2027 at 425,000 in 12/2026), and a model's last years can be rows with no
+  // car at all (MG5: 2026 and 2025, after 914 cars of 2024). The other years stay among the chips; rows without counts (the ministry's own) leave the
+  // newest year that has begun
+  const cars = years.map(y => yearCars(mGroup.all, y));
+  showModel(String(years.find((y, i) => y <= CUR_Y && cars[i] >= Math.max(1, Math.min(20, (cars[i + 1] || 0) / 20))) || years.find(y => y <= CUR_Y) || years[0] || ""));
   // one year and one version: nothing left to choose
   if (years.length === 1 && mResults.length === 1 && (mMode === "trim" || mResults[0].length === 1)) pickModel(0);
 }
@@ -5938,9 +5970,9 @@ function showModel(y){
   // The register lists every importer's type approval, so a Corolla 2026 shows the official importer's two versions next to fifteen
   // parallel-import ones. The importer with most cars of this model and year on the road is the official one: its versions come
   // first, the rest fold under one line (catalogue rows carry the importer and the counts; live ministry rows do not, and show as one list).
-  // the catalogue writes a code's count of cars (per maker + code + year) on each of its rows: each is counted once, not once per trim row
+  // the catalogue writes a code's count of cars (per maker + code + type + year) on each of its rows: each is counted once, not once per trim row
   const onRoad = new Map(), counted = new Set();
-  for (const r of inYear) { const n = impName(r.shem_yevuan), c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, num(r.shnat_yitzur)].join("|"); if (!n || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(n, (onRoad.get(n) || 0) + c); }
+  for (const r of inYear) { const n = impName(r.shem_yevuan), c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, r.sug_degem].join("|"); if (!n || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(n, (onRoad.get(n) || 0) + c); }
   const total = [...onRoad.values()].reduce((a, b) => a + b, 0), main = [...onRoad.entries()].sort((a, b) => b[1] - a[1])[0];
   // the year's leading importer is "official" only when it is also the brand's importer over all years (mGroup.imp, from the catalogue index);
   // otherwise it leads the list under a neutral title, since the official importer may simply not have registered that year yet
