@@ -97,7 +97,7 @@ export const LABELS = {
   "expiry":              { he: "צריך לחדש בקרוב: {ids}", sect: "wait", ring: true, ids: { cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },
   "infra":               { he: "שירותי האתר או המכסה: {ids}", sect: "fail",
                            ids: { site: "האתר", api: "שירות ההרשמה (/api)", sitemap: "מפת האתר", "quota-cf": "מכסת Cloudflare מעל 80%", "quota-brevo": "מכסת Brevo מעל 80%",
-                                  ssl: "ההצפנה שמאחורי Cloudflare", read: "בדיקה שלא הצליחה לקרוא את הנתון שלה" } },   // ssl, read: infra-watch.mjs, 24.12.2026
+                                  ssl: "ההצפנה שמאחורי Cloudflare", edge: "הגדרות ב-Cloudflare שהשתנו", read: "בדיקה שלא הצליחה לקרוא את הנתון שלה" } },   // ssl, edge, read: infra-watch.mjs, 24.12.2026
   "infra-branches":      { he: "ענפים ישנים במאגר הקוד", sect: "fyi" },
   "guard:core":          { he: "משרד התחבורה שינה עמודה שבדיקת הרכב קוראת", sect: "wait", ring: true },
   "guard:break":         { he: "משרד התחבורה שינה מבנה של מאגר, בניית אנדרואיד עצורה", sect: "wait", ring: true },
@@ -1243,7 +1243,7 @@ async function selftest() {
       "infra:quota-cf+site", "checker:data-health", "mag:pub:2026-10-18-new-cars", "infra-branches:2026-10", "x:v1.2.3"]) ok(validKey(k), "validKey accepts " + k);
     for (const f of FAMILIES_IN_USE) ok(family(f) !== null, "label for family " + f);
     for (const [f, ids] of [["smoke", "home lookup magazine applinks privacy model sitemap cert domain certcheck"], ["expiry", "cert domain certcheck"],
-      ["infra", "site api sitemap quota-cf quota-brevo ssl read"], ["vitals", "crash anr"], ["listing:fail", "access files play"], ["prod:fail", "access promote auto"], ["safety:fail", "access files play"],
+      ["infra", "site api sitemap quota-cf quota-brevo ssl edge read"], ["vitals", "crash anr"], ["listing:fail", "access files play"], ["prod:fail", "access promote auto"], ["safety:fail", "access files play"],
       ["truth", "page identity status test road owners km recalls settlements tow specs mods fee price value tag insight counts message buyer stats"],
       ["truth:inv", "fresh tests renewal dates reuse owners km hook price wltp recalls pubcancel lend"], ["pipe", "web app errors ga"],
       ["truth:deep", "identity status test road owners km recalls settlements tow specs mods fee price value insight message other"],

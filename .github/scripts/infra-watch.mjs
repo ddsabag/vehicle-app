@@ -1,14 +1,15 @@
 // Daily infrastructure watch, the infra part of Site smoke test's daily run: sign-up Worker liveness, free-quota headroom (Cloudflare Workers, Brevo),
-// the connection behind Cloudflare (encryption mode and GitHub's own certificate), and on the 1st of the month a count of old branches. The home page
-// and sitemap.xml are checked by site-smoke.mjs, so not here. The run's log is public: it says over or under the line, never how many (rule 11).
+// the zone's Cloudflare settings (encryption mode against GitHub's own certificate, and what .github/edge.json keeps), and on the 1st of the month a
+// count of old branches. The home page and sitemap.xml are checked by site-smoke.mjs, so not here. The run's log is public: it says over or under the
+// line, never how many (rule 11).
 //   node .github/scripts/infra-watch.mjs --selftest   offline
 import fs from "node:fs";
 import tls from "node:tls";
 import { flash } from "./flash.mjs";
 import { msg, heError } from "./tg-text.mjs";
 // Alerts to Telegram only when something needs attention (needs TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). DRY_RUN=1 prints instead of sending.
-// Keys: CF_API_TOKEN + CF_ACCOUNT_ID (Workers usage), BREVO_API_KEY (daily send count), CLOUDFLARE_API_TOKEN (the zone's encryption mode, read only
-// here), GITHUB_TOKEN + GITHUB_REPOSITORY (branches). A reading that fails twice, or a missing key, is a finding of its own ("read"): a check that
+// Keys: CF_API_TOKEN + CF_ACCOUNT_ID (Workers usage), BREVO_API_KEY (daily send count), CLOUDFLARE_API_TOKEN (the zone's settings and routes, only
+// read here), GITHUB_TOKEN + GITHUB_REPOSITORY (branches). A reading that fails twice, or a missing key, is a finding of its own ("read"): a check that
 // cannot see is not a check that passed (24.12.2026: Brevo timed out, and the run said "all clear").
 // STALE_BRANCHES=yes|no picks the old-branch count by the cron line that fired; unset = on the 1st by the clock (and always with DRY_RUN=1).
 // INFRA_HANDOFF=1: check only, and write the messages as the step output "report" (JSON {alert, notice}) for site-smoke.mjs to send in its
@@ -21,7 +22,7 @@ const CF_DAILY_LIMIT = 100000, BREVO_DAILY_LIMIT = 300, WARN = 0.8;
 // problems: {id, he, raw, urgent}; an id has a Hebrew name in alert.mjs LABELS (infra)
 const problems = [];
 const read = new Set();   // the checks that got a reading this run: open infra items close only when all of READS did
-const READS = ["api", "quota-cf", "quota-brevo", "ssl"];
+const READS = ["api", "quota-cf", "quota-brevo", "ssl", "edge"];
 const unread = (he, raw) => { problems.push({ id: "read", he, raw }); };
 let stale = null;   // {all, old} on the 1st
 const he = raw => heError(raw).split("\n<blockquote")[0].replace(/\.$/, "");
@@ -97,28 +98,30 @@ const originDays = ip => new Promise((res, rej) => {
     const left = Math.floor((new Date(s.getPeerCertificate().valid_to) - Date.now()) / 864e5); s.end(); res(s.authorized && Number.isFinite(left) ? left : -1); });
   s.on("error", rej); s.setTimeout(15000, () => { s.destroy(); rej(new Error("The operation was aborted due to timeout")); });
 });
-// {mode, auto} of the zone, asked with the key as it was pasted (the secret holds Cloudflare's whole test command); refused = the key, not the network
-export async function zoneSsl(pasted, ask = get) {
-  const { cleanToken } = await import("./workers-deploy.mjs"), tok = cleanToken(pasted).value;
-  const cf = async path => { const r = await ask("https://api.cloudflare.com/client/v4/zones" + path, { headers: { Authorization: "Bearer " + tok } }), j = await r.json().catch(() => ({}));
-    if (r.status >= 500) throw new Error("HTTP " + r.status);
-    if (!j.success) throw Object.assign(new Error("HTTP " + r.status), { refused: true });
-    return j.result; };
-  const zone = (await cf("?name=" + new URL(SITE).hostname))[0]?.id;
-  if (!zone) throw Object.assign(new Error("HTTP 404"), { refused: true });
-  const [mode, automatic] = await Promise.all([cf(`/${zone}/settings/ssl`), cf(`/${zone}/settings/ssl_automatic_mode`)]);
-  return { mode: mode.value, auto: automatic.value === "auto" };
+// what differs from .github/edge.json (edge-settings.mjs compares), told apart from the encryption finding above when that one already speaks
+export function edgeVerdict(off, sslSaid) {
+  const left = off.filter(c => c.kind !== "setting" || !sslSaid), has = kind => left.some(c => c.kind === kind);
+  if (!left.length) return null;
+  const he = [has("open") && "ביום שבו נגמרת המכסה החינמית של הבקשות האתר ייעצר, במקום להמשיך לעבוד", has("bare") && "קבצים שלא צריכים את השרת שלנו מנצלים את המכסה היומית",
+    has("taken") && "נתיב של קבצים כאלה שייך עכשיו לשרת", has("setting") && "מצב ההצפנה לא קבוע"].filter(Boolean).join(". ");
+  return { id: "edge", he: `הגדרות ב-Cloudflare לא כמו שנקבע: ${he}. הפעלה של Workers deploy במצב on מחזירה אותן`, raw: left.map(c => c.say).join("; ").slice(0, 300) };
 }
-async function originSsl() {
-  if (!E.CLOUDFLARE_API_TOKEN) return unread("מצב ההצפנה ב-Cloudflare לא נבדק (חסר מפתח)", "Cloudflare: no CLOUDFLARE_API_TOKEN");
+// the zone as it is: {mode, auto} of its encryption, and what differs
+export async function zoneState(pasted, ask = get) {
+  const { openZone, readEdge, plan } = await import("./edge-settings.mjs"), live = await readEdge(await openZone(pasted, ask));
+  return { mode: live.settings.ssl, auto: live.settings.ssl_automatic_mode === "auto", off: plan(live) };
+}
+async function edge() {
+  if (!E.CLOUDFLARE_API_TOKEN) return unread("ההגדרות ב-Cloudflare לא נבדקו (חסר מפתח)", "Cloudflare: no CLOUDFLARE_API_TOKEN");
   try {
-    const z = await zoneSsl(E.CLOUDFLARE_API_TOKEN);
+    const z = await zoneState(E.CLOUDFLARE_API_TOKEN);
     let days; try { days = await originDays(PAGES_IPS[0]); } catch { days = await originDays(PAGES_IPS[1]); }
-    const v = sslVerdict({ ...z, days });
+    const v = sslVerdict({ ...z, days }), w = edgeVerdict(z.off, !!v);
     console.log("behind Cloudflare:", v ? "needs attention" : "ok", "· GitHub's certificate:", days < 0 ? "not valid" : `${days} days`);
-    read.add("ssl");
-    if (v) problems.push(v);
-  } catch (e) { if (!e.refused) throw e; unread(`מצב ההצפנה ב-Cloudflare לא נבדק: ${he(e.message)}`, "Cloudflare zone settings: " + e.message); }
+    console.log("Cloudflare settings:", z.off.length ? `${z.off.length} differ from .github/edge.json` : "as .github/edge.json says"); z.off.forEach(c => console.log("  differs · " + c.say));
+    read.add("ssl"); read.add("edge");
+    problems.push(...[v, w].filter(Boolean));
+  } catch (e) { if (!e.refused) throw e; unread(`ההגדרות ב-Cloudflare לא נבדקו: ${he(e.message)}`, "Cloudflare zone settings: " + e.message); }
 }
 
 // how many branches are old: every branch with the date of its last commit, 100 a call (24.12.2026: 565 branches, and the list read the first 100).
@@ -186,12 +189,17 @@ async function selftest() {
   ok(v("strict", false, 60) === "ok" && v("strict", false, 20) === "day" && v("strict", true, 0) === "day" && v("strict", false, -1) === "now", "strict: told 3 weeks before, at once when it ended");
   ok(v("flexible", false, 60) === "now" && v("off", false, 60) === "now" && v("origin_pull", false, -1) === "now", "no encryption to the origin, or a stricter mode with no certificate: at once");
   ok(/בעוד 16 ימים/.test(sslVerdict({ mode: "full", auto: true, days: 16 }).he) && sslVerdict({ mode: "strict", auto: false, days: 5 }).id === "ssl", "the text says how many days are left");
-  const T = "Ab1_".repeat(10), asked = [], cfFake = (status, result) => async (u, o) => { asked.push([u.split("/zones")[1], o.headers.Authorization]);
-    const r = typeof result === "function" ? result(u) : result; return { status, json: async () => ({ success: status === 200, result: r }) }; };
-  const z = await zoneSsl(`curl "https://api.cloudflare.com/client/v4/user/tokens/verify" \\\n -H "Authorization: Bearer ${T}"\n`, cfFake(200, u => u.includes("?name=") ? [{ id: "z1" }] : { value: u.endsWith("/ssl") ? "full" : "auto" }));
-  ok(z.mode === "full" && z.auto === true && asked.every(a => a[1] === "Bearer " + T) && asked.map(a => a[0]).join() === "?name=luchit.app,/z1/settings/ssl,/z1/settings/ssl_automatic_mode", "the mode is read with the key taken out of the pasted test command " + JSON.stringify(asked.map(a => a[0])));
-  const why = async f => { try { await zoneSsl(T, f); return "none"; } catch (e) { return e.refused ? "refused" : "again"; } };
-  ok(await why(cfFake(403, null)) === "refused" && await why(cfFake(502, null)) === "again" && await why(cfFake(200, [])) === "refused", "a refused key or no such zone is said at once; Cloudflare's own error is tried again");
+  const { WANT } = await import("./edge-settings.mjs"), T = "Ab1_".repeat(10), asked = [];
+  const cfFake = (o = {}) => async (u, q) => { asked.push(q.headers.Authorization); const p = u.split("/zones")[1];
+    return { status: o.status || 200, json: async () => ({ success: !o.status, result: p.startsWith("?") ? [{ id: "z1" }] : p.endsWith("/routes") ? [{ id: "a", pattern: "luchit.app/*", script: "luchit-og", request_limit_fail_open: !!o.open }, ...(o.bare ? WANT.noWorker.map(pattern => ({ pattern })) : [])]
+      : { value: p.endsWith("/ssl") ? "full" : o.auto || "custom" } }) }; };
+  let z = await zoneState(`curl "https://api.cloudflare.com/client/v4/user/tokens/verify" \\\n -H "Authorization: Bearer ${T}"\n`, cfFake({ auto: "auto" }));
+  ok(z.mode === "full" && z.auto === true && z.off.length === WANT.noWorker.length + 2 && asked.every(a => a === "Bearer " + T), "the zone is read with the key taken out of the pasted test command, and what differs is listed");
+  ok(/ייעצר/.test(edgeVerdict(z.off, true).he) && /מנצלים/.test(edgeVerdict(z.off, true).he) && !/ההצפנה/.test(edgeVerdict(z.off, true).he) && /ההצפנה/.test(edgeVerdict(z.off, false).he), "the encryption mode is told once, not by both findings");
+  z = await zoneState(T, cfFake({ open: true, bare: true })); ok(z.auto === false && !z.off.length && edgeVerdict(z.off, false) === null, "all as edge.json says: nothing to tell");
+  ok(WANT.settings.ssl === "full" && WANT.settings.ssl_automatic_mode === "custom", "edge.json keeps both settings the encryption finding reads");
+  const why = async o => { try { await zoneState(T, cfFake(o)); return "none"; } catch (e) { return e.refused ? "refused" : "again"; } };
+  ok(await why({ status: 403 }) === "refused" && await why({ status: 502 }) === "again", "a refused key is said at once; Cloudflare's own error is tried again");
   ok(share(83999, CF_DAILY_LIMIT) === "83% מהמכסה החינמית" && !/\d{3}/.test(line(83999, CF_DAILY_LIMIT) + line(5, BREVO_DAILY_LIMIT)) && /^over/.test(line(80000, CF_DAILY_LIMIT)) && /^under/.test(line(239, BREVO_DAILY_LIMIT)), "the public log and the message hold a share, never a count");
   const now = Date.parse("2026-12-24T00:00:00Z"), at = d => new Date(now - d * 86400e3).toISOString();
   ok(oldBranches([{ name: "main", at: at(90) }, { name: "a", at: at(31) }, { name: "b", at: at(29) }, { name: "c", at: undefined }], now).map(b => b.name).join() === "a", "old: over 30 days, not a branch the bots keep, not one with no date");
@@ -206,7 +214,7 @@ if (E.INFRA_REPORT) {   // fallback in Site smoke test: the report the infra job
   let report = {}; try { report = JSON.parse(E.INFRA_REPORT) || {}; } catch (e) { console.log("unreadable INFRA_REPORT:", e.message); process.exit(1); }
   await deliver(report);
 } else {
-  for (const [step, name] of [[liveness, "שירות ההרשמה"], [cloudflareQuota, "מכסת הבקשות היומית"], [brevoQuota, "מכסת המיילים היומית"], [originSsl, "מצב ההצפנה ב-Cloudflare"], [staleBranches, "ספירת הענפים"]]) {
+  for (const [step, name] of [[liveness, "שירות ההרשמה"], [cloudflareQuota, "מכסת הבקשות היומית"], [brevoQuota, "מכסת המיילים היומית"], [edge, "ההגדרות ב-Cloudflare"], [staleBranches, "ספירת הענפים"]]) {
     try { await retry(step); } catch (e) { unread(`בדיקה אחת לא רצה עד הסוף, גם בניסיון שני (${name}): ${he(e.message)}`, `${step.name}: ${String(e.message).slice(0, 100)}`); }
   }
   const report = problems.length ? { alert: alertText(), key: "infra:" + [...new Set(problems.map(p => p.id))].sort().join("+"), level: problems.some(p => p.urgent) ? "critical" : "day" }

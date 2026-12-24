@@ -143,8 +143,10 @@ jobs:
         run: node worker/og/test.mjs
       - name: Forms check self-test (each page's address check, the API refusals; Site smoke test runs it live)
         run: node .github/scripts/form-check.mjs --selftest
-      - name: Infra watch self-test (the encryption mode behind Cloudflare, a reading that failed, no counts in the public log)
+      - name: Infra watch self-test (the encryption mode and the settings behind Cloudflare, a reading that failed, no counts in the public log)
         run: node .github/scripts/infra-watch.mjs --selftest
+      - name: Cloudflare settings self-test (edge.json names no page; what is put back, and what is taken off again when the site does not answer)
+        run: node .github/scripts/edge-settings.mjs --selftest
       - name: State loader self-test (a branch that cannot be read is not a first run)
         run: bash .github/scripts/last-state.sh --selftest
       - name: Flags check self-test (the flags.json judge that Site smoke test runs live)
