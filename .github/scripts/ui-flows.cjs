@@ -17,6 +17,8 @@
 // and every browser on an iPhone draws with WebKit. Each run there gets a browser profile on disk, as Safari has: a test context that
 // keeps nothing (like a private window) refuses to store a file in the page's database. The car file keeps a document's bytes there
 // since 27.10, and docs-private.cjs checks that case on its own.
+// The browser tool of July 2022 (Playwright 1.23, Safari's engine of iOS 15.4) walks them too, in its own container (ui-guardian.yml): the
+// iPhone 6s, 7 and first SE stay on iOS 15 for good. So nothing here may ask the tool for something it did not have then.
 // Every run starts as a person who has seen the iPhone sheet "לוחית במסך הבית" (shown once, after the first car saved on an iPhone):
 // it covers the page 0.9 s after that save, so it would block whatever the journey does next. "home-sheet" checks the sheet itself.
 // Usage: node .github/scripts/ui-flows.cjs [--quick] [--shots] [--no-sweep] [--no-fonts] [--engine chromium|webkit] [--filter <regex>] [--out <dir>]
@@ -571,9 +573,9 @@ const signature = (page) => page.evaluate(() => {
 
 // Safari's engine reports a load it could not finish (the network switched off, a check left half way) as a page error whose text ends
 // "due to access control checks": that is the network, not the page's code, and each journey's own rules judge what the person then
-// sees. An exception the page throws still blocks
+// sees. The engine of iOS 15.4 says the address alone ("/luchit.app/fuel.json."). An exception the page throws still blocks
 const pageErr = (run, at) => (e) => {
-  if (ENGINE === "webkit" && /due to access control checks\.?$/.test(e.message)) { tally.cut++; return; }
+  if (ENGINE === "webkit" && (/due to access control checks\.?$/.test(e.message) || /^\/[\w.-]+\.\w+\/\S+$/.test(e.message))) { tally.cut++; return; }
   add("block", "error", run, at(), "page error: " + e.message.slice(0, 160));
 };
 // a browser context for one run: the network mocked (the registry answers from RECS), the data state in localStorage, the app's bridge
@@ -591,7 +593,7 @@ async function openCtx(browser, dev, theme, stateName, J) {
   } else ctx = await browser.newContext(opts);
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
   // a journey's remote switches (flags branch, flags.json); without J.flags the file is unreachable and every switch is off, as on a failed fetch
-  if (J && J.flags) await ctx.route(/raw\.githubusercontent\.com\/ddsabag\/vehicle-app\/flags\/flags\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(J.flags) }));
+  if (J && J.flags) await ctx.route(/raw\.githubusercontent\.com\/ddsabag\/vehicle-app\/flags\/flags\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(J.flags) }));
   const net = { offline: false };   // a mocked answer would still arrive with the context offline, so the mock stops answering too
   await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : govRoute(r, J && J.gov)));
   // an old browser tool (see --engine webkit above) does not know the serviceWorkers option, so there the page's own call registers nothing
