@@ -4826,7 +4826,8 @@ function tabOverview(D){
       `<span class="count">${ownersLabel(D)}</span>`));
   } else if (!empty(v.baalut)) {
     const ownErr = D.errs && D.errs.some(x => x.key === "owners");
-    html.push(card("בעלות", "users", "violet", foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (ownErr ? `<p class="note">היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע.</p>` : ""), `<span class="count">${e(v.baalut)}</span>`));   // folded: the current owner on the header, as the history card shows its count
+    html.push(card("בעלות", "users", "violet", foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (ownErr ? `<p class="note">היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע.</p>`
+      : D.ownersFloor ? `<p class="note">ביומן הבעלויות של משרד התחבורה יש רק רכבים שעלו לכביש מ-2017, ולכן לרכב הזה אין בו רשומות.</p>` : ""), `<span class="count">${e(v.baalut)}</span>`));   // folded: the current owner on the header, as the history card shows its count
   }
   html.push(card("שינויים ברכב", "wrench", "teal", modsCard(v)));
   html.push(...towHtml);
