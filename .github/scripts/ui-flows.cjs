@@ -460,6 +460,8 @@ const JOURNEYS = [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],
     // a car not looked up in this session (one checked earlier is kept in memory and is shown, rightly, without the network)
     ["check", check("4444444"), (m) => /אין חיבור לאינטרנט/.test(m.msg) && !m.loading || `offline check should say there is no connection, got "${m.msg.slice(0, 60)}" on ${m.screen}`],
+    // the daily check of the saved cars ends behind the message, and must not draw the home page over it (23.12.2026: it did, now and then)
+    ["behind", async (p) => p.evaluate(() => refreshView()), (m) => /אין חיבור לאינטרנט/.test(m.msg) || `the saved cars' check that ended behind the message should leave it there, got "${m.msg.slice(0, 60)}" on ${m.screen}`],
     ["cars", nav("cars"), (m) => m.screen === "cars" || "cars"],
     ["search", nav("search"), (m) => m.screen === "home" && !/אין חיבור/.test(m.msg) || `search after an offline error: ${m.screen} "${m.msg.slice(0, 40)}"`],
     ["online", async (p, c) => { c.net.offline = false; await c.ctx.setOffline(false); }, null],
@@ -472,6 +474,7 @@ const JOURNEYS = [
   // a slow registry: the slow note shows, and leaving mid-check leaves nothing half-done behind
   { name: "slow-leave", once: true, gov: "slow", steps: [
     ["check", async (p, c) => { await p.click('#bnav [data-nav="search"]').catch(() => {}); await p.fill("#plate", c.plate); await p.press("#plate", "Enter"); await p.waitForTimeout(5600); }, (m) => m.loading || `a slow check should still show its progress, got ${m.screen} "${m.msg.slice(0, 40)}"`],
+    ["behind", async (p) => p.evaluate(() => refreshView()), (m) => m.loading && !m.home || `the saved cars' check that ended behind a slow check should leave its progress there, got ${m.screen}${m.home ? ", the home page drawn over it" : ""} "${m.msg.slice(0, 40)}"`],
     ["cars", nav("cars"), (m) => m.screen === "cars" && !m.loading || `leaving a slow check for הרכבים שלי: ${m.screen}, loading ${m.loading}`],
     ["search", nav("search"), (m) => m.screen === "home" && !m.loading && m.home || `back to search after leaving a slow check: ${m.screen}, loading ${m.loading}`],
   ] },
