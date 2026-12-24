@@ -1,7 +1,7 @@
 // Nightly in the App guardian (since 7.11.2026; first a one-off of 5.11 for the CEO thread): does a real notification reach the phone from the saved-car check?
 // The app (qa build of main) gets a saved car with an insurance document that expires in 5 days and a service due in 3 days (both checked
 // on the phone, no registry needed), the background check is forced to run, and the phone's notification list is read. Then the phone is
-// restarted and the check must still be scheduled and run. Example plate only (the app's own, 38548003). Usage: node alerts-check.cjs app.apk out.json (exit 1 unless ALERT_SHOWN)
+// restarted and the check must still be scheduled and run. The sample car's plate only (7654321): both alerts come from the phone's own dates. Usage: node alerts-check.cjs app.apk out.json (exit 1 unless ALERT_SHOWN)
 const { _android: android } = require("playwright");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -9,7 +9,7 @@ const fs = require("fs");
 const sendDay = (n) => { const x = new Date(); x.setUTCDate(x.getUTCDate() + n); let days = n; while ([5, 6].includes(x.getUTCDay())) { x.setUTCDate(x.getUTCDate() + 1); days++; }
   const p = (v) => String(v).padStart(2, "0"); return { days, clock: `${p(x.getUTCMonth() + 1)}${p(x.getUTCDate())}1030${x.getUTCFullYear()}.00` }; };
 const [APK, OUT] = process.argv.slice(2);
-const PKG = "com.ddsabag.pratirechev", ACT = `${PKG}/.MainActivity`, PLATE = "38548003";
+const PKG = "com.ddsabag.pratirechev", ACT = `${PKG}/.MainActivity`, PLATE = "7654321";
 const adb = (a, t = 120000) => execFileSync("adb", a, { encoding: "utf8", timeout: t, stdio: ["ignore", "pipe", "pipe"] });
 const sh = (c) => { try { return adb(["shell", c]).trim(); } catch (e) { return String(e.stdout || "") + String(e.stderr || ""); } };
 const lastRun = () => (sh(`run-as ${PKG} sh -c 'cat shared_prefs/saved_alerts.xml' 2>/dev/null`).match(/name="last_run">([^<]*)</) || [])[1] || "";
