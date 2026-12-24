@@ -19,13 +19,7 @@ jobs:
         with: { node-version: 20 }
       - name: Read (encrypted)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
-          HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
-          PAGES_ADMIN_TOKEN: ${{ secrets.PAGES_ADMIN_TOKEN }}
-          BREVO_KEY: ${{ secrets.BREVO_KEY }}
-          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
-        run: node .github/probe/cf.mjs
+        run: node .github/probe/status.mjs
