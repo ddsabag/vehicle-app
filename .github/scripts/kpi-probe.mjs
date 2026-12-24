@@ -127,11 +127,13 @@ async function playSources(env, W2) {
 
 async function runWorker() {
   // the worker as a module: its default export kept aside, collect() exported; the week's last day set to END instead of "yesterday after noon"
-  const ORIG = "const end = addDays(today, ilHour(Date.now()) >= 12 ? -1 : -2);";
-  if (!WJS.includes(ORIG)) throw new Error("the week line of collectWeekly changed: update kpi-probe.mjs");
+  // (until live-78 a line of collectWeekly; since live-79, 25.12.2026, a function of its own, which the week and the clock's jobs read)
+  const DAY = "addDays(today, ilHour(Date.now()) >= 12 ? -1 : -2);", LINE = [["const end = " + DAY, "const end = " + JSON.stringify(END) + ";"],
+    ["const reportEnd = today => " + DAY, "const reportEnd = () => " + JSON.stringify(END) + ";"]].filter(([o]) => WJS.split(o).length === 2);
+  if (LINE.length !== 1) throw new Error("the week line of collectWeekly changed: update kpi-probe.mjs");
   // helpers for the Play sources read, exported only when the worker still has them (a missing name would break the whole import)
-  const extra = ["googleToken", "csvText", "csvRows", "isoDay"].filter(n => new RegExp("(?:const|let|function)\\s+" + n + "\\b").test(WJS));
-  const src = WJS.replace("export default", "const _d =").replace(ORIG, "const end = " + JSON.stringify(END) + ";") + "\nexport { collect, goalsGet, gView, GOALS_ERR, testsOf, report, cfQuery" + extra.map(n => ", " + n).join("") + " };";
+  const PLAY = ["googleToken", "csvText", "csvRows", "isoDay"], extra = [...PLAY, "goalsGet", "goalsRead", "retWindows", "JOBS_KEY"].filter(n => new RegExp("(?:const|let|function)\\s+" + n + "\\b").test(WJS));
+  const src = WJS.replace("export default", "const _d =").replace(LINE[0][0], () => LINE[0][1]) + "\nexport { collect, gView, GOALS_ERR, testsOf, report, cfQuery" + extra.map(n => ", " + n).join("") + " };";
   const tmp = E.W_TMP || "/tmp/kpi-worker.mjs";
   fs.writeFileSync(tmp, src);
   const toml = fs.existsSync(E.W_TOML || "") ? fs.readFileSync(E.W_TOML, "utf8") : "";
@@ -151,11 +153,15 @@ async function runWorker() {
   globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
   const env = { ALERTS, GA_PROPERTY_ID: tv("GA_PROPERTY_ID", "557990379"), PLAY_REPORTS_BUCKET: tv("PLAY_REPORTS_BUCKET", "pubsite_prod_4688106336294834537"),
     GA_SERVICE_ACCOUNT_JSON: E.GA_SERVICE_ACCOUNT_JSON, CF_API_TOKEN: E.CF_API_TOKEN, CF_ACCOUNT_ID: acc };
-  const M = await import(tmp), { collect, goalsGet, gView, GOALS_ERR, testsOf, report, cfQuery } = M;
+  const M = await import(tmp), { collect, gView, GOALS_ERR, testsOf, report, cfQuery } = M, goalsGet = M.goalsGet || M.goalsRead;
   const d = await collect(env);
+  // since live-79 the return windows are asked by the Worker's own clock and kept for the board's last day, which on a Sunday morning is the
+  // Friday: here they are asked for this week's Saturday, as the rest of the file. An answer kept for that very day is used as it is
+  if (M.JOBS_KEY && M.retWindows && d.weekly && (d.weekly.retWin || {}).end !== END) try { d.weekly.retWin = await M.retWindows(env, END); if (d.errors) delete d.errors["ga4 return windows"]; }
+    catch (e) { (d.errors ||= {})["ga4 return windows"] = String(e.message || e).slice(0, 160); }
   // Google Play's acquisition split by traffic source and search term (CEO 12.11), beside /live's own Play numbers
-  try { d.playSrc = extra.length === 4 ? await playSources(env, { googleToken: M.googleToken, csvText: M.csvText, csvRows: M.csvRows, isoDay: M.isoDay, st: d.stats && d.stats.ok ? d.stats : null })
-    : { error: "worker helpers missing: " + ["googleToken", "csvText", "csvRows", "isoDay"].filter(n => !extra.includes(n)).join(", ") }; }
+  try { d.playSrc = PLAY.every(n => extra.includes(n)) ? await playSources(env, { googleToken: M.googleToken, csvText: M.csvText, csvRows: M.csvRows, isoDay: M.isoDay, st: d.stats && d.stats.ok ? d.stats : null })
+    : { error: "worker helpers missing: " + PLAY.filter(n => !extra.includes(n)).join(", ") }; }
   catch (e) { d.playSrc = { error: String(e.message || e).slice(0, 160) }; }
   // known test sends (KNOWN_TESTS in worker.js, the same list /live subtracts): left out of the week counts below as well
   d.tests = testsOf ? { leads: testsOf("b2b_lead_submit", addD(END, -6), END), leads_prev: testsOf("b2b_lead_submit", addD(END, -13), addD(END, -7)), newsletter: testsOf("newsletter_confirm", addD(END, -6), END) } : null;
@@ -170,10 +176,10 @@ async function runWorker() {
 
 // what each field means, in the file itself (the reader is the CEO thread, not this code)
 const FIELDS = {
-  goals: "היעדים החיים כפי שהלוח שומר אותם (מ-8.11): last יום ראשון האחרון שנשפט, items לכל מדד (name, owner, s הסטטוס של השבוע שנשפט wk, v מול tgt, now היעד לשבוע הנוכחי cw, watch במעקב בלי יעד, road הדרך לשער של 31.3, red כש-3 מתוך 4 השבועות באדום), props הצעות להוריד יעד שמחכות לדודו, log היומן, fc: לא תחזית. pace הוא קצב השינוי השבועי של 4 השבועות השלמים האחרונים, ו-x הוא לאן הקצב הזה מגיע בשבוע של השער (weeks שבועות קדימה, from השבוע האחרון) אם יימשך בדיוק כך; שבוע חריג אחד מזיז אותו מאוד, ולכן לא לקרוא אותו כצפי ל-31.3. installs שם במעקב בלי יעד. none: עוד לא רץ. err: למה הריצה האחרונה לא הצליחה.",
+  goals: "היעדים החיים כפי שהלוח שומר אותם (מ-8.11): last יום ראשון האחרון שנשפט, items לכל מדד (name, owner, s הסטטוס של השבוע שנשפט wk, v מול tgt, now היעד לשבוע הנוכחי cw, watch במעקב בלי יעד, road הדרך לשער של 31.3, red כש-3 מתוך 4 השבועות באדום), props הצעות להוריד יעד שמחכות לדודו, log היומן, fc: לא תחזית. pace הוא קצב השינוי השבועי של 4 השבועות השלמים האחרונים, ו-x הוא לאן הקצב הזה מגיע בשבוע שההחלטה קוראת (weeks שבועות קדימה, from השבוע האחרון) אם יימשך בדיוק כך; שבוע חריג אחד מזיז אותו מאוד, ולכן לא לקרוא אותו כצפי ל-31.3. מ-live-79 השבוע הזה הוא 21.3 עד 27.3 (gw; קודם נספר השבוע שאחריו), ו-lo ו-hi הם הטווח של הקצב, xl ו-xh הטווח של x. installs שם במעקב בלי יעד. none: עוד לא רץ. err: למה הריצה האחרונה לא הצליחה.",
   week: "השבוע המדווח, ראשון עד שבת; prev_week: השבוע שלפניו. בכל מדד: week מול prev.",
   status: "ok עומד ביעד, warn קרוב ליעד, bad רחוק מהיעד, ref במעקב בלי יעד (נבחן מול הטווח הרגיל שלו), cal שבוע כיול (אין שיפוט), early מעט מדי נתונים לשפוט, nodata אין נתון, pending הלוח עוד לא שפט את השבוע (ראו notes). כמו בלוח /live.",
-  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. היעד השבועי היחיד של הלוח (1.12): target היעד של השבוע לפי הקו שבתוקף כשנשפט, pct_of_target והסטטוס מהלוח. road הדרך לשער של 31.3: go קו ההמשך, turn קו שינוי הכיוון, need הצמיחה השבועית שנדרשת מחציון 4 השבועות האחרונים, weeks השבועות שנשארו, line הצמיחה השבועית של הקו שבתוקף, end לאן הקו מגיע בשבוע של השער, now היעד לשבוע הנוכחי (cw) על הקו, anchor ו-anchor_week העוגן של הקו (anchor_weeks השבועות שלו), med החציון שעליו עוגן הקו כשנקבע (לא זה ש-need מחושב ממנו), need_from חציון 4 השבועות האחרונים שהלוח שפט (ממנו need מחושב), judged_week השבוע האחרון שהלוח שפט, pending אמת כשהלוח עוד לא שפט את השבוע של הקובץ (אז road מהשיפוט הקודם), red מאז מתי 3 מתוך 4 השבועות מתחת לקו. plan, target_calib, base_week ו-calib_ratio: התוכנית והיעד המכויל הישן, להשוואה בלבד ולא לשיפוט.",
+  weekly_checks: "בדיקות רכב בשבוע (car_lookup): האפליקציה בישראל והאתר; app ו-web הם הפיצול. היעד השבועי היחיד של הלוח (1.12): target היעד של השבוע לפי הקו שבתוקף כשנשפט, pct_of_target והסטטוס מהלוח. road הדרך לשער של 31.3: go קו ההמשך, turn קו שינוי הכיוון, need הצמיחה השבועית שנדרשת מחציון 4 השבועות האחרונים, weeks השבועות שנשארו, line הצמיחה השבועית של הקו שבתוקף, end לאן הקו מגיע בשבוע שההחלטה קוראת (מ-live-79: 21.3 עד 27.3. קו שצויר לפני כן כיוון לשבוע שאחריו, ולכן הוא נגמר שם מעט מתחת ל-go, עד הציור מחדש ביום ראשון הראשון של החודש), now היעד לשבוע הנוכחי (cw) על הקו, anchor ו-anchor_week העוגן של הקו (anchor_weeks השבועות שלו), med החציון שעליו עוגן הקו כשנקבע (לא זה ש-need מחושב ממנו), need_from חציון 4 השבועות האחרונים שהלוח שפט (ממנו need מחושב), judged_week השבוע האחרון שהלוח שפט, pending אמת כשהלוח עוד לא שפט את השבוע של הקובץ (אז road מהשיפוט הקודם), red מאז מתי 3 מתוך 4 השבועות מתחת לקו. plan, target_calib, base_week ו-calib_ratio: התוכנית והיעד המכויל הישן, להשוואה בלבד ולא לשיפוט.",
   installs: "התקנות חדשות בישראל לפי גוגל אנליטיקס (משתמשי אנדרואיד חדשים, פתיחה ראשונה). במעקב בלי יעד מאז 1.12 (watch, החלטת דודו): אין target, אין pct_of_target ואין plan, והסטטוס ref. board: מה שהלוח שומר, wk השבוע, v הערך, lo ו-hi טווח 90% של הערך, hist עד 8 השבועות האחרונים (השבוע והערך). play: המספרים של Google Play עצמו, באיחור של כמה ימים ובחלון שלו (window).",
   return_7d: "מתוך ההתקנות של שבוע, כמה חזרו לאפליקציה תוך 7 ימים (app_return). week הוא שבוע ההתקנות שלפני השבוע המדווח, כדי שיעברו 7 ימים. savers: מי ששמר רכב ביום ההתקנה; non_savers: מי שלא. pooled_4w: ארבעה שבועות התקנות מאוחדים שעבר עליהם שבוע, ratio_x = אחוז החוזרים מהשומרים חלקי אחוז החוזרים מהלא שומרים; כלל הפתיחה מחדש של תיק הרכב: פי 1.5 ומעלה.",
   new_savers: "התקנות חדשות ששמרו רכב ביום ההתקנה (first_save), לפי יום ההתקנה. devices_saved_a_car: מכשירים באפליקציה ששמרו רכב כלשהו בשבוע (שמירה באתר לא נספרת כאן; save_doors מפריד אפליקציה ואתר).",
@@ -320,10 +326,13 @@ function kpis(d, S) {
       notes.save_doors_android_web = "android_web ריק: אירועי האתר מגיעים לגוגל אנליטיקס בלי מערכת הפעלה, ולכן אי אפשר לספור שמירות באתר מאנדרואיד (הלוח הראה כאן תמיד אפס)."; }
     else notes.save_doors = "שמירות לפי דלת עוד לא נמדדות: הן נכנסות עם live-69 על main.";
     if (A) out.alerts = Object.fromEntries(Object.entries(A).map(([k, wk]) => [k, Object.fromEntries(Object.entries(wk).map(([w, v]) => [w, { sent: v[0], opened: v[1], devices: v[2], opens_per_sent: v[0] ? Math.round(v[1] / v[0] * 100) / 100 : null }]))]));
+    // since live-79 the read gives counts only: the whole install weeks it covers, from the week of 21.10 to the last whose window is over
+    const weeksOf = n => { const m = S.addD(R.end, 1 - n), w = new Date(m + "T12:00:00Z"), sun = S.addD(m, -((w.getUTCDay() + 6) % 7) - 1); return Math.max(0, Math.round((Date.parse(sun) - Date.parse("2026-10-18")) / 6048e5)); };
     if (R) { const x = o => o.s.n && o.ns.n && o.ns.back ? Math.round((o.s.back / o.s.n) / (o.ns.back / o.ns.n) * 100) / 100 : null;
-      out.return_windows = Object.fromEntries([7, 30, 60].map(d => ["d" + d, R[d] ? { savers: R[d].s.n, savers_back: R[d].s.back, non_savers: R[d].ns.n, non_savers_back: R[d].ns.back, install_weeks: R[d].s.weeks, ratio_x: x(R[d]) } : null]));
+      out.return_windows = Object.fromEntries([7, 30, 60].map(d => ["d" + d, R[d] ? { savers: R[d].s.n, savers_back: R[d].s.back, non_savers: R[d].ns.n, non_savers_back: R[d].ns.back, install_weeks: R[d].s.weeks ?? weeksOf(d), ratio_x: x(R[d]) } : null]));
       out.return_windows.reopen_line_x_30d = 1.5;
-      notes.return_windows = "משפך: מ-first_save או מבדיקה של מכשיר חדש שלא שמר, אל ביקור חדש בתוך החלון; רק שבועות התקנה שעבר עליהם החלון כולו. השיטה שונה מ-return_7d (app_return), ולכן היחס ב-7 ימים כאן הוא ההשוואה הישירה ל-30 ול-60."; } }
+      notes.return_windows = "משפך: מ-first_save או מבדיקה של מכשיר חדש שלא שמר, אל ביקור חדש בתוך החלון; רק שבועות התקנה שעבר עליהם החלון כולו. השיטה שונה מ-return_7d (app_return), ולכן היחס ב-7 ימים כאן הוא ההשוואה הישירה ל-30 ול-60."
+        + (R.from ? " מ-live-79 (25.12) הספירה מדויקת: עד אז חזרה שנפלה בשבוע אחר משבוע ההתקנה לא נספרה, וככל שהחלון ארוך יותר חסרו יותר. עלייה מול הקבצים הקודמים היא בשיטה ולא באנשים." : ""); } }
 
   // 11. Google Play's own acquisition split (CEO 12.11, Sunday step 2d)
   { const Q = d.playSrc;
@@ -337,6 +346,8 @@ function kpis(d, S) {
 
 // error texts go into the file without anything that looks like a key (a long run of letters, digits, - and _)
 const scrub = v => String(v).replace(/[A-Za-z0-9_-]{20,}/g, "***").slice(0, 300), scrubAll = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, scrub(v)]));
+// the notes are this file's own sentences, with at most a short error inside: whole, and a field's name (no digit in it) stays readable
+const noteAll = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, String(v).replace(/(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}/g, "***").slice(0, 1500)]));
 let raw = null;
 const result = { generated: new Date().toISOString(), week: { from: addD(END, -6), to: END }, prev_week: { from: addD(END, -13), to: addD(END, -7) } };
 try {
@@ -347,7 +358,7 @@ try {
   const k = kpis(d, S);
   if (k.end && k.end !== END && !E.KPI_TEST_DATA) throw new Error("the worker's week is not the week asked for");
   Object.assign(result, { source: { worker_build: d.build || null, main_sha: E.MAIN_SHA || null, how: "קוד לוח /live עצמו, על השבוע ראשון–שבת שהסתיים ב-" + END },
-    kpis: k.out, goals: d.goalsLive || null, notes: scrubAll(k.notes), fields: FIELDS, errors: scrubAll(d.errors), play_status: d.play || null });
+    kpis: k.out, goals: d.goalsLive || null, notes: noteAll(k.notes), fields: FIELDS, errors: scrubAll(d.errors), play_status: d.play || null });
   // one target per metric, the board's (CEO read 29.11). Since 1.12 (Dudu): one weekly goal, car checks on the road to the 31.3 go-on line;
   // installs and shares are watched with no goal; failures and slow checks are fixed health lines. A status or a target comes only from the
   // board's judgment of this same week (wk = the file's Sunday): before the board's Sunday run (after 09:00 Israel) its last judgment is the
