@@ -1,0 +1,15 @@
+# One-off, 24.12.2026: deletes the 258 finished branches named in list.txt, on the owner's yes. It lives only on this branch.
+name: Finished branches (one-off)
+on:
+  push:
+    branches: [ops/cleanup-2412]
+permissions:
+  contents: write
+concurrency: cleanup-2412
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 cleanup.py 258
