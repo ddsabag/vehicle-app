@@ -245,6 +245,7 @@ const told = (p) => p.evaluate(() => [...(window.__toasts || []), (document.getE
 // a paste as the phone's own menu makes it (the page reads the whole text from the event), and what the plate field's line says
 const paste = (sel, text) => async (p) => { await p.locator(sel).focus(); await p.evaluate(([sel, text]) => { const ev = new Event("paste", { bubbles: true, cancelable: true }); Object.defineProperty(ev, "clipboardData", { value: { getData: () => text } }); if (document.querySelector(sel).dispatchEvent(ev)) window.__pastedAsIs = text; }, [sel, text]); };
 const lineSays = (p) => p.evaluate(() => (document.getElementById("inMsg") || {}).textContent || "");
+const outText = (p) => p.evaluate(() => (document.getElementById("out") || {innerText: ""}).innerText.replace(/\s+/g, " ").trim());
 // the nickname a saved car has in the stored list ("" when it has none or is not saved)
 const nickOf = (p, plate) => p.evaluate((pl) => { try { return (JSON.parse(localStorage.getItem("savedVehicles") || "[]").find((x) => x.plate === pl) || {}).nick || ""; } catch { return "?"; } }, plate);
 // opened again as a person opens it after closing it: the address without the screen (a car, a tab) it was on, so home
@@ -419,6 +420,15 @@ const JOURNEYS = [
     ["undo", tap("#snack [data-s=go]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) && !m.snack || `ביטול should put the car back with its nickname (star ${m.starOn}, nickname "${n}", snack "${m.snack}")`; }],
     ["star-off", tap("#chead [data-act=save]"), (m) => !m.starOn && /הוסר/.test(m.snack) || `the star should take the car out and offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
     ["star-on", tap("#chead [data-act=save]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) || `saved again, the car should get its nickname back (star ${m.starOn}, nickname "${n}")`; }],
+  ] },
+  // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
+  // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)
+  { name: "recall-words", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }]) }, steps: [
+    ["nothing-urgent", nav("alerts"), async (m, c) => { const t = await outText(c.page); return /אין משהו דחוף כרגע/.test(t) && /לא נמצא ריקול פתוח/.test(t) && !/הכול תקין/.test(t) || `the alerts screen should say that nothing is urgent, not that all is fine: "${t.slice(0, 160)}"`; }],
+    ["amber-in-cars", async (p, c) => { await p.evaluate(() => { const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[99999, new Date().getFullYear()]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
+    ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
+    ["its-recalls", tap("#out .aitem.warn [data-aitem]"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
   ] },
   { name: "offline", once: true, steps: [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],

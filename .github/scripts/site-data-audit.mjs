@@ -1006,7 +1006,7 @@ function compare(c, X, P) {
   // licence fee: the model row's fee group, private cars only
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
     const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
-    const col = y >= 2024 ? 0 : y >= 2021 ? 1 : y >= 2017 ? 2 : 3;
+    const y0 = today.getFullYear(), col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;   // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January
     const exp = priv && groups.length && !isNaN(y) && !cancelled ? [...new Set(groups.map(gr => String(FEE[gr][col] + 135)))] : [];
     const shown = fee ? String(fee) : "";
     check(c, "fee.licence", exp.length ? exp.includes(shown) : !fee, shown || "(no fee)", exp.join(" or ") || "(no fee)", `kvuzat_agra_cd of the model row=${W0.map(w => w.kvuzat_agra_cd ?? "").join(",")} sug_degem=${R.sug_degem || ""} year=${y}`);
