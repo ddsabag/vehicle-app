@@ -2024,9 +2024,9 @@ const firstPos = (...vals) => vals.find(posN);
    recorded": 1,053 model rows from before 2008 have 0 airbags, 2,902 have 0 hp), and the register's own value comes first where the car page read it first. */
 const specCc = D => firstPos(D.v.nefach_manoa, D.w.nefah_manoa);
 const specCo2 = D => firstPos(D.w.CO2_WLTP, D.w.kamut_CO2) ?? (fuelKind(D) === "ev" && isNum(D.w.CO2_WLTP) ? 0 : undefined);   // an electric car's 0 g/km is real
-// horsepower is the model row's koah_sus; a register's hespek has no stated unit, so it is shown bare
-// the register's own power (hespek) carries no unit in the data: the specs tab shows it bare, the simple view leaves it out
-const specPower = D => posN(D.w.koah_sus) ? {v: D.w.koah_sus, u: "כ״ס"} : posN(D.v.hespek) ? {v: D.v.hespek, u: ""} : null;
+// horsepower is the model row's koah_sus, or a motorcycle's own hespek. That one has no stated unit, and it is horsepower too (24.12.2026, 343
+// motorcycles: 47.46 in many rows is exactly the 35 kW of the A2 licence, a Yamaha R1 has 182); a few rows hold 0.36-0.82, which is no figure
+const specPower = D => posN(D.w.koah_sus) ? {v: D.w.koah_sus, u: "כ״ס"} : num(D.v.hespek) >= 1 ? {v: Math.round(num(D.v.hespek) * 10) / 10, u: "כ״ס"} : null;
 const specWeight = D => firstPos(D.v.mishkal_kolel, D.w.mishkal_kolel);
 const specDrive = D => [D.v.hanaa_nm, D.w.hanaa_nm].find(x => !empty(x) && !/לא ידוע/.test(x));
 const specSeats = D => firstPos(D.w.mispar_moshavim, D.v.mispar_mekomot);
@@ -2321,7 +2321,7 @@ function driveType(D){
   if (/דיזל|סולר/.test(fuel)) return {k: "diesel", label: "דיזל"};
   // compressed natural gas is another fuel than LPG (deep audit 12/2026: a city bus on "גז טבעי דחוס" was labelled גפ״מ)
   if (/טבעי|דחוס/.test(fuel)) return {k: "cng", label: "גז טבעי"};
-  if (/גפ"?מ|גז/.test(fuel)) return {k: "lpg", label: "גפ״מ"};
+  if (/גפ["״]?מ|גז/.test(fuel)) return {k: "lpg", label: "גפ״מ"};
   return /בנזין/.test(fuel) ? {k: "petrol", label: "בנזין"} : null;   // another fuel the app does not name gets no pill, never "בנזין"
 }
 const PLUGIN_FUEL = "ברכב פלאג-אין נתוני הפליטה הרשמיים משקללים נסיעה על חשמל, ולכן המאגר לא נותן צריכת דלק אמיתית. הצריכה תלויה בכמה טוענים את הרכב, ולכן אין כאן הערכת צריכה ועלות דלק.";
@@ -2576,11 +2576,16 @@ function importerRecall(D){
   // the maker decides first: a model name can contain another brand's word (a Subaru "פורסטר ג'יפ" is not a Jeep)
   const hit = IMPORTER_RECALL.find(x => x.re.test(mk)) || IMPORTER_RECALL.find(x => x.re.test(m));
   if (hit) return hit;
-  const who = D.pick(D.price && D.price.shem_yevuan, D.modelRecalls[0] && D.modelRecalls[0].YEVUAN_TEUR, D.make);
+  const who = D.pick(coName(D.price && D.price.shem_yevuan), coEnd(D.modelRecalls[0] && D.modelRecalls[0].YEVUAN_TEUR), D.make);
   return {name: who, url: "https://www.gov.il/he/departments/dynamiccollectors/cars-recall?skip=0", gov: true};
 }
 /* the official importer, from the model's price list; a personal import has none */
-const importerOf = D => D.importKind || !D.price || empty(D.price.shem_yevuan) ? "" : String(D.price.shem_yevuan).trim();
+const importerOf = D => D.importKind || !D.price || empty(D.price.shem_yevuan) ? "" : coName(D.price.shem_yevuan);
+/* A company's name as the company writes it. The price register holds the name in the order a screen shows it, so the digits of a year and the
+   brackets stand reversed ("4002" for 2004, where the ministry's recall list has "(2004)"), and cuts it at 30 letters, in the middle of בע״מ.
+   coEnd: the ending alone, for the recall list, whose names are in the right order */
+const coEnd = x => String(x || "").replace(/\s+/g, " ").trim().replace(/ בע['"׳״]{0,2}(מ\.?)?$| בע['"׳״]{1,2}מ(?= )/g, " בע״מ");
+const coName = x => coEnd(String(x || "").replace(/\d{2,}/g, d => [...d].reverse().join("")).replace(/ ?\)([^()]*)\( ?/g, " ($1) "));
 /* ...and the official importer's price list is not the price of a personal import: no list price, value or company-car benefit from it (costs) */
 const IMPORT_NO_PRICE = "מחירון היבואן הרשמי לא חל על רכב ביבוא אישי";
 const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9֐-׿]/g, "");
@@ -3104,6 +3109,15 @@ const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הי�
    so one entry per text and build range stands for all: the one that says the most about this car (the production year in range, a near year, no range,
    other years; within each, one the per-car list cannot answer first, since a car missing from the earlier batches can still be in a later one, then one
    with no car list, then one the list holds). */
+/* A recall's description as it is shown. The ministry's field holds 120 characters, so a long one (774 of 3,541 recalls) arrives cut in the
+   middle of a word: it ends at the last whole word with "…". The same text as the static pages' (model-recalls.mjs, cut) */
+const recText = x => {
+  const raw = String(x || "").replace(/\s+/g, " ").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
+  const s = (b >= 0 && a > b && raw.split("(").length === raw.split(")").length ? raw.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : raw)
+    .replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
+  if (raw.length < 119 || /[.!?)]$/.test(s)) return s;
+  const sp = s.lastIndexOf(" "); return (sp > 71 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…";
+};
 const recallKey = r => [String(r.TEUR_TAKALA || "").replace(/\s+/g, " ").trim() || "#" + r.RECALL_ID, r.BUILD_BEGIN_A || "", r.BUILD_END_A || ""].join("|");
 function recallGroups(rows){
   const rank = r => (r.fits === true ? 0 : r.near ? 3 : r.fits === null ? 6 : 9) + (r.fresh || r.reach === "absent" ? 0 : r.reach === "nolist" ? 1 : 2), best = new Map();
@@ -3296,6 +3310,10 @@ const ID_FIELDS = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "toza
   "shnat_yitzur", "tzeva_cd", "tzeva_rechev", "sug_delek_nm", "misgeret", "mispar_shilda", "shilda", "sug_rechev_cd", "sug_rechev_nm", "degem_manoa",
   "tozar_manoa", "mispar_manoa", "nefach_manoa", "hespek", "hanaa_nm", "mispar_mekomot", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama",
   "sranim", "zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"]);
+/* a register's slips of the pen, mended once for every screen (24.12.2026, 20,000 real cars): LPG is typed גפמ", and one tyre size in many ways
+   ("205\55 R16", "205/55R/16", "205/55/R16"). A size that is not of that form stays as it is typed */
+const tyreSize = x => String(x).trim().replace(/\\/g, "/").replace(/\s+/g, " ").replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase());
+const tidy = (k, x) => k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : x;
 const sameNum = (a, b, k) => isNum(a[k]) && isNum(b[k]) && num(a[k]) === num(b[k]);
 const vinOf = r => String(r.misgeret || r.mispar_shilda || r.shilda || "").trim().toUpperCase();
 const sameCar = (a, b) => sameNum(a, b, "tozeret_cd") && sameNum(a, b, "degem_cd") || !!vinOf(a) && vinOf(a) === vinOf(b);
@@ -3317,16 +3335,21 @@ const lendsReason = (p, s, a, b) => /^cancel/.test(p.key) && s.key === "public" 
    least 60 days away from the first registration and the on-road month, and km per year only from a test half a year or more after the on-road
    month. A used personal import was driven abroad before it came: its registration reading is a real one, and its years count from mid
    production year, not from the day it came to Israel. */
+/* A reading that no car drives to is a slip of the keyboard at the test, and nothing is counted by it (value, yearly pace, next service). The limits are
+   where the real readings end (24.12.2026, all 1.75 million private cars with one): the number of cars falls eightfold with every 20,000 km a year up to
+   100,000 a year and stays level from there to millions; under 100 km there are 490 readings on cars two years old and more, against 27 of 100-300 km */
+const KM_ODD = {total: 700000, year: 100000, low: 100};
 const usedImport = v => /משומש/.test(String(v.mkoriut_nm || "") + String(v.sug_yevu || ""));
 function kmAtTest(v){
   const km = isNum(v.kilometer_test_aharon) && num(v.kilometer_test_aharon) > 0 ? num(v.kilometer_test_aharon) : null, t = toDate(v.mivchan_acharon_dt);
   const used = usedImport(v), road = parseYM(v.moed_aliya_lakvish), born = isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 6, 1) : null;
-  const none = {km: null, kmYears: null, kmPerYear: null};
+  const none = {km: null, kmYears: null, kmPerYear: null, kmOdd: null};
   if (!km) return none;
-  if (!t) return km >= 1000 ? {...none, km} : none;   // no test date (a zero date, or a register without dates): a reading this high is no delivery reading
+  if (!t) return km >= KM_ODD.total ? {...none, kmOdd: km} : km >= 1000 ? {...none, km} : none;   // no test date (a zero date, or a register without dates): a reading this high is no delivery reading
   if (!testedOn(v)) return none;
   const start = used ? born : road || born, years = start && t > start ? monthsBetween(start, t) / 12 : 0;
-  return years >= 0.5 ? {km, kmYears: years, kmPerYear: Math.round(km / years / 100) * 100} : {...none, km};
+  if (km >= KM_ODD.total || years >= 0.5 && km / years >= KM_ODD.year || years >= 2 && km < KM_ODD.low) return {...none, kmOdd: km};
+  return years >= 0.5 ? {...none, km, kmYears: years, kmPerYear: Math.round(km / years / 100) * 100} : {...none, km};
 }
 /* why a check ended offline, in one short lookup_failed param (GA4 has room for few more dimensions): reason|register|online|attempts,
    e.g. "timeout|active|1|2". The reason is the kind of failure only, never a message */
@@ -3398,8 +3421,8 @@ async function fetchVehicle(plate, signal, onProgress, list){
   }
 
   const v = {}, top = mains[0] && res[mains[0].key].rows[0], lent = new Set(); let datesFrom = null;
-  // fills v's empty fields from r (only those in keys, when given) and returns the fields it filled
-  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x)).map(([k, x]) => (v[k] = x, k));
+  // fills v's empty fields from r (only those in keys, when given) and returns the fields it filled; "לא ידוע" is no value, and another register may hold the real one
+  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x) && !/^לא ידוע/.test(String(x))).map(([k, x]) => (v[k] = tidy(k, x), k));
   if (top) fill(top);
   for (const s of mains.slice(1)) {
     const r = res[s.key].rows[0];
@@ -3431,7 +3454,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   if (empty(v.tozeret_nm) && !empty(w.tozar) && sameNum(v, w, "tozeret_cd")) v.tozeret_nm = w.tozar;
   const make = makeName(v), model = pick(v.kinuy_mishari, w.kinuy_mishari, v.degem_nm) || "";
 
-  const {km, kmYears, kmPerYear} = kmAtTest(v);
+  const {km, kmYears, kmPerYear, kmOdd} = kmAtTest(v);
   const onRoad = parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 0, 1) : null);
   const ownersFloor = !onRoad || onRoad < new Date(2017, 0, 1); // the ownership log starts in January 2017
   // the recall rule "built after the car was on the road" takes a real on-road month; with only the production year it takes December of that
@@ -3454,7 +3477,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, counts, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
     title: (nm => [/^[A-Za-z]/.test(make) && nm.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/i.test(nm.slice(make.length)) ? "" : make, nm].filter(Boolean).join(" "))(niceModel(model)) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
-    vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear,
+    vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
     isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom};
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
@@ -3527,7 +3550,7 @@ function buildInsights(D){
     else if (ratio >= 1.25) add("warn", "ק״מ גבוה ביחס לשנת הייצור", base + caveat);
     else if (ratio <= 0.5) add("info", "ק״מ נמוך ביחס לשנת הייצור", base + caveat);
     else add("ok", "ק״מ סביר ביחס לשנת הייצור", base + caveat);
-  }
+  } else if (D.kmOdd) add("warn", "הק״מ שנרשם בטסט לא סביר", `בטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ` (${fmtDate(v.mivchan_acharon_dt)})`} נרשם הנתון ${fmtN(D.kmOdd)} ק״מ, כנראה טעות הקלדה. השווי והטיפולים כאן לא מחושבים לפיו. בודקים את הק״מ בלוח ובחשבוניות הטיפולים.`);
   // the current owner is the register's type when it names one (ownNow); every other ownership record is a past owner
   const own = D.own, cur = ownNow(D), past = (cur.inLog ? own.slice(0, -1) : own).map(r => String(r.baalut || "")), spans = ownSpans(D);
   // a past owner that held the car SHORT_HOLD months or less says nothing about how it was driven: a new car is often registered to the leasing
@@ -3719,10 +3742,10 @@ function simpleCard(D){
   const kg = x => posN(x) ? fmtN(x) + " ק״ג" : "", cc = specCc(D), hp = specPower(D), co2 = specCo2(D);
   const main = [
     ["יצרן", D.make], ["דגם", D.model], ["שנת ייצור", v.shnat_yitzur], ["רמת גימור", v.ramat_gimur], ["נתוני הדגם לפי", ownW(D) ? "" : wAt(D)], ["צבע", v.tzeva_rechev],
-    ["סוג דלק", pick(v.sug_delek_nm, w.delek_nm)], ["נפח מנוע", cc ? fmtN(cc) + " סמ״ק" : ""], ["כוח", hp && hp.u ? fmtN(hp.v) + " " + hp.u : ""],
+    ["סוג דלק", pick(v.sug_delek_nm, w.delek_nm)], ["נפח מנוע", cc ? fmtN(cc) + " סמ״ק" : ""], ["כוח", hp ? fmtN(hp.v) + " " + hp.u : ""],
     ["הנעה", specDrive(D)], ["תיבת הילוכים", gear], ["מרכב", w.merkav], ["מושבים", specSeats(D)], ["דלתות", posN(w.mispar_dlatot) ? w.mispar_dlatot : ""],
     ["עלה לכביש", empty(v.moed_aliya_lakvish) ? "" : fmtDate(v.moed_aliya_lakvish)], ["סוג יבוא", D.importKind], ["יבואן", importerOf(D)], [ownNowKey(D), v.baalut], ["בעלות ראשונה", firstOwner(v)], ["מספר בעלים", own],
-    ["טסט אחרון", !noTestFor(D) && testedOn(v) ? fmtDate(v.mivchan_acharon_dt) : ""], [licKey(D), !noTestFor(D) && toDate(v.tokef_dt) ? fmtDate(v.tokef_dt) : ""], ["ק״מ בטסט האחרון", D.km ? fmtN(D.km) : ""],
+    ["טסט אחרון", !noTestFor(D) && testedOn(v) ? fmtDate(v.mivchan_acharon_dt) : ""], [licKey(D), !noTestFor(D) && toDate(v.tokef_dt) ? fmtDate(v.tokef_dt) : ""], ["ק״מ בטסט האחרון", D.km ? fmtN(D.km) : D.kmOdd ? `${fmtN(D.kmOdd)} (כנראה טעות הקלדה)` : ""],
     ["ריקולים פתוחים", D.recallUnknown ? "לא זמין כרגע" : D.recalls.length ? String(D.recalls.length) : "לא נמצאו"], ["תג נכה", D.tag ? "יש" : "", "", true], ["מספר שלדה", vin, vin],
   ];
   const safety = safetyLevel(D), zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
@@ -4535,7 +4558,7 @@ function fileEvents(D, docs, forPdf){
   D.own.forEach((r, i) => { const t = parseYM(r.baalut_dt); if (t) ev.push({t, when: ym(t), k: "gov", title: i === 0 && !D.ownersFloor ? "בעלות ראשונה" : isDealerRec(r) ? "עבר לסוחר" : "העברת בעלות", sub: [String(r.baalut || "").trim(), gov].filter(Boolean).join(" · ")}); });
   const road = parseYM(D.v.moed_aliya_lakvish);
   if (road) ev.push({t: road, when: ym(road), k: "gov", title: "עלה לכביש", sub: gov});
-  for (const r of D.recalls) { const t = toDate(r.TAARICH_PTICHA); if (t) ev.push({t, when: fmtDate(r.TAARICH_PTICHA), k: "gov", cls: "warn", title: [`נפתח ריקול`, D.pick(r.TEUR_TAKALA, (r.detail || {}).TEUR_TAKALA, r.SUG_TAKALA)].filter(Boolean).join(": "), sub: "עדיין פתוח · " + gov}); }
+  for (const r of D.recalls) { const t = toDate(r.TAARICH_PTICHA); if (t) ev.push({t, when: fmtDate(r.TAARICH_PTICHA), k: "gov", cls: "warn", title: [`נפתח ריקול`, recText(D.pick(r.TEUR_TAKALA, (r.detail || {}).TEUR_TAKALA, r.SUG_TAKALA))].filter(Boolean).join(": "), sub: "עדיין פתוח · " + gov}); }
   return ev.sort((a, b) => b.t - a.t);
 }
 function fileHist(D, docs){
@@ -4830,8 +4853,8 @@ function tabOverview(D){
 /* one model recall: year, what it fixes, type, models, importer when not the car's own, production range */
 const recRow = (D, r, pill) => `<li class="${r.fits === false ? "dim" : ""}">
          <div class="rhead"><time>${empty(r.SHNAT_RECALL) ? "" : "ריקול משנת " + esc(r.SHNAT_RECALL)}</time>${pill}</div>
-         <b>${esc(D.pick(r.TEUR_TAKALA, r.SUG_TAKALA) || "ריקול")}</b>
-         <span class="note">${[recType(r.SUG_RECALL), !empty(r.DEGEM) && String(r.DEGEM).split(/\s*,\s*/).join(", "), !empty(r.YEVUAN_TEUR) && String(r.YEVUAN_TEUR).trim() !== importerOf(D) && "יבואן: " + String(r.YEVUAN_TEUR).trim()].filter(x => x && !empty(x)).map(esc).join(" · ")}${(r.BUILD_BEGIN_A || r.BUILD_END_A) && !r.offRange ? ` · ייצור <span dir="ltr" style="unicode-bidi:isolate">${esc(fmtDate(r.BUILD_BEGIN_A || ""))} – ${esc(fmtDate(r.BUILD_END_A || ""))}</span>` : ""}</span>
+         <b>${esc(recText(D.pick(r.TEUR_TAKALA, r.SUG_TAKALA)) || "ריקול")}</b>
+         <span class="note">${[recType(r.SUG_RECALL), !empty(r.DEGEM) && String(r.DEGEM).split(/\s*,\s*/).join(", "), !empty(r.YEVUAN_TEUR) && coEnd(r.YEVUAN_TEUR) !== importerOf(D) && "יבואן: " + coEnd(r.YEVUAN_TEUR)].filter(x => x && !empty(x)).map(esc).join(" · ")}${(r.BUILD_BEGIN_A || r.BUILD_END_A) && !r.offRange ? ` · ייצור <span dir="ltr" style="unicode-bidi:isolate">${esc(fmtDate(r.BUILD_BEGIN_A || ""))} – ${esc(fmtDate(r.BUILD_END_A || ""))}</span>` : ""}</span>
        </li>`;
 const pendPill = r => r.fits === true ? `<span class="pill warn">בשנת הייצור</span>` : r.near ? `<span class="pill">שנה סמוכה</span>` : "";
 /* the importer's own recall check (the plate, or the VIN where the importer asks for it, is copied first), else the ministry's search */
@@ -4889,8 +4912,8 @@ function tabRecalls(D){
   if (D.recalls.length) {
     html.push(card("ריקולים פתוחים לרכב הזה", "alert", "red", D.recalls.map(r => {
       const d = r.detail || {};
-      const contact = joinIsolated([d.YEVUAN_TEUR, d.TELEPHONE && `טלפון ${d.TELEPHONE}`]);
-      return `<div class="recall"><b>${esc(D.pick(r.TEUR_TAKALA, d.TEUR_TAKALA, r.SUG_TAKALA) || "ריקול")}</b>
+      const contact = joinIsolated([coEnd(d.YEVUAN_TEUR), d.TELEPHONE && `טלפון ${d.TELEPHONE}`]);
+      return `<div class="recall"><b>${esc(recText(D.pick(r.TEUR_TAKALA, d.TEUR_TAKALA, r.SUG_TAKALA)) || "ריקול")}</b>
         <span class="note">${[recType(r.SUG_RECALL), !empty(r.TAARICH_PTICHA) && "נפתח ב-" + fmtDate(r.TAARICH_PTICHA), !empty(r.RECALL_ID) && "מספר " + r.RECALL_ID].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(" · ")}</span>
         ${fixRows(r, d)}
         ${contact ? `<p class="note">${contact}</p>` : ""}</div>`;
@@ -5173,6 +5196,7 @@ const KM_TYPO_YEAR = 100000;   // km a year since the test above which a typed r
 function kmJudge(D, km){
   const base = D.km, t = toDate(D.v.mivchan_acharon_dt);
   if (!base && (D.errs || []).some(s => s.key === "tech")) return {res: "none", k: "unk", t: "מאגר קריאות הק״מ לא ענה כרגע, ולכן אי אפשר להשוות. נסו שוב מאוחר יותר, ובינתיים מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};   // data D3
+  if (D.kmOdd) return {res: "none", k: "unk", t: `הק״מ שנרשם בטסט האחרון (${fmtN(D.kmOdd)}) לא סביר, ולכן אי אפשר להשוות אליו. מבקשים מהמוכר חשבוניות טיפול עם ק״מ.`};
   if (!base) return {res: "none", k: "unk", t: `${(licOf(D) || {}).fee && !testedOn(D.v) ? "הרכב עוד לא עבר טסט, ולכן אין במאגר קריאת ק״מ להשוות אליה." : "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות."} מבקשים מהמוכר חשבוניות טיפול עם ק״מ.`};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
@@ -5424,7 +5448,7 @@ function tabSpecs(D){
   ]) + (ownW(D) ? "" : `<p class="note">נתוני הדגם במפרט לפי ${esc(rowAt(w))}${notOwnWhy(w, v, "שורה במאגר")}.</p>`)));
   html.push(card("מנוע והנעה", "engine", "red", facts([
     ["דלק", e(D.pick(v.sug_delek_nm, w.delek_nm))], ["נפח מנוע", unitPos(specCc(D), "סמ״ק")],
-    ["כוח", !pw ? "" : pw.u ? unit(pw.v, pw.u) : e(pw.v)], ["תיבת הילוכים", e(gearbox)],
+    ["כוח", pw ? unit(pw.v, pw.u) : ""], ["תיבת הילוכים", e(gearbox)],
     ["הנעה", e(specDrive(D))], ["דגם מנוע", mono(v.degem_manoa)],
     ["צריכה (הערכה)", consumption(D)],
   ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? "לפי נתוני הדגם." : `לפי נתון הפליטה של הדגם${D.cost.wltp ? " (WLTP)" : ""}.`} בנסיעה אמיתית בדרך כלל יותר.</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
@@ -5446,7 +5470,7 @@ function tabSpecs(D){
   if (equip) html.push(card("אבזור", "star", "amber", `${equip}<p class="note">האבזור המלא מופיע בקטלוג של היבואן.</p>`));
   const zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
   html.push(card("סביבה", "leaf", "leaf", facts([
-    ["פליטת CO₂", co2 === undefined ? "" : unit(co2, "גרם לק״מ")], ["מדד ירוק", e(w.madad_yarok)],
+    ["פליטת CO₂", co2 === undefined ? "" : unit(co2, "גרם לק״מ")], ["מדד ירוק", num(w.madad_yarok) >= 999 ? "" : e(w.madad_yarok)],   // 999 is the register's ceiling, not a measurement
     ["מסנן חלקיקים", D.dpf ? `הותקן${empty(D.dpf.taarich_hatkana) ? "" : " ב-" + fmtDate(D.dpf.taarich_hatkana)}` : ""],
   ]) + (empty(zihum) ? "" : `<div class="qsec" style="margin:10px 0 6px">קבוצת זיהום ${esc(zihum)} מתוך 15</div>${zihumScale(zihum)}`)));
   html.push(usageCard(D));
@@ -6275,7 +6299,7 @@ function showModel(y){
     return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive ${green ? "green" : ""}">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b><bdi>${esc(name || hp || "גרסה בסיסית")}</bdi></b><small>${esc(name ? eng : [gear].filter(Boolean).join(" · ") || eng)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
   };
   $("#mres").innerHTML = modelHead(y)
-    + `<div class="qsec">${official ? `היבואן הרשמי (${esc(official)}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : leading ? `היבואן העיקרי בשנתון (${esc(leading)}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : list.length > 1 ? `רמת גימור ומנוע · ${list.length} גרסאות ב-${esc(String(y))}` : list.length ? "גרסה אחת בשנה זו" : ""}</div>`
+    + `<div class="qsec">${official ? `היבואן הרשמי (${esc(coName(official).replace(/ בע״מ$/, ""))}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : leading ? `היבואן העיקרי בשנתון (${esc(coName(leading).replace(/ בע״מ$/, ""))}) · ${pl(off.length, "גרסה אחת", "גרסאות")} ב-${esc(String(y))}` : list.length > 1 ? `רמת גימור ומנוע · ${list.length} גרסאות ב-${esc(String(y))}` : list.length ? "גרסה אחת בשנה זו" : ""}</div>`
     + off.map(row).join("")
     + (par.length ? (mShowPar ? `<div class="qsec">${official ? "יבוא מקביל" : "יבואנים נוספים"} · ${pl(par.length, "גרסה אחת", "גרסאות")}</div><p class="note" style="margin:0 0 6px">גרסאות שיבואנים אחרים רשמו במשרד התחבורה. שם הגימור הוא כפי שאותו יבואן רשם, ולא תמיד תואם למפרט של היבואן הרשמי.</p>` + par.map((l, i) => row(l, off.length + i)).join("") : `<button type="button" class="more" data-mpar="1">עוד ${pl(par.length, "גרסה אחת", "גרסאות")} ${official ? "ביבוא מקביל" : "מיבואנים נוספים"}</button>`) : "");
 }

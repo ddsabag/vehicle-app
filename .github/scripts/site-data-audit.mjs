@@ -48,7 +48,7 @@ async function call(act, params, {tries = 4, quiet = false} = {}) {
 }
 const search = (id, p) => call("datastore_search", {resource_id: id, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]))});
 const mask = p => { p = String(p); return p.length > 4 ? p.slice(0, 2) + "x".repeat(p.length - 4) + p.slice(-2) : "xx"; };
-const PRIV = /^(mispar_rechev|MISPAR_RECHEV|MISPAR RECHEV|misgeret|mispar_shilda|shilda|mispar_manoa|_id|rank)$/i;
+const PRIV = /^(mispar_rechev|MISPAR_RECHEV|MISPAR RECHEV|misgeret|mispar_shilda|shilda|mispar_manoa|shem_yevuan|_id|rank)$/i;   // small importers are private people
 const show = o => Object.entries(o || {}).filter(([k, v]) => !PRIV.test(k) && v !== null && String(v).trim() !== "").map(([k, v]) => `${k}=${String(v).trim().slice(0, 60)}`).join(" | ");
 
 /* ================= discovery ================= */
@@ -101,6 +101,24 @@ const nrm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
 const sp = s => String(s || "").replace(/\s+/g, " ").trim();
 function fnv(s) { let h = 0x811c9dc5; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
 const pickOf = (label, n) => n > 0 ? fnv(SEED + "|" + label) % n : 0;
+/* What a register writes wrongly, as it should be shown (24.12.2026, read on 20,000 real cars): my own reading, beside the page's tidy, coName and recText */
+const unkR = x => /^\s*לא ידוע/.test(String(x ?? ""));   // "לא ידוע", "לא ידוע קוד 0": no value
+const fuelR = x => /^גפ.{0,2}מ.?$/.test(sp(x)) ? "גפ״מ" : x;   // the register types LPG as גפמ"
+// "205\55 R16", "205/55R/16", "205/55/R16" and "205/55-R16" are one size; a size without an R, or of another form, stays as it is typed
+function tyreR(x) { const t = sp(x).split("\\").join("/").toUpperCase(), m = t.match(/^(P?[0-9]{3})\s?\/\s?([0-9]{2})\s?[-/]?\s?(ZR|R)\s?[-/]?\s?([0-9]{2})(|[^0-9].*)$/); return m ? m[1] + "/" + m[2] + m[3] + m[4] + m[5] : t; }
+// the price register keeps a company's name in screen order, the digits and the brackets reversed ("4002" for 2004), and cuts it at 30 letters inside בע"מ
+const nameR = x => [...sp(x)].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").split(/([0-9]+)/).map((p, i) => i % 2 ? [...p].reverse().join("") : p).join("").replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
+const nameEq = x => sp(x).replace(/[\s"'׳״]/g, "");   // the quotes and the spaces are typography
+const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a");   // a small importer is a private person: a log line shows the shape of the name only
+// the recall list's description holds 120 characters: one that fills them was cut inside a word, and ends at its last whole word with "…"
+function recR(x) {
+  let t = sp(x); const full = t.length >= 119, o = t.indexOf("("), c = t.indexOf(")"), many = ch => t.split(ch).length;
+  if (c > -1 && o > c && many("(") === many(")")) t = [...t].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+  t = t.replace(/\s+(?=[.,])/g, "").replace(/([א-ת])(?=\()/g, "$1 ").replace(/\)(?=[א-ת])/g, ") ");
+  if (!full || ".!?)".includes(t.slice(-1))) return t;
+  const w = t.split(" "), head = w.slice(0, -1).join(" ");
+  return (head.length > 71 ? head : t).replace(/[\s.,;:(-]+$/, "") + "…";
+}
 // my own date formatter: YYYY-MM-DD -> DD/MM/YYYY, YYYY-M -> MM/YYYY, YYYYMM -> MM/YYYY
 function fd(v) { const s = String(v).trim(); let m;
   if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[3]}/${m[2]}/${m[1]}`;
@@ -264,7 +282,7 @@ async function raw(c) {
   { const c0 = mains[0] && /^cancel/.test(mains[0]) && out.sets[mains[0]][0], im = (out.sets.import || [])[0], t = im && toD(im.mivchan_acharon_dt), b = c0 && toD(c0.bitul_dt);
     if (c0 && im && sameN(c0, im, "tozeret_cd") && t && b && t > b) mains = ["import", ...mains.filter(k => k !== "import")]; }
   const p0 = mains[0] || null, top = p0 && out.sets[p0][0], R = {}, lent = new Set(); let datesFrom = null;
-  const fill = (r, keys) => Object.entries(r || {}).filter(([k, x]) => (!keys || keys.has(k)) && E(R[k]) && !E(x)).map(([k, x]) => (R[k] = x, k));
+  const fill = (r, keys) => Object.entries(r || {}).filter(([k, x]) => (!keys || keys.has(k)) && E(R[k]) && !E(x) && !unkR(x)).map(([k, x]) => (R[k] = x, k));   // "לא ידוע" is no value: another register may hold the real one
   if (top) fill(top);
   for (const k of mains.slice(1)) {
     const r = out.sets[k][0];
@@ -462,9 +480,11 @@ function kmMine(R) {
   const used = /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || "")), road = ym(R.moed_aliya_lakvish), born = isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 6, 1) : null;
   const near = d => !!d && Math.abs(t - d) < 60 * 864e5;
   if (!km) return {km: null, per: null};
-  if (!t) return {km: km >= 1000 ? km : null, per: null};
+  if (!t) return km >= 7e5 ? {km: null, per: null, odd: km} : {km: km >= 1000 ? km : null, per: null};
   if (!used && (near(toD(R.rishum_rishon_dt)) || near(road))) return {km: null, per: null};
   const start = used ? born : road || born, years = start && t > start ? monthsB(start, t) / 12 : 0;
+  // a reading no car drives to (700,000 km, 100,000 a year, or under 100 km after two years) is a slip of the keyboard: said, and counted for nothing
+  if (km >= 7e5 || years >= 0.5 && km / years >= 1e5 || years >= 2 && km < 100) return {km: null, per: null, odd: km, years};
   return {km, per: years >= 0.5 ? Math.round(km / years / 100) * 100 : null, years};
 }
 // the model rows the app reads (index.html ofType, rankRows, ownRow, towOf, listPrice), so a borrowed row or a tie between rows is expected, not a mismatch
@@ -509,9 +529,9 @@ function priceMine(rows, v) {
 }
 // the importer shown in the specs: the price row's, else the best ranked row that names one
 function importerMine(rows, v) {
-  const cand = priceMine(rows, v), withImp = topRows(rows.filter(r => !E(r.shem_yevuan)), v).map(r => String(r.shem_yevuan).trim());
+  const cand = priceMine(rows, v), withImp = topRows(rows.filter(r => !E(r.shem_yevuan)), v).map(r => nameR(r.shem_yevuan));
   if (!cand.length) return withImp.length ? withImp : [""];
-  return [...new Set(cand.flatMap(x => !E(x.r.shem_yevuan) ? [String(x.r.shem_yevuan).trim()] : withImp.length ? withImp : [""]))];
+  return [...new Set(cand.flatMap(x => !E(x.r.shem_yevuan) ? [nameR(x.r.shem_yevuan)] : withImp.length ? withImp : [""]))];
 }
 // a trailer (index.html isTrailer): the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026)
 const isTrailerR = R => /גרור|נגרר/.test(String(R.kvutzat_sug_rechev || "")) || /^O[1-4]$/i.test(String(R.tkina_EU || R.sug_rechev_EU_cd || "").trim());
@@ -566,7 +586,7 @@ function compare(c, X, P) {
     check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
-  oneOf("identity.fuel", spec("דלק"), Ws.map(w => pickE(R.sug_delek_nm, w.delek_nm)));
+  oneOf("identity.fuel", spec("דלק"), Ws.map(w => fuelR(pickE(R.sug_delek_nm, w.delek_nm))));
   oneOf("identity.engine_cc", spec("נפח מנוע"), Ws.map(w => firstPosE(R.nefach_manoa, w.nefah_manoa)), numS);
   // "לא ידוע" is no fuel (deep audit 12/2026: a trailer of 2001 read "בנזין"), and only a petrol fuel gets the petrol pill
   { const unk = x => /לא ידוע/.test(String(x || "")) ? "" : String(x || ""), reg = unk(R.sug_delek_nm), Wd = [...W, ...W0], tech = vals(Wd, "technologiat_hanaa_nm").join(" ").toUpperCase(), fuel = reg || vals(Wd, "delek_nm").map(unk).filter(Boolean).join(" ");
@@ -701,6 +721,8 @@ function compare(c, X, P) {
   { const st = P.tabs.overview.stats, km = st.find(s => s.k === "ק״מ בטסט האחרון"), per = st.find(s => s.k === "ממוצע לשנה"), K = kmMine(R);
     const ev = `km=${R.kilometer_test_aharon || ""} test=${R.mivchan_acharon_dt || ""} road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""}${K.years ? " years=" + K.years.toFixed(2) : ""}`;
     check(c, "km.last_test", K.km ? !!km && N(dig(km.v)) === K.km : !km, km ? km.v : "(no tile)", K.km || "(no tile)", ev);
+    { const said = ins.filter(t => t === "הק״מ שנרשם בטסט לא סביר").length, about = ins.filter(t => /^ק״מ (?:גבוה|נמוך|סביר)/.test(t)).length, txt = (cardOf(P, "overview", /^מידע חשוב/) || {}).text || "";
+      check(c, "km.odd", K.odd ? said === 1 && about === 0 && txt.includes(`${K.odd.toLocaleString("en-US")} ק״מ, כנראה טעות הקלדה`) : said === 0, said ? "said to be a slip" : about ? "judged high, low or usual" : "(nothing said)", K.odd ? `${K.odd} said to be a slip` : "(no such line)", ev); }
     check(c, "km.per_year", K.per ? !!per && N(dig(per.v)) === K.per : !per, per ? per.v : "(no tile)", K.per || "(no tile)", ev); }
   // road dates
   { const sh = factOf(P, "overview", /^רישוי וטסט$/, "עלה לכביש"); check(c, "road.first_date", E(R.moed_aliya_lakvish) ? E(sh) : sh === fd(R.moed_aliya_lakvish), sh, E(R.moed_aliya_lakvish) ? "" : fd(R.moed_aliya_lakvish), "");
@@ -798,6 +820,7 @@ function compare(c, X, P) {
       if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || "")));
         check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(ban) && /יכול לחסום/.test(ban) === safe, ban.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     for (const r of X.sets.recall || []) { const s = card && card.recalls.find(x => x.note.includes("מספר " + String(r.RECALL_ID).trim()));
+      if (s && !E(r.TEUR_TAKALA)) check(c, "recalls.open_text", sp(s.b) === recR(r.TEUR_TAKALA), sp(s.b).slice(-60), recR(r.TEUR_TAKALA).slice(-60), "");
       if (s && !E(r.TAARICH_PTICHA)) check(c, "recalls.open_date", s.note.includes("נפתח ב-" + fd(r.TAARICH_PTICHA)), s.note, "נפתח ב-" + fd(r.TAARICH_PTICHA), ""); } }
   // model recalls: the recall list's rows that name this model, as the app lists them (one entry per defect and build range, the per-car list's reach)
   { const br = brandRe(R.tozeret_nm, R.tozar);
@@ -916,7 +939,7 @@ function compare(c, X, P) {
         if (named.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
         if (named.some(p => names.some(n => sub(p, n)))) return "narrower";   // the row names a shorter model ("E-TRON" for an A3 SB E-TRON, "COROLLA" for a COROLLA HSD SDN)
         return "no"; };
-      const descOf = r => sp(E(r.TEUR_TAKALA) ? (E(r.SUG_TAKALA) ? "ריקול" : r.SUG_TAKALA) : r.TEUR_TAKALA);
+      const descOf = r => E(r.TEUR_TAKALA) ? (E(r.SUG_TAKALA) ? "ריקול" : sp(r.SUG_TAKALA)) : recR(r.TEUR_TAKALA);
       const dgOf = r => sp(String(r.DEGEM || "").split(/\s*,\s*/).join(", "));
       const segs = s => s.note.split(" · ").map(sp);
       // the shown entry: its text, the models it names and, when shown, its build range
@@ -1058,9 +1081,12 @@ function compare(c, X, P) {
   // specs and weights: the register's own value first where the app reads it first, else the model row's; 0 is no value
   { const kg = (lab, key, ownV, mf) => oneOf("specs." + key, spec(lab), Ws.map(w => mf ? firstPosE(ownV, w[mf]) : firstPosE(ownV)), numS, E(ownV) ? "" : `register value=${ownV}`);   // field names stay one word (site-data-truth.mjs reads them)
     kg("משקל כולל מותר", "weight_total", R.mishkal_kolel, "mishkal_kolel"); kg("משקל עצמי", "weight_own", R.mishkal_azmi, null); kg("כושר העמסה", "load", R.mishkal_mitan_harama, null);
-    check(c, "specs.tyre_front", sp(spec("צמיג קדמי")) === sp(pickE(R.zmig_kidmi, R.mida_zmig_kidmi) || ""), spec("צמיג קדמי"), pickE(R.zmig_kidmi, R.mida_zmig_kidmi) || "", "");
-    check(c, "specs.tyre_rear", sp(spec("צמיג אחורי")) === sp(pickE(R.zmig_ahori, R.mida_zmig_ahori) || ""), spec("צמיג אחורי"), pickE(R.zmig_ahori, R.mida_zmig_ahori) || "", "");
-    oneOf("specs.power", spec("כוח"), Ws.map(w => posV(w.koah_sus) ? w.koah_sus : posV(R.hespek) ? R.hespek : ""), numS, E(R.hespek) ? "" : `hespek=${R.hespek}`);
+    for (const [k, lab, x] of [["front", "צמיג קדמי", pickE(R.zmig_kidmi, R.mida_zmig_kidmi)], ["rear", "צמיג אחורי", pickE(R.zmig_ahori, R.mida_zmig_ahori)]])
+      check(c, "specs.tyre_" + k, sp(spec(lab)).toUpperCase() === tyreR(x || ""), spec(lab), tyreR(x || ""), E(x) || tyreR(x) === sp(x) ? "" : `typed "${sp(x)}"`);
+    oneOf("specs.power", spec("כוח"), Ws.map(w => posV(w.koah_sus) ? w.koah_sus : posV(R.hespek) && N(R.hespek) >= 1 ? Math.round(N(R.hespek) * 10) / 10 : ""), numS, E(R.hespek) ? "" : `hespek=${R.hespek}`);
+    { const pw = spec("כוח"); if (pw) check(c, "specs.power_unit", /כ״ס$/.test(sp(pw)), pw, "the unit: כ״ס", ""); }   // a motorcycle's own figure is horsepower too
+    // the green index as it is; 999 is the register's ceiling, not a measurement
+    oneOf("specs.green", spec("מדד ירוק"), Ws.map(w => E(w.madad_yarok) || N(w.madad_yarok) >= 999 ? "" : w.madad_yarok), numS, vals(Ws, "madad_yarok").join("|"));
     oneOf("specs.seats", spec("מושבים"), Ws.map(w => firstPosE(w.mispar_moshavim, R.mispar_mekomot)), numS, E(R.mispar_mekomot) ? "" : `mispar_mekomot=${R.mispar_mekomot}`);
     // a count of axles is a small number: the heavy and public registers write 204-6,000 there, a length (deep audit 12/2026: "226 סרנים")
     { const sr = spec("סרנים"), cnt = posV(R.sranim) && N(R.sranim) <= 10; check(c, "specs.axles", cnt ? dig(sr) === String(N(R.sranim)) : E(sr), sr, cnt ? R.sranim : "(not shown)", E(R.sranim) ? "" : `sranim=${R.sranim}`); }
@@ -1091,7 +1117,8 @@ function compare(c, X, P) {
       if (n) check(c, "specs.wltp_note", exps.includes(n.includes("(WLTP)")), n.slice(0, 60), exps.map(b => b ? "(WLTP)" : "(no WLTP: a figure measured before it)").join(" or "), `CO2_WLTP=${vals(Ws, "CO2_WLTP").join("|")} kamut_CO2=${vals(Ws, "kamut_CO2").join("|")}`); }
     { const d = spec("מסנן חלקיקים"), r = (X.sets.dpf || [])[0], ex = r ? "הותקן" + (E(r.taarich_hatkana) ? "" : " ב-" + fd(r.taarich_hatkana)) : "";
       if (X.sets.dpf && !X.errs.dpf) check(c, "specs.dpf", sp(d) === ex, d, ex || "(not shown)", ""); }
-    oneOf("specs.importer", spec("יבואן"), imp ? [""] : importerMine(ofTypeR(X.price || [], R), R), sp, imp ? "personal import: none" : `price rows=${(X.price || []).length}`); }
+    { const got = spec("יבואן"), exps = imp ? [""] : importerMine(ofTypeR(X.price || [], R), R);
+      check(c, "specs.importer", exps.some(x => nameEq(x) === nameEq(got)), nameShape(got), [...new Set(exps.map(nameShape))].join(" / ") || "(not shown)", imp ? "personal import: none" : `price rows=${(X.price || []).length}`); } }
   // registered changes (tech dataset flags) and other register facts
   { const mods = cardOf(P, "overview", /^שינויים ברכב$/), f = l => { const x = mods && mods.facts.find(([k]) => k === l); return x ? x[1] : ""; };
     for (const [l, k] of [["שינוי מבנה", "shinui_mivne_ind"], ["התקנת גפ״מ (גז)", "gapam_ind"], ["שינוי צבע", "shnui_zeva_ind"], ["שינוי מידת צמיגים", "shinui_zmig_ind"]]) {
