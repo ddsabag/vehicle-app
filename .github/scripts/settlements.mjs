@@ -59,6 +59,8 @@ export function validate(j, stlCompile){
       try { new RegExp(e[k]); } catch (x) { add(id, `${k} is not a valid pattern (${x.message})`); continue; }
       if ((k === "mk" || k === "md" || k === "not") && deadChars(e[k])) add(id, `${k} has a lower-case letter, space or dash, which normalised names never have`);
     }
+    // the page builds these patterns on the phone: before iOS 16.4 Safari has no (?<= and (?<!, and the entry would be left out there (24.12.2026)
+    if (/\(\?<[=!]/.test([e.mk, e.md, e.not, e.color, e.fuel, e.nofuel, e.txt, e.made, ...(Array.isArray(e.m) ? e.m.flatMap(a => [a && a.md, a && a.not]) : [])].join(" "))) add(id, "a pattern looks behind, (?<= or (?<!, which older iPhones cannot read: write (?:^|[^X]) before it");
     if (!e.mk) add(id, "mk (maker) is missing");
     if (e.y !== undefined && !yOk(e.y)) add(id, "y must be [from, to] years");
     if (e.m !== undefined) {
@@ -90,7 +92,7 @@ export function validate(j, stlCompile){
 }
 
 // ---- 2. coverage against the catalogue (models.json rows: [maker, model, from year, to year, ...]) ----
-const tokens = p => String(p || "").split("|").map(t => t.replace(/\(\?<?[=!][^)]*\)|\\[a-zA-Z]|[\^$()[\]?*+.]/g, "")).filter(t => t.length >= 2);
+const tokens = p => String(p || "").replace(/\(\?:\^\|\[\^[^\]]*\]\)/g, "").split("|").map(t => t.replace(/\(\?<?[=!][^)]*\)|\\[a-zA-Z]|[\^$()[\]?*+.]/g, "")).filter(t => t.length >= 2);
 export function coverage(items, rows, stlCompile, prevSnap = {}, on = today()){
   const r = {none: [], longer: [], fresh: {}, retire: [], soon: [], snap: {}, gaps: [], wide: [], timed: []};
   for (const e of items) {
@@ -301,7 +303,8 @@ function selftest(){
   ok(v({md: "i30"}).length === 1, "lower-case model pattern is caught");
   ok(v({md: "CX-5"}).length === 1, "dash in a model pattern is caught");
   ok(v({md: "CX5(?!0)"}).length === 0, "lookahead is fine");
-  ok(v({mk: "(?<![א-ת])איון"}).length === 0, "lookbehind is fine");
+  ok(v({mk: "(?<![א-ת])איון"}).length === 1 && v({m: [{md: "(?<=I)30"}]}).length === 1, "a lookbehind is caught: iPhones before iOS 16.4 cannot read it");
+  ok(v({mk: "(?:^|[^א-ת])איון"}).length === 0 && tokens("(?:^|[^I])X1|Z4").join() === "X1,Z4", "its substitute is fine, and the coverage check reads the code after it");
   ok(v({md: "I30("}).length >= 1, "broken pattern is caught");
   ok(v({until: "2027-02-30"}).length === 1, "impossible date is caught");
   ok(v({y: [2019, 2010]}).length === 1, "reversed years are caught");
