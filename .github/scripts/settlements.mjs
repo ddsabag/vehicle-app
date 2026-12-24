@@ -11,8 +11,9 @@
 // Entry fields (index.html stlCompile has the matching): id, mk, md, not, y, m [{md, not, y}], color, fuel, nofuel, txt, cc, ccAny, age (the
 // benefit lasts this many years from delivery or from going on the road: the app counts the months from the car's month on the road), made (the
 // maker's name with its country as the register writes it, e.g. קיה סלובקיה), nocat (a model the private-car catalogue does not hold, e.g. a pickup:
-// no coverage warning), t, b, cond, st (ok | wait = waits for court approval), until, url, low (from the press only: the card adds "ההתאמה לרכב הזה
-// פחות ודאית", so cond does not say it). t is the suit's claim, never a finding against the importer: it starts "בטענה ל..." or "בטענה ש..."
+// no coverage warning), t, b, cond, st (ok | wait = waits for court approval), until, est (until is our own estimate: no source states a last date,
+// or it runs from a letter or from each car's age; the card then never shows it as a date, and the weekly review checks the entry before it ends),
+// url, low (from the press only: the card adds "ההתאמה לרכב הזה פחות ודאית", so cond does not say it). t is the suit's claim, never a finding against the importer: it starts "בטענה ל..." or "בטענה ש..."
 // (CLAIM below; the 22.11 deep audit, A1), and ", ללא הודאה" is added only where the court decision says so. The file's `checked` is the date of the last weekly review, even one that changed nothing.
 import fs from "node:fs";
 import path from "node:path";
@@ -34,7 +35,7 @@ export function appCompile(html = fs.readFileSync(path.join(ROOT, "index.html"),
 }
 
 // ---- 1. the file ----
-const KEYS = new Set(["id", "mk", "md", "not", "y", "m", "color", "fuel", "nofuel", "txt", "cc", "ccAny", "age", "made", "nocat", "t", "b", "cond", "st", "until", "url", "low"]);
+const KEYS = new Set(["id", "mk", "md", "not", "y", "m", "color", "fuel", "nofuel", "txt", "cc", "ccAny", "age", "made", "nocat", "t", "b", "cond", "st", "until", "est", "url", "low"]);
 const PAT = ["mk", "md", "not", "color", "fuel", "nofuel", "txt", "made"];
 const yOk = y => Array.isArray(y) && y.length === 2 && y.every(Number.isInteger) && y[0] >= 1990 && y[0] <= y[1] && y[1] <= 2040;
 // mk and md are tested on normS names (capitals, digits and Hebrew letters only): a lower-case letter, a space or a dash outside the pattern syntax never matches
@@ -74,7 +75,7 @@ export function validate(j, stlCompile){
     }
     if (e.cc !== undefined && !(Array.isArray(e.cc) && e.cc.length === 2 && e.cc.every(x => typeof x === "number" && x >= 0) && e.cc[0] <= e.cc[1])) add(id, "cc must be [min, max] engine sizes");
     if (e.age !== undefined && !(Number.isInteger(e.age) && e.age >= 1 && e.age <= 40)) add(id, "age must be whole years, 1 to 40");
-    for (const k of ["ccAny", "low", "nocat"]) if (e[k] !== undefined && typeof e[k] !== "boolean") add(id, `${k} must be true or false`);
+    for (const k of ["ccAny", "low", "nocat", "est"]) if (e[k] !== undefined && typeof e[k] !== "boolean") add(id, `${k} must be true or false`);
     for (const k of ["t", "b", "cond"]) {
       if (typeof e[k] !== "string" || e[k].trim().length < 3) add(id, `${k} (text) is missing`);
       else if (/[<>]/.test(e[k])) add(id, `${k} has < or >`);
@@ -283,11 +284,14 @@ export function describe(oldJ, newJ){
   const added = [...n.values()].filter(e => !o.has(e.id)), gone = [...o.values()].filter(e => !n.has(e.id));
   const changed = [...n.values()].filter(e => o.has(e.id) && JSON.stringify(o.get(e.id)) !== JSON.stringify(e));
   if (!added.length && !gone.length && !changed.length) return "";
-  // entries whose title wording alone changed (29.11: every title reworded as the suit's claim) take one line, not one each
-  const worded = changed.filter(e => JSON.stringify({...o.get(e.id), t: e.t}) === JSON.stringify(e)), many = worded.length > 1;
+  // entries whose title wording alone changed (29.11: every title reworded as the suit's claim) take one line, not one each, and those where
+  // only a date did that nobody sees (our estimate, or a deal that waits for the court) take one too, and alone they are no news (24.12.2026)
+  const same = (a, b, skip) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => skip.includes(k) || JSON.stringify(a[k]) === JSON.stringify(b[k]));
+  const worded = changed.filter(e => same(o.get(e.id), e, ["t"])), dated = changed.filter(e => (e.est || e.st === "wait") && same(o.get(e.id), e, ["est", "until"])), folded = [...(worded.length > 1 ? worded : []), ...dated];
+  if (!added.length && !gone.length && dated.length === changed.length) return "";
   return msg({kind: "done", area: "data", title: "הסדרי הפשרה עודכנו באפליקציה ובאתר", text: [
-    ...added.map(e => "נוסף: " + esc(line(e)) + site(e)), ...changed.filter(e => !many || !worded.includes(e)).map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "") + (o.get(e.id).url !== e.url ? site(e) : "")),
-    ...(many ? [`עודכן נוסח הכותרת ב-${worded.length} הסדרים`] : []), ...gone.map(e => "הוסר: " + esc(line(e))),
+    ...added.map(e => "נוסף: " + esc(line(e)) + site(e)), ...changed.filter(e => !folded.includes(e)).map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "") + (o.get(e.id).url !== e.url ? site(e) : "")),
+    ...(worded.length > 1 ? [`עודכן נוסח הכותרת ב-${worded.length} הסדרים`] : []), ...(dated.length ? [`עודכן מועד משוער, שלא מוצג, ב${dated.length === 1 ? "הסדר אחד" : `-${dated.length} הסדרים`}`] : []), ...gone.map(e => "הוסר: " + esc(line(e))),
     `סך הכול ${n.size} הסדרים.`].join("\n"), what: ""});
 }
 
@@ -316,6 +320,8 @@ function selftest(){
   ok(v({cond: "תקף 12 חודשים ממועד הזכאות."}).length === 1 && v({b: "בעלי הרכב זכאים להחלפה."}).length === 1 && v({t: "בטענה שבעלי הרכב זכאים להחזר"}).length === 1, "זכאי, זכאים and זכאות are caught in any text");
   ok(v({colour: "לבן"}).length === 1, "unknown field is caught");
   ok(v({st: "approved"}).length === 1, "unknown status is caught");
+  ok(v({est: true}).length === 0 && v({est: "yes"}).length === 1, "est is true or false");
+  ok(j.items.every(e => !(e.est && e.st === "wait")) && j.items.filter(e => e.est).length > 0, "est marks approved deals only: one that waits for the court has no last date at all");
   ok(v({m: [{y: [2010, 2012]}]}).length === 1, "m alternative without md/not is caught");
   ok(validate({updated: "2026-10-19", items: [base, base]}, stlCompile).length === 1, "duplicate id is caught");
   ok(v({made: "סלובקיה"}).length === 0 && v({made: "סלובקיה("}).length >= 1, "made is a pattern");
@@ -388,6 +394,9 @@ function selftest(){
   ok(/עודכן נוסח הכותרת ב-2 הסדרים/.test(d3) && (d3.match(/עודכן: /g) || []).length === 1 && /סך הכול 3/.test(d3), "describe: title-only rewording is one line, another change keeps its own: " + d3);
   const d1 = describe({items: [base]}, {items: [{...base, t: "בטענה לכותרת אחרת"}]});
   ok(/עודכן: בטענה לכותרת אחרת/.test(d1) && !/נוסח הכותרת/.test(d1), "describe: one reworded title keeps its own line");
+  const de = describe({items: three}, {items: three.map((e, i) => ({...e, est: true, ...(i === 1 ? {until: "2027-09-30"} : {}), ...(i === 2 ? {cond: "תנאים אחרים"} : {})}))});
+  ok(/עודכן מועד משוער, שלא מוצג, ב-2 הסדרים/.test(de) && (de.match(/עודכן: /g) || []).length === 1, "describe: entries where only the estimated date changed are one line: " + de);
+  ok(describe({items: [{...base, st: "wait"}, base]}, {items: [{...base, st: "wait", until: "2027-09-30"}, base]}) === "" && describe({items: [{...base, est: true}]}, {items: [{...base, until: "2027-03-01"}]}) !== "", "describe: a date nobody sees is no news alone, a stated one is");
   ok(d.startsWith("<b>✅ בוצע · נתונים</b>") && d.includes("👌"), "describe in the Telegram standard");
   ok(issueHe("none honda-oil") === "כלל שלא מתאים לאף דגם: honda-oil" && issueHe("source down: TheCar (1)") === "מקור חדשות שלא ענה: TheCar (1)" && issueHe("news כותרת") === "כתבה חדשה לבדיקה: כותרת", "issue keys in words");
   console.log(fails ? `${fails} failed` : "settlements selftest ok");
