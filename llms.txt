@@ -27,6 +27,7 @@
 - [מדריך לקנייה בטוחה של רכב יד שנייה](https://luchit.app/guide/buy-used-car/)
 
 ## על לוחית
+- [מה זה לוחית](https://luchit.app/about/)
 - [תנאי שימוש](https://luchit.app/terms/)
 - [מדיניות פרטיות](https://luchit.app/privacy.html)
 - [הצהרת נגישות](https://luchit.app/accessibility/)
