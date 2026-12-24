@@ -537,6 +537,9 @@ section[style*="--n:3"] .cmp-k{font-size:.8125rem}
 .cmp-top>span{min-width:0;overflow:hidden}
 .cmp-h .x{flex:0 0 auto;margin-inline-end:-6px;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--muted);display:grid;place-items:center}
 .cmp-h .x svg.i{width:16px;height:16px}
+/* three side by side on a phone: the x moves under the text, so an 8-digit number shows whole and every x is inside its own card (audit 24.12.2026) */
+@media (max-width:540px){section[style*="--n:3"] .cmp-h{padding-bottom:36px}section[style*="--n:3"] .cmp-h .x{position:absolute;inset-inline-end:2px;bottom:0;margin:0}section[style*="--n:3"] .cmp-h .mini-plate{font-size:.7rem;padding:1px 3px}section[style*="--n:3"] .cmp-h .mini-plate i{display:none}}
+@media (max-width:340px){section[style*="--n:3"] .cmp-h{padding-inline:4px}section[style*="--n:3"] .cmp-h .mini-plate{padding:1px}}
 .cmp-h .tag{font-size:.8125rem;font-weight:700;color:var(--t-violet);background:var(--t-violet-bg);border-radius:999px;padding:0 8px}
 .cmp-sec{grid-column:1/-1;font-weight:800;font-size:.875rem;color:var(--tc);padding-top:14px!important}
 .in-alt{display:flex;flex-wrap:wrap;gap:8px}.in-alt .in-btn{flex:1 1 0;min-width:max-content}   /* side by side, or one under the other when a large font size needs it */
@@ -1276,7 +1279,7 @@ const termShape = t => { t = String(t || "").trim(); if (!t) return ""; const he
 function safeTerm(t){ t = String(t || "").trim().toLowerCase().slice(0, 40); if (/[^a-z\u05d0-\u05ea0-9 \-]/.test(t) || (t.match(/[a-z\u05d0-\u05ea]/g) || []).length < 2 || t.replace(/[^0-9]/g, "").length >= 5) return ""; return t; }
 const simpleOn = () => { try { return localStorage.getItem("simpleView") === "1"; } catch { return false; } };
 /* automated browsers (test tools, Google's page checks, crawlers that run scripts) are not users: they never count */
-const BOT_UA = /(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer|externalhit|meta-external/i;
+const BOT_UA = /(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer|externalhit|meta-external|facebookcatalog/i;
 const analyticsOn = () => { if (navigator.webdriver || BOT_UA.test(navigator.userAgent || "")) return false; try { return localStorage.getItem("analyticsOff") !== "1"; } catch { return true; } };
 /* wording experiments (run by the Experimenter workflow): each device keeps one random variant; experiments.json on the site may name a winner or switch an experiment off.
    Only texts are tested. Variant 0 is the control. Exposure and result events carry exp + exp_v so GA4 can compare the variants. */
@@ -2055,7 +2058,15 @@ async function copyText(t, label, fem, said){   // said: the whole message for a
    and when a car is on screen its plate rides along, so the app's first launch opens the same car */
 /* the campaign a visit arrived with (utm_source=tiktok …) is kept for the session, without any identifier, so the Play link and the install
    click carry the real source; first link wins */
-const FT = (() => { try { const prev = sessionStorage.getItem("ft"); if (prev) return JSON.parse(prev); const q = new URLSearchParams(location.search), clean = (k, n) => (q.get(k) || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, n); const s = srcName(q.get("utm_source")); if (!s || s === "share" || s === "luchitapp") return null; const o = {s, m: clean("utm_medium", 12) || "web", c: clean("utm_campaign", 24)}; sessionStorage.setItem("ft", JSON.stringify(o)); return o; } catch { return null; } })();
+const FT = (() => {
+  // storage can be blocked (cookies off, some in-app browsers): the address is read on its own, so the visit keeps its tag then too
+  const kept = (() => { try { return JSON.parse(sessionStorage.getItem("ft") || "null"); } catch { return null; } })(); if (kept) return kept;
+  const q = new URLSearchParams(location.search), clean = (k, n) => (q.get(k) || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, n), s = srcName(q.get("utm_source"));
+  if (!s || s === "share" || s === "luchitapp") return null;
+  const o = {s, m: clean("utm_medium", 12) || "web", c: clean("utm_campaign", 24)};
+  try { sessionStorage.setItem("ft", JSON.stringify(o)); } catch { return o; }
+  return o;
+})();
 const playWeb = c => {
   let plate = ""; try { plate = current && current.plate && current.kind !== "model" ? current.plate : ""; } catch {}
   let ref = FT ? `utm_source=${FT.s}&utm_medium=${FT.m}&utm_campaign=${FT.c || c}&utm_content=${c}` : "utm_source=luchit.app&utm_medium=web&utm_campaign=" + c;
@@ -3607,7 +3618,7 @@ const REPORT_TABS = [["overview","סקירה"],["buy","קנייה"],["recalls","
 const recTabOf = D => D.kind === "model" || D.recalls.length ? "ריקולים" : (D.isCancelled ? [] : settlementsFor(D)).length ? "הסדר פשרה" : "";
 
 /* a reload or Back that re-opens the car already on screen is not a new check: it is counted as lookup_repeat, so car_lookup stays one per check */
-let lookupAgain = false, demoVia = "";
+let lookupAgain = false, demoVia = "", listBack = null;
 /* a plate of the wrong length: the field says so to a screen reader (aria-invalid, pointing at the message) until it is typed in again (accessibility review 12.11.2026) */
 function plateInvalid(){ const f = $("#plate"); if (!f) return; f.setAttribute("aria-invalid", "true"); f.setAttribute("aria-describedby", "plateErr"); f.addEventListener("input", () => { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); }, {once: true}); }
 async function lookup(raw){
@@ -5718,7 +5729,7 @@ function hitsOf(text, keepYears){
   return hits.size ? {list: [...hits.values()].sort((a, b) => (b.low >= 2.4) - (a.low >= 2.4) || b.fin - a.fin || b.e.y1 - a.e.y1)} : null;
 }
 /* smart (sound-matched) queries first, then the plain words as before */
-let searchFuzzy = false;   // the last search found no exact fit: the list is shown as "did you mean"
+let searchFuzzy = false;   // the last search found no exact fit: the list is shown as "did you mean" ("new": the budget fits no new car, the list is by the name)
 async function searchModelRows(text, words, filters, limit, signal){
   const sq = smartQueries(text); searchFuzzy = false;
   if (sq) {
@@ -5877,7 +5888,7 @@ function newestPrices(l){
   return l.filter(e => e.py === y || y === Y && now.getMonth() < 3 && e.py === y - 1);
 }
 /* words that name no car: "רכב היברידי", "מכונית עד 120 אלף" found nothing */
-const FILLER = /^(ה?רכב(ים)?|ה?מכונית|ה?מכוניות|אוטו|דגם|דגמים|חדש(ה|ים)?|יד|שני[יה]ה?|משומש(ת|ים)?|זול(ה|ים)?|טוב(ה|ים)?|הכי|עם|של|או|מחפש(ת|ים)?|רוצה|אני|קטנ?(ה|ים)?|קטן|נוחה?|חסכוני(ת)?|אמינה?|מרווח(ת)?|עירוני(ת)?|לעיר|למשפחה|ראשו(ן|נה)|לנהגת?|נהגת?|ש"ח|₪|אלף)$/;
+const FILLER = /^(ה?רכב(ים)?|ה?מכונית|ה?מכוניות|אוטו|דגם|דגמים|חדש(ה|ים)?|יד|שני[יה]ה?|משומש(ת|ים)?|זול(ה|ים)?|טוב(ה|ים)?|הכי|עם|של|או|מחפש(ת|ים)?|רוצה|אני|קטנ?(ה|ים)?|קטן|נוחה?|חסכוני(ת)?|אמינה?|מרווח(ת)?|עירוני(ת)?|לעיר|למשפחה|ראשו(ן|נה)|לנהגת?|נהגת?|אוטומטי?ת?|ידנית?|ש"ח|₪|אלף)$/;
 function filterGroups(F, anyYear){
   if (!MODELIDX) return [];
   // the other words are a maker or a model, read as the search itself reads them: "טויוטה היברידי" listed 111 models, Audi first, and "טוסון היברידי" none
@@ -6011,7 +6022,7 @@ async function runModelSearch(){
   }
   if (mCtrl) mCtrl.abort(); mCtrl = new AbortController(); const signal = mCtrl.signal;
   msg.textContent = "מחפשים…"; renderQuick();
-  let sq = null;
+  let sq = null, byName = null;
   try {
     await Promise.race([loadModelIndex(), new Promise(r => setTimeout(r, 2500))]);
     if (signal.aborted) return;
@@ -6025,12 +6036,14 @@ async function runModelSearch(){
         const L = mGroups.length ? null : localGroups(F.say) || localGroups(F.rest.join(" "));
         if (L) { mGroups = byFit(bestOf(L).map(x => ({...x, pop: popOf(x.make, x.base)}))); mNote = ""; searchFuzzy = true; }
       }
-      showGroups(); return;
+      // a budget is held against the list prices of new cars: "קורולה 2018 עד 70 אלף" gets the model by its name, and is told why
+      const say = F.say.replace(/(^| )(19|20)\d\d(?= |$)/g, " ").trim(); byName = !mGroups.length && F.maxP && say.length > 1 ? findGroups(say) : null;
+      if (!byName || byName.fuzzy) { showGroups(); return; }
     }
     mNote = "";
-    const L = mPending ? null : findGroups(q);
+    const L = byName || (mPending ? null : findGroups(q));
     if (L) {
-      searchFuzzy = L.fuzzy;
+      searchFuzzy = byName ? "new" : L.fuzzy;
       await Promise.race([loadModelStats().catch(() => null), new Promise(r => setTimeout(r, 1200))]); if (signal.aborted) return;
       mGroups = byFit(L.groups.map(x => ({...x, pop: popOf(x.make, x.base)}))); mShowAll = false; showGroups(); return;
     }
@@ -6064,9 +6077,9 @@ function showGroups(){
   const msg = $("#compareMsg"), shown = mShowAll ? mGroups : mGroups.slice(0, MODEL_SHOWN), rest = mGroups.length - shown.length;
   clearTimeout(nrTimer);
   if (!mGroups.length) { const term = mqTerm(), kind = mNote ? "budget" : "model"; nrTimer = setTimeout(() => { if (mGroups.length || mqTerm() !== term || nrLast === kind + term) return; nrLast = kind + term; track("search_no_result", {kind, term: termShape(term)}); /* the typed text itself is not sent (it can hold a name), only its shape */ }, 2500); }
-  msg.textContent = mGroups.length ? (searchFuzzy && !mNote ? "לא נמצא בדיוק. אולי התכוונתם:" : "") : (mNote ? "לא נמצאו דגמים שמתאימים לתנאים. נסו תקציב גבוה יותר או פחות תנאים." : "לא נמצאו דגמים. נסו שם אחר, למשל שם הדגם באנגלית.");
+  msg.textContent = mGroups.length ? (searchFuzzy && !mNote ? (searchFuzzy === "new" ? "התקציב נבדק רק מול מחירון של רכב חדש, ולכן אלה הדגמים לפי השם:" : "לא נמצא בדיוק. אולי התכוונתם:") : "") : (/₪/.test(mNote) ? "לא נמצאו דגמים חדשים שמתאימים לתנאים. התקציב נבדק מול מחירון של רכב חדש. לרכב משומש חפשו את הדגם בלי תקציב." : mNote ? "לא נמצאו דגמים שמתאימים לתנאים. נסו פחות תנאים." : "לא נמצאו דגמים. נסו שם אחר, למשל שם הדגם באנגלית.");
   let lastMake = null;
-  $("#mres").innerHTML = (mNote && mGroups.length ? `<div class="qsec" style="margin-top:0">${pl(mGroups.length, "דגם אחד", "דגמים")}: ${esc(mNote)}</div>` : "") + shown.map(x => (x.make !== lastMake ? (lastMake = x.make, `<div class="qsec">${esc(x.make)}</div>`) : "") + `<button type="button" class="row" data-mg="${mGroups.indexOf(x)}"><span class="t"><b>${esc(niceModel(x.model))}</b><small>${isFinite(x.from) ? (x.from === x.to ? x.from : `<span dir="ltr">${x.from}–${x.to}</span>`) : ""}${x.price ? ` · החל מ-${fmtN(x.price)} אלף ₪` : ""}</small></span>${ico("chev")}</button>`).join("")
+  $("#mres").innerHTML = (mNote && mGroups.length ? `<div class="qsec" style="margin-top:0">${pl(mGroups.length, "דגם אחד", "דגמים")}: ${esc(mNote)}${mGroups[0].price ? " · מחירון רכב חדש" : ""}</div>` : "") + shown.map(x => (x.make !== lastMake ? (lastMake = x.make, `<div class="qsec">${esc(x.make)}</div>`) : "") + `<button type="button" class="row" data-mg="${mGroups.indexOf(x)}"><span class="t"><b>${esc(niceModel(x.model))}</b><small>${isFinite(x.from) ? (x.from === x.to ? x.from : `<span dir="ltr">${x.from}–${x.to}</span>`) : ""}${x.price ? ` · החל מ-${fmtN(x.price)} אלף ₪` : ""}</small></span>${ico("chev")}</button>`).join("")
     + (rest > 0 ? `<button type="button" class="more" data-more="1">${mNote ? `עוד ${rest} דגמים` : `עוד ${rest} דגמים`}</button>` : "");
   renderQuick();
 }
@@ -6508,7 +6521,7 @@ $("#out").addEventListener("click", ev => {
     if (b.dataset.url.startsWith(PLAY_URL)) track("web_install_click", FT ? {via: FT.s} : {});
     track("link_out", {kind: "other"}); openExternal(b.dataset.url); return;
   }
-  if (b.dataset.open) { demoVia = b.closest(".try") ? "home" : "list"; run(b.dataset.open); return; }
+  if (b.dataset.open) { listBack = b.closest("#bulkOut") ? {p: b.dataset.open, y: window.scrollY} : null; demoVia = b.closest(".try") ? "home" : "list"; run(b.dataset.open); return; }
   if (b.dataset.bell) { const list = store.get("savedVehicles"), it = list.find(x => x.plate === b.dataset.bell); // the switch as drawn: on only for a car inside the plan's alert slots
     const on = !!it && it.alerts !== false && (!PRO_LOCK || trackedOk(it.plate));
     if (it && !on && list.filter(x => x.alerts !== false).length >= alertCap()) { toast(`התראות ליותר מ-${alertCap()} רכבים זמינות בחבילה גבוהה יותר`); return; } if (it) { it.alerts = !on; track("alerts_toggle", {on: it.alerts !== false ? "1" : "0"}); store.set("savedVehicles", list); toast(it.alerts === false ? "ההתראות לרכב הזה כבויות" : "תקבלו התראות על הרכב הזה"); refreshView(); } return; }
@@ -7586,7 +7599,12 @@ async function checkSaved(){
     const set = k => PLATE_SETS.find(x => x.key === k); let changed = false;
     // 20 cars a run, the ones checked longest ago first, so every car of a long list gets its turn
     const due = store.get("savedVehicles").filter(s => !(s.checked && Date.now() - s.checked < 864e5)).sort((a, b) => (a.checked || 0) - (b.checked || 0)).slice(0, 20);
+    // on a day the settlements list changed every car is read in full (11-18 requests, 8 cars took 94 in ten seconds): it keeps the ministry's pace, so
+    // the car the person checks meanwhile is not the one refused (audit 24.12.2026)
+    const deep = due.length && plan() !== "free" && prefOn("settlement") && await loadSettlements();
     for (const s of due) {
+      const room = deep && (s.stlSig !== STL_SIG || s.stlCar === undefined) ? 16 : 4;
+      await dsRoom(room);
       try {
         // each car from its own register (motorcycle, heavy, import...); a car saved before the register was kept starts from the active one
         const reg = (set(s.reg) || {}).role === "main" ? set(s.reg) : set("active");
@@ -7635,6 +7653,7 @@ async function checkSaved(){
         for (const k of OWNER_KEYS) { if (k in cur) it[k] = cur[k]; else delete it[k]; }
         Object.assign(cur, it); store.set("savedVehicles", now);
       } catch { try { const now = store.get("savedVehicles"), cur = now.find(x => x.plate === s.plate); if (cur) { cur.checked = Date.now() - 864e5 + 36e5; store.set("savedVehicles", now); } } catch {} }   // a check that threw is asked again in an hour, not at once: the web "הרכבים שלי" draws again after a run and would start it over
+      finally { dsFree(room); }
     }
     // the screen is drawn again after the run (the run is over by then, so it does not start another); on the web "הרכבים שלי" also
     // when nothing changed, so its "בודקים עכשיו" line turns into the time of the check
@@ -7719,11 +7738,13 @@ function refreshView(){
   if (s === "home") renderHome(); else if (s === "cars") renderCars(); else renderAlerts();
   window.scrollTo({top: y});
 }
-/* back from a car page: to the tab it was opened from */
+/* back from a car page: to the tab it was opened from, and to the list check when the car was opened in its table */
 function leaveCar(){
+  const lb = listBack && BULK.length && current && String(current.plate) === listBack.p ? listBack : null; listBack = null;
   current = null; currentTab = "overview"; fileIntent = false; addIntent = false; parked = null;
   try { history.replaceState(history.state, "", location.pathname); } catch {}
-  if (view === "cars") { renderCars(); window.scrollTo({top: carsY}); }
+  if (lb) { renderBulk(); window.scrollTo({top: lb.y}); }
+  else if (view === "cars") { renderCars(); window.scrollTo({top: carsY}); }
   else if (view === "alerts") { renderAlerts(); window.scrollTo({top: 0}); }
   else goHome();
 }
@@ -8390,7 +8411,7 @@ function bulkTable(running, total){
   const skip = BULK_SKIP.length ? `<p class="note bulk-over">${pl(BULK_SKIP.length, "שורה אחת לא זוהתה", "שורות לא זוהו")} כמספר רישוי: ${BULK_SKIP.slice(0, 2).map(x => `"<bdi>${esc(x.length > 40 ? x.slice(0, 40) + "…" : x)}</bdi>"`).join(", ")}${BULK_SKIP.length > 2 ? " ועוד" : ""}.</p>` : "";
   // under the plate, what the page of the car says first about it: its state, a possible recall of the model, a register that did not answer
   const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}" style="font-weight:700">${esc(t.join(" · "))}</small>` : "")([r.state, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean));
-  return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
+  return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…${total > 10 ? " קצב הבדיקות מול משרד התחבורה מוגבל, ולכן רשימה ארוכה יכולה לקחת כמה דקות." : ""}</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>בלי ממצא</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נמצאו</div>` : ""}${unc ? `<div><b>${unc}</b>לא נבדקו</div>` : ""}</div>
     <table class="dtab"><tr><th style="width:100%">לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
     ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. מספר ידיים, ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
@@ -8464,6 +8485,7 @@ async function runBulk(btn){
   const ac = new AbortController(), queue = plates.map(p => ({p, again: 0, at: 0}));
   const add = D => { BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
   let miss = 0;   // cars in a row that came out «לא נבדק»
+  { const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); }   // at once: the first car can take a minute when the last minute was busy
   try {
     const {need, down} = await bulkPreload(plates);
     // a car starts only when the last minute leaves room for its requests (dsRoom). A car that came out «לא נבדק» goes once more to the end of the list;
@@ -8542,7 +8564,7 @@ async function bulkPdf(btn){
     const b = bizProfile(), has = !!b.name, today = dmy(Date.now());
     const el = document.createElement("div"); el.className = "report pdf";
     el.innerHTML = (has ? bizHead(b) : brandHead()) + `<div class="rep-head"><b>בדיקת רשימת רכבים</b><span>${pl(BULK.length, "רכב אחד", "רכבים")} · ${today}</span></div><section class="card">${bulkTable(false).replace(/<div class="bulk-acts">.*$/s, "")}</section><p class="rep-foot">${has ? bizFoot(b) : "המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il. " + BRAND_FOOT}</p>`;
-    el.querySelectorAll("button.lnk").forEach(x => { const s = document.createElement("span"); s.innerHTML = x.innerHTML; x.replaceWith(s); });
+    el.querySelectorAll("button.lnk").forEach(x => { const s = document.createElement("span"); s.innerHTML = x.innerHTML; s.querySelectorAll("small").forEach(y => { y.style.display = "block"; }); x.replaceWith(s); });
     el.querySelectorAll(".bulk-over").forEach(x => x.remove());   // the screen's note on a longer list is not part of the report, which may carry a business's name
     inlineIcons(el);
     const {canvas, breaks} = await captureEl(el, ".card, tr, .rep-foot");
@@ -8812,6 +8834,18 @@ $("#out").addEventListener("keydown", ev => {
   else if (ev.key === "Home") i = 0; else if (ev.key === "End") i = tabs.length - 1; else return;
   ev.preventDefault(); tabs.forEach(b => b.tabIndex = -1); tabs[i].tabIndex = 0; tabs[i].focus();
 });
+/* A press that draws the screen again takes the pressed button with it, and the focus fell to the top of the page: it goes to the same button of the
+   new screen, found by its data attributes (WCAG 2.4.3, audit 24.12.2026). A button that is gone for good is left alone. */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("#out button, #chead button"); if (!b || document.activeElement !== b) return;
+  const at = b.closest("#chead") ? "#chead" : "#out", key = [...b.attributes].filter(x => x.name.startsWith("data-")).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join(""); if (!key) return;
+  setTimeout(() => {
+    if (b.isConnected || document.activeElement && document.activeElement !== document.body) return;
+    const n = [...document.querySelectorAll(`${at} button${key}`)].find(e => e.getClientRects().length); if (!n) return;
+    n.focus({preventScroll: true});
+    const d = document.activeElement !== n && n.closest("details"); if (d) d.querySelector("summary").focus({preventScroll: true});
+  }, 0);
+}, true);
 /* Dialogs: while one is open the page behind it is inert, Tab stays inside it, focus moves in on open and back to the opener on close. */
 (() => {
   const sheets = [...document.querySelectorAll(".sheet[role=dialog]")]; let opener = null, openNow = null, lastOut = null;
@@ -8826,7 +8860,9 @@ $("#out").addEventListener("keydown", ev => {
       openNow = top;
       if (!top.contains(document.activeElement)) { const f = focusables(top); (f.find(e => e.id === "mq") || f[0] || top).focus(); }
     } else if (!top && openNow) {
-      openNow = null; const o = opener; opener = null;
+      openNow = null; let o = opener; opener = null;
+      // the button that opened it was drawn again behind it
+      if (o && !o.isConnected && o.dataset.act) o = [...document.querySelectorAll(`[data-act="${o.dataset.act}"]`)].find(e => e.getClientRects().length);
       if (o && o.isConnected && o !== document.body && (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".sheet"))) try { o.focus({preventScroll: true}); } catch {}
     }
   };
