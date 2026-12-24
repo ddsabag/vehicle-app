@@ -616,7 +616,7 @@ async function getFlashes() {
     const it = (stRaw.items || {})[e.k] || {}, u = it.u, link = Array.isArray(u) && typeof u[0] === "string" && u[0].startsWith("https://") ? u[0] : "";
     const done = e.a === "fixed" ? "✅ טופל: " : e.a === "quiet" && it.out === "self" && it.outAt === e.t ? "✅ תוקן לבד: " : "";
     const l = done ? "info" : e.sc === "fail" ? "alert" : e.sc === "wait" ? "wait" : "info";
-    const q = l !== "alert" ? 0 : it.open === false && Date.parse(it.outAt) >= Date.parse(e.t) ? 2 : e.a === "quiet" ? 1 : 0;
+    const q = l === "info" ? 0 : it.open === false && Date.parse(it.outAt) >= Date.parse(e.t) ? 2 : l === "alert" && e.a === "quiet" ? 1 : 0;
     return { t: e.t, k: RKIND(e.k), l, x: done + e.he, ...(q ? { q } : {}), ...(link ? { u: link } : {}) };
   }).filter(r => !own.some(f => f.k === r.k && (f.l === "info") === (r.l === "info") && Math.abs(at(f) - at(r)) < 600e3)) : [];
   if (stRaw) {
@@ -2134,7 +2134,7 @@ REG.pages={name:"דפים בגוגל",dept:"seo",def:"כמה מדפי האתר �
 REG.googleChecks={name:"בדיקות באתר שהגיעו מחיפוש",dept:"seo",def:"בדיקות רכב באתר שנעשו בכניסה שהגיעה מגוגל או ממנוע חיפוש אחר.",how:"גוגל אנליטיקס: בדיקות באתר לפי מקור הכניסה, 7 ימים מלאים.",src:"גוגל אנליטיקס",owner:"SEO",
  calc(C){const B=C.W&&C.W.bySource,v=B?((B[0].google||[0,0])[1]+(B[0].search||[0,0])[1]):null,p=B?((B[1].google||[0,0])[1]+(B[1].search||[0,0])[1]):null,vis=B?((B[0].google||[0,0])[0]+(B[0].search||[0,0])[0]):null;
   return {s:B?"ref":"nodata",v,big:n(v),unit:"בדיקות",dl:delta(v,p),lines:[B?"מתוך <b>"+n(vis)+"</b> כניסות מחיפוש":"גוגל אנליטיקס לא ענה על המקורות"],win:rng(C.W&&C.W.W),foot:"האתר מוסר מקור מ-20.10"}}};
-REG.visits={name:"כניסות לאתר בשבוע",dept:"marketing",def:"כמה פעמים נכנסו לעמוד הראשי של האתר בשבוע, זה שבו בודקים רכב. מי שרענן את הדף או חזר באותו ביקור נספר פעם אחת.",how:"גוגל אנליטיקס, 7 ימים מלאים. נספר רק העמוד הראשי: מי שנכנס ישר לדף דגם, למדריך או למגזין נספר כאן רק אם עבר משם לעמוד הראשי. Cloudflare סופר ביקורים בכל דפי האתר, לפי מדגם.",src:"גוגל אנליטיקס, Cloudflare",owner:"שיווק",
+REG.visits={name:"כניסות לאתר בשבוע",dept:"marketing",def:"כמה פעמים נכנסו לעמוד הראשי של האתר בשבוע, זה שבו בודקים רכב. מי שרענן את הדף או חזר באותו ביקור נספר פעם אחת.",how:"גוגל אנליטיקס, 7 ימים מלאים. נספר רק העמוד הראשי: מי שנכנס ישר לדף דגם, למדריך או למגזין נספר כאן רק אם עבר משם לעמוד הראשי. פתיחות של מערכות אוטומטיות לא נספרות. Cloudflare סופר ביקורים בכל דפי האתר, לפי מדגם.",src:"גוגל אנליטיקס, Cloudflare",owner:"שיווק",
  calc(C){const ev=C.ev,ge=C.ge,E0=C.E0,E1=C.E1,E2=C.E2,W=C.W,v=ev?ge(E0,"web_visit"):null,p=ev?ge(E1,"web_visit"):null,S7=W&&W.sources,tot=S7?S7.reduce((a,r)=>a+r[1],0):null;
   const SRC=h=>!h?"בלי אתר מפנה (הקלדה, וואטסאפ, הודעות)":/google\./.test(h)?"גוגל":/bing\.|duckduckgo|yahoo|ecosia|yandex/.test(h)?"מנועי חיפוש אחרים":/whatsapp|^wa\.me$/.test(h)?"וואטסאפ":/facebook|^fb\.|^l\.fb\./.test(h)?"פייסבוק":/instagram/.test(h)?"אינסטגרם":/tiktok/.test(h)?"טיקטוק":/youtube|^youtu\.be$/.test(h)?"יוטיוב":/^t\.co$|twitter|^x\.com$/.test(h)?"X (טוויטר)":/linkedin|^lnkd\.in$/.test(h)?"לינקדאין":/telegram|^t\.me$/.test(h)?"טלגרם":/luchit\.app/.test(h)?"מתוך האתר":h;
   const agg=(arr,f)=>{const m={};(arr||[]).forEach(r=>{const k=f(r[0]);m[k]=(m[k]||0)+r[1]});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
@@ -2189,7 +2189,7 @@ REG.store={name:"Google Play",dept:"release",def:"האם אפשר להתקין �
    drill:[RL&&RL.list&&RL.list.length?{h:"גרסאות בחנות",html:'<ul class="kv">'+RL.list.map(r=>kv(esc(r.name||"")+(r.code?' <small class="flat">('+n(r.code)+")</small>":""),(RS[r.state]||[esc(r.state||"")])[0])).join("")+"</ul>"}:null]}}};
 REG.rating={name:"דירוג בחנות",dept:"release",def:"הדירוג הממוצע ב-Google Play ומספר הדירוגים, מאז ההשקה.",how:"דוחות Google Play (באיחור של כמה ימים). תקין: 4.5 ומעלה; נשפט מ-5 דירוגים. היעד של 31.3 (לבקשתך, 19.11): 4.5 ומעלה עם 60 דירוגים.",src:"Google Play",owner:"מוצר ושחרורים",
  calc(C){const RA=C.d.rating&&C.d.rating.ok?C.d.rating:null,s=!RA?"nodata":RA.n<5?"early":RA.avg>=4.5?"ok":"warn",left=RA?Math.max(0,60-RA.n):60;
-  return {s,w:s==="warn"?"מתחת ל-4.5":"",tt:"התנאי ל-31.3: 4.5 ומעלה ו-60 דירוגים",v:RA?RA.avg:null,big:RA&&RA.avg!=null?gF("stars",RA.avg):"-",unit:RA?"★ מתוך 5":"",gl:RA?n(Math.min(100,RA.n/60*100))+"% מהדרך ל-60 דירוגים":"",gp:RA?RA.n/60:0,
+  return {s,at:RA&&RA.at?hm(RA.at):"",w:s==="warn"?"מתחת ל-4.5":"",tt:"התנאי ל-31.3: 4.5 ומעלה ו-60 דירוגים",v:RA?RA.avg:null,big:RA&&RA.avg!=null?gF("stars",RA.avg):"-",unit:RA?"★ מתוך 5":"",gl:RA?n(Math.min(100,RA.n/60*100))+"% מהדרך ל-60 דירוגים":"",gp:RA?RA.n/60:0,
    lines:[RA?"<b>"+n(RA.n)+"</b> דירוגים, "+n(RA.txt)+" מהם עם ביקורת כתובה":"הדירוגים לא הגיעו עכשיו מ-Google Play",RA?(left?"עד היעד של 31.3 (דירוג 4.5 ומעלה ו-60 דירוגים) חסרים עוד <b>"+n(left)+"</b>":"יש מספיק דירוגים ליעד של 31.3 (60)"):"",RA&&RA.own?"הממוצע מחושב מהביקורות":"",RA&&RA.last?"נתון אחרון מ-"+dm(RA.last):""],win:"מאז ההשקה",foot:"Google Play, באיחור של כמה ימים",
    drill:[]}}};
 REG.crashes={name:"קריסות של האפליקציה",dept:"release",def:"כמה פעמים האפליקציה קרסה בשבוע, ובאיזה חלק מהמכשירים שפתחו אותה.",how:"גוגל אנליטיקס: מכשירים שהאפליקציה קרסה בהם, חלקי המכשירים שפתחו אותה בשבוע. תקין: עד 1% מהמכשירים. מעל זה צהוב, ואדום כשגם הקצה הנמוך של הטווח מעל 1.09%, הרף של Google Play. מחושב רק מ-50 מכשירים ומעלה. אחרי שחרור גרסה שומר הקריסות משווה ל-7 הימים שלפניו.",src:"גוגל אנליטיקס",owner:"מוצר ושחרורים",
@@ -2289,7 +2289,7 @@ const chgN=x=>Math.abs(x)<.5?"בלי שינוי":(x>0?"עלייה":"ירידה")
 const vrs=t=>esc(t).replace(/(\d+\.\d+\.\d+)-d(\d+)\b/g,"$1, $2 ימים אחרי העלייה").replace(/\b\d+\.\d+(?:\.\d+)?(?:-[a-z]\w*)?\b/g,'<bdi dir="ltr" class="nw">$&</bdi>');
 function flashList(fl,dept,k){const L=(fl||[]).filter(f=>!dept||(FDEPT[f.k]||"ops")===dept).slice(0,k||12);if(!L.length)return note("הבוטים לא דיווחו על דבר.");
  return '<ul class="kv">'+L.map(f=>{const raw=String(f.x||"").replace(/\s*פירוט:[\s\S]*$/,""),fx=/^\s*✅\s*(טופל|בוצע)?\s*:?\s*/.exec(raw),x=fx?raw.slice(fx[0].length):raw,al=!fx&&(f.l==="alert"||f.l==="wait");
-  return "<li><span>"+(al&&!f.q?'<span class="lv alert">●</span> ':"")+"<b>"+esc(FK[f.k]||f.k)+":</b> "+vrs(x)+(f.u&&/^https:\/\//.test(f.u)?' <a class="nw" href="'+esc(f.u)+'" target="_blank" rel="noopener">לריצה ‹</a>':"")+"<small>"+hm(f.t)+(fx?" · טופל":al&&f.q===2?" · נסגרה":al&&f.q?" · בטיפול":"")+"</small></span></li>"}).join("")+"</ul>"}
+  return "<li><span>"+(al&&!f.q?'<span class="lv alert">●</span> ':"")+"<b>"+esc(FK[f.k]||f.k)+":</b> "+vrs(x)+(f.u&&/^https:\/\//.test(f.u)?' <a class="nw" href="'+esc(f.u)+'" target="_blank" rel="noopener">לריצה ‹</a>':"")+"<small>"+hm(f.t)+(fx?" · טופל":al&&f.q===2?(f.l==="wait"?" · נסגר":" · נסגרה"):al&&f.q?" · בטיפול":"")+"</small></span></li>"}).join("")+"</ul>"}
 REG.auto={name:"שינויים אוטומטיים",dept:"ops",def:"התחומים שבהם הבוטים רשאים לשנות דברים לבד (אוטופיילוט), ומה הם שינו לאחרונה.",how:"יומן האוטופיילוט: מצב כל אזור (פועל, בתצפית, כבוי) והשינויים האחרונים. כל שינוי נבדק אחרי שבוע ומוחזר לבד אם המדד שלו ירד.",src:"יומן האוטופיילוט",owner:"תפעול",
  calc(C){const A=C.d.auto,ZN={A:"לוח החלטות (בדיקות בזמנים קבועים)",B:"שיווק ותוכן",C:"ניסויי ניסוח",D:"הודעות באפליקציה",E:"סידור המסך",SEO:"SEO"},MD={on:["ok","פועל"],observe:["wait","רק צופה, לא משנה"],off:["cal","כבוי"]},RSx={kept:"נשאר",reverted:"הוחזר",pending:"בבדיקה"},on=A?Object.values(A.modes||{}).filter(x=>x==="on").length:null;
   return {s:A?"ref":"nodata",v:on,big:A?n(on):"-",unit:A?"תחומים פעילים מתוך "+n(Object.keys(ZN).length):"",lines:[A?Object.keys(ZN).filter(z=>(A.modes||{})[z]==="on").map(z=>ZN[z]).join(", ")||"אף תחום לא פועל":"אין עדיין יומן שינויים",A&&A.rows&&A.rows.length?(A.rows[0].d?"ב-"+dm(A.rows[0].d)+": ":"לאחרונה: ")+esc(A.rows[0].x||"").slice(0,100):""],win:A&&A.at?"עודכן "+dm(String(A.at).slice(0,10)):"",foot:"אוטופיילוט",
@@ -2305,7 +2305,7 @@ REG.subs={name:"נרשמים למגזין",dept:"strategy",def:"כמה אנשי�
 REG.leads={name:"פניות עסקיות",dept:"strategy",def:"כמה פניות עסקיות הגיעו מהאתר מאז 1.10. לפניות אין יעד עד שמתחילים למכור.",how:"גוגל אנליטיקס, טפסים שנשלחו מדף העסקים מ-1.10.",src:"גוגל אנליטיקס",owner:"אסטרטגיה",
  calc(C){const mo=C.W&&C.W.money,v=mo?mo.leads:null;return {s:v==null?"nodata":"ref",v,tt:"אין יעד",big:n(v),unit:v!=null?"פניות":"",lines:["אין יעד עד שמתחילים למכור","4 פניות הבדיקה של 7.11 לא נספרות"],win:"מ-1.10",foot:"גוגל אנליטיקס"}}};
 REG.installedNow={name:"מותקנת עכשיו",dept:"strategy",def:"על כמה מכשירים בישראל האפליקציה מותקנת עכשיו (הערכה).",how:"Google Play מוסר את מספר המכשירים ביום האחרון שדוחותיו הגיעו; מאז נוספות ההתקנות החדשות פחות ההסרות לפי גוגל אנליטיקס.",src:"Google Play, גוגל אנליטיקס",owner:"אסטרטגיה",
- calc(C){const v=C.inst;return {s:v==null?"nodata":"ref",v,big:v==null?"-":(C.instMin?"לפחות ":"בערך ")+n(v),unit:v!=null?"מכשירים":"",lines:[C.instHow||"אין נתון","כולל הטלפונים שלך ושל הבודקים"],win:"עכשיו",foot:"הערכה"}}};
+ calc(C){const v=C.inst;return {s:v==null?"nodata":"ref",at:C.PS&&C.PS.at?hm(C.PS.at):"",v,big:v==null?"-":(C.instMin?"לפחות ":"בערך ")+n(v),unit:v!=null?"מכשירים":"",lines:[C.instHow||"אין נתון","כולל הטלפונים שלך ושל הבודקים"],win:"עכשיו",foot:"הערכה"}}};
 // the usage table (every action GA4 counted in the two weeks), for the product department
 function usageTable(C){const ev=C.ev,E0=C.E0,E1=C.E1,ge=C.ge,W=C.W;if(!ev)return note("אין נתון מגוגל אנליטיקס.");
  const all=[...new Set([...Object.keys(E0||{}),...Object.keys(E1||{})])].filter(k=>k&&k!=="(not set)"&&(ge(E0,k)||ge(E1,k))).sort((a,b)=>(AUTO[a]?1:0)-(AUTO[b]?1:0)||ge(E0,b)-ge(E0,a)||ge(E1,b)-ge(E1,a)),rows=all.filter(k=>!AUTO[k]).slice(0,14),more=all.filter(k=>!rows.includes(k)),unk=all.filter(k=>!N[k]&&!AUTO[k]);
@@ -2546,6 +2546,10 @@ const PARTX=[["חיפוש בגוגל",d=>!d.seo],["איפה אנשים עוזב�
 function miss(C){const d=C.d,e=d.errors||{},o={},put=(t,x)=>{if(!o[t]||TOUT.test(o[t]))o[t]=x||"-"};
  Object.keys(e).forEach(k=>put(partN(k),e[k]));PARTX.forEach(p=>{if(p[1](d))put(p[0],p[2]?p[2](d):"")});return Object.entries(o)}
 const missT=ms=>"לא התקבלו עכשיו: "+ms.slice(0,3).map(x=>x[0]).join(", ")+(ms.length>3?" ועוד "+n(ms.length-3):"")+". מה שחסר מסומן ב-«-», וננסה שוב בדקות הקרובות.";
+// which stations show the part that did not arrive; "t", "m" and "w": only on the screen of today, of the month, of the week
+const MST={"גוגל אנליטיקס":"visit check inst ret share money","המספרים של השבוע":"visit check inst ret share w","הבדיקות שנכשלו":"check w","הקישורים ששותפו":"share w","המכשירים באפליקציה":"check inst ret w","השמירות לפי כפתור":"ret w",
+ "ההרשמות":"money","מקורות הכניסה לאתר":"visit check w","החזרה לאפליקציה":"ret w","מקורות ההתקנה":"visit inst w","ההתראות לטלפון":"ret w","נתוני 28 הימים":"visit check inst ret share m","חיפוש בגוגל":"visit","הכניסות לפי Cloudflare":"visit w","הספירה החיה של היום":"visit check inst share t","היעדים":"check","ההתקנות מ-Google Play":"inst"};
+function missSt(C,g){const w=TD()?"t":MO()?"m":"w";return miss(C).filter(x=>{const s=(MST[x[0]]||"").split(" "),q=s[s.length-1];return s.includes(g)&&(q.length>1||q===w)})}
 // ---- the layout's screens: home, a station, what waits for Dudu
 const qsc=s=>s==="bad"||s==="warn"||s==="ok"?s:"nt";
 const qpc=x=>Math.round(Math.abs(x)*100)+"%";
@@ -2593,8 +2597,11 @@ const w28=C=>"28 ימים"+(mwin(C)?", "+mwin(C):""),wkL=C=>wkS(C)?"השבוע: 
 const mwin=C=>C.W&&C.W.M?dm(C.W.M[0])+" עד "+dm(C.W.M[1]):"";
 const w4=(C,g)=>{const a=w5(C,g);return a&&a.length>=4?a.slice(-4):null};
 // the 28 days before, in words only: no colour and no goal. "" when the count by day does not reach that far, or when a new way of counting lies inside
+// the day the site stopped counting openings by automatic systems (Facebook's servers open every link that is posted on it). A comparison of visits
+// with this day inside shows the counting too, so a fall in it is not coloured, and says why
+const VBRK="2026-12-25",vbrk=(from,to)=>from<VBRK&&VBRK<=to;
 const B28={check:["car_lookup",SITE_FROM],visit:["web_visit","2026-10-19"],inst:["first_open",""]};
-const was28=(C,g)=>{const x=B28[g],e=C.end;if(!x||!e||(x[1]&&addD(e,-55)<x[1]))return "";const a=C.wsum(x[0],e,28),b=C.wsum(x[0],addD(e,-28),28);if(a==null||!b)return "";return (cntBig(a,b)?qpc((a-b)/b)+(a<b?" פחות":" יותר")+" מ-28 הימים שלפניהם":"קרוב ל-28 הימים שלפניהם")+" ("+n(b)+")"};
+const was28=(C,g)=>{const x=B28[g],e=C.end;if(!x||!e||(x[1]&&addD(e,-55)<x[1]))return "";const a=C.wsum(x[0],e,28),b=C.wsum(x[0],addD(e,-28),28);if(a==null||!b)return "";return (cntBig(a,b)?qpc((a-b)/b)+(a<b?" פחות":" יותר")+" מ-28 הימים שלפניהם":"קרוב ל-28 הימים שלפניהם")+" ("+n(b)+")"+(g==="visit"&&a<b&&vbrk(addD(e,-55),e)?", והספירה השתנתה ב-"+dm(VBRK):"")};
 function leadM(C){const t=tmo(C,"checks"),a=w4(C,"check");if(!t)return {t:"עדיין אין נתונים לחודש.",w:""};
  let w=(was28(C,"check")?"<b>"+was28(C,"check")+"</b>. ":"")+(t.lines[0]?esc(t.lines[0])+".":"");
  if(a){const avg=a.reduce((x,o)=>x+o.v,0)/4,last=a[3].v,d=avg?(last-avg)/avg:0;
@@ -2652,9 +2659,9 @@ function liveCard(C){const o=C.d.online,k=o?(o.app||0)+(o.web||0):null,rows=[["c
 function usual(a){const d=[];for(let i=1;i<a.length-1;i++)d.push(Math.abs(a[i]-a[i-1]));d.sort((x,y)=>x-y);const k=d.length;return k<3?null:k%2?d[(k-1)/2]:(d[k/2-1]+d[k/2])/2}
 function wser(C,g){const s=QS[g];if(!s.ser||!C.ENDS||!C.SR||!C.SR[s.ser])return null;const a=[];C.ENDS.forEach(e=>{const x=C.wsum(s.ser,e),p=s.per?C.wsum(s.per,e):1;if(p)a.push(s.per?x/p*100:x)});return a.length>1?a:null}
 // did it move: more than one and a half times the usual week-to-week move; with too few weeks to know the usual, a tenth
-function mvd(C,g){const a=wser(C,g);if(!a||C.end==null)return null;const v=a[a.length-1],p=a[a.length-2],c=v-p,u=usual(a);return {v,p,c,big:u!=null?Math.abs(c)>1.5*u:p?Math.abs(c/p)>=.1:c!==0}}
+function mvd(C,g){const a=wser(C,g);if(!a||C.end==null)return null;const v=a[a.length-1],p=a[a.length-2],c=v-p,u=usual(a),brk=g==="visit"&&c<0&&vbrk(addD(C.end,-13),C.end);return {v,p,c,brk,big:!brk&&(u!=null?Math.abs(c)>1.5*u:p?Math.abs(c/p)>=.1:c!==0)}}
 function wchip(C,g){const m=mvd(C,g),r=M(C,QS[g].key);if(!m||!r||r.v==null)return "";
- return '<span class="chip '+(m.big?(m.c>0?"up":"dn"):"nt")+'">'+(QS[g].per?sgn1(m.c):sgn(m.c))+"</span>"+(m.big?"":'<span class="k-gn">בטווח הרגיל</span>')}
+ return '<span class="chip '+(m.big?(m.c>0?"up":"dn"):"nt")+'">'+(QS[g].per?sgn1(m.c):sgn(m.c))+"</span>"+(m.big?"":'<span class="k-gn">'+(m.brk?"הספירה השתנתה":"בטווח הרגיל")+"</span>")}
 // a station's goal this week: how far it got (more is better on every station of the path) and the goal in its own unit
 function qgoal(r){if(!r||!r.tt||r.tt==="אין יעד"||r.v==null||r.s==="nodata"||r.big==="-")return null;const t=String(r.tt).split(" · ")[0],gv=r.tg||parseFloat(t.replace(/[^0-9.]/g,""))||null,p=r.gp!=null?r.gp:gv?r.v/gv:null;
  if(p==null||!isFinite(p))return null;return {pc:p>=1?Math.max(100,Math.round(p*100)):Math.min(99,Math.round(p*100)),at:Math.round(r.v),gv,road:r.road||null,txt:esc(t.replace(/^היעד /,"").replace(/ בשבוע$/,"").replace(/ ומעלה$/,""))}}
@@ -2757,7 +2764,7 @@ function strips(C){const my=qmine(C),k=my?my.filter(o=>due(C,o)).length:0,a=M(C,
 // where people leave (24.12.2026): two short funnels over 28 whole days, the site by visits and the app by new phones; between two steps, how many
 // stop there in a week. A share is marked up or down against the 28 days before only when the move is larger than chance (99%, 100 people and more on
 // both sides), and not at all while a day on which the counting itself changed lies inside the two periods
-const LBRK={check:"2026-12-25",back:"2026-12-02"};
+const LBRK={check:VBRK,back:"2026-12-02"};
 const sigD=(a,A,b,B)=>{if(!(A>=100&&B>=100))return 0;const p=a/A,q=b/B,se=Math.sqrt(p*(1-p)/A+q*(1-q)/B);return se&&Math.abs(p-q)>2.576*se?(p>q?1:-1):0};
 const pcS=x=>x==null||!isFinite(x)?"-":(x>=10?Math.round(x):Math.round(x*10)/10)+"%";
 function leaveCard(C){const L=C.W&&C.W.leave,S1=L&&L.site,A1=L&&L.app;if(!S1||!S1.a||!S1.a[0]||!A1||!A1.a||!A1.a[0])return "";
@@ -2782,7 +2789,7 @@ function leaveCard(C){const L=C.W&&C.W.leave,S1=L&&L.site,A1=L&&L.app;if(!S1||!S
   +top("התקינו ופתחו",ap)+gap(out[2],"לא בודקים רכב ביום הראשון")+step("בדקו רכב תוך יום",ap,A1.b,1,"מהמתקינים","")+gap(out[3],"בודקים ולא שומרים")+step("שמרו רכב תוך יום",ap,A1.b,2,"מהבודקים","")
   +line("חזרו בשבוע הראשון","מי שהתקינו "+gw,bk,bk0)+(G&&G.a?line("הסירו בתוך 7 ימים","מי שהתקינו "+gw,G.a,G.b,true):"")+"</div></div>")
   +(bigS.length>1?det("באתר, לפי מקור",tb5(["מאיפה הגיעו","כניסות ב-28 ימים","בדקו רכב","השאירו דרך לחזור"],bigS.map(e=>row(SRCS[e[0]]||esc(e[0]),e[1])).concat(rest[0]?[row("כל השאר",rest)]:[]))+'<p class="k-gn">«בדקו רכב» מתוך הכניסות, «השאירו דרך לחזור» מתוך מי שבדקו.</p>'):"")
-  +'<p class="k-gn">באתר נספרות כניסות ולא אנשים. חלק מהכניסות הן כנראה של מערכות אוטומטיות, ולכן אחוז הבודקים האמיתי גבוה מעט יותר.</p></section>'}
+  +'<p class="k-gn">באתר נספרות כניסות ולא אנשים.'+(L.w[0]<VBRK?" עד "+dm(VBRK)+" נספרו גם פתיחות של מערכות אוטומטיות, ולכן אחוז הבודקים האמיתי גבוה מעט יותר.":"")+"</p></section>"}
 function renderHome(C){const mode=TD()?"t":MO()?"m":"";
  let h='<div class="d-home">'+strips(C)+'<div class="h-top">'+(mode==="t"?heroT(C):mode==="m"?heroM(C):heroW(C))+liveCard(C)+"</div>"+(mode==="t"&&oldAns(C)?"":pathH(C,mode));
  if(!(mode==="t"&&oldAns(C)))h+='<nav class="d-path" aria-label="המסלול של משתמש">'+ROUTE.map(g=>mode==="t"?kT(C,g):mode==="m"?kM(C,g):kW(C,g)).join("")+"</nav>"+(mode==="t"?"":leaveCard(C));
@@ -2827,8 +2834,8 @@ function stVisit(C){const r=M(C,"visits"),a=w5(C,"visit"),g=M(C,"google"),im=M(C
  // one row for all the Facebook groups together; the posts in them open under the table
  const LR=(fb.length>1?all.filter(o=>!isFbg(o.k)).concat([{k:"fbg",nm:"קבוצות פייסבוק",vi:sum(fb,"vi"),ck:sum(fb,"ck"),ins:sum(fb,"ins")}]):all).sort((x,y)=>y.vi-x.vi||y.ck-x.ck),cutN=LR.length<=8?8:6,top=LR.slice(0,cutN),rest=LR.slice(cutN),row=o=>[o.nm,n(o.vi),n(o.ck),n(o.ins)],HD=["קישור","נכנסו","בדיקות","התקינו"];
  let h=headS("visit",r.big,"כניסות",'<span class="cmp">'+wchip(C,"visit")+"</span>",(c!=null?"<b>"+sgb(c)+"</b> מול השבוע הקודם."+(cp&&cp.v!=null&&all.length?" מהקישורים שלנו נכנסו <b>"+n(sum(all,"vi"))+"</b>.":""):"השבוע."),wkL(C)+" נספרות כניסות לעמוד הראשי, זה שבו בודקים רכב.");
- h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","",wkbars(a,null,null,{al:"כניסות לאתר בשבועות האחרונים"})):"");
- if(g&&g.s!=="nodata")h+=card("o4","חיפוש בגוגל"+ptg(C,g),"",'<div class="st4"><div><b>'+g.big+"</b><span>כניסות מגוגל"+(g.dl?", "+g.dl:"")+"</span></div>"+(im?"<div><b>"+im.big+"</b><span>הופעות בגוגל</span></div>":"")+(ctr?"<div><b>"+ctr.split(": ").pop()+"</b><span>לחצו, מתוך מי שראה</span></div>":"")+(pg&&pg.v!=null?"<div><b>"+pg.big+"</b><span>דפים בגוגל"+(pg.unit?", "+esc(pg.unit):"")+"</span></div>":"")+'</div><p class="k-gn">'+gMain(C)+" גוגל מוסר את נתוני החיפוש באיחור של 3 ימים, ולכן השבוע כאן מוקדם יותר.</p>"+drAll(g)+drAll(im)+drAll(pg));
+ h+='<section class="d-dr"><div class="d-col">'+(a?card("o1","חמשת השבועות האחרונים","",wkbars(a,null,null,{al:"כניסות לאתר בשבועות האחרונים"})+(vbrk(addD(a[0].e,-6),C.end)?'<p class="k-gn">מ-'+dm(VBRK)+" לא נספרות פתיחות של מערכות אוטומטיות, בעיקר של פייסבוק, שפותח כל קישור שמפורסם בו. ירידה קטנה מאז היא שינוי בספירה, לא פחות אנשים.</p>":"")):"");
+ if(g&&g.s!=="nodata")h+=card("o4","חיפוש בגוגל"+ptg(C,g),"",'<div class="st4"><div><b>'+g.big+"</b><span>כניסות מגוגל"+(g.dl?", "+g.dl:"")+"</span></div>"+(im?"<div><b>"+im.big+"</b><span>הופעות בגוגל</span></div>":"")+(ctr?"<div><b>"+ctr.split(": ").pop()+"</b><span>לחצו, מתוך מי שראה</span></div>":"")+(pg&&pg.v!=null?"<div><b>"+pg.big+"</b><span>דפים בגוגל"+(pg.unit?", "+esc(pg.unit):"")+(pg.s==="nodata"&&C.d.metrics&&C.d.metrics.index?", נבדק "+hm(C.d.metrics.index.at):"")+"</span></div>":"")+'</div><p class="k-gn">'+gMain(C)+" גוגל מוסר את נתוני החיפוש באיחור של 3 ימים, ולכן השבוע כאן מוקדם יותר.</p>"+drAll(g)+drAll(im)+drAll(pg));
  h+=card("o6","איך סופרים כניסה","",evid(C,"visits",r.lines[0]?"<b>לצד זה:</b> "+r.lines[0]+". Cloudflare סופר ביקורים בכל הדפים לפי מדגם, ולכן המספר שלו גבוה יותר ומעוגל.":""))+siteConv(C)+"</div>";
  h+='<div class="d-col">'+card("o2","מאיפה הגיעו",wkS(C),drh(r,/מאיפה הגיעו/)+drAll(r,/מאיפה הגיעו/));
  if(cp&&cp.s!=="nodata")h+=card("o3","הקישורים שלנו",wkS(C),LR.length?tb5(HD,top.map(row).concat(rest.length?[["עוד "+n(rest.length)+" קישורים",n(sum(rest,"vi")),n(sum(rest,"ck")),n(sum(rest,"ins"))]]:[]),["סך הכול",n(sum(LR,"vi")),n(sum(LR,"ck")),n(sum(LR,"ins"))])
@@ -2928,7 +2935,7 @@ function stMonth(C,g){const s=QS[g],t=tmo(C,s.key),a=t?w4(C,g):null,r0=M(C,s.key
  return h+'<section class="d-dr"><div class="d-col">'+(a?card("o1","ארבעת השבועות שבתוך החודש","",wkbars(a,null,s.per?f1:n,{al:esc(s.name)+" בארבעת השבועות"}))+E:L)+'</div><div class="d-col">'+(a?L:E)+"</div></section>"}
 const STW={visit:stVisit,check:stCheck,inst:stInst,ret:stRet,share:stShare,health:stHealth,money:stMoney};
 function renderStation(C,g){const s=QS[g],r=M(C,s.key);if(!r)return '<div class="d-home d-st">'+crumb(s.name)+'<p class="qnote">אין נתון.</p></div>';
- return '<div class="d-home d-st">'+crumb(s.name)+(g==="money"?stMoney(C):TD()?stToday(C,g):MO()?stMonth(C,g):STW[g](C))+"</div>"}
+ const ms=missSt(C,g);return '<div class="d-home d-st">'+crumb(s.name)+(ms.length?'<p class="wstrip ms"><b>!</b><span>'+missT(ms)+"</span></p>":"")+(g==="money"?stMoney(C):TD()?stToday(C,g):MO()?stMonth(C,g):STW[g](C))+"</div>"}
 // ---- who is online now: the number, the app and the site apart, the last 30 minutes minute by minute, what was done in them, and today so far
 const EV5={car_lookup:"בדיקות רכב",web_visit:"כניסות לאתר",first_open:"התקנות חדשות",share:"שיתופים",car_save:"שמירות רכב",link_landing:"הגיעו מקישור שלנו",lookup_failed:"בדיקות שלא הצליחו"};
 function renderLive(C){const d=C.d,o=d.online,k=o?(o.app||0)+(o.web||0):null,tm=asT(C),ev=(d.events||[]).filter(e=>e[1]>0&&!AUTO[e[0]]&&(EV5[e[0]]||N[e[0]])).slice(0,9),td=[["car_lookup","בדיקות רכב"],["web_visit","כניסות לאתר"],["first_open","התקנות חדשות"],["share","שיתופים"]],mh=minsH(C,"b");
@@ -3010,13 +3017,13 @@ function renderRange(C){rgFix();const k=S.f+"|"+S.t,y=yday(),d=RG.key===k?RG.d:n
   // visits were first counted on 19.10: an average of their own days, and no comparison with days before it
   vd=Math.max(0,Math.min(days,between(VIS_FROM,d.t)+1)),per=(a,b)=>b&&a!=null?a/b*100:null,dw=days===1?"ביום שלפני":"ב-"+n(days)+" הימים שלפני";
  const ch=(a,b)=>a==null||b==null?"-":a===b?'<span class="flat">כמו קודם</span>':!b?'<span class="flat">קודם 0</span>':cntBig(a,b)?pcd(a,b):'<span class="flat">'+sgb(a-b)+", בטווח הרגיל</span>";
- const cnt=(l,f,sub,dd,noP)=>{const a=f(0),b=hasP&&!noP?f(1):null,D=dd==null?days:dd;return [l+(sub?"<small>"+sub+"</small>":""),n(a),a==null||!D?"-":n1(a/D),b==null?"-":n(b),b==null?"-":ch(a,b)]};
+ const cnt=(l,f,sub,dd,noP,brk)=>{const a=f(0),b=hasP&&!noP?f(1):null,D=dd==null?days:dd;return [l+(sub?"<small>"+sub+"</small>":""),n(a),a==null||!D?"-":n1(a/D),b==null?"-":n(b),b==null?"-":brk&&a<b?'<span class="flat">'+sgb(a-b)+", הספירה השתנתה</span>":ch(a,b)]};
  // a share: the people it is counted on decide whether a move is more than chance
  const rate=(l,kf,nf,o)=>{o=o||{};const A=nf(0),B=hasP?nf(1):null,x=per(kf(0),A),z=hasP&&!o.noP?per(kf(1),B):null,fm=o.per?n1:pc,g=z==null||x==null?0:sigD(kf(0),A,kf(1),B),df=z==null||x==null?"-":Math.abs(x-z)<.05?'<span class="flat">כמו קודם</span>':g?'<span class="'+((g>0)!==!!o.low?"up":"down")+'">'+'<bdi dir="ltr">'+(g>0?"▲ ":"▼ ")+n1(Math.abs(x-z))+"</bdi></span>"+(o.per?"":" נקודות"):'<span class="flat">'+(x>z?"+":"−")+n1(Math.abs(x-z))+", בטווח הרגיל</span>";
   return [l+(o.sub?"<small>"+o.sub+"</small>":""),x==null?"-":fm(x),"-",z==null?"-":fm(z),df]};
  const fl=i=>{const o=d.fails&&d.fails[i];if(!o)return null;let f=0,a=0;for(const x in o){a+=o[x];if(x!=="not_found"&&x!=="devoff")f+=o[x]}return [f,a]},du=i=>{const o=d.durs&&d.durs[i];if(!o)return null;const s=(o["5to10"]||0)+(o.gt10||0);return [s,s+(o.lt2||0)+(o["2to5"]||0)]};
- const p0=hasP?d.P[0]:d.f,shX=p0<SHR_FROM&&d.t>=SHR_FROM,visX=hasP&&d.P[0]<VIS_FROM;
- const rows=[cnt("בדיקות רכב",chk,"באפליקציה ובאתר"),cnt("בדיקות באפליקציה",i=>at(i,"car_lookup",0)),cnt("בדיקות באתר",i=>at(i,"car_lookup",1)),cnt("כניסות לאתר",i=>at(i,"web_visit",1),"לעמוד הראשי, פעם אחת לכל כניסה"+(d.f<VIS_FROM?". נספרות מ-"+dm(VIS_FROM):""),vd,visX),
+ const p0=hasP?d.P[0]:d.f,shX=p0<SHR_FROM&&d.t>=SHR_FROM,visX=hasP&&d.P[0]<VIS_FROM,visB=vbrk(p0,d.t);
+ const rows=[cnt("בדיקות רכב",chk,"באפליקציה ובאתר"),cnt("בדיקות באפליקציה",i=>at(i,"car_lookup",0)),cnt("בדיקות באתר",i=>at(i,"car_lookup",1)),cnt("כניסות לאתר",i=>at(i,"web_visit",1),"לעמוד הראשי, פעם אחת לכל כניסה"+(d.f<VIS_FROM?". נספרות מ-"+dm(VIS_FROM):"")+(visB?". מ-"+dm(VBRK)+" בלי פתיחות של מערכות אוטומטיות":""),vd,visX,visB),
   cnt("התקנות חדשות",i=>ap(i)?ap(i).installs:null,"מכשירים בישראל"),cnt("מכשירים פעילים באפליקציה",i=>ap(i)?ap(i).active:null,"בישראל, כל מכשיר פעם אחת בתקופה",0),
   rate("שמירות ל-100 בדיקות",i=>at(i,"car_save"),chk,{per:1}),rate("שיתופים ל-100 בדיקות",i=>at(i,"share"),chk,{per:1,noP:shX,sub:shX?"נספרים אחרת מ-"+dm(SHR_FROM)+", ולכן בלי השוואה":""}),
   rate("בדיקות שנכשלו",i=>fl(i)&&fl(i)[0],i=>fl(i)&&chk(i)!=null?chk(i)+fl(i)[1]:null,{low:1,sub:"בלי מספר שלא נמצא ובלי טלפון בלי רשת"}),rate("בדיקות איטיות",i=>du(i)&&du(i)[0],i=>du(i)&&du(i)[1],{low:1,sub:"יותר מ-5 שניות"})];
