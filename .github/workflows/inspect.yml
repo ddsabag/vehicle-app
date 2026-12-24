@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       plates:
-        description: "Example plates only (38548003, 7654321); empty = the app's example plate. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output-old are PUBLIC. Anything else stops the run before any step prints it"
+        description: "Example plates only (38548003, 7654321); empty = the app's example plate. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output-caps are PUBLIC. Anything else stops the run before any step prints it"
         default: ""
       script:
         description: "Script in .github/scripts"
@@ -47,8 +47,8 @@ jobs:
           PLATES: ${{ inputs.plates }}
           QUERIES: ${{ inputs.queries }}
           NODE_OPTIONS: --max-old-space-size=6144
-      - name: Publish the report on the inspect-output-old branch
+      - name: Publish the report on the inspect-output-caps branch
         run: |
-          cd out && git init -q && git checkout -q -b inspect-output-old && git add -A
+          cd out && git init -q && git checkout -q -b inspect-output-caps && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" inspect-output-old
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" inspect-output-caps
