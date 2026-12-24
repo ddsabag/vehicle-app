@@ -6,6 +6,8 @@ name: Workers deploy
 # (.github/ship-tail.json) twice in a row; a failed check rolls back and sends one loud alert. Success is quiet: the job summary only.
 # Two jobs: "deploy" runs wrangler (npm code) with the Cloudflare pair only and a read-only token; "after" (a fresh runner that runs no
 # npm code) puts missing Worker secrets and sends the alerts. Which Workers may deploy: .github/ship-tail.json (proxy, reviews off).
+# The after job also keeps the zone's settings (.github/edge.json, edge-settings.mjs): the routes on every acting run, because a deploy
+# writes them anew and drops "fail open"; the encryption mode only on a manual run with mode=on.
 # Kill switch: repository variable SHIP_TAIL. off = nothing runs, dry = read and plan only (no writes, no alerts), unset or on = act.
 # Set SHIP_TAIL=dry BEFORE pasting the Cloudflare secrets, and switch to on only after a clean dry run.
 # A manual run plans only unless mode=on. Without the secrets CLOUDFLARE_API_TOKEN and CF_ACCOUNT_ID: one notice line and a green run.
@@ -17,6 +19,8 @@ on:
       - "worker/**"
       - ".github/ship-tail.json"
       - ".github/scripts/workers-deploy.mjs"
+      - ".github/edge.json"
+      - ".github/scripts/edge-settings.mjs"
       - ".github/workflows/workers-deploy.yml"
   workflow_dispatch:
     inputs:
@@ -58,7 +62,7 @@ jobs:
       outcome: ${{ steps.run.outputs.outcome }}
       mode: ${{ steps.run.outputs.mode }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0               # the code guard compares the live code with every version of the file in git history
           persist-credentials: false   # wrangler comes from npm: it never sees a token
@@ -97,7 +101,7 @@ jobs:
     permissions:
       contents: write   # the alert router records on the alert-state branch; nothing else is written to the repo
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -114,9 +118,15 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}   # the router's email path for a loud alert
           REVIEWS_SA_JSON: ${{ secrets.REVIEWS_SA_JSON }}   # copied once into luchit-reviews (Play "Reply to reviews" only)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # copied once into luchit-reviews and luchit-mail (reply drafts; Console workspace luchit-bots, capped)
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}   # copied once into luchit-uptime: the backup clock (fine-grained, vehicle-app only, Actions read/write; Dudu 2.11.2026)
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULT_FILE: ${{ runner.temp }}/workers-deploy.json
+      - name: The zone's settings (.github/edge.json)
+        if: ${{ !cancelled() }}   # also when a Worker was refused; red when the site did not answer after a change, or something still differs
+        run: node .github/scripts/edge-settings.mjs ${{ github.event_name == 'workflow_dispatch' && '--apply' || '--apply=routes' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:

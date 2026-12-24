@@ -1,12 +1,13 @@
 name: UI guardian (browser)
 # Static lint (ui-lint.mjs, warning mode, ~12 s) and the browser checks (ui-guardian.cjs) in one run; this used to be two workflows,
 # "UI guardian (lint)" and "UI guardian (browser)". The trigger paths are the union of both.
+run-name: ${{ (github.event.schedule || inputs.schedule) && format('UI guardian (browser) ({0})', github.event.schedule || inputs.schedule) || '' }}
 on:
   pull_request:
-    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/workflows/ui-guardian.yml"]
+    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", "privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", ".github/workflows/ui-guardian.yml"]
   push:
     branches: [next]
-    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/workflows/ui-guardian.yml"]
+    paths: ["index.html", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", ".github/scripts/ui-guardian.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/ui-lint.mjs", ".github/scripts/app-wiring.mjs", ".github/scripts/analytics-flows.cjs", ".github/scripts/docs-private.cjs", "worker/api/worker.js", ".github/scripts/brand.mjs", ".github/scripts/brand-check.mjs", "sw.js", "lib/fonts/**", "privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", ".github/workflows/ui-guardian.yml"]
   schedule:
     - cron: "17 2 * * *"   # every night on main, what people have now: a new Chromium can move the page without a commit (the App guardian checks the app at 01:37)
   workflow_dispatch:
@@ -15,14 +16,44 @@ on:
         description: "Replace the screenshot baseline (branch ui-baseline) with this run's screenshots"
         type: boolean
         default: false
+      schedule:
+        description: "Set by the backup clock only (the cron line it stands in for); leave empty"
+        type: string
+        default: ""
 permissions:
   contents: write   # only used to publish the screenshot baseline branch on a manual run
 jobs:
+  # GitHub starts the nightly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here when
+  # the earlier one passed on the same code, by the paths of pull_request above (ops + product 22.12.2026). The day's first run always runs,
+  # and so does this one after a failure or any doubt (slot-done.mjs, SLOT_SAME). A push, a pull request or a run by hand skips this job
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.slot.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: pull_request
   browser:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # warning mode: annotates the run, never fails it on findings (phase B makes it blocking). A crash of the lint must not skip the
@@ -38,6 +69,10 @@ jobs:
       # blocking, offline: the page and the Android app agree on every wire between them (app-wiring.mjs; the App guardian runs it too)
       - name: App wiring
         run: node .github/scripts/app-wiring.mjs
+      # blocking, offline: index.html carries its own copy of the site's colours, text sizes and fonts, because the app bundles it as it is;
+      # brand-check.mjs fails when the copy and brand.mjs (the one source, design review 20.12.2026) differ, or when a weight is not loaded
+      - name: Brand tokens
+        run: node .github/scripts/brand-check.mjs
       # The browsers' system libraries come from the runner's Ubuntu mirror, which can crawl (26.10 20:00: 15 minutes for 32 of 189
       # packages, 40 s on a normal day) until the job's timeout turns the run red. After 8 minutes the install stops and runs once more
       # from Ubuntu's own archive, so a slow mirror costs minutes instead of a failed run. The first try's apt-get runs as root under sudo,
@@ -45,12 +80,13 @@ jobs:
       # downloads, the packages it has stay in apt's cache for the second try), and a dpkg already unpacking is left to finish
       - name: Install test tools (not part of the app)
         run: |
-          npm install --no-save --no-package-lock playwright axe-core pixelmatch@5.3.0 pngjs@7.0.0
+          # exact versions (ops 24.12.2026): what the nights ran with. A new Playwright brings a new browser, and with it changes in every screenshot
+          npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1 pixelmatch@5.3.0 pngjs@7.0.0
           if ! timeout 480 npx playwright install --with-deps chromium webkit; then
             echo "::warning::installing the browsers took over 8 minutes or failed (a slow Ubuntu mirror?): once more from archive.ubuntu.com"
             sudo pkill -x apt-get || true
             for i in $(seq 90); do pgrep -x 'apt-get|dpkg' >/dev/null || break; sleep 2; done
-            sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+            sudo sed -i 's#[a-z0-9.-]*\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
             sudo dpkg --configure -a || true
             timeout 900 npx playwright install --with-deps chromium webkit
           fi
@@ -83,6 +119,14 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: node .github/scripts/ui-flows.cjs --engine webkit --no-sweep --filter '/web-390/|/web-768/light' --out ui-flows-webkit
+      # the same journeys in the engine of iOS 15.4, where the iPhone 6s, 7 and first SE stay for good: Playwright's own container of July 2022.
+      # Blocking, unlike the pass above: from 11.10 to 24.12.2026 a pattern this engine cannot read stopped the whole page on every iPhone
+      # before iOS 16.4 and nothing told us, since the newest engine reads it (about 3 minutes, 1 of them the download)
+      - name: UI flows in an old Safari's engine (website, iOS 15.4)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p ui-flows-old
+          docker run --rm --ipc=host -v "$PWD:/w:ro" -v /w/node_modules -v "$PWD/ui-flows-old:/o" -w /w mcr.microsoft.com/playwright:v1.23.4-focal bash -c "mkdir /x && cd /x && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.23.4 >/dev/null && cd /w && NODE_PATH=/x/node_modules node .github/scripts/ui-flows.cjs --engine webkit --no-sweep --filter '/web-390/light' --out /o"
       # documents on the website in Safari's private browsing: a private window in WebKit keeps no file in the page's database, so the car
       # file keeps a document's bytes there (DocDB, 27.10). A PDF and a photo saved, read back whole, dated, opened and deleted in a WebKit
       # context that keeps nothing on disk (docs-private.cjs, under a minute). Warning mode, as the Safari pass above
@@ -105,6 +149,7 @@ jobs:
             ui-flows/findings.json
             ui-flows-nofont/findings.json
             ui-flows-webkit/findings.json
+            ui-flows-old/findings.json
             analytics-flows/findings.json
             analytics-flows/events.json
           retention-days: 14

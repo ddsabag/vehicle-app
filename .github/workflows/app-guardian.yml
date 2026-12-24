@@ -8,6 +8,7 @@ name: App guardian (real app)
 # under software rendering) or never starts (a broken download of the emulator, a boot that times out) gets one more try on a new
 # emulator; if it is lost again, that setting is a warning on that Android version, and the run fails only when no version checked it.
 # The registry is mocked with the example plates; nothing leaves the emulator.
+run-name: ${{ (github.event.schedule || inputs.schedule) && format('App guardian (real app) ({0})', github.event.schedule || inputs.schedule) || '' }}
 on:
   pull_request:
     paths: ["index.html", "android/**", ".github/scripts/app-real.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/app-wiring.mjs", ".github/workflows/app-guardian.yml"]
@@ -22,22 +23,52 @@ on:
         description: "Only the first phone setting and two journeys (about 5 minutes on the emulator)"
         type: boolean
         default: false
+      schedule:
+        description: "Set by the backup clock only (the cron line it stands in for); leave empty"
+        type: string
+        default: ""
 permissions:
   contents: write   # only the publish job writes, to branch app-guard-out, and never for a pull request
 concurrency:
   group: app-guardian-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # GitHub starts the nightly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here when
+  # the earlier one passed on the same code, by the paths of pull_request above (ops + product 22.12.2026). The day's first run always runs,
+  # and so does this one after a failure or any doubt (slot-done.mjs, SLOT_SAME). A push, a pull request or a run by hand skips this job
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.slot.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: pull_request
   apk:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c   # v5.0.2, pinned by SHA (supply chain, CEO review 12.11.2026: android.yml holds the signing key)
         with:
           gradle-version: "8.13"
       - uses: actions/setup-node@v7
@@ -72,6 +103,7 @@ jobs:
 
   device:
     needs: apk
+    if: ${{ !cancelled() && needs.apk.result == 'success' }}   # said in full: a skipped slot job would skip this one too
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -82,8 +114,8 @@ jobs:
         # the phone settings of app-real.cjs: width in dp and font size; 411-extra is the ways in, the keyboard, Back at home and a dark phone
         scenario: [411-f100, 411-extra, 360-f130, 320-f130, 411-f200]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: app-qa
       - uses: actions/setup-node@v7
@@ -106,7 +138,7 @@ jobs:
         id: first
         if: ${{ !inputs.quick || matrix.scenario == '411-f100' }}
         continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
         env:
           DEBUG: pw:android   # one line each time the WebView is connected: where a dropped connection happened
         with:
@@ -139,7 +171,7 @@ jobs:
         id: second
         if: ${{ steps.gone.outcome == 'success' }}
         continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
         env:
           DEBUG: pw:android
         with:
@@ -174,13 +206,62 @@ jobs:
           path: app-real
           retention-days: 14
 
+  # the saved-car alerts end to end (alerts-check.cjs): a saved car with an insurance date 5 days ahead, the background check forced at a
+  # sending hour, the notification read from the phone, then a restart and the check must run again. Test only: no app change.
+  alerts:
+    needs: apk
+    if: ${{ !cancelled() && needs.apk.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 31]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-qa
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install the test tools (not part of the app)
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: A real alert from a saved car, also after a restart
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu ${{ matrix.api == 35 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          script: node .github/scripts/alerts-check.cjs app-qa.apk alerts-api${{ matrix.api }}.json
   publish:
-    needs: device
-    if: ${{ always() }}
+    needs: [slot, device]
+    if: ${{ always() && needs.slot.outputs.done != '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      # an artifact uploaded seconds before this job starts can be listed yet not found ("No artifacts found for ID", 1.12 03:27):
+      # one more try a little later, so the race does not turn a green night red
+      - id: dl
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: app-real-api*
+          merge-multiple: true
+          path: app-real
+      - if: steps.dl.outcome == 'failure'
+        run: sleep 20
+      - if: steps.dl.outcome == 'failure'
+        uses: actions/download-artifact@v8
         with:
           pattern: app-real-api*
           merge-multiple: true

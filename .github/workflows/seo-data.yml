@@ -2,6 +2,7 @@ name: SEO data snapshot
 # Encrypted Search Console snapshot (queries, pages, sitemap status, URL Inspection of every sitemap URL) for the SEO work.
 # Daily at 03:30 UTC and on demand. Output: branch seo-data (encrypted, readable only with the private key kept outside the repo).
 # Also the index guard: a Telegram when the number of indexed pages falls 10% or a key page (home, /check/, /magazine/) leaves the index.
+run-name: SEO data snapshot${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
 on:
   schedule:
     - cron: "30 3 * * *"
@@ -14,19 +15,58 @@ on:
         description: "Also write the weekly analysis draft (runs by itself on Mondays)"
         type: boolean
         default: false
+      schedule:
+        description: "Set by the backup clock only (the cron line it stands in for); leave empty"
+        type: string
+        default: ""
 permissions:
   contents: write
 concurrency: seo-data
 jobs:
+  # GitHub starts the daily snapshot hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here
+  # when the earlier one passed on the same scripts and its read was clean (ops + SEO 22.12.2026), so Monday's paid draft is written once.
+  # A read cut short by Google's API ends green too, but only a clean one writes the index metric (index-guard.mjs): without today's metric
+  # this run is the retry. A run by hand skips this job
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.full.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: ".github/scripts/seo-data.mjs .github/scripts/index-guard.mjs .github/scripts/seo-weekly.mjs .github/workflows/seo-data.yml"
+      - id: full
+        if: ${{ steps.slot.outputs.done == '1' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/metrics.json?ref=flashes" -H 'accept: application/vnd.github.raw+json' \
+            | jq -e --arg t "$(date -u +%F)T03:30" '.index.at > $t' && echo "done=1" >> "$GITHUB_OUTPUT" || echo "today's read was not clean: it runs"
   snapshot:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      # no event check: when GitHub drops the 03:30 run, the backup clock (luchit-uptime) starts this workflow by hand with no inputs, and
+      # on a Monday that run must write the draft too (30.11.2026: the dropped Monday run left the 23.11 draft in place)
       - name: Monday (or asked)? Then the weekly analysis draft too
-        if: ${{ github.event_name == 'schedule' || inputs.weekly }}
         run: if [ "$(date -u +%u)" = 1 ] || [ "${{ inputs.weekly }}" = true ]; then echo "SEO_WEEKLY_PLAIN=$RUNNER_TEMP/seo-plain.json" >> "$GITHUB_ENV"; fi
       - run: node .github/scripts/seo-data.mjs
         env:
@@ -47,7 +87,10 @@ jobs:
       - name: Weekly analysis draft
         if: ${{ env.SEO_WEEKLY_PLAIN != '' }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
         run: |
           [ -s "$SEO_WEEKLY_PLAIN" ] || { echo "::warning::weekly analysis: no snapshot to read"; exit 0; }
           node .github/scripts/seo-weekly.mjs --selftest >/dev/null || { echo "::warning::weekly analysis: self-test failed, nothing written"; exit 0; }

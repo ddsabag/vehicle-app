@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       - run: node .github/scripts/data-guard.mjs --selftest
@@ -68,8 +68,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       - name: Market-intel self-test (magazine section)
         run: node .github/scripts/market-intel.mjs --selftest
+      # value-table.mjs reads the page's naming functions the same way, once a month: a change that breaks them is told the next morning
+      - name: Value table self-test (the value estimate's counts)
+        run: node .github/scripts/value-table.mjs --selftest

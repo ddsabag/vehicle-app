@@ -5,6 +5,8 @@ name: Visual review
 # (half price). Report only: a finding never fails a run. The report and the state: branch visual-review-out (app/ and ui/, report.md in
 # each). Red only when the script itself crashes (Failure alert, summary). Off: repo variable VISUAL_REVIEW=off. No secret
 # ANTHROPIC_API_KEY, or no screenshots (a guardian run that stopped early, or artifacts past their 14 days): it skips.
+# One review a day for each guardian (product 22.12.2026): GitHub's own nightly run, which comes hours late, starts it. When that run stood
+# down because the backup clock's run already passed on the same code (slot-done.mjs), the review takes that run's shots.
 # Also after a guardian run from a push to next (Dudu 1.11 21:16 UTC, credit package B): what is on its way to main is judged before
 # "שחרר"; its state and report live apart from main's (next-app/, next-ui/ on the same branch), so main's first night of a finding stays new.
 # A manual run reviews one run of the two guardians (run_id), in a Batch too unless mode is sync; off main the alert router is dry.
@@ -37,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # which guardian, and the app code it ran (index.html, and android/ for the app): new code judges every shot again, since a changed
@@ -50,6 +52,19 @@ jobs:
         run: |
           case "$ID" in ""|*[!0-9]*) echo "::error::run_id is the number of a run"; exit 1 ;; esac
           for i in 1 2 3 4; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ID" > run.json && break; [ $i = 4 ] && exit 1; sleep $((i * 5)); done
+          # only its job "slot" ran: it stood down. The run it stood down for is the newest green one of the same slot (the same run name) in
+          # the 26 hours before it that did take the shots; none found = no review, and the next night has one
+          api() { for i in 1 2 3 4; do o=$(gh api "$@") && { printf '%s\n' "$o"; return 0; }; [ $i = 4 ] || sleep $((i * 5)); done; return 1; }   # gh prints an error's body too: only a good answer goes out
+          stood() { [ "$(api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion != "skipped") | .name] | join(",")')" = slot ]; }
+          if [ "$(jq -r .event run.json)" = schedule ] && stood "$ID"; then
+            WF=$(jq -r .workflow_id run.json); FOR=""
+            api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?branch=main&status=success&per_page=20" > runs.json
+            for r in $(jq -r --slurpfile me run.json '$me[0] as $m | ($m.created_at | fromdateiso8601) as $t | .workflow_runs[] | select(.id != $m.id and .display_title == $m.display_title
+              and (.created_at | fromdateiso8601) < $t and (.created_at | fromdateiso8601) > $t - 93600) | .id' runs.json); do stood "$r" || { FOR=$r; break; }; done
+            if [ -z "$FOR" ]; then echo "::notice::run $ID stood down and no earlier run of its slot has screenshots: no review"; echo "none=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "run $ID stood down (the day's run passed on the same code): the review takes run $FOR"
+            ID=$FOR; api "repos/$GITHUB_REPOSITORY/actions/runs/$ID" > run.json
+          fi
           P=$(jq -r .path run.json); SHA=$(jq -r .head_sha run.json); BR=$(jq -r .head_branch run.json); EV=$(jq -r .event run.json); FROM=$(jq -r .head_repository.full_name run.json); URL=$(jq -r .html_url run.json)
           case "$P" in
             .github/workflows/app-guardian.yml*) SRC=app ;;
@@ -65,7 +80,8 @@ jobs:
           { echo "id=$ID"; echo "source=$SRC"; echo "dir=$DIR"; echo "code=$CODE"; echo "url=$URL"; } >> "$GITHUB_OUTPUT"
           echo "$SRC screenshots of $URL (${SHA::7}), app code $CODE"
       - name: Its screenshots
-        uses: actions/download-artifact@v4
+        if: ${{ steps.run.outputs.none != '1' }}
+        uses: actions/download-artifact@v8
         continue-on-error: true   # none (the guardian stopped before them, or they are past their 14 days): the review skips
         with:
           run-id: ${{ steps.run.outputs.id }}
@@ -74,11 +90,13 @@ jobs:
           merge-multiple: true
           path: shots
       - name: The Claude API SDK (this run only; the app never loads it)
+        if: ${{ steps.run.outputs.none != '1' }}
         continue-on-error: true   # not installed: the review skips, and the router hears ai:shots
         run: npm install --no-save --no-audit --no-fund "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
       # the state of the last runs; none yet on the very first run. A failed read stops the run here, so a lost connection never starts the
       # state again from nothing (every shot judged again, and the first night of each finding lost)
       - name: The last state (branch visual-review-out)
+        if: ${{ steps.run.outputs.none != '1' }}
         run: |
           mkdir -p vr-out
           for i in 1 2 3 4; do
@@ -90,8 +108,12 @@ jobs:
           git archive FETCH_HEAD | tar -x -C vr-out
       - name: Visual review
         id: review
+        if: ${{ steps.run.outputs.none != '1' }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
           VISUAL_REVIEW: ${{ vars.VISUAL_REVIEW }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

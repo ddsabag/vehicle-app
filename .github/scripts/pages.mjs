@@ -1,11 +1,17 @@
 // Builds static model pages (model/<slug>/index.html), model/index.html and sitemap.xml from modelstats.json + models.json.
 // Only data already in the repo is used; run: node .github/scripts/pages.mjs [count]
 import fs from "node:fs";
+import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-footer.mjs";
+import {themeCss, fontFaces} from "./brand.mjs";
+// design review 20.12 rec 4: the colours and extra font weights come from brand.mjs (product), so every generator uses the home page's values
+const THEME = themeCss(), FACES = fontFaces({only: ["Assistant 800", "IBM Plex Mono 600"]});
 import {brandLabel, BRAND_ALT} from "./brands.mjs";
 import {buildLanding, brandPage} from "./landing.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
 import {factsHash} from "./model-answers.mjs";
 const N = Number(process.argv[2]) || 200, SITE = "https://luchit.app/";
+// how far the ministry's per-car recall list reaches (catalog-data meta.json recHz.d), shown with the open-recall rate
+const REC_HZ = (() => { try { const d = JSON.parse(fs.readFileSync((process.env.CAT_DIR || "cat-data") + "/meta.json", "utf8")).recHz?.d; return d ? String(d).slice(0, 10).split("-").reverse().join(".") : ""; } catch { return ""; } })();
 const ms = JSON.parse(fs.readFileSync("modelstats.json", "utf8")), cat = JSON.parse(fs.readFileSync("models.json", "utf8"));
 const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|קוריאה|ד\. קוריאה|ספרד|צ'כיה|צכיה|טורקיה|סין|ארה"ב|ארהב|איטליה|תאילנד|הודו|מקסיקו|הונגריה|סלובקיה|פולין|רומניה|בלגיה|שבדיה|אוסטריה|פורטוגל|דרום אפריקה|ברזיל|קנדה|הולנד|סלובניה|רוסיה|מרוקו|אינדונזיה|מלזיה|טייוואן|ישראל|אפרי)\.?$/;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -13,6 +19,11 @@ const fmt = n => Math.round(n).toLocaleString("he-IL");
 // maker names in the data are cut at 14 letters and carry the production country; keep the first word(s) before any country fragment
 const CFRAG = /^(גרמנ|ד\.|קוריא|תאילנ|פורטוג|מקסי|ספרד|ארה|סלוב|צ'כ|צכ|טורק|יפן|סין|הודו|אנגל|בריט|צרפת|איטל|הונג|פולי|רומנ|בלג|שבד|אוסטר|ברזיל|קנדה|הולנד|רוסי|מרוק|אינדונ|מלזי|טייוו|ישראל|אפרי|דרום)/;
 const cleanMake = n => { const t = n.replace(/-/g, " ").split(/\s+/); return [t[0], ...t.slice(1).filter(x => !CFRAG.test(x))].join(" "); };
+// the register cuts the maker at 14 letters, so a country can end mid-word ("יונדאי ד. קורי"): the same cut the app makes (COUNTRY_CUT in index.html)
+const COUNTRY_CUT = /\s+(ארהב"|תורכיה|ד\.? ?(קור|אפ)\S*)$/;
+export const makerName = n => cleanMake(String(n).replace(COUNTRY, "").replace(COUNTRY, "").replace(COUNTRY_CUT, "").trim());
+for (const [raw, want] of [["יונדאי ד. קורי", "יונדאי"], ["קיה ד. קוריאה", "קיה"], ["סאנגיונג ד.קור", "סאנגיונג"], ["מרצדס בנץ ארהב\"", "מרצדס בנץ"], ["טויוטה יפן", "טויוטה"]])
+  if (makerName(raw) !== want) throw new Error(`makerName("${raw}") = "${makerName(raw)}", expected "${want}"`);
 // body-style and drive words split one model into several entries (COROLLA, COROLLA HSD SDN); merge them
 const NOISE = new Set(["HSD", "HEV", "HYBRID", "SDN", "SEDAN", "TS", "FL", "HB", "HATCHBACK", "SW"]);
 const normModel = m => { const t = m.replace(/^\.+/, "").replace(/\s+-\s+/g, "-").toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)); return (t.length ? t : [m]).join(" ").replace(/([A-Z]) (\d)/g, "$1$2").replace(/([A-Z])-(\d)/g, "$1$2"); };
@@ -29,27 +40,48 @@ const stlFor = (make, model, years) => {
   const x = {mk: normS(make), md: normS(model)}, now = new Date();
   return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (s.md ? s.md.test(x.md) : s.y) && years.some(y => (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || VARIANTS.some(v => { try { return s.ok(v, y, x); } catch { return false; } }))));
 };
+const slugBase = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model";
+// a merged model keeps the URL Google already indexed (.github/model-slug-keep.json), not the bigger code's
+const KEEP = JSON.parse(fs.readFileSync(".github/model-slug-keep.json", "utf8"));
+// the registry writes some models with the Latin make in front ("TOYOTA CITY"); withBrand drops it from the display name
+const LATIN_BRAND = {"טויוטה": "TOYOTA", "מזדה": "MAZDA"};
+// when the registry lists one model both with and without that prefix ("MAZDA CX-5" and "CX-5"), the two are one page:
+// it takes the bare name, unless model-slug-keep.json lists the prefixed slug base ("mazda-cx3"), so the indexed URL stays
+const twinKeys = new Set(Object.entries(ms.m).map(([key, v]) => makerName(v.name) + "|" + normModel(key.split("|")[1])));
+const foldModel = (make, model) => { const lat = LATIN_BRAND[brandLabel(make)]; if (!lat) return model;
+  const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
+  if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return model;
+  return KEEP[slugBase(pre)] ? pre : bare; };
 const g = new Map();
 for (const [key, v] of Object.entries(ms.m)) {
-  const [cd, raw] = key.split("|"), model = normModel(raw);
-  const make = cleanMake(v.name.replace(COUNTRY, "").replace(COUNTRY, "").trim());
-  const k = make + "|" + model, e = g.get(k) || {make, model, cd, big: 0, total: 0, y: {}, cds: new Set(), raws: new Set()};
-  e.cds.add(cd); e.raws.add(raw);
+  const [cd, raw] = key.split("|"), make = makerName(v.name), own = normModel(raw), model = foldModel(make, own);
+  const k = make + "|" + model, e = g.get(k) || {make, model, cd, big: 0, total: 0, y: {}, cds: new Set(), raws: new Set(), names: new Set(), bases: new Set()};
+  e.cds.add(cd); e.raws.add(raw); e.names.add(own); e.bases.add(slugBase(own));   // names: the registry's own spellings, for the catalog and deliveries
   if (v.total > e.big) { e.big = v.total; e.cd = cd; e.reg = v.name; e.disp = raw.toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)).join(" ") || raw; }
   e.total += v.total;
   for (const [yr, a] of Object.entries(v.y)) {
-    const t = e.y[yr] || (e.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0});
+    const t = e.y[yr] || (e.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0});
     t.act += a[0]; t.off += a[1];
     if (a[2]) { t.kmw += a[2] * a[0]; t.kmn += a[0]; }
     if (a[3]) { t.ow += a[3] * a[0]; t.own += a[0]; }
-    if (a[4]) t.rc += a[4] * a[0] / 1000;
+    // a[4]: active cars with an open (unfixed) recall per 1,000 active cars, from the per-car recall list; only years with 100+ active cars (data 21.11)
+    if (a[0] >= 100) { t.rcn += a[0]; if (a[4]) t.rc += a[4] * a[0] / 1000; }
   }
   g.set(k, e);
 }
-const models = [...g.values()].sort((a, b) => b.total - a.total).slice(0, N);
+// a model that slips just below the top N keeps its page, so a URL Google already has does not turn into a 404;
+// .github/model-pages-keep.json "restore" brings back pages dropped before this rule
+const slugFor = m => (m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model") + "-" + m.cd;
+const prevSlugs = new Set(); try { for (const s of Object.values(JSON.parse(fs.readFileSync("model/slugs.json", "utf8")))) prevSlugs.add(s); } catch {}
+try { for (const s of JSON.parse(fs.readFileSync(".github/model-pages-keep.json", "utf8")).restore || []) prevSlugs.add(s); } catch {}
+const ranked = [...g.values()].sort((a, b) => b.total - a.total);
+const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).filter(m => prevSlugs.has(slugFor(m)))];
 for (const m of models) m.label = brandLabel(m.make);
+for (const m of models) { const base = m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model", cd = KEEP[base]; if (cd && m.cds.has(cd)) m.cd = cd; }
 const brandPath = l => brandPage(l, models.filter(o => o.label === l).length);   // brand pages from landing.mjs
-const withBrand = m => String(m.disp).toUpperCase().startsWith(String(m.label).toUpperCase() + " ") ? m.disp : `${m.label} ${m.disp}`;   // no "BYD BYD ATTO 2"   // display name; m.make stays the registry spelling for matching
+const withBrand = m => { const d = String(m.disp), D = d.toUpperCase(), L = String(m.label).toUpperCase(), lat = LATIN_BRAND[m.label];
+  if (D.startsWith(L + " ") || new RegExp("^" + L.replace(/[^A-Z0-9]/g, "") + "\\d").test(D) && /^[A-Z0-9]+$/.test(L)) return d;   // no "BYD BYD ATTO 2", "MG MG3", "JAECOO JAECOO7"
+  return lat && D.startsWith(lat + " ") ? `${m.label} ${d.slice(lat.length + 1)}` : `${m.label} ${d}`; };   // "מזדה CX-30", not "מזדה MAZDA CX-30"   // no "BYD BYD ATTO 2"   // display name; m.make stays the registry spelling for matching
 // national yardsticks per vintage from every model (not only the pages built): off-road share, typical km, ownership records
 const NAT = {};
 for (const e of g.values()) for (const [yr, t] of Object.entries(e.y)) {
@@ -72,26 +104,35 @@ const MKLAST = lastKey || "";
 const relText = (r, unit) => { if (r === null) return ""; const d = Math.round((r - 1) * 100); return Math.abs(d) < 5 ? `בקירוב כמו הממוצע ${unit}` : `${Math.abs(d)}% ${d < 0 ? "פחות" : "יותר"} מהממוצע ${unit}`; };
 const weighted = (rows, f, nat) => { let a = 0, b = 0; for (const r of rows) { const v = f(r), n = nat(NAT[r.yr]); if (v && n) { a += r.act * v; b += r.act * n; } } return b ? a / b : null; };
 const slugOf = m => (m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model") + "-" + m.cd;
-const css = `@font-face{font-family:"Assistant";font-style:normal;font-weight:400;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-hebrew-400-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}@font-face{font-family:"Assistant";font-style:normal;font-weight:400;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Assistant";font-style:normal;font-weight:700;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-hebrew-700-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}@font-face{font-family:"Assistant";font-style:normal;font-weight:700;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}:root{--bg:#f4f6fa;--card:#fff;--fg:#151a24;--muted:#5d6676;--line:#dfe4ec;--accent:#2a56c6;--plate:#f5c400}@media(prefers-color-scheme:dark){:root{--bg:#0e121a;--card:#171d28;--fg:#e9edf3;--muted:#98a2b4;--line:#262e3c;--accent:#7c9cf0}}
+const css = `@font-face{font-family:"Assistant";font-style:normal;font-weight:400;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-hebrew-400-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}@font-face{font-family:"Assistant";font-style:normal;font-weight:400;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:"Assistant";font-style:normal;font-weight:700;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-hebrew-700-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}@font-face{font-family:"Assistant";font-style:normal;font-weight:700;font-display:optional;src:url(https://luchit.app/lib/fonts/assistant-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}${THEME}${FACES}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 "Assistant",system-ui,"Segoe UI",Arial,sans-serif;direction:rtl}main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:1.45rem;margin:0 0 6px;line-height:1.3}h1::after{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--plate);margin-top:8px}h2{font-size:1.05rem;margin:26px 0 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}.muted{color:var(--muted);font-size:.9rem}
+h1{font-size:1.75rem;margin:0 0 6px;line-height:1.3}h1::after{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--plate);margin-top:8px}h2{font-size:1.375rem;margin:26px 0 8px}
+.card{background:var(--card);border:0;border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin:12px 0}.muted{color:var(--muted);font-size:.875rem}
 .cta{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;text-decoration:none}a{color:var(--accent)}
-.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}header.top{background:linear-gradient(180deg,#e2ecfd,#fff);border-bottom:1px solid var(--line)}header.top .in{max-width:720px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}header.top .brand{display:flex;align-items:center;gap:10px;color:#151a24;text-decoration:none}header.top img{border-radius:22%}header.top .nm{display:flex;flex-direction:column;line-height:1.15}header.top b{font-size:1.45rem;font-weight:800}header.top small{font-size:.78rem;font-weight:600;color:#5d6676}header.top .chk{background:#2556c8;color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.9rem;text-decoration:none;white-space:nowrap}@media(prefers-color-scheme:dark){header.top{background:linear-gradient(180deg,#182338,#121722)}header.top .brand{color:#fff}header.top small{color:#8d98ad}}
-p.gp{margin:0;padding:6px 16px;text-align:center;font-size:.82rem;background:var(--card);border-bottom:1px solid var(--line)}p.gp a{color:var(--muted);text-decoration:none}p.gp a:hover{text-decoration:underline}ul.l{columns:2;list-style:none;padding:0}ul.l li{break-inside:avoid;padding:3px 0}.top{font-weight:800;text-decoration:none;color:var(--fg)}`;
-const PLAY = "https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=model_page");   // tagged so Play Console shows web-to-store visits
-const head = (title, desc, url, type = "website") => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta property="og:type" content="${type}"><meta property="og:site_name" content="לוחית"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${SITE}og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="לוחית, בדיקת רכב לפי מספר"><meta property="og:locale" content="he_IL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${SITE}og.png"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121722"><link rel="manifest" href="${SITE}manifest.json"><link rel="apple-touch-icon" href="${SITE}apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="לוחית"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" href="${SITE}icon-512.png"><link rel="preload" href="${SITE}lib/fonts/assistant-hebrew-700-normal.woff2" as="font" type="font/woff2" crossorigin><style>${css}</style></head><body><header class="top"><div class="in"><a class="brand" href="${SITE}"><img src="${SITE}icon-512.png" alt="" width="44" height="44"><span class="nm"><b>לוחית</b><small>בדיקת רכב לפי מספר רישוי</small></span></a><a class="chk" href="${SITE}">לבדיקת רכב</a></div></header><p class="gp"><a href="${PLAY}" rel="noopener">באפליקציה: התראות על ריקול וטסט · <bdi>Google Play</bdi></a></p><main>`;
-const foot = `<p class="muted" style="margin-top:28px">המידע מגיע ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, ואינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. האפליקציה אינה קשורה למשרד התחבורה. <a href="${SITE}magazine/">מגזין</a> · <a href="${SITE}guide/buy-used-car/">מדריך לקונה</a> · <a href="${SITE}privacy.html">מדיניות פרטיות</a></p><script src="/lib/cfb.js" defer></script></main></body></html>`;
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.875rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}${HEADER_CSS}${PLATE_CSS}
+p.gp{margin:0;padding:6px 16px;text-align:center;font-size:.875rem;background:var(--card);border-bottom:1px solid var(--line)}p.gp a{color:var(--muted);text-decoration:none}p.gp a:hover{text-decoration:underline}ul.l{columns:2;list-style:none;padding:0}ul.l li{break-inside:avoid;padding:3px 0}.top{font-weight:800;text-decoration:none;color:var(--fg)}.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:10;background:var(--card);color:var(--fg);border:2px solid var(--accent);border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}.skip:focus{top:8px}#main:focus{outline:none}@media(prefers-color-scheme:dark){.cta{color:#0e121a}}`;
+// design review 20.12.2026 (Dudu: «כל השבע לפי הסדר»): number tiles under the intro, and long year tables cut to 10 rows with a "show all" button
+// (every row stays in the HTML). Same tile as the app's .stat and the magazine: card, 4px plate-yellow line on top, label above, Plex Mono number.
+export const MB_CSS = `main h2{font-size:1.375rem;font-weight:800;margin:30px 0 10px;line-height:1.3}main h1{font-weight:800}ul.mkt{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}ul.mkt li{background:var(--card);border:0;border-top:4px solid var(--plate);border-radius:16px;padding:10px 14px 12px;margin:0;display:flex;flex-direction:column;gap:3px;box-shadow:var(--shadow)}ul.mkt span{font:700 .875rem/1.3 "Assistant",system-ui,sans-serif;color:var(--muted)}ul.mkt b{font:600 1.5rem/1.15 "IBM Plex Mono",ui-monospace,monospace;color:var(--fg);font-variant-numeric:tabular-nums}ul.mkt small{font:400 .8125rem/1.3 "Assistant",system-ui,sans-serif;color:var(--muted)}@media (min-width:700px){ul.mkt{grid-template-columns:repeat(4,minmax(0,1fr))}}tr.mx{display:none}table.all tr.mx{display:table-row}button.more{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--accent);font:700 1rem "Assistant",system-ui,sans-serif;cursor:pointer}`;
+export const mbTiles = rows => `<ul class="mkt">${rows.filter(Boolean).map(([n, l, s]) => `<li><span>${l}</span><b>${n}</b>${s ? `<small>${s}</small>` : ""}</li>`).join("")}</ul>`;
+// rows past the first 10 get class mx (hidden until the button is pressed); "noun" names what the button shows, e.g. "השנתונים"
+export const mbMore = (tableHtml, n, noun) => n <= 10 ? tableHtml : (() => { let i = 0; return tableHtml.replace(/<tr>(?=<td)/g, m => ++i > 10 ? '<tr class="mx">' : m) + `<button type="button" class="more" onclick="this.previousElementSibling.querySelector('table').classList.add('all');this.remove()">הצגת כל ${n} ${noun}</button>`; })();
+const PLAY = "https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=model_page");   // tagged so Play Console shows web-to-store visits; head()'s camp swaps the campaign per page type (check_page, brand_page, guide_page, 404; magazine has its own PLAY)
+const head = (title, desc, url, type = "website", camp) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta property="og:type" content="${type}"><meta property="og:site_name" content="לוחית"><meta property="og:url" content="${url}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${SITE}og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="לוחית, בדיקת רכב לפי מספר"><meta property="og:locale" content="he_IL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${SITE}og.png"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121722"><link rel="manifest" href="${SITE}manifest.json"><link rel="apple-touch-icon" href="${SITE}apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="לוחית"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" href="${SITE}icon-512.png"><link rel="preload" href="${SITE}lib/fonts/assistant-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="${SITE}lib/fonts/assistant-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="${SITE}lib/fonts/assistant-hebrew-700-normal.woff2" as="font" type="font/woff2" crossorigin><style>${css}</style></head><body><a class="skip" href="#main">דילוג לתוכן הראשי</a>${siteHeader({base: SITE, style: false})}<p class="gp"><a href="${camp ? PLAY.replace("model_page", camp) : PLAY}" rel="noopener">באפליקציה: התראות על ריקול וטסט · <bdi>Google Play</bdi></a></p><main id="main" tabindex="-1">`;
+const foot = `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: "המידע מגיע ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, ואינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. האפליקציה אינה קשורה למשרד התחבורה."})}</body></html>`;
+// slugs that were live before this run: a page that merges into another (one model under two maker codes) keeps its old URL as a redirect
+let oldSlugs = []; try { oldSlugs = Object.values(JSON.parse(fs.readFileSync("model/slugs.json", "utf8"))); } catch {}
+let movedMap = {}; try { movedMap = JSON.parse(fs.readFileSync("model/moved.json", "utf8")); } catch {}   // old slug -> live slug, kept across runs
 fs.rmSync("model", {recursive: true, force: true}); fs.mkdirSync("model", {recursive: true});
 const MOD = ms.updated ? String(ms.updated).slice(0, 10) : "", lastmod = {};
-const urls = [SITE, SITE + "privacy.html", SITE + "business/", SITE + "model/"], slugMap = {};
+const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "terms/", SITE + "business/", SITE + "model/"], slugMap = {};
 if (MOD) lastmod[SITE + "model/"] = MOD;
 const actOf = m => Object.values(m.y).reduce((t, r) => t + r.act, 0);
 const bodyMemo = new Map();
-const bodyOf = m => { if (!bodyMemo.has(m)) { const c = new Map(); for (const r of cat.rows) if (r[5] && normModel(r[1]) === m.model && r[0].split(" ")[0] === m.make.split(" ")[0]) c.set(r[5], (c.get(r[5]) || 0) + 1); bodyMemo.set(m, [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""); } return bodyMemo.get(m); };
+const bodyOf = m => { if (!bodyMemo.has(m)) { const c = new Map(); for (const r of cat.rows) if (r[5] && m.names.has(normModel(r[1])) && r[0].split(" ")[0] === m.make.split(" ")[0]) c.set(r[5], (c.get(r[5]) || 0) + 1); bodyMemo.set(m, [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""); } return bodyMemo.get(m); };
 // recalls published for each model (model-recalls.mjs, from the catalog-data branch the workflows put in CAT_DIR); brand model names for the matcher
-const RB = await recallBuilder({brandOf: n => brandLabel(cleanMake(String(n).replace(COUNTRY, "").replace(COUNTRY, "").trim())), fallbackMakers: cat.rows.map(r => ({n: r[0], m: [r[1]]}))});
+const RB = await recallBuilder({brandOf: n => brandLabel(makerName(n)), fallbackMakers: cat.rows.map(r => ({n: r[0], m: [r[1]]}))});
 console.log(RB.build ? "recall sections: matcher from " + RB.kind : `::warning::pages: the model pages are built without their recall section (${RB.why})`);
 let recallPages = 0;
 let magPosts = []; try { magPosts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); } catch {}
@@ -103,19 +144,21 @@ for (const m of models) {
   const years = Object.keys(m.y).sort();
   const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn ? t.kmw / t.kmn : null, ow: t.own ? t.ow / t.own : null}; });
   const act = rows.reduce((s, r) => s + r.act, 0), off = rows.reduce((s, r) => s + r.off, 0);
-  const cr = cat.rows.filter(r => normModel(r[1]) === m.model && r[0].split(" ")[0] === m.make.split(" ")[0]);
+  const cr = cat.rows.filter(r => m.names.has(normModel(r[1])) && r[0].split(" ")[0] === m.make.split(" ")[0]);
   const bodies = [...new Set(cr.map(r => r[5]).filter(Boolean))];
-  const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], name = heb && heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)} (${m.disp})` : (heb ? `${m.label} ${heb} (${m.disp})` : withBrand(m));
+  const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], hebName = heb && (heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)}` : `${m.label} ${heb}`), name = hebName ? `${hebName} (${m.disp})` : withBrand(m);
   const yrs = lo === hi ? `בשנתון ${lo}` : `בשנתונים ${lo} עד ${hi}`;
-  const url = `${SITE}model/${slugOf(m)}/`, title0 = `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית`, title = title0.length > 68 ? `${name}: רכבים וק״מ לפי שנתון | לוחית` : title0;
+  const url = `${SITE}model/${slugOf(m)}/`, title0 = `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית`;
+  // a title past seo-check's 65-character warning gets the first shorter form that fits 60 (Google cuts near 60): a shorter tail, then the name without its Latin twin
+  const short = hebName || withBrand(m), title = title0.length <= 65 ? title0 : [`${name}: רכבים וק״מ לפי שנתון | לוחית`, `${short}: רכבים וק״מ לפי שנתון | לוחית`, `${short} | לוחית`].find(t => t.length <= 60) || `${short} | לוחית`;
   const alt = BRAND_ALT[m.label] ? ` (${BRAND_ALT[m.label]})` : "";
   const desc = `${name}${alt} בישראל לפי נתוני משרד התחבורה: ${fmt(act)} רכבים פעילים ${yrs}, ק״מ טיפוסי לפי שנתון וכמה ירדו מהכביש. בדיקת רכב לפי מספר רישוי.`;
   const stl = stlFor(m.make, m.model, years.map(Number));
   const expOff = rows.reduce((s, r) => { const n = NAT[r.yr]; return s + (n && n.act + n.off ? (r.act + r.off) * n.off / (n.act + n.off) : 0); }, 0);
   const offRel = expOff >= 30 ? off / expOff : null, offPct = act + off ? off / (act + off) * 100 : 0;
   const kmRel = weighted(rows, r => r.km, n => n && n.kmn ? n.kmw / n.kmn : 0), owRel = weighted(rows, r => r.ow, n => n && n.own ? n.ow / n.own : 0);
-  const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcPer = act ? rc / act * 1000 : 0;
-  const dv = deliv.get(m.make.split(" ")[0] + "|" + m.model);
+  const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcn = years.reduce((s, y) => s + m.y[y].rcn, 0), rcPer = rcn ? rc / rcn * 1000 : 0;
+  const dv = [...m.names].map(n => deliv.get(m.make.split(" ")[0] + "|" + n)).filter(Boolean).reduce((a, t) => { a = a || {}; for (const [ym, n] of Object.entries(t)) a[ym] = (a[ym] || 0) + n; return a; }, null);
   let d12 = 0, p12 = 0; if (dv && lastKey) { d12 = sumRange(dv, ymAdd(lastKey, -11), lastKey); p12 = sumRange(dv, ymAdd(lastKey, -23), ymAdd(lastKey, -12)); }
   const prs = cr.filter(r => r[4] > 0 && r[3] >= Number(hi) - 1).map(r => r[4]);
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
@@ -125,14 +168,14 @@ for (const m of models) {
     offRel === null ? "" : `שיעור הירידה מהכביש הוא ${relText(offRel, "בשנתונים המקבילים")}. ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו.`,
     kmRel === null ? "" : `הק״מ הטיפוסי בטסט האחרון הוא ${relText(kmRel, "של רכבים מאותם שנתונים")}.`,
     owRel === null ? "" : `מספר רשומות הבעלות לרכב הוא ${relText(owRel, "בשנתונים המקבילים")}. הנתון כולל גם העברות בין חברות ליסינג וסוחרים.`,
-    rcPer > 0 ? `לדגם יש כ-${rcPer.toFixed(0)} ריקולים רשומים לכל 1,000 רכבים פעילים (לפי מאגר הריקולים של משרד התחבורה, לפי התאמת דגם ושנתון).` : "",
+    rcPer >= 0.5 ? `כ-${rcPer.toFixed(0)} מכל 1,000 רכבים פעילים מהדגם עם ריקול פתוח שעדיין לא תוקן (לפי רשימת הריקולים לפי רכב של משרד התחבורה${REC_HZ ? `, עד ${REC_HZ}` : ""}).` : "",
     d12 >= 50 ? `מכירות רכב חדש: ${fmt(d12)} רכבים ב-12 החודשים שעד ${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}${p12 >= 50 ? `, ${Math.abs(Math.round((d12 / p12 - 1) * 100)) < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + " של " + Math.abs(Math.round((d12 / p12 - 1) * 100)) + "%"} לעומת 12 החודשים שלפניהם` : ""}.` : "",
     prs.length && Number(hi) >= 2023 ? `מחירון משרד התחבורה לגרסאות עדכניות בקטלוג: ${Math.min(...prs) === Math.max(...prs) ? fmt(prs[0] * 1000) : fmt(Math.min(...prs) * 1000) + " עד " + fmt(Math.max(...prs) * 1000)} ₪ (${cr.length === 1 ? "גרסה אחת" : cr.length + " גרסאות"} בקטלוג בסך הכול).` : ""
   ].filter(Boolean);
   const af = {name, years: yrs, active: fmt(act), off_road: fmt(off), off_road_share: offPct.toFixed(1) + "%", peak_year: peakRow.yr, peak_year_active: fmt(peakRow.act),
     body_types: bodies, by_year: rows.slice().reverse().map(r => ({year: r.yr, active: fmt(r.act), off_road: fmt(r.off), ...(r.km ? {typical_km: fmt(r.km)} : {})})),
     ...(offRel === null ? {} : {off_road_rate_vs_same_years: relText(offRel, "בשנתונים המקבילים")}), ...(kmRel === null ? {} : {km_vs_same_years: relText(kmRel, "של רכבים מאותם שנתונים")}),
-    ...(owRel === null ? {} : {ownership_records_vs_same_years: relText(owRel, "בשנתונים המקבילים")}), ...(rcPer > 0 ? {recalls_per_1000_active: rcPer.toFixed(0)} : {}),
+    ...(owRel === null ? {} : {ownership_records_vs_same_years: relText(owRel, "בשנתונים המקבילים")}), ...(rcPer >= 0.5 ? {open_recall_cars_per_1000_active: rcPer.toFixed(0)} : {}),
     ...(d12 >= 50 ? {new_sales_12_months: fmt(d12), new_sales_until: `${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}`, ...(p12 >= 50 ? {new_sales_change: Math.abs(Math.round((d12 / p12 - 1) * 100)) < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + " של " + Math.abs(Math.round((d12 / p12 - 1) * 100)) + "%"} : {})} : {}),
     ...(prs.length && Number(hi) >= 2023 ? {list_price_shekel: Math.min(...prs) === Math.max(...prs) ? fmt(prs[0] * 1000) : fmt(Math.min(...prs) * 1000) + " עד " + fmt(Math.max(...prs) * 1000)} : {})};
   factsOut[slugOf(m)] = af;
@@ -156,85 +199,146 @@ for (const m of models) {
     {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "כל הדגמים", item: SITE + "model/"}, {"@type": "ListItem", position: 3, name}]},
     {"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}]};
   const peak = rows.reduce((a, b) => b.act > a.act ? b : a);
-  const body = `${head(title, desc, url)}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
-<p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
-${answerHtml}<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
-<h2>רכבים פעילים וקילומטראז׳ לפי שנתון</h2><div class="wrap"><table><thead><tr><th>שנתון</th><th class="n">פעילים</th><th class="n">ירדו מהכביש</th><th class="n">ק״מ טיפוסי</th><th class="n">רשומות בעלות לרכב</th></tr></thead><tbody>
+  const rcM = recalls.match(/פרסם (\d+) ריקולים|פרסם ריקול אחד/), rcFirst = (recalls.match(/הראשון פורסם ב-(\d{4})/) || [])[1];
+  const tiles = mbTiles([[fmt(act), "רכבים פעילים", yrs], [peak.yr, "השנתון הנפוץ", `${fmt(peak.act)} רכבים`],
+    rcM ? [rcM[1] || "1", "ריקולים שפורסמו", rcFirst ? `לדגם, מ-${rcFirst}` : "לדגם"] : null, [offPct.toFixed(1) + "%", "ירדו מהכביש", "מכל מה שנרשם"]]);
+  const yearTable = mbMore(`<div class="wrap"><table><thead><tr><th>שנתון</th><th class="n">פעילים</th><th class="n">ירדו מהכביש</th><th class="n">ק״מ טיפוסי</th><th class="n">רשומות בעלות לרכב</th></tr></thead><tbody>
 ${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act)}</td><td class="n">${fmt(r.off)}</td><td class="n">${r.km ? fmt(r.km) : "–"}</td><td class="n">${r.ow ? r.ow.toFixed(1) : "–"}</td></tr>`).join("\n")}
-</tbody></table></div><p class="muted">הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.</p>
-${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות נכון ל-10/2026. הזכאות תלויה בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span><p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
-<p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</main></body></html>", "</main>" + `<script type="application/ld+json">${JSON.stringify(ld)}</script>` + "</body></html>")}`;
+</tbody></table></div>`, rows.length, "השנתונים");
+  const body = `${head(title, desc, url).replace("</style>", MB_CSS + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
+<p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
+${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
+<h2>רכבים פעילים וקילומטראז׳ לפי שנתון</h2>${yearTable}<p class="muted">הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.${MOD ? ` הנתונים עודכנו ב-${MOD.split("-").reverse().join(".")}.` : ""}</p>
+${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות נכון ל-10/2026. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span><p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
+<p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
   fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; slugMap[m.make + "|" + m.model] = m.slug;
 }
-const by = new Map(); for (const m of models) (by.get(m.label) || by.set(m.label, []).get(m.label)).push(m);
+// the list says "by active vehicles": order by m.act (active), not by m.total (active + off the road), within a maker and between makers
+const by = new Map(); for (const m of [...models].sort((a, b) => b.act - a.act)) (by.get(m.label) || by.set(m.label, []).get(m.label)).push(m);
+const byAct = a => a.reduce((t, m) => t + m.act, 0);
 const idx = `${head("דגמי רכב בישראל לפי נתוני משרד התחבורה | לוחית", "רשימת הדגמים הנפוצים בישראל עם מספר הרכבים הפעילים, ק״מ ושנתונים, לפי מאגרי משרד התחבורה.", SITE + "model/").replace("</head>", `<script type="application/ld+json">${JSON.stringify({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "כל הדגמים"}]})}</script></head>`)}<p class="muted"><a href="${SITE}">לוחית</a> › כל הדגמים</p><h1>הדגמים הנפוצים בישראל</h1><p class="muted">לפי מספר הרכבים הפעילים במאגרי משרד התחבורה.</p>
-${[...by.entries()].map(([mk, a]) => `<h2>${brandPath(mk) ? `<a href="${SITE}${brandPath(mk)}">${esc(mk)}</a>` : esc(mk)}</h2><ul class="l">${a.map(m => `<li><a href="${SITE}model/${m.slug}/">${esc(m.disp)}</a> <span class="muted">${fmt(m.act)}</span></li>`).join("")}</ul>`).join("\n")}${foot}`;
+${[...by.entries()].sort((x, y) => byAct(y[1]) - byAct(x[1])).map(([mk, a]) => `<h2>${brandPath(mk) ? `<a href="${SITE}${brandPath(mk)}">${esc(mk)}</a>` : esc(mk)}</h2><ul class="l">${a.map(m => `<li><a href="${SITE}model/${m.slug}/">${esc(m.disp)}</a> <span class="muted">${fmt(m.act)}</span></li>`).join("")}</ul>`).join("\n")}${foot}`;
 fs.writeFileSync("model/index.html", idx);
 fs.writeFileSync("model/slugs.json", JSON.stringify(slugMap));
+const live = new Set(models.map(slugOf)), bySlug = new Map(models.map(m => [slugOf(m), m]));
+for (const o of oldSlugs) {
+  if (live.has(o) || movedMap[o]) continue;
+  const cut = o.lastIndexOf("-"), base = o.slice(0, cut), cd = o.slice(cut + 1), to = models.find(m => slugOf(m) !== o && m.bases.has(base) && m.cds.has(cd));   // same name under another code, or the registry's other spelling (MAZDA CX-5 / CX-5)
+  if (to) movedMap[o] = slugOf(to);   // a page that left the top list just goes; Google drops it on its own
+}
+for (const [o, t] of Object.entries(movedMap)) {
+  const to = bySlug.get(t);
+  if (!to || live.has(o)) { delete movedMap[o]; continue; }   // the target left the list, or the old address is a page again
+  const u = `${SITE}model/${t}/`;
+  fs.mkdirSync(`model/${o}`, {recursive: true});
+  fs.writeFileSync(`model/${o}/index.html`, `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(withBrand(to))} | לוחית</title><meta name="robots" content="noindex"><link rel="canonical" href="${u}"><meta http-equiv="refresh" content="0; url=${u}"></head><body><p><a href="${u}">${esc(withBrand(to))}</a></p></body></html>`);
+}
+fs.writeFileSync("model/moved.json", JSON.stringify(movedMap));
+if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: ${Object.keys(movedMap).length}`);
 
-// guide: one evergreen buying guide, built from the app's own "קנייה" tab (same steps, same wording)
+// guide: one evergreen buying guide. Its steps follow the app's "קנייה" tab, in more detail; every legal or official claim was checked
+// against its source on 3.12.2026 (gov.il service pages, the recall rule in the traffic regulations, the used-car sale law, INFOCAR).
+// Article image: the guide's own picture only (the site logo card is a fallback when the ledger is empty; Google asks for images relevant to the article, not logos).
+// Images: only from guide/images-ledger.json (Canva AI illustrations, no real model, logo, person's face or plate), as in the magazine.
 {
   const L = (u, t) => `<a href="${u}" rel="noopener">${esc(t)}</a>`;
+  const I = (p, t) => `<a href="${SITE}${p}">${esc(t)}</a>`;
   const ul = items => `<ul class="g">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  const sections = [
-    ["1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהספה, עם מספר הרישוי בלבד:</p>${ul([
-      `${L("https://www.gov.il/he/service/pawn_perusal", "בדיקת שעבוד ברשם המשכונות")}: רכב משועבד לא תמיד אפשר להעביר על שמכם.`,
-      `${L("https://infocar.co.il/", "בדיקת עבר ביטוחי")} במרכז הסליקה של חברות הביטוח: תביעות ואובדן גמור.`,
-      `${L("https://www.gov.il/apps/police/stolencar/", "בדיקה במאגר הרכבים הגנובים")} של המשטרה.`
-    ])}<p>את הריקולים הפתוחים, תוקף הטסט, רשומות הבעלות והשינויים שנרשמו ברכב תקבלו בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")}.</p>`],
-    ["2. המוכר והמסמכים", ul([
+  const UPDATED = "2026-12-06", UPDATED_HE = "6 בדצמבר 2026", CHECKED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-10-10";   // CHECKED_HE: the last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it)
+  let IMG = {};
+  try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) if (x && x.key && x.url) IMG[x.key] = x; } catch {}
+  // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
+  const fig = (key, first = false) => { const x = IMG[key]; if (!x) return "";
+    const p = x.url.replace(SITE, "/"), s = x.small ? x.small.replace(SITE, "/") : "";
+    return `<figure class="gimg"><img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="(max-width: 720px) 100vw, 688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async"><figcaption>${esc(x.credit)}</figcaption></figure>`; };
+  const steps = [
+    ["home", "1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד, ודוח אחד שמבקשים מהמוכר:</p>${ul([
+      `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסטים ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
+      `<b>משכון:</b> ${L("https://www.gov.il/he/service/pawn_perusal", "עיון במרשם המשכונות")} של רשות התאגידים, לפי מספר הרישוי ובתשלום סמלי. כשרשום משכון, הנושה (לרוב בנק או חברת מימון) צריך להסיר אותו לפני העסקה.`,
+      `<b>עבר ביטוחי:</b> את דוח העבר הביטוחי של מרכז הסליקה של חברות הביטוח מזמין בעל הרכב, בתשלום, ולכן בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה. הדוח מראה רק תביעות שדווחו לחברות הביטוח: נזק לרכב, אובדן גמור וגניבה. דוח נקי לא מוכיח שלא היו נזקים.`,
+      `<b>גניבה:</b> ${L("https://www.gov.il/he/service/licence_plate_stolen_vehicle_identification", "בדיקת רכב שדווח כגנוב")} באתר המשטרה. התשובה מתייחסת רק לדיווחים שהגיעו למשטרה.`
+    ])}<p>כדי לדעת אם המחיר סביר, השוו אותו למחירון ולמודעות של רכבים דומים, באותו שנתון ועם ק״מ דומה. ראו גם ${I("check/value/", "שווי רכב לפי מספר רישוי")}.</p>`, "home"],
+    ["seller", "2. המוכר והמסמכים", ul([
       "ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.",
+      "שעבוד של בנק או עיקול שנרשמו במשרד הרישוי מופיעים ברישיון הרכב, בשדה ההגבלות. בקשו לראות את הרישיון העדכני.",
+      "בקשו את ספר הטיפולים או את החשבוניות מכל המוסכים שטיפלו ברכב.",
       "במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.",
-      "בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות."
+      "בקנייה מסוחר, החוק מחייב חוזה בכתב, ועד החתימה הסוחר מוסר טופס גילוי עם הפגיעות שידועות לו ברכב, כמו נזק בטיחותי או אובדן להלכה (חוק מכירת רכב משומש). בקשו בכתב גם את תנאי האחריות.",
+      "בעסקה פרטית, כתבו חוזה קצר: פרטי הצדדים והרכב, הק״מ, המחיר, מועד התשלום והצהרה של המוכר על תאונות וליקויים ידועים."
     ])],
-    ["3. בפגישה עם הרכב", ul([
+    ["meeting", "3. בפגישה עם הרכב", ul([
+      "בקשו שהמנוע יהיה קר כשאתם מגיעים: בהנעה קרה קל יותר לשמוע רעשים ולראות עשן.",
       "הניעו את הרכב, הפעילו מזגן ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.",
-      "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
-      "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע."
+      "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה, ושנורות האזהרה כבות אחרי ההנעה.",
+      "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.",
+      "מבחוץ: הבדלי גוון בצבע ומרווחים לא אחידים בין חלקי הפח עשויים להעיד על תיקון. ציינו אותם לפני הבדיקה במכון.",
+      "בנסיעת מבחן בדקו את הבלמים, הגה שלא מושך לצד והחלפת הילוכים חלקה."
     ])],
-    ["4. בדיקה במכון", "<p>מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות במנוע, בגיר או בשלדה. את מכוני הבדיקה המורשים באזורכם אפשר למצוא באפליקציה, ברשימת המוסכים המורשים של משרד התחבורה.</p>"],
-    ["5. מה לשקלל במחיר", ul([
-      "<b>מצבר:</b> לרוב מחליפים אחרי 30 עד 36 חודשים. בדקו את גילו ואם הוא עדיין באחריות.",
-      "<b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ.",
+    ["inspection", "4. בדיקה במכון", `<p>מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות במנוע, בגיר או בשלדה. בדיקה כזו עולה לרוב כמה מאות שקלים (הערכה). את מכוני הבדיקה המורשים באזורכם אפשר למצוא באפליקציה, ברשימת המוסכים המורשים של משרד התחבורה.</p><p>המכון בודק את המצב המכני. הוא לא מחליף את הבדיקות במאגרים ואת המסמכים משלבים 1 ו-2.</p>`, "inspection"],
+    ["price", "5. מה לשקלל במחיר", ul([
+      "<b>מצבר:</b> מחזיק לרוב כשנתיים וחצי עד ארבע שנים (הערכה). תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.",
+      "<b>צמיגים:</b> בדקו את עומק החריצים ואת הגיל. ארבע הספרות האחרונות בקוד DOT שעל דופן הצמיג הן שבוע ושנת הייצור, למשל 1624 הוא שבוע 16 של 2024. יצרני רכב רבים ממליצים להחליף צמיג בן יותר משש שנים, גם כשהחריצים עמוקים.",
       "<b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.",
-      "<b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו."
+      "<b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.",
+      "<b>ריקול פתוח:</b> היבואן מבצע את התיקון ללא עלות, אבל צריך לתאם תור לפני העסקה."
     ])],
-    ["6. לפני התשלום", `<p>ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:</p>${ul([
-      "טסט בתוקף.", "ריקול פתוח שטופל.", "הסרת שעבוד או עיקול מול הגורם המשעבד.",
-      "הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.", "רישום היורשים, אם הבעלים נפטר."
-    ])}<p><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
-    ["7. אחרי העסקה", `<p>בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`],
-    ["מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה. את העבר הביטוחי (תביעות ואובדן גמור) אפשר לבדוק במרכז הסליקה של חברות הביטוח, ולכן הוא שלב ראשון ברשימה.</p>"],
-    ["סימני אזהרה ומה לשאול", ul([
-      "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן עלול למנוע בהמשך חידוש רישיון.",
-      "<b>קילומטראז׳ גבוה ביחס לשנתון:</b> בדקו שהק״מ בטסט האחרון תואם לטסטים ולחשבוניות הטיפול.",
+    ["payment", "6. לפני התשלום", `<p>ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:</p>${ul([
+      "רישיון רכב בתוקף: טסט שעבר ואגרה שנתית ששולמה.",
+      "ריקול פתוח שטופל. לפי תקנות התעבורה, ריקול שלא בוצע תוך שישה חודשים מההודעה מונע חידוש רישיון והעברת בעלות.",
+      "הסרת שעבוד, משכון או עיקול, עם אישור בכתב מהגורם שרשם אותם.",
+      "הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.",
+      "רישום היורשים, אם הבעלים נפטר."
+    ])}<p><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b> העדיפו אמצעי תשלום מתועד, כמו העברה בנקאית, ושמרו את האסמכתה. החוק לצמצום השימוש במזומן מגביל גם תשלום במזומן על רכב.</p>`, "payment"],
+    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
+  ];
+  const extra = [
+    ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, בדוח העבר הביטוחי שהמוכר מזמין ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p>"],
+    ["warnings", "סימני אזהרה ומה לשאול", ul([
+      "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן תוך שישה חודשים מונע חידוש רישיון והעברת בעלות.",
+      "<b>קילומטראז׳ גבוה ביחס לשנתון:</b> בדקו שהק״מ בטסט האחרון תואם לטסטים הקודמים ולחשבוניות הטיפול. ק״מ שירד בין טסטים הוא סימן אזהרה.",
       "<b>היה רכב השכרה:</b> רכבי השכרה עוברים בין נהגים רבים. בקשו הנחה במחיר ובדיקה יסודית במכון.",
+      "<b>מחיר נמוך בהרבה מרכבים דומים, או בקשה למקדמה לפני שראיתם את הרכב:</b> בדקו את כל השלבים לפני כל תשלום.",
       "<b>רכב היברידי, חשמלי או פלאג-אין:</b> עד מתי ועד כמה ק״מ יש אחריות יצרן על הסוללה, אפשר לבטח או להאריך אחריות ובכמה, וברכב חשמלי ופלאג-אין גם אם יש דוח בדיקת בריאות סוללה."
     ])],
-    ["כמה הרכב באמת עולה", "<p>מחיר הרכב הוא רק חלק. בעלות של חמש שנים נכללים דלק או חשמל, אגרת רישוי וירידת ערך, וצריך להוסיף ביטוח וטיפולים. השוו בין רכבים לפי העלות הכוללת ולא רק לפי המחיר המבוקש.</p>"]
+    ["cost", "כמה הרכב באמת עולה", "<p>מחיר הרכב הוא רק חלק. בעלות של חמש שנים נכללים דלק או חשמל, אגרת רישוי וירידת ערך, וצריך להוסיף ביטוח וטיפולים. השוו בין רכבים לפי העלות הכוללת ולא רק לפי המחיר המבוקש.</p>"]
   ];
   const faq = [
     ["איך בודקים רכב יד שנייה לפי מספר רישוי?", "מקלידים את מספר הרישוי באפליקציה או באתר ומקבלים נתונים ממאגרי משרד התחבורה: ריקולים פתוחים, תוקף וטסט אחרון, רשומות בעלות, קילומטראז׳ מהטסט האחרון ושינויים שנרשמו ברכב."],
     ["האם בדיקה לפי מספר רישוי מחליפה בדיקה במכון?", "לא. היא מראה מה רשום במאגרים הממשלתיים, אבל לא מצב מכני, תאונות או טיפולים. מומלץ להשלים בבדיקה במכון בדיקה עצמאי."],
-    ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. ריקול הוא תיקון שהיבואן מבצע בדרך כלל ללא עלות. ריקול שלא תוקן עלול למנוע בהמשך חידוש רישיון, ולכן כדאי לבקש מהמוכר לבצע אותו או להתחשב בכך במחיר."],
+    ["מה ההבדל בין שעבוד למשכון?", "שעבוד נרשם במשרד הרישוי ומופיע ברישיון הרכב. משכון נרשם במרשם המשכונות של רשות התאגידים. בנק או חברת מימון רושמים לרוב את שניהם, ולכן בודקים את שני המקומות."],
+    ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. היבואן מבצע את התיקון בדרך כלל ללא עלות. ריקול שלא בוצע תוך שישה חודשים מההודעה מונע חידוש רישיון והעברת בעלות, ולכן כדאי לבקש מהמוכר לבצע אותו לפני העסקה או להתחשב בכך במחיר."],
+    ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "משרד התחבורה מפרסם לכל רכב את רשומות הבעלות שלו ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי."],
+    ["אפשר להעביר בעלות על רכב באינטרנט?", "כן, באזור האישי ב-gov.il, כשהמוכר והקונה מחוברים בו בזמן. אפשר גם בסניף הדואר."],
     ["מתי משלמים על רכב יד שנייה?", "רק במעמד העברת הבעלות, אחרי שפעלתם לפי השלבים: טסט בתוקף, ריקול שטופל, הסרת שעבוד ושאר הסדרים."]
   ];
-  const url = `${SITE}guide/buy-used-car/`, title = "מדריך לקנייה בטוחה של רכב יד שנייה | לוחית";
-  const desc = "שבעה שלבים לקנייה בטוחה: בדיקות מהבית, המוכר והמסמכים, בדיקה במכון, מה לשקלל במחיר ומה לעשות לפני התשלום. כולל סימני אזהרה ושאלות למוכר.";
-  const ld = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))};
-  const body = `${head(title, desc, url).replace("</style>", "ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › מדריך</p><h1>מדריך לקנייה בטוחה של רכב יד שנייה</h1>
-<p>אותם שלבים שמופיעים בלשונית "קנייה" באפליקציית לוחית, מסודרים לפי הסדר שבו כדאי לעשות אותם. בדיקות המאגרים נעשות לפי מספר הרישוי בלבד.</p>
-<div class="card"><b>בדקו רכב עכשיו</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, טסט, בעלויות, שינויים והסדרי פשרה במסך אחד, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
-${sections.map(([h, t]) => `<h2>${h}</h2>${t}`).join("")}
-<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
-<p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
+  const url = `${SITE}guide/buy-used-car/`, title = "מדריך לקנייה בטוחה של רכב יד שנייה | לוחית", h1 = "מדריך לקנייה בטוחה של רכב יד שנייה";
+  const desc = "שבעה שלבים לקנייה בטוחה: בדיקות מהבית, המוכר והמסמכים, בדיקה במכון, מה לשקלל במחיר ומה לעשות לפני התשלום. כולל סימני אזהרה ושאלות למוכר.";   // unchanged since 11.11 (SEO 21-day rule)
+  const pics = Object.values(IMG).map(x => x.url);
+  const ld = {"@context": "https://schema.org", "@graph": [
+    {"@type": "Article", headline: h1, description: desc, inLanguage: "he", mainEntityOfPage: url, datePublished: PUBLISHED, dateModified: UPDATED,
+      image: pics.length ? pics.slice(0, 1) : [`${SITE}og.png`], author: {"@type": "Organization", name: "לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: `${SITE}icon-512.png`}}},
+    {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "מדריך לקונה", item: url}]},
+    {"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}]};
+  const gcss = "ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}figure.gimg{margin:14px 0 18px}figure.gimg img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:var(--line)}figure.gimg figcaption{margin-top:6px;font-size:.8125rem;color:var(--muted)}.upd{margin:0 0 12px}nav.toc ol{margin:6px 0 0;padding-inline-start:20px;columns:2;column-gap:24px}nav.toc li{margin:3px 0;break-inside:avoid}h2[id]{scroll-margin-top:12px}@media(max-width:520px){nav.toc ol{columns:1}}";
+  const body = `${head(title, desc, url, "article", "guide_page").replace("</style>", gcss + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › מדריך</p><h1>${h1}</h1>
+<p class="muted upd">עודכן לאחרונה: <time datetime="${UPDATED}">${UPDATED_HE}</time></p>
+${fig("hero", true)}<p>שבעה שלבים, לפי הסדר שבו כדאי לעשות אותם: מהבדיקות שאפשר לעשות מהבית ועד העברת הבעלות. בדיקות המאגרים נעשות לפי מספר הרישוי בלבד. אותם שלבים מופיעים בקיצור בלשונית "קנייה" באפליקציית לוחית.</p>
+${plateForm({label: "בדיקת רכב לפי מספר רישוי"})}
+<nav class="toc card" aria-label="שלבי המדריך"><b>בעמוד הזה</b><ol>${steps.map(([id, h]) => `<li><a href="#${id}">${esc(h.replace(/^\d+\.\s*/, ""))}</a></li>`).join("")}</ol></nav>
+${steps.map(([id, h, t, img]) => `<h2 id="${id}">${h}</h2>${img ? fig(img) : ""}${t}`).join("")}
+${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
+<h2 id="faq">שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
+<p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי. נבדק לאחרונה ב-${CHECKED_HE}.</p>
+<p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
-  urls.push(url);
+  urls.push(url); lastmod[url] = UPDATED;
 }
-buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf});
+buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf, MB_CSS, mbTiles, mbMore});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.date; if (posts[0] && posts[0].date) lastmod[SITE + "magazine/"] = posts[0].date; } catch {}
+// the magazine's about page (magazine-page.mjs), with the date on its "updated" line
+try { const ab = fs.readFileSync("magazine/about/index.html", "utf8"), d = (ab.match(/עודכן לאחרונה: <time datetime="(\d{4}-\d\d-\d\d)"/) || [])[1]; urls.push(SITE + "magazine/about/"); if (d) lastmod[SITE + "magazine/about/"] = d; } catch {}
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);

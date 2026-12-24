@@ -28,7 +28,7 @@ jobs:
       contents: write   # alert.mjs keeps its dedupe state on the alert-state branch
       actions: write    # reads Workers deploy's recent runs and dispatches the redeploy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/live-watch.mjs
@@ -66,6 +66,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}   # reads the done marks of /live's calendar (KV lv:cal:done)
+          KIT_QA: ${{ vars.KIT_QA }}         # a bot switched off by its variable shows "off", not "late" (bots-status.mjs switchedOff)
+          KIT_DRAFT: ${{ vars.KIT_DRAFT }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
@@ -77,5 +79,4 @@ jobs:
         run: node .github/scripts/calendar-refresh.mjs selftest && node .github/scripts/calendar-refresh.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CAL_GUARD: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}   # a manual run also reads the release guard's line
           DRY: ${{ (vars.LIVE_WATCH == 'dry' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) && '1' || '0' }}

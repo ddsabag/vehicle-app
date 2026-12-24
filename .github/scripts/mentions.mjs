@@ -1,10 +1,10 @@
-// Daily: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one silent Telegram message.
-// Sends nothing when there is no new mention. A mention is "new" when Google published it in the last 25 hours (the job runs daily).
+// Weekly, in the Monday run of SEO daily digest: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one item
+// for the Sunday summary. Nothing when there is no new mention. A mention is "new" when Google published it in the last 8 days (the job runs weekly).
 // DRY_RUN=1 prints instead of sending. MENTIONS_FEED overrides the feed address.
 const FEED = process.env.MENTIONS_FEED || "https://www.google.com/alerts/feeds/14590558401768836826/8440425513311009327";
 const DRY = process.env.DRY_RUN === "1";
 import { tag as cls, todo } from "./tg-text.mjs";   // titles stay as Google gives them (they are quotes)
-const WINDOW_H = 25;
+const WINDOW_H = 8 * 24;
 
 const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");

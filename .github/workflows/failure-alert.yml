@@ -1,7 +1,9 @@
 name: Failure alert
-# One Telegram message (loud) when a scheduled or push-triggered production workflow crashes on main without having sent its own alert.
+# One Telegram message (loud) when a scheduled, push-triggered or hand-started production workflow crashes on main without having sent its own alert.
 # Scripts that already alert on their own finish green on purpose, so this only fires for the failures nobody else reported (e.g. a build or a job that died).
-# Manual runs (workflow_dispatch) and the next-branch UI checks are left out: the person who started them sees the result.
+# Runs by hand (workflow_dispatch) on main count too since 5.11.2026: the backup clock (luchit-uptime, 2.11) starts the daily and weekly bots by hand
+# when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The next-branch UI checks
+# are left out: the person who started them sees the result.
 # Pull-request runs and runs from a fork are left out too: a fork's branch may be named main (24.10 ops review).
 # A run cancelled before any job started is not a failure when a newer run of the same workflow took its place (that run redoes the work); one pushed out of the shared
 # main-writer queue by another workflow lost its work and is reported loudly, as is one cancelled mid-job (e.g. a timeout).
@@ -13,9 +15,12 @@ name: Failure alert
 # Self-repair (Dudu 25.10: fix by itself, tell only "done"): a workflow in tg-text.mjs RETRY (reads, checks and data rebuilds, safe to run twice) that
 # failed for the first time, or was pushed out of the queue, is re-run once by this job, which waits for it: passed = one silent ✅, failed again = the loud
 # message. The re-run's own completion (attempt 2+) is left to the job that started it. Other workflows (publishing, mail, Play, Worker deploys) are not re-run.
+# The two guardians are re-run once only when the failure is most likely not about the app (22.12.2026): every failed job failed on the emulator, or the same
+# code already passed on main in the last 30 hours (slot-done.mjs passed).
 # Every message goes through the alert router first (alert.mjs wf, Dudu 26.10: every problem, and how it ended): the workflow's level in WF_LEVELS
-# decides the ring (a day-level failure at night is quiet, then the morning ring), a repeat is one episode (no new message inside 22.5 h, then a
-# reminder), a self-repair is recorded as already over, and each one is in the morning ledger. When the router does not take it, the direct send below.
+# decides what happens: critical rings; a day-level failure goes out quietly, since its thread gets it in the morning triage, and rings in the morning only
+# when it is open for more than a day (Dudu 22.12.2026; Production and Alert daily ring at once), a repeat is one episode (not told again), a self-repair is
+# recorded as already over, and each one is in the morning ledger. When the router does not take it, the direct send below.
 # Job "recovered": a green run on main closes that run name's open failure and says so once, quietly ("✅ בוצע"); in the four workflows whose jobs
 # are skipped by the kind of run, only when every job that failed in the latest failed run ran and passed here.
 # Names must match each workflow's name: exactly (no error when one does not).
@@ -28,11 +33,14 @@ on:
       - "Data guard"
       - "Fuel price"
       - "Ministry watch"
+      - "Ministry pulse"
       - "Web deploy (build)"
       - "SEO check"
       - "SEO auto-publish"
       - "Web watch"
       - "Magazine"
+      - "Magazine launch"
+      - "Model pages rebuild"
       - "Experimenter"
       - "Market data"
       - "Model catalogue"
@@ -48,6 +56,7 @@ on:
       - "Site smoke test (after deploy)"
       - "Weekly analytics report"
       - "Back-on-road detector"
+      - "Vanished cars"
       - "Workers deploy"
       - "Social publish"
       - "Ship tail"
@@ -55,8 +64,7 @@ on:
       - "Release watch"
       - "Settlements"
       - "Data truth"
-      - "Recall explanations"   # sends paid requests: never re-run by this job (not in tg-text.mjs RETRY)
-      - "App guardian (real app)"   # owner: product (QA); nightly on main, red = blocking findings, so never re-run by this job
+      - "App guardian (real app)"   # owner: product (QA); nightly on main. Re-run once only when it failed on the emulator alone (tg-text.mjs RETRY_INFRA, product 8.11.2026); a finding is never re-run
       - "UI guardian (browser)"
       - "Diff review"   # owner: product (QA); Claude Opus reads a change before release, suggestions only: red = its own crash, never a point
       - "Exploratory walk"   # owner: product (QA); Claude Sonnet walks next weekly, report only: red = its own crash, never a note
@@ -69,17 +77,21 @@ on:
       - "Alert router check"   # the checks of a push to main: red = something released broken (alert.mjs selftest: no workflow on main goes unwatched)
       - "ASO check"
       - "Live watch"
+      # started by hand only, watched since 22.12.2026 (weekend audit of 6.12, W1-08): a red one was seen only by whoever opened the run
+      - "Production"   # its script tells its own failure and ends red: not told twice (alert.mjs SELF_TOLD); a crash before that is told here, loud
+      - "Magazine unpublish"
+      - "CEO notify"
     types: [completed]
 permissions:
   contents: write   # flash.mjs writes the flashes branch the /live dashboard reads
   actions: write    # jobs and previous runs of the failed workflow; the one automatic re-run
 jobs:
   tell:
-    if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'workflow_dispatch' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50   # 3 minutes, plus up to 45 waiting for an automatic re-run
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           sparse-checkout: |
@@ -91,6 +103,7 @@ jobs:
             .github/scripts/ai-usage.mjs
             .github/scripts/triage-prep.mjs
             .github/scripts/failure-cause.mjs
+            .github/scripts/slot-done.mjs
             .github/seo-data.pub.pem
           sparse-checkout-cone-mode: false
       - name: Install the Claude SDK (the guessed-cause line only; a failed install leaves it out)
@@ -104,19 +117,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NAME: ${{ github.event.workflow_run.name }}   # the run's name: "Magazine (data)" for a workflow with a run-name, else the workflow's name
           WF: ${{ github.event.workflow.name || github.event.workflow_run.name }}   # the workflow's own name ("Magazine")
+          WF_PATH: ${{ github.event.workflow.path || github.event.workflow_run.path }}   # .github/workflows/<file>
           URL: ${{ github.event.workflow_run.html_url }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           RUN_CREATED: ${{ github.event.workflow_run.created_at }}
+          RUN_STARTED: ${{ github.event.workflow_run.run_started_at || github.event.workflow_run.created_at }}   # this attempt's start
           TITLE: ${{ github.event.workflow_run.display_title }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}   # the router's email path for a critical failure
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # failure-cause.mjs: one Haiku line on the message, marked as a guess (credit package A8, Dudu 1.11)
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}   # failure-cause.mjs: one Haiku line on the message, marked as a guess (credit package A8, Dudu 1.11)
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
         run: |
           [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "no Telegram credentials"; exit 0; }
+          # a slot run's name ends with its cron line ("Weekly analytics report (20 6 * * 0)": the backup clock's slot check, 3.11.2026). The
+          # alert, its key and the part checks use the name without it, so a run of either line and a run by hand are the same bot and part
+          NAME=$(printf '%s' "$NAME" | sed -E 's/ \(([0-9*,\/-]+ ){4}[0-9*,\/-]+\)$//'); TITLE=$(printf '%s' "$TITLE" | sed -E 's/ \(([0-9*,\/-]+ ){4}[0-9*,\/-]+\)$//')
           # one Hebrew message per case (tg-text.mjs wfFailure: classification line, what happened, what to do, the log link); level from alert.mjs WF_LEVELS
           send() {
             local out silent text r extra=""
@@ -132,6 +153,9 @@ jobs:
             curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text" \
               --data-urlencode "parse_mode=HTML" --data-urlencode "disable_web_page_preview=true" --data-urlencode "disable_notification=$([ "$silent" = 1 ] && echo true || echo false)"
           }
+          # a workflow whose own script tells its failure and still ends red (alert.mjs SELF_TOLD): told once is enough
+          told=$(timeout 30 node .github/scripts/alert.mjs told "$WF" "$RUN_STARTED" 2>/dev/null) || told=""
+          case "$told" in ""|"told: no") ;; *) echo "$told, by its own script: nothing to add"; exit 0;; esac
           HE=$(node .github/scripts/tg-text.mjs bot "$NAME" 2>/dev/null) || HE=$NAME
           CAUSE=""; CAUSE_KIND=""
           if [ "$CONCLUSION" != cancelled ] && [ "${ATTEMPT:-1}" = 1 ]; then
@@ -144,6 +168,20 @@ jobs:
           fi
           retry=$(node .github/scripts/tg-text.mjs retry "$WF" 2>/dev/null) || retry=0
           if [ "$retry" = 1 ] && [ "${ATTEMPT:-1}" -gt 1 ] 2>/dev/null; then echo "attempt $ATTEMPT of a self-repairing workflow: the run that re-ran it reports"; exit 0; fi
+          # the two guardians: one re-run of attempt 1, only when (tg-text.mjs retryKind)
+          #   infra: every failed job of attempt 1 failed on the emulator (infraOnly; App guardian, product 8.11.2026)
+          #   same:  the same code already passed on main in the 30 hours before (slot-done.mjs passed; both guardians, 22.12.2026)
+          # Attempt 2 is then reported by the job that re-ran it (the same question gives the same answer there). Neither, an unreadable log, an API
+          # error or a later attempt: no re-run, told at once
+          infra_only() { gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --attempt 1 --log-failed 2>/dev/null | node .github/scripts/tg-text.mjs infra; }
+          same_passed() { local id f=${WF_PATH%%@*}; id=$(timeout 60 node .github/scripts/slot-done.mjs passed "${f##*/}" "$RUN_ID" 2>/dev/null) || return 1; [ -n "$id" ] && echo "run $id passed on the same code"; }
+          may_rerun() {
+            case " $retry " in *" infra "*) if infra_only; then echo "every failed job failed on the emulator, none on a finding"; return 0; fi;; esac
+            case " $retry " in *" same "*) if same_passed; then return 0; fi;; esac
+            return 1
+          }
+          only_if=""; case "$retry" in 0|1) ;; *) only_if=1;; esac
+          if [ -n "$only_if" ] && [ "${ATTEMPT:-1}" = 2 ] && may_rerun; then echo "attempt 2: the run that re-ran it reports"; exit 0; fi
           # the one automatic re-run (whole run when it never started, else the failed jobs), then wait for it: 0 passed, 1 failed or still running after 45 min, 2 not started
           rerun() {
             if [ "$1" = lost ]; then gh run rerun "$RUN_ID" -R "$GITHUB_REPOSITORY" || return 2; else gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY" || return 2; fi
@@ -176,7 +214,7 @@ jobs:
             case "$TITLE" in
               "$WF ("*")")
                 newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?branch=main&per_page=30" --jq '.workflow_runs[] | "\(.run_number)\t\(.display_title)"' 2>/dev/null \
-                  | awk -F'\t' '$1 + 0 > ENVIRON["RUN_NUMBER"] + 0 && $2 == ENVIRON["TITLE"] { print $1; exit }') || newer="";;
+                  | awk -F'\t' '{ sub(/ \([0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+\)$/, "", $2) } $1 + 0 > ENVIRON["RUN_NUMBER"] + 0 && $2 == ENVIRON["TITLE"] { print $1; exit }') || newer="";;
               *) for r in $runs; do [ "${r%%:*}" -gt "$RUN_NUMBER" ] 2>/dev/null && { newer=${r%%:*}; break; }; done;;
             esac
             if [ -n "$newer" ]; then echo "cancelled before any job started, superseded by run #$newer: no alert"; exit 0; fi
@@ -186,15 +224,17 @@ jobs:
             node .github/scripts/flash.mjs infra alert "בוט לא רץ: $HE" "$URL"
             exit 0
           fi
-          # walk back to the previous completed run: it failed too, in one of the same jobs, within 26 h = repeat. A manual run that succeeded ends the streak;
-          # a manual one that failed never paged, so it is passed over, and so is one cancelled before any of its jobs ran, or one that succeeded without running
-          # any of the failed jobs. Anything else (a success of one of those jobs, an API error, other jobs, an older failure) counts as a first failure.
+          # walk back to the previous completed run: it failed too, in one of the same jobs, within 26 h = repeat. A run by hand is one like any other
+          # (5.11.2026: it pages too). One cancelled before any of its jobs ran is passed over, and so is one that succeeded without running any of the failed
+          # jobs. Anything else (a success of one of those jobs, an API error, other jobs, an older failure) counts as a first failure.
           repeat=""
+          # a re-run (attempt 2 or later) of a run that failed: its first attempt already told, so this is the same episode, quiet (24.11.2026: the
+          # UI guardian's re-run by hand rang loud again at 08:02 after the night message and the morning ring)
+          if [ "${ATTEMPT:-1}" -gt 1 ] 2>/dev/null; then repeat=1; fi
           now=$(date -d "${RUN_CREATED:-now}" +%s 2>/dev/null) || now=$(date +%s)
           for r in $runs; do
             IFS=: read -r num id st concl ev at <<<"$r"
             { [ "$num" -lt "$RUN_NUMBER" ] 2>/dev/null && [ "$st" = completed ]; } || continue
-            if [ "$ev" = workflow_dispatch ]; then [ "$concl" = success ] && break; continue; fi
             case "$concl" in
               failure|timed_out|cancelled) ;;
               startup_failure|skipped) continue;;   # never paged and did no work (e.g. Site smoke test's push job standing down), so look further back
@@ -230,6 +270,9 @@ jobs:
             send repeat
             exit 0
           fi
+          if [ -n "$only_if" ]; then
+            if [ "${ATTEMPT:-1}" = 1 ] && may_rerun; then echo "one automatic re-run"; retry=1; else retry=0; fi
+          fi
           repair failed && exit 0
           send failed
           node .github/scripts/flash.mjs infra alert "בוט נכשל: $HE" "$URL"
@@ -239,7 +282,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           sparse-checkout: |
@@ -260,17 +303,36 @@ jobs:
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           TITLE: ${{ github.event.workflow_run.display_title }}
         run: |
+          RAW=$NAME
+          # without a slot run's cron line, as in the alert step (3.11.2026)
+          NAME=$(printf '%s' "$NAME" | sed -E 's/ \(([0-9*,\/-]+ ){4}[0-9*,\/-]+\)$//'); TITLE=$(printf '%s' "$TITLE" | sed -E 's/ \(([0-9*,\/-]+ ){4}[0-9*,\/-]+\)$//')
+          # a slot run in which only the job "slot" ran stood down (the slot's earlier run had passed on the same code): it checked nothing itself
+          if [ "$RAW" != "$NAME" ]; then
+            ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion != "skipped") | .name] | join(",")' 2>/dev/null) || ran=""
+            if [ "$ran" = slot ]; then echo "this run stood down: it proves nothing, nothing to close"; exit 0; fi
+          fi
           # Site smoke test, SEO daily digest, Magazine and Data truth skip jobs by the kind of run (event, schedule line or part), so a green run
           # proves only the jobs it ran: every job that failed in the newest earlier failed run (of this part) must have run and passed here
           case "$WF" in
             "Site smoke test"|"SEO daily digest"|"Magazine"|"Data truth")
               part=""; case "$TITLE" in "$WF ("*")") part=$TITLE;; esac
-              prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?branch=main&status=completed&per_page=30" \
-                --jq '.workflow_runs[] | "\(.run_number)\t\(.conclusion)\t\(.id)\t\(.display_title)"' 2>/dev/null \
-                | awk -F'\t' -v part="$part" '$1 + 0 < ENVIRON["RUN_NUMBER"] + 0 && (part == "" || $4 == part) && ($2 == "failure" || $2 == "timed_out" || $2 == "cancelled") { print $3; exit }') || prev=""
-              [ -n "$prev" ] || { echo "no earlier failed run found: nothing to close"; exit 0; }
-              failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prev/jobs?per_page=100" \
-                --jq '.jobs[] | select((.steps | length) > 0 and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")) | .name' 2>/dev/null) || exit 0
+              # the runs to prove (newest first, of this part): every run re-run green (success, attempt > 1; this one included) down to and with
+              # the newest earlier failed run. A re-run green shows "success" now, so its failed jobs are in the attempt before (19.11.2026: Data
+              # truth 44523062828); the failed run under it still needs its own jobs (deep audit 21.11: a re-run must not hide an older failure)
+              rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?branch=main&status=completed&per_page=30" \
+                --jq '.workflow_runs[] | "\(.run_number)\t\(.conclusion)\t\(.id)\t\(.display_title)\t\(.run_attempt)"' 2>/dev/null \
+                | awk -F'\t' -v part="$part" '{ sub(/ \([0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+ [0-9*,\/-]+\)$/, "", $4) } part != "" && $4 != part { next }
+                  $1 + 0 <= ENVIRON["RUN_NUMBER"] + 0 && $2 == "success" && $5 + 0 > 1 { print $3 "\t" $2 "\t" $5; next }
+                  $1 + 0 < ENVIRON["RUN_NUMBER"] + 0 && ($2 == "failure" || $2 == "timed_out" || $2 == "cancelled") { print $3 "\t" $2 "\t" $5; exit }') || rows=""
+              [ -n "$rows" ] || { echo "no earlier failed run found: nothing to close"; exit 0; }
+              failed=""
+              while IFS=$'\t' read -r prev pc pa; do
+                [ -n "$prev" ] || continue
+                jobs="repos/$GITHUB_REPOSITORY/actions/runs/$prev/jobs"; [ "$pc" = success ] && jobs="repos/$GITHUB_REPOSITORY/actions/runs/$prev/attempts/$((pa - 1))/jobs"
+                f=$(gh api "$jobs?per_page=100" \
+                  --jq '.jobs[] | select((.steps | length) > 0 and (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")) | .name' 2>/dev/null) || exit 0
+                failed=$(printf '%s\n%s' "$failed" "$f")
+              done <<<"$rows"
               passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name' 2>/dev/null) || exit 0
               while IFS= read -r j; do
                 if [ -n "$j" ] && ! grep -qxF -- "$j" <<<"$passed"; then echo "the job that failed did not run here: the failure stays open"; exit 0; fi

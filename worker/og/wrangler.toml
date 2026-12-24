@@ -5,7 +5,7 @@ keep_vars = true   # the preview needs no variables; any set in the dashboard su
 # luchit.app/* is what makes previews work: the exact luchit.app/ does not match a URL with a query (?plate=, ?cmp=), found 2026-10-12
 # and again 2026-10-18 after the route was narrowed to luchit.app/ on 2026-10-16 (previews stopped). luchit.app/ stays listed as it is live.
 routes = [{ pattern = "luchit.app/*", zone_name = "luchit.app" }, { pattern = "luchit.app/", zone_name = "luchit.app" }]
-workers_dev = true     # as live
+workers_dev = false    # off since the 21.12 assets review (og is served on its luchit.app route). Turn it off in the dashboard first: the deploy guard refuses a mismatch
 preview_urls = false   # as live
 [observability]
 enabled = false   # Workers Logs would keep every request URL, and a shared link carries the plate (?plate=): not kept

@@ -89,9 +89,18 @@ const gh = async path => {
   return r.json();
 };
 // which workflows GitHub has switched off (disabled by hand, or by 60 days without a push): { file: "off" }
+// a bot turned off by its repository variable (a job gate "vars.KIT_QA != 'off'", 12.11.2026) is "off", not "late": the variable reaches this
+// script through the env block of the step that runs it (live-watch.yml); measurement's /live audit P13, 1.12.2026
+export function switchedOff(env = process.env, files = null) {
+  const o = {};
+  for (const [f, y] of files || fs.readdirSync(DIR).filter(f => f.endsWith(".yml")).map(f => [f, fs.readFileSync(DIR + "/" + f, "utf8")]))
+    for (const m of y.matchAll(/^\s*if:\s*\$\{\{\s*vars\.([A-Z][A-Z0-9_]*)\s*!=\s*'off'/gm)) if (env[m[1]] === "off") o[f] = "off";
+  return o;
+}
 async function states() {
   const o = {};
   for (const w of (await gh("/actions/workflows?per_page=100")).workflows || []) if (/^disabled/.test(String(w.state || ""))) o[String(w.path || "").split("/").pop()] = "off";
+  Object.assign(o, switchedOff());
   return o;
 }
 async function latest(f) {
@@ -147,6 +156,9 @@ if (process.argv[2] === "selftest") {
       if (BN[w.f][0] !== he[w.n]) { console.error("FAIL two Hebrew names for", w.f + ":", BN[w.f][0], "(worker.js) and", he[w.n], "(bot-names.json)"); process.exit(1); }
     }
   }
+  { const files = [["kit-qa.yml", "    if: ${{ vars.KIT_QA != 'off' }}"], ["web-watch.yml", "on: push"], ["data-truth.yml", "          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.X || '' }}"]];
+    const a = switchedOff({ KIT_QA: "off", AI: "off" }, files), b = switchedOff({ KIT_QA: "" }, files);
+    if (a["kit-qa.yml"] !== "off" || a["web-watch.yml"] || a["data-truth.yml"] || b["kit-qa.yml"]) { console.error("FAIL switchedOff: a bot gated by vars.X != 'off' is off only when X is off"); process.exit(1); } }
   console.log("selftest ok");
 } else {
   try {
@@ -164,9 +176,18 @@ if (process.argv[2] === "selftest") {
     const cf = async p => { const r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + acc + p, { headers: { authorization: "Bearer " + tok }, signal: AbortSignal.timeout(15e3) }); return r; };
     const ns = await (await cf("/storage/kv/namespaces?per_page=100")).json(), id = ((ns && ns.result) || []).find(x => x.title === "luchit-alerts")?.id;
     if (!id) throw new Error("namespace luchit-alerts not found");
-    const r = await cf("/storage/kv/namespaces/" + id + "/values/lv:cal:done"), done = r.status === 404 ? {} : await r.json();
+    const r = await cf("/storage/kv/namespaces/" + id + "/values/lv:cal:done");
+    if (!r.ok && r.status !== 404) throw new Error("Cloudflare KV answered " + r.status + " for the calendar marks");   // an error body is not the marks
+    const done = r.status === 404 ? {} : await r.json();
     const ids = Object.keys(done || {}).filter(k => /^[a-z0-9-]{1,60}$/.test(k)).sort();
     console.log("calendar done marks:", ids.length ? ids.join(", ") : "none");
     if (process.env.DRY !== "1") console.log((await putMetric("calDone", { at: new Date().toISOString(), ids })) ? "calendar marks written" : "calendar marks not written");
+    // the decisions Dudu answered on /live (KV lv:act), copied to metrics.json "acts" so the done-marks task can relay each answer to the thread that owns the item
+    const ra = await cf("/storage/kv/namespaces/" + id + "/values/lv:act");
+    if (!ra.ok && ra.status !== 404) throw new Error("Cloudflare KV answered " + ra.status + " for the decisions");
+    const acts = ra.status === 404 ? {} : await ra.json();
+    const items = Object.fromEntries(Object.entries(acts || {}).filter(([k, v]) => /^[a-z0-9-]{1,60}$/.test(k) && v && typeof v === "object").map(([k, v]) => [k, { c: String(v.c || "").slice(0, 40), at: String(v.at || "").slice(0, 24) }]));
+    console.log("decisions answered:", Object.keys(items).length ? Object.keys(items).join(", ") : "none");
+    if (process.env.DRY !== "1") console.log((await putMetric("acts", { at: new Date().toISOString(), items })) ? "decisions written" : "decisions not written");
   } catch (e) { console.log("calendar marks skipped:", String(e.message || e).replace(/[A-Za-z0-9_-]{20,}/g, "***").slice(0, 200)); }
 }

@@ -1,8 +1,31 @@
 {
- "u": "2026-11-01",
+ "u": "2026-12-22",
  "about": "Completions of trim names the register cut at 12 characters, added by the catalogue bot (catalog-rules.mjs). The app reads this file from the site; TRIM_FIX in index.html is the fallback and wins on a clash.",
  "fix": {
   "AUTOBI": "AUTOBIOGRAPHY",
-  "SUPERI": "SUPERIOR"
+  "BLACKEDITI": "BLACK EDITION",
+  "BOCANE": "BOCANEGRA",
+  "BRONC": "BRONCO",
+  "CABR": "CABRIO",
+  "CAL": "CALLIGRAPHY",
+  "CARB": "CARBON",
+  "DAYN": "DAYNAMIC",
+  "DELIV": "DELIVERY",
+  "EXCELLE": "EXCELLENCE",
+  "EXELLEN": "EXELLENCE",
+  "EXPRES": "EXPRESSIVE",
+  "INTERAC": "INTERACTIVE",
+  "LIN": "LINEAMGART",
+  "LINEAMG": "LINEAMGART",
+  "LUXURYF": "LUXURY FULL",
+  "PLUSAMG": "PLUS AMG LINE",
+  "PROFORMAN": "PROFORMANCE",
+  "SPOR": "SPORT",
+  "SUPERI": "SUPERIOR",
+  "TECHNOLO": "TECHNOLOGY",
+  "VERMIL": "VERMILION",
+  "WOR": "WORKS",
+  "XDR": "XDRIVE",
+  "XDRIV": "XDRIVE"
  }
 }

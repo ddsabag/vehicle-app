@@ -207,11 +207,20 @@ const NEW_JS = [
   [/\b(?:Object|Map)\.groupBy\(/g, "groupBy() (WebView 117, Safari 17.4)"],
   [/\bPromise\.withResolvers\(/g, "Promise.withResolvers() (WebView 119, Safari 17.4)"],
   [/[\w\])]\.at\(-?\d/g, "Array.at() (WebView 92, Safari 15.4)"],
+  [/\.roundRect\(/g, "roundRect() (WebView 99, Safari 16): the page's own fallback for it is gone, and it", () => /&& !P\.prototype\.roundRect\) P\.prototype\.roundRect = function/.test(js)],
+  // not a call that throws but a pattern the engine cannot read at all: one of these and the WHOLE script never runs. From 11.10 to 24.12.2026 every
+  // iPhone before iOS 16.4 got the page's frame and nothing in it, and the error counter lives in the same script, so nobody was told
+  [/\(\?<[=!]/g, "lookbehind in a regular expression, (?<= or (?<! (Safari 16.4; take the character before in a group and put it back),"],
 ];
 for (const [re, what, ok] of NEW_JS) for (const m of js.matchAll(re)) {
   const l = js.slice(js.lastIndexOf("\n", m.index) + 1, js.indexOf("\n", m.index));
   if (!ok || !ok(l)) block(`index.html: ${what} is missing in older engines and throws there: "${l.trim().slice(0, 90)}"`);
 }
+
+// the consumer offer was retired (decision a, 21.11.2026): its code stays dormant behind PRO_LOCK, so turning it on, or an ad script in the page,
+// is a product decision for Dudu and never a side effect of a merge
+if (!/^const PRO_LOCK = false;/m.test(html)) block("index.html: PRO_LOCK is no longer false: the retired consumer plans would show. Only with Dudu's decision, and change this check with it");
+if (/adsbygoogle|googlesyndication|doubleclick\.net/.test(html)) block("index.html: an ad script is in the page: לוחית has no ads (terms, store listing)");
 
 for (const m of out.block) console.log(`::error::[app wiring] ${m}`);
 for (const m of out.warn) console.log(`::warning::[app wiring] ${m}`);

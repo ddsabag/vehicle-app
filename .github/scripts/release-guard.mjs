@@ -19,7 +19,7 @@
 //               nothing to update to, so those stop by design; GONE_EVENTS: events a newer UI stopped sending, against a base from before it)
 // Zone A daily (same run, for the 08:22 morning triage, ops asked 26.10): yesterday's failed checks (technical kinds: source_down, offline,
 // net_err, js_err, over car_lookup + lookup_failed, as /live's health tile) and slow checks (dur 5to10 + gt10 over all dur buckets), all
-// platforms, app rows from Israel only. Failed over 10% (from 50 checks) or slow over 10% goes to the router at LEVEL.zoneA (key zonea:<kind>:<date>,
+// platforms, app rows from Israel only. Failed over 10% (from 50 checks) or slow over 10% goes to the router at LEVEL.zoneA (key zonea:<kind>:spell, one key per continuing spell, so a slow week is one episode and one message, not one a day;
 // owner measurement), which the triage reads in alert-state; a clean day is only a log line: "zone A <date>: ok|thin|breach fail,slow".
 // What is back in range closes in the router (resolve, told once, quietly: "חזר לתקין"), on a run that judges the real yesterday (not a DAY
 // re-run of the past): a day with both kinds judged and within the thresholds closes every zonea: item, a day with one kind fine closes that
@@ -35,7 +35,9 @@ import fs from "node:fs";
 import { msg } from "./tg-text.mjs";
 
 export const MIN_USERS = 10, MIN_CHECKS = 100, DAYS = [1, 3, 7], BASE_DAYS = 14, COMPARE_FROM = "1.38";
-export const ZA = { minChecks: 50, failPct: 10, slowPct: 10 };
+export const ZA = { minChecks: 50, failPct: 10, slowPct: 10, failUsers: 5 };
+// fail is judged by people too (CEO 27.11, the 26.11 spell: one phone with no network retried 8 times in an hour): over failPct of the checks,
+// over failPct of the people who checked, and at least failUsers people with a technical failure. A day without user counts falls back to checks.
 // Dudu is not needed for a breach or a finding (autopilot rules: route to the owner, Dudu only if needed; the one loud message of the autopilot
 // is auto:revert), and both messages say so. Level summary with a problem label is the router's quiet message, sent once per episode, with
 // the morning ledger telling how it ended; level day would ring in daytime (27.10: the first zone A breach would have rung for nothing to do).
@@ -45,20 +47,25 @@ const realOnly = name => ({ andGroup: { expressions: [{ filter: { fieldName: "ev
 export function zoneAQueries(day) {
   const dateRanges = [{ startDate: day, endDate: day }];
   return {
-    za_ev: { dateRanges, dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: { andGroup: { expressions: [{ filter: { fieldName: "eventName", inListFilter: { values: ["car_lookup", "lookup_failed"] } } }, REAL] } }, limit: 10 },
-    za_fail: { dateRanges, dimensions: [{ name: "customEvent:kind" }], metrics: [{ name: "eventCount" }], dimensionFilter: realOnly("lookup_failed"), limit: 20 },
+    za_ev: { dateRanges, dimensions: [{ name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: { andGroup: { expressions: [{ filter: { fieldName: "eventName", inListFilter: { values: ["car_lookup", "lookup_failed"] } } }, REAL] } }, limit: 10 },
+    za_fail: { dateRanges, dimensions: [{ name: "customEvent:kind" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: realOnly("lookup_failed"), limit: 20 },
     za_dur: { dateRanges, dimensions: [{ name: "customEvent:dur" }], metrics: [{ name: "eventCount" }], dimensionFilter: realOnly("car_lookup"), limit: 20 },
   };
 }
-// Z = { za_ev: [[name, n]], za_fail: [[kind, n]], za_dur: [[bucket, n]] }
+// Z = { za_ev: [[name, n, users]], za_fail: [[kind, n, users]], za_dur: [[bucket, n]] } (users may be missing: then only checks are judged)
 export function zoneA(Z) {
   const g = (rows, k) => rows.filter(r => r[0] === k).reduce((a, r) => a + r[1], 0);
+  const gu = (rows, k) => rows.filter(r => r[0] === k).reduce((a, r) => a + (Number(r[2]) || 0), 0);
   const checks = g(Z.za_ev, "car_lookup") + g(Z.za_ev, "lookup_failed");
   const tech = ["source_down", "offline", "net_err", "js_err"].reduce((a, k) => a + g(Z.za_fail, k), 0);
   const durAll = ["lt2", "2to5", "5to10", "gt10"].reduce((a, k) => a + g(Z.za_dur, k), 0), slow = g(Z.za_dur, "5to10") + g(Z.za_dur, "gt10");
-  const R = { checks, timed: durAll, failPct: checks ? r1(tech / checks * 100) : 0, slowPct: durAll ? r1(slow / durAll * 100) : 0, breach: [] };
+  // people: those who checked (the larger of the two events' users: GA4 users do not add across events) and those with a technical failure
+  // (summed over kinds, so a person counted under two kinds counts twice: the safe side for an alarm)
+  const users = Math.max(gu(Z.za_ev, "car_lookup"), gu(Z.za_ev, "lookup_failed")), failUsers = ["source_down", "offline", "net_err", "js_err"].reduce((a, k) => a + gu(Z.za_fail, k), 0);
+  const R = { checks, timed: durAll, failPct: checks ? r1(tech / checks * 100) : 0, slowPct: durAll ? r1(slow / durAll * 100) : 0, users, failUsers,
+    failUserPct: users ? r1(Math.min(failUsers, users) / users * 100) : 0, breach: [] };
   if (checks < ZA.minChecks) return { ...R, state: "thin" };
-  if (R.failPct > ZA.failPct) R.breach.push("fail");
+  if (R.failPct > ZA.failPct && (!users || (R.failUserPct > ZA.failPct && failUsers >= ZA.failUsers))) R.breach.push("fail");
   if (durAll >= ZA.minChecks && R.slowPct > ZA.slowPct) R.breach.push("slow");
   return { ...R, state: R.breach.length ? "breach" : "ok" };
 }
@@ -71,6 +78,11 @@ export function zoneACloses(A) {
 }
 // a version with every guardrail in range closes its own findings; "-d" keeps 1.38 from closing 1.38.2's
 export const relguardCloses = R => (R.state === "ok" && R.vn ? [`relguard:${R.vn}-d`] : []);
+// A newer version took over: every open item of the version before it (findings, ok and thin notes) has no read left to close it (22.11: 1.38.5-d7 stayed open after 1.39).
+export const relguardStale = R => (R && R.vn && R.prev && R.prev !== R.vn ? [`relguard:${R.prev}-d`, `relguard:ok:${R.prev}-`, `relguard:thin:${R.prev}-`] : []);
+// A finding is one version and one day. Once a thread checked it and closed it, a later run of the same day must not open it again: GitHub starts
+// its schedule hours late, after the backup clock's run, and on 12.11 its 12:51 UTC run reopened relguard:1.38.4-d7, closed by hand at 07:44.
+export const closedBefore = (s, key) => !!(s && s.items && s.items[key] && !s.items[key].open && s.items[key].out);
 export function zoneAText(R, day) {
   const d = day.split("-").reverse().slice(0, 2).map(Number).join(".");
   return msg({ kind: "today", area: "measure", title: `בדיקות רכב אתמול (${d}): ${R.breach.map(b => b === "fail" ? "יותר מדי כשלים" : "יותר מדי בדיקות איטיות").join(" ו")}`,
@@ -121,6 +133,10 @@ const goneBy = (f, base, vn) => !!GONE_PATHS[f] && !atLeast(base, GONE_PATHS[f])
 // button (and its exp_expose) is gone; 1.38.3 against 1.37 flagged it silent on day 1 and 3 (29.10, 31.10)
 export const GONE_EVENTS = { exp_expose: "1.38" };
 const evGone = (e, base, vn) => !!GONE_EVENTS[e] && !atLeast(base, GONE_EVENTS[e]) && atLeast(vn, GONE_EVENTS[e]);
+// errors and give-ups (a check that timed out, was abandoned or failed, a slow check, a code error) are never "silent": rare and bursty, their
+// absence is good news or no news, not a lost event, and zone A and the pipe canary read them every day (4.11: 1.38.3 day 7 flagged
+// lookup_timeout silent on a few base events from two phones, while not one check of the new version ran past 30 s; the code is the same)
+export const QUIET_OK = /^(lookup_timeout|lookup_abort|lookup_failed|lookup_slow|js_error)$/;
 const rowsOf = j => (j?.rows || []).map(r => [...r.dimensionValues.map(x => x.value), ...r.metricValues.map(x => Number(x.value) || 0)]);
 
 // S = { users: [[date, ver, n]], events: [[date, ver, name, n]], compare: [[date, ver, from, n]], saves: [[date, ver, name, from, n]] } (GA4 dates),
@@ -159,7 +175,7 @@ export function judge(S, today) {
     if (s >= T.unsaveMin && u / s > T.unsave) R.findings.push({ id: "unsave:" + f, he: `הסרות מול שמירות דרך ${pathHe(f)} (חדש בגרסה הזו): ${Math.round(u / s * 100)}% (הסף: 45%)` }); }
   const quiet = paths ? known.filter(f => !goneBy(f, prev, vn) && PB[f].car_save / bc * nc >= T.silentMin && !PN[f]?.car_save).sort() : [];
   if (quiet.length) R.findings.push({ id: "silentpath", paths: quiet, he: `דרכי שמירה שבגרסה הקודמת היו בהן שמירות ועכשיו אין בהן אף אחת: ${quiet.length}` });
-  const gone = Object.keys(B).filter(e => e !== "car_lookup" && !/^update_/.test(e) && !evGone(e, prev, vn) && !N[e] && B[e] / bc * nc >= T.silentMin).sort();
+  const gone = Object.keys(B).filter(e => e !== "car_lookup" && !/^update_/.test(e) && !QUIET_OK.test(e) && !evGone(e, prev, vn) && !N[e] && B[e] / bc * nc >= T.silentMin).sort();
   if (gone.length) R.findings.push({ id: "silent", events: gone, he: `אירועים שהגרסה הקודמת שלחה ועכשיו לא הגיעו בכלל: ${gone.length}` });
   return { ...R, state: R.findings.length ? "find" : "ok" };
 }
@@ -192,9 +208,10 @@ async function gaToken(sa) {
 // (no key, no SDK, an API error, a GA4 read) leaves the guard's message exactly as it was; the router hears about it as ai:guard or ai:key.
 async function secondLook(kind, a) {
   if (IO.explain === false) return null;
-  let X; try { X = IO.explain || await import("./guard-explain.mjs"); } catch { return null; }
-  const api = await X.getClient(IO.env).catch(() => null);
-  if (!api) return null;
+  const none = why => { IO.out(`second look ${kind}: none (${String(why).replace(/\d/g, "#").slice(0, 120)})`); return null; };   // a silent skip hid why on 2.11
+  let X; try { X = IO.explain || await import("./guard-explain.mjs"); } catch (e) { return none("module " + (e?.message || e)); }
+  const api = await X.getClient(IO.env).catch(e => (none("client " + (e?.message || e)), null));
+  if (!api) return IO.explain ? null : none("no client (key or SDK)");
   let res;
   try {
     if (kind === "cause") {
@@ -202,7 +219,7 @@ async function secondLook(kind, a) {
       for (const [k, body] of Object.entries(X.causeQueries(a.yd))) {
         const r = await IO.fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY}:runReport`, { method: "POST",
           headers: { authorization: "Bearer " + a.tok, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
-        const j = J(await r.text()); if (!r.ok || !j) return null;
+        const tx = await r.text(), j = J(tx); if (!r.ok || !j) return none(`GA4 ${k} ${r.status} ${tx.slice(0, 160)}`);
         Q[k] = rowsOf(j);
       }
       res = await X.zoneACause(api, Q);
@@ -242,7 +259,7 @@ async function main() {
     const A = zoneA(Z);
     IO.out(`zone A ${yd}: ${A.state}${A.breach.length ? " " + A.breach.join(",") : ""}`);
     if (A.state === "breach") {
-      let t = zoneAText(A, yd); const key = `zonea:${A.breach.join("+")}:${yd}`;
+      let t = zoneAText(A, yd); const key = `zonea:${A.breach.join("+")}:spell`;   // the day is in the text; the key stays the same while the spell lasts (ops noise review 8.11)
       const c = await secondLook("cause", { tok, yd });   // labels only (credit package A6): one more line, never a different decision
       if (c?.line) { t += "\n" + c.line; IO.out(`zone A ${yd}: cause ${c.verdict}`); }
       if (dry) IO.out("dry, would send " + key + ":\n" + t.replace(/\d/g, "#"));
@@ -253,6 +270,9 @@ async function main() {
     else if (shut.length) { const router = IO.router || await import("./alert.mjs"); if (await router.resolve(shut)) IO.out(`zone A ${yd}: open alert closed (${shut.join(" ")})`); }
   }
   const R = judge(S, today);
+  const stale = live ? relguardStale(R) : [];
+  if (stale.length && dry) IO.out("dry, would close " + stale.join(" "));
+  else if (stale.length) { const router = IO.router || await import("./alert.mjs"); if (await router.resolve(stale, { tell: false })) IO.out(`release guard: items of ${R.prev} closed, ${R.vn} took over`); }
   IO.out(`release guard ${today}: ${R.state}${R.vn ? ` ${R.vn} from ${R.d0}, day ${R.day} vs ${R.prev || "-"}` : ""}${R.stats?.fresh?.length ? `, new save paths: ${R.stats.fresh.join(" ")}` : ""}${R.findings?.length ? `, findings: ${R.findings.map(f => f.id).join(", ")}` : ""}`);
   if (!["find", "ok", "thin"].includes(R.state)) return 0;
   let N = {};
@@ -264,8 +284,13 @@ async function main() {
   }
   if (dry) { IO.out("dry, would send " + key + ":\n" + t.replace(/\d/g, "#") + (live && relguardCloses(R).length ? "\ndry, would close " + relguardCloses(R).join(" ") : "")); return 0; }   // the log is public: digits masked
   const router = IO.router || await import("./alert.mjs"), shut = live ? relguardCloses(R) : [];
+  if (R.state === "find") {
+    let st = null; try { st = await router.readState?.(AbortSignal.timeout(8000)); } catch {}
+    if (closedBefore(st, key)) { IO.out(`release guard: ${key} was closed after a check; not opened again`); return 0; }
+  }
   await router.alert(R.state === "find" ? LEVEL.find : LEVEL.ok, key, t, E.RUN_URL || "", { today: R.state === "find" ? "silent" : "none" });
   if (shut.length && await router.resolve(shut)) IO.out(`release guard: open finding closed (${shut.join(" ")})`);
+  if (R.state !== "find" && live && await router.resolve([key], { tell: false })) IO.out(`release guard: ${key} noted and closed`);   // an ok or thin note is news, not a problem: it must not stay open in the ledger
   return 0;
 }
 
@@ -293,6 +318,8 @@ async function selftest() {
   R = judge(mk({ save38: 6, unsave38: 4, cmp38: 2, drop: ["svc_add"] }), "2026-11-05");
   ok(R.state === "find" && R.findings.map(f => f.id).join() === "compare,save,unsave,silent" && R.findings[3].events.join() === "svc_add", "all four guardrails " + JSON.stringify(R.findings));
   ok(judge(mk({ save38: 8 }), "2026-11-05").state === "ok", "a 20% drop in saves is inside the 30%");
+  { const Q = mk(); for (const d of days("2026-10-14", 14)) Q.events.push([g(d), "1.37", "lookup_timeout", 1], [g(d), "1.37", "lookup_failed", 2], [g(d), "1.37", "js_error", 1]);
+    ok(judge(Q, "2026-11-05").state === "ok", "timeouts, failures and code errors the base sent and the new version has none of are not silent events " + JSON.stringify(judge(Q, "2026-11-05").findings)); }
   ok(judge(mk({ cmp38: 0 }), "2026-10-30").findings.map(f => f.id).join() === "compare", "no compare at all in 1.38 is a finding");
   R = judge(mk({ v: "1.37", b: "1.36", cmp38: 0 }), "2026-10-30");
   ok(R.state === "ok" && R.vn === "1.37" && R.prev === "1.36", "1.37 has no compare entry on the card or in the menu, so the compare rule does not judge it " + JSON.stringify(R.findings));
@@ -351,6 +378,12 @@ async function selftest() {
   A = za({ car_lookup: 170, lookup_failed: 30 }, { source_down: 22, not_found: 8 }, { lt2: 100, "2to5": 40, "5to10": 20, gt10: 10 });
   ok(A.state === "breach" && A.breach.join() === "fail,slow" && A.failPct === 11, "zone A: typos (not_found) are not failures, 22 technical of 200 is 11% " + JSON.stringify(A));
   ok(za({ car_lookup: 30, lookup_failed: 15 }, { offline: 15 }, { gt10: 30 }).state === "thin", "zone A under 50 checks: not judged");
+  { const zu = (ev, fl) => zoneA({ za_ev: ev, za_fail: fl, za_dur: [["lt2", 100]] });
+    ok(zu([["car_lookup", 120, 80], ["lookup_failed", 20, 6]], [["offline", 16, 5], ["not_found", 4, 2]]).breach.length === 0, "26.11: one phone retrying offline (16 fails, 5 people of 80) is not a fail breach");
+    ok(zu([["car_lookup", 120, 80], ["lookup_failed", 20, 15]], [["source_down", 16, 12]]).breach.join() === "fail", "the source down for 12 people of 80 is a breach");
+    ok(zu([["car_lookup", 40, 30], ["lookup_failed", 20, 4]], [["source_down", 16, 4]]).breach.length === 0, "under 5 people with a failure: no breach");
+    const nu = zu([["car_lookup", 120], ["lookup_failed", 20]], [["offline", 16]]);
+    ok(nu.breach.join() === "fail" && nu.users === 0, "no user counts: judged by checks as before"); }
   ok(zoneAText(A, "2026-10-25").includes("25.10") && zoneAText(A, "2026-10-25").includes("יותר מדי כשלים ויותר מדי בדיקות איטיות"), "zone A message " + zoneAText(A, "2026-10-25"));
   // what a day back in range closes: zone A by kind, a version by its own findings
   ok(zoneACloses(za({ car_lookup: 190, lookup_failed: 10 }, { source_down: 5 }, { lt2: 150, "2to5": 30, "5to10": 8, gt10: 2 })).join() === "zonea:", "zone A clean day closes every zonea: item");
@@ -360,6 +393,11 @@ async function selftest() {
   ok(zoneACloses(A).length === 0 && zoneACloses(za({ car_lookup: 30 }, {}, { lt2: 30 })).length === 0, "a breach of both, or a thin day, closes nothing");
   ok(relguardCloses(judge(mk(), "2026-11-01")).join() === "relguard:1.38-d" && "relguard:1.38-d1".startsWith("relguard:1.38-d") && !"relguard:1.38.2-d1".startsWith("relguard:1.38-d"),
     "a version back in range closes its own findings, never another version's");
+  { const S0 = { items: { "relguard:1.38.4-d7": { open: false, out: "fixed" }, "relguard:1.38.4-d3": { open: true }, "relguard:1.38.4-d1": { open: false } } };
+    ok(closedBefore(S0, "relguard:1.38.4-d7") && !closedBefore(S0, "relguard:1.38.4-d3") && !closedBefore(S0, "relguard:1.38.4-d1") && !closedBefore(S0, "relguard:1.38.5-d1") && !closedBefore(null, "relguard:1.38.4-d7"),
+      "a finding closed after a check stays closed for a later run of the same day; open, never closed or unknown ones are raised as before"); }
+  ok(relguardStale({ vn: "1.39.0", prev: "1.38.5" }).join() === "relguard:1.38.5-d,relguard:ok:1.38.5-,relguard:thin:1.38.5-" && relguardStale({ vn: "1.39.0", prev: null }).length === 0 && relguardStale({ vn: "1.39.0", prev: "1.39.0" }).length === 0 && "relguard:1.38.5-d7".startsWith("relguard:1.38.5-d") && !"relguard:1.38.50-d1".startsWith("relguard:1.38.5-d"),
+    "relguardStale closes the version before, never the current one");
   ok(relguardCloses(judge(mk({ cmp38: 0 }), "2026-10-30")).length === 0 && relguardCloses(judge(thin, "2026-10-30")).length === 0 && relguardCloses(judge(mk(), "2026-10-31")).length === 0,
     "a finding, a thin day or a day between checks closes nothing");
   const ZQ = zoneAQueries("2026-10-25");
@@ -370,7 +408,11 @@ async function selftest() {
   ok(/^\d+$/.test(PROPERTY), "property from analytics/ga4-admin.json");
   // how the router sends them, by day and by night: a problem told once, quietly (never a ring, never a morning-ring pointer)
   const AL = await import("./alert.mjs"), st = { v: 1, items: {}, hb: {}, log: [] }, at = Date.parse("2026-10-27T06:30:00Z");
-  for (const [lv, key] of [[LEVEL.zoneA, "zonea:slow:2026-10-26"], [LEVEL.zoneA, "zonea:fail+slow:2026-10-26"], [LEVEL.find, "relguard:1.38.3-d1"]])
+  { const s2 = { v: 1, items: { "zonea:slow:spell": { lv: LEVEL.zoneA, open: true, sent: "2026-10-27T06:30:00Z", first: "2026-10-27T06:30:00Z", last: "2026-10-27T06:30:00Z", n: 1 } }, hb: {}, log: [] };
+    const d2 = AL.decide(s2, LEVEL.zoneA, "zonea:slow:spell", false, at + 864e5, true);
+    ok(d2.a === "deduped" && AL.label("zonea:slow:spell").he === AL.label("zonea:slow:2026-10-26").he, `a second slow day of an open spell sends nothing new, got ${d2.a}`);
+    ok("zonea:slow:spell".startsWith("zonea:slow:") && !"zonea:fail+slow:spell".startsWith("zonea:fail:") && "zonea:fail+slow:spell".startsWith("zonea:"), "a spell key still closes by its kind prefix"); }
+  for (const [lv, key] of [[LEVEL.zoneA, "zonea:slow:spell"], [LEVEL.zoneA, "zonea:fail+slow:spell"], [LEVEL.find, "relguard:1.38.3-d1"]])
     for (const day of [true, false]) { const d = AL.decide(st, lv, key, false, at, day); ok(d.a === "quiet" && !d.night && AL.label(key).sect === "fail", `${key} by ${day ? "day" : "night"}: quiet once, got ${d.a}`); }
   // Claude's second look: a line from guard-explain, and nothing at all when it has no client or fails (the guard's message as before)
   { const saved = { ...IO }, told = [], quiet = [];

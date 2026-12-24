@@ -11,7 +11,7 @@
 // A proposed new entry is also run through settlements.mjs validate (the app's own stlCompile); a failing one is kept but marked.
 // When Sonnet's answer is not valid JSON, the same request goes once to Opus 5.5 (model policy section 6) before the fallback.
 // Fallback (claude.mjs): no key, no SDK, an API error or no valid answer leaves ok:false and review "full", so the review works as before
-// and the run stays green. A failed call raises ai:stl (summary), the key or the credit ai:key (day, Dudu acts); a good call closes both.
+// and the run stays green. A failed call raises ai:stlnews (summary), the key or the credit ai:key (day, Dudu acts); a good call closes both.
 // The log is public: no cost, no token count, no business number. The stories are public news; nothing here is personal.
 //   node settlements-ai.mjs              env: OUT (dir with state.json and inbox.md, default "out"), PREV_AI (last ai.json, optional), DRY=1
 //   node settlements-ai.mjs --selftest   offline, through a fake API
@@ -112,7 +112,8 @@ export function check(o, stories, items, seen, validate) {
   });
 }
 
-// the router (alert.mjs): a failed call is ai:stl (summary), the key or the credit is ai:key (day, Dudu acts); a good call closes both
+// the router (alert.mjs): a failed call is ai:stlnews (summary), the key or the credit is ai:key (day, Dudu acts); a good call closes both.
+// Not ai:stl: resolve() matches by prefix, so closing ai:stl also closed the weekly review's own ai:stlrev (deep audit 22.11 B6)
 async function tell(router, err, env) {
   if (!router) return;
   let t = { tag: () => "", todo: () => "", folded: () => "" };
@@ -121,11 +122,11 @@ async function tell(router, err, env) {
     ? [t.tag("today", "bots"), "מפתח ה-Claude API לא עובד או שהקרדיט החודשי נגמר, ולכן Claude לא קרא השבוע את חדשות הסדרי הפשרה. הבדיקה השבועית בשרשור הנתונים תקרא אותן בעצמה.",
         t.todo("לבדוק ב-Console של Anthropic שהמפתח פעיל ושנשאר קרדיט, או להדביק מחדש את ANTHROPIC_API_KEY ב-GitHub")].join("\n") + t.folded(err.why)
     : [t.tag("info", "bots"), "Claude לא הצליח הפעם לקרוא את חדשות הסדרי הפשרה. הבדיקה השבועית בשרשור הנתונים תקרא אותן בעצמה.", t.todo()].join("\n") + t.folded(err.why);
-  try { await router.alert(err.key ? "day" : "summary", err.key ? "ai:key" : "ai:stl", text, env.RUN_URL || "", { today: err.key ? "loud" : "silent", legacy: () => false }); } catch { /* the log line says it */ }
+  try { await router.alert(err.key ? "day" : "summary", err.key ? "ai:key" : "ai:stlnews", text, env.RUN_URL || "", { today: err.key ? "loud" : "silent", legacy: () => false }); } catch { /* the log line says it */ }
 }
 async function settle(router) {
   if (!router) return;
-  try { await router.resolve(["ai:stl"]); await router.resolve(["ai:key"]); } catch { /* the morning ledger still shows it */ }
+  try { await router.resolve(["ai:stlnews"]); await router.resolve(["ai:key"]); } catch { /* the morning ledger still shows it */ }
 }
 
 // the coverage issues that need judgement (a rule to tighten, a model to name); an ended entry is removed by rule, a source down needs nothing
@@ -227,7 +228,7 @@ if (process.argv[1] && process.argv[1].endsWith("settlements-ai.mjs")) {
     ok(by(4).kind === "skip" && by(4).why === "not_owners", "a skip the title shows needs no source");
     ok(by(5).kind === "new" && by(5).dropped === 1 && /entry needs work/.test(by(5).note), "a new entry: the source not found is dropped and counted; a pattern the app cannot use is marked");
     ok(by(6).kind === "unclear" && /no source/.test(by(6).note), "ended without a found source goes to the review");
-    ok(r.review === "full" && calls.filter(c => c[0] === "resolve").length === 2 && !calls.some(c => c[0] === "alert"), "candidates mean a full review; a good call closes ai:stl and ai:key");
+    ok(r.review === "full" && calls.filter(c => c[0] === "resolve").length === 2 && !calls.some(c => c[0] === "alert"), "candidates mean a full review; a good call closes ai:stlnews and ai:key");
     const md = fs.readFileSync(path.join(tmp, "1", "inbox.md"), "utf8");
     ok(/## קריאת Claude/.test(md) && /שינוי בהסדר שברשימה · fiat-500e · ת"צ 38503-08-23/.test(md) && /בדיקה: מלאה/.test(md), "the reading is added to inbox.md");
     const prev = path.join(tmp, "prev.json"); fs.copyFileSync(path.join(tmp, "1", "ai.json"), prev);
@@ -251,11 +252,11 @@ if (process.argv[1] && process.argv[1].endsWith("settlements-ai.mjs")) {
 
     calls.length = 0;
     r = await run({ env: dir(7, [S[0]]), api: fake([{ stop_reason: "end_turn", content: [json({ nope: 1 })] }, { stop_reason: "end_turn", content: [{ type: "text", text: "no" }] }]), router, log: quiet, today });
-    ok(!r.ok && r.why === "no valid JSON" && r.review === "full" && r.verdicts[0].kind === "unclear" && calls.some(c => c[0] === "alert" && c[2] === "ai:stl" && c[1] === "summary"), "no valid answer from either model: full review, ai:stl quietly");
+    ok(!r.ok && r.why === "no valid JSON" && r.review === "full" && r.verdicts[0].kind === "unclear" && calls.some(c => c[0] === "alert" && c[2] === "ai:stlnews" && c[1] === "summary"), "no valid answer from either model: full review, ai:stlnews quietly");
     const e529 = Object.assign(new Error("x"), { status: 529 }), e400 = Object.assign(new Error("x"), { status: 400, error: { error: { type: "invalid_request_error", message: "Your credit balance is too low" } } });
     calls.length = 0;
     r = await run({ env: dir(8, [S[0]]), api: fake([e529]), router, log: quiet, today });
-    ok(!r.ok && r.why === "529 server" && r.review === "full" && calls.some(c => c[2] === "ai:stl") && reason(e529) === "529 server", "an API error: no second model, full review, ai:stl");
+    ok(!r.ok && r.why === "529 server" && r.review === "full" && calls.some(c => c[2] === "ai:stlnews") && reason(e529) === "529 server", "an API error: no second model, full review, ai:stlnews");
     fs.copyFileSync(path.join(tmp, "8", "ai.json"), path.join(tmp, "prev8.json")); sent = [];
     r = await run({ env: { ...dir(14, [S[0]]), PREV_AI: path.join(tmp, "prev8.json") }, api: fake([{ stop_reason: "end_turn", content: [found(["https://yitzugit.co.il/n"]), json({ stories: [{ n: 1, kind: "skip", why: "listed", id: "fiat-500e", sources: ["https://yitzugit.co.il/n"] }] })] }], sent), router, log: quiet, today, validate: val });
     ok(sent.length === 1 && r.verdicts.length === 1 && r.verdicts[0].read, "a story the last run could not read is sent again the next week");

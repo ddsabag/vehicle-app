@@ -2,13 +2,16 @@ name: Alert daily
 # The alert router's daily job (router spec 8.1): claim the day, Telegram self-test (getMe + getChat, sends nothing), the morning ring of night items,
 # the luchit-uptime check (only when the repo variable ALERT_UPTIME_URL is set), the Monday "Sunday summary went out" check, then the heartbeat and the prune.
 # State lives on branch alert-state (keys, levels and times only, never message text).
-# Two lines a day so exactly one lands at 08:xx in Jerusalem in summer and winter, however late cron starts; the engine's gate makes the other one a no-op.
+# Two lines a day so exactly one lands at 08:xx in Jerusalem in summer and winter; the engine's gate makes the other one a no-op. A run GitHub starts
+# hours late still acts until 22:00 local when the day is not done (2.11.2026: the morning ran at 17:34 and, with a 14:00 cap, never went out).
 # A red run means Telegram failed its self-test or the morning ring did not go out (an email is sent when a Brevo key exists); failure-alert reports
 # the red run too (with its own Brevo email when Telegram is down), and GitHub's own email while that is switched on.
 # The morning ledger (quiet, only when there was a problem): every problem of the last 24 h and what happened to it.
 # Manual runs skip the hour check and are dry by default (nothing sent, nothing written).
 # Job "prep" (Dudu 1.11, the monthly API credit): the facts of the morning triage (triage-prep.mjs) on branch triage-out, so the Claude Code
 # triage that follows reads one file and stops early on a clean morning; Haiku only writes a cause line when something is not clean.
+# Since 22.12.2026 it also looks every morning for what says nothing: a bot that did not run, ran without writing its output, or is stuck in
+# the queue (waiting.mjs, the same checks as the Sunday summary).
 # It never turns the run red (a failed prep leaves the triage to its full steps).
 on:
   schedule:
@@ -20,15 +23,39 @@ on:
         description: "Dry run: print what would happen, send and write nothing"
         type: boolean
         default: true
+      close:
+        description: "Close these router keys by hand (exact keys, comma-separated, up to 10; told to no one). Only this runs; untick dry run to write."
+        type: string
+        default: ""
 permissions:
   contents: write   # branches alert-state and triage-out
   actions: read     # prep: the runs on main and the failed jobs' logs
 jobs:
+  # A by-hand close (ops 10.12.2026): items an owner thread says are done but no bot path closes (a weekly review, a last day-7 guard run).
+  # The input goes through env, never into the run line (audit 6.12 W2-03); alert.mjs refuses anything that is not a list of router keys.
+  close:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.close != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts/alert.mjs
+            .github/scripts/bot-names.json
+          sparse-checkout-cone-mode: false
+      - name: Close the keys
+        run: node .github/scripts/alert.mjs close "$CLOSE_KEYS"
+        env:
+          CLOSE_KEYS: ${{ inputs.close }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY: ${{ inputs.dry_run && '1' || '0' }}
   daily:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.close == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/alert.mjs
@@ -46,11 +73,11 @@ jobs:
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
   prep:
     needs: daily
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.close == '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/alert.mjs
@@ -59,6 +86,11 @@ jobs:
             .github/scripts/triage-prep.mjs
             .github/scripts/ai-usage.mjs
             .github/scripts/alert-noise.mjs
+            .github/scripts/waiting.mjs
+            .github/scripts/datasets.mjs
+            .github/scripts/slot-done.mjs
+            .github/scripts/tg-text.mjs
+            .github/workflows/
             .github/seo-data.pub.pem
           sparse-checkout-cone-mode: false
       - name: Install the Claude SDK (the cause lines only; a failed install leaves them out)
@@ -68,10 +100,17 @@ jobs:
         run: node .github/scripts/triage-prep.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # Console workspace luchit-bots, capped; a clean morning makes no call
+          ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}   # Console workspace luchit-bots, capped; a clean morning makes no call
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
       - name: Weekly alert-noise review (Sundays, Sonnet, suggestions only; credit package B)
-        if: ${{ github.event_name == 'schedule' }}
+        # Every real run, not only GitHub's schedule: the backup clock starts this workflow at ~07:21 UTC with dry_run false, before the 07:37
+        # triage, while GitHub's own Sunday runs come hours late (8.11.2026: none by 07:40), so a schedule-only step wrote noise.json after the
+        # triage had read it, and the clock run's publish then dropped it again. A dry hand run skips it.
+        if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
         run: |
           # once a week: the last noise.json is carried forward, and a Sunday that already has one does not ask again
           mkdir -p triage-out
@@ -81,7 +120,10 @@ jobs:
           node .github/scripts/alert-noise.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
       - name: Publish triage.json on branch triage-out (public, names, links and router keys only)
         if: ${{ hashFiles('triage-out/triage.json') != '' }}
         run: |

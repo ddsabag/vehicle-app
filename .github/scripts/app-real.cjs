@@ -13,12 +13,15 @@
 // The registry is mocked (example plates only), every other address outside the app is cut, as in the browser runs.
 // Blocking (exit 1): the app crashing, or not responding in both tries of a journey, page errors, a step on the wrong screen, sideways
 // scroll, anything past the screen edge, the bottom bar moving or growing or riding on the keyboard, a way in that does not reach its
-// screen, the page under a system bar, invisible bar icons, "לפי המכשיר" against the phone. A journey the phone disturbed (another app's
-// "isn't responding" dialog, the app not responding, its page closed under it, the system's bars restarting, the window changing height
-// with no keyboard) runs once more on a fresh start, and only that try counts; so does the first start of each phone setting.
+// screen, the page under a system bar, bar icons that cannot be seen because the app asked the system for the wrong ones, "לפי המכשיר"
+// against the phone. A step's screen gets up to 3 s to appear (15 s while the page is still loading), as the phone is slower than the
+// browser. A journey the phone disturbed (another app's "isn't responding" dialog, the app not responding, its page closed under it, the
+// system's bars restarting, the window changing height with no keyboard) runs once more on a fresh start, and only that try counts; so
+// does the first start of each phone setting, and so do the ways in, the keyboard and Back checks and the dark phone when the app's page
+// closed under them.
 // The emulator itself stopping is not the app's fault: exit 2, with what was found until then, and a file "gone" beside the findings
-// (app-guardian.yml then runs the phone setting once more on a new emulator); so is a journey disturbed in both tries by what is not the
-// app's (no crash of the app, no ANR in its own code or without a stack).
+// (app-guardian.yml then runs the phone setting once more on a new emulator); so is a journey, or one of those checks, disturbed in both
+// tries by what is not the app's (no crash of the app, no ANR in its own code or without a stack).
 // Usage (inside the emulator, app-guardian.yml): node .github/scripts/app-real.cjs --apk <apk> [--out <dir>] [--scenario <id>] [--quick] [--label <api>]
 const fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
 const { _android: android } = require("playwright");
@@ -197,6 +200,23 @@ async function attach(timeout = 30000) {
     await sleep(400);
   }
 }
+// the app's window has the input focus (22.12, API 35, 411-f100, twice in one day, both on the first start after the emulator booted: the
+// first journey took twice its time, its four screens were black, bars 0,0,0, and the first Back ended in an ANR "Application does not
+// have a focused window", while the page itself ran behind). A start whose window does not get the focus within 10 s failed, like one
+// whose page closed: the first start of a phone setting gets its second try, and elsewhere it is the phone's, not the app's. Another
+// app's dialog that holds the focus is cleared first (clearDialogs). f.on is what held the focus, for the log
+const focusNow = () => (sh("dumpsys window | grep -m1 mCurrentFocus").match(/mCurrentFocus=(.*)$/m) || [])[1] || "nothing";
+async function focusWait(ms = 10000) {
+  const t0 = Date.now();
+  let on = focusNow(), first = on;
+  while (!on.includes(`${PKG}/`)) {
+    if (Date.now() - t0 > ms) return { ok: false, s: ((Date.now() - t0) / 1000).toFixed(1), on: on.trim().slice(0, 120) };
+    clearDialogs();
+    await sleep(250);
+    on = focusNow();
+  }
+  return { ok: true, s: first === on ? 0 : ((Date.now() - t0) / 1000).toFixed(1), on: first.trim().slice(0, 120) };
+}
 const READY = "#homeMark, #chead .mini-plate, #carsHead, #alertsHead";
 async function launch({ clear = false, extra = "" } = {}) {
   const t0 = Date.now();
@@ -207,12 +227,23 @@ async function launch({ clear = false, extra = "" } = {}) {
   const page = await attach();
   await page.waitForSelector(READY, { state: "attached", timeout: 20000 });
   if (!boxCache) await settleBox();   // the first start of a phone setting: the journeys begin once the WebView holds still
-  log(`launched${clear ? " (fresh install state)" : ""}, pid ${pidOf()}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  // the system can stop the app while it starts (4.11, API 31: the emulator's first start of 411-extra stopped responding outside the
+  // app's code, and its page had closed by the time the WebView held still): that start failed, like one that never showed its page
+  if (page.isClosed()) throw new Error(`the app's page has been closed as it started (app pid ${pidOf() || "none"}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  const f = await focusWait();
+  if (!f.ok) throw new Error(`the app's window did not get the focus as it started (after ${f.s} s the focus was on ${f.on}; app pid ${pidOf() || "none"}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  log(`launched${clear ? " (fresh install state)" : ""}, pid ${pidOf()}, ${((Date.now() - t0) / 1000).toFixed(1)} s, ${f.s ? `its window got the focus after ${f.s} s (before that: ${f.on})` : "its window has the focus"}`);
   return page;
 }
 // a data state (no cars / one / many / an owner's car) and a theme, then the page loaded again with them
 async function prepare(page, state, theme) {
-  await page.evaluate(({ ls }) => { localStorage.clear(); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); }, { ls: { analyticsOff: "1", theme, ...UF.STATES[state] } });
+  // since 1.38.5 the page keeps a second copy of what the user built (IndexedDB luchitKeep) and the app keeps the saved cars: a state is all
+  // three, or an earlier journey's file and marks come back from the copy (13.11 nightly, 411-f100 keeps: the car was already "mine")
+  await page.evaluate(async ({ ls }) => {
+    localStorage.clear(); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
+    await new Promise((ok) => { try { const r = indexedDB.deleteDatabase("luchitKeep"); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
+    try { const b = window.AndroidApp; if (b && b.syncSaved) b.syncSaved(ls.savedVehicles || "[]"); } catch {}
+  }, { ls: { analyticsOff: "1", theme, ...UF.STATES[state] } });
   await page.evaluate(() => location.replace(location.pathname));
   await page.waitForSelector("#homeMark", { state: "attached", timeout: 20000 });
   await page.addStyleTag({ content: "*{animation:none!important;transition:none!important;scroll-behavior:auto!important;caret-color:transparent!important}" });
@@ -302,6 +333,26 @@ function moved(a, b) {
   for (let y = 140; y < a.height; y += 6) for (let x = 0; x < a.width; x += 6) { n++; if (dist(px(a, x, y), px(b, x, y)) > 24) d++; }
   return n ? d / n : 1;
 }
+// what the app's window asks of the system for the status bar's icons: dark ones (APPEARANCE_LIGHT_STATUS_BARS, which MainActivity.paintBars
+// sets from the colour of the page's top edge) show in its attributes in dumpsys window as "apr=LIGHT_STATUS_BARS ...". null when the
+// app's window is not found
+const APP_WINDOW = new RegExp(`Window\\{[0-9a-f]+ u\\d+ ${PKG.replace(/\./g, "\\.")}/[\\w.]*MainActivity\\}:`);
+function iconsAsked() {
+  const t = sh("dumpsys window windows"), at = t.search(APP_WINDOW);
+  if (at < 0) return null;
+  const end = t.indexOf("Window #", at + 10), m = t.slice(at, end < 0 ? undefined : end).match(/\bapr=([A-Z_ ]*)/);
+  return { dark: !!m && /\bLIGHT_STATUS_BARS\b/.test(m[1]), apr: m ? m[1].trim() : "" };
+}
+// dark icons read better on a bar whose relative luminance is above 0.179, where black and white contrast equally (MainActivity.lightBar)
+const lightBar = (rgb) => { const l = (v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(rgb[0]) + 0.7152 * l(rgb[1]) + 0.0722 * l(rgb[2]) > 0.179; };
+// status bar icons that cannot be seen are the app's fault when it asked the system for the wrong ones (light icons on a light bar, dark on
+// a dark one). Asked right, the system had not drawn them yet: a warning (5.11, API 35, the first journey after boot: white icons on the
+// app's light bar at both looks, 1.5 s apart, and dark ones on the next screen). Not known (the app's window not found): blocking
+function barIcons(bg, asked) {
+  const want = lightBar(bg) ? "dark" : "light", bar = `the status bar's icons cannot be seen (bar ${bg.join(",")})`;
+  if (asked && (asked.dark ? "dark" : "light") === want) return ["warn", `${bar}, though the app asked the system for ${want} icons on it (apr=${asked.apr || "none"}): the system had not drawn them yet`];
+  return ["block", asked ? `${bar}: the app asked the system for ${asked.dark ? "dark" : "light"} icons on it (apr=${asked.apr || "none"})` : bar];
+}
 // the page between the bars, the bars painted like the page next to them, and their icons visible
 // first = true: nothing is reported yet when something is off, the caller looks again ("again"). Under the emulator's software rendering
 // the screen can still show the WebView's previous frame while the bars already have the colours of the new one (a sheet opening), and
@@ -311,7 +362,7 @@ function judgeBars(run, step, png, box, dark, first = false) {
   const top = band(png, 0, box.t), bottom = band(png, box.b, png.height);
   const pageTop = band(png, box.t + 1, box.t + 6), pageBottom = band(png, box.b - 6, box.b - 1), off = [];
   if (box.t < 40) off.push(["block", `the page starts ${box.t}px from the top of the screen, under the status bar`]);
-  if (top && top.marks < 0.002) off.push(["block", `the status bar's icons cannot be seen (bar ${top.bg.join(",")})`]);
+  if (top && top.marks < 0.002) off.push(first ? ["block", "the status bar's icons cannot be seen"] : barIcons(top.bg, iconsAsked()));
   if (top && pageTop && dist(top.bg, pageTop.bg) > 24) off.push(["warn", `the status bar (${top.bg.join(",")}) does not match the top of the page (${pageTop.bg.join(",")})${dark ? " in dark" : ""}`]);
   if (bottom && png.height - box.b > 8 && pageBottom && dist(bottom.bg, pageBottom.bg) > 24) off.push(["warn", `the navigation bar (${bottom.bg.join(",")}) does not match the bottom of the page (${pageBottom.bg.join(",")})${dark ? " in dark" : ""}`]);
   if (first && off.length) return "again";
@@ -352,7 +403,7 @@ async function journey(page, sc, state, J, theme) {
   // only meet the closed page, so the journey ends here and the main loop runs it again on a fresh start
   const closed = (e) => page.isClosed() || /has been closed/.test(String(e && e.message));
   try { await prepare(page, state, theme); } catch (e) { if (closed(e)) { disturbed.add("closed"); crashes(run, "load", true); return page; } add("block", "logic", run, "load", "could not load the state: " + e.message.split("\n")[0].slice(0, 120)); return; }
-  const c = { dev: { id: sc.id, w: sc.dp, h: 860 }, theme, state, app: true, ctx: null, net, page, plate: state === "many" ? "7654321" : "1234567", back: realBack, reopen };
+  const c = { dev: { id: sc.id, w: sc.dp, h: 860 }, theme, state, app: true, ctx: null, net, page, plate: state === "many" ? "4444444" : "1234567", back: realBack, reopen };
   [c.fullW, c.fullH] = await page.evaluate(() => [innerWidth, innerHeight]).catch(() => [0, 0]);
   const ui0 = sysUiPid(), seen = []; let prev = null;
   for (const [name, act, expect] of J.steps) {
@@ -361,11 +412,28 @@ async function journey(page, sc, state, J, theme) {
     // a step that opens the app again (reopen) hands over the new page
     if (act) { try { const r = await act(page, c); if (r && typeof r.evaluate === "function") page = c.page = r; } catch (e) { if (closed(e)) { disturbed.add("closed"); break; } add("block", "logic", run, name, "could not act: " + e.message.split("\n")[0].slice(0, 120)); } }
     await sleep(500);
+    // a step that ends with no field in focus (a form saved, its fields drawn again) leaves the phone's keyboard closing: the bar is looked
+    // at once the keyboard is down, as a person sees it (15.11 nightly, API 35, keeps service: the bar caught at 510 above a closing keyboard;
+    // green on the same step 13.11). A keyboard still up after 2 s stays in the look and is judged as before
+    try { if (imeShown() && !(await page.evaluate(() => { const a = document.activeElement; return !!(a && a.matches && a.matches("input,textarea,select,[contenteditable]")); }))) for (let t = 0; t < 8 && imeShown(); t++) await sleep(250); } catch (e) { if (closed(e)) { disturbed.add("closed"); break; } }
     let m; try { m = await UF.measure(page); } catch (e) { mustLive(); if (closed(e)) { disturbed.add("closed"); break; } add("block", "error", run, name, "measure failed: " + e.message.slice(0, 100)); continue; }
     // the window grew or shrank under the journey with no keyboard and no turn: the system's bars went away or came back (26.10, API 31,
     // a minute after boot: home drawn with no bars at all, then the status bar without its icons and three buttons at the bottom)
     if (c.fullH && m.vw === c.fullW && Math.abs(m.vh - c.fullH) >= 16 && m.vh > c.fullH - 120) disturbed.add("resized");
-    let ok = expect ? await expect(m, c) : true;
+    // a step's check can read the page too (a toast, a stored value): a page that closed under it is the phone's, as under the step itself.
+    // The phone is slower than ui-flows' browser runs, which give a step 450 ms: a screen that is not there yet is looked at again every
+    // 400 ms, for up to 3 s, and for up to 15 s while the page shows it is still loading (5.11, API 35: a saved car and a recent check
+    // opened once the mocked registry's answer had come through the DevTools connection, after the one look: "opening a saved car: cars
+    // בודקים את 444-55-566…", "got home"). Only the last look counts; a screen that comes late in the page itself is still caught by
+    // the browser runs of the same journeys
+    let ok, shut = false;
+    for (const t0 = Date.now(); ; ) {
+      try { ok = expect ? await expect(m, c) : true; } catch (e) { if (closed(e)) shut = true; else throw e; break; }
+      if (ok === true || (ok && ok.warn) || Date.now() - t0 >= (m.loading ? 15000 : 3000)) { if (ok === true && Date.now() - t0 > 300) (meta.late = meta.late || []).push(`${run} ${name}: ${((Date.now() - t0) / 1000 + 0.5).toFixed(1)} s`); break; }
+      await sleep(400);
+      try { m = await UF.measure(page); } catch (e) { mustLive(); if (closed(e)) shut = true; break; }
+    }
+    if (shut) { disturbed.add("closed"); break; }
     if (ok && ok.warn) { add("warn", "logic", run, name, ok.warn); ok = true; }
     if (ok !== true) add("block", "logic", run, name, ok);
     UF.judgeStep(run, name, m, { app: true, barMax: Math.round(80 * Math.max(1, sc.font)), large: sc.font >= 1.75 });
@@ -402,17 +470,17 @@ const zoomOf = (page) => page.evaluate(() => { const s = document.createElement(
 const screenOf = (page) => page.evaluate(() => ({ screen: document.body.dataset.screen, sheet: [...document.querySelectorAll(".sheet:not([hidden]), #compareSheet:not([hidden])")].map((e) => e.id || e.className).join(","), car: ((document.querySelector("#chead .mini-plate") || {}).textContent || "").replace(/\D/g, ""), tab: typeof currentTab !== "undefined" ? currentTab : null, url: location.search + location.hash, msg: [...document.querySelectorAll("#out .msg")].map((m) => m.textContent).join(" | ").slice(0, 80) }));
 async function waitFor(page, ok, ms = 12000) { const t0 = Date.now(); let s; while (Date.now() - t0 < ms) { s = await screenOf(page).catch(() => null); if (s && ok(s)) return s; await sleep(400); } return s; }
 const said = (s) => (s ? `${s.screen}${s.sheet ? " " + s.sheet : ""}, car ${s.car || "-"}, tab ${s.tab}${s.msg ? `, "${s.msg}"` : ""}` : "no page");
-// in the owner's state: 1234567 is the user's own car (saved, with its file and an open recall), 7654321 a car seen in an ad
+// in the owner's state: 1234567 is the user's own car (saved, with its file and an open recall), 4444444 a car seen in an ad
 async function entries(page, sc) {
-  const run = `entries/owner/${sc.id}/light`; cur.run = run;
+  const run = `entries/owner/${sc.id}/light`; cur.run = run; cur.step = "load";
   await prepare(page, "owner", "light");
   const home = async () => { await page.evaluate(() => { for (let i = 0; i < 6 && window.appBack && window.appBack(); i++); }).catch(() => {}); await page.click('#bnav [data-nav="search"]').catch(() => {}); await sleep(400); };
   const warm = async (name, extra, ok, want) => {
     cur.step = name;
     sh(`am start -n ${ACT} ${extra}`);
     const s = await waitFor(page, ok);
-    if (!s || !ok(s)) add("block", "entry", run, name, `${want}; got ${said(s)}`);
     if (!s) log(`entry ${name}: no page (app pid ${pidOf() || "none"}, in front ${front()}, emulator ${alive() ? "there" : "gone"})`);
+    if (!s || !ok(s)) { stillOpen(page); add("block", "entry", run, name, `${want}; got ${said(s)}`); }
     saveShot(await still(), `${sc.id}__entry__${name}`);
     await home();
   };
@@ -423,12 +491,12 @@ async function entries(page, sc) {
   await warm("alert-test", `${flags} -d luchit://plate/1234567 --es plate 1234567 --es nkind test`, (s) => s.screen === "car" && s.car === "1234567" && s.tab === "file", "a tapped test alert should open the user's own car in its file");
   await warm("alert-owner", `${flags} -d luchit://plate/1234567 --es plate 1234567 --es nkind owner`, (s) => s.screen === "car" && s.car === "1234567" && s.tab === "overview", "a tapped owner alert should open the car on its overview");
   await warm("share-text", `-a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'למכירה טויוטה קורולה 2021 טלפון 050-0000000 מספר רכב 12-345-67'`, (s) => s.screen === "car" && s.car === "1234567", "an ad shared into the app should check its plate (not the phone number)");
-  await warm("app-link", `-a android.intent.action.VIEW -d 'https://luchit.app/?plate=7654321&s=wa'`, (s) => s.screen === "car" && s.car === "7654321", "a luchit.app link with a plate should open that car");
-  await warm("compare-link", `-a android.intent.action.VIEW -d 'https://luchit.app/?compare=1234567,7654321'`, (s) => /compare/i.test(s.sheet) || s.screen === "sub", "a luchit.app comparison link should open the comparison");
+  await warm("app-link", `-a android.intent.action.VIEW -d 'https://luchit.app/?plate=4444444&s=wa'`, (s) => s.screen === "car" && s.car === "4444444", "a luchit.app link with a plate should open that car");
+  await warm("compare-link", `-a android.intent.action.VIEW -d 'https://luchit.app/?compare=1234567,4444444'`, (s) => /compare/i.test(s.sheet) || s.screen === "sub", "a luchit.app comparison link should open the comparison");
   // a campaign link with the app open brings it to the front where it was (the page counts the visit; nothing else should move)
   cur.step = "campaign-link";
   sh(`am start -n ${ACT} -a android.intent.action.VIEW -d 'https://luchit.app/?utm_source=facebook&utm_campaign=market'`); await sleep(1500);
-  if (!front()) add("block", "entry", run, "campaign-link", "a campaign link should bring the app to the front");
+  if (!front()) { stillOpen(page); add("block", "entry", run, "campaign-link", "a campaign link should bring the app to the front"); }
   if (await page.evaluate(() => document.querySelectorAll("#out .msg.err").length).catch(() => 0)) add("block", "entry", run, "campaign-link", "a campaign link left an error message on the screen");
   // cold, with the network off: the app must load index.html?nk=recall#1234567 (its part), and the page must open the saved copy of
   // the car on its recalls tab (its part). The page starts before its requests can be mocked, so nothing may leave the emulator
@@ -440,6 +508,7 @@ async function entries(page, sc) {
     const p2 = await attach();
     const s = await waitFor(p2, (s) => s.screen === "car" && s.car === "1234567", 15000);
     const loaded = await p2.evaluate(() => (performance.getEntriesByType("navigation")[0] || {}).name || "").catch(() => "");
+    if (!s || !loaded) stillOpen(p2);
     if (!/[?&]nk=recall\b/.test(loaded) || !/#1234567$/.test(loaded)) add("block", "entry", run, "alert-cold", `a recall alert tapped with the app closed should load index.html?nk=recall#1234567; the app loaded ${loaded.replace(/^https:\/\/[^/]+/, "") || "nothing"}`);
     if (!s || s.screen !== "car" || s.tab !== "recalls") add("block", "entry", run, "alert-cold", `a recall alert tapped with the app closed and no network should open the saved copy of the car on its recalls tab; got ${said(s)}`);
     saveShot(await still(), `${sc.id}__entry__alert-cold-offline`);
@@ -451,7 +520,7 @@ async function entries(page, sc) {
 
 // ---- the keyboard, Back at home, a turn on its side
 async function phoneChecks(page, sc) {
-  const run = `phone/one/${sc.id}/light`; cur.run = run;
+  const run = `phone/one/${sc.id}/light`; cur.run = run; cur.step = "load";
   await prepare(page, "one", "light");
   // the keyboard: tap the plate field like a finger; the field and its button must stay above the keyboard, the bottom bar out of the way
   cur.step = "keyboard";
@@ -502,6 +571,7 @@ const themeOf = (page) => page.evaluate(() => ({ mq: matchMedia("(prefers-color-
 const isDarkBg = (bg) => { const m = (bg || "").match(/\d+/g) || [255, 255, 255]; return lum(m.slice(0, 3).map(Number)) < 0.4; };
 async function darkChecks(sc) {
   const run = `dark/one/${sc.id}/auto`; cur.run = run;
+  meta.autoTheme = [];   // a second try (its page closed under the first) records only its own
   for (const night of [false, true]) {
     cur.step = night ? "auto-dark" : "auto-light";
     setPhone({ dp: sc.dp, font: 1, night });
@@ -510,7 +580,7 @@ async function darkChecks(sc) {
     const d = await themeOf(page);
     // what counts is the page's own look: an older WebView keeps prefers-color-scheme light on a dark phone (WebView 91 on Android 12),
     // and the app tells the page itself (AndroidApp.systemDark); the media query is only recorded
-    (meta.autoTheme = meta.autoTheme || []).push({ phone: night ? "dark" : "light", page: isDarkBg(d.bg) ? "dark" : "light", mq: d.mq ? "dark" : "light" });
+    meta.autoTheme.push({ phone: night ? "dark" : "light", page: isDarkBg(d.bg) ? "dark" : "light", mq: d.mq ? "dark" : "light" });
     if (isDarkBg(d.bg) !== night) add("block", "theme", run, cur.step, `with "לפי המכשיר" and the phone ${night ? "dark" : "light"}, the page is ${isDarkBg(d.bg) ? "dark" : "light"} (prefers-color-scheme: ${d.mq ? "dark" : "light"})`);
     await look(run, cur.step, night, `${sc.id}__auto-${night ? "dark" : "light"}`);
     // the phone turns dark with the app open: the page follows without a restart
@@ -537,6 +607,41 @@ async function darkChecks(sc) {
   if (own.some((l) => l !== null && l > 0.8)) add("warn", "flash", run, "launch-dark", `a dark phone sees a white screen while the app opens (brightness of the frames: ${frames.join(", ")}${+meta.sdk >= 33 ? "" : "; before Android 13 the system's splash is light whatever the app chose, so only the frames after it count"})`);
   setPhone({ dp: sc.dp, font: 1, night: false });
   crashes(run, "dark");
+}
+
+// ---- the ways in, the phone checks and the dark phone, each as a journey: the app's page can close under one as under a journey (4.11,
+// API 31, 411-extra: the emulator's first start stopped responding outside the app's code, the system stopped the app, and the ways in
+// met only its closed page: "crashed: page.evaluate: Target page, context or browser has been closed", that night's one blocking
+// finding). Then that part runs once more on a fresh start and only that try counts (of the first, what is the app's own in any case
+// stays: a crash, an ANR); closed in both tries without a crash of the app, it is the emulator (Gone: the workflow runs the phone setting
+// on a new one). An error that is not a closed page is the part's finding, as before
+const closedErr = (e) => /has been closed|did not get the focus/.test(String(e && e.message));
+// a check that failed on a page that is no longer there tells nothing about the app: the part runs again instead
+const stillOpen = (p) => { if (!p || p.isClosed()) throw new Error(`the app's page has been closed during ${cur.run} ${cur.step} (app pid ${pidOf() || "none"})`); };
+async function part(page, fn) {
+  for (let tri = 1; ; tri++) {
+    const mark = findings.length;
+    try { return (await fn(page)) || page; }
+    catch (e) {
+      if (e instanceof Gone) throw e;
+      const run = cur.run, step = cur.step, why = e.message.split("\n")[0].slice(0, 160);
+      if (!closedErr(e)) { add("block", "error", run, step, "crashed: " + why); return launch().catch(() => page); }
+      mustLive();
+      crashes(run, step);   // what stopped the app is read where it happened: its own crash, or an ANR (in its own code: blocking)
+      if (tri === 1) {
+        const first = findings.splice(mark), kept = first.filter((f) => f.kind === "crash" || f.kind === "anr");
+        findings.push(...kept);
+        (meta.retried = meta.retried || []).push({ run, why: `${SAY.closed} at ${step}`, dropped: first.filter((f) => !kept.includes(f)).map((f) => `${f.sev} ${f.kind} ${f.step}: ${f.msg}`.slice(0, 200)) });
+        log(`${run}: disturbed (${SAY.closed} at ${step}: ${why}), so it runs once more on a fresh start and only that try counts (${first.length - kept.length} findings of the first try are in meta.json)`);
+        boxCache = null;   // the system may have moved its bars meanwhile: the WebView's place is read again
+        try { page = await launch(); }
+        catch (e2) { if (e2 instanceof Gone) throw e2; throw new Gone(`the app did not start again after ${run} was disturbed (${SAY.closed}): ${e2.message.split("\n")[0].slice(0, 120)}`); }
+        continue;
+      }
+      if (findings.slice(mark).some((f) => f.kind === "crash" && f.sev === "block")) return launch().catch(() => page);   // the app's own crash closed it: that finding stands
+      throw new Gone(`the phone disturbed ${run} in both tries (${SAY.closed} at ${step})`);
+    }
+  }
 }
 
 // ---- the phone settings: each one is its own run on a fresh emulator in app-guardian.yml (--scenario), all of them without it
@@ -626,9 +731,9 @@ function finish(line, code) {
       }
     }
     if (sc.extra) {
-      try { page = await entries(page, sc); } catch (e) { if (e instanceof Gone) throw e; add("block", "error", cur.run, cur.step, "crashed: " + e.message.split("\n")[0].slice(0, 160)); page = await launch().catch(() => page); }
-      try { page = await phoneChecks(page, sc); } catch (e) { if (e instanceof Gone) throw e; add("block", "error", cur.run, cur.step, "crashed: " + e.message.split("\n")[0].slice(0, 160)); }
-      try { await darkChecks(sc); } catch (e) { if (e instanceof Gone) throw e; add("block", "error", cur.run, cur.step, "crashed: " + e.message.split("\n")[0].slice(0, 160)); }
+      page = await part(page, (p) => entries(p, sc));
+      page = await part(page, (p) => phoneChecks(p, sc));
+      await part(page, () => darkChecks(sc));
     }
     meta.scenarios.push({ id: sc.id, zoom: z, webview: (ua.match(/Chrome\/[\d.]+/) || [""])[0], seconds: Math.round((Date.now() - ts) / 1000) });
   }

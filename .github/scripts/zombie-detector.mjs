@@ -1,6 +1,6 @@
 // "Back on the road" detector: finds plates that left the Ministry of Transport's active register and later came back
 // (a red flag worth asking about: a total-loss car rebuilt, a long deposit, a re-registration).
-// Monthly on a GitHub runner. State lives on the zombie-data branch (checked out into DIR):
+// Monthly on a GitHub runner. DIR (zombie.yml) is the zombie branch of the private repository luchit-history, the only place these files are kept:
 //   state/active.u32.gz  sorted plates of the active register at the last snapshot
 //   state/gone.bin.gz    plates that left it: [plate u32][month u16][via u8] (via: i = moved to an inactive register, c = to a final-cancel register, n = to none of them)
 //   z/XXX.txt            the flagged plates, by last three digits: "plate|goneYYYYMM|backYYYYMM|via" (backYYYYMM 0 = back before our first snapshot)
@@ -21,15 +21,19 @@ async function call(params, tries = 8) {
   throw new Error("failed " + JSON.stringify(params).slice(0, 100));
 }
 async function scan(id, fields, f) {
-  let n = 0, total = null;
+  let n = 0;
   for (let off = 0; ; off += PAGE) {
-    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), fields});
-    if (total === null) total = r.total;
+    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields});
     for (const x of r.records) f(x); n += r.records.length;
-    if (r.records.length < PAGE) break;
+    // a short page is the end only when no row lies past it (one more row is asked for there); the dataset's own total is no measure: for the
+    // price list it is an estimate (130,885 on 24.10.2026, while every read ends at its 102,116 rows), and a gate on it fails good reads
+    if (r.records.length < PAGE) {
+      // a half-read register would look like thousands of cars leaving the road: refuse to continue
+      const more = await call({ resource_id: id, limit: "1", offset: String(n), sort: "_id", fields: "_id" });
+      if (more.records.length) throw new Error(`${id}: the read stopped after ${n} rows, and the register goes on`);
+      break;
+    }
   }
-  // a half-read register would look like thousands of cars leaving the road: refuse to continue
-  if (total && n < total * 0.995) throw new Error(`${id}: read ${n} of ${total}`);
   return n;
 }
 const ym = d => { const t = new Date(d || Date.now()); return t.getUTCFullYear() * 100 + t.getUTCMonth() + 1; };
@@ -37,6 +41,10 @@ const toM = y => Math.floor(y / 100) * 12 + (y % 100) - 1, fromM = m => Math.flo
 const NOW = ym(), file = p => path.join(DIR, p);
 const readGz = p => fs.existsSync(file(p)) ? zlib.gunzipSync(fs.readFileSync(file(p))) : null;
 const writeGz = (p, buf) => { fs.mkdirSync(path.dirname(file(p)), {recursive: true}); fs.writeFileSync(file(p), zlib.gzipSync(buf, {level: 9})); };
+
+// a second run in the same month (GitHub's late run after the backup clock's start) ends here, before the long read
+const meta = fs.existsSync(file("meta.json")) ? JSON.parse(fs.readFileSync(file("meta.json"), "utf8")) : {snapshots: 0, first: NOW};
+if (meta.last === NOW) { log("already ran this month, nothing to do"); process.exit(0); }
 
 // 1. this month's active register
 const cur = new Set();
@@ -49,8 +57,6 @@ const gone = new Map();   // plate -> [monthIndex, via]
 { const b = readGz("state/gone.bin.gz"); if (b) for (let o = 0; o + 7 <= b.length; o += 7) gone.set(b.readUInt32LE(o), [b.readUInt16LE(o + 4), String.fromCharCode(b[o + 6])]); }
 const flagged = new Map();   // plate -> line
 for (const f of fs.existsSync(file("z")) ? fs.readdirSync(file("z")) : []) for (const l of fs.readFileSync(file("z/" + f), "utf8").split("\n")) if (l) flagged.set(Number(l.split("|")[0]), l);
-const meta = fs.existsSync(file("meta.json")) ? JSON.parse(fs.readFileSync(file("meta.json"), "utf8")) : {snapshots: 0, first: NOW};
-if (meta.last === NOW) { log("already ran this month, nothing to do"); process.exit(0); }
 
 // 3. where are the other registers (only needed to label why a car left, and for the first-run seed)
 const inInactive = new Set(), cancelDate = new Map();

@@ -164,7 +164,7 @@ try {
     const row = ((await r.json()).rows || [])[0]; if (!row) continue;
     const m = Object.fromEntries((row.metrics || []).map(x => [x.metric, +(x.decimalValue?.value ?? NaN)]));
     const pct = m[metric] * 100, users = m.distinctUsers, k = `vitals:${kind}:${JSON.stringify(row.startTime)}`;
-    console.log(`${kind}: ${pct.toFixed(2)}%${users >= 20 ? "" : " (too few users to alert)"}`);   // the user count is a business number: never in the public log
+    console.log(`${kind}: ${pct >= limit ? "over" : "under"} Google's limit`);   // no number: a public log with the share of a day's users tells how many there were
     if (pct < limit) fine.push("vitals:" + (kind.startsWith("crash") ? "crash" : "anr"));
     if (pct >= limit && users >= 20 && !seen[k]) {
       const head = `${tag("urgent", "app")}\n<b>שיעור ${label} גבוה בגוגל פליי</b>\n${pct.toFixed(2)}% מהמשתמשים חוו את זה ביום ${d.toISOString().slice(0, 10)}, מעל הסף של גוגל (${limit}%). מעל הסף גוגל מציגה את האפליקציה פחות בחנות.\n`;

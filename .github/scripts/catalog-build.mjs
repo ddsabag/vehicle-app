@@ -111,12 +111,17 @@ log("price join: " + (byId ? `by _id (${joined.size} rows), the rest by maker|mo
 
 // 3. counts: cars on the road / taken off, per maker|model|year (summed over the dataset's duplicates)
 const cnt = new Map();
+let cntN = 0;
 try {
-  log("counts: " + await scan(ID.counts, "tozeret_cd,degem_cd,shnat_yitzur,mispar_rechavim_pailim,mispar_rechavim_le_pailim", rows => {
+  cntN = await scan(ID.counts, "tozeret_cd,degem_cd,shnat_yitzur,mispar_rechavim_pailim,mispar_rechavim_le_pailim", rows => {
     for (const x of rows) { const k = key3(x), e = cnt.get(k) || [0, 0]; e[0] += Number(x.mispar_rechavim_pailim) || 0; e[1] += Number(x.mispar_rechavim_le_pailim) || 0; cnt.set(k, e); }
-  }) + " rows");
+  });
+  log("counts: " + cntN + " rows");
   for (const rows of byMaker.values()) for (const w of rows) { const e = cnt.get(`${w[I.tozeret_cd]}|${w[I.degem_cd]}|${w[I.shnat_yitzur]}`); if (e) { w[ACT] = e[0]; w[INACT] = e[1]; } }
-} catch (e) { log("counts FAILED (shards keep no counts): " + e.message); }
+} catch (e) { log("counts FAILED: " + e.message); }
+// a catalogue without car counts is not published (deep audit 22.11 B3: it went out with none and the run stayed green); the day before's stays
+// on catalog-data. The register holds about 100,000 rows, so a read far below that is a failed one
+if (cntN < 10000) throw new Error("counts register read failed or implausibly small: " + cntN + " rows");
 
 // 4. recalls by maker
 // The recall list numbers makers its own way (TOZAR_CD 1 = TOYOTA), unrelated to the register's tozeret_cd (413 = טויוטה יפן),
@@ -210,7 +215,10 @@ for (const [cd, rows] of byMaker) {
     fs.writeFileSync(`${OUT}/c/${cd}/${f}.json`, txt); bytes += txt.length; files++; if (txt.length > biggest[1]) biggest = [n + " " + m, txt.length];
   }
   makers[cd] = {n, m: Object.keys(models), r: rows.length, y: Object.values(models).map(x => [x[2], x[3]])};   // y: first and last production year of each name in m (the recall matcher reads "AVENSIS,VERSO" as one model or two by them)
-  brandOf.set(cd, String(tozar || "").trim());
+  // the recall map is joined by the brand, which the register spells its own way even when its rows name one (קיי ג'י מובילי, ג'י.אם.סי: both
+  // makers kept yesterday's recall file from 22.10 to 7.11.2026): a brand that is not a key of the map is matched like a maker name. The maker
+  // index keeps the register's own spelling
+  { const t = String(tozar || "").trim(); brandOf.set(cd, !t || BRANDS[t] || BRANDS_MORE[t] ? t : brandOfName(t) || t); }
   const idx = JSON.stringify({u, cd: Number(cd), n, eretz, tozar, cols, imp, models, degems});
   fs.writeFileSync(`${OUT}/c/${cd}.json`, idx); bytes += idx.length;
 }
