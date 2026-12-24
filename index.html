@@ -3681,7 +3681,7 @@ async function lookup(raw){
   if (signal.aborted && !timedOut) return;
   // the value range reads the model statistics: when they arrived only after the car was built, compute it again, so one car shows one range on every open (data, D8)
   if (!hadStats && MSTATS && D && D.v && D.cost && !D.offline && !D.notFound) { try { D.cost = costs(D); } catch {} }
-  if (D.offline || (D.notFound && isSaved(plate))) { const sn = snapGet(plate); if (sn) { track("lookup_from_cache"); current = sn; currentTab = ot && ot.p === plate ? ot.t : "overview"; renderResult(); focusResult(); window.scrollTo({top: 0}); return; } }
+  if (D.offline || (D.notFound && isSaved(plate))) { const sn = snapGet(plate); if (sn) { sn.gone = !!D.notFound; track("lookup_from_cache"); current = sn; currentTab = ot && ot.p === plate ? ot.t : "overview"; renderResult(); focusResult(); window.scrollTo({top: 0}); return; } }
   if (D.sourceDown) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-wrench"/></svg></div>מאגר הרכבים של משרד התחבורה לא מחזיר נתונים כרגע, בלי קשר למספר שהקלדתם. זו תקלה אצל המשרד. נסו שוב מאוחר יותר.</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`; track("lookup_failed", {kind: "source_down", dur: durB}); return; }
   if (D.offline || D.notFound) track("lookup_failed", {kind: D.sourceDown ? "source_down" : D.offline ? "offline" : "not_found", dur: durB, ...(D.offline && D.why ? {why: D.why} : {})});
   if (D.offline) { out.innerHTML = `<div class="msg err edge" role="alert"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-globe"/></svg></div>${navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב." : "מאגרי משרד התחבורה לא עונים כרגע (תקלה או עומס אצל המשרד, לא אצלכם). נסו שוב בעוד כמה דקות."}</div><button type="button" class="link-btn" data-retry="${plate}">נסו שוב</button>`;
@@ -3848,7 +3848,8 @@ function renderResult(){
   html.push(`<div class="side">`);
   if (sharedHere(D)) { const kl = keyLine(D); html.push(`<div class="shared-top"><span aria-hidden="true">📩</span><span><b>קיבלתם בדיקה של <bdi>${esc(D.title)}</bdi> מלוחית</b><span class="kl ${kl.k}">${esc(kl.t)}</span><small>${D.fromCache ? "מוצגים נתונים שנשמרו ב-" + esc(dmy(D.fromCache)) : "נבדק עכשיו מול משרד התחבורה, מעודכן יותר מכל קובץ"}</small></span></div>`); }
   else { const rn = recvNext(D); if (rn) html.push(rn); }
-  if (D.fromCache) html.push(`<div class="msg" role="status"><b>אין חיבור למשרד התחבורה, ולכן מוצגים נתונים שנשמרו ב-${esc(dmy(D.fromCache))}.</b> ייתכן שהם לא מעודכנים. <button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button></div>`);
+  if (D.fromCache) html.push(D.gone ? `<div class="msg" role="status"><b>הרכב לא מופיע כרגע באף מאגר רכב של משרד התחבורה.</b> מוצגים נתונים שנשמרו ב-${esc(dmy(D.fromCache))}. <button type="button" class="link-btn" data-retry="${esc(D.plate)}">בדיקה חוזרת</button></div>`
+    : `<div class="msg" role="status"><b>אין חיבור למשרד התחבורה, ולכן מוצגים נתונים שנשמרו ב-${esc(dmy(D.fromCache))}.</b> ייתכן שהם לא מעודכנים. <button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button></div>`);
   // compare sits beside the car's name, where a card keeps its action: a fixed place that never wraps under the facts
   const cmpBtn = `<button type="button" class="id-cmp" data-act="compare" data-from="card" aria-label="השוואה">${ico("compare")}<span>השוואה</span></button>`;
   // the name the owner gave a saved car, as "הרכבים שלי" shows it, above the model: the car opened from the list is recognised by it. It is
@@ -4140,7 +4141,9 @@ function svcRemember(D, info){
 }
 function svcCalendar(D, due){
   const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
-  const next = addDays(due, 1), title = `טיפול לרכב ${fmtPlate(D.plate)} (${D.title})`, desc = "מועד משוער לטיפול הבא לפי הטיפולים שרשמתם והמרווח.";
+  // a day that has passed never rings: a service that is late stands tomorrow, and the event says when it was due
+  const left = dayDiff(today0(), due), late = left < 0, was = `${String(due.getMonth() + 1).padStart(2, "0")}/${due.getFullYear()}`; if (left <= 0) due = addDays(today0(), 1);
+  const next = addDays(due, 1), title = `${late ? "טיפול תקופתי באיחור לרכב" : "טיפול לרכב"} ${fmtPlate(D.plate)} (${D.title})`, desc = late ? `המועד המשוער היה ${was}, לפי הטיפולים שרשמתם והמרווח.` : "מועד משוער לטיפול הבא לפי הטיפולים שרשמתם והמרווח.";
   const b = bridge(), web = `https://calendar.google.com/calendar/render?${new URLSearchParams({action: "TEMPLATE", text: title, details: desc, dates: `${ymd(due)}/${ymd(next)}`})}`;
   // the app calls calendarFallback when the phone has no calendar app: it must be this service's, not a test reminder left from another car
   window.calendarFallback = () => openExternal(web);
@@ -4187,9 +4190,10 @@ function kmInner(D){
   const W = 300, H = 120, t0 = pts[0][0].getTime(), t1 = pts[pts.length - 1][0].getTime(), kmLo = Math.min(...pts.map(p => p[1])), kmHi = Math.max(...pts.map(p => p[1])), sp = Math.max(kmHi - kmLo, 1), ts = Math.max(t1 - t0, 1);
   const X = p => 14 + (p[0].getTime() - t0) / ts * (W - 28), Y = p => 14 + (H - 28) * (1 - (p[1] - kmLo) / sp);
   const line = pts.map(p => `${X(p).toFixed(1)},${Y(p).toFixed(1)}`).join(" ");
-  const yrs = Math.max((t1 - t0) / 864e5 / 365, 0.1), perYear = Math.round((pts[pts.length - 1][1] - pts[0][1]) / yrs / 100) * 100;
+  // a year's pace needs a month between the readings, as the service date does (svcRate): five days after a test it read 2,500 km a year for a car that does 18,000
+  const days = (t1 - t0) / 864e5, perYear = days >= 30 ? Math.round((pts[pts.length - 1][1] - pts[0][1]) / days * 365 / 100) * 100 : 0;
   return `<svg class="ph-svg" viewBox="0 0 ${W} ${H + 18}" dir="ltr" role="img" aria-label="ק״מ לאורך זמן"><polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="3.5" fill="var(--accent)"/>`).join("")}<text x="14" y="${H + 12}" font-size="10" fill="currentColor" opacity=".6">${pts[0][0].getFullYear()}</text><text x="${W - 14}" y="${H + 12}" text-anchor="end" font-size="10" fill="currentColor" opacity=".6">${pts[pts.length - 1][0].getFullYear()}</text></svg>
-    <dl class="facts"><div><dt>קריאה ראשונה</dt><dd>${fmtN(pts[0][1])}</dd></div><div><dt>קריאה אחרונה</dt><dd>${fmtN(pts[pts.length - 1][1])}</dd></div>${perYear > 0 ? `<div><dt>קצב</dt><dd>${fmtN(perYear)} ק״מ בשנה</dd></div>` : ""}</dl>${typical}<p class="note">הנקודות הן מה שרשמתם בתיק והטסט האחרון מהמאגר.</p>`;
+    <dl class="facts"><div><dt>קריאה ראשונה</dt><dd>${fmtN(pts[0][1])}</dd></div><div><dt>קריאה אחרונה</dt><dd>${fmtN(pts[pts.length - 1][1])}</dd></div>${perYear > 0 ? `<div><dt>קצב</dt><dd>${fmtN(perYear)} ק״מ בשנה</dd></div>` : ""}</dl>${typical}<p class="note">הנקודות הן מה שרשמתם בתיק והטסט האחרון מהמאגר.${days < 30 ? " הקצב יוצג כשיעברו 30 יום בין שתי קריאות." : ""}</p>`;
 }
 /* what the owner recorded paying: the total, the monthly average and each year; null when nothing has a cost */
 function costInner(D){
@@ -4511,7 +4515,7 @@ function fileNext(D, info, n, est){
   const L = licOf(D);
   if (L && L.k === "ok") {
     const open = L.days <= 60, from = new Date(L.ex); from.setDate(from.getDate() - 60);
-    li(dm(L.ex), L.ex.getFullYear(), open ? "warn" : "", "חידוש רישיון הרכב", open ? (L.fee ? "אפשר כבר לחדש: משלמים את האגרה, בלי טסט." : "אפשר כבר לחדש: טסט כשנדרש, ותשלום האגרה.") : `אפשר לחדש מ-60 יום לפני תום התוקף: החל מ-${fmtDate(ymdOf(from))}.`, (open ? renew : "") + (pushCoversTest(D) ? "" : calendarBtn(D)), L.ex.getTime());
+    li(dm(L.ex), L.ex.getFullYear(), open ? "warn" : "", "חידוש רישיון הרכב", open ? (L.fee ? "אפשר כבר לחדש: משלמים את האגרה, בלי טסט." : "אפשר כבר לחדש: טסט כשנדרש, ותשלום האגרה.") : `אפשר לחדש מ-60 יום לפני תום התוקף: החל מ-${fmtDate(ymdOf(from))}.`, (open ? renew : "") + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : ""), L.ex.getTime());
   } else if (L) { const nt = licNote(L); li(dm(L.ex), L.ex.getFullYear(), L.k === "bad" ? "bad" : "warn", nt.title, nt.text, renew, L.ex.getTime()); }
   if (maintOk() && n && n.due) {
     const d = dayDiff(t0, n.due), o = info && info.opts && info.opts.length === 1 ? info.opts[0] : (svcOf(D.plate).meta || {});
@@ -4545,7 +4549,9 @@ function fileEvents(D, docs, forPdf){
   for (const x of docs) ev.push({t: new Date(x.at), when: fmtDate(ymdOf(new Date(x.at))), k: "doc", cls: "own", title: x.cat, sub: [shortName(x.name), x.exp ? `תוקף עד ${fmtDate(x.exp)}` : ""].filter(Boolean).join(" · "), open: x.id, pdf: x.type === "application/pdf"});
   const tt = testedOn(D.v);
   if (tt) ev.push({t: tt, when: fmtDate(D.v.mivchan_acharon_dt), k: "gov", title: "טסט", sub: [D.km ? `${fmtN(D.km)} ק״מ` : "", gov].filter(Boolean).join(" · ")});
-  D.own.forEach((r, i) => { const t = parseYM(r.baalut_dt); if (t) ev.push({t, when: ym(t), k: "gov", title: i === 0 && !D.ownersFloor ? "בעלות ראשונה" : isDealerRec(r) ? "עבר לסוחר" : "העברת בעלות", sub: [String(r.baalut || "").trim(), gov].filter(Boolean).join(" · ")}); });
+  // the first line of the log is the first owner only when the technical register, the car page's source, says the same kind
+  const fo = firstOwner(D.v), opens = r => !D.ownersFloor && (!fo || ownerKind(fo).k === ownerKind(r.baalut).k ? "בעלות ראשונה" : isDealerRec(r) ? "" : "הרישום הראשון ביומן הבעלויות");
+  D.own.forEach((r, i) => { const t = parseYM(r.baalut_dt); if (t) ev.push({t, when: ym(t), k: "gov", title: i === 0 && opens(r) || (isDealerRec(r) ? "עבר לסוחר" : "העברת בעלות"), sub: [String(r.baalut || "").trim(), gov].filter(Boolean).join(" · ")}); });
   const road = parseYM(D.v.moed_aliya_lakvish);
   if (road) ev.push({t: road, when: ym(road), k: "gov", title: "עלה לכביש", sub: gov});
   for (const r of D.recalls) { const t = toDate(r.TAARICH_PTICHA); if (t) ev.push({t, when: fmtDate(r.TAARICH_PTICHA), k: "gov", cls: "warn", title: [`נפתח ריקול`, D.pick(r.TEUR_TAKALA, (r.detail || {}).TEUR_TAKALA, r.SUG_TAKALA)].filter(Boolean).join(": "), sub: "עדיין פתוח · " + gov}); }
@@ -4590,7 +4596,10 @@ async function historyPdf(D, btn){
   const old = btn.innerHTML; btn.disabled = true; btn.textContent = "מכין PDF…";
   try {
     await loadScript(LIBS.pdf);
-    const today = dmy(Date.now()), ev = fileEvents(D, [], true);
+    const today = D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : dmy(Date.now()), ev = fileEvents(D, [], true);
+    // a register that did not answer is said: without it "no change of hands" and "no recall" are read as the ministry's own answer
+    const down = k => (D.errs || []).some(e => e.key === k), miss = [down("owners") && !D.own.length && "היסטוריית הבעלויות", D.recallUnknown && "ריקולים", down("tech") && !D.km && "הק״מ בטסט"].filter(Boolean);
+    const missNote = miss.length ? `משרד התחבורה לא ענה כש${D.fromCache ? "הנתונים נשמרו" : "הקובץ הופק"}, ולכן אין כאן: ${miss.join(", ")}.` : "";
     // a buyer must not read the owner's own entries as official: they get their own section, apart from the ministry's records
     const gov = ev.filter(e => e.k === "gov"), own = ev.filter(e => e.k !== "gov");
     const sec = (t, i, list, note) => list.length ? `<section class="card"><div class="head"><span class="badge">${ico(i)}</span><h2>${t}</h2></div>${note ? `<p class="note">${note}</p>` : ""}<dl class="facts">${list.map(e => `<div class="wide"><dt>${esc(e.when)}</dt><dd>${esc(e.title)}${e.sub ? ` · ${esc(e.sub)}` : ""}</dd></div>`).join("")}</dl></section>` : "";
@@ -4598,7 +4607,7 @@ async function historyPdf(D, btn){
     const el = document.createElement("div"); el.className = "report pdf";
     const idc = $("#out .id-card");
     el.innerHTML = brandHead() + `<div class="rep-head"><b>היסטוריית הרכב</b><span>${fmtPlate(D.plate)} · ${today}</span></div>${idc ? idc.outerHTML : ""}
-      ${sec("ממשרד התחבורה", "rotate", gov)}${sec("רשומות שהזין הבעלים", "wrench", own, "לפי מה שהבעלים רשמו באפליקציה, ללא אימות.")}
+      ${sec("ממשרד התחבורה", "rotate", gov, missNote) || (missNote ? `<p class="note">${missNote}</p>` : "")}${sec("רשומות שהזין הבעלים", "wrench", own, "לפי מה שהבעלים רשמו באפליקציה, ללא אימות.")}
       <p class="rep-foot">טיפולים וקריאות ק״מ: לפי מה שהבעלים רשמו באפליקציה, ללא אימות. טסט, בעלויות, עלייה לכביש וריקולים: מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il. ${BRAND_FOOT}</p>`;
     el.querySelectorAll(".id-card .actions, button, [data-priv]").forEach(x => x.remove());
     inlineIcons(el);
@@ -4870,7 +4879,7 @@ function checkLine(D, fr){
   // a recall of the production year with no car list: the data cannot say "checked", only the importer can (data truth 11/2026: airbags, timing chain)
   const unl = !pw && !saved && noList.some(r => r.fits === true);
   const rows = [], row = (k, t, sub) => rows.push(`<li class="${k}">${ico(k === "ok" ? "check" : "info")}<b>${esc(t)}</b><span>${esc(sub)}</span></li>`);
-  if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
+  if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, D.gone ? "הרכב לא מופיע כרגע במאגרים, ולכן אי אפשר לדעת אם נפתח ריקול מאז" : "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
   // what the per-car list says, no more: a recall missing from it is not "not open" (deep audit 12/2026: an iX2 read "no open recall" beside
   // three brake recalls of its build years that the list does not cover)
   else row("ok", "אין ריקול פתוח ברשימה לפי מספר רישוי", `${REC_RULE} קיבלתם מכתב? מתקנים גם אם הרכב לא מופיע בה`);
