@@ -138,7 +138,13 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   const full = { make: "kia", model: "sportage", fuel: "petrol", ms: 900, where: "search", own: 1, again: 0, up: "none", hedge: "x", src: "facebook", camp: "fbg_rc_kona" }, e12 = await hit("car_lookup", full);
   ok(e12 && Object.keys(full).every(k => k in e12.params), "/api/e: a car check of a campaign visit keeps all eleven parameters");
   const many = await hit("tab_view", Object.fromEntries([..."abcdefghijklmnop"].map(k => [k, "v"])));
-  ok(many && Object.keys(many.params).length === 13, "/api/e: no more than twelve parameters of the page pass (and the one the Worker adds)");
+  ok(many && Object.keys(many.params).length === 14, "/api/e: no more than twelve parameters of the page pass (and the two the Worker adds)");
+  // the kind of phone comes from the browser's name, which itself goes nowhere
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+  const os = async (...a) => { const e = await hit(...a); return e && e.params.os; };
+  ok((await os("web_visit", {}, FB)) === "android" && (await os("car_lookup", full, IPHONE)) === "ios" && (await os("web_visit", {}, PC)) === "other" && (await os("home_open", { os: "ios" }, MAC)) === "ios" && (await os("home_open", { os: "other" }, FB)) === "android", "/api/e: every site event carries the kind of phone, android, ios or other");
+  const pt = await hit("plate_try", { kind: "length", src: "google" }, IPHONE);
+  ok(pt && pt.name === "plate_try" && pt.params.kind === "length" && !/iphone|safari|mozilla/i.test(JSON.stringify(ga)), "/api/e: plate_try passes, and the browser's name is not passed on");
   const dead = await hit("js_error", { kind: "dead", line: 0, efile: "own", uacl: "sf15" });
   ok(dead && dead.name === "js_error" && dead.params.kind === "dead" && dead.params.line === 0 && dead.params.efile === "own" && dead.params.uacl === "sf15", "/api/e: js_error of a page whose main script never ran (kind dead) passes whole"); }
 console.log(bad ? `api test: ${bad} of ${n} checks FAILED` : `api test ok (${n} checks)`); process.exit(bad ? 1 : 0);

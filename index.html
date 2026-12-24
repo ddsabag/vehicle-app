@@ -1317,8 +1317,8 @@ const appParams = p => { const o = {}; for (const [k, v] of Object.entries(p || 
 // the website offline: an event waits for the network instead of a sendBeacon that is lost on the way (the app's Firebase keeps its own queue)
 const trackQ = [];
 /* the built-in sample car is a demo, not a car: on its page only demo_open counts, so it never adds to a real funnel. A tap that leaves for the store or
-   another site is a real one there too */
-const DEMO_COUNTS = new Set(["demo_open", "web_install_click", "link_out"]);
+   another site is a real one there too, and so is a plate typed there */
+const DEMO_COUNTS = new Set(["demo_open", "web_install_click", "link_out", "plate_try"]);
 const demoNow = () => { try { return isDemo(current) && document.body.dataset.screen === "car"; } catch { return false; } };
 const track = (name, params) => { try { if (!DEMO_COUNTS.has(name) && demoNow()) return; if (!analyticsOn()) return; const b = window.AndroidApp; if (b) { if (b.logEvent) b.logEvent(name, JSON.stringify(appParams(params))); return; }
   if (document.prerendering) { document.addEventListener("prerenderingchange", () => track(name, params), {once: true}); return; }   // a page Chrome loaded ahead counts only once it is opened
@@ -3622,6 +3622,10 @@ const recTabOf = D => D.kind === "model" || D.recalls.length ? "ריקולים" 
 let lookupAgain = false, demoVia = "", listBack = null;
 /* a plate of the wrong length: the field says so to a screen reader (aria-invalid, pointing at the message) until it is typed in again (accessibility review 12.11.2026) */
 function plateInvalid(){ const f = $("#plate"); if (!f) return; f.setAttribute("aria-invalid", "true"); f.setAttribute("aria-describedby", "plateErr"); f.addEventListener("input", () => { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); }, {once: true}); }
+/* somebody began to type a plate (typed), or pressed with an empty field (empty) or with a number of the wrong length (length): once each per page load,
+   never the digits. Without it a visit that ends with no check reads the same whether the person did not want one or did not manage */
+const plateTried = new Set();
+function plateTry(kind){ if (!plateTried.has(kind)) { plateTried.add(kind); track("plate_try", {kind}); } }
 async function lookup(raw){
   if (Date.now() - intentAt > INTENT_MS) dropIntents();
   const again = lookupAgain, via = demoVia; lookupAgain = false; demoVia = "";
@@ -3629,7 +3633,7 @@ async function lookup(raw){
   const ot = openTab; openTab = null;
   const plate = (plateInText(raw) || digits(raw)).replace(/^0+(?=\d{5})/, "");
   const out = $("#out"); document.body.classList.remove("fst");
-  if (plate.length < 5 || plate.length > 8) { plateInvalid(); out.innerHTML = `<div class="msg err edge" role="alert" id="plateErr"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-id"/></svg></div>מספר רישוי צריך להכיל 5 עד 8 ספרות.</div>`; return; }
+  if (plate.length < 5 || plate.length > 8) { plateInvalid(); plateTry(plate ? "length" : "empty"); out.innerHTML = `<div class="msg err edge" role="alert" id="plateErr"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-id"/></svg></div>מספר רישוי צריך להכיל 5 עד 8 ספרות.</div>`; return; }
   if (ctrl) ctrl.abort();
   ctrl = new AbortController(); const signal = ctrl.signal;
   let timedOut = false; const deadT = setTimeout(() => { timedOut = true; ctrl.abort(); }, 30000);   // a server that never answers must end in a clear message, not a bar that runs for a minute
@@ -8723,6 +8727,7 @@ addEventListener("resize", refitPlate);
 if (window.ResizeObserver) new ResizeObserver(refitPlate).observe($("#plate"));
 if (document.fonts) document.fonts.ready.then(refitPlate);
 $("#plate").addEventListener("input", syncClr);
+$("#plate").addEventListener("input", ev => { if (digits(ev.target.value)) plateTry("typed"); });
 syncClr();
 setInterval(syncClr, 500); // value set from code (search, photo, voice) fires no input event
 // the keyboard's own paste chip is not reachable from a numeric field, so the app reads the clipboard itself

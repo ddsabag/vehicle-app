@@ -5,7 +5,7 @@
   "customDimensions": [
     { "parameterName": "efile", "description": "js_error: where the failing script lives (own, site, lib, x, none), never a URL (product 5.11)" },
     { "parameterName": "uacl", "description": "js_error: browser class (fb, fb_lite, messenger, ig, tiktok, and_wv, ios_wv, ios_safari, ios_app, android, desktop), never the user agent (product 5.11)" },
-    { "parameterName": "kind", "description": "car_lookup, lookup_failed, share, search_no_result, link_landing: what kind (weekly report, /live)" },
+    { "parameterName": "kind", "description": "car_lookup, lookup_failed, share, search_no_result, link_landing, plate_try (typed, empty, length): what kind (weekly report, /live)" },
     { "parameterName": "dur", "description": "car_lookup, lookup_failed: duration bucket (weekly report)" },
     { "parameterName": "partial", "description": "car_lookup: 1 when a source failed (weekly report)" },
     { "parameterName": "make", "description": "car_lookup: brand, never the plate (weekly report)" },
@@ -28,7 +28,7 @@
     { "parameterName": "act", "description": "home_sheet: the iPhone add-to-home-screen sheet shown, tapped or closed (site, from 1.38)" },
     { "parameterName": "on", "description": "simple_view, simple_more, alerts_toggle, alert_kind: switched on (1) or off (0)" },
     { "parameterName": "where", "description": "calendar_reminder_shown/click, web_hint_click: which screen it was on (the alerts list adds clicks with no shown)" },
-    { "parameterName": "os", "description": "home_open: ios or other (site opened from the home-screen icon)" },
+    { "parameterName": "os", "description": "every site event: android, ios or other, set by worker/api from the browser's name (before: home_open only, ios or other)" },
     { "parameterName": "recalls", "description": "car_lookup, lookup_repeat: open recalls on the car, up to 5" },
     { "parameterName": "locked", "description": "buy_card_open, zombie_shown: whether the card was behind the PRO lock" },
     { "parameterName": "saved", "description": "mine_set, mine_unset: whether the car was already in הרכבים שלי" },
