@@ -2780,6 +2780,8 @@ function strips(C){const my=qmine(C),k=my?my.filter(o=>due(C,o)).length:0,a=M(C,
 // stop there in a week. A share is marked up or down against the 28 days before only when the move is larger than chance (99%, 100 people and more on
 // both sides), and not at all while a day on which the counting itself changed lies inside the two periods
 const LBRK={check:VBRK,back:"2026-12-02"};
+// the installs of the launch week (18-25.10.2026) hardly removed the app: a period that holds them is no base for the removals of a later one
+const LAUNCHED="2026-10-26";
 const sigD=(a,A,b,B)=>{if(!(A>=100&&B>=100))return 0;const p=a/A,q=b/B,se=Math.sqrt(p*(1-p)/A+q*(1-q)/B);return se&&Math.abs(p-q)>2.576*se?(p>q?1:-1):0};
 const pcS=x=>x==null||!isFinite(x)?"-":(x>=10?Math.round(x):Math.round(x*10)/10)+"%";
 function leaveCard(C){const L=C.W&&C.W.leave,S1=L&&L.site,A1=L&&L.app;if(!S1||!S1.a||!S1.a[0]||!A1||!A1.a||!A1.a[0])return "";
@@ -2802,7 +2804,7 @@ function leaveCard(C){const L=C.W&&C.W.leave,S1=L&&L.site,A1=L&&L.app;if(!S1||!S
   +top("נכנסו לעמוד הראשי",s)+gap(out[0],"לא בודקות רכב")+step("בדקו רכב",s,S1.b,1,"מהכניסות","check")+gap(out[1],"יוצאות אחרי התשובה")+step("השאירו דרך לחזור",s,S1.b,2,"מהבודקים","back","שמרו רכב, עברו לחנות או הוסיפו תזכורת ליומן")
   +"</div><div><h4>באפליקציה <small>מכשירים חדשים בישראל</small></h4>"
   +top("התקינו ופתחו",ap)+gap(out[2],"לא בודקים רכב ביום הראשון")+step("בדקו רכב תוך יום",ap,A1.b,1,"מהמתקינים","")+gap(out[3],"בודקים ולא שומרים")+step("שמרו רכב תוך יום",ap,A1.b,2,"מהבודקים","")
-  +line("חזרו בשבוע הראשון","מי שהתקינו "+gw,bk,bk0)+(G&&G.a?line("הסירו בתוך 7 ימים","מי שהתקינו "+gw,G.a,G.b,true):"")+"</div></div>")
+  +line("חזרו בשבוע הראשון","מי שהתקינו "+gw,bk,bk0)+(G&&G.a?line("הסירו בתוך 7 ימים","מי שהתקינו "+gw,G.a,addD(G.w[0],-28)>=LAUNCHED?G.b:null,true):"")+"</div></div>")
   +(bigS.length>1?det("באתר, לפי מקור",tb5(["מאיפה הגיעו","כניסות ב-28 ימים","בדקו רכב","השאירו דרך לחזור"],bigS.map(e=>row(SRCS[e[0]]||esc(e[0]),e[1])).concat(rest[0]?[row("כל השאר",rest)]:[]))+'<p class="k-gn">«בדקו רכב» מתוך הכניסות, «השאירו דרך לחזור» מתוך מי שבדקו.</p>'):"")
   +'<p class="k-gn">באתר נספרות כניסות ולא אנשים.'+(L.w[0]<VBRK?" עד "+dm(VBRK)+" נספרו גם פתיחות של מערכות אוטומטיות, ולכן אחוז הבודקים האמיתי גבוה מעט יותר.":"")+"</p></section>"}
 function renderHome(C){const mode=TD()?"t":MO()?"m":"";
