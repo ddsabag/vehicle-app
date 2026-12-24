@@ -226,14 +226,16 @@ function kpis(d, S) {
   // Play's own count (a few days late, its own window) beside it
   { const A = W && W.app, a = A ? A[0].newUsers : null, ap = A ? A[1].newUsers : null, live = d.play === "live", tg = live && !cal && end && RI != null ? S.goal("installs_week", end, RI) : null;
     const PS = d.stats && d.stats.ok && d.stats.cur ? d.stats : null, P = end ? S.goal("installs_week", end, 1) : null;
+    // Google's file by country leaves days out (late, or too few people): a week that is not whole is no number, as on the board (vdays, live-79; before it, a week of zeros)
+    const vd = PS && PS.cur.vdays, whole = !!(PS && PS.store && (vd === undefined ? PS.cur.visitors > 0 : vd === 7));
     out.installs = { week: a, prev: ap, plan: rg(P), target: rg(tg), pct_of_target: tg && a != null ? Math.round(a / tg[1] * 100) : null,
       base_week: calI ? bw("installs_week", ci) : null, calib_ratio: calI && ci != null && RI != null ? Math.round(RI * 100) / 100 : null,
       status: a == null ? "nodata" : !live ? "early" : cal ? "cal" : S.band(a, tg, false, true),
       play: PS ? { window: PS.W, users: PS.cur.users, prev_window: PS.P, prev: PS.prev.users, uninstalls: PS.cur.uninstalls,
-      store_visitors: PS.store && (PS.cur.visitors || PS.prev.visitors) ? PS.cur.visitors : null, store_acquisitions: PS.store && (PS.cur.acquisitions || PS.prev.acquisitions) ? PS.cur.acquisitions : null, installed_now: PS.active, installed_day: PS.activeDay } : null };
+      store_visitors: whole ? PS.cur.visitors : null, store_acquisitions: whole ? PS.cur.acquisitions : null, installed_now: PS.active, installed_day: PS.activeDay } : null };
     if (!PS) notes.installs_play = "דוחות Google Play לא נקראו: " + String(d.stats && d.stats.why || d.stats && d.stats.error || "אין נתון").slice(0, 120);
     else { notes.installs_play = "Google Play מוסר באיחור של כמה ימים ובחלון שלו (window), ולכן הוא לא אותו שבוע כמו week.";
-      if (out.installs.play.store_visitors == null) notes.installs_store = "ביקורים בדף החנות בישראל: בקובץ של Google Play לפי מדינה אין שורות לישראל בחלון (כמו בלוח). play_sources קורא קובץ אחר, לפי מקור, לכל המדינות יחד, ולכן שם יש מספרים: הם לא ישראל בלבד."; }
+      if (out.installs.play.store_visitors == null) notes.installs_store = "ביקורים בדף החנות בישראל: " + (vd ? "הקובץ של Google Play לפי מדינה מכסה רק " + vd + " מתוך 7 ימי החלון, ולכן אין כאן מספר" : "בקובץ של Google Play לפי מדינה אין שורות לישראל בחלון") + " (כמו בלוח). play_sources קורא קובץ אחר, לפי מקור, לכל המדינות יחד, ולכן שם יש מספרים: הם לא ישראל בלבד."; }
     if (!tg) notes.installs_target = !live ? "האפליקציה עוד לא בחנות: אין יעד." : cal ? "יעד ההתקנות נשפט מהשבוע שאחרי שבוע הבסיס " + dm(S.addD(CB.end, -6)) + "–" + dm(CB.end) + (calI ? ", ולפיו הוא נקבע (התוכנית צפתה " + Math.round(model("installs_week")) + "); plan הוא יעד התוכנית לפני הכיול." : "; plan הוא יעד התוכנית (לא מכויל לפי הבדיקות).")
       : "אין יעד: ההתקנות של שבוע הבסיס לא נקראו מגוגל אנליטיקס.";
     else if (calI && RI >= CB.hi) notes.installs_calibration = "שבוע הבסיס היה פי " + r1(ci / model("installs_week")) + " מצפי התוכנית בהתקנות, והכיול נעצר בתקרה (פי " + CB.hi + ")."; }
