@@ -255,6 +255,9 @@ const CLOCK = [
   { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 1200, slot: "15 6 * * *", inputs: { dry_run: "false" } },            // 06:15 (once a day since 22.12.2026)
   { wf: "web-watch.yml", he: "מעקב האתר", utc: [9, 20], gap: 1200, slot: "25 7 * * *", inputs: { dry_run: "false" } },                     // 07:25
   { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", title: "(20 9 * * *)", inputs: { schedule: "20 9 * * *" } },          // 09:20
+  // the magazine's launch pieces (24.12.2026, SEO's word): the 05:00 line stands for the 04:00 one too, which is the same hour in summer time
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [6, 20], gap: 1200, slot: "0 5 * * *", title: "(0 5 * * *)", inputs: { part: "launch", schedule: "0 5 * * *" } },      // 05:00
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [12, 20], gap: 1200, slot: "30 11 * * *", title: "(30 11 * * *)", inputs: { part: "launch", schedule: "30 11 * * *" } },   // 11:30
   // the weekly and monthly bots (3.11.2026): "cron" is the workflow's own line (UTC); due from an hour after its last slot, for 14 hours,
   // while no run of its own started since that slot. Only bots for which a start by hand is their schedule and a late GitHub run after
   // it changes nothing: the same snapshot or data again (no diff, no commit), the same text (no call), a check. Not the magazine: a second

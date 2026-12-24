@@ -22,6 +22,7 @@ const HB = "https://raw.githubusercontent.com/ddsabag/vehicle-app/alert-state/he
 const OKPAGE = ["<!doctype html><html><head>", '<input id="pl', 'ate" type="text">', "</body></html>"];   // the marker split across chunks
 let gh = { runs: {}, calls: [], sent: [], status: 0 };
 // the daily bots whose run name carries the cron line (22.12.2026): a run given here by its time only is a run of that line
+const LAUNCH = ["0 5 * * *", "30 11 * * *"];   // the magazine's launch bot ran on time unless a test sets its runs, like the ministry pulse
 const LINE = { "app-guardian.yml": "37 1 * * *", "ui-guardian.yml": "17 2 * * *", "seo-data.yml": "30 3 * * *", "data-truth.yml": "47 4 * * *", "catalog.yml": "20 9 * * *" };
 let site, tg, chk, mails, brevo, hb, hbReads, tgDown, tgCode, chkCodes, homeHits, pulled, cancels, logs;
 const reset = () => { site = { home: { status: 200, chunks: OKPAGE }, api: { status: 302, loc: "https://luchit.app/magazine/?subscribed=expired" } }; hb = undefined; tgDown = false; tgCode = 0; chkCodes = []; };
@@ -41,7 +42,7 @@ globalThis.fetch = async (u, o = {}) => {
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
     // ministry pulse (in the clock since 27.11) ran on time unless a test sets its runs: the older checks keep their lists
-    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...(LINE[m[1]] ? { display_title: `Bot (${LINE[m[1]]})` } : {}), ...r }));
+    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : m[1] === "magazine-launch.yml" && !(m[1] in gh.runs) ? LAUNCH.map(l => ({ created_at: new Date(since).toISOString(), display_title: `Magazine launch (${l})` })) : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...(LINE[m[1]] ? { display_title: `Bot (${LINE[m[1]]})` } : {}), ...r }));
     ok(!m || /[?&]branch=main&/.test(u) && since > 0, "a runs read is on main, since a cut-off " + u);
     return new Response(JSON.stringify({ workflow_runs: list.filter(r => Date.parse(r.created_at) >= since).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) }));
   }
@@ -371,7 +372,7 @@ ok(h.status === 200 && h.j.tick === null && h.j.armed.home === false, "/health w
   ok(names("2026-11-02T06:50:00Z", "2026-11-02T06:10:00Z").includes("alert-daily") === false, "today's heartbeat: the morning is done");
   ok(names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z") === "live-watch.yml,ministry-pulse.yml", "00:30 local: no morning at night, no posts or daily bots after 22 UTC " + names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z") === "social-publish.yml,live-watch.yml,ministry-pulse.yml", "22:30 local: posts until 22 UTC, no morning or daily bots " + names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z"));
-  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 4 + 13 + 4, "Monday midday after the morning: four frequent, thirteen daily by the hours and the four Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
+  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 4 + 14 + 4, "Monday midday after the morning: four frequent, fourteen daily by the hours and the four Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
   ok(!names("2026-11-02T08:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch") && names("2026-11-02T09:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch"), "a daily bot waits about an hour after its slot");
 }
 reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
@@ -553,6 +554,21 @@ ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read "
 gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
 x = await tick(env, T("2026-11-08T22:31:00Z"));
 ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
+// 24.12.2026: the magazine's launch bot, two lines a day: each is started when no run of that line came, and a run of the other line does not count
+{
+  const L = (l, t) => ({ created_at: t, display_title: `Magazine launch (launch) (${l})` }), inp = l => ["magazine-launch.yml", { ref: "main", inputs: { part: "launch", schedule: l } }];
+  env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
+  gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-10T05:20:00Z"), "magazine-launch.yml": [L("0 5 * * *", "2026-11-09T12:00:00Z"), L("0 4 * * *", "2026-11-10T05:10:00Z")] };
+  x = await tick(env, T("2026-11-10T05:30:00Z"));
+  ok(!gh.sent.some(a => a[0] === "magazine-launch.yml"), "the launch bot: not before an hour after its 05:00 line");
+  gh.runs = { ...ranAll("2026-11-10T06:29:00Z"), "magazine-launch.yml": gh.runs["magazine-launch.yml"] }; gh.sent = [];
+  x = await tick(env, T("2026-11-10T06:31:00Z"));
+  ok(JSON.stringify(gh.sent) === JSON.stringify([inp("0 5 * * *")]), "at 06:31 it is started as the 05:00 line; yesterday's run and the 04:00 line's do not count " + JSON.stringify(gh.sent));
+  gh.runs["magazine-launch.yml"].push(L("0 5 * * *", "2026-11-10T06:31:30Z")); gh.sent = [];
+  gh.runs = { ...ranAll("2026-11-10T12:29:00Z"), "magazine-launch.yml": gh.runs["magazine-launch.yml"] };
+  x = await tick(env, T("2026-11-10T12:31:00Z"));
+  ok(JSON.stringify(gh.sent) === JSON.stringify([inp("30 11 * * *")]), "at 12:31 only the 11:30 line is started " + JSON.stringify(gh.sent));
+}
 // 24.12.2026: a run GitHub lost (queued for good, as five on 7.12) does not count for its slot: one more is started, and only one
 {
   const { lost } = await import("data:text/javascript," + encodeURIComponent(src)), at = T("2026-12-07T10:00:00Z"), Q = (min, status) => ({ status, created_at: new Date(at - min * M).toISOString() });
@@ -622,7 +638,6 @@ gh.gone = "";
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {
-    "magazine-launch.yml": "publishes content: a second start could publish twice; it already runs at several slots a day (05:00 and 11:30 UTC), its owner (SEO) decides",
     "vanished.yml": "data's twice-weekly detector; owner to decide",
     "web-deploy.yml": "a scheduled rebuild; every push deploys anyway",
   };
