@@ -601,16 +601,20 @@ gh.status = 403; gh.headers = { "x-ratelimit-remaining": "0" };
 x = await tick(env, T("2026-11-05T19:21:00Z"));
 gh.headers = {}; gh.body = '{"message":"You have exceeded a secondary rate limit"}';
 x = await tick(env, T("2026-11-05T20:21:00Z"));
-h = await health(env); gh.calls = []; gh.status = 429;
-x = await tick(env, T("2026-11-05T20:31:00Z"));
-ok(gh.calls.length === 1, "at the limit no more calls are made until the next tick " + gh.calls.join());
+h = await health(env);
 ok(x.tg.length === 0 && U(env).clock.no === 0 && U(env).clock.fails === 2 && h.j.clock.ok === true, "GitHub's limit twice: not a refused token, nothing told " + JSON.stringify(U(env).clock));
-gh.status = 401; gh.body = "";
+gh.calls = []; gh.status = 429; gh.body = "";
 x = await tick(env, T("2026-11-05T21:21:00Z"));
+ok(gh.calls.length === 1 && U(env).clock.err === "errors GitHub limit", "at the limit one call and no more in that pass; the third pass in a row marks the clock " + gh.calls.join());
+gh.status = 401;
 x = await tick(env, T("2026-11-05T22:21:00Z"));
+x = await tick(env, T("2026-11-05T23:21:00Z"));
 h = await health(env);
 ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused token reads err refused (the Worker tells it itself) " + JSON.stringify(h.j.clock));
-gh.status = 0;
+gh.status = 0; gh.dispatchStatus = 429; gh.runs = {}; gh.sent = [];   // the morning after, everything late: the first start meets the limit
+x = await tick(env, T("2026-11-06T09:21:00Z"));
+ok(gh.sent.length === 1 && U(env).clock.last === "GitHub limit", "the limit reached on a start: the other starts wait for the next pass " + gh.sent.map(a => a[0]).join());
+gh.dispatchStatus = 0;
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {
