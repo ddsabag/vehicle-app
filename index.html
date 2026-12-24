@@ -2399,10 +2399,12 @@ function costs(D){
     const fleet = /^(rental|lease|company)$/.test(first.k), held = fleet && !D.ownersFloor && D.own[0] && ownerKind(D.own[0].baalut).k === first.k ? ownSpans(D)[0] : null;
     const fpct = fleet ? (isNum(held) && held <= 12 ? VAL.fleetShort : VAL.fleet) : first.pct;
     let hist = 0;
-    if (fpct < 0) { adj.push([fpct, {rental: "התחיל כרכב השכרה", lease: "התחיל כרכב ליסינג", special: "התחיל בשימוש ייעודי", company: "התחיל כרכב חברה"}[first.k]]); hist += fpct; }
+    if (fpct < 0) { adj.push([fpct, {rental: "התחיל כרכב השכרה", lease: "התחיל כרכב ליסינג", special: /לנהיגה|לימוד/.test(firstOwner(D.v) || "") ? "התחיל כרכב לימוד נהיגה" : "התחיל בשימוש ייעודי", company: "התחיל כרכב חברה"}[first.k]]); hist += fpct; }
     const later = D.own.slice(first === fo && fo.k !== "other" || !D.ownersFloor ? 1 : 0, -1).map(r => ownerKind(r.baalut)).filter(o => o.pct < 0 && o.k !== first.k).sort((a, b) => a.pct - b.pct)[0];
-    if (later) { const p = Math.round(later.pct / 2); adj.push([p, {rental: "היה בהמשך רכב השכרה", lease: "היה בהמשך רכב ליסינג", special: "היה בהמשך בשימוש ייעודי", company: "היה בהמשך רכב חברה"}[later.k]]); hist += p; }
+    if (later) { const p = Math.round(later.pct / 2); adj.push([p, `היה ${fpct < 0 ? "בהמשך" : "בעבר"} ${{rental: "רכב השכרה", lease: "רכב ליסינג", special: "בשימוש ייעודי", company: "רכב חברה"}[later.k]}`]); hist += p; }
     if (hist < -30) { adj.forEach(a => a[0] = Math.round(a[0] * 30 / -hist)); }
+    // said beside the value (pastOff): 28 of 100 active cars have it, mostly for a leasing past, and a buyer who reads "it was a rental car" must not take it off a second time
+    if (adj.length) c.past = {off: Math.round((1 - adj.reduce((v, [p]) => v * (1 + p / 100), 1)) * 100), why: adj.map(a => a[1]).join(" ו"), ks: [first.k, later && later.k]};
     // hands: one more hand every VAL.handYears years is normal for the car's age (a 4-year-old car in its first hand, a 10-year-old in its third).
     // Each hand above that costs VAL.handUp%, each hand below it adds VAL.handDown% (up to 2%), not when the log may be missing earlier owners
     const hands = handsOf(D), normal = 1 + Math.floor(ageY / VAL.handYears), floor = handsFloor(D);
@@ -3495,7 +3497,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
 /* a concrete next step for the findings a buyer can act on */
 const INSIGHT_TODO = [
   [/(^|\s)יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],   // not «כיד 2» (design check 23.12)
-  [/השכרה/, "בקשו הנחה במחיר ובדיקה יסודית במכון."],
+  [/השכרה/, D => pastOff(D) && D.cost.past.ks.includes("rental") ? "בקשו בדיקה יסודית במכון. הערכת השווי שלנו כבר כוללת הפחתה על זה." : "בקשו הנחה במחיר ובדיקה יסודית במכון."],
   [/ק״מ גבוה/, "בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."],
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
   [/גפ״מ/, "בקשו את אישור ההתקנה ואישור בדיקת גפ״מ בתוקף."],
@@ -3507,7 +3509,7 @@ const INSIGHT_TODO = [
   [/^ייתכן שהרכב (היה|שימש)/, "שאלו את המוכר, ובקשו ספר טיפולים וחשבוניות עם ק״מ."],
   [/הרכב לא פעיל|ירד מהכביש/, "אל תשלמו לפני שהרכב חוזר למעמד פעיל ועובר טסט."],
 ];
-const insightTodo = t => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return m ? m[1] : ""; };
+const insightTodo = (t, D) => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return !m ? "" : typeof m[1] === "function" ? m[1](D) : m[1]; };
 const AVG_KM_YEAR = 15000; // typical private car in Israel, rough benchmark
 const VAL_LATE = 0.95, VAL_LATE_FROM = 8;   // from the eighth year a car loses another 5% of its value a year
 /* The value estimate's other constants (costs()), set 2026-12 against a trade price guide's current values: its adjustment screen for a
@@ -3545,7 +3547,8 @@ function buildInsights(D){
     : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.");
   const pw = wasPublic(D), taxi = pw && pw.what === "מונית";
   if (pw) add("warn", taxi ? "ייתכן שהרכב היה מונית" : "ייתכן שהרכב שימש כרכב ציבורי", `${pw.name ? `במרשם כתוב שרמת הגימור היא "${pw.name}", גרסה למוניות.`
-    : `לכמעט כל רכב פרטי שעלה לכביש מ-${pw.past ? "2017 משרד התחבורה מפרסם בעלים קודמים וק״מ. לרכב הזה לא" : "2013 יש במרשם מספר הוראת רישום. לרכב הזה אין"}, וכך זה ${taxi ? "במוניות, גם אחרי שהוסבו לרכב פרטי" : "ברכב ציבורי (מונית, הסעות, סיור), גם אחרי שהוסב לרכב פרטי"}.`} ${pw.what} לשעבר שווה בדרך כלל פחות.`);
+    : pw.past ? `לכמעט כל רכב פרטי שעלה לכביש מ-2017 משרד התחבורה מפרסם בעלים קודמים וק״מ. לרכב הזה לא, וכך זה ${taxi ? "במוניות, גם אחרי שהוסבו לרכב פרטי" : "ברכב ציבורי (מונית, הסעות, סיור), גם אחרי שהוסב לרכב פרטי"}.`
+    : `לכמעט כל רכב פרטי שעלה לכביש מ-2013 יש במרשם מספר הוראת רישום. לרכב הזה אין, וכך זה ${taxi ? "במוניות שהוסבו לרכב פרטי" : "ברכב ציבורי (מונית, הסעות, סיור) שהוסב לרכב פרטי"}.`} ${pw.what} לשעבר שווה בדרך כלל פחות.`);
   if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`);
   // open recalls are not repeated here: the red banner above the tabs already says it
   { const n = D.kind === "model" || D.isCancelled ? 0 : settlementsFor(D).length; if (n) add("info", "ייתכן שמגיעה לכם הטבה מהסדר פשרה", `${n === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב" : `נמצאו ${n} הסדרי פשרה שעשויים לחול על הרכב`}. הפרטים בלשונית ${recTabOf(D)}.`); }
@@ -3991,21 +3994,25 @@ const handsOf = D => D.own.filter(r => !isDealerRec(r)).length + (handExtra(D) ?
 // the register's owner of a car off the road is its last owner, not a current one (data thread's audit, 28.10)
 /* Why a car has no past owners, no km and no changes here. The ministry's two history registers (yearly tests, ownerships) hold one kind of car: private, up to 3.5 tonnes, on the
    road today, and first on it from 1.2017 on. Read whole on 24.12.2026: 2.52 million of the 2.55 million such cars, and none that went on the road earlier. The others among the
-   2.55 million are public vehicles, the ones turned private among them (wasPublic). A buyer is told what to ask for instead */
+   2.55 million are public vehicles, the ones turned private among them (wasPublic), and some 330 cars with no reason that shows: those are told the plain fact, once they are
+   three months on the road. A buyer is told what to ask for instead */
 const isM = D => /^M/i.test(String(D.v.sug_degem || "").trim());   // licensed as commercial
 function pastNote(D){
   if (!D.noPast || D.isCancelled || !D.primary || D.primary.key === "heavy") return "";   // the heavy register's own line says it
   const van = isM(D), of = D.pubUse ? "רכב ציבורי" : D.primary.key === "moto" ? "רכב דו-גלגלי" : "";
   const only = !D.ownersFloor && !van && /^inactive/.test(D.primary.key) ? "לרכב פעיל" : !D.ownersFloor && num(specWeight(D)) > 3500 ? "לרכב פרטי עד 3.5 טון" : D.ownersFloor || van ? "לרכב פרטי שעלה לכביש מ-2017 והלאה" : "";
-  if (!of && !only) return "";
-  return `משרד התחבורה ${of ? `לא מפרסם בעלים קודמים, ק״מ ושינויים של ${of}` : `מפרסם בעלים קודמים, ק״מ ושינויים רק ${only}`}.${isMine(D) ? "" : " לרכב הזה מבקשים מהמוכר ספר טיפולים וחשבוניות עם ק״מ."}`;
+  const road = parseYM(D.v.moed_aliya_lakvish), plain = !of && !only && D.primary.key === "active" && !!road && monthsBetween(road, new Date()) >= 3 && !wasPublic(D);
+  if (!of && !only && !plain) return "";
+  return `משרד התחבורה ${of || plain ? `לא מפרסם בעלים קודמים, ק״מ ושינויים של ${of || "הרכב הזה"}` : `מפרסם בעלים קודמים, ק״מ ושינויים רק ${only}`}.${isMine(D) ? "" : ` ${plain ? "מבקשים" : "לרכב הזה מבקשים"} מהמוכר ספר טיפולים וחשבוניות עם ק״מ.`}`;
 }
 /* A car that was a public vehicle (a taxi, a tour or a transport car) and was turned private. No register says so: the public one drops its row. It keeps two marks: its registration
-   instruction (horaat_rishum) is empty, and neither history register holds it. The whole register, 24.12.2026, private cars up to 3.5 tonnes: on the road from 2017 on, both marks on 10,488
-   cars, as on the 24,990 taxis of today, while of the 2,515,114 cars with a history 31 have an empty instruction, all personal imports; from 2013 to 2016 (no history then for anybody, and
-   every instruction from mid 2012 on) an empty one on 5,784 cars of 774,000. They are taxis by every other sign too: 93% white, as every taxi is (32-46% of the other cars), 9 of 10 of the
-   older ones diesel, and nine of ten Kia Optimas and Mercedes C200 diesels of those years are among them. A white one may have been a taxi, another colour says public vehicle, and a trim
-   named TAXI says it of any year. null, or {what, name, past} */
+   instruction (horaat_rishum) is empty, which it is not in a taxi of today or in any other car since mid 2012, and neither history register holds it, as they hold no taxi. The whole
+   register, 24.12.2026, private cars up to 3.5 tonnes: on the road from 2017 on, both marks on 10,488 cars, while of the 2,515,114 cars with a history 31 have an empty instruction, all
+   personal imports; from 2013 to 2016 (no history then for anybody) an empty one on 5,783 cars of 774,000. Colour and fuel say which of them were taxis:
+   - white, from 2017 on: 9,871 cars, and 99 of 100 are a diesel, a model that is a taxi today or a trim named TAXI (20 of 100 of the other white cars)
+   - white, 2013-2016: 5,270 cars, 96 of 100 diesel (6 of 100 of the others). The petrol ones are too few to tell, and are left out
+   - another colour: 1,130 cars. The 723 diesels are tour and transport cars (Mercedes, Skoda); the rest are petrol cars of every maker, so nothing is said of their past
+   A trim named TAXI says it of any year. null, or {what, name, past} */
 const TAXI_NAME = /(^|[^A-Z])TAXI/i;
 function wasPublic(D){
   if (!D.primary || !/^(active|inactive)/.test(D.primary.key) || D.pubUse || D.isCancelled) return null;
@@ -4013,7 +4020,9 @@ function wasPublic(D){
   if (TAXI_NAME.test(trim)) return {what: "מונית", name: trim};
   if (D.primary.key !== "active" || !road || road < new Date(2013, 0, 1) || !D.ownersFloor && !D.noPast || !empty(v.horaat_rishum) || isM(D) || D.importKind || num(specWeight(D)) > 3500
     || (D.errs || []).some(x => x.key === "public")) return null;
-  return {what: /לבן|שנהב/.test(String(v.tzeva_rechev || "")) ? "מונית" : "רכב ציבורי", past: !D.ownersFloor};
+  const white = /לבן|שנהב/.test(String(v.tzeva_rechev || ""));
+  if (fuelKind(D) !== "diesel" && !(white && !D.ownersFloor)) return null;
+  return {what: white ? "מונית" : "רכב ציבורי", past: !D.ownersFloor};
 }
 const ownNowKey = D => D.isCancelled ? "בעלות אחרונה" : "בעלות נוכחית";
 const HAND_ORD = ["", "ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית", "תשיעית", "עשירית"];
@@ -4699,7 +4708,7 @@ function tabFile(D){
   html.push(fileNext(D, info, n, est));
   html.push(`<div class="cf-quick"><button type="button" ${maintOk() ? `data-cf="svc" aria-expanded="false"` : `data-act="proInfo"`}>${ico("wrench")}טיפול</button><button type="button" data-cf="doc">${ico("camera")}<span class="cfq-l">קבלה או מסמך</span><span class="cfq-s">מסמך</span></button><button type="button" ${maintOk() ? `data-cf="km" aria-expanded="false"` : `data-act="proInfo"`}>${ico("chart")}עדכון ק״מ</button></div>${maintOk() ? svcForm() : ""}`);
   // the owner has no buy tab: today's value estimate, one line
-  if (D.cost && D.cost.valueLow && D.cost.valueHigh) html.push(`<div class="cf-val"><span>שווי היום (הערכה)</span><b><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(D.cost.valueLow / 1000)}–${Math.round(D.cost.valueHigh / 1000)}</span> אלף ₪</b><small>לפי מחיר מחירון, שנה וק״מ, בלי מצב הרכב ותאונות.</small></div>`);
+  if (D.cost && D.cost.valueLow && D.cost.valueHigh) html.push(`<div class="cf-val"><span>שווי היום (הערכה)</span><b><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(D.cost.valueLow / 1000)}–${Math.round(D.cost.valueHigh / 1000)}</span> אלף ₪</b><small>לפי מחיר מחירון, שנה וק״מ, בלי מצב הרכב ותאונות.${pastOff(D) ? " " + pastOff(D) : ""}</small></div>`);
   html.push(card("היסטוריה", "rotate", "violet", `<div id="cfHist">${fileHist(D, cfDocs)}</div>`));
   html.push(docsCard(D));
   const cost = costInner(D);
@@ -4808,7 +4817,7 @@ function tabOverview(D){
     const icon = {bad:"alert", warn:"alert", info:"info", ok:"check"};
     html.push(card("מידע חשוב שעלה מהנתונים", "bulb", "amber",
       `<ul class="insights">${ins.map(i => {
-        const todo = insightTodo(i.title);
+        const todo = insightTodo(i.title, D);
         // flags (bad, warn) stay open; notes (info, ok) are one line each and open on tap, so the screen is not a wall of text
         if (i.level === "info" || i.level === "ok") return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}><details class="ins-d"${i.svc ? ' data-svc="1"' : ""}><summary>${ico(icon[i.level])}<b>${esc(i.title)}</b></summary><div class="ins-body"><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></details></li>`;
         return `<li class="ins ${i.level}"${i.priv ? " data-priv" : ""}>${ico(icon[i.level])}<div><b>${esc(i.title)}</b><span>${esc(i.text)}</span>${todo ? `<span class="todo"><strong>מה לעשות:</strong> ${esc(todo)}</span>` : ""}</div></li>`;
@@ -5051,6 +5060,8 @@ function askGauge(ask, fair){
     <span class="pm-lbl" aria-hidden="true"><span style="inset-inline-start:calc(${pos(lo)}% - 10px)">${k(lo)}</span><span style="inset-inline-start:calc(${pos(hi)}% - 10px)">${k(hi)}</span></span>
     <small>${ask ? "" : "מקלידים את המחיר המבוקש, ונראה איפה הוא נופל. "}טווח באלפי ₪ (הערכה)</small></div>`;
 }
+/* the value's own word on the car's past, in the price card and in the owner's file */
+const pastOff = D => D.cost && D.cost.valueLow && D.cost.past ? `ההערכה כבר כוללת הפחתה של כ-${D.cost.past.off}%, כי הרכב ${D.cost.past.why}.` : "";
 function priceCard(D){
   const c = D.cost, f = candFields(D), plate = D.kind !== "model" && D.plate && !reportBuild ? D.plate : "";
   const it = plate ? savedItem(plate) : null, ask = it && it.ask || null, vd = askVerdict(ask, f.fair);
@@ -5062,6 +5073,7 @@ function priceCard(D){
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : (pw => pw ? `<p class="note">ההערכה היא לרכב שהיה פרטי מההתחלה. אם הרכב היה ${pw.what}, הוא שווה בדרך כלל פחות.</p>` : "")(wasPublic(D))}
+     ${pastOff(D) ? `<p class="note">${pastOff(D)}</p>` : ""}
      <p class="note">לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
      <p class="note">לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
