@@ -22,7 +22,7 @@ const HB = "https://raw.githubusercontent.com/ddsabag/vehicle-app/alert-state/he
 const OKPAGE = ["<!doctype html><html><head>", '<input id="pl', 'ate" type="text">', "</body></html>"];   // the marker split across chunks
 let gh = { runs: {}, calls: [], sent: [], status: 0 };
 // the daily bots whose run name carries the cron line (22.12.2026): a run given here by its time only is a run of that line
-const LAUNCH = ["0 5 * * *", "30 11 * * *"];   // the magazine's launch bot ran on time unless a test sets its runs, like the ministry pulse
+const LAUNCH = ["0 4 * * *", "0 5 * * *", "30 11 * * *"];   // the magazine's launch bot ran on time unless a test sets its runs, like the ministry pulse
 const LINE = { "app-guardian.yml": "37 1 * * *", "ui-guardian.yml": "17 2 * * *", "seo-data.yml": "30 3 * * *", "data-truth.yml": "47 4 * * *", "catalog.yml": "20 9 * * *" };
 let site, tg, chk, mails, brevo, hb, hbReads, tgDown, tgCode, chkCodes, homeHits, pulled, cancels, logs;
 const reset = () => { site = { home: { status: 200, chunks: OKPAGE }, api: { status: 302, loc: "https://luchit.app/magazine/?subscribed=expired" } }; hb = undefined; tgDown = false; tgCode = 0; chkCodes = []; };
@@ -568,6 +568,10 @@ ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 
   gh.runs = { ...ranAll("2026-11-10T12:29:00Z"), "magazine-launch.yml": gh.runs["magazine-launch.yml"] };
   x = await tick(env, T("2026-11-10T12:31:00Z"));
   ok(JSON.stringify(gh.sent) === JSON.stringify([inp("30 11 * * *")]), "at 12:31 only the 11:30 line is started " + JSON.stringify(gh.sent));
+  // 07:00 in Israel is the 04:00 line in summer: it is watched then, and in winter (06:00 in Israel) it is not
+  const { clockDue: cd } = await import("data:text/javascript," + encodeURIComponent(src)), lines = t => cd(T(t), null).filter(c => c.wf === "magazine-launch.yml").map(c => c.slot).join(" | ");
+  ok(lines("2027-07-06T05:31:00Z") === "0 4 * * *" && lines("2027-07-06T06:31:00Z") === "0 4 * * * | 0 5 * * *", "the launch bot in summer: the 04:00 line from 05:00, then both " + lines("2027-07-06T05:31:00Z"));
+  ok(lines("2026-12-24T05:31:00Z") === "" && lines("2026-12-24T06:31:00Z") === "0 5 * * *", "in winter: only the 05:00 line, from 06:00 " + lines("2026-12-24T06:31:00Z"));
 }
 // 24.12.2026: a run GitHub lost (queued for good, as five on 7.12) does not count for its slot: one more is started, and only one
 {

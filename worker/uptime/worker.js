@@ -255,7 +255,9 @@ const CLOCK = [
   { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 1200, slot: "15 6 * * *", inputs: { dry_run: "false" } },            // 06:15 (once a day since 22.12.2026)
   { wf: "web-watch.yml", he: "מעקב האתר", utc: [9, 20], gap: 1200, slot: "25 7 * * *", inputs: { dry_run: "false" } },                     // 07:25
   { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", title: "(20 9 * * *)", inputs: { schedule: "20 9 * * *" } },          // 09:20
-  // the magazine's launch pieces (24.12.2026, SEO's word): the 05:00 line stands for the 04:00 one too, which is the same hour in summer time
+  // the magazine's launch pieces (24.12.2026, SEO's word): a piece goes up at 07:00 in Israel, which is the 05:00 line in winter and the 04:00 one in
+  // summer ("il": watched only then). The 05:00 line also looks for new launches, all year
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [5, 20], gap: 1200, slot: "0 4 * * *", il: 7, title: "(0 4 * * *)", inputs: { part: "launch", schedule: "0 4 * * *" } },   // 04:00, summer time
   { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [6, 20], gap: 1200, slot: "0 5 * * *", title: "(0 5 * * *)", inputs: { part: "launch", schedule: "0 5 * * *" } },      // 05:00
   { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [12, 20], gap: 1200, slot: "30 11 * * *", title: "(30 11 * * *)", inputs: { part: "launch", schedule: "30 11 * * *" } },   // 11:30
   // the weekly and monthly bots (3.11.2026): "cron" is the workflow's own line (UTC); due from an hour after its last slot, for 14 hours,
@@ -308,11 +310,12 @@ export function clockSlot(cron, now) {
 const clockSince = (x, now) => x.cron ? clockSlot(x.cron, now) : x.slot ? clockSlot(x.slot, now) : now - (x.every || x.gap) * 6e4;
 // the entries due now (pure, for the test): utc hours, the morning window, or from an hour after a cron slot for 14 hours ("il": a slot
 // at that hour in Israel only)
+const inIL = (c, s) => !c.il || Math.floor(ilHM(new Date(s)) / 100) === c.il;
 export function clockDue(now, hbT) {
   const d = new Date(now), h = d.getUTCHours(), hm = ilHM(d), today = ilDate(d);
-  return CLOCK.filter(c => c.cron ? (s => s > 0 && now - s >= 36e5 && now - s < 14 * 36e5 && (!c.il || Math.floor(ilHM(new Date(s)) / 100) === c.il))(clockSlot(c.cron, now))
+  return CLOCK.filter(c => c.cron ? (s => s > 0 && now - s >= 36e5 && now - s < 14 * 36e5 && inIL(c, s))(clockSlot(c.cron, now))
     : c.morning ? hm >= c.morning[0] && hm < c.morning[1] && !(hbT > 0 && ilDate(new Date(hbT)) === today)
-    : h >= c.utc[0] && h < c.utc[1] && (!c.slot || (s => s > 0 && now - s >= 36e5)(clockSlot(c.slot, now))));
+    : h >= c.utc[0] && h < c.utc[1] && (!c.slot || (s => s > 0 && now - s >= 36e5 && inIL(c, s))(clockSlot(c.slot, now))));
 }
 // a run of the entry's own: started by GitHub's schedule or by hand (site smoke and the two guardians also run on pushes and pull requests,
 // which are other checks; 3.11.2026), not skipped, and with the entry's title when it has one (for a workflow with parts by run name)
