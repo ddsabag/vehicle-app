@@ -59,19 +59,21 @@ DOM = '<bdi dir="ltr">luchit.app</bdi>'
 MAIL = '<bdi dir="ltr"><a href="mailto:support@luchit.app" ' + LK + '>support@luchit.app</a></bdi>'   # support@ reaches a person; updates@ only sends
 PRIV = f'<a href="https://luchit.app/privacy.html" {LK}>מדיניות פרטיות</a>'
 
-confirm_body = H1("עוד צעד אחד ואתם רשומים") + P("ביקשתם לקבל את המגזין החודשי של לוחית. כדי לוודא שהכתובת שלכם, לחצו על הכפתור:") + button("{{CONFIRM_URL}}", "אישור הרשמה") + \
+confirm_body = H1("עוד צעד אחד ואתם רשומים") + P("ביקשתם לקבל את המגזין החודשי של לוחית (פרסומת). כדי לוודא שהכתובת שלכם, לחצו על הכפתור:") + button("{{CONFIRM_URL}}", "אישור הרשמה") + \
   '<table role="presentation" dir="rtl" width="100%" style="margin-top:22px">' + \
   tile("📊", "סיכום חודשי של שוק הרכב", "מגמות, דגמים ונתונים ממשרד התחבורה, בעברית פשוטה.") + \
   tile("🔔", "פעם בחודש, לא יותר", "בלי ספאם. אפשר להסיר את עצמכם בלחיצה אחת בכל מייל.") + '</table>' + \
   MU("לא נרשמתם? אפשר להתעלם מהמייל, ולא נשלח לכם דבר.")
-confirm_foot = f'<div style="margin-bottom:6px">הודעת אישור הרשמה שנשלחה בעקבות בקשה באתר {DOM}. המגזין עצמו הוא פרסומת, והוא יישלח רק אחרי האישור.</div><div>{MAIL} · {PRIV}</div>'
+confirm_foot = f'<div>לוחית, {DOM} · {MAIL} · {PRIV}</div>'   # a confirmation is not an advertisement: only who sends it (the map of disclaimers, 24.12.2026)
 
 news_body = f'<div class="mu" dir="rtl" style="font-family:{FF};color:#5d6676;font-size:13px;margin-bottom:8px;text-align:right">המגזין של לוחית · [[MONTH]]</div>' + H1("[[TITLE]]") + P("[[LEAD]]") + \
   f'<p class="mu" dir="rtl" style="margin:0;font-family:{FF};font-size:12px;line-height:1.6;color:#5d6676;text-align:right">מקור הנתונים: משרד התחבורה, <bdi dir="ltr">data.gov.il</bdi></p>' + \
   button("[[URL]]", "לקריאת הכתבה במגזין") + \
   f'<table role="presentation" dir="rtl" width="100%" style="margin-top:22px"><tr><td class="ln" style="height:1px;line-height:1px;font-size:0;background:#e3e7ee">&nbsp;</td></tr></table>' + \
   f'<p class="mu" dir="rtl" style="margin:18px 0 0;font-family:{FF};font-size:14px;line-height:1.75;color:#5d6676;text-align:right">רוצים לבדוק רכב ספציפי? הקלידו מספר רישוי ב-<a href="https://luchit.app/">{DOM}</a> וקבלו ריקולים, טסט, בעלויות ושווי משוער, בחינם. אפשר גם <a href="[[PLAY_URL]]">באפליקציה בגוגל פליי</a>.</p>'
-news_foot = f'<div style="margin-bottom:6px"><b>פרסומת.</b> קיבלתם מייל זה כי נרשמתם למגזין לוחית ואישרתם קבלת פרסומות ועדכונים, בהתאם לחוק התקשורת (בזק ושידורים).</div><div style="margin-bottom:6px">הסרה מהרשימה בלחיצה אחת: <a href="{{{{ unsubscribe }}}}" {LK}>להסרה מהדיוור</a></div><div style="margin-bottom:6px">לוחית, מופעלת על ידי דודו סבג, מסד.</div><div>{MAIL} · {PRIV}</div>'
+news_foot = f'<div style="margin-bottom:6px">קיבלתם מייל זה כי נרשמתם למגזין לוחית. אפשר להסיר את הכתובת בכל עת: <a href="{{{{ unsubscribe }}}}" {LK}>להסרה מהדיוור</a></div><div>לוחית, מופעלת על ידי דודו סבג, מסד. · {MAIL} · {PRIV}</div>'
+# what the law asks of an advertisement by mail is all here, once: the word "פרסומת" opens the subject (newsletter.mjs), who sends it with an
+# address and a contact, and that the address can come off at any time, with the link that does it. The consent text itself is on the form, and the terms are not repeated (the map of disclaimers, 24.12.2026)
 
 (D/"confirm.html").write_text(shell("עוד צעד אחד: אישור ההרשמה למגזין לוחית", confirm_body, confirm_foot).replace("[[ROBOTS]]", '<meta name="robots" content="noindex">'))
 (D/"newsletter.html").write_text(shell("[[PREHEADER]]", news_body, news_foot).replace("[[ROBOTS]]", '<meta name="robots" content="noindex">'))

@@ -88,7 +88,7 @@ const AI_SYSTEM = [
   "1. Address the reviewer in plural forms (אתם), politely and warmly, in plain words. No slang, no emojis, no names, and do not quote the review.",
   "2. Promise nothing: no fix, feature, change, date or version (never נתקן, נוסיף, נשפר, בקרוב, בגרסה הבאה).",
   "3. No digits and no numbers in any form: no car plate, phone number, version, price, date or count. Never ask for a car's plate number.",
-  "4. State no fact beyond the templates: do not explain causes, do not invent features, do not judge the reviewer's car or deal.",
+  "4. State no fact beyond the templates: do not explain causes, do not invent features, do not judge the reviewer's car or deal. On a recall or a settlement write ייתכן and point to the importer, in one sentence, never that a car or a person is covered or entitled. Never add legal text or repeat terms of use.",
   "5. Sellers, dealers, importers and garages are customers of the app too: never blame, defend or judge them, never comment on a specific deal, and for such a review keep the points of the dealer template.",
   "6. Never praise or recommend a car or a deal, and do not use the words מומלץ, משתלם or מציאה.",
   "7. The only contact is support@luchit.app: no links, no other address, no phone number.",
@@ -101,7 +101,7 @@ const AI_SCHEMA = { type: "object", properties: { reply: { type: "string" } }, r
 // words that stop Claude's draft (a block, unlike WARN on Dudu's own text): promises, praise of a car or a deal, and words against a side
 // (fenced, with up to two prefix letters: ושהסתיר). Not NEG: its שקר also matches "מה שקרה". Not WARN: its bare נוכל is also "we can".
 const AI_BAN = new RegExp(["נתקן", "נוסיף", "נשפר", "נעדכן", "נפתור", "בקרוב", "בהקדם", "בגרסה הבאה", "בגרסה הקרובה", "בעדכון הבא", "בעדכון הקרוב", "מבטיח",
-  "מציאה", "משתלם", "משתלמ", "מומלץ", "מומלצ",
+  "מציאה", "משתלם", "משתלמ", "מומלץ", "מומלצ", "זכאי", "ייעוץ משפטי",   // זכאי: rule 15, a recall or a settlement ייתכן applies
   "(?<![א-ת])[והשכלבמ]{0,2}(?:עקץ|עוקץ|שיקר|שיקרו|הסתיר|הסתירו|הונאה|הונה|רימה|רימו|רמאי|רמאים|נוכלים|אשם|אשמים)(?![א-ת])"].join("|"));
 const SUPPORT = /support@luchit\.app/g;
 function aiCheck(raw, cls) {   // { text, why }: why is "" when the draft may be offered
