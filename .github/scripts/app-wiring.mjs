@@ -207,6 +207,9 @@ const NEW_JS = [
   [/\b(?:Object|Map)\.groupBy\(/g, "groupBy() (WebView 117, Safari 17.4)"],
   [/\bPromise\.withResolvers\(/g, "Promise.withResolvers() (WebView 119, Safari 17.4)"],
   [/[\w\])]\.at\(-?\d/g, "Array.at() (WebView 92, Safari 15.4)"],
+  // not a call that throws but a pattern the engine cannot read at all: one of these and the WHOLE script never runs. From 11.10 to 24.12.2026 every
+  // iPhone before iOS 16.4 got the page's frame and nothing in it, and the error counter lives in the same script, so nobody was told
+  [/\(\?<[=!]/g, "lookbehind in a regular expression, (?<= or (?<! (Safari 16.4; take the character before in a group and put it back),"],
 ];
 for (const [re, what, ok] of NEW_JS) for (const m of js.matchAll(re)) {
   const l = js.slice(js.lastIndexOf("\n", m.index) + 1, js.indexOf("\n", m.index));
