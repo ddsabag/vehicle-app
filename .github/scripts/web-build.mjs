@@ -6,14 +6,16 @@ import fs from "node:fs"; import path from "node:path"; import crypto from "node
 import {minify} from "terser";
 
 const OUT = path.resolve(process.argv[2] || "site");
-const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin"]);
+const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin", "docs", "selftest"]);   // docs: the magazine's writing rules; selftest: a stray output of the alert router's check
+// the year beside © is the year of the build, on every page: the pages are typed or generated with the year they were written in
+const withYear = (t) => t.replace(/© 20\d\d(?= (?:לוחית|כל הזכויות|Dudu))/g, `© ${new Date().getFullYear()}`);
 fs.rmSync(OUT, {recursive: true, force: true});
 (function copy(src, dst) {
   fs.mkdirSync(dst, {recursive: true});
   for (const e of fs.readdirSync(src, {withFileTypes: true})) {
     if (src === "." && SKIP.has(e.name)) continue;
     const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) copy(s, d); else fs.copyFileSync(s, d);
+    if (e.isDirectory()) copy(s, d); else if (/\.html$/.test(e.name)) fs.writeFileSync(d, withYear(fs.readFileSync(s, "utf8"))); else if (!/\.(?:py|md)$/.test(e.name)) fs.copyFileSync(s, d);
   }
 })(".", OUT);
 
