@@ -5428,25 +5428,35 @@ function tabSpecs(D){
 /* ---------- model search ---------- */
 /* Commercial names are stored in English (COROLLA) and makers in Hebrew (טויוטה), so common
    Hebrew model names and English maker names are translated before searching. */
-const MODEL_ALIASES = {"קורולה":"COROLLA","קאמרי":"CAMRY","יאריס":"YARIS","ראב":"RAV4","ראב4":"RAV4","סי-אייצ'אר":"C-HR","פריוס":"PRIUS","היילנדר":"HIGHLANDER","לנד":"LAND",
-  "טוסון":"TUCSON","איוניק":"IONIQ","אלנטרה":"ELANTRA","i10":"I10","i20":"I20","i30":"I30","סונטה":"SONATA","סנטה":"SANTA","קונה":"KONA","באיון":"BAYON",
+const MODEL_ALIASES = {"ונו":"VENUE","ורסו":"VERSO","קרוז":"CRUZE","אוואו":"AVEO","טריטון":"L200","טרייטון":"L200",TRITON:"L200","לאון":"LEON","אייגו":"AYGO","אוריס":"AURIS","אטראז":"ATTRAGE","סוניק":"SONIC","טיפו":"TIPO","פנדה":"PANDA","סנדרו":"SANDERO","קורולה":"COROLLA","קאמרי":"CAMRY","יאריס":"YARIS","ראב":"RAV","אייצ'אר":"HR","אייצאר":"HR","פריוס":"PRIUS","היילנדר":"HIGHLANDER","לנד":"LAND",
+  "טוסון":"TUCSON","איוניק":"IONIQ","אלנטרה":"ELANTRA","i10":"I10","i20":"I20","i30":"I30","סונטה":"SONATA","סנטה":"SANTA","פה":"FE","קונה":"KONA","באיון":"BAYON",
   "ספורטאז'":"SPORTAGE","ספורטאז":"SPORTAGE","פיקנטו":"PICANTO","ריו":"RIO","סיד":"CEED","נירו":"NIRO","סורנטו":"SORENTO","סטוניק":"STONIC","סלטוס":"SELTOS",
   "אוקטביה":"OCTAVIA","פביה":"FABIA","קודיאק":"KODIAQ","קארוק":"KAROQ","סופרב":"SUPERB","קאמיק":"KAMIQ","סקאלה":"SCALA","אניאק":"ENYAQ",
-  "גולף":"GOLF","פולו":"POLO","טיגואן":"TIGUAN","פאסאט":"PASSAT","טי-רוק":"T-ROC","ג'טה":"JETTA","ג'ולי":"GEELY",
+  "גולף":"GOLF","פולו":"POLO","טיגואן":"TIGUAN","פאסאט":"PASSAT","ג'טה":"JETTA",
   "סוויפט":"SWIFT","ויטרה":"VITARA","בלנו":"BALENO","איגניס":"IGNIS","קרוס":"CROSS","ג'ימני":"JIMNY","SX4":"SX4",
-  "מאזדה3":"MAZDA3","CX5":"CX-5","אקליפס":"ECLIPSE","אאוטלנדר":"OUTLANDER","ספייס":"SPACE","אטראז'":"ATTRAGE","מיראז'":"MIRAGE",
+  "אקליפס":"ECLIPSE","אאוטלנדר":"OUTLANDER","ספייס":"SPACE","אטראג":"ATTRAGE","אטרג":"ATTRAGE","מיראג":"MIRAGE",
   "סיוויק":"CIVIC","ג'אז":"JAZZ","אקורד":"ACCORD","HRV":"HR-V","CRV":"CR-V",
-  "קשקאי":"QASHQAI","ג'וק":"JUKE","מיקרה":"MICRA","אקס-טרייל":"X-TRAIL","ליף":"LEAF","טידה":"TIIDA","נוט":"NOTE",
+  "קשקאי":"QASHQAI","ג'וק":"JUKE","מיקרה":"MICRA","ליף":"LEAF","טידה":"TIIDA","נוט":"NOTE",
   "אסטרה":"ASTRA","קורסה":"CORSA","מוקה":"MOKKA","גרנדלנד":"GRANDLAND","קליאו":"CLIO","קפצ'ור":"CAPTUR","מגאן":"MEGANE","סנדרו":"SANDERO","דאסטר":"DUSTER","ג'וגר":"JOGGER",
   "ספייסטאר":"SPACE","פוקוס":"FOCUS","פיאסטה":"FIESTA","קוגה":"KUGA","פומה":"PUMA","מוסטנג":"MUSTANG","טסלה":"TESLA","מודל":"MODEL",
-  "אטו":"ATTO","דולפין":"DOLPHIN","סיל":"SEAL","טאנג":"TANG","יואן":"YUAN","גלקסי":"GALAXY","קודה":"KODA"};
+  "אטו":"ATTO","דולפין":"DOLPHIN","סיל":"SEAL","טאנג":"TANG","יואן":"YUAN","גלקסי":"GALAXY","קודה":"KODA",
+  "אוונג'ר":"AVENGER","טוסאן":"TUCSON","רנגלר":"WRANGLER","ראנגלר":"WRANGLER","האוול":"HAVAL","הוואל":"HAVAL","האבל":"HAVAL","אווטר":"AVATR","בולט":"BOLT","וולט":"VOLT","סיירה":"SIERRA","היילקס":"HILUX","הילוקס":"HILUX","היילוקס":"HILUX","קאיין":"CAYENNE","אטקה":"ATECA","אדג'":"EDGE","אדג":"EDGE","אריה":"ARIYA","איווק":"EVOQUE","אבוק":"EVOQUE","ג'נסיס":"GENESIS","גנסיס":"GENESIS","פונטו":"PUNTO","אבארט":"ABARTH","זואי":"ZOE","לגונה":"LAGUNA","ראם":"RAM","טאהו":"TAHOE","קמארו":"CAMARO","פראדו":"PRADO"};
 const MAKE_ALIASES = {toyota:"טויוטה",hyundai:"יונדאי",kia:"קיה",mazda:"מזדה",skoda:"סקודה",volkswagen:"פולקסווגן",vw:"פולקסווגן",suzuki:"סוזוקי",mitsubishi:"מיצובישי",
   honda:"הונדה",nissan:"ניסאן",renault:"רנו",dacia:"דאצ'יה",peugeot:"פיג'ו",citroen:"סיטרואן",opel:"אופל",ford:"פורד",chevrolet:"שברולט",seat:"סיאט",cupra:"קופרה",
-  bmw:"BMW",mercedes:"מרצדס-בנץ",kgm:"KGM",audi:"אאודי",volvo:"וולוו",lexus:"לקסוס",subaru:"סובארו",tesla:"טסלה",byd:"BYD",geely:"ג'ילי",chery:"צ'רי",mg:"MG",gmc:"GMC",jac:"JAC",gac:"GAC",ds:"DS",dfsk:"DFSK",
+  bmw:"BMW",mercedes:"מרצדס-בנץ",kgm:"KGM",audi:"אאודי",volvo:"וולבו",lexus:"לקסוס",subaru:"סובארו",tesla:"טסלה",byd:"BYD",geely:"ג'ילי",chery:"צ'רי",mg:"MG",gmc:"GMC",jac:"JAC",gac:"GAC",ds:"DS",dfsk:"DFSK",
   jeep:"ג'יפ",fiat:"פיאט",mini:"מיני",porsche:"פורשה",jaguar:"יגואר",land:"לנד",isuzu:"איסוזו",ssangyong:"סאנגיונג",lynk:"לינק",polestar:"פולסטאר",smart:"סמארט"};
+/* a maker as people write it, when the register's spelling is another word: "וולוו" keeps of "וולבו" the L alone, so it listed Hyundai's Elantra */
+const MAKE_SAID = {"וולוו":"וולבו","וולו":"וולבו","מאזדה":"מזדה","ניסן":"ניסאן","אודי":"אאודי","פולקסוואגן":"פולקסווגן","רנגרובר":"לנדרובר","הונגצ'י":"אף איי דבליו","הונגצי":"אף איי דבליו","הונגקי":"אף איי דבליו","ג'ולי":"ג'ילי",hongqi:"אף איי דבליו",faw:"אף איי דבליו",nio:"ניאו",maxus:"מקסוס",iveco:"איווקו"};
+/* brands that the register also files under another maker: most of the Jeeps on the road are Chrysler's there, and the Minis BMW's */
+const MAKE_KIN = {"ג'יפ": [/קרייזלר|פיאט/, /WRANGLER|WANGLER|CHER|COMPASS|RENEGADE|GLADIATOR|RUBICON|PATRIOT|COMMANDER|JEEP/], "מיני": [/^BMW$/, /^(MINI|COOPER|COUNTRYMAN|CLUBMAN|PACEMAN|ACEMAN|JOHN|JCW)\b/],
+  "לנדרובר": [/^רובר$/, /ROVER|DISCO|DEFENDER|FREELANDER|EVOQUE|VELAR|^(R\.?R|RANG|RENG)/], "קופרה": [/^סיאט$/, /^(CUPRA )?(CUPRA$|BORN|FORMENTOR|TAVASCAN)/]};
+const bareMake = n => String(n).replace(/['\s.\-]/g, "").toLowerCase();
+/* the maker that a word names outright ("ג'ילי", "גילי", "geely"), "" when it is no maker's name */
+const makerSaid = t => (MODELIDX && MODELIDX.makers.get(bareMake(canonMake(MAKE_SAID[t.toLowerCase()] || MAKE_ALIASES[t.toLowerCase()] || t)))) || "";
+const kinOf = (mk, e) => !!(MAKE_KIN[mk] && MAKE_KIN[mk][0].test(e.mk) && MAKE_KIN[mk][1].test(e.md));
 function searchWords(text){
   return String(text).trim().split(/\s+/).filter(Boolean)
-    .map(t => MODEL_ALIASES[t] || MAKE_ALIASES[t.toLowerCase()] || t)
+    .map(t => MODEL_ALIASES[t] || MAKE_SAID[t.toLowerCase()] || MAKE_ALIASES[t.toLowerCase()] || t)
     .map(t => t.replace(/[&|!:*()'"\\<>]/g, "")).filter(Boolean);
 }
 /* Free-text Hebrew search: "צ'רי טיגו 7" and "טויוטה קורולה" are matched to the catalogue spelling (CHERY TIGGO 7) by sound.
@@ -5454,7 +5464,9 @@ function searchWords(text){
    The catalogue of names (models.json, built monthly) is loaded once; without it the plain word search below is used. */
 const HEB_SK = {ב:"B",ג:"G",ד:"T",ז:"S",ח:"",ט:"T",כ:"K",ך:"K",ל:"L",מ:"M",ם:"M",נ:"N",ן:"N",ס:"S",פ:"P",ף:"P",צ:"S",ק:"K",ר:"R",ש:"S",ת:"T",ו:"",י:"",א:"",ע:"",ה:""};
 const collapse = t => t.replace(/(.)\1+/g, "$1");
-const skHeb = t => collapse([...String(t)].map(c => HEB_SK[c] ?? "").join(""));
+/* a double vav, and a vav that opens a word, are the V of SWIFT and VITARA; קוו is the QU of QUATTRO */
+const hebV = t => String(t).replace(/קוו/g, "ק").replace(/וו|^ו/g, "ב");
+const skHeb = t => collapse([...hebV(t)].map(c => HEB_SK[c] ?? "").join(""));
 function skLat(t){
   let x = String(t).toUpperCase().replace(/[^A-Z]/g, "");
   x = x.replace(/PH/g, "P").replace(/CH|SH|TS/g, "S").replace(/CK/g, "K").replace(/QU/g, "K").replace(/X/g, "KS").replace(/C(?=[AOU]|[^AEIOUY]|$)/g, "K").replace(/C/g, "S");
@@ -5497,12 +5509,19 @@ async function cachedJson(urls, onFresh, maxAge){
   const f = await fresh; return f ? JSON.parse(f.txt) : sj;
 }
 let MODELIDX = null, modelIdxP = null;
+// what the names typed by hand until 2004 say beside the name ("קליאו 2 אוט' 5דל'"): no part of a model's name, and "אטקה" found a Clio by its "אוט'+כא"
+const HAND_WORDS = /^\d*(דל(ת|תו|תות)?|ד|הל?|הילוכים|אוט(ו|ומטי?)?|ידני?|גיר|רג(יל)?|כא|כס|פרטי|נוסעים|אחוד|משא|דו|חד|שי?מושי|סגור|פתוח|ללא|בלתי|מקומות|חלונות|מושבים?|רכב|מיוחד|לנכים|הרכבה|מפואר|רציף)(?![א-ת])/;
 function buildModelIndex(j){
   if (!j || !j.rows || !j.rows.length) return null;
-  return j.rows.map(([mk0, md, y0, y1, pr, bd, fl, , , , , , py]) => ({   // py: the model year of the price, written when it is not the last year
+  const l = j.rows.map(([mk0, md, y0, y1, pr, bd, fl, , , , , , py]) => ({   // py: the model year of the price, written when it is not the last year
           mk: makeOf(mk0), md, y0, y1, py: py || y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(cutCountry(mk0)) ? cutCountry(mk0) : ""))(makeOf(mk0)).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
-          mtok: md.replace(/\./g, " ").replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[\s\-\/]+/).filter(Boolean)
+          mtok: md.replace(/\./g, " ").replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").replace(/^(TOYOTA|JEEP|MAXUS)(?=[A-Z]{2})/, "$1 ").split(/[\s\-\/]+/).filter(t => t && !(y1 < 2005 && HAND_WORDS.test(t)))
         }));
+  l.makers = new Map(l.map(e => [bareMake(e.mk), e.mk]));
+  // the register cuts a name at 15 letters: SPOR in "RANG ROVER SPOR" is the start of a word, SPORT in "RANGROVER SPORT" a word
+  const whole = new Set(l.flatMap(e => e.md.length < 15 ? e.mtok : []));
+  for (const e of l) { const w = e.mtok[e.mtok.length - 1]; if (e.md.length === 15 && w && w.length > 2 && !whole.has(w)) e.cut = w; }
+  return l;
 }
 function loadModelIndex(){
   if (MODELIDX) return Promise.resolve(MODELIDX);
@@ -5515,7 +5534,7 @@ function loadModelIndex(){
 /* The same sound with its vowels kept as one marker ("a"): ATTO = אטו, YARIS = יאריס, KONA = קונה. Next to the consonant skeleton it tells
    short names apart (RS in an Audi is not YARIS) and lets a missing or extra vowel count as a small slip. */
 const VK_HEB = {...HEB_SK, א: "a", ו: "a", י: "a", ע: "a", ה: "a", ח: "a"};
-const vkHeb = t => collapse([...String(t)].map(c => VK_HEB[c] ?? "").join(""));
+const vkHeb = t => collapse([...hebV(t)].map(c => VK_HEB[c] ?? "").join(""));
 function vkLat(t){
   let x = String(t).toUpperCase().replace(/[^A-Z]/g, "");
   x = x.replace(/PH/g, "P").replace(/CH|SH|TS/g, "S").replace(/CK/g, "K").replace(/QU/g, "K").replace(/X/g, "KS").replace(/C(?=[AOU]|[^AEIOUY]|$)/g, "K").replace(/C/g, "S");
@@ -5541,14 +5560,15 @@ function lev(a, b, max){   // edit distance with a swap of two neighbouring lett
 }
 /* how well one typed word fits one word of a catalogue name: 3 same word or sound, 2-2.6 same consonants / typed so far, below 2 a slip or two */
 function tokScore(q, m){
-  if (q.al && m === q.al) return 3;
+  if (q.al && m === q.al) return 4;   // the word itself beats its sound (CRUZE stood 13th, after every Corolla CROSS)
   const mk = keysOf(m); let s = 0;
   if (!q.isH) {
-    if (m === q.up) return 3;
+    if (m === q.up) return 4;
     if (q.up.length >= 2 && m.length > q.up.length && m.startsWith(q.up)) s = 2.2;
     const k = q.up.length >= 8 ? 2 : 1;
     if (q.up.length >= 4 && lev(q.up, m, k) <= k) s = Math.max(s, q.up.length >= 5 ? 2 : 1.7);
   }
+  if (q.isH && q.vk.length === 2 && q.vk === mk.vk) s = Math.max(s, 2.2);   // FE = פה
   if (q.vk.length >= 3 && q.vk === mk.vk) { if (q.vk.length >= 4) return 3; s = Math.max(s, 2.6); }
   if (q.ck.length >= 3 && q.ck === mk.ck) s = Math.max(s, 2.6);
   if ((q.vk.length >= 3 && mk.vk.length > q.vk.length && mk.vk.startsWith(q.vk)) || (q.ck.length >= 3 && mk.ck.length > q.ck.length && mk.ck.startsWith(q.ck))) s = Math.max(s, 2);
@@ -5558,13 +5578,13 @@ function tokScore(q, m){
   return s < 2.4 && s > 0 && q.ck[0] !== mk.ck[0] ? s - 0.3 : s;   // a slip rarely changes the first sound
 }
 /* English letter names written in Hebrew ("איי 10" = i10, "סי אקס 5" = CX-5): every reading is tried, the catalogue decides */
-const LETTER_NAMES = {"איי": "AI", "אי": "AEI", "בי": "B", "סי": "C", "די": "D", "אף": "F", "גי": "G", "ג'י": "G", "אייץ": "H", "ג'יי": "J", "גיי": "J", "קיי": "K", "קי": "K", "אל": "L", "אם": "M", "אן": "N", "או": "O", "פי": "P", "קיו": "Q", "אר": "R", "אס": "S", "טי": "T", "יו": "U", "וי": "V", "אקס": "X", "וואי": "Y", "זד": "Z"};
+const LETTER_NAMES = {"איקס": "X", "איי": "AI", "אי": "AEI", "בי": "B", "סי": "C", "די": "D", "אף": "F", "גי": "G", "ג'י": "G", "אייץ": "H", "ג'יי": "J", "גיי": "J", "קיי": "K", "קי": "K", "אל": "L", "אם": "M", "אן": "N", "או": "O", "פי": "P", "קיו": "Q", "אר": "R", "אס": "S", "טי": "T", "יו": "U", "וי": "V", "אקס": "X", "וואי": "Y", "זד": "Z"};
 function letterSeqs(toks){
   const isL = t => !!LETTER_NAMES[t], isD = t => /^\d+$/.test(t), runs = [];
   for (let i = 0; i < toks.length;) {
     if (!isL(toks[i])) { i++; continue; }
     let j = i; while (j < toks.length && isL(toks[j])) j++;
-    if (j - i >= 2 || (j < toks.length && isD(toks[j]))) runs.push([i, j]);
+    if (j - i >= 2 || (j < toks.length && (isD(toks[j]) || toks[j].length >= 3))) runs.push([i, j]);   // also before a word: אקס טרייל, טי קרוס, די מקס
     i = j;
   }
   if (!runs.length) return [];
@@ -5580,67 +5600,8 @@ function letterSeqs(toks){
 }
 /* a few catalogue entries that fit what was typed, best first, as word lists for the dataset search; .fuzzy is set when nothing fits exactly */
 function smartQueries(text){
-  if (!MODELIDX) return null;
-  // ז׳ (zh) is the sound of the G in SPORTAGE: written with the geresh it is read as a ג
-  const toks = String(text).replace(/ז['׳’`]/g, "ג").replace(/[׳’`]/g, "'").replace(/[\-_.]+/g, " ").trim().split(/\s+/).map(t => t.replace(/[^א-תA-Za-z0-9']/g, "").replace(/^'+|'+$/g, "")).filter(t => t && !/^(19|20)\d\d$/.test(t))
-    .flatMap(t => t.replace(/([A-Za-zא-ת])(?=\d)/g, "$1 ").replace(/(\d)(?=[A-Za-zא-ת])/g, "$1 ").split(" "));
-  if (!toks.length) return null;
-  // makers written as separate short words ("ב מ וו", "בי ווי די") are also tried glued together
-  const merged = []; let run = [];
-  const flush = () => { if (run.length) merged.push(run.join("")); run = []; };
-  for (const t of toks) { if (isHeb(t) && t.length <= 3) run.push(t); else { flush(); merged.push(t); } }
-  flush();
-  const seqs = [toks]; if (merged.length < toks.length) seqs.push(merged);
-  for (const s of [...seqs]) seqs.push(...letterSeqs(s));
-  // only a maker was typed ("סקודה", "skoda"): list that maker's models, not fuzzy sound-alikes from other makers
-  const isMakerWord = t => {
-    if (/^\d+$/.test(t)) return false;
-    if (t === "מאזדה") t = "מזדה";   // the usual spelling differs from the register's
-    const al = MAKE_ALIASES[t.toLowerCase()], sk = skOf(t);
-    if (al) return MODELIDX.some(e => al === e.mk || canonMake(al) === e.mk);
-    if (MODELIDX.some(e => e.mk === t || e.mk === canonMake(t))) return true;   // the maker's own name, spelled as in the register
-    if (t.length > 3 && isHeb(t) && MODELIDX.some(e => /[\s.]/.test(e.mk) && skOf(e.mk.replace(/[\s.]+/g, "")) === sk)) return true;   // "בי ווי די" typed apart, glued
-    // sound skeletons drop the vowels, so a model name can sound like a maker (פולו = אופל): a word that is also a model is not a maker
-    if (MODEL_ALIASES[t] || MODELIDX.some(e => e.mtok.some(x => skScore(sk, skOf(x)) >= 3 && !e.mkw.includes(skOf(x))))) return false;
-    return MODELIDX.some(e => e.mkw.some(w => skScore(sk, w) >= 3));
-  };
-  if (seqs.slice(0, merged.length < toks.length ? 2 : 1).some(seq => seq.length && seq.every(isMakerWord))) return null;
-  const recent = new Date().getFullYear() - 1, hits = new Map();
-  for (const seq of seqs) {
-    const qs = seq.map(t => {
-      const digits = /^\d+$/.test(t), al = MODEL_ALIASES[t] || MODEL_ALIASES[t.replace(/'/g, "")], k = digits ? {ck: "", vk: ""} : keysOf(al || t);
-      return {t, digits, up: t.toUpperCase().replace(/'/g, ""), isH: isHeb(t), ck: k.ck, vk: k.vk, al, mkAlias: MAKE_ALIASES[t.toLowerCase()] || null};
-    });
-    for (const e of MODELIDX) {
-      let total = 0, modelTokens = 0, ok = true, low = 3, first = 99; const used = new Set();
-      for (const q of qs) {
-        let best = 0, onModel = false, idx = -1;
-        if (q.digits) {
-          const i = e.mtok.findIndex((m, k) => !used.has(k) && m === q.t); if (i < 0) { ok = false; break; }
-          used.add(i); total += 3; modelTokens++; first = Math.min(first, i); continue;
-        }
-        if (q.mkAlias && q.mkAlias === e.mk) best = 3;
-        for (const w of e.mkw) best = Math.max(best, skScore(q.ck, w));
-        let mBest = 0;
-        e.mtok.forEach((m, k) => {
-          if (used.has(k) || /^\d+$/.test(m)) return;
-          const sc = tokScore(q, m);
-          if (sc > mBest) { mBest = sc; idx = k; }
-        });
-        if (mBest >= best && mBest > 0) { best = mBest; onModel = true; }
-        if (!best) { ok = false; break; }
-        if (onModel) { used.add(idx); modelTokens++; first = Math.min(first, idx); low = Math.min(low, best); }
-        total += best;
-      }
-      if (!ok || !modelTokens) continue;
-      // a model that is just what was typed beats one that merely contains it (I20 over a BMW "SDRIVE 20 I")
-      const own = e.mtok.filter(m => LATIN_MAKERS.has(m)).length, left = e.mtok.length - used.size - own;
-      const fin = total - 0.25 * left - 0.2 * Math.max(0, first - (own && e.mtok[0] && LATIN_MAKERS.has(e.mtok[0]) ? 1 : 0)) + (e.y1 >= recent ? 0.3 : 0);
-      const h = hits.get(e); if (!h || h.fin < fin) hits.set(e, {e, fin, low});
-    }
-  }
-  if (!hits.size) return null;
-  const list = [...hits.values()].sort((a, b) => b.fin - a.fin || b.e.y1 - a.e.y1), seen = new Set(), out = [];
+  const h = smartHits(text); if (!h || h.makers) return null;
+  const list = h.list, seen = new Set(), out = [];
   for (const h of list) {
     if (h.fin < list[0].fin - 1.2) break;
     const fam = h.e.mk + "|" + modelBase(cleanModelName(normModel(h.e.md)));
@@ -5653,6 +5614,108 @@ function smartQueries(text){
   }
   out.fuzzy = list[0].low < 2.4;
   return out;
+}
+/* the family of a line of the list, as the picker opens it */
+const famKey = e => e.fam || (e.fam = e.mk + "|" + modelBase(cleanModelName(normModel(e.md))));
+/* what was typed, answered by the app's own list of names: every family that fits, with all its years. The ministry's search gives the 1,000 newest rows that
+   hold the words: a model's years began where those rows did ("I20 · 2026" for 2009-2026), Toyota alone listed the models of 2026-2027, and a maker typed as
+   people write it ("מאזדה", "טסלה" sent as TESLA, "ג'ילי" without its geresh) found nothing or cars of 1997 */
+function localGroups(text){
+  const h = smartHits(text); if (!h) return null;
+  const sc = new Map(), g = new Map(), guess = new Set(), full = new Set(), fuzzy = !h.makers && h.list[0].low < 2.4;
+  if (h.makers) { for (const e of MODELIDX) if (h.makers.has(e.mk)) sc.set(famKey(e), 3); else if ([...h.makers].some(m => kinOf(m, e))) sc.set(famKey(e), 2.5); }
+  else for (const x of h.list) { const k = famKey(x.e); if (x.fin >= h.list[0].fin - 1.2 && !sc.has(k)) { sc.set(k, x.fin); if (!fuzzy && x.low < 2.4) guess.add(k); } if (x.full) full.add(k); }
+  for (const e of MODELIDX) {
+    const k = famKey(e); if (!sc.has(k)) continue;
+    const nm = cleanModelName(normModel(e.md)), x = g.get(k);
+    if (!x) g.set(k, {make: e.mk, model: nm, base: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], fromFilter: true, sc: sc.get(k), guess: guess.has(k), full: full.has(k), from: e.y0, to: e.y1});
+    else { x.model = x.base = familyName(x.model, nm); x.from = Math.min(x.from, e.y0); x.to = Math.max(x.to, e.y1); }
+  }
+  return {groups: [...g.values()], fuzzy};
+}
+/* the lines of the list that fit the words, best first ({list}), or the makers when only a maker was typed ({makers}). A number like 2008 is a year, unless a
+   model of that name fits the other words (פיג'ו 2008) */
+const YEAR_WORD = /^(19|20)\d\d$/, CLASS_HEB = {"איי": "A", "בי": "B", "סי": "C", "אי": "E", "ג'י": "G", "אס": "S", "וי": "V"};
+function smartHits(text){
+  if (!MODELIDX) return null;
+  const t = String(text).replace(/לנד[\s\-]+רובר|land[\s\-]*rover/gi, "לנדרובר").replace(/(?:מרצדס|mercedes)[\s\-]*(?:בנץ|benz)/gi, "מרצדס")
+    .replace(/(^|[^א-תA-Za-z])(?:מרצדס\s+)?([A-GSV]|איי|בי|סי|אי|ג'י|אס|וי)[\s\-]*(?:class|קלאס)(?![א-תA-Za-z])/i, (m, a, x) => a + "מרצדס " + (CLASS_HEB[x] || x));
+  // "סדרה 3": the register has 318I, 320I, 330E and no word for the series
+  const ser = t.match(/(?:סדרה|סדרת|סידרה|series)\s*([1-8])\s*$/i), sl = ser && MODELIDX.filter(e => e.mk === "BMW" && new RegExp("^M?" + ser[1] + "\\d\\d(?!\\d)").test(e.md));
+  if (sl && sl.length) return {list: sl.map(e => ({e, fin: 3, low: 3, n: 1}))};
+  const years = t.split(/[\s\-_.]+/).filter(w => YEAR_WORD.test(w) && MODELIDX.some(e => e.mtok.length === 1 && e.mtok[0] === w));
+  return (years.length ? hitsOf(t, true) : null) || hitsOf(t, false);
+}
+const aliasOf = t => MODEL_ALIASES[t] || MODEL_ALIASES[t.replace(/'/g, "")] || MODEL_ALIASES[t.toUpperCase()] || "";
+function hitsOf(text, keepYears){
+  // ז׳ (zh) is the sound of the G in SPORTAGE: written with the geresh it is read as a ג
+  const toks = String(text).replace(/דימקס/g, "די מקס").replace(/ז['׳’`]/g, "ג").replace(/[׳’`]/g, "'").replace(/[\-_.]+/g, " ").trim().split(/\s+/).map(t => t.replace(/[^א-תA-Za-z0-9']/g, "").replace(/^'+|'+$/g, "")).filter(t => t && (keepYears || !YEAR_WORD.test(t)))
+    .flatMap(t => t.replace(/([A-Za-zא-ת])(?=\d)/g, "$1 ").replace(/(\d)(?=[A-Za-zא-ת])/g, "$1 ").split(" "));
+  if (!toks.length) return null;
+  // makers written as separate short words ("ב מ וו", "בי ווי די") are also tried glued together
+  const merged = []; let run = [];
+  const flush = () => { if (run.length) merged.push(run.join("")); run = []; };
+  for (const t of toks) { if (isHeb(t) && t.length <= 3) run.push(t); else { flush(); merged.push(t); } }
+  flush();
+  const seqs = [toks]; if (merged.length < toks.length) seqs.push(merged);
+  for (const s of [...seqs]) seqs.push(...letterSeqs(s));
+  const parts = toks.flatMap(t => { const a = aliasOf(t).replace(/([A-Z])(\d)/g, "$1 $2").split(/[\s\-]+/); return a.length > 1 ? a : [t]; }); if (parts.length > toks.length) seqs.push(parts);
+  // only a maker was typed ("סקודה", "skoda"): list that maker's models, not fuzzy sound-alikes from other makers
+  const isMakerWord = t => {
+    if (/^\d+$/.test(t)) return false;
+    if (makerSaid(t)) return true;
+    const sk = skOf(t);
+    if (MAKE_ALIASES[t.toLowerCase()]) return false;
+    if (aliasOf(t)) return false;   // JAZZ in Hebrew sounds like JAC
+    if (t.length > 3 && isHeb(t) && MODELIDX.some(e => /[\s.]/.test(e.mk) && skOf(e.mk.replace(/[\s.]+/g, "")) === sk)) return true;   // "בי ווי די" typed apart, glued
+    // sound skeletons drop the vowels, so a model name can sound like a maker (פולו = אופל): a word that is also a model is not a maker
+    if (MODELIDX.some(e => e.mtok.some(x => skScore(sk, skOf(x)) >= 3 && !e.mkw.includes(skOf(x))))) return false;
+    return MODELIDX.some(e => e.mkw.some(w => skScore(sk, w) >= 3));
+  };
+  const alone = seqs.slice(0, merged.length < toks.length ? 2 : 1).find(seq => seq.length && seq.every(isMakerWord));
+  if (alone) {
+    const of = t => { const mk = makerSaid(t), sk = skOf(t);
+      return new Set(mk ? [mk] : MODELIDX.filter(e => e.mkw.some(w => skScore(sk, w) >= 3) || skOf(e.mk.replace(/[\s.]+/g, "")) === sk).map(e => e.mk)); };
+    const sets = alone.map(of), makers = new Set([...sets[0]].filter(m => sets.every(s => s.has(m))));
+    if (makers.size) return {makers};
+  }
+  const recent = new Date().getFullYear() - 1, hits = new Map();
+  for (const seq of seqs) {
+    const qs = seq.map(t => {
+      const digits = /^\d+$/.test(t), al = aliasOf(t), k = digits ? {ck: "", vk: ""} : keysOf(al || t);
+      return {t, digits, up: t.toUpperCase().replace(/'/g, ""), isH: isHeb(t), ck: k.ck, vk: k.vk, al, mk: digits || al ? "" : makerSaid(t)};
+    });
+    for (const e of MODELIDX) {
+      let total = 0, modelTokens = 0, ok = true, low = 3, first = 99; const used = new Set();
+      for (const q of qs) {
+        let best = 0, onModel = false, idx = -1;
+        if (q.digits) {
+          const i = e.mtok.findIndex((m, k) => !used.has(k) && m === q.t); if (i < 0) { ok = false; break; }
+          used.add(i); total += 3; modelTokens++; first = Math.min(first, i); continue;
+        }
+        // a maker's own name is that maker, not a word that sounds like it ("אומודה 5" listed a Mazda MX-5, "סיאט" an Opel Astra)
+        if (q.mk) best = q.mk === e.mk ? 3 : kinOf(q.mk, e) ? 2.5 : 0;
+        else if (!q.al || makerSaid(q.t)) for (const w of e.mkw) best = Math.max(best, skScore(q.ck, w));
+        let mBest = 0;
+        e.mtok.forEach((m, k) => {
+          if (used.has(k) || /^\d+$/.test(m) || q.isH && e.y1 < 2005 && !isHeb(m) && isHeb(e.md)) return;   // an engine's code typed by hand (ITG, GLX) sounds like any word
+          const sc = Math.max(tokScore(q, m), m === e.cut && (q.isH ? keysOf(m).vk.length > 2 && q.vk.startsWith(keysOf(m).vk) : q.up.startsWith(m)) ? 2.6 : 0);
+          if (sc > mBest && (!q.mk || sc >= 2.6)) { mBest = sc; idx = k; }
+        });
+        if (mBest > 0 && (mBest >= best || mBest >= 2.6)) { best = Math.max(best, mBest); onModel = true; }
+        if (!best) { ok = false; break; }
+        if (onModel) { used.add(idx); modelTokens++; first = Math.min(first, idx); low = Math.min(low, best); }
+        total += best;
+      }
+      if (!ok || !modelTokens) continue;
+      // a model that is just what was typed beats one that merely contains it (I20 over a BMW "SDRIVE 20 I")
+      const own = e.mtok.filter((m, k) => LATIN_MAKERS.has(m) && !used.has(k)).length, left = e.mtok.length - used.size - own;
+      const fin = total - 0.25 * left - 0.2 * Math.max(0, first - (own && e.mtok[0] && LATIN_MAKERS.has(e.mtok[0]) ? 1 : 0)) + (e.y1 >= recent ? 0.3 : 0);
+      const h = hits.get(e); if (!h || h.fin < fin) hits.set(e, {e, fin, low, n: modelTokens, full: !left && e.y1 > 2004});
+    }
+  }
+  // a word that is one letter off is a guess, and stands after every name that fits
+  return hits.size ? {list: [...hits.values()].sort((a, b) => (b.low >= 2.4) - (a.low >= 2.4) || b.fin - a.fin || b.e.y1 - a.e.y1)} : null;
 }
 /* smart (sound-matched) queries first, then the plain words as before */
 let searchFuzzy = false;   // the last search found no exact fit: the list is shown as "did you mean"
@@ -5782,20 +5845,27 @@ function addToCompare(D){
    Trims of the same engine differ mostly in equipment, so the base one is added and can be switched in the comparison. */
 let mGroups = [], mGroup = null, mYear = null, mShowAll = false, mNote = "", mPending = null;
 /* free text with a budget and/or a type ("משפחתי חשמלי עד 200 אלף") answered from the catalogue (price, body, fuel) */
-const BODY_WORDS = [[/^(משפחתי|משפחתית|משפחה)$/, ["סדאן", "הצ'בק", "קומבי", "סטיישן", "MPV", "פנאי-שטח"], "משפחתי"], [/^(ג'יפ|גיפ|ג׳יפ|סוv|suv|פנאי|שטח|ג'יפון|קרוסאובר)$/i, ["פנאי-שטח"], "SUV"], [/^(סדאן|סלון)$/, ["סדאן"], "סדאן"], [/^(האצ'בק|הצ'בק|האצבק|הצבק|האצ׳בק)$/, ["הצ'בק"], "הצ'בק"], [/^(סטיישן|קומבי|סטישן)$/, ["סטיישן", "קומבי"], "סטיישן"], [/^(מיניוואן|מיניוון|mpv|גדול)$/i, ["MPV"], "מיניוואן"], [/^(קופה|ספורט)$/, ["קופה"], "קופה"], [/^(קבריולט|קבריולט)$/, ["קבריולט"], "קבריולט"]];
+const BODY_WORDS = [[/^(משפחתי|משפחתית|משפחה)$/, ["סדאן", "הצ'בק", "קומבי", "סטיישן", "MPV", "פנאי-שטח"], "משפחתי"], [/^(ג'יפ|גיפ|ג׳יפ|סוv|suv|פנאי|שטח|ג'יפון|קרוסאובר)$/i, ["פנאי-שטח"], "SUV"], [/^(סדאן|סלון)$/, ["סדאן"], "סדאן"], [/^(האצ'בק|הצ'בק|האצבק|הצבק|האצ׳בק)$/, ["הצ'בק"], "הצ'בק"], [/^(סטיישן|קומבי|סטישן)$/, ["סטיישן", "קומבי"], "סטיישן"], [/^(מיניוואן|מיניוון|ואן|mpv|גדול)$/i, ["MPV"], "מיניוואן"], [/^(טנדרי?ם?|פיקאפ|פיק-אפ|pickup)$/i, ["תא כפול", "תא בודד"], "טנדר"], [/^(קופה|ספורט)$/, ["קופה"], "קופה"], [/^(קבריולט|קבריולט)$/, ["קבריולט"], "קבריולט"]];
 const FUEL_WORDS = [[/^(חשמלי|חשמלית|חשמל|ev)$/i, "ev", "חשמלי"], [/^(היברידי|היברידית|היבריד|הייבריד|hybrid|hev)$/i, "hyb", "היברידי"], [/^(פלאגין|פלאג-אין|נטען|נטענת|phev)$/i, "phev", "פלאג-אין"], [/^(דיזל|סולר)$/, "diesel", "דיזל"], [/^(בנזין)$/, "petrol", "בנזין"]];
+/* words that are a type of car and also a name: ג'יפ is Jeep in "ג'יפ רנגייד" and any SUV in "ג'יפ חשמלי", ספורט is a name in "סוויפט ספורט". They are read
+   as a name when the other words with them fit a model as written */
+const NAME_TOO = /^(ג'יפ|גיפ|ספורט|קרוסאובר|קופה)$/;
+function isNamed(words){
+  const h = words.length > 1 && words.some(w => NAME_TOO.test(w)) ? smartHits(words.join(" ")) : null, b = h && h.list && h.list[0]; if (!b || b.low < 2.4) return false;
+  return words.some(w => /^(ג'יפ|גיפ)$/.test(w)) ? b.e.mk === "ג'יפ" || kinOf("ג'יפ", b.e) : b.n >= (words.includes("ספורט") ? 2 : 1);
+}
 function parseFilters(text){
   let t = String(text).replace(/[׳’`]/g, "'"), maxP = 0; const body = [], fuel = new Set(), labels = [];
-  t = t.replace(/(?:עד|מתחת\s*ל|לא\s*יותר\s*מ|תקציב(?:\s*של)?)\s*([\d][\d.,]*)\s*(אלף|k|K|ש"ח|₪)?/, (m, n, u) => { let v = parseFloat(n.replace(/,/g, "")); if (!(v > 0)) return m; if (v >= 5000) v /= 1000; if (v >= 20 && v <= 3000) { maxP = v; labels.push(`עד ${fmtN(v)} אלף ₪`); return " "; } return m; });
+  t = t.replace(/(?:עד|מתחת\s*ל|לא\s*יותר\s*מ|תקציב(?:\s*של)?)\s*([\d][\d.,]*)\s*(אלף|k|K|ש"ח|₪)?|([\d][\d.,]*)\s*(?:אלף|ש"ח|₪)(?!\s*(?:ק"?מ|קילומטר))/, (m, a, u, b) => { const n = a || b; let v = parseFloat(n.replace(/,/g, "")); if (!(v > 0)) return m; if (v >= 5000) v /= 1000; if (v >= 20 && v <= 3000) { maxP = v; labels.push(`עד ${fmtN(v)} אלף ₪`); return " "; } return m; });
   t = t.replace(/פלאג\s+אין/g, "פלאג-אין");
-  const rest = [];
-  for (const w of t.split(/\s+/).filter(Boolean)) {
-    const bw = BODY_WORDS.find(x => x[0].test(w)), fw = FUEL_WORDS.find(x => x[0].test(w));
+  const rest = [], all = t.split(/\s+/).filter(Boolean), name = isNamed(all.filter(w => !FILLER.test(w) && !FUEL_WORDS.some(x => x[0].test(w)) && (NAME_TOO.test(w) || !BODY_WORDS.some(x => x[0].test(w)))));
+  for (const w of all) {
+    const bw = name && NAME_TOO.test(w) ? null : BODY_WORDS.find(x => x[0].test(w)), fw = FUEL_WORDS.find(x => x[0].test(w));
     if (bw) { body.push(...bw[1]); labels.push(bw[2]); } else if (fw) { fuel.add(fw[1]); labels.push(fw[2]); } else rest.push(w);
   }
   if (!maxP && !body.length && !fuel.size) return null;
   if (fuel.has("phev")) fuel.delete("hyb");   // "היברידי נטען" asks for the plug-ins alone
-  return {maxP, body, fuel, rest, label: labels.join(" · ")};
+  return {maxP, body, fuel, rest, label: labels.join(" · "), jeep: !name && all.some(w => /^(ג'יפ|גיפ)$/.test(w)), say: all.filter(w => !FILLER.test(w) && (NAME_TOO.test(w) || rest.includes(w))).join(" ")};
 }
 /* the fuels of models.json: h is a plug-in and y a hybrid that is not plugged in. The register writes the second one's fuel as petrol, so until the list had y
    "היברידי" found the plug-ins alone and missed the 594,000 cars like the Corolla and the Niro (data thread, 12/2026) */
@@ -5806,22 +5876,44 @@ function newestPrices(l){
   const now = new Date(), Y = now.getFullYear(), begun = l.filter(e => e.py <= Y), y = Math.max(...(begun.length ? begun : l).map(e => e.py));
   return l.filter(e => e.py === y || y === Y && now.getMonth() < 3 && e.py === y - 1);
 }
-function filterGroups(F){
+/* words that name no car: "רכב היברידי", "מכונית עד 120 אלף" found nothing */
+const FILLER = /^(ה?רכב(ים)?|ה?מכונית|ה?מכוניות|אוטו|דגם|דגמים|חדש(ה|ים)?|יד|שני[יה]ה?|משומש(ת|ים)?|זול(ה|ים)?|טוב(ה|ים)?|הכי|עם|של|או|מחפש(ת|ים)?|רוצה|אני|קטנ?(ה|ים)?|קטן|נוחה?|חסכוני(ת)?|אמינה?|מרווח(ת)?|עירוני(ת)?|לעיר|למשפחה|ראשו(ן|נה)|לנהגת?|נהגת?|ש"ח|₪|אלף)$/;
+function filterGroups(F, anyYear){
   if (!MODELIDX) return [];
-  const minY = new Date().getFullYear() - 1, rt = F.rest.map(w => skOf(w)).filter(Boolean), fk = [...F.fuel].flatMap(k => [...FUEL_CODE[k]]);
+  // the other words are a maker or a model, read as the search itself reads them: "טויוטה היברידי" listed 111 models, Audi first, and "טוסון היברידי" none
+  const said = F.rest.filter(w => !FILLER.test(w)).join(" "), named = said ? localGroups(said) : null, own = named && new Set(bestOf(named).map(x => x.make + "|" + x.key));   // "קונה חשמלי" also brought a Porsche Cayenne
+  if (said && !named) return [];
+  const minY = anyYear ? 0 : new Date().getFullYear() - 1, fk = [...F.fuel].flatMap(k => [...FUEL_CODE[k]]);
   const priceOf = e => fk.length ? Math.min(...fk.map(c => e.fp[c] || Infinity)) : e.pr;
-  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && isFinite(priceOf(e)) && priceOf(e) > 0
-    && rt.every(t => e.mkw.some(w => skScore(t, w) >= 2) || e.mtok.some(x => skScore(t, skOf(x)) >= 2)));
+  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && (anyYear ? !fk.length || fk.some(c => c in e.fp) : isFinite(priceOf(e)) && priceOf(e) > 0)
+    && (!own || own.has(famKey(e))));
   const merged = new Map();
   for (const e of out) {
     const nm = cleanModelName(normModel(e.md)), k = e.mk + "|" + modelBase(nm), x = merged.get(k);
     if (!x) merged.set(k, {make: e.mk, model: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], list: [e], fromFilter: true});
     else { x.model = familyName(x.model, nm); x.list.push(e); }
   }
+  if (anyYear) return [...merged.values()].map(({list, ...x}) => ({...x, from: Math.min(...list.map(e => e.y0)), to: Math.max(...list.map(e => e.y1))})).sort((a, b) => a.make.localeCompare(b.make, "he") || b.to - a.to);
   return [...merged.values()]
     .map(({list, ...x}) => { const e = newestPrices(list).sort((a, b) => priceOf(a) - priceOf(b))[0]; return {...x, price: priceOf(e), from: e.py, to: e.py}; })
     .filter(x => !F.maxP || x.price <= F.maxP)
-    .sort((a, b) => a.make.localeCompare(b.make, "he") || a.price - b.price);
+    .sort((a, b) => (F.jeep && (b.make === "ג'יפ") - (a.make === "ג'יפ")) || a.make.localeCompare(b.make, "he") || a.price - b.price);   // "ג'יפ" alone: every SUV, Jeep's own first
+}
+/* the groups that fit best, for a list that is a guess: "ספורטאז' חשמלי" is a Sportage, and not also a Land Rover Sport */
+const topOf = l => Math.max(0, ...l.filter(x => !x.guess).map(x => x.sc)), bestOf = L => { const top = topOf(L.groups); return L.groups.filter(x => !x.guess && x.sc > top - 0.6); };
+/* the words of a search as the list knows them. Nothing fits every word: the last words go one by one (a trim, an engine size: "קורולה 1.8 סול"), and what
+   is left is shown as a guess. "גולף 8" is the eighth Golf, and not the 1.8 of 1998 that the register wrote backwards */
+function findGroups(text){
+  const w = String(text).trim().split(/\s+/).filter(x => !FILLER.test(x)), L = localGroups(w.join(" "));
+  const old = L && /^\d$/.test(w[w.length - 1]) && L.groups.every(x => x.to < 2005);
+  if (L && !L.fuzzy && !old) return L;
+  for (let n = w.length - 1; n > 0; n--) {
+    if (!w.slice(0, n).some(x => x.replace(/[^א-תA-Za-z]/g, "").length > 1)) break;
+    const M = localGroups(w.slice(0, n).join(" ")); if (!M) continue;
+    // "פורשה קאין" keeps its guess of all the words, a Porsche too; "קורולה 1.8" is a Corolla, and not a Cruze 1.8
+    return L && !old && (M.fuzzy || M.groups.some(x => x.make === byFit(bestOf(L))[0].make)) ? L : {groups: bestOf(M), fuzzy: true};
+  }
+  return L;
 }
 const MODEL_SHOWN = 8, CUR_Y = new Date().getFullYear();
 // body-style and drive words split one car into several catalogue entries (COROLLA SDN HSD, COROLLA HSD SDN, COROLLA HEV);
@@ -5900,6 +5992,13 @@ function popOf(make, model){
   return POP.get(String(make).split(" ")[0] + "|" + modelBase(cleanModelName(normModel(model)))) || 0;
 }
 const plateLike = q => /^[\d\s-]+$/.test(q) && digits(q).length >= 5;
+// best fit, the very name typed ("מאזדה 6" before a CX-6E), then sold today, then how many are on the road; a maker's models stand together, makers by their best match
+function byFit(l){
+  const top = topOf(l), mk = [];
+  l.sort((a, b) => !!a.guess - !!b.guess || (b.sc > top - 0.6) - (a.sc > top - 0.6) || !!b.full - !!a.full || (b.to >= CUR_Y - 1) - (a.to >= CUR_Y - 1) || b.pop - a.pop || b.to - a.to || (a.make + a.model).localeCompare(b.make + b.model, "he"));
+  for (const x of l) if (!mk.includes(x.make)) mk.push(x.make);
+  return l.sort((a, b) => mk.indexOf(a.make) - mk.indexOf(b.make));
+}
 async function runModelSearch(){
   const q = $("#mq").value.trim(), msg = $("#compareMsg"), list = $("#mres");
   mGroup = null; mYear = null;
@@ -5916,11 +6015,25 @@ async function runModelSearch(){
   try {
     await Promise.race([loadModelIndex(), new Promise(r => setTimeout(r, 2500))]);
     if (signal.aborted) return;
-    const F = mPending ? null : parseFilters(q);
+    const named = MODELIDX && MODELIDX.some(e => rawBase(e.md) === rawBase(q));   // "ZS EV" and "NIRO PLUS EV" are models, not a fuel to filter by
+    const F = mPending || named ? null : parseFilters(q);
     if (F && MODELIDX) {
-      mGroups = filterGroups(F); mNote = F.label; mShowAll = false; showGroups(); return;
+      mGroups = filterGroups(F); mNote = F.label; mShowAll = false;
+      // a type and no budget, with nothing like it sold new ("ניסאן חשמלי", "אוקטביה סטיישן"): the same type of every year, else the model by its name
+      if (!mGroups.length && !F.maxP && F.say) {
+        mGroups = filterGroups(F, true);
+        const L = mGroups.length ? null : localGroups(F.say) || localGroups(F.rest.join(" "));
+        if (L) { mGroups = byFit(bestOf(L).map(x => ({...x, pop: popOf(x.make, x.base)}))); mNote = ""; searchFuzzy = true; }
+      }
+      showGroups(); return;
     }
     mNote = "";
+    const L = mPending ? null : findGroups(q);
+    if (L) {
+      searchFuzzy = L.fuzzy;
+      await Promise.race([loadModelStats().catch(() => null), new Promise(r => setTimeout(r, 1200))]); if (signal.aborted) return;
+      mGroups = byFit(L.groups.map(x => ({...x, pop: popOf(x.make, x.base)}))); mShowAll = false; showGroups(); return;
+    }
     // instant: the local catalogue already knows which models the words mean, so they are listed at once and refined when the registry answers
     sq = MODELIDX ? smartQueries(q) : null;
     if (sq && sq.length) { searchFuzzy = false; mGroups = sq.map(o => ({make: o.mk, model: o.words.join(" "), base: o.words.join(" "), fromFilter: true, instant: true})); mShowAll = true; showGroups(); msg.textContent = "מחפשים…"; }
@@ -5938,12 +6051,7 @@ async function runModelSearch(){
     }
     await Promise.race([loadModelStats().catch(() => null), new Promise(r => setTimeout(r, 1200))]);
     if (signal.aborted) return;
-    const top = Math.max(0, ...[...g.values()].map(x => x.sc));
-    mGroups = [...g.values()].map(x => { const ys = x.rows.map(r => num(r.shnat_yitzur)).filter(y => !isNaN(y)); return {...x, from: Math.min(...ys), to: Math.max(...ys), pop: popOf(x.make, x.base)}; })
-      .sort((a, b) => (b.sc >= top - 0.6) - (a.sc >= top - 0.6) || (b.to >= CUR_Y - 1) - (a.to >= CUR_Y - 1) || b.pop - a.pop || b.to - a.to || (a.make + a.model).localeCompare(b.make + b.model, "he"));
-    // maker first, then its models; makers keep the order of their best match
-    const mkOrder = []; for (const x of mGroups) if (!mkOrder.includes(x.make)) mkOrder.push(x.make);
-    mGroups.sort((a, b) => mkOrder.indexOf(a.make) - mkOrder.indexOf(b.make));
+    mGroups = byFit([...g.values()].map(x => { const ys = x.rows.map(r => num(r.shnat_yitzur)).filter(y => !isNaN(y)); return {...x, from: Math.min(...ys), to: Math.max(...ys), pop: popOf(x.make, x.base)}; }));
     mShowAll = false;
     if (mPending) { const i = mGroups.findIndex(x => x.model === mPending.model && x.make === mPending.make) ; const j = i >= 0 ? i : mGroups.findIndex(x => x.model === mPending.model || x.base === mPending.model); mPending = null; if (j >= 0) { pickGroup(j); return; } }
     showGroups();
