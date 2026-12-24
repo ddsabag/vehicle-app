@@ -1820,7 +1820,7 @@ function towOf(ranked, v){
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
 /* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
-   Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
+   Calibrated 2026-10 on asking prices in public ads (58 of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
    pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
    (2012-2023): Japanese makers 1.15 -> 1.00 (they read about 20% high, the rest about 5%) and the French/GM/Ford/Fiat group back to 0.70
    (at 0.80 it read about 15% high). 2026-12, second pass on 281 trims of 123 models (a change was kept only when it also held for models left
@@ -1979,7 +1979,7 @@ const specCo2 = D => firstPos(D.w.CO2_WLTP, D.w.kamut_CO2) ?? (fuelKind(D) === "
 // the register's own power (hespek) carries no unit in the data: the specs tab shows it bare, the simple view leaves it out
 const specPower = D => posN(D.w.koah_sus) ? {v: D.w.koah_sus, u: "כ״ס"} : posN(D.v.hespek) ? {v: D.v.hespek, u: ""} : null;
 const specWeight = D => firstPos(D.v.mishkal_kolel, D.w.mishkal_kolel);
-const specDrive = D => D.pick(D.v.hanaa_nm, D.w.hanaa_nm);
+const specDrive = D => [D.v.hanaa_nm, D.w.hanaa_nm].find(x => !empty(x) && !/לא ידוע/.test(x));
 const specSeats = D => firstPos(D.w.mispar_moshavim, D.v.mispar_mekomot);
 const specAirbags = D => firstPos(D.w.mispar_kariot_avir);
 // old rows write 0 in every safety-system column for "not recorded": a row that marks no system as fitted says nothing about them
@@ -2302,7 +2302,7 @@ function costs(D){
     const ageY = ageR + (ageM - ageR) * Math.min(1, Math.max(0, (ageM - VAL.monthTo) / (VAL.monthFull - VAL.monthTo)));
     const age = Math.floor(ageY);
     const lux = num(D.price.mehir) > 300000, ev = kind === "ev", cheap = num(D.price.mehir) < 100000;
-    // calibrated 2026-10 on Yad2 asking prices (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
+    // calibrated 2026-10 on asking prices in public ads (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
     // ~10% a year after, small cheap cars ~9%, and from the eighth year every car loses another 5% a year (the market drops old cars faster).
     // 2026-12, against a trade price guide's current values (281 trims): hybrids and plug-ins (except the Prius, which in Israel is mostly a taxi
     // and sells like one) lose about 26% in their first year and then only about 3% a year until 7.5 years, 6% a year after (young ones read
@@ -5629,7 +5629,7 @@ async function fetchModel(r, signal){
   if (empty(r.kinuy_mishari) && !empty(w.kinuy_mishari)) { r = {...r, kinuy_mishari: w.kinuy_mishari, tozeret_nm: pick(r.tozeret_nm, w.tozeret_nm, w.tozar), degem_nm: pick(r.degem_nm, w.degem_nm)}; Object.assign(v, r); }
   const D = {kind: "model", plate: null, key: rowKey(r), v, ...md, w, tSrc: md.towRow || (hasTow(r) ? r : null),
     own: [], ownersFloor: false, recalls: [], tag: null, pick, make: rowMake(r), model: rowModel(r), km: null, kmYears: null, kmPerYear: null,
-    title: modelTitle(r), sub: [r.shnat_yitzur, pick(r.ramat_gimur, w.ramat_gimur)].filter(x => !empty(x)).join(" · ")};
+    title: modelTitle(r), sub: [r.shnat_yitzur, trimLabel(empty(r.ramat_gimur) && !r._alias ? w : r)].filter(x => !empty(x)).join(" · ")};
   D.cost = costs(D);
   return D;
 }
@@ -5718,7 +5718,7 @@ const normModel = m => {
   return (kept.length ? kept : toks).join(" ");
 };
 // the same car built in two countries has two maker codes; it is still one model for the buyer
-const groupKey = r => [rowMake(r), normModel(rowModel(r))].join("|").toUpperCase();
+const groupKey = r => [rowMake(r), modelBase(cleanModelName(normModel(rowModel(r))))].join("|").toUpperCase();   // the picker's family: a Corolla was offered "TOYOTA COROLLA" as a similar model
 /* a chosen version's title in the comparison: the maker once ("טויוטה TOYOTA COROLLA" -> "טויוטה COROLLA"). Only its own maker's name goes: MINI COOPER is
    registered under BMW, CUPRA ATECA under SEAT. The drive stays (X1 SDRIVE 20I beside X1 XDRIVE 20I): here two versions of one model stand side by side */
 const modelTitle = r => {
@@ -5869,7 +5869,9 @@ async function brandImporter(x){
   } catch { return ""; }
 }
 const rowD = r => ({w: r, v: {}, pick: (...a) => a.find(x => !empty(x))});
-const engKey = r => { const dt = driveType(rowD(r)); return [dt ? dt.k : "", num(r.koah_sus) || ""].join("|"); };
+// a version is its engine with its gearbox and drive: one trim sold with both gearboxes, or as 4X2 and 4X4, is two versions with two prices
+const awd = r => /4X4/i.test(String(r.hanaa_nm || "")) ? "4X4" : "", manual = r => !empty(r.automatic_ind) && !yes(r.automatic_ind) ? "ידנית" : "";
+const engKey = r => { const dt = driveType(rowD(r)); return [dt ? dt.k : "", manual(r), awd(r), num(r.koah_sus) || ""].join("|"); };
 /* a model listed from the local catalogue (instant search, budget search) has no maker code yet: the catalogue's index gives it,
    so the pick needs no ministry search; when the index is unavailable the search runs as before */
 async function pickFilterGroup(i){
@@ -5934,7 +5936,7 @@ function trimLabel(r){
   return t.split(" ").map(x => /^[A-Z]{4,}$/.test(x) ? x[0] + x.slice(1).toLowerCase() : x).join(" ");
 }
 // one slip apart (LOUNGE / LUONGE, AMBIENTE / AMBIENIE): the same trim
-const nearTrim = (a, b) => a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1 && lev(a, b, 1) <= 1;
+const nearTrim = (a, b) => a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1 && a.replace(/\D/g, "") === b.replace(/\D/g, "") && lev(a, b, 1) <= 1;   // 460PRO and 480PRO are two trims
 const litres = r => isNum(r.nefah_manoa) && num(r.nefah_manoa) > 0 ? `${(num(r.nefah_manoa) / 1000).toFixed(1)} ליטר` : "";
 const altLabel = (r, mixed) => [trimLabel(r) || "גרסה בסיסית", mixed && isNum(r.koah_sus) && num(r.koah_sus) > 0 ? `${fmtN(r.koah_sus)} כ״ס` : ""].filter(Boolean).join(" · ");
 let mMode = "trim";
@@ -5942,25 +5944,28 @@ let mMode = "trim";
    A year whose versions are internal codes rather than names (Tesla 2021: 115 of them) is listed by engine instead. */
 function showModel(y){
   mYear = y;
-  const inYear = mGroup.all.filter(r => String(num(r.shnat_yitzur)) === String(y));
+  // a line shows and opens its first row, so the row most of its cars are comes first, private before commercial (the register's own order showed the manual
+  // Corolla of 2010, 44 cars, and hid the automatic, 2,834). Rows without counts (the ministry's live ones) keep the register's order
+  const road = r => num(r.mispar_rechavim_pailim) || 0;
+  const inYear = mGroup.all.filter(r => String(num(r.shnat_yitzur)) === String(y)).sort((a, b) => road(b) - road(a) || (a.sug_degem === "M") - (b.sug_degem === "M"));
   const freq = new Map(); for (const r of mGroup.all) { const t = trimNorm(r); freq.set(t, (freq.get(t) || 0) + 1); }   // the common spelling wins over its typo
   const variants = new Map();   // engine|trim -> rows
   for (const r of inYear) {
     const e = engKey(r) + "|", t = trimNorm(r);
     let k = e + t;
-    if (!variants.has(k)) { const near = [...variants.keys()].find(x => x.startsWith(e) && nearTrim(x.slice(e.length), t)); if (near) { if ((freq.get(t) || 0) > (freq.get(near.slice(e.length)) || 0)) { variants.set(k, [r, ...variants.get(near)]); variants.delete(near); continue; } else k = near; } }
+    if (!variants.has(k)) { const near = [...variants.keys()].find(x => x.startsWith(e) && nearTrim(x.slice(e.length), t)); if (near) { if ((freq.get(t) || 0) > (freq.get(near.slice(e.length)) || 0)) { const l = variants.get(near); l.push(r); l[0] = {...l[0], ramat_gimur: r.ramat_gimur}; variants.delete(near); variants.set(k, l); continue; } else k = near; } }
     if (!variants.has(k)) variants.set(k, []);
     variants.get(k).push(r);
   }
   const sorted = [...variants.values()].sort((a, b) => (num(a[0].koah_sus) || 0) - (num(b[0].koah_sus) || 0) || trimLabel(a[0]).localeCompare(trimLabel(b[0])));
   // the same trim and engine homologated at 97 and 98 hp is one version for the buyer
-  const twin = (a, r) => trimNorm(a) === trimNorm(r) && engKey(a).split("|")[0] === engKey(r).split("|")[0] && num(a.nefah_manoa) === num(r.nefah_manoa) && Math.abs(num(a.koah_sus) - num(r.koah_sus)) <= Math.max(2, num(r.koah_sus) * 0.02);
+  const twin = (a, r) => trimNorm(a) === trimNorm(r) && engKey(a).replace(/[^|]*$/, "") === engKey(r).replace(/[^|]*$/, "") && num(a.nefah_manoa) === num(r.nefah_manoa) && Math.abs(num(a.koah_sus) - num(r.koah_sus)) <= Math.max(2, num(r.koah_sus) * 0.02);
   const list0 = []; for (const l of sorted) { const p = list0.find(x => twin(x[0], l[0])); if (p) p.push(...l); else list0.push(l.slice()); }
   // two names from the same importer with the same registered specification and price (LE / LIMITED ED., S LINE / S-LINE, blank / STANDARD)
   // are one version: one row carrying both names, since nothing the comparison shows would differ between them
   const list = []; for (const l of list0) { const p = list.find(x => specKey(x[0]) === specKey(l[0]) && impName(x[0].shem_yevuan) === impName(l[0].shem_yevuan)); if (p) { p.push(...l); const n = trimLabel(l[0]); if (n && !p[0]._names.includes(n)) p[0]._names.push(n); } else { l[0] = {...l[0], _names: [trimLabel(l[0])].filter(Boolean)}; list.push(l.slice()); } }
   for (const l of list) if (l[0]._names.length > 1) l[0]._alias = l[0]._names.sort((a, b) => b.length - a.length).join(" / ");
-  const codey = list.length > 12 && list.filter(l => /\d/.test(trimNorm(l[0])) && trimNorm(l[0]).length >= 6).length > list.length / 2;
+  const nms = [...new Set(list.map(l => trimNorm(l[0])))], codey = nms.length > 12 && nms.filter(n => /\d/.test(n) && n.length >= 6).length > nms.length / 2;
   if (codey) return showModelByEngine(y);
   // The register lists every importer's type approval, so a Corolla 2026 shows the official importer's two versions next to fifteen
   // parallel-import ones. The importer with most cars of this model and year on the road is the official one: its versions come
@@ -5980,7 +5985,7 @@ function showModel(y){
   $("#compareMsg").textContent = "";
   const row = (l, i) => {
     const r = l[0], dt = driveType(rowD(r)), green = dt && ["ev", "phev", "hybrid"].includes(dt.k);
-    const gear = !empty(r.automatic_ind) && !yes(r.automatic_ind) ? "ידנית" : "";
+    const gear = [manual(r), awd(r)].filter(Boolean).join(" · ");
     const name = trimLabel(r), hp = isNum(r.koah_sus) && num(r.koah_sus) > 0 ? `${fmtN(r.koah_sus)} כ״ס` : "";   // electric cars are often registered without horsepower
     const eng = [dt && dt.k !== "ev" ? litres(r) : "", dt ? dt.label : "", hp, gear].filter(Boolean).join(" · ");
     return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive ${green ? "green" : ""}">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b><bdi>${esc(name || hp || "גרסה בסיסית")}</bdi></b><small>${esc(name ? eng : [gear].filter(Boolean).join(" · ") || eng)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
@@ -6017,7 +6022,7 @@ function showModelByEngine(y){
     + `<div class="qsec">${mResults.length > 1 ? "איזה מנוע?" : "מנוע"}</div>`
     + mResults.map((l, i) => {
       const r = l[0], dt = driveType(rowD(r)), green = dt && ["ev", "phev", "hybrid"].includes(dt.k);
-      const gear = !empty(r.automatic_ind) && !yes(r.automatic_ind) ? "ידנית" : "";
+      const gear = [manual(r), awd(r)].filter(Boolean).join(" · ");
       const trims = [gear, l.length > 1 ? `${l.length} רמות גימור` : String(r.ramat_gimur || "").trim()];
       return `<button type="button" class="row eng" data-mi="${i}">${dt ? `<span class="pill drive ${green ? "green" : ""}">${ico(green ? "bolt" : "fuel")}${dt.label}</span>` : ""}<span class="t"><b>${posN(r.koah_sus) ? `${fmtN(r.koah_sus)} כ״ס` : "גרסה"}</b><small>${joinIsolated(trims)}</small></span><span class="qadd" aria-label="הוספה">${ico("plus")}</span></button>`;
     }).join("");
@@ -6039,7 +6044,7 @@ async function loadSimilar(D){
   if (!body || isNaN(y)) return;
   const f = {shnat_yitzur: y, merkav: body}; if (!empty(w.technologiat_hanaa_nm)) f.technologiat_hanaa_nm = w.technologiat_hanaa_nm;
   let rows = [];
-  try { rows = await ds(MODEL_SETS.wltp, f, 1000); } catch {}
+  try { rows = await ds(MODEL_SETS.wltp, f, 3000); } catch {}   // up to 2,469 rows in one year, body and drive (12/2026)
   if (!rows.length) return;
   await loadModelIndex().catch(() => null); await loadModelStats().catch(() => null);
   // the segment is told by price: a Tiggo 7 is compared with a Jaecoo 7, not with a car that merely weighs the same
@@ -6125,7 +6130,8 @@ function renderCompare(){
     ["שנת ייצור", D => num(D.v.shnat_yitzur), "hi", "", true],
     ["כוח (כ״ס)", D => nf(D.w, "koah_sus"), "hi", ""],
     ["נפח מנוע (סמ״ק)", D => pos(specCc(D)), null, ""],
-    ["דלק", D => D.pick(D.v.sug_delek_nm, D.w.delek_nm)],
+    // the register writes a regular hybrid's fuel as petrol: 344,607 hybrids stood here as "בנזין"
+    ["דלק", D => { const f = String([D.v.sug_delek_nm, D.w.delek_nm].find(x => !empty(x) && !/לא ידוע/.test(x)) || ""), k = (driveType(D) || {}).k; return k === "hybrid" && !/חשמל/.test(f) ? ["היברידי", f].filter(Boolean).join(" · ") : f; }],
     ["תיבת הילוכים", gear],
     ["הנעה", specDrive],
     ["גרירה עם בלמים (ק״ג)", D => tow(D, "b"), "hi", ""],
@@ -7756,10 +7762,10 @@ function msCohort(D){
   if (!MSTATS || D.kind === "model") return null;
   const t = msFold(D), y = num(D.v.shnat_yitzur);
   // the folded count covers every version of the base model (CIVIC HYBRID counts all CIVIC): fam names that group when it is wider than the car's own name
-  const fam = normModel(D.v.kinuy_mishari), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
+  const fam = cleanModelName(normModel(D.v.kinuy_mishari)), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
   if (t && t.n + t.c >= POP_MIN) return {n: t.n, c: t.c, km: t.kW && y <= kmMaxYear() ? Math.round(t.kS / t.kW) : null, own: t.oW ? t.oS / t.oW : null, rec: t.n ? t.rS / t.n : 0, year: y, fam: fam !== own ? fam : ""};
   const k = msKey(D), m = k && MSTATS.m[k], row = m && y && m.y[y];
-  return row ? {n: row[0], c: row[1], km: y <= kmMaxYear() ? row[2] : null, own: row[3], rec: row[4], year: y} : null;
+  return row && row[0] + row[1] >= POP_MIN ? {n: row[0], c: row[1], km: y <= kmMaxYear() ? row[2] : null, own: row[3], rec: row[4], year: y} : null;
 }
 function msYearAvg(y){
   if (!MSTATS) return null;
@@ -7772,14 +7778,16 @@ function msYearAvg(y){
 /* Cars of one model and production year across every factory country and technical variant (the ministry's count
    dataset is split per variant, so one trim of a new model can show a handful of cars; model names are folded with normModel). Maker = first word of the
    name, because the registry appends the factory country ("טויוטה יפן", "קיה ד. קוריאה"). */
+// one model by the picker's own family name: RAV 4, RAV4 and TOYOTA RAV4 gave three counts of one model and year (5,354, 1,513 and none, of 7,044)
+const msName = m => modelBase(cleanModelName(normModel(m)));
 function msFold(D){
   if (!MSTATS || !D || !D.v) return null;
-  const mk = String(D.v.tozeret_nm || D.make || "").trim().split(/\s+/)[0], md = normModel(D.v.kinuy_mishari), y = num(D.v.shnat_yitzur);
+  const mk = String(D.v.tozeret_nm || D.make || "").trim().split(/\s+/)[0], md = msName(D.v.kinuy_mishari), y = num(D.v.shnat_yitzur);
   if (!mk || !md || !y) return null;
   if (!MSTATS._pop) {
     MSTATS._pop = {};
     for (const [k, m] of Object.entries(MSTATS.m)) {
-      const key = String(m.name || "").trim().split(/\s+/)[0] + "|" + normModel(k.slice(k.indexOf("|") + 1));
+      const key = String(m.name || "").trim().split(/\s+/)[0] + "|" + msName(k.slice(k.indexOf("|") + 1));
       for (const [yy, r] of Object.entries(m.y)) {
         const t = (MSTATS._pop[key + "|" + yy] ||= {n: 0, c: 0, kS: 0, kW: 0, oS: 0, oW: 0, rS: 0});
         t.n += r[0]; t.c += r[1]; t.rS += r[4] * r[0];
