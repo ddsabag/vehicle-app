@@ -123,6 +123,15 @@ for (const [k, list] of per) {
   e[10] ||= 0; e[11] = kg && kgNow && Math.abs(kgNow / kg - 1) > 0.03 ? ten(kgNow) : 0; e[12] = best.length && Math.max(...best) !== e[3] ? Math.max(...best) : 0;
   while (e.length > 7 && !e[e.length - 1]) e.pop();
 }
+// the bodies a name's cars have, with their cars, when they are not the one body of the row (e[5], the newest years'): for the model pages
+const bods = new Map();
+for (const [c, n] of act) { const any = c.slice(0, c.lastIndexOf("|")), k = named.get(c) || named.get(any), b = (spec.get(c) || last.get(any) || {}).bd; if (k && n && b) { const m = bods.get(k) || bods.set(k, new Map()).get(k); m.set(b, (m.get(b) || 0) + n); } }
+for (const [k, m] of bods) {
+  const e = acc.get(k), all = [...m.values()].reduce((a, n) => a + n, 0), l = [...m].filter(([, n]) => n >= 0.03 * all).sort((a, b) => b[1] - a[1]);
+  if (!e || all < 300 || l.length === 1 && l[0][0] === e[5]) continue;
+  while (e.length < 13) e.push(e.length === 5 || e.length === 6 ? "" : 0);
+  e[13] = l.map(x => x.join(":")).join("|");
+}
 const all = [...acc.values()].filter(e => e[3] > 0), rows = all.filter(e => !notAName(e[1])).sort((a, b) => a[0].localeCompare(b[0], "he") || a[1].localeCompare(b[1]));
 // what does not count, for the run's log: rows of this year and the last one (never the importer's name: many are private people)
 const recent = m => [...m].filter(([a]) => a.y >= YEAR - 1);
