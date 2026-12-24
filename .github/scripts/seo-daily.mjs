@@ -1,10 +1,15 @@
-// Daily Google Search digest to Telegram: impressions, clicks, CTR, position, top queries and pages, split by page type.
+// Weekly Google Search digest for the SEO thread's Monday round (until 22.12.2026 every day, to Telegram, where nobody saw it): impressions,
+// clicks, position, top queries and pages, split by page type.
 // Search Console numbers arrive about 2-3 days late, so the digest reports the latest day that has data and says which day it is.
-// DRY_RUN=1 prints instead of sending. Alerts and digest go to Telegram only.
-// Mondays: SEO_WEEKLY names a file with the weekly ranking report (analytics/seo_track.py --out, the job before this one); it is added at the end of
-// the digest, so Monday has one SEO message. Too long for one Telegram message, or the digest itself failed: the weekly part goes as its own silent message.
+// SEO_DIGEST_OUT names the file it writes: the text, sealed with the public key of .github/seo-data.pub.pem (the repository is public; the private
+// key is outside it, seo-key/decrypt.mjs). The job "save" of seo-daily.yml stores it on the branch seo-track.
+// DRY_RUN=1 prints the text instead, with every digit masked (the Actions log is public: no business numbers in it).
+// SEO_WEEKLY names a file with the weekly ranking report (analytics/seo_track.py --out, the job before this one); it goes at the end of the text.
+// A digest that could not be built is told through the alert router (seo:error), and the ranking report is still stored.
 import crypto from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { msg, heError } from "./tg-text.mjs";   // the Telegram standard of 24.10: class line, plain Hebrew, what to do, English folded
 const DRY = process.env.DRY_RUN === "1", SITE = "sc-domain:luchit.app", ORIGIN = "https://luchit.app/";
 const sa = JSON.parse(process.env.GA_SERVICE_ACCOUNT_JSON || "null");
 if (!sa) { console.log("no service account secret, nothing to do"); process.exit(0); }
@@ -19,33 +24,47 @@ async function token() {
   return (await r.json()).access_token;
 }
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-async function telegram(text, silent = false) {
+// route = [level, key] for the alert router (alert.mjs, Dudu 25.10 "כן": every sender goes through it): a failed run is "day". Without the
+// router, or when it hands back, the direct send runs.
+async function telegram(text, silent = false, route = null) {
   const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-  if (DRY || !tok || !chat) { console.log("--- Telegram (" + (DRY ? "dry run" : "no credentials") + ") ---\n" + text); return DRY; }
+  if (DRY || !tok || !chat) { console.log("--- Telegram (" + (DRY ? "dry run" : "no credentials") + ", digits masked) ---\n" + String(text).replace(/\d/g, "#")); return DRY; }
+  if (route) {
+    let router = null; try { router = await import("./alert.mjs"); } catch {}
+    if (router) { const r = await router.alert(route[0], route[1], text, "https://search.google.com/search-console", { today: silent ? "silent" : "loud", legacy: () => direct(text, silent) }); return !!r?.delivered; }
+  }
+  return direct(text, silent);
+}
+// the report ran: an open "did not run" alert (seo:error) is closed and told once, quietly, by the router ("✅ בוצע · חזר לתקין")
+async function reportRan() {
+  if (DRY) return;
+  let router = null; try { router = await import("./alert.mjs"); } catch {}
+  if (router) console.log("error alert closed:", await router.resolve(["seo:error"]));
+}
+async function direct(text, silent) {
+  const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: silent }) });
   if (!r.ok) console.log("telegram failed", r.status);
   return r.ok;
 }
-let WEEKLY = "";   // the Monday weekly ranking report, plain text ("" on other days)
-if (process.env.SEO_WEEKLY) { try { WEEKLY = readFileSync(process.env.SEO_WEEKLY, "utf8").trim(); } catch (e) { console.log("no weekly report:", e.message); } }
-const weeklyAlone = () => telegram(esc(WEEKLY), true);   // silent, like the SEO tracker message it replaces
-// Re-run of a Monday run whose daily part was already delivered (Re-run failed jobs also re-runs this job when the weekly part failed):
-// SEO_DIGEST_SENT=1 sends only the weekly report, as re-running SEO tracker did, never the same digest twice (also a manual weekly_only run, as running SEO tracker did). SEO_SENT_MARK names the file
-// written once the daily part is delivered (the workflow keeps it for the run's later attempts).
-const markSent = () => { if (process.env.SEO_SENT_MARK && !DRY) try { writeFileSync(process.env.SEO_SENT_MARK, new Date().toISOString()); } catch (e) { console.log("could not mark the digest sent:", e.message); } };
-if (process.env.SEO_DIGEST_SENT === "1") {
-  if (!WEEKLY) { console.log("the digest was already sent in an earlier attempt of this run (or a manual weekly_only run) and there is no weekly report: nothing to send"); process.exit(0); }
-  console.log("the digest was already sent in an earlier attempt of this run (or a manual weekly_only run): sending only the weekly report");
-  process.exit((await weeklyAlone()) ? 0 : 1);
-}
-// the digest with the weekly report at the end; split in two when that is longer than one Telegram message (4096 characters)
-async function sendDigest(text, silent) {
-  const one = WEEKLY ? text + "\n\n" + esc(WEEKLY) : text;
-  if (!WEEKLY || one.length <= 4000) { const ok = await telegram(one, silent); if (ok) markSent(); return ok; }
-  const a = await telegram(text, silent);
-  if (a) markSent();
-  return (await weeklyAlone()) && a;
+let WEEKLY = "";   // the weekly ranking report, plain text ("" when its job failed)
+// a .enc report is sealed by seo_track.py (AES-256-GCM, key = sha256 of a label and the service account's private key; nonce 12 + data + tag 16)
+const unseal = blob => { const raw = Buffer.from(blob, "base64"), key = crypto.createHash("sha256").update("luchit seo-track v1\n" + sa.private_key).digest();
+  const d = crypto.createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12)); d.setAuthTag(raw.subarray(raw.length - 16));
+  return Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]).toString("utf8"); };
+if (process.env.SEO_WEEKLY) { try { const t = readFileSync(process.env.SEO_WEEKLY, "utf8").trim(); WEEKLY = (process.env.SEO_WEEKLY.endsWith(".enc") ? unseal(t) : t).trim(); } catch (e) { console.log("no weekly report:", e.message); } }
+// the week's text: the digest, then the ranking report. Sealed as the other private outputs are (AES-256-GCM, its key sealed with RSA-OAEP); "at" stays readable
+const plain = t => String(t).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+function keep(digest) {
+  const text = [plain(digest), WEEKLY || "דוח הדירוג השבועי לא נבנה השבוע, הבנייה שלו נכשלה."].join("\n\n"), at = new Date().toISOString(), out = process.env.SEO_DIGEST_OUT;
+  if (DRY || !out) { console.log("--- the week's text (" + (DRY ? "dry run" : "no SEO_DIGEST_OUT") + ", digits masked) ---\n" + text.replace(/\d/g, "#")); return; }
+  const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
+  const data = Buffer.concat([ci.update(JSON.stringify({ at, text })), ci.final()]);
+  const ek = crypto.publicEncrypt({ key: readFileSync(new URL("../seo-data.pub.pem", import.meta.url), "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, k);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify({ v: 1, at, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: ci.getAuthTag().toString("base64"), data: data.toString("base64") }));
+  console.log("the week's text is sealed in", out);
 }
 const iso = d => d.toISOString().slice(0, 10), addDays = (s, n) => iso(new Date(Date.parse(s + "T00:00:00Z") + n * 864e5));
 const dm = s => s.slice(8) + "." + s.slice(5, 7);
@@ -62,12 +81,12 @@ const pagePath = u => u.replace(ORIGIN, "/");
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const ilDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
 const ilStart = day => { for (const h of [3, 2]) { const t = Date.parse(day + "T00:00:00Z") - h * 3600e3; if (ilDay(t) === day && ilDay(t - 1) !== day) return new Date(t).toISOString(); } return day + "T00:00:00Z"; };
-async function cfVisits(day) {   // real visits to the site on one Israel day, from Cloudflare Web Analytics; null when unavailable (never a made-up 0)
+async function cfVisits(from, to) {   // real visits to the site on these Israel days, from Cloudflare Web Analytics; null when unavailable (never a made-up 0)
   const tok = process.env.CF_API_TOKEN, acc = process.env.CF_ACCOUNT_ID;
   if (!tok || !acc) return null;
   try {
     const qry = "query($acc:String!,$f:AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject){viewer{accounts(filter:{accountTag:$acc}){rumPageloadEventsAdaptiveGroups(filter:$f,limit:1){count sum{visits}}}}}";
-    const f = { AND: [{ datetime_geq: ilStart(day), datetime_lt: ilStart(addDays(day, 1)) }, { siteTag_in: CF_SITES }, { requestPath_notlike: "/live%" }, { userAgentBrowser_neq: "ChromeHeadless" }] };
+    const f = { AND: [{ datetime_geq: ilStart(from), datetime_lt: ilStart(addDays(to, 1)) }, { siteTag_in: CF_SITES }, { requestPath_notlike: "/live%" }, { userAgentBrowser_neq: "ChromeHeadless" }] };
     const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ query: qry, variables: { acc, f } }) });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || j.errors) { console.log("cloudflare visits unavailable:", r.status); return null; }
@@ -89,8 +108,9 @@ try {
   const end = addDays(iso(new Date()), -1), start = addDays(end, -20);
   const days = (await q({ startDate: start, endDate: end, dimensions: ["date"] })).map(r => ({ d: r.keys[0], c: r.clicks, i: r.impressions, p: r.position })).sort((a, b) => a.d.localeCompare(b.d));
   if (!days.length) {
-    const ok = await sendDigest("📈 <b>לוחית בגוגל, עדכון יומי</b>\n\nעדיין אין נתוני חיפוש ב-Search Console. גוגל מתחיל להציג חשיפות אחרי כמה ימים מהגשת מפת האתר, והנתונים מתעכבים בכ-2 עד 3 ימים. אעדכן כשיופיעו.", true);
-    process.exit(WEEKLY && !ok ? 1 : 0);   // a weekly report that was not delivered fails the run (and its state is not saved), as SEO tracker did
+    await reportRan();
+    keep("📈 לוחית בגוגל: אין נתוני חיפוש ל-20 הימים האחרונים. הנתונים מתעכבים בכ-2 עד 3 ימים.");
+    process.exit(0);
   }
   const last = days[days.length - 1];
   const win = (a, b) => days.filter(x => x.d >= a && x.d <= b).reduce((s, x) => ({ c: s.c + x.c, i: s.i + x.i, pw: s.pw + x.p * x.i }), { c: 0, i: 0, pw: 0 });
@@ -108,14 +128,12 @@ try {
   const total = await sitemapCount();
   const older = new Set((await q({ startDate: addDays(last.d, -27), endDate: addDays(last.d, -7), dimensions: ["query"], rowLimit: 1000 })).map(r => r.keys[0]));
   const fresh = (await q({ startDate: a7, endDate: last.d, dimensions: ["query"], rowLimit: 1000 })).filter(r => !older.has(r.keys[0])).sort((x, y) => y.impressions - x.impressions).slice(0, 3);
-  const yday = addDays(ilDay(Date.now()), -1), visits = await cfVisits(yday);
+  const yday = addDays(ilDay(Date.now()), -1), visits = await cfVisits(addDays(yday, -6), yday);
   const topClick = [...pgAll].filter(r => r.clicks > 0).sort((x, y) => y.clicks - x.clicks)[0];
-  const sunday = new Date().getUTCDay() === 0;
   const pageNo = w => w.i ? Math.ceil(Number(pos(w)) / 10) : null;
   const verdict = !cur.i ? "האתר עדיין לא מופיע בתוצאות החיפוש של גוגל."
     : !cur.c ? "האתר כבר מופיע בגוגל, אבל עדיין אף אחד לא נכנס דרכו. בתחילת הדרך זה צפוי."
     : `האתר מקבל כניסות מגוגל: ${n(cur.c)} ב-7 הימים האחרונים.`;
-  // Daily view: the verdict, four numbers, and only what changed. Position, page-type split and the glossary are for Sundays.
   const lines = [
     `📈 <b>לוחית בגוגל</b> · נתוני ${dm(last.d)} <i>(גוגל מתעכב 2 עד 3 ימים)</i>`,
     "",
@@ -125,21 +143,19 @@ try {
     `👆 נכנסו דרך גוגל: ${n(cur.c)}${arrow(pctChange(cur.c, prev.c))}`,
     `📚 דפים שגוגל מציג: ${n(seen28.size)}${total ? ` מתוך ${n(total)}` : ""}`,
   ];
-  if (visits !== null) lines.push(`🌐 ביקורים באתר אתמול, מכל המקורות: ${n(visits)}`);
+  if (visits !== null) lines.push(`🌐 ביקורים באתר מכל המקורות: ${n(visits)} <i>(7 ימים, עד אתמול)</i>`);
   if (qs.length) lines.push("", "<b>מה חיפשו כשהאתר הופיע</b>", ...qs.slice(0, 3).map(r => `• ${esc(r.keys[0])}: ${n(r.impressions)}${r.clicks ? `, ${n(r.clicks)} נכנסו` : ""}`));
   if (fresh.length) lines.push("", "<b>חדש השבוע</b>", ...fresh.map(r => `• ${esc(r.keys[0])}: ${n(r.impressions)}`));
   if (topClick) lines.push("", `<b>הדף שהכניס הכי הרבה:</b> ${esc(pagePath(topClick.keys[0]))} (${n(topClick.clicks)})`);
-  if (sunday) {
-    lines.push("", "<b>סיכום שבועי</b>", `📍 מקום ממוצע: ${pos(cur)}${pageNo(cur) ? ` (עמוד ${pageNo(cur)} בתוצאות)` : ""}`);
-    const secLine = SECTIONS.filter(([k]) => sec[k]).map(([k, l]) => `${l} ${n(sec[k])}`).join(" · ");
-    if (secLine) lines.push(`הופענו לפי סוג דף: ${secLine}`);
-    lines.push("", "<i>הופעה = האתר הוצג למישהו בתוצאות. כניסה = הוא לחץ עליו. עמוד ראשון בגוגל = מקומות 1 עד 10.</i>");
-  }
-  const ok = await sendDigest(lines.join("\n"), true);
-  process.exit(ok ? 0 : 1);
+  lines.push("", `📍 מקום ממוצע: ${pos(cur)}${pageNo(cur) ? ` (עמוד ${pageNo(cur)} בתוצאות)` : ""}`);
+  const secLine = SECTIONS.filter(([k]) => sec[k]).map(([k, l]) => `${l} ${n(sec[k])}`).join(" · ");
+  if (secLine) lines.push(`הופענו לפי סוג דף: ${secLine}`);
+  await reportRan();
+  keep(lines.join("\n"));
 } catch (e) {
-  let ok = await telegram(`⚠️ <b>הדוח היומי מ-Search Console לא הצליח לרוץ</b>\nהסיבה: ${esc(String(e.message || e).slice(0, 300))}\nהבדיקה תרוץ שוב מחר. אם זה חוזר, כנראה שחשבון השירות אינו מחובר לנכס luchit.app ב-Search Console (הרשאת Restricted מספיקה) או ש-Google Search Console API כבוי בפרויקט.`);
-  if (ok) markSent();   // that error message stands for the day's digest: a re-run sends only the weekly report
-  if (WEEKLY) ok = (await weeklyAlone()) && ok;   // the weekly report was built by its own job: still deliver it, silently and apart from the loud error
+  const raw = String(e.message || e).slice(0, 300), why = heError(raw).split("\n<blockquote")[0];
+  const ok = await telegram(msg({ kind: "today", area: "seo", title: "הסיכום השבועי מגוגל לא הצליח לרוץ", text: why + (WEEKLY ? " דוח הדירוג השבועי נשמר בכל מקרה." : ""),
+    what: "אם זה חוזר גם בשבוע הבא, לכתוב לי בשרשור SEO. סיבה נפוצה: חשבון השירות הוסר מהנכס luchit.app ב-Search Console (מספיקה הרשאה מוגבלת, Restricted), או ש-Search Console API כבוי בפרויקט.", raw }), false, ["day", "seo:error"]);
+  keep("הסיכום עצמו לא נבנה השבוע: " + why);
   process.exit(ok ? 0 : 1);
 }

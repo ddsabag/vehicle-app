@@ -1,4 +1,4 @@
-// Daily health check of the data.gov.il datasets the app reads: availability, latency, schema drift, freshness.
+// Daily health check of the data.gov.il datasets the app reads: availability, latency, freshness (a removed column is noted; Data guard reports it).
 // Sends a Telegram alert on any failure (needs TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). DRY_RUN=1 prints instead of sending.
 // Part of Ministry watch: what it reads that the app's status.json also needs (unfiltered row counts, last-update stamps) is handed to status.mjs
 // as the step output "seen", so each dataset is asked once a day (see status.mjs for the format).
@@ -6,6 +6,7 @@ import { appendFileSync } from "node:fs";
 import { ilTime } from "./notify.mjs";
 import { flash } from "./flash.mjs";
 import { SETS, SAMPLE_PLATE } from "./datasets.mjs";
+import { msg, heError } from "./tg-text.mjs";
 const API = "https://data.gov.il/api/3/action/";
 const SLOW_MS = 5000, TIMEOUT_MS = 20000;
 const DRY = process.env.DRY_RUN === "1";
@@ -34,6 +35,9 @@ async function call(action, params) {
 // one retry so a single network blip does not page anyone
 async function withRetry(fn) { try { return await fn(); } catch (e) { await sleep(3000); return fn(); } }
 
+// the Hebrew sentence of a raw error (tg-text.mjs heError) without its folded block: the raw texts are folded once, at the end of the message
+const heOnly = raw => heError(raw).split("\n<blockquote")[0];
+const raws = [];
 async function check(s) {
   const problems = [], notes = [];
   let ms = 0;
@@ -47,14 +51,16 @@ async function check(s) {
     if (!s.filters) sawCount(s, total > 0, total);
     const have = new Set((r.fields || []).map(f => f.id));
     if (ms > SLOW_MS) problems.push(`תגובה איטית: ${(ms / 1000).toFixed(1)} שניות (סף ${SLOW_MS / 1000})`);
+    // a removed column is Data guard's to report (once, with the build gate; it covers every field listed here): only noted here, so
+    // one schema change is not told twice the same morning and again every day after
     const missing = s.fields.filter(f => !have.has(f));
-    if (missing.length) problems.push(`שינוי סכמה, שדות חסרים: ${missing.join(", ")}`);
+    if (missing.length) notes.push(`שדות חסרים (Data guard מדווח): ${missing.join(", ")}`);
     if (total === 0) (s.expectEmpty ? notes : problems).push(s.expectEmpty ? "ריק (" + s.expectEmpty + ")" : (s.filters ? `המאגר לא החזיר תוצאה לרכב בדיקה שידוע שהוא רשום בו (${SAMPLE_PLATE})` : "המאגר ריק"));
     else if (rec && s.fields.every(f => have.has(f))) {
       const empty = s.fields.filter(f => rec[f] === null || rec[f] === undefined || rec[f] === "").filter(f => f !== "tokef_dt" && f !== "kosher_grira_im_blamim");
       if (empty.length && s.filters) problems.push(`שדות מפתח ריקים ברשומת הבדיקה: ${empty.join(", ")}`);
     }
-  } catch (e) { problems.push(`${e.name === "TimeoutError" ? "פג הזמן (" + TIMEOUT_MS / 1000 + " שניות)" : e.message}`); ms = e.ms ?? ms; }
+  } catch (e) { problems.push(e.name === "TimeoutError" ? "המאגר לא ענה תוך " + TIMEOUT_MS / 1000 + " שניות" : heOnly(e.message)); raws.push(`${s.key}: ${e.message}`); ms = e.ms ?? ms; }
   // freshness
   try {
     const { j } = await withRetry(() => call("resource_show", { id: s.id }));
@@ -66,12 +72,18 @@ async function check(s) {
       if (age > s.maxAge && !s.expectEmpty) problems.push(`נתונים ישנים: עודכן לפני ${Math.floor(age)} ימים (סף ${s.maxAge}), ${lm.slice(0, 10)}`);
       notes.push(`עודכן ${lm.slice(0, 10)}`);
     }
-  } catch (e) { if (!s.expectEmpty) problems.push("לא ניתן לקרוא חותמת עדכון: " + e.message); }
+  } catch (e) { if (!s.expectEmpty) { problems.push("לא הצלחנו לקרוא מתי המאגר עודכן: " + heOnly(e.message)); raws.push(`${s.key} resource_show: ${e.message}`); } }
   return { ...s, ms, problems, notes };
 }
 
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-async function telegram(text) {
+// through the alert router (alert.mjs, key ministry:<dataset keys> or checker:data-health); the direct send stays the fallback
+async function telegram(text, key) {
+  let router = null; try { router = await import("./alert.mjs"); } catch { /* direct below */ }
+  if (router) return !!(await router.alert("day", key, text, process.env.RUN_URL || "", { today: "loud", legacy: () => direct(text) })).delivered;
+  return direct(text);
+}
+async function direct(text) {
   await flash("data", "alert", text);
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   if (DRY || !token || !chat) { console.log("--- Telegram (" + (DRY ? "dry run" : "no credentials") + ") ---\n" + text); return DRY; }
@@ -81,14 +93,33 @@ async function telegram(text) {
   return r.ok;
 }
 
+// the check ran, so its own crash alert is over; a ministry item closes once every register it names answers again (the router tells it once,
+// "✅ בוצע · חזר לתקין"). An item whose registers still fail stays open, and resolve() matches by prefix, so a key that is the start of a
+// still-open one is left too
+export function healthyKeys(open, badIds) {
+  const ministry = open.filter(k => k.startsWith("ministry:")), fine = ministry.filter(k => k.slice(9).split("+").every(id => !badIds.includes(id)));
+  return [...fine.filter(k => !ministry.some(o => !fine.includes(o) && o.startsWith(k))), "checker:data-health"];
+}
+async function closeHealthy(bad) {
+  if (DRY) return;
+  let router = null; try { router = await import("./alert.mjs"); } catch { return; }
+  try {
+    const s = await router.readState(), open = Object.entries((s && s.items) || {}).filter(([, it]) => it && it.open).map(([k]) => k);
+    const n = await router.resolve(healthyKeys(open, bad.map(r => r.key)));
+    if (n) console.log(`closed ${n} alert(s)`);
+  } catch { /* the morning ledger still lists it */ }
+}
+
 const failText = (bad, total) => {
-  const lines = bad.map(r => `❌ <b>${esc(r.title)}</b>\n${r.problems.map(p => "• " + esc(p)).join("\n")}${r.impact ? "\nהשפעה על המשתמשים: " + esc(r.impact) + "." : ""}`);
-  return `⚠️ <b>לוחית: מאגר של משרד התחבורה לא תקין</b>\n${bad.length} מתוך ${total} מאגרים נכשלו בבדיקה, גם אחרי 3 ניסיונות בהפרש של כשתי דקות.\n\n${lines.join("\n\n")}\n\nמה לעשות: בדרך כלל כלום. המאגרים נמצאים אצל משרד התחבורה וחוזרים לעבוד בעצמם, בדרך כלל תוך שעות. אם ההתראה חוזרת גם מחר, כתבו לי ואבדוק.\n\nזמן: ${ilTime()} (שעון ישראל)`;
+  const lines = bad.map(r => `❌ <b>${esc(r.title)}</b>\n${r.problems.map(p => "• " + esc(p)).join("\n")}${r.impact ? "\nמה זה אומר למשתמשים: " + esc(r.impact) + "." : ""}`);
+  return msg({ kind: "today", area: "data", title: "מאגר של משרד התחבורה לא תקין",
+    text: `${bad.length} מתוך ${total} מאגרים נכשלו בבדיקה, גם אחרי 3 ניסיונות בהפרש של כשתי דקות. זו תקלה אצל משרד התחבורה, והמאגרים חוזרים לעבוד בעצמם, בדרך כלל תוך כמה שעות.\n\n${lines.join("\n\n")}\n\nזמן: ${ilTime()} (שעון ישראל)`,
+    what: "כלום. אם זה חוזר, זה עובר לבד לטיפול בשרשור \"נתונים ואמינות\".", raw: raws.slice(-6).join("; ") });
 };
 // PREVIEW=1 sends a clearly labelled sample of the alert, to check the wording on the phone
 if (process.env.PREVIEW === "1") {
   const fake = [{ ...SETS[0], problems: ["המאגר לא החזיר תוצאה לרכב בדיקה שידוע שהוא רשום בו (דוגמה)"], notes: [] }];
-  await telegram("🧪 <b>הודעת בדיקה, אין תקלה אמיתית</b>\n\n" + failText(fake, SETS.length));
+  await direct("🧪 <b>הודעת בדיקה, אין תקלה אמיתית</b>\n\n" + failText(fake, SETS.length));
   process.exit(0);
 }
 // a ministry dataset sometimes answers "nothing" for a few minutes and then recovers by itself: look again before waking anyone up
@@ -102,11 +133,14 @@ try {
   }
 } catch (e) { crash = e; }
 emitSeen();   // before any alert or exit, so the status snapshot gets what was read even when this check fails
-if (crash) { const e = crash; await telegram(`⚠️ <b>בדיקת בריאות הנתונים קרסה</b>\nהבדיקה היומית של מאגרי משרד התחבורה לא הצליחה לרוץ, ולכן לא ברור אם המאגרים תקינים. זו תקלה בבדיקה עצמה ולא בהכרח באפליקציה.\nפירוט: ${esc(e.message)}\n\nמה לעשות: בדרך כלל כלום. אם זה חוזר מחר, כתבו לי.\n\nזמן: ${ilTime()} (שעון ישראל)`); process.exit(1); }
+if (crash) { const e = crash; await telegram(msg({ kind: "today", area: "data", title: "הבדיקה היומית של מאגרי משרד התחבורה קרסה",
+  text: `${heOnly(e.message)} לכן הבוקר לא ברור אם המאגרים תקינים. זו תקלה בבדיקה עצמה, לא באפליקציה.\nזמן: ${ilTime()} (שעון ישראל)`,
+  what: "כלום. אם זה חוזר, זה עובר לבד לטיפול בשרשור \"נתונים ואמינות\".", raw: e.stack || e.message }), "checker:data-health"); process.exit(1); }
 
 for (const r of results) console.log(`${r.problems.length ? "FAIL" : "ok  "} ${r.key.padEnd(13)} ${String(r.ms).padStart(5)}ms ${[...r.problems, ...r.notes].join(" | ")}`);
+await closeHealthy(bad);
 if (bad.length) {
   // the alert reached Telegram: finish green, so GitHub does not also send its own "workflow failed" mail; a failed send keeps the red run as a fallback
-  process.exit((await telegram(failText(bad, results.length))) ? 0 : 1);
+  process.exit((await telegram(failText(bad, results.length), "ministry:" + bad.map(r => r.key).join("+").slice(0, 80))) ? 0 : 1);
 }
 console.log("all datasets healthy");

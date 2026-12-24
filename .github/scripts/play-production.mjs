@@ -6,20 +6,25 @@
 //     Console). Never a version that is not above the one on Production, never over a rollout that is still running.
 //     FULL=1 (the owner asked for all users at once): the build goes to all users, no staged rollout and so no automatic halt; an older
 //     rollout that is still running is replaced by it, and the same build running at a fraction goes to 100% now.
+//     REPLACE=1 (the owner asked not to wait for the running rollout to reach 100%): a newer build starts at 20% in its place; those who
+//     already have the older one keep it until the new one reaches them, and the completed release still serves everyone else.
 //   auto (release-watch.yml, after the watch): nothing while Google still reviews the rollout (Play's release lifecycle state). Once it is
 //     published: a crash or ANR that is NEW in its build (found by the watch after the rollout was sent) halts it at once; 48 hours after
 //     it was first seen published with no such issue, it goes to 100%. The first look at it published sends one Telegram and starts the 48 h
-//     (state.live in the watch's watch.json).
+//     (state.live in the watch's watch.json). A release sent to all users at once (FULL, or the first one) is followed through the review
+//     the same way, and the first look at it published sends one Telegram; it has no halt and nothing to complete.
 // Every write is checked against these rules before the request leaves the machine (track, build, status, fraction), and read back after
 // the commit. When Play does not answer clearly, nothing is committed (fail closed). Each step sends one Telegram (alert.mjs).
 // Node 20, node: builtins only. Commands:
 //   node play-production.mjs gate      SHIP_TAIL, EVENT, REF, INPUT_MODE -> output mode (on|dry|off)
-//   node play-production.mjs promote   SHIP_SA_JSON, MODE (on|dry), EVENT, RUN_URL, VERSION (optional: the version meant, e.g. 1.34), FULL (1 = all users)
+//   node play-production.mjs promote   SHIP_SA_JSON, MODE (on|dry), EVENT, RUN_URL, VERSION (optional: the version meant, e.g. 1.34), FULL (1 = all users),
+//                                      REPLACE (1 = 20% now in place of an older rollout still running)
 //   node play-production.mjs auto      SHIP_SA_JSON, MODE (on|dry), STATE (the watch's watch.json; mode on writes state.live back)
 //   node play-production.mjs selftest  offline (mocked fetch, virtual clock)
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { jwt, Fail, playFail, gate, PKG, SECRET, TRACK as ALPHA } from "./play-alpha.mjs";
+import { jwt, Fail, playFail, gate, PKG, SECRET, TRACK as ALPHA, escH, whyHe } from "./play-alpha.mjs";
+import { msg } from "./tg-text.mjs";
 
 export const PROD = "production", FRACTION = 0.2, FULL_AFTER_H = 48;   // the only track written here, and the only first fraction
 export const PERM_PROD = "Release to production, exclude devices, and use Play App Signing";
@@ -151,8 +156,9 @@ const WAITING = { IN_REVIEW: "in review at Google", APPROVED_NOT_PUBLISHED: "app
 
 // ---- what to do ----
 // promote: the newest completed Alpha release, onto a production track that already has a completed release and no rollout running
-// (full: all users at once; an older rollout still running is replaced, and the same build running at a fraction goes to 100%)
-export function planPromote(tracks, life = {}, want = "", full = false) {
+// (full: all users at once; an older rollout still running is replaced, and the same build running at a fraction goes to 100%;
+// replace: 20% now in place of an older rollout still running)
+export function planPromote(tracks, life = {}, want = "", full = false, replace = false) {
   const alpha = releasesOf(tracks, ALPHA).filter(r => r.status === "completed").sort((a, b) => top(b) - top(a))[0];
   const prod = releasesOf(tracks, PROD), live = prod.filter(r => r.status === "completed"), running = prod.find(r => r.status === "inProgress");
   const halted = prod.find(r => r.status === "halted"), base = Math.max(0, ...live.map(top));
@@ -163,31 +169,45 @@ export function planPromote(tracks, life = {}, want = "", full = false) {
   if (lifeOf(life[ALPHA], alpha) === "NOT_APPROVED") return { stop: "rejected", vn, he: `${vn} נדחתה בסקירה של Google ב-Alpha` };
   if (running && top(running) === top(alpha)) return full ? { vn, vc: top(alpha), full: true, completes: true, release: clean(running, { status: "completed" }) }
     : { stop: "running", vn, he: `${vn} כבר בהפצה הדרגתית ב-Production` };
-  if (running && !full) return { stop: "busy", vn, he: `${vname(running)} עדיין בהפצה הדרגתית ב-Production: קודם היא צריכה להגיע ל-100% או להיעצר` };
-  if (top(alpha) <= Math.max(base, top(running))) return { stop: "same", vn, he: `${vn} (versionCode ${top(alpha)}) לא חדשה מהגרסה שכבר ב-Production` };
+  if (running && !full && !replace) return { stop: "busy", vn, he: `${vname(running)} עדיין בהפצה הדרגתית ב-Production: קודם היא צריכה להגיע ל-100% או להיעצר` };
+  if (top(alpha) <= Math.max(base, top(running))) return { stop: "same", vn, he: `${vn} לא חדשה מהגרסה שכבר ב-Production` };
   if (halted && top(halted) >= top(alpha)) return { stop: "paused", vn, he: `ההפצה של ${vname(halted)} עצורה ב-Production, ו-${vn} לא חדשה ממנה` };
   const notes = (alpha.releaseNotes || []).filter(n => n?.language && n?.text);
   if (!notes.length) return { stop: "notes", vn, he: `ל-${vn} ב-Alpha אין הערות שחרור` };
   const release = { name: alpha.name, versionCodes: codes(alpha), status: "completed", releaseNotes: notes };
   if (!live.length && !halted) return { vn, vc: top(alpha), first: true, release };
   if (full) return { vn, vc: top(alpha), full: true, release, replaces: running ? vname(running) : halted ? vname(halted) : "", wasRunning: !!running };
-  return { vn, vc: top(alpha), release: { ...release, status: "inProgress", userFraction: FRACTION }, replaces: halted ? vname(halted) : "" };
+  return { vn, vc: top(alpha), release: { ...release, status: "inProgress", userFraction: FRACTION }, replaces: running ? vname(running) : halted ? vname(halted) : "", wasRunning: !!running };
 }
-// auto: the staged rollout on production (if any) and its review state, against what the watch found (state.issues: "<vc>:<issue>" -> first
-// found), when the watch first saw the rollout (state.seen["production:<vc>"], i.e. sent) and when this first saw it published (state.live)
+// auto: the release it follows (followed()) and its review state, against what the watch found (state.issues: "<vc>:<issue>" -> first
+// found), when the watch first saw the release (state.seen["production:<vc>"], i.e. sent) and when this first saw it published (state.live)
 // Review states that need the owner (told once each), and a review that takes longer than SLOW_D days (told once)
 const NOTICE = ["NOT_APPROVED", "APPROVED_NOT_PUBLISHED", "NOT_SENT_FOR_REVIEW", "DRAFT"];
 export const SLOW_D = 7;
+// the staged rollout; else a release to all users not yet seen published here: the newest on the track (nothing newer halted or in draft),
+// first seen by the watch in the last KEEP_D days and not by a run that had lost the watch's state (state.reset: everything on Play looks
+// new then, also a release published long ago)
+export function followed(tracks, state, now) {
+  const prod = releasesOf(tracks, PROD), running = prod.find(r => r.status === "inProgress");
+  if (running) return running;
+  const done = prod.filter(r => r.status === "completed").sort((a, b) => top(b) - top(a))[0];
+  if (!done || prod.some(r => top(r) > top(done))) return null;
+  const key = `${PROD}:${top(done)}`, seen = state?.seen?.[key];
+  return !state?.live?.[key] && seen > (state?.reset ?? -Infinity) && now - seen <= KEEP_D * DAY ? done : null;
+}
 export function planAuto(tracks, state, now, life) {
-  const r = releasesOf(tracks, PROD).find(x => x.status === "inProgress");
+  const r = followed(tracks, state, now);
   if (!r) return { act: "idle" };
-  const vc = top(r), vn = vname(r), key = `${PROD}:${vc}`, st = lifeOf(life, r), seen = state?.seen?.[key];
+  const vc = top(r), vn = vname(r), key = `${PROD}:${vc}`, st = lifeOf(life, r), seen = state?.seen?.[key], all = r.status === "completed";
   if (!st) throw new Fail(`Google Play לא החזיר את מצב הסקירה של ${vn} ב-Production`, "לבדוק את הלוג של Release watch");
-  const base = { vc, vn, key, fraction: r.userFraction || 0 };
+  const base = { vc, vn, key, fraction: all ? 1 : r.userFraction || 0, all };
   if (st !== "PUBLISHED") {
     const say = NOTICE.includes(st) ? st : st === "IN_REVIEW" && seen && now - seen > SLOW_D * DAY ? "SLOW" : "";
     return { act: "wait", ...base, why: WAITING[st] || st, ...(say && !state?.said?.[`${key}:${say}`] ? { say } : {}) };
   }
+  // all users: the first look at it published is told once (state.live), and that is all (no halt, nothing to complete); after a halt here
+  // the owner took it to all users in Play Console
+  if (all) return { act: "live", ...base, out: now, fresh: true, resumed: !!state?.halted?.[key] };
   // the 48 h start at the first look at it published (again after the owner resumed a halted rollout)
   const halted = state?.halted?.[key], out = state?.live?.[key] ?? now, fresh = !state?.live?.[key];
   Object.assign(base, { out, fresh, resumed: !!halted });
@@ -276,12 +296,13 @@ export async function promote() {
       for (const t of [ALPHA, PROD]) try { life[t] = await lifecycle(ctx, t); } catch (e) { note(`the review state of ${t} could not be read: ${String(e?.why || e?.message || e).slice(0, 120)}`); }
       R.tracks = fmt(tracks, life);
       IO.out(`on Play: ${R.tracks}`);
-      const P = planPromote(tracks, life, String(IO.env.VERSION || "").trim().replace(/^v/i, ""), /^(1|true)$/i.test(String(IO.env.FULL || "").trim()));
+      const flag = k => /^(1|true)$/i.test(String(IO.env[k] || "").trim());
+      const P = planPromote(tracks, life, String(IO.env.VERSION || "").trim().replace(/^v/i, ""), flag("FULL"), flag("REPLACE"));
       Object.assign(R, { vn: P.vn || "", vc: P.vc || 0 });
       if (P.stop) { IO.out(`not sent: ${P.stop}`); return { ...R, code: P.stop, why: P.he }; }
       const kind = P.first ? "first" : P.full ? "full" : "start";
       const how = P.first ? "for all users (the first production release)" : P.completes ? "at 100% now (it was running at a fraction)"
-        : P.full ? `for all users at once${P.replaces ? `, replacing ${P.replaces}` : ""}` : `at ${FRACTION * 100}%`;
+        : P.full ? `for all users at once${P.replaces ? `, replacing ${P.replaces}` : ""}` : `at ${FRACTION * 100}%${P.replaces ? `, replacing ${P.replaces}` : ""}`;
       if (ctx.dry) { await probe(ctx, P.release, kind); IO.out(`dry run: would send ${P.vn} (${P.vc}) to ${PROD} ${how}; Play accepted it in an edit that was then deleted`); return { ...R, code: "dry" }; }
       await send(ctx, P.release, kind);
       IO.out(`sent: ${P.vn} (${P.vc}) to ${PROD} ${how}${P.completes ? "" : ", in review"}`);
@@ -296,10 +317,9 @@ export async function auto() {
     const ctx = await setup(IO.env);
     if (!ctx) return { ...R, code: "nosecret" };
     return await again(async () => {
-      const file = IO.env.STATE || "watch.json", tracks = await readTracks(ctx), state = J(IO.read(file)) || {};
-      const running = releasesOf(tracks, PROD).some(r => r.status === "inProgress");
-      const P = planAuto(tracks, state, IO.now(), running ? await lifecycle(ctx, PROD) : []);
-      Object.assign(R, { vn: P.vn || "", vc: P.vc || 0, n: P.n || 0, fraction: P.fraction || 0, resumed: !!P.resumed });
+      const file = IO.env.STATE || "watch.json", tracks = await readTracks(ctx), state = J(IO.read(file)) || {}, now = IO.now();
+      const P = planAuto(tracks, state, now, followed(tracks, state, now) ? await lifecycle(ctx, PROD) : []);
+      Object.assign(R, { vn: P.vn || "", vc: P.vc || 0, n: P.n || 0, fraction: P.fraction || 0, resumed: !!P.resumed, all: !!P.all });
       // the watch's watch.json carries this too (live, halted, said); the workflow saves the file after this step
       const save = change => {
         const next = { ...state };
@@ -315,9 +335,9 @@ export async function auto() {
         // remembered only once the Telegram went out (cli), so an undelivered notice is tried again next run
         return { ...R, code: "stuck", life: P.say, remember: () => { const st = J(IO.read(file)) || {}; IO.write(file, JSON.stringify({ ...st, said: { ...(st.said || {}), [`${P.key}:${P.say}`]: IO.now() } })); } };
       }
-      if (ctx.dry) { IO.out(`dry run: would ${{ live: "record the start of", halt: "halt", full: "complete" }[P.act]} ${P.vn} (${P.vc})`); return { ...R, code: "dry-" + P.act }; }
+      if (ctx.dry) { IO.out(`dry run: would ${{ live: P.all ? "record as published to all users" : "record the start of", halt: "halt", full: "complete" }[P.act]} ${P.vn} (${P.vc})`); return { ...R, code: "dry-" + P.act }; }
       if (P.fresh) save([["live", P.key, P.out]]);
-      if (P.act === "live") { IO.out(`published: ${P.vn} (${P.vc}) at ${Math.round(P.fraction * 100)}%, ${P.why}`); return { ...R, code: "live" }; }
+      if (P.act === "live") { IO.out(`published: ${P.vn} (${P.vc}) ${P.all ? "to all users" : `at ${Math.round(P.fraction * 100)}%, ${P.why}`}`); return { ...R, code: "live" }; }
       // after a halt the owner may resume it in Play Console: then the 48 h start again, and only issues found after the halt count (also
       // when Play could not confirm the halt: it may well have landed)
       const halted = () => save([["halted", P.key, IO.now()], ["live", P.key, null]]);
@@ -334,45 +354,68 @@ function failed(R, e) {
 }
 
 // ---- the one Telegram ----
+// Play's review states in the owner's words (a state not listed shows as it is, folded)
+const LIFE_HE = { IN_REVIEW: "בסקירה של גוגל", APPROVED_NOT_PUBLISHED: "אושרה ומחכה ללחיצה על Publish", NOT_APPROVED: "נדחתה בסקירה של גוגל",
+  NOT_SENT_FOR_REVIEW: "לא נשלחה לסקירה", DRAFT: "טיוטה", PUBLISHED: "פורסמה" };
 export function compose(R, env = {}) {
   const dev = env.PLAY_DEVELOPER_ID, app = env.PLAY_APP_ID, run = env.RUN_URL || "";
   const pc = dev && app ? `https://play.google.com/console/developers/${dev}/app/${app}/tracks/production` : "https://play.google.com/console";
-  const v = `לוחית ${R.vn}`, vc = R.vc || "x";
-  if (R.code === "sent" && R.first) return { key: `prod:sent:${vc}`, link: pc, text: `${v} נשלחה ל-Production לכל המשתמשים: זו ההפצה הראשונה, ו-Google לא מאפשרת בה הפצה הדרגתית. ` +
-    `היא תתחיל אחרי אישור Google (בהפצה ראשונה זה יכול לקחת כמה ימים). מהגרסה הבאה, "פרסם" מתחיל ב-${FRACTION * 100}%.\n${pc}` };
-  if (R.code === "sent" && R.completes) return { key: `prod:full:${vc}`, link: pc, text: `${v} הועברה ל-100% מהמשתמשים ב-Production לפי בקשתך, בלי לחכות ${FULL_AFTER_H} שעות.\n${pc}` };
-  if (R.code === "sent" && R.full) return { key: `prod:sent:${vc}`, link: pc, text: `${v} נשלחה ל-Production לכל המשתמשים בבת אחת, לפי בקשתך` +
-    `${R.replaces ? `, במקום ${R.replaces}${R.wasRunning ? " שהייתה בהפצה הדרגתית" : " שההפצה שלה עצורה"}` : ""}. היא תתחיל אחרי אישור Google. ` +
-    `בהפצה לכולם אין עצירה אוטומטית: אם תופיע קריסה חדשה, תגיע הודעה מהמעקב, והתיקון הוא גרסה חדשה.\n${pc}` };
-  if (R.code === "sent") return { key: `prod:sent:${vc}`, link: pc, text: `${v} נשלחה ל-Production בהפצה הדרגתית ל-${FRACTION * 100}% מהמשתמשים. היא תתחיל אחרי אישור Google.` +
-    `${R.replaces ? ` היא מחליפה את ${R.replaces}, שההפצה שלה עצורה.` : ""} אם תופיע קריסה חדשה שלא הייתה בגרסאות הקודמות, ההפצה תיעצר לבד. אם לא, היא תגיע ל-100% כ-${FULL_AFTER_H} שעות אחרי שהמעקב יראה אותה.\n${pc}` };
+  const v = `לוחית ${escH(R.vn)}`, vc = R.vc || "x", A = (u, t) => `<a href="${escH(u)}">${t}</a>`;
+  const tech = [R.vc ? `versionCode ${R.vc}` : ""];
+  // kind: done/info are quiet, today rings by day, urgent (a halt) rings at once; prod:sent is level summary (bot review 1.11.2026, product
+  // agreed: it confirms the owner's own "פרסם", so at night it never joins the morning ring); prod:live stays day
+  const out = (key, link, kind, title, text, what = "") => ({ key, link, kind, level: kind === "urgent" ? "critical" : key.startsWith("prod:sent:") ? "summary" : "day", today: kind === "done" || kind === "info" ? "silent" : "loud",
+    // a notice of finished work (sent, approved, at 100%) is told once, quietly, and recorded closed (weekly noise review 8.11.2026)
+    ...(kind === "done" ? { outcome: "self" } : {}),
+    text: msg({ kind, area: "app", title, text, what, raw: tech.filter(Boolean).join(" · ") }) });
+  const watch = `אם תופיע קריסה חדשה שלא הייתה בגרסאות הקודמות, ההפצה תיעצר לבד. אם לא, היא תגיע ל-100% כ-${FULL_AFTER_H} שעות אחרי שהמעקב יראה אותה.`;
+  const noHalt = "בהפצה לכולם אין עצירה אוטומטית: אם תופיע קריסה חדשה, תגיע הודעה מהמעקב, והתיקון הוא גרסה חדשה.";
+  if (R.code === "sent" && R.first) return out(`prod:sent:${vc}`, pc, "done", `${v} נשלחה ל-Production לכל המשתמשים`,
+    `זו ההפצה הראשונה, ו-Google לא מאפשרת בה הפצה הדרגתית. היא תתחיל אחרי אישור Google (בהפצה ראשונה זה יכול לקחת כמה ימים). מהגרסה הבאה, "פרסם" מתחיל ב-${FRACTION * 100}%.`, `לחכות לאישור. ${A(pc, "Play Console")}`);
+  if (R.code === "sent" && R.completes) return out(`prod:full:${vc}`, pc, "done", `${v} הועברה ל-100% מהמשתמשים ב-Production`, `לפי הבקשה, בלי לחכות ${FULL_AFTER_H} שעות.`);
+  if (R.code === "sent" && R.full) return out(`prod:sent:${vc}`, pc, "done", `${v} נשלחה ל-Production לכל המשתמשים בבת אחת, לפי הבקשה` +
+    `${R.replaces ? `, במקום ${escH(R.replaces)}${R.wasRunning ? " שהייתה בהפצה הדרגתית" : " שההפצה שלה עצורה"}` : ""}`,
+    `היא תתחיל אחרי אישור Google. ${noHalt}`);
+  if (R.code === "sent") return out(`prod:sent:${vc}`, pc, "done", `${v} נשלחה ל-Production בהפצה הדרגתית ל-${FRACTION * 100}% מהמשתמשים`,
+    `היא תתחיל אחרי אישור Google.${R.replaces ? R.wasRunning ? ` היא מחליפה את ${escH(R.replaces)}, שהייתה בהפצה הדרגתית: מי שכבר קיבל אותה נשאר איתה עד שהחדשה תגיע אליו.`
+      : ` היא מחליפה את ${escH(R.replaces)}, שההפצה שלה עצורה.` : ""} ${watch}`);
   const pct = `${Math.round((R.fraction || FRACTION) * 100)}%`;
-  if (R.code === "live" && R.resumed) return { key: `prod:live:${vc}`, link: pc, text: `ההפצה של ${v} ב-Production חודשה (${pct} מהמשתמשים). ` +
-    `אם לא תופיע קריסה חדשה מאז העצירה, היא תגיע ל-100% לבד בעוד ${FULL_AFTER_H} שעות.` };
-  if (R.code === "live") return { key: `prod:live:${vc}`, link: pc, text: `Google אישרה את ${v}, והיא עלתה ל-${pct} מהמשתמשים ב-Production. ` +
-    `אם לא תופיע קריסה חדשה, היא תגיע ל-100% לבד בעוד ${FULL_AFTER_H} שעות.` };
+  if (R.code === "live" && R.all) return out(`prod:live:${vc}`, pc, "done", R.resumed ? `ההפצה של ${v} ב-Production חודשה, והיא עלתה לכל המשתמשים`
+    : `Google אישרה את ${v}, והיא עלתה לכל המשתמשים ב-Production`, noHalt);
+  if (R.code === "live" && R.resumed) return out(`prod:live:${vc}`, pc, "done", `ההפצה של ${v} ב-Production חודשה (${pct} מהמשתמשים)`,
+    `אם לא תופיע קריסה חדשה מאז העצירה, היא תגיע ל-100% לבד בעוד ${FULL_AFTER_H} שעות.`);
+  if (R.code === "live") return out(`prod:live:${vc}`, pc, "done", `Google אישרה את ${v}, והיא עלתה ל-${pct} מהמשתמשים ב-Production`,
+    `אם לא תופיע קריסה חדשה, היא תגיע ל-100% לבד בעוד ${FULL_AFTER_H} שעות.`);
   if (R.code === "stuck") {
-    const po = dev && app ? `https://play.google.com/console/developers/${dev}/app/${app}/publishing` : "https://play.google.com/console";
-    const text = { NOT_APPROVED: `Google דחתה את ${v} ל-Production. הסיבה במייל מ-Google וב-Play Console ← Policy status. אחרי התיקון: "שחרר" לגרסה חדשה, ואז "פרסם".`,
-      APPROVED_NOT_PUBLISHED: `Google אישרה את ${v} ל-Production, והיא מחכה ללחיצה שלך: Play Console ← Publishing overview ← Publish (מופעל Managed publishing).`,
-      NOT_SENT_FOR_REVIEW: `${v} ב-Production לא נשלחה לסקירה של Google. Play Console ← Publishing overview ← Send changes for review.`,
-      DRAFT: `${v} ב-Production נשמרה כטיוטה ולא נשלחה לסקירה. Play Console ← Publishing overview.`,
-      SLOW: `${v} בסקירה של Google ל-Production כבר יותר מ-${SLOW_D} ימים. אין מה לעשות חוץ מלחכות; אפשר לבדוק ב-Play Console ← Publishing overview.` }[R.life] || `${v} ב-Production: ${R.life}.`;
-    return { key: `prod:wait:${vc}:${tag(R.life)}`, link: po, text: `${text}\n${po}` };
+    const po = dev && app ? `https://play.google.com/console/developers/${dev}/app/${app}/publishing` : "https://play.google.com/console", P = A(po, "Play Console");
+    const key = `prod:wait:${vc}:${tag(R.life)}`;
+    const t = {
+      NOT_APPROVED: ["today", `Google דחתה את ${v} ל-Production`, "הגרסה לא מגיעה למשתמשים. הסיבה במייל מ-Google וב-Play Console ← Policy status.", `לכתוב בשרשור "מוצר ושחרורים". אחרי התיקון: "שחרר" לגרסה חדשה, ואז "פרסם". ${P}`],
+      APPROVED_NOT_PUBLISHED: ["today", `Google אישרה את ${v} ל-Production, והיא מחכה ללחיצה`, "Managed publishing מופעל, ולכן הגרסה לא יוצאת עד שמפרסמים אותה ידנית.", `Play Console ← Publishing overview ← Publish. ${P}`],
+      NOT_SENT_FOR_REVIEW: ["today", `${v} ב-Production לא נשלחה לסקירה של Google`, "בלי הסקירה הגרסה לא מגיעה למשתמשים.", `Play Console ← Publishing overview ← Send changes for review. ${P}`],
+      DRAFT: ["today", `${v} ב-Production נשמרה כטיוטה`, "היא לא נשלחה לסקירה, ולכן לא מגיעה למשתמשים.", `Play Console ← Publishing overview. ${P}`],
+      SLOW: ["info", `${v} בסקירה של Google ל-Production כבר יותר מ-${SLOW_D} ימים`, "זה קורה לפעמים, והגרסה הקודמת ממשיכה לעבוד.", ""],
+    }[R.life];
+    if (t) return out(key, po, t[0], t[1], t[2], t[3]);
+    tech.push(`state ${R.life}`);
+    return out(key, po, "info", `${v} ב-Production: ${escH(LIFE_HE[R.life] || "מצב לא מוכר")}`, "", `לבדוק ב-${P}.`);
   }
-  if (R.code === "full") return { key: `prod:full:${vc}`, link: pc, text: `${v} הגיעה ל-100% מהמשתמשים ב-Production: ${FULL_AFTER_H} שעות בלי קריסה חדשה.` };
-  if (R.code === "halted") return { key: `prod:halt:${vc}`, link: pc, text: `עצרתי את ההפצה של ${v} ב-Production (${Math.round((R.fraction || 0) * 100)}% מהמשתמשים): ` +
-    `${R.n === 1 ? "קריסה חדשה אחת" : `${R.n} קריסות חדשות`} שלא היו בגרסאות הקודמות (הפרטים בהודעה מהמעקב). מי שכבר עדכן נשאר עם ${R.vn}, וכל השאר נשארים עם הגרסה הקודמת.\n` +
-    `מה לעשות: לתקן ולשחרר גרסה חדשה. אם זו לא בעיה אמיתית: Play Console ← Production ← Resume rollout.\n${pc}` };
-  if (R.code === "error") return { key: `prod:fail:${R.access ? "access" : R.cmd}`, link: run,
-    text: `${R.cmd === "promote" ? "הפרסום ל-Production" : "הבדיקה של ההפצה ב-Production"} נכשל${R.cmd === "promote" ? "" : "ה"}: ${R.why}.${R.next ? `\nמה לעשות: ${R.next}.` : ""}` +
-      `${R.unsure ? " ייתכן שהשינוי כן נקלט." : " שום דבר ב-Production לא השתנה."}${run ? `\n${run}` : ""}` };
-  // promote stood down (same, busy, running, paused, notes, rejected, other, no-alpha): the owner asked, so he hears why
-  return { key: `prod:stop:${tag(R.code + R.vn)}`, link: run, text: `לא נשלח ל-Production: ${R.why}.` };
+  if (R.code === "full") return out(`prod:full:${vc}`, pc, "done", `${v} הגיעה ל-100% מהמשתמשים ב-Production`, `${FULL_AFTER_H} שעות בלי קריסה חדשה.`);
+  if (R.code === "halted") return out(`prod:halt:${vc}`, pc, "urgent", `עצרתי את ההפצה של ${v} ב-Production (${Math.round((R.fraction || 0) * 100)}% מהמשתמשים)`,
+    `${R.n === 1 ? "קריסה חדשה אחת" : `${R.n} קריסות חדשות`} שלא היו בגרסאות הקודמות (הפרטים בהודעה מהמעקב). מי שכבר עדכן נשאר עם ${escH(R.vn)}, וכל השאר נשארים עם הגרסה הקודמת.`,
+    `לכתוב בשרשור "מוצר ושחרורים": מתקנים ומשחררים גרסה חדשה. אם זו לא בעיה אמיתית: Play Console ← Production ← Resume rollout. ${A(pc, "Play Console")}`);
+  if (R.code === "error") {
+    const w = whyHe(R.why); if (w.raw) tech.push(w.raw);
+    return out(`prod:fail:${R.access ? "access" : R.cmd}`, run, "today", `${R.cmd === "promote" ? "הפרסום ל-Production" : "הבדיקה של ההפצה ב-Production"} נכשל${R.cmd === "promote" ? "" : "ה"}`,
+      `${w.he}.${R.unsure ? " ייתכן שהשינוי כן נקלט." : " שום דבר ב-Production לא השתנה."}`, `${R.next ? escH(R.next) + "." : 'לכתוב בשרשור "מוצר ושחרורים".'}${run ? ` ${A(run, "הלוג")}` : ""}`);
+  }
+  // promote stood down (same, busy, running, paused, notes, rejected, other, no-alpha): the owner asked, so the owner hears why
+  { const w = whyHe(R.why); if (w.raw) tech.push(w.raw);
+    return out(`prod:stop:${tag(R.code + R.vn)}`, run, "today", "לא נשלח ל-Production", `${w.he}.`, run ? A(run, "הלוג") : ""); }
 }
 async function telegram(text) {
   const r = await call("POST", `https://api.telegram.org/bot${IO.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: IO.env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }), timeout: 20000, once: true });
+    body: JSON.stringify({ chat_id: IO.env.TELEGRAM_CHAT_ID, text, parse_mode: "HTML", disable_web_page_preview: true }), timeout: 20000, once: true });
   IO.out(`telegram ${r.status || "no answer"}`);
   return r.ok;
 }
@@ -386,9 +429,26 @@ export async function tell(R) {
   if (!IO.env.TELEGRAM_BOT_TOKEN || !IO.env.TELEGRAM_CHAT_ID) { note("TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID are not set: the message is only in the job summary"); return true; }
   let router = IO.router;
   if (!router) try { router = await import("./alert.mjs"); } catch { /* legacy below */ }
-  const r = router ? await router.alert("day", m.key, m.text, m.link, { today: "loud", plain: true, fresh: R.cmd === "promote", legacy: () => telegram(m.text) })
+  const r = router ? await router.alert(m.level, m.key, m.text, m.link, { today: m.today, fresh: R.cmd === "promote", ...(m.outcome ? { outcome: m.outcome } : {}), legacy: () => telegram(m.text) })
     : { delivered: await telegram(m.text) };
+  // a build on its way to Production settles every Alpha upload notice before it (the Sunday summary's "waiting for you" list)
+  if (router?.resolve && ["sent", "live", "full"].includes(R.code)) try { await router.resolve(["ship:done:"]); } catch { /* the summary hides it anyway */ }
   return !!r.delivered;
+}
+// a run that worked ends the failures it proves over (the router tells each announced one "חזר לתקין"): a send to Production its own
+// and the access one; a rollout check its own, and the access one only when it wrote to Play (completed or halted)
+function settles(R) {
+  if (R.mode !== "on") return [];
+  if (R.cmd === "promote") return R.code === "sent" ? ["prod:fail:promote", "prod:fail:access"] : [];
+  if (["error", "nosecret"].includes(R.code) || R.code.startsWith("dry")) return [];
+  return ["prod:fail:auto", ...(["full", "halted"].includes(R.code) ? ["prod:fail:access"] : [])];
+}
+async function settle(R) {
+  const pre = settles(R);
+  if (!pre.length) return;
+  let router = IO.router;
+  if (!router) try { router = await import("./alert.mjs"); } catch { return; }
+  if (router?.resolve) try { await router.resolve(pre); } catch { /* the morning ledger still shows them */ }
 }
 
 // ---- CLI ----
@@ -408,6 +468,7 @@ export async function cli(argv) {
   IO.summary([`### Production ${R.cmd} (${R.mode})`, "", `- result: **${R.code}**${R.why ? `: ${R.why}` : ""}`, R.tracks ? `- on Play: ${R.tracks}` : ""].filter(Boolean).join("\n"));
   if (R.code === "error") IO.out(`::${cmd === "promote" ? "error" : "warning"}::Production ${cmd} failed${R.status > 0 ? ` (${R.status})` : ""}: ${R.why}`);
   const told = await tell(R);
+  await settle(R);
   if (told && R.remember && R.mode === "on") R.remember();
   // a manual promote that failed is red for its caller; auto reports through the Telegram and stays green unless that was not delivered
   return (R.code === "error" && cmd === "promote") || !told ? 1 : 0;
@@ -534,7 +595,7 @@ async function selftest() {
       ["busy", T([A("1.35", 120)], [A("1.34", 115, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), "busy"], ["no alpha", T([A("1.34", 115, "draft")], [A("1.33", 110)]), "no-alpha"],
       ["halted newer", T([A("1.34", 115)], [A("1.34", 115, "halted", { userFraction: 0.2 }), A("1.33", 110)]), "paused"], ["no notes", T([{ name: "1.34", versionCodes: ["115"], status: "completed" }], [A("1.33", 110)]), "notes"]]) {
       W = await run({ tracks });
-      ok(W.outputs.code === code && !W.puts.length && !committed(W) && W.tg.length === 1 && W.tg[0].text.startsWith("לא נשלח ל-Production") && W.code === 0, `promote ${name}: ${W.outputs.code} ${W.tg.map(x => x.text)}`);
+      ok(W.outputs.code === code && !W.puts.length && !committed(W) && W.tg.length === 1 && W.tg[0].text.includes("<b>לא נשלח ל-Production</b>") && W.code === 0, `promote ${name}: ${W.outputs.code} ${W.tg.map(x => x.text)}`);
     }
     W = await run({ life: { 115: "NOT_APPROVED" } });
     ok(W.outputs.code === "rejected" && !W.puts.length && W.tg[0]?.text.includes("נדחתה"), "promote: a build Google rejected on Alpha is not sent");
@@ -545,6 +606,21 @@ async function selftest() {
     // a halted older rollout is replaced by the new build
     W = await run({ tracks: T([{ ...A("1.35", 120), name: "120 (1.35)" }], [{ ...A("1.34", 115, "halted", { userFraction: 0.2 }), name: "115 (1.34)" }, A("1.33", 110)]) });
     ok(W.outputs.code === "sent" && W.puts[0].releases[0].versionCodes.join() === "120" && W.puts[0].releases[0].name === "120 (1.35)" && W.tg[0].text.includes("לוחית 1.35 נשלחה") && W.tg[0].text.includes("מחליפה את 1.34"), "promote over a halted older rollout, versions by name " + W.tg.map(x => x.text));
+    // replace (the owner asked not to wait for 100%): the newer build at 20% in place of the rollout still running; 1.33 still serves the rest
+    const BUSY = T([{ ...A("1.35", 120), name: "120 (1.35)" }], [{ ...A("1.34", 115, "inProgress", { userFraction: 0.2 }), name: "115 (1.34)" }, A("1.33", 110)]), REPL = { REPLACE: "1" };
+    W = await run({ tracks: BUSY }, REPL);
+    ok(W.outputs.code === "sent" && W.code === 0 && committed(W) && W.puts.length === 1 && W.puts[0].releases.length === 1 && W.puts[0].releases[0].status === "inProgress" && W.puts[0].releases[0].userFraction === 0.2
+      && W.puts[0].releases[0].versionCodes.join() === "120" && W.puts[0].releases[0].releaseNotes[0].text === NOTES[0].text && W.prod.length === 2
+      && W.prod.some(r => r.status === "inProgress" && r.versionCodes.join() === "120") && W.prod.some(r => r.status === "completed" && r.versionCodes.join() === "110"), "replace: 20% in place of the running rollout " + JSON.stringify(W.prod));
+    ok(W.tg.length === 1 && W.tg[0].text.includes("בהפצה הדרגתית ל-20%") && W.tg[0].text.includes("מחליפה את 1.34, שהייתה בהפצה הדרגתית") && W.printed.some(l => l.includes("at 20%, replacing 1.34, in review")), "replace: told " + W.tg.map(x => x.text) + W.printed.join(" | "));
+    for (const [name, tracks, code] of [["same build running", T([A("1.34", 115)], [A("1.34", 115, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), "running"],
+      ["not newer", T([A("1.34", 115)], [A("1.35", 120, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), "same"]]) {
+      W = await run({ tracks }, REPL);
+      ok(W.outputs.code === code && !W.puts.length && !committed(W), `replace ${name}: ${W.outputs.code}`);
+    }
+    W = await run({ tracks: BUSY }, { ...REPL, MODE: "dry" });
+    ok(W.outputs.code === "dry" && !committed(W) && W.puts.length === 1 && W.puts[0].releases[0].status === "inProgress" && W.prod.some(r => r.versionCodes.join() === "115" && r.status === "inProgress")
+      && W.printed.some(l => l.includes("would send 1.35 (120) to production at 20%, replacing 1.34")), "replace dry: tried, nothing sent " + W.printed.join(" | "));
   });
 
   await group("promote full", async () => {
@@ -575,7 +651,7 @@ async function selftest() {
       ["no notes", T([{ name: "1.35", versionCodes: ["120"], status: "completed" }], [A("1.34", 115, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), {}, "notes"],
       ["another version", BUSY, { VERSION: "1.36" }, "other"], ["no alpha", T([A("1.35", 120, "draft")], [A("1.33", 110)]), {}, "no-alpha"]]) {
       W = await run({ tracks }, { ...FULL, ...env });
-      ok(W.outputs.code === code && !W.puts.length && !committed(W) && W.tg[0]?.text.startsWith("לא נשלח ל-Production"), `full ${name}: ${W.outputs.code}`);
+      ok(W.outputs.code === code && !W.puts.length && !committed(W) && W.tg[0]?.text.includes("<b>לא נשלח ל-Production</b>"), `full ${name}: ${W.outputs.code}`);
     }
     W = await run({ tracks: BUSY, life: { 120: "NOT_APPROVED" } }, FULL);
     ok(W.outputs.code === "rejected" && !W.puts.length, "full: a build Google rejected on Alpha is not sent");
@@ -696,14 +772,65 @@ async function selftest() {
     ok(W.outputs.code === "error" && !W.puts.length && W.tg.length === 1 && !W.tg[0].text.includes(PERM_PROD), "auto: review state 403 = error with the read permission " + W.tg.map(x => x.text));
   });
 
+  await group("auto, a release to all users", async () => {
+    // FULL or the first release: completed on the track while Google reviews it; followed the same way, its publication told once, nothing written to Play
+    const ALL = T([A("1.34", 115)], [A("1.34", 115)]), AUTO = { EVENT: "schedule" }, seen = h => ({ seen: { "production:115": T0 - h * HOUR } });
+    W = await run({ tracks: ALL, life: { 115: "IN_REVIEW" }, state: seen(5) }, AUTO, ["auto"]);
+    ok(W.outputs.code === "wait" && !W.puts.length && W.tg.length === 0 && W.files["watch.json"] === JSON.stringify(seen(5)) && W.printed.some(l => l.includes("in review")), "all: in review = wait, quiet " + W.printed.join(" | "));
+    W = await run({ tracks: ALL, life: { 115: "APPROVED_NOT_PUBLISHED" }, state: seen(5) }, AUTO, ["auto"]);
+    ok(W.outputs.code === "stuck" && !W.puts.length && W.tg[0]?.text.includes("Publish") && W.state.said["production:115:APPROVED_NOT_PUBLISHED"] === T0, "all: a state that needs the owner, told " + W.tg.map(x => x.text));
+    W = await run({ tracks: ALL, life: { 115: "APPROVED_NOT_PUBLISHED" }, state: W.state }, AUTO, ["auto"]);
+    ok(W.outputs.code === "wait" && W.tg.length === 0, "all: not told twice");
+    W = await run({ tracks: ALL, life: { 115: "IN_REVIEW" }, state: seen(8 * 24) }, AUTO, ["auto"]);
+    ok(W.outputs.code === "stuck" && W.tg[0]?.text.includes("יותר מ-7 ימים"), "all: a review of more than 7 days told");
+    W = await run({ tracks: ALL, state: seen(30) }, AUTO, ["auto"]);
+    ok(W.outputs.code === "live" && !W.puts.length && !committed(W) && W.tg.length === 1 && W.tg[0].text.includes("Google אישרה את לוחית 1.34, והיא עלתה לכל המשתמשים ב-Production")
+      && W.tg[0].text.includes("אין עצירה אוטומטית") && !W.tg[0].text.includes("%") && W.state.live["production:115"] === T0 && W.state.seen["production:115"] === T0 - 30 * HOUR
+      && W.printed.includes("published: 1.34 (115) to all users"), "all: published = told once, nothing sent " + W.tg.map(x => x.text) + W.printed.join(" | "));
+    W = await run({ tracks: ALL, state: W.state }, AUTO, ["auto"]);
+    ok(W.outputs.code === "idle" && W.tg.length === 0 && !W.calls.some(c => c.url.includes("/releases")), "all: told once, then idle");
+    // a new crash found by the watch halts nothing here (the watch tells it)
+    W = await run({ tracks: ALL, state: { ...seen(30), issues: { "115:apps/x/i1": T0 - HOUR } } }, AUTO, ["auto"]);
+    ok(W.outputs.code === "live" && !W.puts.length && !committed(W) && W.tg.length === 1 && W.tg[0].text.includes("אישרה"), "all: a new issue halts nothing " + W.outputs.code + W.tg.map(x => x.text));
+    // the owner took a rollout halted here to all users in Play Console
+    W = await run({ tracks: ALL, state: { ...seen(30), halted: { "production:115": T0 - 5 * HOUR } } }, AUTO, ["auto"]);
+    ok(W.outputs.code === "live" && W.tg[0]?.text.includes("חודשה, והיא עלתה לכל המשתמשים") && !W.tg[0].text.includes("אישרה"), "all: after a halt here = resumed " + W.tg.map(x => x.text));
+    // not followed: first seen more than 30 days ago (published long ago), seen first by a run that had lost the watch's state, never seen,
+    // or under a newer release that is halted
+    for (const [name, o] of [["old", { tracks: ALL, state: seen(31 * 24) }], ["after a lost state", { tracks: ALL, state: { seen: { "production:115": T0 }, reset: T0 } }],
+      ["never seen", { tracks: ALL, state: {} }], ["under a halted one", { tracks: T([A("1.35", 120)], [A("1.35", 120, "halted", { userFraction: 0.2 }), A("1.34", 115)]), state: seen(5) }]]) {
+      W = await run(o, AUTO, ["auto"]);
+      ok(W.outputs.code === "idle" && W.tg.length === 0 && !W.calls.some(c => c.url.includes("/releases")), `all, ${name}: idle ` + W.outputs.code);
+    }
+    W = await run({ tracks: ALL, state: { seen: { "production:115": T0 - HOUR }, reset: T0 - DAY } }, AUTO, ["auto"]);
+    ok(W.outputs.code === "live", "all: seen after an older loss of state = followed");
+    W = await run({ tracks: ALL, state: seen(30) }, { ...AUTO, MODE: "dry" }, ["auto"]);
+    ok(W.outputs.code === "dry-live" && W.tg.length === 0 && W.files["watch.json"] === JSON.stringify(seen(30)) && W.printed.some(l => l.includes("would record as published to all users 1.34 (115)")), "all, dry: state untouched " + W.printed.join(" | "));
+    W = await run({ tracks: ALL, state: seen(30), life: { none: true } }, AUTO, ["auto"]);
+    ok(W.outputs.code === "error" && !W.puts.length && W.tg[0]?.text.includes("מצב הסקירה"), "all: no review state = error " + W.tg.map(x => x.text));
+  });
+
   await group("router and secrets", async () => {
-    const seen = [], router = { alert: async (lv, key, text, link, o) => { seen.push({ lv, key, o }); return { delivered: true }; } };
+    const seen = [], settled = [], router = { alert: async (lv, key, text, link, o) => { seen.push({ lv, key, o }); return { delivered: true }; },
+      resolve: async p => { settled.push(`${seen.at(-1)?.key}>${p.join("|")}`); return 1; } };
     const { validKey } = await import("./alert.mjs");
     await run({ router });
     await run({ router, tracks: T([A("1.33", 110)], [A("1.33", 110)]) });
     await run({ router, fail: { put: [403] } });
     await run({ router, tracks: T([A("1.34", 115)], [A("1.34", 115, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), state: { seen: { "production:115": T0 - 49 * HOUR }, live: { "production:115": T0 - 49 * HOUR }, issues: { "115:a": T0 } } }, { EVENT: "schedule" }, ["auto"]);
-    ok(seen.map(s => s.key.replace(/:[0-9a-f]{12}$/, ":H")).join() === "prod:sent:115,prod:stop:H,prod:fail:access,prod:halt:115" && seen.every(s => s.lv === "day" && validKey(s.key)), "router: keys " + seen.map(s => s.key));
+    ok(seen.map(s => s.key.replace(/:[0-9a-f]{12}$/, ":H")).join() === "prod:sent:115,prod:stop:H,prod:fail:access,prod:halt:115" && seen.every(s => s.lv === (s.key.startsWith("prod:halt") ? "critical" : s.key.startsWith("prod:sent") ? "summary" : "day") && validKey(s.key)), "router: keys " + seen.map(s => s.key));
+    ok(settled.filter(x => x.endsWith(">ship:done:")).join() === "prod:sent:115>ship:done:", "router: only a send to Production settles the Alpha upload notices " + settled);
+    ok(settled.filter(x => !x.endsWith(">ship:done:")).join() === "prod:sent:115>prod:fail:promote|prod:fail:access,prod:halt:115>prod:fail:auto|prod:fail:access",
+      "router: a send closes its failures and access, a halt the rollout check's and access " + settled);
+    const S = (cmd, code, mode = "on") => settles({ cmd, code, mode }).join();
+    ok(S("auto", "idle") === "prod:fail:auto" && S("auto", "wait") === "prod:fail:auto" && S("auto", "live") === "prod:fail:auto" && S("auto", "stuck") === "prod:fail:auto"
+      && S("auto", "full") === "prod:fail:auto,prod:fail:access" && S("auto", "error") === "" && S("auto", "nosecret") === "" && S("auto", "dry-halt") === ""
+      && S("auto", "idle", "dry") === "" && S("promote", "busy") === "" && S("promote", "sent", "dry") === "" && settles({ cmd: "promote", code: "sent", mode: "on" }).every(validKey),
+      "settles: what each result proves over");
+    const told = [], settled2 = [], quiet = { alert: async (lv, key, text, link, o) => { told.push({ lv, key, o }); return { delivered: true }; }, resolve: async p => { settled2.push(p.join("|")); return 1; } };
+    await run({ router: quiet, tracks: T([A("1.34", 115)], [A("1.34", 115)]), state: { seen: { "production:115": T0 - HOUR } } }, { EVENT: "schedule" }, ["auto"]);
+    ok(told.length === 1 && told[0].key === "prod:live:115" && told[0].lv === "day" && told[0].o.today === "silent" && told[0].o.outcome === "self" && validKey(told[0].key) && settled2.join() === "ship:done:,prod:fail:auto",
+      "router: a release to all users published = prod:live, quiet, settles the Alpha notices " + JSON.stringify(told) + settled2);
     W = await run();
     const all = [...W.printed, ...W.sums, ...Object.values(W.outputs), ...W.tg.map(x => x.text)].join("\n");
     ok(![TOKEN, TG, "PRIVATE KEY", SA.client_email].some(x => all.includes(x)), "secrets stay out of the output");

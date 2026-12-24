@@ -6,7 +6,7 @@
     {
       "key": "uptime", "dir": "worker/uptime", "name": "luchit-uptime", "deploy": "main", "create": true,
       "probe": { "kind": "health", "path": "/health", "version": true },
-      "secretsFromGitHub": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
+      "secretsFromGitHub": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "GH_DISPATCH_TOKEN"]
     },
     {
       "key": "og", "dir": "worker/og", "name": "luchit-og", "deploy": "main", "create": false,
@@ -30,12 +30,12 @@
     {
       "key": "mail", "dir": "worker/mail", "name": "luchit-mail", "deploy": "main", "create": false,
       "probe": { "kind": "version" },
-      "secretsFromGitHub": []
+      "secretsFromGitHub": ["ANTHROPIC_API_KEY"]
     },
     {
-      "key": "reviews", "dir": "worker/reviews", "name": "luchit-reviews", "deploy": "off", "create": true,
+      "key": "reviews", "dir": "worker/reviews", "name": "luchit-reviews", "deploy": "main", "create": true,
       "probe": { "kind": "health", "path": "/health", "readOnly": false },
-      "secretsFromGitHub": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "REVIEWS_SA_JSON"]
+      "secretsFromGitHub": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "REVIEWS_SA_JSON", "ANTHROPIC_API_KEY"]
     },
     {
       "key": "live", "dir": "worker/live", "name": "luchit-live", "deploy": "main", "create": false,

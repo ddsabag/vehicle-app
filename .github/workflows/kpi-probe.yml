@@ -55,7 +55,10 @@ jobs:
           node .github/scripts/ceo-read.mjs "$RUNNER_TEMP/raw.json" "$RUNNER_TEMP/context.md" out
           rm -f "$RUNNER_TEMP/raw.json"
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot, as on main (claude.mjs gate)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
       - uses: actions/upload-artifact@v7
         with: { name: kpi-enc, path: out/, retention-days: 1 }
   weekly:
@@ -110,6 +113,7 @@ jobs:
       - name: Publish on probe-kpi-out (encrypted only)
         run: |
           mkdir -p out && cd out
+          if [ -f usage.json ]; then mv usage.json "$RUNNER_TEMP/usage.json"; fi   # the reader's API use, sealed: for the count below only
           echo "kpi ${{ needs.kpi.result }}, weekly ${{ needs.weekly.result }}, run ${{ github.run_id }}" > run.txt
           git init -q && git checkout -q -b probe-kpi-out && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "KPI probe (encrypted)"
@@ -126,6 +130,9 @@ jobs:
             .github/scripts/ceo-read.mjs
             .github/scripts/decision-brief.mjs
             .github/scripts/claude.mjs
+            .github/scripts/ai-usage.mjs
+            .github/scripts/anomaly-review.mjs
+            .github/seo-data.pub.pem
           sparse-checkout-cone-mode: false
       - name: Tell the router how the CEO read went (the router as it is on main)
         if: ${{ hashFiles('out/ceo-read.status.json') != '' }}
@@ -139,3 +146,12 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Count the reader's API use (no amount reaches the log)
+        if: ${{ hashFiles('out/ceo-read.status.json') != '' }}
+        continue-on-error: true
+        run: cd src && node .github/scripts/anomaly-review.mjs --count "$RUNNER_TEMP/usage.json"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}

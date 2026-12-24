@@ -45,7 +45,11 @@ jobs:
       - name: The brief (every number filled from the raw JSON by code)
         run: node .github/scripts/decision-brief.mjs "$RUNNER_TEMP/raw.json" .github/brief-questions.md out/brief.enc.json
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot, as on main (claude.mjs gate)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # the spend is counted in the cycle's total (ai-usage.mjs)
       - name: Publish on probe-brief-out (encrypted only)
         run: |
           rm -f "$RUNNER_TEMP/raw.json"

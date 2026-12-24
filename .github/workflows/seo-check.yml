@@ -4,7 +4,7 @@ name: SEO check
 on:
   push:
     branches: [main, next, seo-auto]
-    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/seo-check.mjs", ".github/scripts/pages.mjs", ".github/scripts/landing.mjs", ".github/scripts/brands.mjs", ".github/scripts/model-recalls.mjs", ".github/workflows/seo-check.yml"]
+    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/seo-check.mjs", ".github/scripts/pages.mjs", ".github/scripts/landing.mjs", ".github/scripts/brands.mjs", ".github/scripts/model-recalls.mjs", ".github/scripts/index-guard.mjs", ".github/scripts/magazine-ai.mjs", ".github/scripts/model-answers.mjs", "model-answers.json", ".github/scripts/seo-weekly.mjs", ".github/scripts/claude.mjs", ".github/workflows/seo-check.yml"]
   pull_request:
   schedule:
     - cron: "30 5 * * 1"   # Mondays: also probe the live site
@@ -16,12 +16,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs
+      # the home FAQ: the static section crawlers read and the FAQPage JSON-LD must say the same
+      - name: FAQ parity
+        run: node .github/scripts/faq-parity.mjs
+      # the index guard (seo-data.mjs): when Google dropped pages, and when the alert's pages are back so the router can close it
+      - name: Index guard self-test
+        run: node .github/scripts/index-guard.mjs selftest
+      # the monthly article's prose from Claude (magazine-ai.mjs, offline through a fake API): a good draft is used with the data's title, a
+      # rejected one is asked once more, and no key, an API error or a refusal leaves the template; ai:key only for the key or the credit
+      - name: Magazine prose self-test
+        run: node .github/scripts/magazine-ai.mjs --selftest && node .github/scripts/magazine-style.mjs --selftest
+      - name: Model page summaries self-test
+        run: node .github/scripts/model-answers.mjs --selftest
+      - name: Weekly SEO analysis self-test
+        run: node .github/scripts/seo-weekly.mjs --selftest
       # the ministry's recall lists per maker (catalog-data branch, catalog.yml) for the model pages' recall section (model-recalls.mjs);
       # without them pages.mjs builds the pages without that section and prints a warning
       - name: Recall lists for the model pages

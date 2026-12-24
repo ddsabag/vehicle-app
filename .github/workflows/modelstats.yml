@@ -8,6 +8,10 @@ on:
         description: "Publish even when the sanity check finds the build incomplete or far off the published file (read the run log first)"
         type: boolean
         default: false
+      value_only:
+        description: "Refresh only the counts the value estimate reads (two minutes, from the daily catalogue), without the scan of the registers"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -18,12 +22,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 20
+      # the counts the value estimate reads, from the daily catalogue. First, because it takes a minute: a broken table fails here, before the long scan
+      - name: Value table (public counts per model line)
+        run: |
+          git fetch -q --depth 1 origin catalog-data
+          mkdir -p cat-data && git archive FETCH_HEAD meta.json c | tar -x -C cat-data
+          node .github/scripts/value-table.mjs cat-data --merge
+        env:
+          SKIP_GATE: ${{ inputs.skip_gate && '1' || '0' }}
       # a failed or partial scan fails here and nothing is committed (the job goes red, so failure-alert reports it)
-      - run: node --max-old-space-size=6000 .github/scripts/modelstats.mjs
+      - if: ${{ !inputs.value_only }}
+        run: node --max-old-space-size=6000 .github/scripts/modelstats.mjs
         env:
           SKIP_GATE: ${{ inputs.skip_gate && '1' || '0' }}
       - run: |

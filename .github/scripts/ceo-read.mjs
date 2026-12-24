@@ -11,7 +11,8 @@
 //   node ceo-read.mjs --route <status.json>               the router call (publish job)
 //   node ceo-read.mjs --selftest                          offline, through a fake API
 import fs from "node:fs";
-import { client, ask, answer } from "./claude.mjs";
+import { client, ask as call, answer } from "./claude.mjs";
+import { lock, unlock } from "./ai-usage.mjs";
 // decision-brief.mjs runs its own selftest whenever "--selftest" is on the command line, so it is loaded with that flag hidden
 const argv = process.argv; process.argv = argv.filter(a => a !== "--selftest");
 const { fill, encrypt } = await import("./decision-brief.mjs");
@@ -20,6 +21,11 @@ process.argv = argv;
 export const MODEL = "claude-opus-5-5";
 export const EFFORT = "medium";
 export const MAX_ITEMS = 5;
+// The job that reads has no write token, so claude.mjs cannot count the replies there: their token use leaves sealed with the API key
+// (out/usage.json) and the publish job adds it to the cycle's total, as the anomaly review does on main (anomaly-review.mjs --count).
+const spent = [];
+const ask = async (api, p) => { const r = await call(api, p); if (r.msg && r.msg.usage) spent.push(r.msg.usage); return r; };
+export const sealed = (list, key) => ({ v: 1, s: lock({ model: MODEL, usage: Object.fromEntries(["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].map(k => [k, list.reduce((n, u) => n + (u[k] || 0), 0)])) }, key) });
 const mask = s => String(s || "").replace(/\d[\d,.\-]*/g, "#").slice(0, 160);
 
 export function prompt(kpi, context) {
@@ -102,6 +108,7 @@ if (main && process.argv[2] === "--route") {
   if (process.env.CEO_PLAIN) fs.writeFileSync(process.env.CEO_PLAIN, JSON.stringify(r, null, 1));
   encrypt(Buffer.from(JSON.stringify(r, null, 1)), outDir + "/ceo-read.enc.json");
   fs.writeFileSync(outDir + "/ceo-read.status.json", JSON.stringify(status(r)));
+  if (spent.length && process.env.ANTHROPIC_API_KEY && !process.env.GITHUB_TOKEN) fs.writeFileSync(outDir + "/usage.json", JSON.stringify(sealed(spent, process.env.ANTHROPIC_API_KEY)));
   console.log(r.ok ? `ceo read ok: ${r.items.length} item(s), ${r.dropped.length} dropped` : `ceo read failed: ${mask(r.why)}`);
 }
 
@@ -127,6 +134,10 @@ if (process.argv.includes("--selftest")) {
   { const sent = []; await read({ kpi, context: "launch wave 18.10", api: { messages: { create: async p => { sent.push(p); return { stop_reason: "end_turn", content: [{ type: "text", text: "{}" }] }; } } } });
     ok(sent[0].model === "claude-opus-5-5" && sent[0].thinking.type === "adaptive" && sent[0].output_config.effort === "medium" && /MUST NOT WRITE ANY DIGIT/.test(sent[0].messages[0].content) && /launch wave/.test(sent[0].messages[0].content), "Opus 5.5, adaptive thinking, effort medium, the no-digit rule and the known shifts in the prompt"); }
   const s = status({ ok: false, why: "400 max_tokens 16000 too large", key: false, items: [], dropped: [] }); ok(!/\d{2}/.test(JSON.stringify({ ...s, v: 0, items: 0, dropped: 0 })), "the status file holds no number: " + s.why);
+  { spent.length = 0; const use = { input_tokens: 5000, output_tokens: 700 }, seq = [JSON.stringify({ items: [good, { kind: "blind_spot", title: "Thin", text: "Only two weeks back", vals: {} }] }), '{"items":[]}']; let n = 0;
+    await read({ kpi, context: "", api: { messages: { create: async () => ({ stop_reason: "end_turn", content: [{ type: "text", text: seq[n++] }], usage: use }) } } });
+    const u = JSON.stringify(sealed(spent, "k1")), back = unlock(JSON.parse(u).s, "k1");
+    ok(n === 2 && back.model === MODEL && back.usage.input_tokens === 10000 && back.usage.output_tokens === 1400 && !/\d{3,}/.test(u.replace(/"s":"[^"]*"/, "")), "both replies' use leaves the job in one file sealed with the key, no number in the clear"); }
   const calls = [], router = { alert: async (lv, k) => { calls.push(lv + " " + k); }, resolve: async p => { calls.push("resolve " + p[0]); } };
   ok(await route({ ok: true }, router) === "closed" && calls.join() === "resolve ai:ceo-read,resolve ai:key", "a good read closes ai:ceo-read and ai:key");
   calls.length = 0; ok(await route({ ok: false, why: "529 server" }, router) === "ai:ceo-read" && calls.join() === "summary ai:ceo-read", "a failed read: ai:ceo-read, summary");

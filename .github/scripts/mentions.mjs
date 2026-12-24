@@ -1,9 +1,10 @@
-// Daily: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one silent Telegram message.
-// Sends nothing when there is no new mention. A mention is "new" when Google published it in the last 25 hours (the job runs daily).
+// Weekly, in the Monday run of SEO daily digest: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one item
+// for the Sunday summary. Nothing when there is no new mention. A mention is "new" when Google published it in the last 8 days (the job runs weekly).
 // DRY_RUN=1 prints instead of sending. MENTIONS_FEED overrides the feed address.
 const FEED = process.env.MENTIONS_FEED || "https://www.google.com/alerts/feeds/14590558401768836826/8440425513311009327";
 const DRY = process.env.DRY_RUN === "1";
-const WINDOW_H = 25;
+import { tag as cls, todo } from "./tg-text.mjs";   // titles stay as Google gives them (they are quotes)
+const WINDOW_H = 8 * 24;
 
 const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
@@ -16,12 +17,20 @@ function realUrl(href) {
   try { const u = new URL(decode(href)); return u.searchParams.get("url") || u.href; } catch { return decode(href); }
 }
 
-async function telegram(msg) {
+// through the alert router (alert.mjs, Dudu 25.10): "summary", so mentions reach the Sunday summary ("fyi") instead of a message of their own
+async function telegram(msg, key) {
   const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   if (DRY || !tok || !chat) { console.log("--- Telegram (" + (DRY ? "dry run" : "no credentials") + ") ---\n" + msg); return; }
+  let router = null; try { router = await import("./alert.mjs"); } catch {}
+  if (router) { await router.alert("summary", key, msg, "", { today: "silent", legacy: () => direct(msg) }); return; }
+  await direct(msg);
+}
+async function direct(msg) {
+  const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: chat, text: msg, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: true }) });
   if (!r.ok) console.log("telegram failed", r.status);
+  return r.ok;
 }
 
 const r = await fetch(FEED, { signal: AbortSignal.timeout(30000) });
@@ -37,11 +46,12 @@ console.log(`feed entries in the last ${WINDOW_H}h: ${items.length}`);
 if (!items.length) process.exit(0);
 
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-const lines = ["🔎 <b>מישהו כתב על לוחית</b>", ""];
+const lines = [cls("info", "seo"), "🔎 <b>מישהו כתב על לוחית ברשת</b>", ""];
 for (const i of items.slice(0, 10)) {
   lines.push(`• <a href="${esc(i.url)}">${esc(i.title || host(i.url))}</a> (${esc(host(i.url))})`);
   if (i.snippet) lines.push("  " + esc(i.snippet.slice(0, 160)));
 }
 if (items.length > 10) lines.push(`ועוד ${items.length - 10}.`);
-lines.push("", "אם אין שם קישור לאתר, זו הזדמנות לבקש אחד.");
-await telegram(lines.join("\n"));
+lines.push("", todo());
+const { createHash } = await import("node:crypto");
+await telegram(lines.join("\n"), "mention:" + "a" + createHash("sha1").update(items.map(i => i.url).sort().join(" ")).digest("hex").slice(0, 11));

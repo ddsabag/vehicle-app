@@ -1,13 +1,13 @@
 name: Site smoke test
-# Daily at 05:30 UTC, and after every change to the site while WEB_DEPLOY is off (with it on, Site smoke test (after deploy) checks each deploy): opens the live site in a real browser, looks up a real plate, checks key pages, and watches the certificate and domain expiry. Alerts go to Telegram only.
+# Daily at 05:30 UTC, and after every change to the site while WEB_DEPLOY is off (with it on, Site smoke test (after deploy) checks each deploy): opens the live site in a real browser, looks up a real plate, checks key pages, and watches the certificate and domain expiry. Alerts go to Telegram through the alert router (alert.mjs).
 # The daily run also does the infra part (formerly Infra watch, infra-watch.mjs): the sign-up Worker answers, free-quota headroom (Cloudflare Workers, Brevo),
-# and on the 1st of the month a list of stale branches. It never runs on a push (or after a deploy: that is deploy-smoke.yml, which runs site-smoke.mjs alone).
+# the encryption mode at Cloudflare with GitHub's own certificate behind it, and on the 1st of the month a count of old branches. It never runs on a push (or after a deploy: that is deploy-smoke.yml, which runs site-smoke.mjs alone).
 # The infra job only collects; the smoke job sends what both found as ONE morning message (or nothing when all is well). If the smoke job dies before
 # sending, its last step sends the infra part on its own. Separate job names, so Failure alert never takes a failure of one for a repeat of the other.
 on:
   schedule:
     - cron: "30 5 2-31 * *"   # daily
-    - cron: "30 5 1 * *"      # the 1st: also lists stale branches (picked by this line, not by the clock)
+    - cron: "30 5 1 * *"      # the 1st: also counts old branches (picked by this line, not by the clock)
   push:
     branches: [main]
     paths: ["index.html", "sw.js", "model/**", "magazine/**", "privacy.html", "CNAME", ".well-known/**"]
@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       infra:
-        description: "Also run the daily infra part (Worker, quotas; with dry_run also the stale-branch list)"
+        description: "Also run the daily infra part (Worker, quotas, Cloudflare settings; with dry_run also the count of old branches)"
         type: boolean
         default: false
 permissions:
@@ -36,10 +36,10 @@ jobs:
     outputs:
       report: ${{ steps.watch.outputs.report }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
-      - name: Check the Worker and the quotas
+      - name: Check the Worker, the quotas and the connection behind Cloudflare
         id: watch
         run: node .github/scripts/infra-watch.mjs
         env:
@@ -49,7 +49,11 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}   # reads the zone's settings and routes (CF_API_TOKEN reads usage only); this job installs nothing
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # all clear closes the open infra alerts (alert.mjs resolve), and the router tells each announced one "חזר לתקין" quietly
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
   smoke:
     needs: infra
     # with WEB_DEPLOY on, a push deploy is checked by Site smoke test (after deploy) once the deploy is done.
@@ -58,7 +62,7 @@ jobs:
     runs-on: ubuntu-24.04   # Playwright 1.49.1 predates Ubuntu 26.04 (ubuntu-latest from November 2026)
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
       - name: Install browser
@@ -76,6 +80,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
       - name: Send the infra part on its own (the check above did not deliver it)
         if: ${{ failure() && needs.infra.outputs.report != '' && steps.check.outputs.infra_sent != '1' }}
         run: node .github/scripts/infra-watch.mjs
@@ -86,3 +91,4 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state

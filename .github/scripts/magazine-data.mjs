@@ -1,10 +1,14 @@
 // Data articles for the magazine beyond the monthly market summary: "recalls" and "offroad", built from model/stats.json
 // (written by pages.mjs from modelstats.json and the ministry datasets). Every number in the text comes from that file, no AI prose,
 // no causal wording. One article per type per modelstats refresh (slug = type-YYYY-MM of the refresh), so it never repeats.
+// Off-road is quarterly (magazine plan, 23.11.2026): it is written only from the January, April, July and October refreshes.
+// The page is the shared magazine template (magazine-page.mjs); after a publish every article, the home, the feed and the sitemap are rebuilt.
 // run: node .github/scripts/magazine-data.mjs recalls|offroad|newmodels [2026Q2]   (newmodels: a closed calendar quarter, default the latest; PREVIEW=1 writes out/<slug>.html only)
 import fs from "node:fs";
+import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
-const TYPE = process.argv[2], SITE = "https://luchit.app/";
+import {pretty, styleCheck} from "./magazine-style.mjs";
+const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
 if (!S.updated) { console.error("no update date"); process.exit(2); }
@@ -12,26 +16,82 @@ const NM = TYPE === "newmodels" ? await (await import("./new-models.mjs")).newMo
 if (NM && !NM.closed) { console.error("quarter not closed yet in the data:", NM.Y, "Q" + NM.Q); process.exit(2); }
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const [Y, Mo] = S.updated.split("-").map(Number), label = NM ? NM.label : `${MONTHS[Mo - 1]} ${Y}`, slug = NM ? NM.slug : `${TYPE}-${Y}-${String(Mo).padStart(2, "0")}`;
+if (TYPE === "offroad" && !NM && !process.env.PREVIEW && ![1, 4, 7, 10].includes(Mo)) { console.error(`offroad is quarterly (January, April, July, October refreshes): skipped for the ${S.updated} refresh`); process.exit(2); }
 let posts = []; try { posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); } catch {}
-if (posts.some(p => p.slug === slug)) { console.error("already published:", slug); process.exit(2); }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+if (!process.env.PREVIEW && posts.some(p => p.slug === slug)) { console.error("already published:", slug); process.exit(2); }
 const fmt = n => Math.round(n).toLocaleString("en-US");
-const nameOf = m => /^[A-Za-z]/.test(m.label) && String(m.disp).toUpperCase().startsWith(String(m.label).toUpperCase()) ? m.disp : `${m.label} ${m.disp}`;
+const nameOf = m => { const d = pretty(m.disp); return /^[A-Za-z]/.test(m.label) && String(m.disp).toUpperCase().startsWith(String(m.label).toUpperCase()) ? d : `${m.label} ${d}`; };
 const big = S.models.filter(m => m.act >= 3000);
 const published = new Date().toISOString().slice(0, 10);
 
 // ---- content per type
-let title, lead, tag, rows, unit, tldr, faq, sections, intro, listTitle, listHtml;
+let title, lead, tag, rows, unit, tldr, faq, sections, intro, listTitle, listHtml, recallTo = 0;
+// ---- the recalls newly in the ministry's register: CAT_DIR/r/<maker code>.json (catalog-data branch, as the model pages read them). The
+// register gives no opening date, so "new" is by RECALL_ID: above the highest id of the last recalls article (posts.json recall_to); the
+// first time, the newest of this year. One entry per campaign wording (the same recall under two importers is one entry), at most 12 in full.
+const MAKER_HE = {"ALFA ROMEO": "אלפא רומיאו", AUDI: "אאודי", BMW: "ב.מ.וו", BYD: "BYD", CADILLAC: "קדילק", CHEVROLET: "שברולט", CHERY: "צ'רי", CITROEN: "סיטרואן", CUPRA: "קופרה", DACIA: "דאצ'יה", DODGE: "דודג'", FIAT: "פיאט",
+  "FIAT PROFESSIONAL": "פיאט", FORD: "פורד", GEELY: "ג'ילי", HONDA: "הונדה", HYUNDAI: "יונדאי", IVECO: "איווקו", JAGUAR: "יגואר", JEEP: "ג'יפ", KIA: "קיה", "LAND ROVER": "לנד רובר", LEXUS: "לקסוס", MAZDA: "מאזדה",
+  "MERCEDES BENZ": "מרצדס", MG: "MG", MINI: "מיני", MITSUBISHI: "מיצובישי", NISSAN: "ניסאן", OPEL: "אופל", PEUGEOT: "פיג'ו", PORSCHE: "פורשה", RAM: "ראם", RENAULT: "רנו", SEAT: "סיאט", SKODA: "סקודה", SUBARU: "סובארו",
+  SUZUKI: "סוזוקי", TESLA: "טסלה", TOYOTA: "טויוטה", VOLKSWAGEN: "פולקסווגן", VOLVO: "וולוו"};
+// the register cuts a description at 120 characters: a cut one loses its broken last word and ends with "…", so it reads as a quote that goes on
+const tidy = t => { const raw = String(t || ""); let x = raw.replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").trim();
+  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[,\s]+$/, "") + "…";
+  x = x.replace(/[.\s]+$/, ""); return x ? x + "." : ""; };
+const NUM_M = ["", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
+function newRecalls() {
+  const dir = process.env.CAT_DIR || "cat-data", out = {list: [], total: 0, max: 0, first: true};
+  let all = []; try { for (const f of fs.readdirSync(`${dir}/r`)) if (f.endsWith(".json")) all.push(...(JSON.parse(fs.readFileSync(`${dir}/r/${f}`, "utf8")).rows || [])); } catch { return out; }
+  if (!all.length) return out;
+  out.max = all.reduce((m, r) => Math.max(m, +r.RECALL_ID || 0), 0);
+  const last = posts.reduce((m, p) => Math.max(m, +p.recall_to || 0), 0); out.first = !last;
+  const by = new Map();
+  for (const r of all) {
+    const id = +r.RECALL_ID || 0; if (last ? id <= last : +r.SHNAT_RECALL !== Y) continue;
+    if (r.SUG_RECALL !== "תקלה סידרתית בטיחותית" || !tidy(r.TEUR_TAKALA)) continue;
+    const k = [r.TOZAR_TEUR, tidy(r.TEUR_TAKALA), r.BUILD_BEGIN_A, r.BUILD_END_A].join("|"), e = by.get(k) || {id, maker: MAKER_HE[r.TOZAR_TEUR] || pretty(r.TOZAR_TEUR), models: new Set(), importers: new Set(), r};
+    e.id = Math.max(e.id, id); String(r.DEGEM || "").split(",").map(x => x.trim()).filter(Boolean).forEach(x => e.models.add(pretty(x)));
+    const imp = String(r.YEVUAN_TEUR || "").replace(/\s*בע"?מ\s*$/, "").replace(/[.\s]+$/, "").trim(); if (imp) e.importers.add(imp); by.set(k, e);
+  }
+  const list = [...by.values()].sort((a, b) => b.id - a.id), take = out.first ? list.slice(0, 12) : list;
+  out.total = take.length;
+  out.list = take.slice(0, 12).map(e => { const a = String(e.r.BUILD_BEGIN_A || "").slice(0, 4), b = String(e.r.BUILD_END_A || "").slice(0, 4);
+    return {maker: e.maker, models: [...e.models].slice(0, 6).join(", ") + (e.models.size > 6 ? " ועוד" : ""), years: a && b ? (a === b ? `שנת ייצור ${a}` : `שנות ייצור ${a} עד ${b}`) : "", defect: tidy(e.r.TEUR_TAKALA),
+      fix: String(e.r.OFEN_TIKUN || "").trim() || "לפי הנחיית היבואנית", importer: [...e.importers].join(", "), system: String(e.r.SUG_TAKALA || "").replace("אליקטרוניקה", "אלקטרוניקה").replace("שילדה", "שלדה").trim()}; });
+  return out;
+}
 if (TYPE === "recalls") {
+  // docs/magazine-writing-rules.md, section 7: the piece opens with the recalls newly in the ministry's register (which cars, what the defect
+  // is, what the repair is, who the importer is), in the register's own words; the list by open-recall rate comes last, its caveat before it
   rows = big.filter(m => m.rcPer > 0).sort((a, b) => b.rcPer - a.rcPer).slice(0, 10);
   const none = big.filter(m => m.rcPer === 0).length, tot = big.length;
-  tag = "ריקולים"; unit = "ריקולים לכל 1,000 רכבים";
-  title = `ריקולים: ${nameOf(rows[0])} בראש הרשימה ב${label}`;
-  lead = `לפי מאגרי משרד התחבורה, ${nameOf(rows[0])} הוא הדגם עם הכי הרבה ריקולים רשומים ביחס לגודל הצי: ${rows[0].rcPer.toFixed(0)} ריקולים לכל 1,000 רכבים פעילים. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, ו-${none} מהם בלי אף ריקול רשום.`;
-  tldr = [`${nameOf(rows[0])} מוביל עם ${rows[0].rcPer.toFixed(0)} ריקולים לכל 1,000 רכבים פעילים.`, `${none} מתוך ${tot} הדגמים הנפוצים בלי ריקול רשום במאגר.`, `ריקול הוא תיקון שהיבואן מבצע בדרך כלל ללא עלות, ולכן מספר גבוה אינו אומר שהדגם מסוכן.`];
-  intro = "הנתון מחשב כמה ריקולים רשומים במאגר הריקולים של משרד התחבורה לכל 1,000 רכבים פעילים מהדגם, לפי התאמת דגם ושנתון. הוא מוצג רק לדגמים עם לפחות 3,000 רכבים על הכביש, כדי שדגם קטן לא יעוות את הרשימה.";
-  sections = [["איך לקרוא את הרשימה", "<p>יבואן שמדווח וטיפל בריקולים ביסודיות יופיע ברשימה יותר מיבואן שלא דיווח. לכן הרשימה מראה כמה ריקולים רשומים, לא כמה הדגם אמין. כדי לדעת אם לרכב מסוים יש ריקול פתוח, בודקים לפי מספר הרישוי.</p>"], ["מה עושים כשיש ריקול פתוח", `<p>מתאמים תור במרכז שירות מורשה של היבואן ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע חידוש רישיון. <a href="${SITE}check/recall/">בדיקת ריקול לפי מספר רכב</a>.</p>`]];
-  faq = [[`איזה דגם עם הכי הרבה ריקולים בישראל?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, עם ${rows[0].rcPer.toFixed(0)} ריקולים רשומים לכל 1,000 רכבים פעילים (דגמים עם לפחות 3,000 רכבים).`], [`האם מספר ריקולים גבוה אומר שהדגם לא אמין?`, "לא בהכרח. הרשימה מראה כמה ריקולים רשומים, וזה תלוי גם בכמה היבואן מדווח ומטפל."], [`איך בודקים אם לרכב יש ריקול?`, "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
+  const NEW = newRecalls();
+  tag = "ריקולים"; unit = "רכבים עם ריקול פתוח לכל 1,000";
+  const recallCheck = `<a href="${SITE}check/recall/">בדיקת ריקול לפי מספר רכב</a>`;
+  if (NEW.list.length) {
+    const makers = [...new Set(NEW.list.map(r => r.maker))], shown = makers.slice(0, 3), more = makers.length - shown.length;
+    const sysTop = Object.entries(NEW.list.reduce((o, r) => (o[r.system] = (o[r.system] || 0) + 1, o), {})).filter(x => ["בלמים", "כריות אוויר", "חגורות בטיחות", "היגוי ומתלים"].includes(x[0])).sort((a, b) => b[1] - a[1])[0];
+    const cnt = n => n === 1 ? "ריקול חדש אחד" : `${NUM_M[n] || n} ריקולים חדשים`, andList = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + (/^[A-Za-z0-9]/.test(a[a.length - 1]) ? "-" : "") + a[a.length - 1] : a[0];
+    title = `ריקולים חדשים ב${label}: ${more > 0 ? shown.join(", ") + ` ועוד ${more === 1 ? "יצרן אחד" : (NUM_M[more] || more) + " יצרנים"}` : andList(shown)}`;
+    if (title.length > 52) title = `ריקולים חדשים ב${label}: ${shown[0]} ועוד ${NUM_M[makers.length - 1] || makers.length - 1} יצרנים`;
+    lead = `${NEW.first ? `אלה ${NEW.total === 1 ? "הריקול האחרון שנוסף" : `${NEW.total} הריקולים האחרונים שנוספו`}` : `${cnt(NEW.total)} נוספו מאז הכתבה הקודמת`} לרשימת הריקולים של משרד התחבורה. הם נוגעים לרכבים של ${more > 0 ? shown.join(", ") + " ויצרנים נוספים" : andList(shown)}.${sysTop && sysTop[1] > 1 ? ` ${NUM_M[sysTop[1]] || sysTop[1]} מהם נוגעים ל${sysTop[0]}.` : ""} בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.`;
+    tldr = [`ברשימת הריקולים של משרד התחבורה ${NEW.total === 1 ? "ריקול חדש אחד" : `${NEW.total} ריקולים חדשים`}, ברכבים של ${more > 0 ? shown.join(", ") + " ועוד" : andList(shown)}.`, "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום.", "כדי לדעת אם ריקול נוגע לרכב מסוים, בודקים לפי מספר הרישוי."];
+    intro = "";
+    const item = r => `<h3>${esc(r.maker)} ${esc(r.models)}${r.years ? `, ${esc(r.years)}` : ""}</h3><p>${esc(r.defect)}</p><p class="muted">התיקון: ${esc(r.fix)}.${r.importer ? ` היבואנית: ${esc(r.importer)}.` : ""}${r.system && r.system !== "אחר" ? ` מערכת: ${esc(r.system)}.` : ""}</p>`;
+    listTitle = "הריקולים החדשים";
+    listHtml = `<h2>הריקולים החדשים</h2><p>תיאור הליקוי מובא כלשון רשימת הריקולים של משרד התחבורה, שמקצרת תיאורים ארוכים.</p>${NEW.list.map(item).join("")}${NEW.total > NEW.list.length ? `<p>ברשימה ${NEW.total - NEW.list.length} ריקולים חדשים נוספים. ${recallCheck}.</p>` : ""}`
+      + `<h2>מה עושים כשיש ריקול</h2><p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`
+      + `<h2>רכבים שעוד ממתינים לתיקון</h2><p>הרשימה הבאה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. מספר גבוה אומר לרוב שנפתח לדגם ריקול חדש והתיקונים עוד נמשכים. הוא אינו מדד לאמינות. ברשימה ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם אין רכבים עם ריקול פתוח.</p>`;
+    sections = [];
+    faq = [[`אילו ריקולים חדשים נרשמו ב${label}?`, `ברשימת הריקולים של משרד התחבורה נוספו ריקולים לרכבים של ${makers.length > 6 ? makers.slice(0, 6).join(", ") + " ויצרנים נוספים" : andList(makers)}. הפירוט המלא בכתבה.`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
+  } else {
+    title = `ריקולים פתוחים: ${nameOf(rows[0])} בראש הרשימה ב${label}`;
+    lead = `לפי מאגרי משרד התחבורה, ב${nameOf(rows[0])} ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים עדיין עם ריקול פתוח, השיעור הגבוה ברשימה. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם אין רכבים עם ריקול פתוח.`;
+    tldr = [`${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבי ${nameOf(rows[0])} פעילים רשומים עם ריקול שעוד לא תוקן.`, "מספר גבוה אומר לרוב שנפתח ריקול חדש והתיקונים עוד נמשכים. הוא אינו מדד לאמינות.", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."];
+    intro = "הרשימה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. היא כוללת רק דגמים עם לפחות 3,000 רכבים על הכביש.";
+    sections = [["מה עושים כשיש ריקול", `<p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`]];
+    faq = [[`באיזה דגם הכי הרבה רכבים עם ריקול פתוח?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, עם ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים (דגמים עם לפחות 3,000 רכבים).`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
+  }
+  recallTo = NEW.max;
 } else if (TYPE === "newmodels") {
   const fresh = NM.models.filter(m => !m.versionOf), vers = NM.models.filter(m => m.versionOf);
   if (!fresh.length && !vers.length) { console.error("no new models in the quarter"); process.exit(2); }
@@ -42,62 +102,60 @@ if (TYPE === "recalls") {
   const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${m.versionOf ? ` גרסה חדשה של ${esc(m.brand + " " + m.versionOf)}.` : ""}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
   rows = []; tag = "דגמים חדשים"; unit = "";
   title = `דגמים חדשים שנמסרו ברבעון ${qtxt}`;
-  lead = `ברבעון ${qtxt} נמסרו לראשונה בישראל ${[fresh.length ? (fresh.length === 1 ? "דגם חדש אחד" : `${fresh.length} דגמים חדשים`) : "", vers.length ? (vers.length === 1 ? "גרסה חדשה אחת של דגם שכבר נמכר" : `${vers.length} גרסאות חדשות של דגמים שכבר נמכרים`) : ""].filter(Boolean).reduce((x, y) => x ? x + (/^\d/.test(y) ? " ו-" : " ו") + y : y, "")}. כאן רמות הגימור והמחירים שלהן במחירון, לפי מאגרי משרד התחבורה.`;
+  const star = fresh[0] || vers[0];
+  const countTxt = [fresh.length ? (fresh.length === 1 ? "דגם חדש אחד" : `${fresh.length} דגמים חדשים`) : "", vers.length ? (vers.length === 1 ? "גרסה חדשה אחת של דגם שכבר נמכר" : `${vers.length} גרסאות חדשות של דגמים שכבר נמכרים`) : ""].filter(Boolean).reduce((x, y) => x ? x + (/^\d/.test(y) ? " ו-" : " ו") + y : y, "");
+  lead = `${nm(star)} ${fresh[0] ? "הוא הדגם החדש" : "היא הגרסה החדשה"} עם הכי הרבה מסירות ברבעון ${qtxt}: ${fmt(star.units)} רכבים${star.importers.length ? `, ביבוא ${star.importers[0]}` : ""}. בסך הכול נמסרו לראשונה בישראל ${countTxt}.`;
   const one = (n, o, m) => n === 1 ? o : n + " " + m, both = (f, v) => { const y = one(v, "גרסה חדשה אחת", "גרסאות חדשות"); return one(f, "דגם חדש אחד", "דגמים חדשים") + (/^\d/.test(y) ? " ו-" : " ו") + y; };
   const cur = fresh.length + vers.length, pv = NM.prev, pvTot = pv ? pv.fresh + pv.vers : 0;
   const cmpTxt = pv ? `${pv.label.replace(/^הרבעון/, "ברבעון")} נמסרו לראשונה ${both(pv.fresh, pv.vers)}, לעומת ${both(fresh.length, vers.length)} ברבעון הזה.` : "";
   const thin = pv && cur < pvTot;
-  tldr = [fresh.length ? `${nm(fresh[0])} הוא הדגם החדש עם הכי הרבה מסירות ברבעון (${fmt(fresh[0].units)} רכבים).` : `${nm(vers[0])} היא הגרסה החדשה עם הכי הרבה מסירות ברבעון (${fmt(vers[0].units)} רכבים).`, "מחיר מחירון הוא המחיר שהיבואן הצהיר עליו, לא מחיר שהקונים משלמים בפועל."].concat(thin ? ["זה רבעון דל יחסית בהשקות: פחות דגמים וגרסאות חדשים מברבעון הקודם."] : []);
-  intro = `הרשימה כוללת דגמים שנמסרו מהם לפחות 25 רכבים ברבעון. לכל דגם מוצגות רמות הגימור כפי שהן רשומות במאגר, המנוע והמחיר במחירון.`;
+  tldr = [`ברבעון ${qtxt} נמסרו לראשונה ${countTxt}.`, `הבולט ביניהם: ${nm(star)}.`, "המחירים בכתבה הם מחירי מחירון, כפי שהיבואנים הצהירו עליהם, ולא מחירי עסקה."];
+  intro = `ברשימה דגמים שנמסרו מהם לפחות 25 רכבים ברבעון. לכל דגם מוצגות רמות הגימור, המנוע ומחיר המחירון, לפי מאגרי משרד התחבורה.`;
   listTitle = ""; listHtml = (fresh.length ? `<h2>דגמים חדשים</h2>${fresh.map(card).join("")}` : "") + (vers.length ? `<h2>גרסאות חדשות של דגמים שכבר נמכרים</h2>${vers.map(card).join("")}` : "");
-  sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}${thin ? " זה רבעון דל יחסית בהשקות, ולכן הרשימה קצרה מהרגיל." : ""}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>"], ["לפני קנייה", `<p>מחיר המחירון אינו מחיר העסקה. כדאי לבדוק מחיר בפועל מול היבואן או הסוכנות, ולבדוק את הרכב הספציפי לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
-  faq = [[`אילו דגמים חדשים נמסרו ברבעון ${qtxt}?`, (fresh.length ? fresh.map(nm).join(", ") : "אף דגם חדש לגמרי עם לפחות 25 מסירות") + (vers.length ? `. בנוסף גרסאות חדשות של דגמים קיימים: ${vers.map(nm).join(", ")}.` : ".")], ["מה זה מחיר מחירון?", "המחיר שהיבואן הצהיר עליו בטופס של משרד התחבורה. מחיר העסקה בפועל יכול להיות שונה."]];
+  sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>"], ["לפני קנייה", `<p>את המחיר בפועל בודקים מול היבואנית או הסוכנות, ואת הרכב עצמו לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
+  faq = [[`אילו דגמים חדשים נמסרו ברבעון ${qtxt}?`, (fresh.length ? fresh.map(nm).join(", ") : "אף דגם חדש לגמרי עם לפחות 25 מסירות") + (vers.length ? `. בנוסף גרסאות חדשות של דגמים קיימים: ${vers.map(nm).join(", ")}.` : ".")], ["מה זה מחיר מחירון?", "המחיר שהיבואנית הצהירה עליו למשרד התחבורה. מחיר העסקה בפועל יכול להיות שונה."]];
 } else {
   rows = big.filter(m => m.offRel !== null).sort((a, b) => b.offRel - a.offRel).slice(0, 10);
   const low = big.filter(m => m.offRel !== null).sort((a, b) => a.offRel - b.offRel)[0];
   tag = "נתוני צי"; unit = "יחס לממוצע השנתון";
-  title = `ירדו מהכביש: ${nameOf(rows[0])} מעל הממוצע ב${label}`;
-  lead = `לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם ${nameOf(rows[0])} גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים. בקצה השני, ${nameOf(low)} עם פי ${low.offRel.toFixed(1)} בלבד.`;
-  tldr = [`${nameOf(rows[0])} הדגם עם שיעור הירידה מהכביש הגבוה ביותר ביחס לשנתונים המקבילים: פי ${rows[0].offRel.toFixed(1)}.`, `${nameOf(low)} בצד הנמוך, עם פי ${low.offRel.toFixed(1)}.`, "ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו."];
-  intro = "רכב שירד מהכביש הוא רכב שבוטל סופית ואינו יכול לנסוע. היחס מחשב כמה רכבים מהדגם ירדו, לעומת כמה היו אמורים לרדת אם הדגם היה כמו הממוצע של כל הרכבים הפרטיים מאותם שנתונים. הוא מוצג לדגמים עם לפחות 3,000 רכבים פעילים.";
-  sections = [["איך לקרוא את הרשימה", "<p>יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מסביר למה הרכבים ירדו מהכביש, והוא משקף גם החלטות של בעלים, חברות ביטוח ומשווקים.</p>"], ["לפני קנייה", `<p>גם אם הדגם נראה טוב ברשימה, כדאי לבדוק את הרכב הספציפי לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
-  faq = [[`איזה דגם יורד מהכביש הכי הרבה?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים (דגמים עם לפחות 3,000 רכבים פעילים).`], [`מה זה רכב שירד מהכביש?`, "רכב שבוטל סופית ואינו יכול לנסוע. אי אפשר להחזיר אותו לתנועה."], [`איך בודקים אם רכב ירד מהכביש?`, "מקלידים את מספר הרישוי בלוחית, והתוצאה מסמנת רכב לא פעיל בראש הדף."]];
+  // the page title (with " | לוחית") at most 60 characters, where Google cuts it: the headline gets 52. The full form when it fits, else
+  // shorter forms that keep the model and the month
+  const nm0 = nameOf(rows[0]), MAX = 60 - " | לוחית".length;
+  title = [`ירדו מהכביש: ${nm0} מעל הממוצע ב${label}`, `ירדו מהכביש ב${label}: ${nm0} מעל הממוצע`, `ירדו מהכביש ב${label}: ${nm0}`].find(t => t.length <= MAX)
+    || `ירדו מהכביש ב${label}: ${nm0}`.slice(0, MAX - 1).replace(/\s+\S*$/, "") + "…";
+  // docs/magazine-writing-rules.md, section 8: no article when the list is the one already published; the caveat stands before the list
+  const lastOff = posts.filter(p => /^offroad-/.test(p.slug)).sort(byNewest)[0];
+  if (!process.env.PREVIEW && lastOff && JSON.stringify(lastOff.models || []) === JSON.stringify(rows.map(m => m.slug).sort())) { console.error("offroad: the same ten models as the last article, nothing new to publish"); process.exit(2); }
+  lead = `ב${nameOf(rows[0])} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה. בקצה השני נמצא ${nameOf(low)}, עם פי ${low.offRel.toFixed(1)}.`;
+  tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שדגם ותיק לא נראה גרוע רק בגלל גילו.", "היחס אינו מסביר למה רכבים ירדו מהכביש, ואינו מדד לאמינות."];
+  intro = "רכב שירד מהכביש הוא רכב שרישומו בוטל סופית. היחס משווה כמה רכבים מהדגם ירדו מהכביש לכמה היו יורדים אילו הדגם התנהג כמו הממוצע של הרכבים הפרטיים מאותם שנתונים. יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מסביר למה הרכבים ירדו, והוא משקף גם החלטות של בעלים, של חברות ביטוח ושל משווקים. ברשימה רק דגמים עם לפחות 3,000 רכבים פעילים.";
+  sections = [["לפני קנייה", `<p>גם כשדגם נראה טוב ברשימה, כדאי לבדוק את הרכב עצמו לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
+  faq = [[`איזה דגם יורד מהכביש הכי הרבה?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים (דגמים עם לפחות 3,000 רכבים פעילים).`], [`מה זה רכב שירד מהכביש?`, "רכב שרישומו בוטל סופית. אי אפשר להחזיר אותו לתנועה."], [`איך בודקים אם רכב ירד מהכביש?`, "מקלידים את מספר הרישוי בלוחית, והתוצאה מסמנת רכב לא פעיל בראש הדף."]];
 }
 const fmtVal = m => TYPE === "recalls" ? m.rcPer.toFixed(0) : "פי " + m.offRel.toFixed(1);
 const max = !rows.length ? 1 : TYPE === "recalls" ? rows[0].rcPer : rows[0].offRel;
 const val = m => TYPE === "recalls" ? m.rcPer : m.offRel;
 
-// ---- shared page shell (same head/css as the monthly article)
-const pagesSrc = fs.readFileSync(".github/scripts/pages.mjs", "utf8"), magSrc = fs.readFileSync(".github/scripts/magazine.mjs", "utf8");
-const css = (() => { const base = pagesSrc.match(/const css = `([\s\S]*?)`;/)[1]; const extra = magSrc.match(/const css = [\s\S]*?\+ `([\s\S]*?)` \+ subCss \+ `([\s\S]*?)`;/); const sub = magSrc.match(/const subCss = `([\s\S]*?)`;/)[1]; return base + extra[1] + sub + extra[2]; })();
-const head = new Function("esc", "css", "SITE", `const PLAY = ${JSON.stringify("https://play.google.com/store/apps/details?id=com.ddsabag.pratirechev&referrer=" + encodeURIComponent("utm_source=luchit.app&utm_medium=web&utm_campaign=magazine"))};\n` + pagesSrc.match(/const head = [\s\S]*?\n/)[0] + "\nreturn head;")(esc, css, SITE);
-const foot = `<p class="muted" style="margin-top:10px">מערכת לוחית. הנתונים מגיעים ממאגרים פתוחים של משרד התחבורה ב-data.gov.il, והאתר אינו קשור למשרד התחבורה. <a href="${SITE}privacy.html">מדיניות פרטיות</a></p><script src="/lib/cfb.js" defer></script></main></body></html>`;
+// ---- the page: the shared magazine template (magazine-page.mjs)
 const url = `${SITE}magazine/${slug}/`, desc = lead.length <= 200 ? lead : lead.slice(0, 200).replace(/[^.:]*$/, "") || lead.slice(0, 200);
 const prPlain = t => esc(t).replace(/(\d+)%/g, "$1 אחוזים");
-const ldTag = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`;
-const crumbLd = items => ({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, item], i) => ({"@type": "ListItem", position: i + 1, name, ...(item ? {item} : {})}))});
-const ld = {"@context": "https://schema.org", "@type": "Article", headline: title, datePublished: published, dateModified: published, inLanguage: "he", author: {"@type": "Organization", name: "מערכת לוחית", url: SITE}, publisher: {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}}, mainEntityOfPage: url};
-const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))};
+const ldPlain = s => String(s).replace(/(\d+)%/g, "$1 אחוזים");   // the visible FAQ words (prPlain without the HTML escaping)
+const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: ldPlain(q), acceptedAnswer: {"@type": "Answer", text: ldPlain(a)}}))};
 const bars = rows.map((m, i) => `<div class="rk"><i>${i + 1}</i><div><a href="${SITE}model/${m.slug}/">${esc(nameOf(m))}</a><span class="bar" style="width:${Math.max(4, Math.round(val(m) / max * 100))}%"></span></div><span>${fmtVal(m)}</span></div>`).join("");
-const body = `${head(title + " | לוחית", desc, url, "article").replace("</head>", ldTag(ld) + ldTag(faqLd) + ldTag(crumbLd([["לוחית", SITE], ["מגזין", SITE + "magazine/"], [title]])) + "</head>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p><p><span class="tag">${esc(tag)}</span> <span class="muted">${esc(label)}</span></p><h1>${prPlain(title)}</h1>
-<div class="card tldr"><b>בקצרה</b><ul>${tldr.map(t => `<li>${prPlain(t)}</li>`).join("")}</ul></div>
-<p>${prPlain(lead)}</p><p>${prPlain(intro)}</p>
-${TYPE === "newmodels" ? listHtml : `<h2>עשרת הדגמים הראשונים (${esc(unit)})</h2><div class="card">${bars}</div>`}
+const body = `
+<p>${prPlain(lead)}</p>${intro ? `<p>${prPlain(intro)}</p>` : ""}
+${TYPE === "newmodels" ? listHtml : `${listHtml || ""}<h2>עשרת הדגמים הראשונים (${esc(unit)})</h2><div class="card">${bars}</div>`}
 ${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("")}
 <h2>שאלות ותשובות</h2><div class="faq">${faq.map(([q, a]) => `<h3>${prPlain(q)}</h3><p>${prPlain(a)}</p>`).join("")}</div>
-<div class="card"><b>בדקו רכב מסוים</b><p class="muted" style="margin:6px 0 12px">הקלידו מספר רישוי וקבלו ריקולים, הסדרי פשרה, טסט, היסטוריית בעלויות ומחיר משוער, בחינם.</p><a class="cta" href="${SITE}">לבדיקה לפי מספר רישוי</a></div>
-<p class="muted">מקור הנתונים: מאגרי משרד התחבורה, נכון ל${NM ? "" : "-"}<bdi>${esc(NM ? MONTHS[NM.latest % 100 - 1] + " " + Math.floor(NM.latest / 100) : S.updated.split("-").reverse().join("."))}</bdi>. הכתבה נוצרה אוטומטית מהנתונים. פורסם ב-<bdi>${esc(published.split("-").reverse().join("."))}</bdi>.</p>${foot}`;
-if (process.env.PREVIEW) { fs.mkdirSync("out", {recursive: true}); fs.writeFileSync(`out/${slug}.html`, body); console.log("preview written: out/" + slug + ".html", body.length, "bytes"); process.exit(0); }
-fs.mkdirSync(`magazine/${slug}`, {recursive: true}); fs.writeFileSync(`magazine/${slug}/index.html`, body);
+`;
+const asOf = NM ? `ל<bdi>${esc(MONTHS[NM.latest % 100 - 1] + " " + Math.floor(NM.latest / 100))}</bdi>` : `ל-<bdi>${esc(S.updated.split("-").reverse().join("."))}</bdi>`;
+const page = article({slug, title, desc, published, tldr: tldr.map(prPlain), body, faqLd, source: `מאגרי משרד התחבורה ב-data.gov.il, נכון ${asOf}.`});
+if (process.env.PREVIEW) { fs.mkdirSync("out", {recursive: true}); fs.writeFileSync(`out/${slug}.html`, page); console.log("preview written: out/" + slug + ".html", page.length, "bytes"); process.exit(0); }
+fs.mkdirSync(`magazine/${slug}`, {recursive: true}); fs.writeFileSync(`magazine/${slug}/index.html`, page);
 
-// posts list, magazine index and sitemap (same layout as magazine.mjs)
-posts.push({slug, title, tag, date: published, month: label, lead, models: rows.map(m => m.slug).sort()});
+// posts list, then every article, the home, the about page, the feed and the sitemap (same as magazine.mjs)
+posts.push({slug, title, tag, date: published, published: new Date().toISOString(), month: label, lead, models: rows.map(m => m.slug).sort(), ...(recallTo ? {recall_to: recallTo} : {})});
 posts.sort(byNewest);   // the order shared with magazine.mjs (posts[0] = latest)
 fs.writeFileSync("magazine/posts.json", JSON.stringify(posts, null, 1));
-const idx = fs.readFileSync("magazine/index.html", "utf8");
-const lst = `<div class="card lst">${posts.map(p => `<a href="${SITE}magazine/${p.slug}/"><b>${esc(p.title)}</b><small>${esc(p.tag)} · ${esc(p.month)}</small></a>`).join("")}</div>`;
-fs.writeFileSync("magazine/index.html", idx.replace(/<div class="card lst">[\s\S]*?<\/div>(?=<form)/, lst));
-let sm = fs.readFileSync("sitemap.xml", "utf8");
-for (const u of [SITE + "magazine/", url]) { sm = sm.replace(new RegExp(`\\s*<url><loc>${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>(<lastmod>[^<]*</lastmod>)?</url>`), ""); sm = sm.replace("</urlset>", `  <url><loc>${u}</loc><lastmod>${published}</lastmod></url>\n</urlset>`); }
-fs.writeFileSync("sitemap.xml", sm);
+rebuildAll({sitemap: [[url, published]]});
 console.log("published", slug);

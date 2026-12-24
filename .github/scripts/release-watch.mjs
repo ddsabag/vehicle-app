@@ -5,13 +5,16 @@
 // Crashlytics has no public API for its issues, so this reads Play's own vitals (users who share usage data with Google).
 // State (watch.json, kept in the Actions cache like Reviews monitor's): when each track:versionCode was first seen, when each new issue was
 // first found, which were told, and up to when Play's data was read for each versionCode. A staged rollout on Production is watched for as long as it runs (play-production.mjs reads the same file).
+// A release to all users is also watched for 72 hours after play-production.mjs first saw it published (its state.live in the same file):
+// Google's review can take most of the 72 hours from the first look.
 // Node 20, node: builtins only. Commands:
 //   node release-watch.mjs gate      SHIP_TAIL, EVENT, REF, INPUT_MODE -> output mode (on|dry|off)
 //   node release-watch.mjs           SHIP_SA_JSON, MODE (on|dry), STATE (path, default watch.json) -> Telegram (alert.mjs) for new issues or a broken check
 //   node release-watch.mjs selftest  offline (mocked fetch, virtual clock)
 import fs from "node:fs";
 import crypto from "node:crypto";
-import { jwt, Fail, gate, PKG, SECRET } from "./play-alpha.mjs";
+import { jwt, Fail, gate, PKG, SECRET, escH, whyHe } from "./play-alpha.mjs";
+import { msg } from "./tg-text.mjs";
 
 export const WATCH_H = 72, HISTORY_D = 30, MAX_TELLS = 3;
 export const LIVE = ["completed", "inProgress"];   // a draft or halted release reaches no one
@@ -135,14 +138,17 @@ export async function watch() {
   // no state restored (the first run, or the cache lost it): everything this run finds looks first-found now, so play-production.mjs halts on
   // none of it (it was found by the watch before, or never told: the Telegram still goes out)
   if (!Object.keys(st).length) S.reset = now;
+  let builds = null;
   try {
     const sa = J(raw);
     if (!sa?.client_email || !sa?.private_key) throw new Fail(`הסוד ${SECRET} אינו מפתח JSON של חשבון שירות`, `להדביק בסוד ${SECRET} את כל קובץ ה-JSON של המפתח`);
     const ctx = { pkg: env.PLAY_PACKAGE || PKG, token: await accessToken(sa) };
-    const builds = liveBuilds(await tracksNow(ctx));
+    builds = liveBuilds(await tracksNow(ctx));
     for (const k of Object.keys(builds)) S.seen[k] ??= now;
-    // a staged rollout is watched for as long as it runs (Google's review can take longer than the window; play-production.mjs acts on it)
-    const due = Object.entries(builds).filter(([k, b]) => b.staged || now - S.seen[k] < WATCH_H * HOUR).map(([k, b]) => ({ key: k, ...b, since: S.seen[k] }));
+    // a staged rollout is watched for as long as it runs (Google's review can take longer than the window; play-production.mjs acts on it),
+    // and a release to all users for 72 h after it was first seen published too
+    const due = Object.entries(builds).filter(([k, b]) => b.staged || now - S.seen[k] < WATCH_H * HOUR || now - (S.live?.[k] ?? -Infinity) < WATCH_H * HOUR)
+      .map(([k, b]) => ({ key: k, ...b, since: S.seen[k] }));
     R.watched = due.map(b => `${b.track} ${b.vn || "?"} (${b.vc}), ${Math.floor((now - b.since) / HOUR)} h`);
     if (due.length) {
       const { end, real } = await dataEnd(ctx);
@@ -171,22 +177,37 @@ export async function watch() {
     const f = e instanceof Fail ? e : new Fail("תקלה בסקריפט: " + String(e?.message || e).slice(0, 120), "לבדוק את הלוג של Release watch");
     Object.assign(R, { code: "error", why: f.why, next: f.next, status: f.status });
   }
-  // prune: builds and issues older than the history window
-  for (const o of [S.seen, S.told, S.issues, S.checked]) for (const k of Object.keys(o)) if (now - o[k] > HISTORY_D * DAY) delete o[k];
+  // prune: builds and issues older than the history window; a build still on Play keeps its first look (else it looks new again, is watched
+  // again and its issues told again), also when this run could not read the tracks
+  for (const o of [S.seen, S.told, S.issues, S.checked]) for (const k of Object.keys(o)) if (now - o[k] > HISTORY_D * DAY && !(o === S.seen && (!builds || k in builds))) delete o[k];
   R.state = S;
   return R;
 }
+// one new issue -> one 🟠 message: how many people, crash or freeze, and what to do by track; the code details fold away
 export function compose(t, env = {}) {
   const { b, i } = t, n = +i.errorReportCount || 0, u = +i.distinctUsers || 0;
   const where = String(i.location || "").slice(0, 120), cause = String(i.cause || "").slice(0, 160);
-  const text = `⚠️ בעיה חדשה בלוחית ${b.vn || ""} (versionCode ${b.vc}), מאז שהגרסה עלתה ל-${TRACK_HE[b.track] || b.track}: ${TYPE_HE[i.type] || i.type}, ` +
-    `${n} ${n === 1 ? "דיווח" : "דיווחים"} מ-${u || "?"} ${u === 1 ? "משתמש" : "משתמשים"}. בגרסאות הקודמות היא לא הופיעה ב-30 הימים האחרונים.\n` +
-    `${cause}${where ? `\nאיפה: ${where}` : ""}${i.issueUri ? `\n${i.issueUri}` : ""}`;
-  return { key: `watch:new:${b.vc}:${tag(i.name)}`, text, link: /^https:\/\/play\.google\.com\//.test(i.issueUri || "") ? i.issueUri : "" };
+  const link = /^https:\/\/play\.google\.com\//.test(i.issueUri || "") ? i.issueUri : "";
+  const what = i.type === "ANR" ? "האפליקציה נתקעה ולא הגיבה" : "האפליקציה קרסה", who = u ? (u === 1 ? "משתמש אחד" : `${u} משתמשים`) : "משתמשים";
+  const prod = b.track === "production", tr = TRACK_HE[b.track] || b.track;
+  const todo = (prod ? "אם זו הפצה הדרגתית, היא נעצרת לבד ותגיע הודעה נפרדת. " : 'עדיף לא לכתוב "פרסם" לגרסה הזו לפני שבודקים. ')
+    + 'לכתוב בשרשור "מוצר ושחרורים" כדי לבדוק ולתקן.' + (link ? ` <a href="${escH(link)}">הדיווח ב-Play Console</a>` : "");
+  const text = msg({ kind: "today", area: "app", title: `בעיה חדשה בגרסה ${escH(b.vn || "")}: ${what}`,
+    text: `זה קרה ל-${who} (${n} ${n === 1 ? "דיווח" : "דיווחים"}) מאז שהגרסה עלתה ${/^[A-Za-z]/.test(tr) ? "ל-" : "ל"}${escH(tr)}. ` +
+      `בגרסאות הקודמות זה לא הופיע ב-30 הימים האחרונים.${!prod ? " בשלב הזה רק הבודקים מקבלים את הגרסה." : ""}`,
+    what: todo, raw: [`versionCode ${b.vc}`, `${i.type || "?"}: ${cause}`, where ? `איפה: ${where}` : "", i.issueUri || ""].filter(Boolean).join(" · ") });
+  return { key: `watch:new:${b.vc}:${tag(i.name)}`, text, link };
+}
+// the check itself broke: once a day at most (alert.mjs dedupe on the fixed key)
+export function composeError(R, env = {}) {
+  const w = whyHe(R.why), run = env.RUN_URL || "";
+  return msg({ kind: "today", area: "app", title: "המעקב אחרי הגרסה החדשה לא הצליח לקרוא מ-Google Play",
+    text: `${w.he}. עד שזה מתוקן, קריסות חדשות בגרסה לא יגיעו כהודעה.`,
+    what: `${R.next ? escH(R.next) + "." : 'לכתוב בשרשור "מוצר ושחרורים".'}${run ? ` <a href="${escH(run)}">הלוג</a>` : ""}`, raw: w.raw });
 }
 async function telegram(text) {
   const r = await call("POST", `https://api.telegram.org/bot${IO.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: IO.env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }), timeout: 20000, once: true });
+    body: JSON.stringify({ chat_id: IO.env.TELEGRAM_CHAT_ID, text, parse_mode: "HTML", disable_web_page_preview: true }), timeout: 20000, once: true });
   IO.out(`telegram ${r.status || "no answer"}`);
   return r.ok;
 }
@@ -194,8 +215,14 @@ async function send(key, text, link) {
   if (!IO.env.TELEGRAM_BOT_TOKEN || !IO.env.TELEGRAM_CHAT_ID) { note("TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID are not set: no message"); return false; }
   let router = IO.router;
   if (!router) try { router = await import("./alert.mjs"); } catch { /* legacy below */ }
-  const r = router ? await router.alert("day", key, text, link, { today: "loud", plain: true, legacy: () => telegram(text) }) : { delivered: await telegram(text) };
+  const r = router ? await router.alert("day", key, text, link, { today: "loud", legacy: () => telegram(text) }) : { delivered: await telegram(text) };
   return !!r.delivered;
+}
+// a run that read Play again ends the open "could not read" alert: the router tells it "חזר לתקין" once
+async function settle() {
+  let router = IO.router;
+  if (!router) try { router = await import("./alert.mjs"); } catch { return; }
+  if (router?.resolve) try { await router.resolve(["watch:error"]); } catch { /* the morning ledger still shows it */ }
 }
 
 // ---- CLI ----
@@ -217,8 +244,9 @@ export async function cli(argv) {
   if (R.code === "error") {
     IO.out(`::warning::Release watch could not read Play: ${R.why}`);
     // a broken check is told once a day at most (alert.mjs dedupe on the fixed key)
-    if (!dry && !(await send("watch:error", `המעקב אחרי השחרור לא הצליח לקרוא מ-Google Play: ${R.why}.${R.next ? `\nמה לעשות: ${R.next}.` : ""}${IO.env.RUN_URL ? `\n${IO.env.RUN_URL}` : ""}`, IO.env.RUN_URL || ""))) failed = true;
+    if (!dry && !(await send("watch:error", composeError(R, IO.env), IO.env.RUN_URL || ""))) failed = true;
   }
+  if (!dry && (R.code === "new" || R.code === "quiet")) await settle();
   for (const t of R.tells.slice(0, MAX_TELLS)) {
     const m = compose(t, IO.env);
     if (dry) { IO.out(`dry run: would send ${m.key}`); continue; }
@@ -303,7 +331,7 @@ async function selftest() {
     // a crash that only 110 has: one Telegram with what and where, the issue remembered; the next run does not repeat it
     const crash = ISSUE("i1", "CRASH", 110, 5, 3);
     W = await run({ state: { seen: { "alpha:110": T0 - 20 * HOUR, "production:108": T0 - 5 * DAY } }, mine: { 110: [crash] }, history: [crash] });
-    ok(W.outputs.code === "new" && W.tg.length === 1 && W.tg[0].text.includes("1.33") && W.tg[0].text.includes("Alpha") && W.tg[0].text.includes("5 דיווחים מ-3 משתמשים") && W.tg[0].text.includes("MainActivity"), "new: told " + W.tg.map(x => x.text));
+    ok(W.outputs.code === "new" && W.tg.length === 1 && W.tg[0].text.includes("1.33") && W.tg[0].text.includes("Alpha") && W.tg[0].text.includes("3 משתמשים (5 דיווחים)") && W.tg[0].text.includes("🟠") && /<blockquote expandable>[^]*MainActivity/.test(W.tg[0].text) && W.tg[0].parse_mode === "HTML", "new: told " + W.tg.map(x => x.text));
     ok(Object.keys(W.state.told).length === 1 && W.state.issues[`110:apps/${PKG}/i1`] === T0 && W.state.checked["110"] === Date.UTC(2026, 9, 20, 8), "new: remembered, with when it was found and how far the data was read " + JSON.stringify(W.state));
     const searches = W.calls.filter(c => c.url.includes("errorIssues:search")).map(c => new URL(c.url).searchParams);
     ok(searches[0].get("filter") === "versionCode = 110 AND errorIssueType = CRASH OR errorIssueType = ANR" && searches[0].get("interval.startTime.hours") === String(new Date(T0 - 44 * HOUR).getUTCHours()) && searches[0].get("interval.endTime.hours") === "8", "new: filter and hour-aligned interval");
@@ -333,6 +361,19 @@ async function selftest() {
     ok(W.calls.some(c => c.url.includes("errorIssues")) && W.tg.length === 0 && W.state.issues[`110:apps/${PKG}/i6`] === T0 - 8 * DAY && W.state.live["production:110"] === T0 - HOUR, "windows: a staged rollout is watched past 72 h, other state kept " + JSON.stringify(W.state));
     W = await run({ state: { seen: { "alpha:110": T0 - 10 * DAY, "x:1": T0 - 40 * DAY }, told: { "100:a": T0 - 31 * DAY }, issues: { "100:a": T0 - 31 * DAY, "110:b": T0 - DAY } } });
     ok(!("x:1" in W.state.seen) && !("100:a" in W.state.told) && Object.keys(W.state.issues).join() === "110:b", "windows: old state pruned");
+    // a release to all users whose review took most of the 72 h: watched for 72 h after play-production.mjs first saw it published, not after
+    const FULL_110 = [{ track: "production", releases: [{ name: "1.33", versionCodes: ["110"], status: "completed" }] }, ALPHA_110[1]], i7 = { 110: [ISSUE("i7", "CRASH", 110)] };
+    W = await run({ state: { seen: { "alpha:110": T0 - 9 * DAY, "production:110": T0 - 5 * DAY }, live: { "production:110": T0 - 10 * HOUR } }, tracks: FULL_110, mine: i7, history: [] });
+    ok(W.outputs.code === "new" && W.tg.length === 1 && W.tg[0].text.includes("Production") && W.state.live["production:110"] === T0 - 10 * HOUR, "windows: all users, watched for 72 h after published " + W.printed.join(" | "));
+    W = await run({ state: { seen: { "alpha:110": T0 - 9 * DAY, "production:110": T0 - 9 * DAY }, live: { "production:110": T0 - 80 * HOUR } }, tracks: FULL_110, mine: i7, history: [] });
+    ok(W.outputs.code === "quiet" && !W.calls.some(c => c.url.includes("errorIssues")), "windows: all users, not after");
+    // a build still on Play keeps its first look past the history window (not watched again, its issues not told again); one gone from Play is
+    // pruned; nothing seen is pruned when the tracks could not be read
+    W = await run({ state: { seen: { "alpha:110": T0 - 31 * DAY, "production:108": T0 - 40 * DAY, "alpha:100": T0 - 31 * DAY } }, mine: { 110: [ISSUE("i8", "CRASH", 110)] }, history: [] });
+    ok(W.outputs.code === "quiet" && W.state.seen["alpha:110"] === T0 - 31 * DAY && W.state.seen["production:108"] === T0 - 40 * DAY && !("alpha:100" in W.state.seen)
+      && !W.calls.some(c => c.url.includes("errorIssues")) && W.tg.length === 0, "windows: a build still on Play keeps its first look " + JSON.stringify(W.state));
+    W = await run({ state: { seen: { "alpha:110": T0 - 31 * DAY, "alpha:100": T0 - 31 * DAY } }, playFail: 403 });
+    ok(W.outputs.code === "error" && W.state.seen["alpha:110"] === T0 - 31 * DAY && W.state.seen["alpha:100"] === T0 - 31 * DAY, "windows: tracks not read = nothing seen pruned " + JSON.stringify(W.state));
   });
 
   await group("errors and modes", async () => {
@@ -356,7 +397,14 @@ async function selftest() {
     const { validKey } = await import("./alert.mjs");
     W = await run({ router, state: { seen: { "alpha:110": T0 - HOUR } }, mine: { 110: [ISSUE("r1", "CRASH", 110)] } });
     W = await run({ router, repFail: { status: 500 } });
-    ok(seen.length === 2 && seen.every(s => s.lv === "day" && validKey(s.key) && s.o.plain) && seen[0].key.startsWith("watch:new:110:") && seen[1].key === "watch:error" && seen[0].link.startsWith("https://play.google.com/"), "router: day, valid keys " + seen.map(s => s.key));
+    ok(seen.length === 2 && seen.every(s => s.lv === "day" && validKey(s.key) && !s.o.plain) && seen[0].key.startsWith("watch:new:110:") && seen[1].key === "watch:error" && seen[0].link.startsWith("https://play.google.com/"), "router: day, valid keys " + seen.map(s => s.key));
+    // Play read again (quiet or a new issue) closes watch:error; a failed read or a dry run leaves it open
+    const settled = [], r2 = { alert: async () => ({ delivered: true }), resolve: async p => { settled.push(p.join("|")); return 1; } };
+    W = await run({ router: r2 });
+    W = await run({ router: r2, state: { seen: { "alpha:110": T0 - HOUR } }, mine: { 110: [ISSUE("r2", "CRASH", 110)] } });
+    W = await run({ router: r2, repFail: { status: 500 } });
+    W = await run({ router: r2 }, { MODE: "dry" });
+    ok(settled.join() === "watch:error,watch:error", "router: a run that read Play closes watch:error " + settled);
     W = await run({ state: { seen: { "alpha:110": T0 - HOUR } }, mine: { 110: [ISSUE("s1", "CRASH", 110)] } });
     const all = [...W.printed, ...W.sums, ...Object.values(W.outputs), ...W.tg.map(x => x.text)].join("\n");
     ok(![TOKEN, TG, "PRIVATE KEY", SA.client_email].some(x => all.includes(x)), "secrets stay out of the output");

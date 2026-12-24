@@ -1,6 +1,7 @@
 // Builds modelstats.json: per model (tozeret_cd|kinuy_mishari) and production year, from the Ministry of Transport open datasets:
 // active cars, cars taken off the road, typical km at the last test, ownership records per car, open recalls.
-// Runs on a GitHub runner (data.gov.il blocks other networks). Writes out/modelstats.json.
+// Runs on a GitHub runner (data.gov.il blocks other networks). Writes out/modelstats.json, with the value estimate's counts (key "val") that
+// value-table.mjs left in out/val.json before it; without that file the published ones stay.
 // A failed or short scan, or a big drop against the published modelstats.json, writes nothing and exits 1 (SKIP_GATE=1 writes anyway).
 import fs from "node:fs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
@@ -21,19 +22,23 @@ async function call(params, tries = 8) {
   throw new Error("failed " + JSON.stringify(params).slice(0, 120));
 }
 async function scan(id, fields, onRows) {
-  let total = 0, all = null;
+  let total = 0;
   for (let off = 0, empty = 0; ; off += PAGE) {
-    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), fields});
+    const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields});
     // the ministry reloads its tables overnight and a read can briefly return 0 rows (status.mjs): look again before calling it a failure
     if (!off && !r.records.length && empty++ < 2) { await new Promise(s => setTimeout(s, 20000)); off -= PAGE; continue; }
     if (!r.records.length) break;
-    if (all === null) all = r.total;
     onRows(r.records); total += r.records.length;
-    if (r.records.length < PAGE) break;
+    // a short page is the end only when no row lies past it (one more row is asked for there); the dataset's own total is no measure: for the
+    // price list it is an estimate (130,885 on 24.10.2026, while every read ends at its 102,116 rows), and a gate on it fails good reads
+    if (r.records.length < PAGE) {
+      const more = await call({resource_id: id, limit: "1", offset: String(total), sort: "_id", fields: "_id"});
+      if (more.records.length) throw new Error(`${id}: the read stopped after ${total} rows, and the dataset goes on`);
+      break;
+    }
   }
-  // an empty or early-ended read would publish understated numbers as real ones (same tolerance as zombie-detector.mjs); none of these sets is ever empty
+  // an empty read would publish zero numbers as real ones; none of these sets is ever empty
   if (!total) throw new Error(`${id}: no rows`);
-  if (all && total < all * 0.995) throw new Error(`${id}: read ${total} of ${all}`);
   return total;
 }
 const norm = s => String(s || "").trim().toUpperCase();
@@ -89,6 +94,8 @@ const shape = j => {
   return {models: Object.keys(j.m).length, km: share(c("kmAvg")), own: share(c("ownRecords")), off: share(c("offRoad")), offSum: c("offRoad") < 0 ? null : rows.reduce((s, r) => s + (r[c("offRoad")] || 0), 0), rec: c("recallsPer1000") < 0 ? null : rows.filter(r => r[c("recallsPer1000")] > 0).length};
 };
 let prev = null; try { prev = JSON.parse(fs.readFileSync("modelstats.json", "utf8")); } catch {}
+let val = null; try { val = JSON.parse(fs.readFileSync("out/val.json", "utf8")); } catch {}
+if (val || (prev && prev.val)) res.val = val || prev.val;
 const cur = shape(res);
 if (!cur.models) problems.push("no models");
 if (prev && prev.m && prev.cols) {

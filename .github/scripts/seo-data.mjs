@@ -36,6 +36,13 @@ out.byPage = await sa_q(["page"]);
 out.byQueryPage = await sa_q(["query", "page"]);
 out.byDevice = await sa_q(["device"]);
 out.sitemaps = (await call(API + "/sitemaps"))?.sitemap || [];
+// the weekly analysis (Mondays, SEO_WEEKLY_PLAIN, seo-weekly.mjs): the last 7 days with data against the 7 before, by query and by page
+if (process.env.SEO_WEEKLY_PLAIN) {
+  const last = out.byDate.map(r => r.keys[0]).sort().pop() || end, day = (s, n) => iso(new Date(Date.parse(s) + n * 864e5));
+  const cur = [day(last, -6), last], prev = [day(last, -13), day(last, -7)];
+  const q = async (dims, [s, e]) => (await call(API + "/searchAnalytics/query", { startDate: s, endDate: e, dimensions: dims, rowLimit: 5000, dataState: "all" }))?.rows || [];
+  out.week = { cur, prev, byDate: out.byDate, byQuery: await q(["query"], cur), byQueryPrev: await q(["query"], prev), byPage: await q(["page"], cur), byPagePrev: await q(["page"], prev) };
+}
 // URL Inspection: every sitemap URL (quota 2,000/day, 600/min per property)
 let urls = [];
 try {
@@ -68,6 +75,8 @@ const pub = fs.readFileSync(".github/seo-data.pub.pem", "utf8");
 const ek = crypto.publicEncrypt({ key: pub, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true });
 fs.writeFileSync("out/seo-data.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: data.toString("base64") }));
+// plain copy for the weekly analysis, on the runner only (never committed: the publish step pushes out/ alone)
+if (process.env.SEO_WEEKLY_PLAIN) fs.writeFileSync(process.env.SEO_WEEKLY_PLAIN, JSON.stringify(out));
 // public-safe aggregate for the live dashboard targets: how many sitemap URLs Google reports as indexed (verdict PASS), out of those inspected
 // definition: "indexed" = URLs whose URL Inspection API verdict is PASS (Google's index state as of the last crawl). The Search Console
 // Pages report counts the same thing but is refreshed only every few days, so it can show a lower number for a while.
@@ -78,7 +87,8 @@ let prev;
 try { prev = await getMetric("index", true); }
 catch (e) { console.log(`::warning::index guard: the stored baseline could not be read (${e.message || e}), so nothing was compared or published`); process.exit(0); }
 const g = compare(prev, { sitemap: urls, inspection: out.inspection, errors }, iso(new Date()));
-console.log("index guard:", g.skipped || (g.alerts.length ? g.alerts.map(a => a.kind).join("+") : "no change worth an alert"));
+console.log("index guard:", g.skipped || (g.alerts.length ? g.alerts.map(a => a.kind).join("+") : g.fixed ? "the pages are back in the index" : "no change worth an alert"));
+let router = null; try { router = await import("./alert.mjs"); } catch {}
 if (g.alerts.length) {
   const link = "https://search.google.com/search-console/index?resource_id=" + encodeURIComponent(SITE), text = message(g.alerts, link);
   const legacy = async () => {
@@ -89,13 +99,14 @@ if (g.alerts.length) {
     if (!r?.ok) console.log("telegram failed", r?.status);
     return !!r?.ok;
   };
-  let router = null; try { router = await import("./alert.mjs"); } catch {}
   if (router) await router.alert("day", `seo:index:${alertId(g.alerts)}`, text, link, { today: "loud", legacy }); else await legacy();
 }
+// the pages of the open alert are back in the index (index-guard.mjs): the router closes it and tells it once, quietly ("✅ בוצע · חזר לתקין")
+if (g.fixed && router) console.log("index alert closed:", await router.resolve(["seo:index"]));
 // base: the last clean run (key pages as paths, every other indexed page as a short hash), which the next run compares with. Only a clean run
 // is published: a cut-short one would show the live dashboard fewer pages in Google than there are (it keeps the last numbers, and says
 // "no data" once they are 48 hours old). A much smaller sitemap only leaves its mark for the next run (index-guard.mjs).
 if (g.clean) await putMetric("index", { indexed: g.indexed, crawledNotIndexed: cnt(i => /^נסרק|^Crawled/.test(i.coverage || "")), unknown: cnt(i => /לא ידועה|unknown to Google/i.test(i.coverage || "")),
-  inspected: g.inspected, total: g.total, base: g.base, source: "URL Inspection API" });
+  inspected: g.inspected, total: g.total, base: g.base, ...(g.open ? { open: g.open } : {}), source: "URL Inspection API" });
 else if (g.shrunk) await patchMetric("index", { shrunk: g.shrunk });
 else console.log("index metric not published:", g.skipped);

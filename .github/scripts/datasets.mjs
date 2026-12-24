@@ -1,5 +1,39 @@
 // The ministry datasets the app depends on: shared by the daily health check and the schema guard.
 export const SAMPLE_PLATE = "38548003";
+// The plates a probe on GitHub may read (inspect.yml PLATES): the sample plate and the rule's example plates, nothing else. The run's
+// inputs, its log (the step env is printed at the top, PLATES included) and its output are public, and base64 or a hash of a plate is the
+// plate itself, so a reported car is reproduced with made-up register rows, never looked up by its plate here.
+// 1234567 was dropped on 12.11.2026 (CEO full review): it is not a made-up plate
+export const EXAMPLE_PLATES = [SAMPLE_PLATE, "7654321"];
+export function probePlates(raw, fallback = SAMPLE_PLATE) {
+  const text = String(raw || fallback), plates = text.split(",").map(s => s.replace(/\D/g, "")).filter(Boolean);
+  // only digits, dashes, commas and spaces: anything else (base64 or a hash with no digits at all, deep audit 21.11) is refused unread
+  if (/[^\d\s,-]/.test(text) || (text.trim() && !plates.length) || plates.some(p => !EXAMPLE_PLATES.includes(p)))
+    throw new Error(`PLATES takes the example plates only (${EXAMPLE_PLATES.join(", ")}): this run's inputs, log and output are public, and base64 or a hash of a plate is the plate itself`);
+  return plates;
+}
+
+// What Ministry watch published this morning (status.json on the data-status branch, the file the app reads): the keys and titles of the
+// datasets it found down, when it checked in the last 12 hours. [] = every dataset answered; null = no fresh reading (unread, stale, broken).
+// Data truth and Site smoke ask it before ringing about a failure that a ministry outage explains: Ministry watch already rang for it.
+export const STATUS_URL = "https://raw.githubusercontent.com/ddsabag/vehicle-app/data-status/status.json";
+export async function ministryDown(now = Date.now(), get = u => fetch(u, { signal: AbortSignal.timeout(10000) })) {
+  try {
+    const r = await get(STATUS_URL);
+    if (!r.ok) return null;
+    const j = await r.json(), age = now - Date.parse(j?.checked);
+    if (!(age >= 0 && age < 12 * 36e5) || !j.sets) return null;
+    return SETS.filter(s => j.sets[s.key]?.ok === false).map(s => ({ key: s.key, title: s.title }));
+  } catch { return null; }
+}
+// A history a bot published on its data branch, read so that today can be added to it. null = nothing published yet (404); undefined = three reads
+// failed, and then the bot leaves the file as it is: written from nothing, a history of months would start again from one day.
+export async function readHistory(url, get = u => fetch(u, { signal: AbortSignal.timeout(20000) }), wait = 5000) {
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(r => setTimeout(r, wait));
+    try { const h = await get(url); if (h.ok) return await h.json(); if (h.status === 404) return null; } catch {}
+  }
+}
 // maxAge = days since last_modified before we call the data stale (per-car sets update daily-ish, per-model sets rarely)
 // filter = a known-good lookup (also proves the filter column still works); expectEmpty = known ministry outage, reported as a note, not an alert
 // (none today: owners carried it until it answered again, with 5.5 million rows and the sample plate found, in October 2026)
