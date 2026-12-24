@@ -9,4 +9,4 @@ const run = (v) => new Promise((ok) => {
   p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d));
   p.on("close", (code) => { console.log(`==== Playwright ${v}, exit ${code}, ${Math.round((Date.now() - t0) / 1000)} s`); const L = o.split("\n").filter((l) => !/^(\S+: )?(Pulling|Waiting|Verifying|Download|Pull complete|Digest|Status)/.test(l)); console.log(L.filter((l) => /error::|^ui-flows|^v\d|Error/.test(l)).slice(0, 80).join("\n").replace(/::error::/g, "BLOCK ")); if (!L.some((l) => /^ui-flows.*blocking/.test(l))) console.log("TAIL\n" + L.slice(-45).join("\n").slice(-5000)); console.log(`warnings: ${L.filter((l) => /^::warning/.test(l)).length} distinct`); console.log(L.filter((l) => /^::warning/.test(l)).slice(0, 40).join("\n").replace(/::warning::/g, "warn ")); ok(); });
 });
-await Promise.all(["1.20.0", "1.25.0"].map(run));
+await Promise.all(["1.23.4"].map(run));
