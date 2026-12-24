@@ -171,7 +171,9 @@ for (const m of models) {
   const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcn = years.reduce((s, y) => s + m.y[y].rcn, 0), rcPer = rcn ? rc / rcn * 1000 : 0;
   const dv = [...m.names].map(n => deliv.get(m.make.split(" ")[0] + "|" + n)).filter(Boolean).reduce((a, t) => { a = a || {}; for (const [ym, n] of Object.entries(t)) a[ym] = (a[ym] || 0) + n; return a; }, null);
   let d12 = 0, p12 = 0; if (dv && lastKey) { d12 = sumRange(dv, ymAdd(lastKey, -11), lastKey); p12 = sumRange(dv, ymAdd(lastKey, -23), ymAdd(lastKey, -12)); }
-  const prs = cr.filter(r => r[4] > 0 && r[3] >= Number(hi) - 1).map(r => r[4]);
+  // the list price as [model year, thousands]: the lowest one of the newest year. A row of the list is a name with its lowest price and not a version, so the
+  // page says "from" and counts nothing (until 1/2027 it said "one version in the catalogue" of a model that is sold in seven)
+  const listed = Number(hi) >= 2023 && cr.filter(r => r[4] > 0 && r[3] >= Number(hi) - 1).map(r => [r[12] || r[3], r[4]]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0];
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
   const hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
@@ -185,14 +187,14 @@ for (const m of models) {
     owRel === null ? "" : `מספר רשומות הבעלות לרכב הוא ${relText(owRel, "בשנתונים המקבילים")}. הנתון כולל גם העברות בין חברות ליסינג וסוחרים.`,
     rcPer >= 0.5 ? `כ-${rcPer.toFixed(0)} מכל 1,000 רכבים פעילים מהדגם עם ריקול פתוח שעדיין לא תוקן (לפי רשימת הריקולים לפי רכב של משרד התחבורה${REC_HZ ? `, עד ${REC_HZ}` : ""}).` : "",
     d12 >= 50 ? `מכירות רכב חדש: ${fmt(d12)} רכבים ב-12 החודשים שעד ${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}${mkRel}.` : "",
-    prs.length && Number(hi) >= 2023 ? `מחירון משרד התחבורה לגרסאות עדכניות בקטלוג: ${Math.min(...prs) === Math.max(...prs) ? fmt(prs[0] * 1000) : fmt(Math.min(...prs) * 1000) + " עד " + fmt(Math.max(...prs) * 1000)} ₪ (${cr.length === 1 ? "גרסה אחת" : cr.length + " גרסאות"} בקטלוג בסך הכול).` : ""
+    listed ? `מחיר המחירון כחדש לפי משרד התחבורה: החל מ-<b>${fmt(listed[1] * 1000)}</b> ₪ בשנתון ${listed[0]}.` : ""
   ].filter(Boolean);
   const af = {name, years: yrs, active: fmt(act), off_road: fmt(off), off_road_share: offPct.toFixed(1) + "%", peak_year: peakRow.yr, peak_year_active: fmt(peakRow.act),
     body_types: bodies, by_year: rows.slice().reverse().map(r => ({year: r.yr, active: fmt(r.act), off_road: fmt(r.off), ...(r.km ? {typical_km: fmt(r.km)} : {})})),
     ...(offRel === null ? {} : {off_road_rate_vs_same_years: relText(offRel, "בשנתונים המקבילים")}), ...(kmRel === null ? {} : {km_vs_same_years: relText(kmRel, "של רכבים מאותם שנתונים")}),
     ...(owRel === null ? {} : {ownership_records_vs_same_years: relText(owRel, "בשנתונים המקבילים")}), ...(rcPer >= 0.5 ? {open_recall_cars_per_1000_active: rcPer.toFixed(0)} : {}),
     ...(d12 >= 50 ? {new_sales_12_months: fmt(d12), new_sales_until: `${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}`, ...(p12 >= 50 ? {new_sales_change: Math.abs(Math.round((d12 / p12 - 1) * 100)) < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + " של " + Math.abs(Math.round((d12 / p12 - 1) * 100)) + "%"} : {})} : {}),
-    ...(prs.length && Number(hi) >= 2023 ? {list_price_shekel: Math.min(...prs) === Math.max(...prs) ? fmt(prs[0] * 1000) : fmt(Math.min(...prs) * 1000) + " עד " + fmt(Math.max(...prs) * 1000)} : {})};
+    ...(listed ? {list_price_shekel: `החל מ-${fmt(listed[1] * 1000)}`, list_price_model_year: listed[0]} : {})};
   factsOut[slugOf(m)] = af;
   const ans = ANSWERS[slugOf(m)], answerHtml = ans && ans.text && ans.h === factsHash(af) ? `<p>${esc(ans.text)}</p><p class="muted">הסיכום נכתב בעזרת מודל שפה מהנתונים שבעמוד, ונבדק אוטומטית מולם.</p>` : "";
   if (answerHtml) answerPages++;
