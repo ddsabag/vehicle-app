@@ -235,6 +235,7 @@ const check = (which) => async (p, c) => {
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
+const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
 const isCar = (plate) => (m, c) => m.screen === "car" && m.carPlate === (plate || c.plate) || `expected the car ${plate || c.plate}, got screen ${m.screen} ${m.carPlate} ${m.msg.slice(0, 50)}`;
 // the "keeps" journey: what is filled in, a page that tells what it did (the toast), and the page opened again
 const KEEP = { nick: "הרכב של אמא", svcKm: 70500, cost: 940, note: "רפידות קדמיות", km: 71200, ins: day(380), fuel: "7.45" };
@@ -242,6 +243,10 @@ const KEEPS_ON = ["app-360", "web-390", "web-1280"];
 const PNG1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";   // a photo of the policy (one pixel)
 // what the page told during the step: the toasts it showed (it clears one after 2.2 s, sooner than a slow step ends) and the one on screen
 const told = (p) => p.evaluate(() => [...(window.__toasts || []), (document.getElementById("toast") || {}).textContent || ""].filter((t, i, a) => t && a.indexOf(t) === i).join(" | "));
+// a paste as the phone's own menu makes it (the page reads the whole text from the event), and what the plate field's line says
+const paste = (sel, text) => async (p) => { await p.locator(sel).focus(); await p.evaluate(([sel, text]) => { const ev = new Event("paste", { bubbles: true, cancelable: true }); Object.defineProperty(ev, "clipboardData", { value: { getData: () => text } }); if (document.querySelector(sel).dispatchEvent(ev)) window.__pastedAsIs = text; }, [sel, text]); };
+const lineSays = (p) => p.evaluate(() => (document.getElementById("inMsg") || {}).textContent || "");
+const outText = (p) => p.evaluate(() => (document.getElementById("out") || {innerText: ""}).innerText.replace(/\s+/g, " ").trim());
 // the nickname a saved car has in the stored list ("" when it has none or is not saved)
 const nickOf = (p, plate) => p.evaluate((pl) => { try { return (JSON.parse(localStorage.getItem("savedVehicles") || "[]").find((x) => x.plate === pl) || {}).nick || ""; } catch { return "?"; } }, plate);
 // opened again as a person opens it after closing it: the address without the screen (a car, a tab) it was on, so home
@@ -417,6 +422,15 @@ const JOURNEYS = [
     ["star-off", tap("#chead [data-act=save]"), (m) => !m.starOn && /הוסר/.test(m.snack) || `the star should take the car out and offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
     ["star-on", tap("#chead [data-act=save]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) || `saved again, the car should get its nickname back (star ${m.starOn}, nickname "${n}")`; }],
   ] },
+  // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
+  // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)
+  { name: "recall-words", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }]) }, steps: [
+    ["nothing-urgent", nav("alerts"), async (m, c) => { const t = await outText(c.page); return /אין משהו דחוף כרגע/.test(t) && /לא נמצא ריקול פתוח/.test(t) && !/הכול תקין/.test(t) || `the alerts screen should say that nothing is urgent, not that all is fine: "${t.slice(0, 160)}"`; }],
+    ["amber-in-cars", async (p, c) => { await p.evaluate(() => { const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[99999, new Date().getFullYear()]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
+    ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
+    ["its-recalls", tap("#out .aitem.warn [data-aitem]"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
+  ] },
   { name: "offline", once: true, steps: [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],
     // a car not looked up in this session (one checked earlier is kept in memory and is shown, rightly, without the network)
@@ -456,6 +470,25 @@ const JOURNEYS = [
     ["reload-alerts", async (p) => { await p.reload(); await p.waitForSelector("#alertsHead", { timeout: 8000 }); }, (m) => m.screen === "alerts" || `a reload of התראות should keep it, got ${m.screen}`],
     ["back", back, (m) => m.screen === "home" && m.home || `Back after a reload of התראות should lead home, got ${m.screen}`],
   ] },
+  // web: the address is that of the screen. The home page's kept the last car's number, and a reload opened that car again; a comparison has its own
+  // (#compare=…, never sent to a server), so a reload, or a tab the phone had put to sleep, opens it again and not the car it began with (audit 24.12.2026)
+  { name: "address", web: true, steps: [
+    ["check", check(), isCar()],
+    ["home", async (p) => { await nav("search")(p); await p.waitForTimeout(250); }, (m) => m.screen === "home" && !/\d{5}/.test(m.url) || `the home page's address should hold no car's number, got ${m.url}`],
+    ["reload-home", async (p) => { await p.reload(); await p.waitForSelector("#homeMark", { state: "attached", timeout: 8000 }); }, (m) => m.screen === "home" && m.home || `a reload of the home page should keep it, got ${m.screen} ${m.carPlate}`],
+    ["check-again", check(), isCar()],
+    ["compare", async (p, c) => { await p.evaluate((l) => window.loadCompareLink(l), `${c.plate},${other(c)}`); await p.waitForTimeout(300); }, (m, c) => m.screen === "sub" && m.url.endsWith(`#compare=${c.plate},${other(c)}`) || `a comparison should have its own address, got ${m.url} on ${m.screen}`],
+    ["reload-compare", async (p) => { await p.reload(); await p.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); }, async (m, c) => { const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return m.screen === "sub" && n === 2 || `a reload of a comparison should open both cars again, got ${m.screen} with ${n}`; }],
+    ["back", back, (m) => m.screen === "home" && m.home && !/compare/.test(m.url) || `Back from a comparison opened by its address should lead to a bare home page, got ${m.screen} ${m.url}`],
+  ] },
+  // web: a comparison that began on a car page gives the address back to that car
+  { name: "address-car", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["compare", async (p, c) => { await p.evaluate((l) => window.loadCompareLink(l), `${c.plate},${other(c)}`); await p.waitForTimeout(300); }, (m) => m.screen === "sub" && /#compare=/.test(m.url) || `a comparison should have its own address, got ${m.url} on ${m.screen}`],
+    ["one-left", async (p) => { await p.locator("#out [data-rm]").last().click(); await p.waitForTimeout(150); }, (m, c) => m.screen === "sub" && m.url.endsWith("#" + c.plate) || `a comparison with one car left should have that car's address, got ${m.url}`],
+    ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
+    ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+  ] },
   // a tablet turned on its side (and back) while on a car page
   { name: "rotate", when: (c) => c.dev.w >= 600 && c.dev.w < 1100, steps: [
     ["check", check(), isCar()],
@@ -494,6 +527,26 @@ const JOURNEYS = [
     ["kb-again", async (p, c) => { await p.click("#plate"); await p.setViewportSize({ width: c.dev.w, height: c.dev.h - Math.round(c.dev.h * 0.42) }); await p.waitForTimeout(150); }, (m, c) => kbView(c)],
     ["check", async (p, c) => { await p.press("#plate", "Enter"); await p.setViewportSize({ width: c.dev.w, height: c.dev.h }); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await settle(p); }, isCar()],
     ["bar-back", null, (m) => !!m.nav || "the bottom bar did not come back after the keyboard closed"],
+  ] },
+  // a number pasted into the plate field: with an invisible mark before it, or inside a whole message, the number itself goes in (the field used to cut a
+  // pasted text after ten characters, and what was left was another car's number: audit 24.12.2026); a text without one leaves the field alone and says so;
+  // a browser that does not let the page read what was copied (the ones inside Facebook and Instagram on Android) is not told that nothing was copied
+  { name: "paste", once: true, steps: [
+    ["mark", paste("#plate", "\u200e 111-22-233"), (m) => m.plateVal === "111-22-233" || `a number pasted with a mark before it should go in whole, the field has "${m.plateVal}"`],
+    ["message", paste("#plate", 'למכירה קורולה 2021, 66,000 ק"מ, 89,000 ₪, טל 050-0000000, מספר 76-543-21, טסט עד 12.03.2027'), (m) => m.plateVal === "76-543-21" || `the plate inside a pasted message should go in, the field has "${m.plateVal}"`],
+    ["part", async (p) => { await p.fill("#plate", ""); await paste("#plate", "543")(p); }, async (m, c) => await c.page.evaluate(() => window.__pastedAsIs) === "543" || "a few pasted digits should go in as they are"],
+    ["none", paste("#plate", "נתראה מחר ב-12.03"), async (m, c) => m.plateVal === "" && /לא מצאנו/.test(await lineSays(c.page)) || `a pasted text without a plate should leave the field empty and say so, the field has "${m.plateVal}", the line "${await lineSays(c.page)}"`],
+    ["typed-whole", async (p) => { await p.locator("#plate").focus(); await p.keyboard.insertText("רכב 123-45-67"); }, (m) => m.plateVal === "רכב 123-45-67" || `the field cuts a text that came through the keyboard: "${m.plateVal}"`],
+    ["refused", async (p, c) => { await p.fill("#plate", ""); await p.evaluate(() => { if (window.AndroidApp) window.AndroidApp.readClipboard = () => { throw new Error("no"); }; else Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => { throw new DOMException("Read permission denied.", "NotAllowedError"); } } }); }); await p.waitForTimeout(600); await p.click("#pastePlate"); }, async (m, c) => /לא נותן לקרוא/.test(await lineSays(c.page)) && m.focus === "plate" || `when the browser refuses to read what was copied the page should say how to paste, it says "${await lineSays(c.page)}" (focus ${m.focus})`],
+    ["check", async (p) => { await p.fill("#plate", "רכב 44-444-44 של העבודה"); await p.press("#plate", "Enter"); await settle(p); }, isCar("4444444")],
+  ] },
+  // a report opened from a post, in the browser inside Facebook: "copy the link" says what to do with it, and the words stay long enough to be read
+  { name: "in-app", web: true, once: true, when: (c) => c.dev.id === "android-360", agent: "Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/487.0.0.0.0;]", steps: [
+    ["report", async (p) => { await p.goto(new URL("/?plate=4444444&s=wa", p.url()).href); await settle(p); }, isCar("4444444")],
+    ["copy", async (p) => { await p.evaluate(() => { window.__toasts = []; }); await tap("[data-act=copylink]")(p); await p.waitForTimeout(3000); }, async (m, c) => { const all = await told(c.page), now = await c.page.evaluate(() => document.getElementById("toast").textContent); return all === now && /^הקישור הועתק\. הדביקו אותו בדפדפן רגיל/.test(now) || `"copy the link" should say where to paste it, for longer than 3 s: it said "${all}", and now "${now}"`; }],
+    // there is no calendar in that browser: Google's sales page opened, and the row then said "opened in the calendar"
+    ["calendar", async (p) => { await p.evaluate((l) => { localStorage.setItem("savedVehicles", l); window.__toasts = []; }, JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }])); await p.goto(new URL("/#alerts", p.url()).href); await p.reload(); await p.waitForSelector("#alertsHead", { timeout: 8000 }); await tap("#out [data-calsaved]")(p); await p.waitForTimeout(900); },
+      async (m, c) => { const says = await told(c.page), row = await outText(c.page); return m.screen === "alerts" && /הקישור לרכב הועתק/.test(says) && !/נפתח ביומן/.test(row) || `the calendar button inside another app's browser should copy the car's link and not say that a calendar opened: ${m.url} says "${says}", the row "${row.slice(0, 120)}"`; }],
   ] },
   // the website on an iPad on its side: the bar is at the top and holds a plate field on a car; typing in it keeps the bar (and the field)
   // on screen, a touch screen or not
@@ -584,7 +637,7 @@ async function openCtx(browser, dev, theme, stateName, J) {
   const app = dev.ua === "app";
   // in Safari's engine a page the service worker controls sends its requests past Playwright's routes, so from the worker's first
   // claim the registry mock was gone and every lookup went to the real network (26.10, 3,135 findings): there the worker is left out
-  const opts = { viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: 1, isMobile: dev.mobile ?? dev.w < 900, hasTouch: dev.touch ?? dev.w < 900, colorScheme: theme, locale: "he-IL", userAgent: UA[dev.ua], ...(ENGINE === "webkit" ? { serviceWorkers: "block" } : {}) };
+  const opts = { viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: 1, isMobile: dev.mobile ?? dev.w < 900, hasTouch: dev.touch ?? dev.w < 900, colorScheme: theme, locale: "he-IL", userAgent: (J && J.agent) || UA[dev.ua], ...(ENGINE === "webkit" ? { serviceWorkers: "block" } : {}) };
   let ctx;
   if (ENGINE === "webkit") {   // a profile on disk, as Safari has (see the top of this file), removed when the run closes it
     const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "uf-webkit-"));
@@ -664,6 +717,24 @@ async function runJourney(browser, dev, theme, stateName, J) {
   { const bill = app ? (await page.evaluate(() => window.__calls || []).catch(() => [])).filter((n) => BILLING_BRIDGE.test(n)) : [];
     if (bill.length) add("block", "logic", run, step, `the page called the billing bridge (${[...new Set(bill)].join(", ")}) while the consumer plans are retired`); }
   judgeRun(run, seen, dev.w);
+  await ctx.close();
+}
+
+// The page's own script did not run: a browser too old to read it, or a file that never arrived. The visitor is told so in the page's own look, with a button and
+// the common questions, and the counter hears of it. From 11.10 to 24.12.2026 an iPhone on iOS 15 got an empty frame here, and nobody knew
+const DEAD_ON = ["app-360", "web-390", "web-1280"];
+async function runDead(browser, dev) {
+  const run = `not-up/empty/${dev.id}/light`, step = "load", { ctx, app } = await openCtx(browser, dev, "light", "empty", { ls: { analyticsOff: null } });
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), big = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].sort((a, b) => b[1].length - a[1].length)[0][1];
+  await ctx.route(/^http:\/\/127\.0\.0\.1:\d+\/$/, (r) => r.fulfill({ status: 200, contentType: MIME[".html"], body: html.replace(big, () => "var broken = /(?<x/;") }));
+  await ctx.addInitScript(() => Object.defineProperty(Object.getPrototypeOf(navigator), "webdriver", { configurable: true, get: () => false }));   // the counter leaves a driven browser out
+  const page = await ctx.newPage(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  if (!(await page.waitForSelector("#notUp", { timeout: 9000 }).catch(() => null))) add("block", "logic", run, step, "the page's script did not run, and the page says nothing about it");
+  else {
+    const s = await page.evaluate(() => ({ words: document.getElementById("notUp").innerText, btn: [...document.querySelectorAll("#out .link-btn")].some((b) => b.getClientRects().length), faq: !!document.querySelector("#faqSrc:not([hidden])"), over: document.documentElement.scrollWidth - innerWidth, dead: (window.__calls || []).includes("logError"), box: document.getElementById("notUp").getBoundingClientRect().top < innerHeight }));
+    if (!s.btn || !s.faq || !s.box || (app && !s.dead) || !(app ? /Android System WebView/ : /luchit\.app/).test(s.words)) add("block", "logic", run, step, `the note of a page that did not load is not whole: ${JSON.stringify(s)}`);
+    if (s.over > 0) add("block", "overflow", run, step, `the note of a page that did not load makes it scroll sideways by ${s.over}px`);
+  }
   await ctx.close();
 }
 
@@ -809,6 +880,7 @@ if (require.main === module) (async () => {
     const key = `${J.name}/${st}/${dev.id}/${th}`; if (FILTER && !FILTER.test(key)) continue;
     jobs.push(() => runJourney(browser, dev, th, st, J).catch((e) => add("block", "error", key, "-", "run crashed: " + e.message.slice(0, 160))));
   }
+  for (const dev of DEVICES) if (DEAD_ON.includes(dev.id) && !(FILTER && !FILTER.test(`not-up/empty/${dev.id}/light`))) jobs.push(() => runDead(browser, dev).catch((e) => add("block", "error", `not-up/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
   const nJ = jobs.length;
   if (!NO_SWEEP) for (const [id, st] of SWEEP_RUNS) for (const S of SWEEP) {
     const dev = DEVICES.find((d) => d.id === id), key = `sweep:${S.name}/${st}/${id}`;
