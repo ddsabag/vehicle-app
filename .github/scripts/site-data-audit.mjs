@@ -1084,7 +1084,8 @@ function compare(c, X, P) {
         check(c, "mods.checks_line", sh === ex, sh || "(no line)", ex || "(no line: the register has no change flags here)", MK.map(k => `${k}=${R[k] ?? ""}`).join(" ")); }
     check(c, "specs.engine_model", sp(spec("דגם מנוע")) === sp(R.degem_manoa || ""), spec("דגם מנוע"), R.degem_manoa || "", "");
     check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === sp(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
-    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(R.hanaa_nm, w.hanaa_nm)));
+    const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
+    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
   // licence fee: the model row's fee group, private cars only
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
