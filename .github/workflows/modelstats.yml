@@ -15,7 +15,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: main-writer
+  group: seo-data-run-modelstats
   cancel-in-progress: false
 jobs:
   update:
@@ -44,5 +44,5 @@ jobs:
           if [ -n "$(git status --porcelain modelstats.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add modelstats.json && git commit -m "Update model statistics" && { git push || { git pull --rebase -q origin main && git push; }; }
+            git add modelstats.json && git commit -m "Update model statistics" && { git push || { git pull --rebase -q origin "$GITHUB_REF_NAME" && git push; }; }
           fi
