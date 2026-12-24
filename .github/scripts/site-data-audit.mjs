@@ -440,8 +440,20 @@ function licMine(tokef, test, td) {
   const days = Math.round((ex - td) / 864e5), t = toD(test);
   const near = days < 0 && !!t && t >= new Date(ex.getFullYear(), ex.getMonth(), ex.getDate() - 30);
   const k = days >= 0 ? "ok" : near && t >= new Date(td.getFullYear(), td.getMonth(), td.getDate() - 30) ? "renew" : days >= -3 ? "lag" : "bad";
-  return {k, days, ex};
+  return {k, days, ex, near};
 }
+// a new car renews its licence by the fee alone (index.html firstTest, 24.12.2026): a private car is first tested three years after it went on the road, two when
+// the technical register gives a lease or rental origin or has no row for it; a taxi (a live public row), a commercial car and a used import keep the word
+// "test". Months are counted from the on-road month to the licence's own, and a licence that ends two months before that anniversary or later needs the test.
+// -> {next: the month of the first licence that needs one, fleet}, or null when the word is "test"
+const FIRST = html.includes("function firstTest("), usedR = R => /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || ""));
+function feeMine(R, pubUse, L) {
+  const road = ym(R.moed_aliya_lakvish); if (!FIRST || !L || !road || sdR(R) !== "P" || pubUse || usedR(R) || L.near) return null;
+  const fleet = /השכר|החכר/.test(String(R.mkoriut_nm || "")), need = (fleet || E(R.rishum_rishon_dt) ? 24 : 36) - 2, at = (L.ex.getFullYear() - road.getFullYear()) * 12 + L.ex.getMonth() - road.getMonth();
+  return at >= need ? null : {fleet, known: !E(R.rishum_rishon_dt), next: `${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear() + Math.ceil((need - at) / 12)}`};
+}
+// a car that had no test yet carries its registration day as the last test: no test date, as no km reading (kmMine)
+const testMine = R => { const t = toD(R.mivchan_acharon_dt), near = d => !!d && Math.abs(t - d) < 60 * 864e5; return t && (!FIRST || usedR(R) || !near(toD(R.rishum_rishon_dt)) && !near(ym(R.moed_aliya_lakvish))) ? t : null; };
 // the km at the last test (index.html kmAtTest): only from a test 60 days or more away from the first registration and the on-road month (a new
 // car's delivery reading), the yearly pace from half a year on; a used personal import counts its years from mid production year
 const monthsB = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() - a.getDate()) / 30;
@@ -659,23 +671,32 @@ function compare(c, X, P) {
   // test: the dates as the register writes them (none from a register that publishes none), the licence state from them
   { const top = X.primary && X.sets[X.primary][0];
     if (X.noTest && top && (toD(top.tokef_dt) || toD(top.mivchan_acharon_dt))) check(c, "test.no_dates_register", false, "(dates hidden)", `the ${X.primary} register has dates for this car`, `tokef_dt=${top.tokef_dt || ""} mivchan=${top.mivchan_acharon_dt || ""}`);
-    // the licence date's label reads "הטסט פג" once the date has passed (index.html licKey, 28.10)
-    const LK = licMine(R.tokef_dt, R.mivchan_acharon_dt, td), lkey = LK && LK.days < 0 ? "הטסט פג" : "טסט בתוקף עד";
+    // the licence date's label reads "הטסט פג" once the date has passed (index.html licKey, 28.10), and speaks of the licence alone before the first test
+    const LK = licMine(R.tokef_dt, R.mivchan_acharon_dt, td), LF = feeMine(R, pubUse, LK), nm = LF ? "הרישיון" : "הטסט", lkey = LK && LK.days < 0 ? `${nm} פג` : LF ? "הרישיון בתוקף עד" : "טסט בתוקף עד";
     const lc = cardOf(P, "overview", /^רישוי וטסט$/) || {notes: []}, sh = factOf(P, "overview", /^רישוי וטסט$/, lkey), sl = factOf(P, "overview", /^רישוי וטסט$/, "טסט אחרון");
-    const expV = X.noTest || !toD(R.tokef_dt) ? "" : fd(R.tokef_dt), expL = X.noTest || !toD(R.mivchan_acharon_dt) ? "" : fd(R.mivchan_acharon_dt);
-    check(c, "test.valid_until", sh === expV, sh, expV || "(not shown)", `tokef_dt=${R.tokef_dt || ""}${X.datesFrom ? " (from " + X.datesFrom + ")" : ""}`);
-    check(c, "test.last", sl === expL, sl, expL || "(not shown)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""}`);
+    const expV = X.noTest || !toD(R.tokef_dt) ? "" : fd(R.tokef_dt), expL = X.noTest || !testMine(R) ? "" : fd(R.mivchan_acharon_dt);
+    check(c, "test.valid_until", sh === expV, sh, expV || "(not shown)", `tokef_dt=${R.tokef_dt || ""}${X.datesFrom ? " (from " + X.datesFrom + ")" : ""}; the row's name should read "${lkey}"${LF ? ` (renewed by the fee, first test ${LF.next})` : ""}`);
+    check(c, "test.last", sl === expL, sl, expL || "(not shown)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""} first-reg=${R.rishum_rishon_dt || ""} road=${R.moed_aliya_lakvish || ""}`);
     const noDates = lc.notes.some(t => /לא מפרסם במאגרים הפתוחים תאריכי טסט/.test(t));
     check(c, "test.no_dates_note", noDates === X.noTest, noDates ? "note shown" : "(none)", X.noTest ? "note: the register publishes no test dates" : "(none)", regs);
     const L = cancelled || X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
     const noTokef = lc.notes.some(t => /לא מראה תאריך תוקף לטסט/.test(t));
     check(c, "test.no_tokef_note", noTokef === (!cancelled && !X.noTest && !L), noTokef ? "note shown" : "(none)", !cancelled && !X.noTest && !L ? "note: no licence date" : "(none)", `tokef_dt=${R.tokef_dt || ""}`);
-    const pill = P.head.pills.find(p => /^טסט|^לא ברור אם הטסט חודש$/.test(p)) || "";
-    const expPill = !L ? "" : L.k === "ok" ? `טסט עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}` : L.k === "bad" ? "טסט לא בתוקף" : "לא ברור אם הטסט חודש";
+    const pill = P.head.pills.find(p => /^טסט|^רישיון (?:עד|לא)|^לא ברור אם (?:הטסט|הרישיון) חודש$/.test(p)) || "", nm0 = LF ? "רישיון" : "טסט";
+    const expPill = !L ? "" : L.k === "ok" ? `${nm0} עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}` : L.k === "bad" ? `${nm0} לא בתוקף` : `לא ברור אם ${nm} חודש`;
     check(c, "test.pill", pill === expPill, pill || "(none)", expPill || "(none)", `tokef_dt=${R.tokef_dt || ""} mivchan=${R.mivchan_acharon_dt || ""} state=${L ? L.k + " " + L.days + "d" : "-"}`);
-    const tIns = ins.filter(t => /^הטסט לא בתוקף$|^לא ברור אם הטסט חודש$|^הטסט מתקרב$/.test(t)).join(" | ");
-    const expIns = !L ? "" : L.k === "bad" ? "הטסט לא בתוקף" : L.k !== "ok" ? "לא ברור אם הטסט חודש" : L.days <= 60 ? "הטסט מתקרב" : "";
-    check(c, "test.insight", tIns === expIns, tIns || "(none)", expIns || "(none)", `state=${L ? L.k + " " + L.days + "d" : "-"}`); }
+    const tIns = ins.filter(t => /^(?:הטסט|הרישיון) לא בתוקף$|^לא ברור אם (?:הטסט|הרישיון) חודש$|^(?:הטסט|חידוש הרישיון) מתקרב$/.test(t)).join(" | ");
+    const expIns = !L ? "" : L.k === "bad" ? `${nm} לא בתוקף` : L.k !== "ok" ? `לא ברור אם ${nm} חודש` : L.days <= 60 ? `${LF ? "חידוש הרישיון" : "הטסט"} מתקרב` : "";
+    check(c, "test.insight", tIns === expIns, tIns || "(none)", expIns || "(none)", `state=${L ? L.k + " " + L.days + "d" : "-"}`);
+    if (FIRST) {
+      const ev = `road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""} origin=${R.mkoriut_nm || ""} type=${R.sug_degem || ""} licence=${R.tokef_dt || ""} public=${pubUse}`, F = L && LF;
+      const fst = factOf(P, "overview", /^רישוי וטסט$/, "הטסט הראשון"), want = F ? `לקראת ${F.next}` : "";
+      check(c, "test.first", sp(fst) === want, fst || "(not shown)", want || "(not shown)", ev);
+      // every tab speaks of one and the same thing: no "test" that ends on a licence renewed by the fee alone, and no "without a test" on one that needs it
+      const all = [P.head.pills.join("\n"), ...Object.values(P.tabs).map(t => (t && t.text) || "")].join("\n"), bad = L && all.match(F ? /טסט בתוקף עד|הטסט (?:פג|לא בתוקף|מתקרב|חודש)|(?:בלי|עם) טסט ש?(?:אינו )?בתוקף|מסדירים טסט|טסט קרוב/ : /הרישיון (?:בתוקף עד|פג|מתחדש)|חידוש הרישיון מתקרב|\(אגרה, בלי טסט\)|בתשלום האגרה, בלי טסט/);
+      check(c, "test.one_word", !bad, bad ? all.slice(Math.max(0, bad.index - 40), bad.index + 60).replace(/\s+/g, " ") : "(one word on the page)", F ? "the licence, renewed by the fee alone" : "the test", ev);
+      const why = F && L.k === "ok" && L.days <= 60 && F.known ? (F.fleet ? "ברכב ליסינג או השכרה הטסט הראשון הוא אחרי שנתיים" : "ברכב פרטי הטסט הראשון הוא אחרי שלוש שנים") : "", says = (all.match(/ברכב (?:פרטי|ליסינג או השכרה) הטסט הראשון הוא אחרי [א-ת ]+/) || [""])[0].trim();
+      check(c, "test.first_why", says === why, says || "(none)", why || "(none)", ev); } }
   // km
   { const st = P.tabs.overview.stats, km = st.find(s => s.k === "ק״מ בטסט האחרון"), per = st.find(s => s.k === "ממוצע לשנה"), K = kmMine(R);
     const ev = `km=${R.kilometer_test_aharon || ""} test=${R.mivchan_acharon_dt || ""} road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""}${K.years ? " years=" + K.years.toFixed(2) : ""}`;

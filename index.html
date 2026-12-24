@@ -1585,7 +1585,7 @@ function licState(tokef, test, first){
   const k = days >= 0 ? "ok" : near && t >= new Date(today.getFullYear(), today.getMonth(), today.getDate() - LIC_FRESH) ? "renew" : days >= -LIC_LAG ? "lag" : "bad";
   // fee: this licence is renewed without a test (firstTest); next: the month of the licence that will need the first one
   const from = first && first.from, fee = !!from && ex < from && !near; let next = "";
-  if (fee) { const d = new Date(ex); while (d < from) d.setFullYear(d.getFullYear() + 1); next = `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; }
+  if (fee) { const d = new Date(ex.getFullYear(), ex.getMonth(), 1); while (d < from) d.setFullYear(d.getFullYear() + 1); next = `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; }
   return {k, days, ex, date: fmtDate(tokef), test: near && k !== "lag" ? fmtDate(test) : "", fee, next, why: fee ? first.why || "" : ""};
 }
 // a car's licence, from its own register: none for a car off the road, a model, or a register that publishes no test dates
@@ -5173,7 +5173,7 @@ const KM_TYPO_YEAR = 100000;   // km a year since the test above which a typed r
 function kmJudge(D, km){
   const base = D.km, t = toDate(D.v.mivchan_acharon_dt);
   if (!base && (D.errs || []).some(s => s.key === "tech")) return {res: "none", k: "unk", t: "מאגר קריאות הק״מ לא ענה כרגע, ולכן אי אפשר להשוות. נסו שוב מאוחר יותר, ובינתיים מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};   // data D3
-  if (!base) return {res: "none", k: "unk", t: "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות. מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};
+  if (!base) return {res: "none", k: "unk", t: `${(licOf(D) || {}).fee && !testedOn(D.v) ? "הרכב עוד לא עבר טסט, ולכן אין במאגר קריאת ק״מ להשוות אליה." : "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות."} מבקשים מהמוכר חשבוניות טיפול עם ק״מ.`};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
   // the range expected today, half to one and a half times the car's own pace since the test; only with a pace and a test over a month ago
@@ -5273,7 +5273,7 @@ function buySteps(D, print){
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${trailer ? "בשלדה, בסרן או בוו החיבור" : `${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה`}. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
        ${fdBox(D, "institutes")}<form class="msearch" data-insp><input id="inspCity" placeholder="עיר, למשל חולון" value="${esc(setting("inspCity", ""))}" aria-label="עיר"><button type="submit" class="go sm" aria-label="חיפוש">${ico("search")}</button></form>
        <div id="inspRes" style="margin-top:10px"></div></div>`],
-    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li><b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
+    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li>${(L => L && L.fee ? `<b>טסט:</b> הראשון לקראת ${L.next}. עד אז הרישיון מתחדש בתשלום האגרה.` : "<b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.")(licOf(D))}</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
     6: ["לפני התשלום", `${day}<p class="note"><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
     after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב.</p>
        ${lk("https://car.cma.gov.il/", "doc", `השוואת<span class="lk-x"> מחירי</span> ביטוח חובה`)}</div></li>`,
