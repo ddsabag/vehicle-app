@@ -86,6 +86,8 @@ for (const f of pages) {
   // text slips of the generators, and an "as of" month that is more than two months old
   const text = body.replace(/<[^>]+>/g, "\u0001");
   for (const [re, msg] of [[/ריקול אחד[^.]{0,12}שמתאימים/, "singular needs שמתאים"], [/(?:^|[\s\u0001])[לבמ][A-Za-z]/, "a Hebrew prefix before a Latin name needs a hyphen (ל-BMW)"], [/\bundefined\b|\bNaN\b|\[object|\$\{/, "template leftover"]]) { const m = text.match(re); if (isStatic(f) && m) E(f, `${msg}: ${text.slice(Math.max(0, m.index - 20), m.index + 25).replace(/[\u0001\s]+/g, " ")}`); }
+  // the ministry's recall list is not late: it holds a car once half a year has passed since the importer's letter (page-words.mjs REC_RULE; read wrongly until 24.12.2026)
+  for (const m of text.matchAll(/מתעדכנ(?:ת|ים) באיחור|ריקולים (?:שנפתחו|שנשלחו עליהם מכתבים)[^.]{0,12} עד \d|(?<!נכתב ש)מספר גבוה[^.]{0,30}ריקול חדש/g)) E(f, `wrong explanation of the recall list "${m[0].replace(/\u0001/g, "")}": use REC_RULE / REC_COUNT of page-words.mjs`);
   for (const m of text.matchAll(/נכון ל-?(\d{1,2})\/(\d{4})/g)) if ((+today.slice(0, 4) - +m[2]) * 12 + +today.slice(5, 7) - +m[1] >= 2) W(f, `old "as of" month ${m[1]}/${m[2]}`);
   // articles and the guide: a large preview is allowed, and the share image is the page's own
   if ((isArticle(f) || isGuide(f)) && !/noindex/.test((h.match(/<meta name="robots"[^>]*>/) || [""])[0])) { const og = (h.match(/property="og:image" content="([^"]*)"/) || [])[1] || "", n = norm(og);
