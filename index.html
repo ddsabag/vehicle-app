@@ -3846,7 +3846,9 @@ function fitHead(){
   if (over() || lean()) h.classList.add("snug");   // eight digits on a 360px phone: a slightly smaller plate, and the button keeps its word
   if (over() || p && text().width > p.clientWidth - 3) { h.classList.remove("snug"); h.classList.add("tight"); }
   // text at 150-200%: the digits ran out of the plate and over the back arrow. The share word goes too, and the digits take the size that fits
-  if (p && over()) { h.classList.add("bare"); const k = (p.clientWidth - 6) / text().width; if (k < 1) p.style.fontSize = (parseFloat(getComputedStyle(p).fontSize) * k).toFixed(1) + "px"; }
+  // (in em of its parent: an Android WebView multiplies every size by the phone's text size, so the px measured here came back doubled and lay over the arrow)
+  const size = e => parseFloat(getComputedStyle(e).fontSize);
+  if (p && over()) { h.classList.add("bare"); const k = (p.clientWidth - 6) / text().width; if (k < 1) p.style.fontSize = Math.floor(size(p) / size(p.parentElement) * k * 1000) / 1000 + "em"; }
 }
 new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
 addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
