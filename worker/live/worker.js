@@ -745,6 +745,9 @@ const G_BY = Object.fromEntries(G_REC.map(r => [r.k, r]));
 const gAdd = (d, k) => new Date(Date.parse(d + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10);
 const gDays = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
 const gSun = d => gAdd(d, -new Date(d + "T12:00:00Z").getUTCDay());   // the Sunday that starts the week of day d
+// the week the gate reads: the last whole one, Sunday to Saturday, before its day. The road ends there (strategy, 24.12.2026). Until live-78 it
+// ended in the week the gate falls in, which is not over when the decision is made
+const G_GWK = gSun(gAdd(G_GATE, -7));
 const gFirstSun = d => Number(d.slice(8)) <= 7;                        // a Sunday in the first 7 days of its month starts a goal month
 const gMed = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 : null; };
 const gR = (x, k = 1) => x == null || !isFinite(x) ? null : Math.round(x * 10 ** k) / 10 ** k;
@@ -841,14 +844,14 @@ function gMonth(st, r, J) {
   if (r.t === "growth") {
     const H = gHist(st, r, w).slice(-4); if (H.length < 2) return;
     const vs = H.map(([, o]) => gVal(r, o)), med = gMed(vs), prev = g.a;
-    // the road: from the level of the last weeks to the gate's go-on line, by the week of the gate. No floor, no cap and no proposal: the
+    // the road: from the level of the last weeks to the gate's go-on line, by the week the gate reads. No floor, no cap and no proposal: the
     // gate does not move, so what moves is the weekly growth the line asks for, and that number is the one to read
-    const go = r.road && G_GATEL[r.road] ? G_GATEL[r.road].go : null, left = go ? Math.round(gDays(w, gSun(G_GATE)) / 7) : 0;
+    const go = r.road && G_GATEL[r.road] ? G_GATEL[r.road].go : null, left = go ? Math.round(gDays(w, G_GWK) / 7) : 0;
     if (go && left >= 1 && med > 0) {
       const over = med >= go, rate = over ? 1 : Math.pow(go / med, 1 / left);
       for (const p of st.props) if (p.k === r.k && p.st === "open") { p.st = "re"; p.ans = J; }
       delete g.nb; g.b ||= "base";
-      Object.assign(g, { a: over ? go : med, aw: w, aws: H.map(([x, o]) => [x, gR(gVal(r, o), 1)]), med: gR(med, 1), ps: J, rate, until: G_GATE, flat: null,
+      Object.assign(g, { a: over ? go : med, aw: w, aws: H.map(([x, o]) => [x, gR(gVal(r, o), 1)]), med: gR(med, 1), ps: J, rate, until: G_GWK, flat: null,
         why: over ? "הרמה שלנו כבר מעל קו ההמשך: הקו הוא קו ההמשך עצמו" : "הקו ל-31.3: מחציון " + H.length + " השבועות האחרונים עד קו ההמשך של ההכרעה" });
       gLog(st, J, r.k, first ? "set" : "month", over ? "הקו ל-31.3: הרמה שלנו מעל קו ההמשך" : "הקו ל-31.3 צויר מחדש מחציון " + H.length + " השבועות האחרונים: נדרשים " + gR((rate - 1) * 100, 1) + "% בשבוע");
       return;
@@ -931,19 +934,19 @@ function gUnset(st, today) {
     gLog(st, today, r.k, "watch", "בלי יעד מעכשיו: המספר נבחן מול הטווח הרגיל שלו");
   }
 }
-// the weekly growth the road asks for from the level of the last 4 judged weeks (their median), and the weeks left to the gate's week
+// the weekly growth the road asks for from the level of the last 4 judged weeks (their median), and the weeks left to the week the gate reads
 function gNeed(st, r, cw) {
   const go = r.road && G_GATEL[r.road] ? G_GATEL[r.road].go : null, g = st.g[r.k]; if (!go || !g || !g.j) return null;
-  const ws = Object.keys(g.j).sort().slice(-4), med = gMed(ws.map(w => g.j[w][0])), left = Math.round(gDays(ws[ws.length - 1], gSun(G_GATE)) / 7);
+  const ws = Object.keys(g.j).sort().slice(-4), med = gMed(ws.map(w => g.j[w][0])), left = Math.round(gDays(ws[ws.length - 1], G_GWK) / 7);
   if (!ws.length || !(med > 0) || left < 1) return null;
-  const end = g.a != null ? gTarget(g, r, gSun(G_GATE)) : null;   // where the line now in force gets by the gate's week (a line set before the road ends near the gate line, not on it)
+  const end = g.a != null ? gTarget(g, r, G_GWK) : null;   // where the line now in force gets by that week (a line drawn before 24.12.2026 aimed a week later, so it ends a little under the gate line until it is redrawn)
   return { go, need: med >= go ? 0 : gR((Math.pow(go / med, 1 / left) - 1) * 100, 1), weeks: left, line: g.rate && cw <= (g.until || G_MAR) ? gR((g.rate - 1) * 100, 1) : null, end: end != null ? Math.round(end) : null };
 }
 // a forecast to the 31.3 gate: at the pace of the last 4 weeks (a straight line on the log scale), where the weekly count gets by then
 function gForecast(st, r, J) {
   const H = gHist(st, r, gWeekOf(r, J)).slice(-4); if (H.length < 4) return null;   // the pace of 4 whole weeks, or none yet
   const ys = H.map(([, o]) => Math.log(Math.max(1, gVal(r, o)))), xs = H.map((_, i) => i), mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
-  const sl = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0), last = H[H.length - 1][0], k = Math.max(0, Math.floor(gDays(last, gSun(G_GATE)) / 7));
+  const sl = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0), last = H[H.length - 1][0], k = Math.max(0, Math.floor(gDays(last, G_GWK) / 7));
   // the 90% range of the pace: Student's t with 2 degrees of freedom on the residuals, never narrower than the scatter of the counts themselves
   const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), sse = xs.reduce((a, x, i) => a + (ys[i] - my - sl * (x - mx)) ** 2, 0), se = 2.92 * Math.sqrt(Math.max(sse / 2, (r.disp || 1) / Math.exp(my)) / sxx), d = xs.length - 1 - mx + k;
   return { pace: gR((Math.exp(sl) - 1) * 100, 1), x: Math.round(Math.exp(my + sl * d)), from: last, weeks: k,
@@ -977,7 +980,7 @@ function gTick(prev, rows, today, acts, mode, upTo, re = G_RE) {
 // what the page gets: per goal its latest judged week, this week's target, the recipe and the last changes; open proposals; the log
 function gView(st, today) {
   if (!st) return null;
-  const cw = gSun(today), out = { mode: st.mode, last: st.last, start: G_START, oldUntil: G_OLD_UNTIL, gate: G_GATE, gl: G_GATEL, fc: st.last ? { checks: gForecast(st, G_BY.checks, st.last), installs: gForecast(st, G_BY.installs, st.last) } : {}, props: st.props.filter(p => p.st === "open").map(p => ({ ...p, name: G_BY[p.k].name, u: G_BY[p.k].u })), log: st.log.slice(0, 40), items: [] };
+  const cw = gSun(today), out = { mode: st.mode, last: st.last, start: G_START, oldUntil: G_OLD_UNTIL, gate: G_GATE, gw: G_GWK, gl: G_GATEL, fc: st.last ? { checks: gForecast(st, G_BY.checks, st.last), installs: gForecast(st, G_BY.installs, st.last) } : {}, props: st.props.filter(p => p.st === "open").map(p => ({ ...p, name: G_BY[p.k].name, u: G_BY[p.k].u })), log: st.log.slice(0, 40), items: [] };
   for (const r of G_REC) {
     const g = st.g[r.k] || {}, js = Object.keys(g.j || {}).sort(), lw = js[js.length - 1] || null, lj = lw ? g.j[lw] : null;
     const now = r.watch ? null : r.t === "growth" ? gR(gTarget(g, r, cw), 1) : r.t === "ratio" ? gR(g.ps ? g.T : null, 2) : r.t === "line" ? r.line : r.t === "health" ? (g.warn ?? r.warn) : null;
@@ -1125,15 +1128,20 @@ async function actMark(req, env) {
 }
 const optsOf = a => Array.isArray(a) ? a.slice(0, 4).map(x => cut(x, 40)).filter(Boolean) : undefined;   // a decision item's own answers, when the calendar gives them
 const isoAt = v => typeof v === "string" && /^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(v) && isFinite(Date.parse(v)) ? v : null;
+// the threads write the calendar's words, sometimes about Dudu; the screen's only reader is Dudu, so it says "you"
+const YOU = { "לחץ": "לחצת", "בחר": "בחרת", "כתב": "כתבת", "ענה": "ענית", "אישר": "אישרת", "ביקש": "ביקשת", "סימן": "סימנת", "החליט": "החלטת", "הדביק": "הדבקת" };
+const toYou = s => String(s || "").replace(/(ש?)דודו (לחץ|בחר|כתב|ענה|אישר|ביקש|סימן|החליט|הדביק)(?![א-ת])/g, (m, a, v) => a + YOU[v]).replace(/אחרי שדודו מאשר(?![א-ת])/g, "אחרי שאישרת")
+  .replace(/דודו מדביק(?![א-ת])/g, "צריך להדביק").replace(/של דודו(?![א-ת])/g, "שלך");
+const cutY = (s, k) => cut(toYou(s), k);
 const slimCal = c => c && typeof c === "object" ? { at: c.at, sync: typeof c.sync === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(c.sync) ? c.sync : null,
-  open: (Array.isArray(c.open) ? c.open : []).slice(0, 20).map(o => ({ id: calId(o.id), what: cut(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cut(o.ask, 200), opts: optsOf(o.opts), since: isoAt(o.since) })),
+  open: (Array.isArray(c.open) ? c.open : []).slice(0, 20).map(o => ({ id: calId(o.id), what: cutY(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cutY(o.ask, 200), opts: optsOf(o.opts), since: isoAt(o.since) })),
   // what was closed lately, of the things that waited for Dudu: the tasks screen shows it so that an answer he gave in a thread is seen as recorded
-  arch: (Array.isArray(c.archive) ? c.archive : []).filter(o => o && (o.me || /^wait-/.test(o.id || "")) && isoAt(o.at)).slice(-6).reverse().map(o => ({ what: cut(o.what, 200), owner: cut(o.owner, 40), why: cut(o.why, 200), at: isoAt(o.at) })),
-  items: (Array.isArray(c.items) ? c.items : []).filter(o => /^\d{4}-\d\d-\d\d$/.test(o.d || "")).slice(0, 80).map(o => ({ id: calId(o.id), d: o.d, t: /^\d\d:\d\d$/.test(o.t || "") ? o.t : "", what: cut(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cut(o.ask, 200), opts: optsOf(o.opts) })),
-  weekly: (Array.isArray(c.weekly) ? c.weekly : []).slice(0, 24).map(o => ({ when: cut(o.when, 60), what: cut(o.what, 200), owner: cut(o.owner, 40) })),
+  arch: (Array.isArray(c.archive) ? c.archive : []).filter(o => o && (o.me || /^wait-/.test(o.id || "")) && isoAt(o.at)).slice(-6).reverse().map(o => ({ what: cutY(o.what, 200), owner: cut(o.owner, 40), why: cutY(o.why, 200), at: isoAt(o.at) })),
+  items: (Array.isArray(c.items) ? c.items : []).filter(o => /^\d{4}-\d\d-\d\d$/.test(o.d || "")).slice(0, 80).map(o => ({ id: calId(o.id), d: o.d, t: /^\d\d:\d\d$/.test(o.t || "") ? o.t : "", what: cutY(o.what, 200), owner: cut(o.owner, 40), me: o.me ? 1 : 0, ask: cutY(o.ask, 200), opts: optsOf(o.opts) })),
+  weekly: (Array.isArray(c.weekly) ? c.weekly : []).slice(0, 24).map(o => ({ when: cut(o.when, 60), what: cutY(o.what, 200), owner: cut(o.owner, 40) })),
   // the publishing board, rebuilt by the calendar bot from the autopost queue, the magazine's crons and the Cowork rules (Dudu 5.11.2026)
   pubs: (Array.isArray(c.pubs) ? c.pubs : []).filter(o => /^\d{4}-\d\d-\d\d$/.test(o.d || "") && /^\d\d:\d\d$/.test(o.t || "")).slice(0, 80).map(o => ({ d: o.d, t: o.t,
-    ch: (Array.isArray(o.ch) ? o.ch : []).filter(x => /^[a-z_]{2,20}$/.test(x)).slice(0, 4), what: cut(o.what, 120), src: /^(auto|mag|cowork)$/.test(o.src) ? o.src : "",
+    ch: (Array.isArray(o.ch) ? o.ch : []).filter(x => /^[a-z_]{2,20}$/.test(x)).slice(0, 4), what: cutY(o.what, 120), src: /^(auto|mag|cowork)$/.test(o.src) ? o.src : "",
     st: Object.fromEntries(Object.entries(o.st && typeof o.st === "object" ? o.st : {}).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && /^(done|missed|failed|unsure|planned|wait)$/.test(v)).slice(0, 4)),
     link: Object.fromEntries(Object.entries(o.link && typeof o.link === "object" ? o.link : {}).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && /^https:\/\/(www\.)?(facebook|instagram|tiktok)\.com\/[\w\/.?=&%-]{1,200}$/.test(v)).slice(0, 4)),
     q: (Array.isArray(o.q) ? o.q : []).filter(x => /^\d{4}-\d\d-\d\d\/[\w-]{1,40}$/.test(x)).slice(0, 8) })) } : null;
@@ -2383,7 +2391,7 @@ function lgWhy(C,i){const L=C.LG,f=x=>gF(i.u,x),li=[],wl=i.road&&C.end&&C.end>=L
  if(i.lo!=null)li.push(kv("המספר האמיתי כנראה בין",f(i.lo)+" ל-"+f(i.hi),i.pooled?"על 4 שבועות יחד, כי בשבוע אחד היו פחות מ-100":i.watch?"שינוי בתוך הטווח הזה הוא תנודה רגילה":(i.road?"כשהיעד":i.t==="line"?"כשקו ההחלטה":"כשהרף")+" בתוך הטווח הצבע צהוב, לא אדום"));
  let r="";
  if(i.watch)r="בלי יעד: המספר נבחן מול הטווח הרגיל שלו.";
- else if(i.road&&i.a!=null)r="היעד התחיל ב-"+f(i.a)+", הרמה של 4 השבועות שלפני "+dm(i.aw?addD(i.aw,7):"2026-12-06")+", ועולה ב-"+n1(i.road.line!=null?i.road.line:i.rate)+"% בכל שבוע, עד "+n(i.road.end!=null?i.road.end:i.road.go)+" בשבוע של "+(L&&L.gate?dm(L.gate):"31.3")+(i.road.end!=null&&i.road.end!==i.road.go?" (המספר שממשיכים איתו: "+n(i.road.go)+")":"")+". לשבוע שהתחיל ב-"+dm(sunOf(C.td))+" הוא "+f(i.now)+"."+(wl!=null&&Math.round(wl)!==Math.round(i.now)?" הוא עולה קצת בכל יום, ולכן ל-7 הימים שבמסך ("+wkS(C)+") הוא "+f(wl)+".":"")+" מהרמה של 4 השבועות האחרונים צריך עכשיו לגדול ב-"+n1(i.road.need)+"% בכל שבוע. בתחילת כל חודש היעד מחושב מחדש מהרמה שלנו אז; ההכרעה עצמה לא זזה.";
+ else if(i.road&&i.a!=null)r="היעד התחיל ב-"+f(i.a)+", הרמה של 4 השבועות שלפני "+dm(i.aw?addD(i.aw,7):"2026-12-06")+", ועולה ב-"+n1(i.road.line!=null?i.road.line:i.rate)+"% בכל שבוע, עד "+n(i.road.end!=null?i.road.end:i.road.go)+" בשבוע "+gwT(L)+(i.road.end!=null&&i.road.end!==i.road.go?" ("+(L&&L.last&&L.mode!=="fixed"?"ב-"+dm(nxRe(L.last))+" הקו יצויר מחדש אל "+n(i.road.go)+", המספר שממשיכים איתו":"המספר שממשיכים איתו: "+n(i.road.go))+")":"")+". לשבוע שהתחיל ב-"+dm(sunOf(C.td))+" הוא "+f(i.now)+"."+(wl!=null&&Math.round(wl)!==Math.round(i.now)?" הוא עולה קצת בכל יום, ולכן ל-7 הימים שבמסך ("+wkS(C)+") הוא "+f(wl)+".":"")+" מהרמה של 4 השבועות האחרונים צריך עכשיו לגדול ב-"+n1(i.road.need)+"% בכל שבוע. בתחילת כל חודש היעד מחושב מחדש מהרמה שלנו אז; ההכרעה עצמה לא זזה.";
  else if(i.t==="growth"&&i.a!=null)r="עוגן "+f(i.a)+": "+esc(i.why)+(i.aws?" ("+i.aws.map(x=>dm(x[0])+": "+f(x[1])).join(", ")+")":"")+". שיפוע "+n1(i.rate)+"% בשבוע"+(i.fix?" עד 31.3, לבקשתך מ-19.11":", מהתרחיש "+(BANDN[i.b]||"")+" של התוכנית")+(i.nb?"; מהחודש הבא הוא עולה לתרחיש הגבוה":"")+". היעד לשבוע הזה: "+f(i.now)+".";
  else if(i.t==="ratio"&&i.T!=null)r="יעד החודש "+f(i.T)+": "+esc(i.why)+". הנוכחי "+f(i.cur)+(i.best!=null?", השיא שהוחזק "+f(i.best):"")+(i.bench!=null?", הרף "+f(i.bench):"")+".";
  else if(i.t==="line")r="קו החלטה קבוע: "+f(i.now)+".";
@@ -2396,11 +2404,13 @@ function lgWhy(C,i){const L=C.LG,f=x=>gF(i.u,x),li=[],wl=i.road&&C.end&&C.end>=L
   +(lg.length?'<ul class="kv">'+lg.map(x=>"<li><span>"+esc(x.txt)+"</span><b>"+dm(x.at)+"</b></li>").join("")+"</ul>":"")
   +(i.hist&&i.hist.length>1?'<p class="note">השבועות האחרונים: '+i.hist.map(h=>dm(h[0])+": "+f(h[1])+(h[2]!=null?" מול "+f(h[2])+" "+(ST[h[3]]||["",""])[1]:"")).join(" · ")+"</p>":"")+"</div>"}
 // the log of the goals from 1.12 on, when one weekly goal was left; what came before told of goals that ended
+const gwT=L=>L&&L.gw?"שההכרעה קוראת, "+rng([L.gw,addD(L.gw,6)]):"שלפני "+(L&&L.gate?dm(L.gate):"31.3");   // "the week ...": the last whole one before the decision
+const nxRe=d=>{do d=addD(d,7);while(Number(d.slice(8))>7);return d};   // the next first Sunday of a month after the last judged one: the line is drawn again there
 const LOG=L=>(L.log||[]).filter(x=>x.at>="2026-12-01");
 function fcT(C,dt){const L=C.LG||{},fc=(L.fc||{}).checks,g=(L.gl||{}).checks,sg=x=>'<bdi dir="ltr">'+(x>0?"+":x<0?"−":"")+n1(Math.abs(x))+"%</bdi>";if(!g)return "";
  if(!fc)return "לאן זה מוביל עד "+dt+": אפשר יהיה לומר אחרי 4 שבועות שלמים.";
  if(fc.xl!=null&&fc.xl<g.turn&&fc.xh>=g.go)return "לאן זה מוביל עד "+dt+": מוקדם לומר. ב-4 השבועות האחרונים הממוצע הוא "+chgN(fc.pace)+" בשבוע, אבל המספרים קופצים כל כך שהקצב האמיתי יכול להיות כל דבר בין "+chgN(fc.lo)+" לבין "+chgN(fc.hi)+" בשבוע.";
- return "אם הקצב של 4 השבועות האחרונים יימשך ("+sg(fc.pace)+" בשבוע), ב-"+dt+" יהיו כ-"+n(fc.x)+" בדיקות בשבוע: "+(fc.x>=g.go?"מספיק כדי להמשיך":fc.x<g.turn?"מתחת למספר שמשנים בו כיוון":"בין שני הקווים")+". זו הארכה של הקצב הנוכחי, לא תחזית."}
+ return "אם הקצב של 4 השבועות האחרונים יימשך ("+sg(fc.pace)+" בשבוע), בשבוע שלפני "+dt+" יהיו כ-"+n(fc.x)+" בדיקות: "+(fc.x>=g.go?"מספיק כדי להמשיך":fc.x<g.turn?"מתחת למספר שמשנים בו כיוון":"בין שני הקווים")+". זו הארכה של הקצב הנוכחי, לא תחזית."}
 function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:""};let h='<section class="card" id="goals"><div class="ch"><h2>איפה יש יעד, ולמה</h2>';
  if(!L||!L.last)return h+"</div>"+note("היעדים עוד לא חושבו.")+(L&&L.err?'<p class="note" title="'+esc(L.err)+'">הריצה האחרונה לא הצליחה, והיא תנסה שוב בעוד חצי שעה.</p>':"")+"</section>";
  h+="<small>"+esc((L.mode==="fixed"?"קבועים · ":"")+"נשפטו לאחרונה ב-"+dm(L.last))+"</small></div>";
@@ -2408,7 +2418,7 @@ function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:
  const dt=L.gate?dm(L.gate):"31.3",ck=lgItem(C,"checks"),rd=ck&&ck.road,g=(L.gl||{}).checks;
  h+='<p class="note"><b>הכלל:</b> מספר מקבל יעד רק כשמחליטים לפיו, כשמי שאחראי עליו יכול להזיז אותו בתוך השבוע, וכשיש בשבוע מספיק מקרים כדי להבדיל בין שינוי אמיתי לרעש. יעד על מספר שלא עומד בזה נצבע באדום שבוע אחרי שבוע ולא מלמד דבר.</p>';
  h+='<ul class="kv">'+kv("יעד: הדרך ל-"+dt,"3 תנאים","בדיקות רכב בשבוע, מקור הכנסה פעיל אחד, ו-60 דירוגים ב-4.5 ומעלה. לפיהם מחליטים אם ממשיכים")
-  +kv("יעד שבועי: בדיקות רכב",rd&&C.end&&C.nsTarget(C.end)!=null?"השבוע "+n(C.nsTarget(C.end)):"-","עולה בכל שבוע, מהרמה שלנו בתחילת החודש ל-"+(g?n(g.go):"המספר שממשיכים איתו")+" בשבוע של "+dt)
+  +kv("יעד שבועי: בדיקות רכב",rd&&C.end&&C.nsTarget(C.end)!=null?"השבוע "+n(C.nsTarget(C.end)):"-","עולה בכל שבוע, מהרמה שלנו בתחילת החודש ל-"+(g?n(g.go):"המספר שממשיכים איתו")+" בשבוע "+gwT(L))
   +kv("רף, לא יעד: תקינות השירות","קבוע","בדיקות שנכשלו, קריסות ובדיקות איטיות. הרף מגיע מ-Google Play או מהכלל שלנו, והוא לא מתהדק לבד. חוצים אותו או לא")
   +kv("כלל החלטה: שאלות פתוחות","לפי תאריך","רכב שמור מחזיר אנשים? איפה נשבר השיתוף? לכל שאלה כלל משלה, בכרטיס המקווקו שלה")
   +kv("בלי יעד: כל השאר","מול הטווח הרגיל","כניסות, התקנות, חזרה למחרת, שמירת רכב, שיתופים, כניסות מגוגל. מושווים לשבועות הקודמים שלהם, וצבע מופיע רק כשהשינוי חורג מהתנודה הרגילה")+"</ul>";
@@ -2735,7 +2745,7 @@ function alertsRow(C){const a=M(C,"alerts24");if(!a||a.s==="nodata")return a?sr(
  return a.v>0?sr(a.crit?"bad":"warn",a.v===1?"תקלה אחת פתוחה":n(a.v)+" תקלות פתוחות",a.lines[0]||"")
   :a.quiet?sr("nt",a.quiet===1?"תקלה קטנה אחת, בטיפול":n(a.quiet)+" תקלות קטנות, בטיפול",a.lines[0]||""):sr("ok","אין תקלות פתוחות","")}
 function storeRow(C){const st=M(C,"store"),ra=M(C,"rating"),RA=C.d.rating;if(!st)return "";const q=qsc(st.s),nx=C.nxt?"הגרסה הבאה, "+esc(C.nxt.name||"")+": "+(RS[C.nxt.state]||["מצב לא ידוע"])[0]:"";
- return sr(q,C.live?"האפליקציה באוויר"+(/^\d/.test(st.big)?", גרסה "+vrs(st.big):""):esc(C.GP.txt),[ra&&ra.v!=null&&RA?"דירוג "+gF("stars",ra.v)+", "+n(RA.n)+" דירוגים":"",nx].filter(Boolean).join(". "))}
+ return sr(q,C.live?"האפליקציה באוויר"+(/^\d/.test(st.big)?", גרסה "+vrs(st.big):""):"האפליקציה: "+esc(C.GP.txt),[ra&&ra.v!=null&&RA?"דירוג "+gF("stars",ra.v)+", "+n(RA.n)+" דירוגים":"",nx].filter(Boolean).join(". "))}
 function svcCard(C,mode){const h=M(C,"health"),sl=M(C,"slow"),cr=M(C,"crashes");
  let x='<div class="d-card d-lc"><h3 class="d-h">השירות <a href="'+href({v:"st",g:"health",m:null})+'" data-st="health">לפרטים ‹</a></h3><div class="sub-h">למשתמשים'+(mode==="m"?' <span class="ptag">השבוע</span>':"")+"</div>";
  if(mode==="t"){const f=h&&h.today?num0(h.today.big):null,c=cr&&cr.today?num0(cr.today.big):null;
@@ -2909,7 +2919,7 @@ function stMoney(C){const D=gateD(C),g=D.g,ra=D.ra,R=D.R,p=g&&D.cur!=null?D.cur/
  const cond=(st,t,sub,val,vsub,pb,tag)=>'<div class="irow"><span class="nm cn"><span class="sd '+SD[st][0]+'" aria-hidden="true">'+SD[st][1]+"</span><span>"+t+"<small>"+sub+'</small></span></span><span class="vl">'+val+(vsub?"<small>"+vsub+"</small>":"")+"</span>"+(pb?'<span class="tg">'+pb+"</span>":"")+(tag?'<span class="tg k-gn">'+tag+"</span>":"")+"</div>";
  let h=headS("money",D.days!=null?n(Math.max(0,D.days)):"—","ימים עד ההכרעה","","ב-"+D.dt+" מחליטים אם ממשיכים או משנים כיוון, לפי שלושה תנאים."+(g&&D.cur!=null?" בדיקות הרכב: <b>"+n(D.cur)+"</b> השבוע, "+gst(D)+".":""),"התנאים נקבעו ב-19.11 וב-20.11.");
  h+='<section class="d-dr"><div class="d-col">'+card("o1","שלושת התנאים","",
-   (g?cond(p>=100?"ok":"nt",n(g.go)+" בדיקות רכב בשבוע","ממשיכים מ-"+n(g.go)+". מתחת ל-"+n(g.turn)+" משנים כיוון, ובאמצע בוחנים מחדש",D.cur!=null?n(D.cur):"-",p!=null?"השבוע, "+n(p)+"% מהדרך":"",pbar(p,p>=100)):"")
+   (g?cond(p>=100?"ok":"nt",n(g.go)+" בדיקות רכב בשבוע","ממשיכים מ-"+n(g.go)+". מתחת ל-"+n(g.turn)+" משנים כיוון, ובאמצע בוחנים מחדש."+(C.LG.gw?" ייספר השבוע "+rng([C.LG.gw,addD(C.LG.gw,6)]):""),D.cur!=null?n(D.cur):"-",p!=null?"השבוע, "+n(p)+"% מהדרך":"",pbar(p,p>=100)):"")
    +cond(R&&R.ils>0?(R.y&&R.ils>=R.y?"ok":"nt"):"bad",revN,(R&&R.y?"כ-"+n(R.y)+" ₪ בחודש":"הסכום החודשי שקבעת")+", מתשלומי סוחרים או מעמלות שותפים. פרסום לא נספר",R?n(R.ils>0?R.ils:0)+" ₪":"-",R&&R.ils>0?"בחודש":R?"עוד לא התחיל":"עוד לא נרשם",R&&R.ils>0&&R.y?pbar(R.ils/R.y*100,R.ils>=R.y):"",R?[R.keys!=null?"קודי עסק שנשלחו: "+n(R.keys):"",R.active!=null?"סוחרים פעילים השבוע: "+n(R.active):"","משלמים: "+n(R.paying||0)].filter(Boolean).join(", ")+(R.note?"<br>"+esc(R.note):""):"")
    +cond(ra&&ra.avg>=4.5&&ra.n>=60?"ok":"nt","דירוג 4.5 ומעלה, מ-60 דירוגים",ra?(ra.avg>=4.5?"הדירוג עומד בתנאי":"הדירוג מתחת ל-4.5")+(ra.n<60?". חסרים "+n(60-ra.n)+" דירוגים":""):"הדירוגים לא הגיעו עכשיו מ-Google Play",ra?gF("stars",ra.avg):"-",ra?n(ra.n)+" דירוגים":"",ra?pbar(ra.n/60*100,ra.n>=60&&ra.avg>=4.5):""));
  if(a&&g)h+=card("o3","בדיקות רכב בשבוע, מול שני הקווים","",wkbars(a,g.go,null,{gl:"ממשיכים",g2:g.turn,g2l:"משנים כיוון",gut:104,al:"בדיקות רכב בשבועות האחרונים"})+(nt?'<p class="k-gn">'+nt+"; 5% עד 7% בשבוע נחשב קצב טוב לחברה צעירה, ו-10% יוצא דופן.</p>":"")+'<p class="k-gn">'+fcT(C,D.dt)+"</p>");

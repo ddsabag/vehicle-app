@@ -146,8 +146,8 @@ function live() {
   const wk = (c, i, x) => ({ checks: { v: c }, installs: { v: i }, google: { v: 30 }, d1: { x, n: 200 }, save1: { x: 40, n: 200 }, share: { x: 9, n: 900 }, fail: { x: 10, n: 1000 } });
   let st = gTick(null, { "2026-10-18": wk(1000, 100, 20), "2026-10-25": wk(800, 80, 30), "2026-11-01": wk(900, 90, 25) }, "2026-11-08", {}, "live");
   let g = st.g.checks;
-  ok(g.a === 900 && g.aw === "2026-11-01" && g.until === "2027-03-31" && near(g.rate, Math.pow(go / 900, 1 / 21), 1e-9), "the road starts at the median of the weeks and asks for the growth that reaches the gate line: " + g.rate);
-  ok(near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6) && near(gTarget(g, G_BY.checks, "2026-11-08"), 900 * g.rate, 1e-9), "the line reaches the go-on line on the gate's week");
+  ok(g.a === 900 && g.aw === "2026-11-01" && g.until === "2027-03-21" && near(g.rate, Math.pow(go / 900, 1 / 20), 1e-9), "the road starts at the median of the weeks and asks for the growth that reaches the gate line: " + g.rate);
+  ok(near(gTarget(g, G_BY.checks, "2027-03-21"), go, 1e-6) && near(gTarget(g, G_BY.checks, "2026-11-08"), 900 * g.rate, 1e-9), "the line reaches the go-on line in the week the gate reads, 21-27.3");
   for (const k of ["installs", "google", "d1", "save1", "share"]) ok(st.g[k].a == null && st.g[k].T == null && st.g[k].ps == null, k + " gets no anchor and no target");
   ok(st.g.installs.j["2026-11-01"][2] === "ref" && st.g.installs.j["2026-11-01"][1] == null && st.g.installs.j["2026-11-01"][3] > 0, "a watched count keeps its value and its interval, with no target: " + JSON.stringify(st.g.installs.j["2026-11-01"]));
   ok(st.g.d1.j["2026-10-25"][2] === "ref" && st.g.d1.j["2026-10-25"][1] == null && st.g.share.j["2026-11-01"][2] === "ref", "a watched share reads neutral");
@@ -159,11 +159,12 @@ function live() {
   const r0 = st.g.checks.rate;
   st = gTick(st, { "2026-11-22": wk(600, 30, 25), "2026-11-29": wk(650, 30, 25) }, "2026-12-06", {}, "live");
   g = st.g.checks;
-  ok(g.a === 625 && g.aw === "2026-11-29" && g.ps === "2026-12-06" && g.rate > r0 && near(g.rate, Math.pow(go / 625, 1 / 17), 1e-9), "6.12: the road starts again at the median, steeper: " + g.a + " " + g.rate);
-  ok(!st.props.length && near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6), "no proposal to lower: the gate does not move");
+  ok(g.a === 625 && g.aw === "2026-11-29" && g.ps === "2026-12-06" && g.rate > r0 && near(g.rate, Math.pow(go / 625, 1 / 16), 1e-9), "6.12: the road starts again at the median, steeper: " + g.a + " " + g.rate);
+  ok(!st.props.length && near(gTarget(g, G_BY.checks, "2027-03-21"), go, 1e-6), "no proposal to lower: the gate does not move");
   ok(!st.g.installs.red && !st.log.some(l => l.k === "installs"), "a watched number is never told it is red");
   let V = gView(st, "2026-12-07"), vc = V.items.find(i => i.k === "checks"), vi = V.items.find(i => i.k === "installs"), vd = V.items.find(i => i.k === "d1");
-  ok(vc.road && vc.road.go === go && vc.road.weeks === 17 && near(vc.road.need, (g.rate - 1) * 100, .01) && vc.road.line === vc.road.need && vc.road.end === go && vc.now > 625 && !vc.watch, "the page: the road, the growth it asks for and the weeks left: " + JSON.stringify(vc.road));
+  ok(vc.road && vc.road.go === go && vc.road.weeks === 16 && near(vc.road.need, (g.rate - 1) * 100, .01) && vc.road.line === vc.road.need && vc.road.end === go && vc.now > 625 && !vc.watch, "the page: the road, the growth it asks for and the weeks left: " + JSON.stringify(vc.road));
+  ok(V.gate === "2027-03-31" && V.gw === "2027-03-21" && gAdd(V.gw, 6) < V.gate && gAdd(V.gw, 13) >= V.gate, "the week the gate reads is the last whole one before its day: " + V.gw);
   ok(vi.watch === 1 && vi.now == null && vi.tgt == null && vi.s === "ref" && vi.road == null && vi.tw == null && vi.lo != null && vi.hist.every(h => h[2] == null), "the page: installs with a value and an interval, no goal: " + JSON.stringify([vi.now, vi.s]));
   ok(vd.watch === 1 && vd.T == null && vd.now == null && vd.bench === 22.5, "the page: the day-1 return with its outside figure for comparison only");
   // between months the growth asked for follows the weeks: a low week raises it before the line itself is redrawn
