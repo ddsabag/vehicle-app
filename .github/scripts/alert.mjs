@@ -236,6 +236,9 @@ export const LABELS = {
   "km:token":            { he: "ארכיון הק\"מ: אין גישה למאגר הפרטי (הטוקן חסר או פג)", sect: "wait", ring: true },
   "km:fail":             { he: "ארכיון הק\"מ לא נשמר בריצה הזאת", sect: "fail" },
   "km:done":             { he: "✅ בוצע · ארכיון הק\"מ התחיל", sect: "fyi" },
+  // vanished.mjs (data, 24.12.2026): GitHub dropped the bot's cache and the list came back from the private copy; the copy itself was not written
+  "vanished:state":      { he: "✅ בוצע · רשימת הרכבים שנעלמו שוחזרה", sect: "fyi" },
+  "vanished:copy":       { he: "העותק של רשימת הרכבים שנעלמו לא נשמר", sect: "fail" },
 };
 // key stems of every call site (spec 10.1, GitHub side); the selftest checks each has a real label and that the call sites use no other
 export const FAMILIES_IN_USE = [
@@ -247,7 +250,7 @@ export const FAMILIES_IN_USE = [
   "watch:new", "watch:error", "safety:done", "safety:fail", "prod:sent", "prod:live", "prod:full", "prod:halt", "prod:stop", "prod:wait", "prod:fail",
   "stl:update", "stl:stuck", "stl:review", "truth", "truth:fail", "truth:done", "truth:inv", "truth:inv-fail", "truth:quiet", "truth:deep", "truth:deep-fail", "live:stuck", "live:error", "pipe",
   "social:fail", "social:missed", "social:unsure", "social:held", "social:done", "social:remind", "social:check", "kitqa", "exp", "auto:done", "auto:revert", "auto:mode",
-  "relguard", "relguard:ok", "relguard:thin", "zonea", "ai", "ai:key", "ai:spend", "ai:spend95", "code", "walk", "ceo:report", "ceo:weekly", "km:token", "km:fail", "km:done",
+  "relguard", "relguard:ok", "relguard:thin", "zonea", "ai", "ai:key", "ai:spend", "ai:spend95", "code", "walk", "ceo:report", "ceo:weekly", "km:token", "km:fail", "km:done", "vanished:state", "vanished:copy",
 ];
 
 const TODAY = ["loud", "silent", "none"];

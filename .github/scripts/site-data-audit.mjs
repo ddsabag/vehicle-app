@@ -800,12 +800,13 @@ function compare(c, X, P) {
       const nt = (cardOf(P, "overview", /^בעלות$/) || {notes: []}).notes.find(t => /^משרד התחבורה (לא )?מפרסם בעלים/.test(t)) || "";
       const got = !nt ? "" : /של רכב ציבורי/.test(nt) ? "a public vehicle" : /של רכב דו-גלגלי/.test(nt) ? "a two-wheeler" : /של הרכב הזה\. /.test(nt + " ") ? "this car" : /רק לרכב פעיל/.test(nt) ? "active only" : /רק לרכב פרטי עד 3\.5 טון/.test(nt) ? "up to 3.5 t" : /רק לרכב פרטי שעלה לכביש מ-2017/.test(nt) ? "from 2017" : "?";
       const named = TAXI.test(String(R.ramat_gimur || "")), since = !!m && m.getFullYear() >= 2013, white = /לבן|שנהב/.test(String(R.tzeva_rechev || ""));
+      const row0 = (X.sets.active || [])[0] || {}, noInstr = "horaat_rishum" in row0 && E(row0.horaat_rishum);   // the register's own row: an empty column says it, a column that is gone says nothing
       // of the cars with no instruction, the diesels and the white ones of 2017 on were public vehicles; a petrol car of another colour, or of 2013-2016, is not said to be one
       const dz = [...new Set(Ws.map(w => /דיזל|סולר/.test(String(pickE(R.sug_delek_nm, w.delek_nm) || ""))))];
-      const was = (big, d) => cancelled || pubUse || !/^(active|inactive)/.test(X.primary || "") ? "" : named ? "a taxi" : X.primary === "active" && since && (floor || bare) && E(R.horaat_rishum) && !com && !imp && !big && (d || white && !floor) ? white ? "a taxi" : "a public vehicle" : "";
+      const was = (big, d) => cancelled || pubUse || !/^(active|inactive)/.test(X.primary || "") ? "" : named ? "a taxi" : X.primary === "active" && since && (floor || bare) && noInstr && !com && !imp && !big && (d || white && !floor) ? white ? "a taxi" : "a public vehicle" : "";
       oneOf("owners.past_note", got, over.flatMap(b => dz.map(d => why(b, was(b, d)))), sp, `history rows=${(X.sets.owners || []).length}+${(X.sets.tech || []).length} road=${R.moed_aliya_lakvish || ""} type=${R.sug_degem || ""} ${regs}`);
       const it = (cardOf(P, "overview", /^מידע חשוב/) || {items: []}).items, saw = it.includes("ייתכן שהרכב היה מונית") ? "a taxi" : it.includes("ייתכן שהרכב שימש כרכב ציבורי") ? "a public vehicle" : "";
-      oneOf("insight.was_public", saw, over.flatMap(b => dz.map(d => was(b, d))), sp, `instruction=${E(R.horaat_rishum) ? "none" : "set"} trim=${named ? "TAXI" : "-"} colour=${R.tzeva_rechev || ""} fuel=${R.sug_delek_nm || ""} road=${R.moed_aliya_lakvish || ""} history rows=${(X.sets.owners || []).length}+${(X.sets.tech || []).length} ${regs}`);
+      oneOf("insight.was_public", saw, over.flatMap(b => dz.map(d => was(b, d))), sp, `instruction=${noInstr ? "none" : "horaat_rishum" in row0 ? "set" : "no such column"} trim=${named ? "TAXI" : "-"} colour=${R.tzeva_rechev || ""} fuel=${R.sug_delek_nm || ""} road=${R.moed_aliya_lakvish || ""} history rows=${(X.sets.owners || []).length}+${(X.sets.tech || []).length} ${regs}`);
       pubSaw = saw; }
     if (own.length && !inLog)
       NOTES.push(`${c.id} ${mask(c.plate)}: source: the register's current owner "${R.baalut}" is not in the log's last month (last record "${last.baalut}" ${last.baalut_dt})`);

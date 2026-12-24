@@ -5,7 +5,7 @@
 import { appendFileSync } from "node:fs";
 import { ilTime } from "./notify.mjs";
 import { flash } from "./flash.mjs";
-import { SETS, SAMPLE_PLATE } from "./datasets.mjs";
+import { SETS, anyCars, carFilter } from "./datasets.mjs";
 import { msg, heError } from "./tg-text.mjs";
 const API = "https://data.gov.il/api/3/action/";
 const SLOW_MS = 5000, TIMEOUT_MS = 20000;
@@ -38,27 +38,30 @@ async function withRetry(fn) { try { return await fn(); } catch (e) { await slee
 // the Hebrew sentence of a raw error (tg-text.mjs heError) without its folded block: the raw texts are folded once, at the end of the message
 const heOnly = raw => heError(raw).split("\n<blockquote")[0];
 const raws = [];
+let cars = [];   // the cars of this run's lookups: read from the register, never printed
 async function check(s) {
   const problems = [], notes = [];
   let ms = 0;
   try {
-    const params = { resource_id: s.id, limit: "1" };
-    if (s.filters) params.filters = JSON.stringify(s.filters);
+    // a register of single cars is asked for five of them by plate (anyCars); when no car could be read it is asked for any row, like the others
+    if (s.car && !cars.length) cars = await anyCars();
+    const flt = carFilter(s, cars), params = { resource_id: s.id, limit: flt ? "5" : "1" };
+    if (flt) params.filters = JSON.stringify(flt);
     let j, m;
-    try { ({ j, ms: m } = await withRetry(() => call("datastore_search", params))); } catch (e) { if (!s.filters) sawCount(s, false); throw e; }
+    try { ({ j, ms: m } = await withRetry(() => call("datastore_search", params))); } catch (e) { if (!flt) sawCount(s, false); throw e; }
     ms = m;
-    const r = j.result, total = r.total ?? 0, rec = (r.records || [])[0];
-    if (!s.filters) sawCount(s, total > 0, total);
+    const r = j.result, total = r.total ?? 0, recs = r.records || [];
+    if (!flt) sawCount(s, total > 0, total);
     const have = new Set((r.fields || []).map(f => f.id));
     if (ms > SLOW_MS) problems.push(`תגובה איטית: ${(ms / 1000).toFixed(1)} שניות (סף ${SLOW_MS / 1000})`);
     // a removed column is Data guard's to report (once, with the build gate; it covers every field listed here): only noted here, so
     // one schema change is not told twice the same morning and again every day after
     const missing = s.fields.filter(f => !have.has(f));
     if (missing.length) notes.push(`שדות חסרים (Data guard מדווח): ${missing.join(", ")}`);
-    if (total === 0) (s.expectEmpty ? notes : problems).push(s.expectEmpty ? "ריק (" + s.expectEmpty + ")" : (s.filters ? `המאגר לא החזיר תוצאה לרכב בדיקה שידוע שהוא רשום בו (${SAMPLE_PLATE})` : "המאגר ריק"));
-    else if (rec && s.fields.every(f => have.has(f))) {
-      const empty = s.fields.filter(f => rec[f] === null || rec[f] === undefined || rec[f] === "").filter(f => f !== "tokef_dt" && f !== "kosher_grira_im_blamim");
-      if (empty.length && s.filters) problems.push(`שדות מפתח ריקים ברשומת הבדיקה: ${empty.join(", ")}`);
+    if (total === 0) (s.expectEmpty ? notes : problems).push(s.expectEmpty ? "ריק (" + s.expectEmpty + ")" : (flt ? "המאגר לא החזיר תוצאה לאף אחד מחמישה רכבים שרשומים במשרד התחבורה" : "המאגר ריק"));
+    else if (recs.length && s.fields.every(f => have.has(f))) {
+      const none = x => x === null || x === undefined || x === "", empty = s.fields.filter(f => recs.every(r => none(r[f]))).filter(f => f !== "tokef_dt" && f !== "kosher_grira_im_blamim");
+      if (empty.length && flt) problems.push(`שדות מפתח ריקים בכל רשומות הבדיקה: ${empty.join(", ")}`);
     }
   } catch (e) { problems.push(e.name === "TimeoutError" ? "המאגר לא ענה תוך " + TIMEOUT_MS / 1000 + " שניות" : heOnly(e.message)); raws.push(`${s.key}: ${e.message}`); ms = e.ms ?? ms; }
   // freshness
@@ -118,7 +121,7 @@ const failText = (bad, total) => {
 };
 // PREVIEW=1 sends a clearly labelled sample of the alert, to check the wording on the phone
 if (process.env.PREVIEW === "1") {
-  const fake = [{ ...SETS[0], problems: ["המאגר לא החזיר תוצאה לרכב בדיקה שידוע שהוא רשום בו (דוגמה)"], notes: [] }];
+  const fake = [{ ...SETS[0], problems: ["המאגר לא החזיר תוצאה לאף אחד מחמישה רכבים שרשומים במשרד התחבורה (דוגמה)"], notes: [] }];
   await direct("🧪 <b>הודעת בדיקה, אין תקלה אמיתית</b>\n\n" + failText(fake, SETS.length));
   process.exit(0);
 }
