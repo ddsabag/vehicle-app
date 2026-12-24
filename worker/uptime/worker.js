@@ -144,7 +144,7 @@ const PROBES = {
   api: { name: "שירות ההרשמה (/api)", url: () => `${SITE}/api/confirm?e=x&x=1&t=x`, manual: true,
     check: async r => (r.status !== 302 ? String(r.status) : /subscribed=expired/.test(r.headers.get("location") || "") ? "" : "redirect") },
 };
-const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
+const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, no: 0, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date), no = hourly passes in a row whose token was refused
 const P0 = () => ({ fails: 0, armed: false, since: null, pagedAt: null, remAt: null, last: null, back: null });   // back = ms down, recovery line not yet out
 const U0 = () => ({ v: 1, tick: null, mode: "observe", probes: { home: P0(), api: P0() }, gh: { seenAt: null, t: null, at: null, staleAt: null }, clock: C0(), morning: null, hello: false, tg: false });
 const iso = t => new Date(t).toISOString();
@@ -321,7 +321,9 @@ async function gh(env, path, body) {
   const r = await fetch(GH_API + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": UA, ...(body ? { "content-type": "application/json" } : {}) } });
   const j = r.status === 204 ? null : await r.json().catch(() => null);
-  return { status: r.status, j };
+  // GitHub's hourly limit (one for all of the owner's keys) also answers 403: a wait, not a refused key
+  const busy = r.status === 429 || (r.status === 403 && (r.headers.get("x-ratelimit-remaining") === "0" || !!r.headers.get("retry-after") || /rate limit/i.test(j?.message || "")));
+  return { status: r.status, j, busy };
 }
 async function backupClock(env, u, now, fire) {
   const c = u.clock;
@@ -347,6 +349,7 @@ async function backupClock(env, u, now, fire) {
     try {
       reads++;
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
+      if (r.busy) { errs.push("GitHub limit"); break; }
       if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
       if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
       const mine = (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since), own = mine.find(run => !lost(run, now));
@@ -354,18 +357,24 @@ async function backupClock(env, u, now, fire) {
       if (own) { if (own.status !== "queued") c.seen[key] = own.created_at; continue; }
       if (mine.length > 1) { console.log(`clock ${key}: ${mine.length} runs lost in GitHub's queue, no more starts`); continue; }   // one more for a lost run, not one an hour
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
+      if (d.busy) { errs.push("GitHub limit"); break; }
       if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
       if (d.status === 204) { if (!started.includes(x.he)) started.push(x.he); c.n++; } else errs.push(`${x.wf} ${d.status}`);
     } catch (e) { console.log(`clock ${x.wf}: ${String(e?.name || e).slice(0, 60)}`); errs.push(`${x.wf} ${String(e?.name || e).slice(0, 30)}`); }
   }
+  // a refused token is told, and /health says so, when two hourly passes in a row were refused: on 24.12.2026 GitHub refused a sound token for ten
+  // minutes, and the message asks Dudu to make a new one. A tick between the hourly passes does not count
+  if (refused && hourly) c.no = (c.no || 0) + 1;
   if (refused) {
+    console.log(`clock: GitHub refused the token, ${refused}${c.no > 1 ? "" : " (told if the next hourly pass is refused too)"}`);
+    if (!(c.no > 1)) return;
     c.err = "refused " + refused;
-    console.log("clock: GitHub refused the token, " + refused);
     if (!(now - ms(c.errAt) < UP.remind) && await fire("day", "up:clock-token", `${TAG.gh}\n<b>שעון הגיבוי של הבוטים לא עובד</b>\nGitHub דחה את הטוקן שלו (GH_DISPATCH_TOKEN), כנראה כי פג תוקפו או שבוטל. בינתיים בוטים ש-GitHub מאחר להפעיל לא יופעלו מכאן.\n👉 מה לעשות: ליצור טוקן חדש באותן הגדרות (Actions: Read and write, רק vehicle-app) ולהדביק אותו בסוד GH_DISPATCH_TOKEN, ואז לכתוב בשרשור "תפעול, בוטים ומייל".`))
       c.errAt = iso(now);
     return;
   }
+  if (hourly) c.no = 0;
   // an error other than a refused token heals on the next hourly pass when it is a 5xx, a 429 or a timeout. Three hourly passes in a row
   // with errors (about 2 h) mark the clock not ok: /health shows ok false and err "errors", and every Alert daily run raises it through the
   // router (meta:clock), which the morning triage routes to ops. A pass with no error clears it. (Before 6.12 only a refused token was told.)

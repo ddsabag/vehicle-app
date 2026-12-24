@@ -35,7 +35,7 @@ globalThis.fetch = async (u, o = {}) => {
     ok(o.headers?.authorization === "Bearer GHTOKEN" && /luchit-uptime/.test(o.headers?.["user-agent"] || ""), "clock calls carry the token and a user-agent");
     const m = u.match(/workflows\/([a-z-]+\.yml)\/(runs|dispatches)/);
     gh.calls.push(m ? m[1] + " " + m[2] : u);
-    if (gh.status) return new Response("{}", { status: gh.status });
+    if (gh.status) return new Response(gh.body || "{}", { status: gh.status, headers: gh.headers || {} });
     if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
@@ -400,8 +400,13 @@ h = await health(env);
 ok(h.j.clock.on === true && h.j.clock.today === 5 && h.j.clock.ok === true, "/health shows the clock " + JSON.stringify(h.j.clock));
 gh.calls = []; gh.sent = []; gh.status = 401;
 x = await tick(env, NOON + 150 * M);
-ok(gh.calls.length === 1 && gh.sent.length === 0 && x.tg.length === 1 && /שעון הגיבוי של הבוטים לא עובד/.test(x.tg[0].text) && x.tg[0].disable_notification === false, "refused token: one loud day alert by day, no more calls " + JSON.stringify(x.tg.map(m => m.text)));
+h = await health(env);
+ok(gh.calls.length === 1 && gh.sent.length === 0 && x.tg.length === 0 && h.j.clock.ok === true, "a token refused in one hourly pass: no more calls in it, and nothing told yet (24.12.2026: a sound token was refused for ten minutes) " + JSON.stringify(x.tg.map(m => m.text)));
+x = await tick(env, NOON + 160 * M);
+ok(x.tg.length === 0 && U(env).clock.no === 1, "refused again on a tick between the hourly passes: still not told");
 x = await tick(env, NOON + 210 * M);
+ok(x.tg.length === 1 && /שעון הגיבוי של הבוטים לא עובד/.test(x.tg[0].text) && x.tg[0].disable_notification === false && U(env).clock.err === "refused 401", "refused in the next hourly pass too: one loud day alert by day " + JSON.stringify(x.tg.map(m => m.text)));
+x = await tick(env, NOON + 270 * M);
 ok(x.tg.length === 0 && U(env).clock.err === "refused 401", "refused again within 22.5 h: no second alert");
 h = await health(env);
 ok(h.j.clock.ok === false, "/health: clock not ok");
@@ -588,6 +593,21 @@ h = await health(env);
 ok(U(env).clock.fails === 0 && U(env).clock.err === null && h.j.clock.ok === true && h.j.clock.err === null && h.j.clock.last === null, "a clean hourly pass clears it " + JSON.stringify(h.j.clock));
 gh.status = 401;
 x = await tick(env, T("2026-11-05T17:21:00Z"));
+gh.status = 0;
+x = await tick(env, T("2026-11-05T18:21:00Z"));
+ok(U(env).clock.no === 0, "accepted again in the next pass: the count starts over");
+// GitHub's hourly limit answers 403 (or 429) as well: a wait, never "make a new token"; it counts as an error, told quietly after three passes
+gh.status = 403; gh.headers = { "x-ratelimit-remaining": "0" };
+x = await tick(env, T("2026-11-05T19:21:00Z"));
+gh.headers = {}; gh.body = '{"message":"You have exceeded a secondary rate limit"}';
+x = await tick(env, T("2026-11-05T20:21:00Z"));
+h = await health(env); gh.calls = []; gh.status = 429;
+x = await tick(env, T("2026-11-05T20:31:00Z"));
+ok(gh.calls.length === 1, "at the limit no more calls are made until the next tick " + gh.calls.join());
+ok(x.tg.length === 0 && U(env).clock.no === 0 && U(env).clock.fails === 2 && h.j.clock.ok === true, "GitHub's limit twice: not a refused token, nothing told " + JSON.stringify(U(env).clock));
+gh.status = 401; gh.body = "";
+x = await tick(env, T("2026-11-05T21:21:00Z"));
+x = await tick(env, T("2026-11-05T22:21:00Z"));
 h = await health(env);
 ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused token reads err refused (the Worker tells it itself) " + JSON.stringify(h.j.clock));
 gh.status = 0;
