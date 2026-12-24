@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-79";   // shown in /live/data so the running version is visible
+const BUILD = "live-80";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -2070,7 +2070,7 @@ return C}
 const calLocal={},actLocal={},PERR=new Set(),JUST=new Set();   // PERR: presses that were not saved; JUST: answered on this screen
 // a metric's result for the answer, computed once
 function M(C,id){if(C.R[id])return C.R[id];const m=REG[id];if(!m)return null;let r;try{r=m.calc(C)||{}}catch(e){r={s:"nodata",big:"-",lines:["החישוב נכשל: "+esc(e&&e.message||e)]}}
- r.id=id;r.name=m.name;r.m=m;if(!r.s)r.s="ref";if(r.big==null)r.big="-";if(!r.lines)r.lines=[];r.lines=r.lines.filter(Boolean);C.R[id]=r;C.M[id]=r.s;
+ r.id=id;r.name=m.name;r.m=m;if(!r.s)r.s="ref";if(r.big==null)r.big="-";if(!r.lines)r.lines=[];r.lines=r.lines.filter(Boolean);for(const k of ["m28","today"])if(r[k]&&r[k].lines)r[k].lines=r[k].lines.filter(Boolean);C.R[id]=r;C.M[id]=r.s;
  if(r.att&&RANK[r.s]!=null)C.att.push({key:id,s:r.s,prio:r.att.prio,ratio:r.att.ratio==null?1:r.att.ratio,text:r.att.text,short:r.att.short,w:r.att.w});return r}
 
 // the registry: every number on the screen is one of these, with its definition, how it is computed, its source, its owner and its status rule.
@@ -2959,7 +2959,7 @@ function stMonth(C,g){const s=QS[g],t=tmo(C,s.key),a=t?w4(C,g):null,r0=M(C,s.key
  // a number that has no 28-day count says which days it does stand for
  const wn=r=>{const x=r.win||"";return /^(עכשיו|היום|מאז ההשקה)$/.test(x)?(x==="מאז ההשקה"?x:"המצב עכשיו"):x===wkS(C)?"שבוע: "+esc(x):(r.pooled?"4 שבועות יחד: ":"")+esc(x)};
  const row=id=>{const r=M(C,id);if(!r||(r.s==="nodata"&&r.big==="-"))return "";const m=tmo(C,id),nm=(ROWN[id]||r.name).replace(/ בשבוע$/,""),un=(m||r).unit||"";return irow(esc(nm),m?esc(m.lines[0]||""):'<span class="ptag">'+wn(r)+"</span>",(m||r).big,un&&nm.indexOf(un)>=0?"":esc(un),"",evid(C,id))};
- const h=t?headS(g,t.big,t.unit||s.u||"","",(was28(C,g)?"<b>"+was28(C,g)+"</b>. ":"")+t.lines.map(l=>esc(l)).join(". ")+".",w28(C)+".")
+ const h=t?headS(g,t.big,t.unit||s.u||"","",(was28(C,g)?"<b>"+was28(C,g)+"</b>. ":"")+(t.lines.length?t.lines.map(l=>esc(l)).join(". ")+".":""),w28(C)+".")
   :headS(g,r0.big,s.u||r0.unit||"","",s.ser?"המספר של 28 הימים לא הגיע עכשיו.":g==="ret"?"חזרה למחרת נמדדת על קבוצת התקנות שלמה, ולכן אין לה מספר ל-28 ימים.":"«"+esc(s.name)+"» נמדד על שבוע שלם, ולכן אין לו מספר ל-28 ימים.",s.ser?w28(C)+".":"המספר האחרון שיש"+(r0.win?": "+(r0.pooled?"4 שבועות יחד, ":"")+esc(r0.win):"")+".");
  const L=card("o2",a?"עוד בתחנה":"המספרים בתחנה","",sIds(C,g).map(row).join("")),E=card("o3","מה סופרים, ואיך","",evid(C,s.key)+(t?"":wk))+fresh(["גוגל אנליטיקס"+(mwin(C)?", "+mwin(C):""),pulled(C)]);
  return h+'<section class="d-dr"><div class="d-col">'+(a?card("o1","ארבעת השבועות שבתוך החודש","",wkbars(a,null,s.per?f1:n,{al:esc(s.name)+" בארבעת השבועות"}))+E:L)+'</div><div class="d-col">'+(a?L:E)+"</div></section>"}
@@ -3099,7 +3099,11 @@ function render(){const d=window.LVD;if(!d)return;if(NEW&&S.w==="rng"&&document.
  if(S.m)openDrill(C,S.m)}
 async function kept(){try{const r=await fetch("/live/data?kept=1",{cache:"no-store",headers:{"X-Requested-With":"XMLHttpRequest"},signal:AbortSignal.timeout?AbortSignal.timeout(1e4):undefined});if(r.status!==200)return;const d=await r.json();if(window.LVD)return;
  window.LVD=d;render();pulse();const m=$("meta"),a=m.querySelector("[data-again]"),t="הנתונים מ-"+hm(d.at);if(a)a.insertAdjacentText("beforebegin",t+". ");else{m.className="meta old";m.innerHTML='<span class="dot"></span><span>'+t+", מתעדכן עכשיו</span>"}}catch(e){}}
-async function go(){const meta=$("meta");try{const r=await fetch("/live/data",{cache:"no-store",headers:{"X-Requested-With":"XMLHttpRequest"},signal:AbortSignal.timeout?AbortSignal.timeout(35e3):undefined});if(!r.ok)throw r.status;const d=await r.json();window.LVD=d;render();
+// a page left open over a release still runs the old script: when it comes back into view it loads itself again, at most once an hour (24.12.2026).
+// Its own version is written on the html tag when the page is served; an answer kept from before a release says nothing about the version.
+const PB=(document.documentElement.dataset||{}).b||"";
+function newer(d){if(!PB||!d.build||d.build===PB||d.late||d.stale)return false;try{if(Date.now()-(Number(sessionStorage.getItem("lv-re"))||0)<36e5)return false;sessionStorage.setItem("lv-re",String(Date.now()))}catch(e){return false}location.reload();return true}
+async function go(back){const meta=$("meta");try{const r=await fetch("/live/data",{cache:"no-store",headers:{"X-Requested-With":"XMLHttpRequest"},signal:AbortSignal.timeout?AbortSignal.timeout(35e3):undefined});if(!r.ok)throw r.status;const d=await r.json();if(back===true&&newer(d))return;window.LVD=d;render();
  const tm=hm(d.at);onl(d.online,d.stale,d.at);
  meta.setAttribute("aria-live",d.stale||d.late?"polite":"off");meta.className="meta"+(d.stale||d.late?" stale":"");meta.innerHTML='<span class="dot"></span><span>'+(d.late?"הנתונים מ-"+tm+". השרת לא ענה בזמן, ננסה שוב בעוד דקה":d.stale?"הנתונים מ-"+tm+". גוגל הגביל זמנית את מספר הבקשות, ננסה שוב בעוד דקה":'<span class="mw">עודכן </span>'+tm)+"</span>"}
  catch(e){const have=window.LVD?hm(window.LVD.at):"",out=e===401||e===403,why=out?"צריך להיכנס שוב":typeof e==="number"&&e!==504?"השרת לא הצליח להכין את הנתונים":typeof e==="number"||(e&&/^(Timeout|Abort)Error$/.test(e.name))?"השרת לא ענה בזמן":navigator.onLine===false?"אין חיבור לרשת":"אין תשובה מהשרת",B='<button type="button" class="lk" data-again="'+(out||(e&&e.name==="TypeError"&&navigator.onLine!==false)?"load":"go")+'">'+(out?"לכניסה":"לנסות עכשיו")+"</button>";
@@ -3138,7 +3142,7 @@ document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.matches&&d.match
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("panel").hidden)closeDrill()});
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="win"){S.w=WIN[e.target.value]?e.target.value:"week";sync();render()}});
 let lastGo=Date.now();const tick=()=>{if(document.hidden)return;if(Date.now()-lastGo>=59e3){lastGo=Date.now();go()}else{now();pulse()}};
-readURL();if(NEW)kept();go();setInterval(tick,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastGo=Date.now();go()}});
+readURL();if(NEW)kept();go();setInterval(tick,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastGo=Date.now();go(true)}});
 window.addEventListener("popstate",()=>{JUST.clear();readURL();if(!S.m&&!$("panel").hidden)closeDrill();render()});
 </script></body></html>
 `;
@@ -3224,7 +3228,7 @@ export default {
       catch (e) { if (/ 429/.test(String(e.message))) backoffUntil = Date.now() + 300e3; return onl ? json({ online: onl, at: new Date(onlAt).toISOString(), stale: true }) : json({ error: "unavailable" }, 502); }
     }
     if (url.pathname === "/live/v1" || url.pathname === "/live/v1/") return Response.redirect(url.origin + "/live", 302);   // the screen of before 3.11.2026
-    if (url.pathname === "/live" || url.pathname === "/live/" || url.pathname === "/live/v2" || url.pathname === "/live/v2/") return new Response(PAGE2, { headers: { ...HEAD, "content-type": "text/html; charset=utf-8" } });
+    if (url.pathname === "/live" || url.pathname === "/live/" || url.pathname === "/live/v2" || url.pathname === "/live/v2/") return new Response(PAGE2.replace("<html ", '<html data-b="' + BUILD + '" '), { headers: { ...HEAD, "content-type": "text/html; charset=utf-8" } });
     return new Response("not found", { status: 404, headers: HEAD });
   }
 };
