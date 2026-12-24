@@ -3506,9 +3506,9 @@ const WEB_HIST = !window.AndroidApp && !!(window.history && history.pushState);
 const BASE_TITLE = document.title;
 function syncTitle(){ if (window.AndroidApp) return; const s = document.body.dataset.screen; document.title = s === "cars" ? "הרכבים שלי · לוחית" : s === "alerts" ? "התראות · לוחית" : s === "car" && current ? `${current.title && current.title !== "רכב " + fmtPlate(current.plate) ? current.title : "רכב"} · לוחית` : BASE_TITLE; }
 // the screen's address alone: a ?plate= left from a link would open that car on a reload instead of the screen
-const screenUrl = h => { if (!WEB_HIST || location.hash === "#" + h && !location.search) return; try { history.replaceState(history.state, "", location.pathname + "#" + h); } catch {} };
+const screenUrl = h => { if (!WEB_HIST || location.hash === "#" + h && !location.search) return; try { history.replaceState(history.state, "", location.pathname + (h && "#" + h)); } catch {} };
 // the home page's address is bare: with the last car's number still in it a reload opened that car again, and the browser's own "share" sent it (audit 24.12.2026)
-const homeUrl = () => { if (WEB_HIST && (location.hash || /[?&](?:plate|compare|cmp)=/.test(location.search))) try { history.replaceState(history.state, "", location.pathname); } catch {} };
+const homeUrl = () => { if (location.hash || /[?&](?:plate|compare|cmp)=/.test(location.search)) screenUrl(""); };
 /* a comparison's address is its link's own words after a # (#compare=…), which a browser never sends to a server: a reload, or a tab that the phone
    had put to sleep, opens the comparison again and not the car it began with. Leaving it gives the address back to that car, or to the home page */
 const cmpOf = q => { const u = new URLSearchParams(q); return u.get("cmp") || u.get("compare") || ""; };
