@@ -133,7 +133,7 @@ export const LABELS = {
   // the publish notice carries the article and its unpublish link (magazine plan approved 23.11.2026): a notice, but told quietly once per
   // article, never only queued; before 6.12 it was queued and never shown anywhere (weekend audit W1-01)
   "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", tell: true },
-  "webwatch:rollback":   { he: "האתר הוחזר לגרסה הקודמת בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait", ring: true },
+  "webwatch:rollback":   { he: "האתר הוחזר לגרסה הפשוטה שלו בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait", ring: true },
   "webwatch:rollback-failed": { he: "החזרה האוטומטית של האתר נכשלה", sect: "fail", ring: true },
   "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail", ring: true },
   "meta:clock":          { he: "שעון הגיבוי של הבוטים לא מצליח להפעיל בוטים", sect: "fail" },
