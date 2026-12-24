@@ -1182,7 +1182,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
       <div class="set-grp">
         <div class="fuel-set"><label for="fuelPrice">בנזין (₪ לליטר)</label><input id="fuelPrice" inputmode="decimal" placeholder="8.27"></div>
         <div class="fuel-set"><label for="dieselPrice">סולר (₪ לליטר)</label><input id="dieselPrice" inputmode="decimal" placeholder="לא הוגדר"></div>
-        <div class="fuel-set"><label for="elecPrice">חשמל (₪ לקוט״ש)</label><input id="elecPrice" inputmode="decimal" placeholder="0.64"></div>
+        <div class="fuel-set"><label for="elecPrice">חשמל (₪ לקוט״ש)</label><input id="elecPrice" inputmode="decimal" placeholder="0.65"></div>
         <p class="note" id="fuelNote">לחישוב עלות חודשית ולהשוואת רכבים. כשהשדה ריק, לוחית משתמשת במחיר המפוקח העדכני, שמתעדכן אוטומטית בכל חודש.</p>
       </div>
     </section>
@@ -2216,8 +2216,8 @@ const FEE_SOURCE = "https://www.gov.il/BlobFolder/policy/car_fees_2026/he/%D7%93
 const kmlUnit = () => setting("fuelUnit", "l100") === "kml";
 /* Electric cars: the MoT data has no energy consumption, so it is estimated from the car's gross weight
    (real-world mixed driving: small 14, family 16, SUV 19, large 21 kWh/100 km). Prices: regulated home
-   tariff from 1 July 2026 (updated each January and July) and a typical public DC fast-charging price. */
-const ELEC = {home: 0.64, fastDc: 2.0, from: "2026-07"};
+   tariff from 1 January 2027, 64.64 agorot with VAT (updated each January and July) and a typical public DC fast-charging price. */
+const ELEC = {home: 0.65, fastDc: 2.0, from: "2027-01"};
 const evKwh100 = D => { const w = num(D.w.mishkal_kolel); return !(w > 0) ? 17 : w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : 21; };
 /* Tax Authority 2026 figures (monthly deductions booklet, January 2026): 2.48% a month, price cap,
    green reductions (temporary order to 31.12.2028). CPI: yearly change, Dec to Dec, for indexing the
