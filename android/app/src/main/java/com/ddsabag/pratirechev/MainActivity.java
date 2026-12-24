@@ -320,7 +320,6 @@ public class MainActivity extends Activity {
                 SavedCheckWorker.schedule(MainActivity.this);
             }
 
-            /** "on", "off", or "blocked" when the phone does not allow notifications */
             /** "on", "off" (one press can switch them on: setAlerts) or "blocked" (only the phone's settings can: alertSettings) */
             @JavascriptInterface
             public String alertsState() {
