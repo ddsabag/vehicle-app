@@ -634,9 +634,9 @@ public class SavedCheckWorker extends Worker {
 
     static void ensureChannel(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "רכבים שמורים", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("טסט, ריקולים, טיפולים ותוקף מסמכים ברכבים ששמרת");
+        if (nm != null) {   // a channel that is there keeps what its owner chose for it, and takes only the name and the line
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "הרכבים שלי", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("טסט, ריקולים, טיפולים ותוקף מסמכים של הרכבים ששמרתם");
             nm.createNotificationChannel(ch);
         }
     }
