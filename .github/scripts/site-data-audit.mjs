@@ -258,7 +258,7 @@ async function raw(c) {
   for (const k of ["active", "import", "public"]) await read(k);
   const rare = !out.sets.active.length && !out.errs.active;
   if (rare) for (const k of RARE) await read(k);
-  const extra = fnv(c.id) % 4 === 0;   // one active car in four is also looked up in the disability-tag list
+  const extra = !!process.env.BULK_STORE || fnv(c.id) % 4 === 0;   // one active car in four is also looked up in the disability-tag list
   for (const k of ["cont", "tech", "owners", "recall", "dpf", ...(rare || extra ? ["tag"] : [])]) await read(k);
   let mains = MAIN_ORDER.filter(k => (out.sets[k] || []).length);
   { const c0 = mains[0] && /^cancel/.test(mains[0]) && out.sets[mains[0]][0], im = (out.sets.import || [])[0], t = im && toD(im.mivchan_acharon_dt), b = c0 && toD(c0.bitul_dt);
@@ -282,7 +282,7 @@ async function raw(c) {
   out.noTest = !!p0 && NO_TEST_KEYS.has(p0) && !datesFrom;
   if (!E(R.tozeret_cd) && !E(R.degem_cd)) {
     out.wltp = await modelRowsMine(MODEL.wltp, R); out.price = await modelRowsMine(MODEL.price, R);
-    if (!E(R.kinuy_mishari) && isN(R.shnat_yitzur) && (fnv(c.id + "k") % 3 === 0 || c.from !== "active")) { try { out.cohort = await count(SET("active").id, {kinuy_mishari: R.kinuy_mishari, shnat_yitzur: N(R.shnat_yitzur)}); } catch {} }
+    if (!process.env.BULK_STORE && !E(R.kinuy_mishari) && isN(R.shnat_yitzur) && (fnv(c.id + "k") % 3 === 0 || c.from !== "active")) { try { out.cohort = await count(SET("active").id, {kinuy_mishari: R.kinuy_mishari, shnat_yitzur: N(R.shnat_yitzur)}); } catch {} }
     out.catMeta = await catMetaMine(); out.catRec = await catRecMine(R.tozeret_cd);
   } else { out.wltp = []; out.price = []; }
   return out;
@@ -306,7 +306,7 @@ async function startBrowser() {
   browser = await chromium.launch(process.env.AUDIT_CHROME ? {executablePath: process.env.AUDIT_CHROME} : {});
   ctx = await browser.newContext({viewport: {width: 1100, height: 900}, locale: "he-IL", timezoneId: "Asia/Jerusalem", serviceWorkers: "block"});
   await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); localStorage.setItem("reviewAsked", "1"); } catch {} });
-  await ctx.route("**/*", route => BLOCK.test(route.request().url()) ? route.abort() : route.continue());
+  await ctx.route("**/*", route => BLOCK.test(route.request().url()) || process.env.BULK_STORE && !/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(route.request().url()) ? route.abort() : route.continue());
   if (LOCAL_MOCK) await ctx.route(/data\.gov\.il/, route => LOCAL_MOCK.hang && LOCAL_MOCK.hang(route.request().url()) ? null : route.fulfill({status: 200, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(LOCAL_MOCK.answer(route.request().url()))}));   // local harness test only
   if (LOCAL_MOCK && LOCAL_MOCK.rawFile) await ctx.route(/raw\.githubusercontent\.com/, route => { const f = LOCAL_MOCK.rawFile(route.request().url()); return f ? route.fulfill({status: 200, contentType: f.type, headers: {"access-control-allow-origin": "*"}, body: f.body}) : route.fulfill({status: 404, body: ""}); });
 }
