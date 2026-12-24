@@ -3,7 +3,8 @@
 // The queue is the public branch "social-queue", written by content-factory/enqueue.mjs from a kit that passed the content lint:
 //   kits/<YYYY-MM-DD>/autopost.json  items {id, type image|carousel|reel|story, at (UTC ISO), targets [facebook, instagram], files, cover?, caption,
 //                                    caption_facebook?, caption_instagram? (a network's own wording, e.g. a clickable link on Facebook),
-//                                    needs_live? (an app version, e.g. "1.37": the item shows UI that ships in it)}
+//                                    needs_live? (an app version, e.g. "1.37": the item shows UI that ships in it),
+//                                    ai? (false = a reel without an AI voice or picture; every other reel carries Meta's AI label)}
 //                                    reminders? [{id, at, text, link?, needs_live?, until?}]: a Telegram line to the owner at that time (or,
 //                                    with needs_live, once that version is live), until `until` (default at + LATE_MS), for what only a
 //                                    person can do (TikTok: its API posts privately only, so the browser extension schedules it)
@@ -200,6 +201,19 @@ const HINT = {
   instagram: "צריך ליצור טוקן חדש לאינסטגרם לפי הפרומפט (סעיף ג) ולשמור אותו ב-GitHub בשם IG_PUBLISH_TOKEN.",
 };
 
+// Meta asks for its AI label on a post with realistic sound made with AI, and our reels are narrated by an AI voice
+// (meta.com/help/artificial-intelligence/1783222608822690). The label is Meta's own; nothing is written on the video.
+export const aiLabel = item => item.type === "reel" && item.ai !== false ? { is_ai_generated: "true" } : {};
+// a label Meta refuses never costs the post: the same call goes once more without it. Code 100 is Meta's "a parameter it does not take", and its text
+// does not always name the parameter; nothing was published by such a call, so asking again cannot post twice
+async function labelled(label, call) {
+  try { return await call(label); } catch (e) {
+    if (!Object.keys(label).length || !(e?.code === 100 || /is_ai_generated/.test(String(e?.message || "")))) throw e;
+    IO.log("::warning::Meta refused the AI label: the reel goes out without it, add it by hand (Edit > Add AI label)");
+    return call({});
+  }
+}
+
 // ---- Facebook ----
 async function fbPhoto(A, file, { caption, published }) {
   const f = new FormData();
@@ -216,7 +230,7 @@ async function cdnUrl(A, file) {   // a public JPEG address for Instagram: an un
   if (!img?.source) throw new GraphError(`no image address for ${path.basename(file)}`);
   return img.source;
 }
-async function fbReel(A, file, caption) {
+async function fbReel(A, file, caption, label = {}) {
   const start = await graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "start" }, { token: A.page.token });
   const bytes = fs.readFileSync(file);
   const up = await IO.fetch(start.upload_url || `https://rupload.facebook.com/video-upload/${VERSION}/${start.video_id}`, {
@@ -224,7 +238,7 @@ async function fbReel(A, file, caption) {
     headers: { Authorization: `OAuth ${A.page.token}`, offset: "0", file_size: String(bytes.length) } });
   const uj = await up.json().catch(() => ({}));
   if (!up.ok || uj.success === false) throw new GraphError(`reel upload to Facebook failed: HTTP ${up.status} ${scrub(JSON.stringify(uj.debug_info || uj.error || ""))}`, { transient: up.status >= 500 });
-  await graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description: caption }, { token: A.page.token });
+  await labelled(label, l => graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description: caption, ...l }, { token: A.page.token }));
   let link = "";
   for (let i = 0; i < 20 && !link; i++) {   // the permalink appears once processing ends; the post is live either way
     await IO.sleep(15000);
@@ -248,7 +262,7 @@ export async function publishFacebook(A, item, dir) {
     const j = await graph("POST", `/${A.page.id}/feed`, p, { token: A.page.token });
     return { id: j.id, link: `https://www.facebook.com/${j.id}` };
   }
-  if (item.type === "reel") return fbReel(A, files[0], item.caption);
+  if (item.type === "reel") return fbReel(A, files[0], item.caption, aiLabel(item));
   if (item.type === "story") {
     const { id } = await fbPhoto(A, files[0], { published: false });
     const j = await graph("POST", `/${A.page.id}/photo_stories`, { photo_id: id }, { token: A.page.token });
@@ -300,13 +314,13 @@ export async function publishInstagram(A, item, dir) {
   if (item.type === "reel" && A.ig.login) {   // Instagram login has no resumable upload: Instagram fetches the file from the public queue
     const p = { media_type: "REELS", video_url: rawUrl(kit, item.files[0]), caption: item.caption, share_to_feed: "true" };
     if (item.cover) p.cover_url = await imgUrl(path.join(dir, item.cover));
-    const c = await igContainer(A, p);
+    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }));
     await igReady(A, c.id, 15 * 6e4); return igFinish(A, c.id);
   }
   if (item.type === "reel") {
     const p = { media_type: "REELS", upload_type: "resumable", caption: item.caption, share_to_feed: "true" };
     if (item.cover) p.cover_url = await cdnUrl(A, path.join(dir, item.cover));
-    const c = await igContainer(A, p);
+    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }));
     const bytes = fs.readFileSync(files[0]);
     const up = await IO.fetch(c.uri || `https://rupload.facebook.com/ig-api-upload/${VERSION}/${c.id}`, {
       method: "POST", body: bytes, signal: AbortSignal.timeout(300000),
@@ -670,7 +684,7 @@ async function selftest() {
     { id: "story", type: "story", at: "2026-10-27T06:15:00Z", targets: ["instagram"], files: ["story-02.png"] },
   ], reminders: [{ id: "tiktok", at: "2026-10-25T06:00:00Z", text: "להדביק בתוסף את פרומפט הטיקטוק של ערכה 2", link: "https://www.tiktok.com/tiktokstudio" }] }));
   const calls = [], sent = [];
-  let clock = T("2026-10-25T06:40:00Z"), failNext = 0, igPosts = [], linkStatus = 200, siteStatus = 200, alertState = null;
+  let clock = T("2026-10-25T06:40:00Z"), failNext = 0, refuseAi = false, igPosts = [], linkStatus = 200, siteStatus = 200, alertState = null;
   const J = (o, status = 200) => ({ ok: status < 400, status, json: async () => o });
   IO.fetch = async (u, o = {}) => {
     const s = String(u), m = o.method || "GET", p = new URL(s).pathname.replace(/^\/v[\d.]+/, "");
@@ -680,7 +694,8 @@ async function selftest() {
     if (s.includes("/alert-state/state.json")) return alertState ? J(alertState) : J({}, 404);
     if (failNext && m === "POST" && p.endsWith("/media_publish")) { failNext--; return J({ error: { message: "temporary", code: 2, is_transient: true } }, 500); }
     if (p === "/me/accounts") return J({ data: [{ id: "111", name: "לוחית", access_token: "PAGE", instagram_business_account: { id: "222", username: "luchit.app" } }] });
-    if (m === "POST" && o.body?.get) sent.push({ message: o.body.get("message"), caption: o.body.get("caption") });
+    if (m === "POST" && o.body?.get) sent.push({ p, message: o.body.get("message"), caption: o.body.get("caption"), ai: o.body.get("is_ai_generated"), phase: o.body.get("upload_phase") });
+    if (refuseAi && m === "POST" && o.body?.get?.("is_ai_generated")) return J({ error: { message: p.startsWith("/222") ? "Invalid parameter" : "(#100) Param is_ai_generated is not allowed", code: 100 } }, 400);   // Instagram's answer does not name it
     if (m === "POST" && p === "/111/photos") return J({ id: "ph" + calls.length, post_id: "111_" + calls.length });
     if (m === "GET" && /^\/ph\d+$/.test(p)) return J({ images: [{ width: 720, source: "https://cdn/x720.jpg" }, { width: 1080, source: "https://cdn/x1080.jpg" }] });
     if (m === "POST" && p === "/111/feed") return J({ id: "111_feed" });
@@ -733,6 +748,14 @@ async function selftest() {
   ck(st()["2026-10-22/reel/facebook"].link === "https://www.facebook.com/reel/v1", "Facebook reel link from permalink_url");
   ck(calls.filter(c => c.startsWith("POST /video-upload") || c.startsWith("POST /ig-api-upload")).length === 2, "reel bytes uploaded once to each network");
   ck(st()["2026-10-22/reel/instagram"].status === "done", "Instagram reel done");
+  ck(sent.filter(b => b.ai === "true").map(b => b.p + " " + (b.phase || "")).join() === "/111/video_reels finish,/222/media ", "Meta's AI label goes on the reel on both networks, and on nothing else");
+  // the label is off when the item says so, and a refusal of the label never costs the post
+  ck(!Object.keys(aiLabel({ type: "reel", ai: false })).length && !Object.keys(aiLabel({ type: "image" })).length, "no AI label on ai: false and on pictures");
+  const k9 = path.join(tmp, "kits", "2026-10-28"); fs.mkdirSync(k9); for (const f of ["reel.mp4", "reel-cover.jpg"]) fs.writeFileSync(path.join(k9, f), "x");
+  fs.writeFileSync(path.join(k9, "autopost.json"), JSON.stringify({ items: [{ id: "noai", type: "reel", at: "2026-10-29T18:30:00Z", targets: ["facebook", "instagram"], files: ["reel.mp4"], cover: "reel-cover.jpg", caption: "ריל שני" }] }));
+  refuseAi = true; calls.length = 0; logs.length = 0; r = await run(tmp); refuseAi = false;
+  ck(st()["2026-10-28/noai/facebook"].status === "done" && st()["2026-10-28/noai/instagram"].status === "done"
+    && calls.filter(c => c === "POST /222/media_publish").length === 1 && logs.filter(l => l.includes("refused the AI label")).length === 2, "a refused AI label: each reel still goes out once, with a warning");
 
   // missed: an item more than LATE_MS late is never posted
   const k2 = path.join(tmp, "kits", "2026-10-15"); fs.mkdirSync(k2); fs.writeFileSync(path.join(k2, "a.png"), "x");
