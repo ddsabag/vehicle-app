@@ -2,7 +2,7 @@
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
     "date": "2026-12-24",
-    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404), so lists of related models changed; titles unchanged since 2026-11-29 (PR 86)"
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; titles unchanged since 2026-11-29 (PR 86)"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -18,7 +18,7 @@
   },
   "https://luchit.app/brand/*": {
     "date": "2026-12-25",
-    "what": "new body section \"ריקולים של <יצרן>\" with a link to check/recall/; the meta description says \"הריקולים האחרונים\" instead of \"ריקולים לכל 1,000 רכבים\", and only where the ministry has some; titles unchanged since 2026-10-15"
+    "what": "new body section \"ריקולים של <יצרן>\" with a link to check/recall/; the meta description says \"הריקולים האחרונים\" instead of \"ריקולים לכל 1,000 רכבים\", and only where the ministry has some; Suzuki's list has the Alto and the Baleno made by Maruti Suzuki; titles unchanged since 2026-10-15"
   },
   "https://luchit.app/magazine/": {
     "date": "2026-11-29",
