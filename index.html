@@ -6627,7 +6627,7 @@ function renderCompare(){
     }, null, "", true],
     ["אגרת רישוי (הערכה)", D => !D.isCancelled && D.cost.fee || null, "lo", "₪"],   // a car off the road pays none and is nobody's company car, as on its page
     ["שווי שימוש לחודש (הערכה)", D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, "lo", "₪"],
-    "אמינות",
+    "איך הדגם מחזיק",
     // a count of model recalls is not a quality score (a careful importer opens more), so no value in this row is marked as the better one
     ["ריקולים לדגם", D => D.modelRecallsUnknown || D.kind === "model" && empty(D.v.kinuy_mishari) && empty(D.v.degem_nm) ? "לא נבדק" : recallGroups(D.modelRecalls).filter(r => r.fits !== false).length, null, ""],
     ["רכבים מהדגם והשנתון על הכביש", D => { const p = msPop(D); return p ? p.n : null; }, null, ""],
@@ -6672,7 +6672,7 @@ function renderCompare(){
   }).join("")}</div></div>` : "";
   const wide = cmpWide();
   $("#out").innerHTML = `${toolHead("השוואת רכבים")}<section class="card blue cmp-card${wide ? " cmp-wide" : ""}${n > 3 ? " many" : ""}" style="--n:${Math.max(n, 1)}">
-    ${n ? "" : `<p style="margin:0">הוסיפו עד ${cmpMax()} דגמים או רכבים, וההשוואה תראה מחיר, עלויות, כוח, גרירה, בטיחות ואמינות זה לצד זה.</p>
+    ${n ? "" : `<p style="margin:0">הוסיפו עד ${cmpMax()} דגמים או רכבים, וההשוואה תראה מחיר, עלויות, כוח, גרירה, בטיחות וריקולים זה לצד זה.</p>
     <div class="slots">${[1, 2, 3].map(i => `<button type="button" data-act="addCompare">${ico("plus")}רכב ${i}</button>`).join("")}</div>`}
     ${n ? `<div class="cmp-bar">${n < cmpMax() ? `<button type="button" class="cmp-tool add" data-act="addCompare">${ico("plus")}הוספה</button>` : ""}${n > 1 ? `<button type="button" class="cmp-tool" data-act="diffOnly" aria-pressed="${diffOnly}">${ico("compare")}רק הבדלים</button><button type="button" class="cmp-tool ic" data-act="land" aria-pressed="${land}" aria-label="${land ? "תצוגה רגילה" : "תצוגה לרוחב"}" title="${land ? "תצוגה רגילה" : "תצוגה לרוחב"}">${ico("rotate")}</button><button type="button" class="cmp-tool ic" data-act="shareCmp" aria-label="שיתוף קישור להשוואה" title="שיתוף קישור להשוואה">${ico("share")}</button><button type="button" class="cmp-tool ic" data-act="saveCmp" aria-label="שמירת השוואה" title="שמירת השוואה">${ico("star")}</button><button type="button" class="cmp-tool ic" data-act="cmpPdf" aria-label="PDF" title="PDF">${ico("doc")}</button>` : ""}</div>` : ""}
     ${n === 1 ? `<p class="note" style="margin:0 0 8px">הוסיפו רכב או דגם נוסף כדי לראות מי עדיף בכל שורה.</p>` : ""}
@@ -8348,18 +8348,13 @@ function msCard(D){
   const vs = msVs;
   const all = c.n + c.c, off = c.c / all;
   rows.push(["רכבים שירדו מהכביש", pc(off), avg ? `בממוצע לשנתון: ${pc(avg.off)}` : "", avg ? vs(off, avg.off, Math.sqrt(avg.off * (1 - avg.off) / all)) : ""]);
-  // this car's own km against the model's: in colour, but it says nothing about the model, so the verdict leaves it out
-  if (c.km) rows.push(["ק״מ אופייני בטסט האחרון", fmtN(c.km), D.km ? `הרכב הזה: ${fmtN(D.km)}` : "", D.km ? (D.km <= c.km * 1.1 ? "ok" : "bad") : "", "car"]);
+  if (c.km) rows.push(["ק״מ אופייני בטסט האחרון", fmtN(c.km), D.km ? `הרכב הזה: ${fmtN(D.km)}` : "", D.km ? (D.km <= c.km * 1.1 ? "ok" : "bad") : ""]);
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole)
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
   if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["רכבים עם ריקול פתוח, מכל 1,000", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, vs(c.rec, avg.rec)]);
-  const model = rows.filter(r => !r[4]), good = model.filter(r => r[3] === "ok").length, bad = model.filter(r => r[3] === "bad").length;
-  const verdict = !avg ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב."
-    : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
-    : bad ? (bad === model.length ? "הדגם הזה, בשנתון הזה, פחות טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה פחות טוב מהממוצע.")
-    : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
-  return card("איך הדגם הזה מחזיק", "chart", "teal", `${verdict ? `<p style="margin:0"><b>${verdict}</b></p>` : ""}<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
+  // no sentence sums the figures up ("better than average in every measure"): they are two registers' counts, not a measure of how reliable a model is (audit 24.12.2026)
+  return card("איך הדגם הזה מחזיק", "chart", "teal", `<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
 }
 function fillModelStats(){
   const el = document.getElementById("mstat"); if (!el || !current) return;
