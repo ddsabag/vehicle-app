@@ -1399,6 +1399,10 @@ const srcName = v => { const k = String(v || "").toLowerCase().replace(/[^a-z]/g
 const REF_APPS = {"com.google.android.googlequicksearchbox": "google", "com.google.android.youtube": "youtube", "com.whatsapp": "whatsapp", "com.whatsapp.w4b": "whatsapp",
   "com.facebook.katana": "facebook", "com.facebook.orca": "facebook", "com.facebook.lite": "facebook", "com.instagram.android": "instagram",
   "com.zhiliaoapp.musically": "tiktok", "com.ss.android.ugc.trill": "tiktok", "com.linkedin.android": "linkedin"};
+// the AI assistants, by the site or the app that sent the visitor (24.12.2026): each under its own name, which the dashboard joins into one bucket
+// (AI_SRC in worker/live). Gemini is not Google search. The same list stands in lib/cfb.js for the other pages: change both
+const REF_AI = [[/^gemini\.google\.|^com\.google\.android\.apps\.bard$/, "gemini"], [/(^|\.)(chatgpt|openai)(\.|$)/, "chatgpt"], [/(^|\.)perplexity(\.|$)/, "perplexity"], [/(^|\.)copilot(\.|$)/, "copilot"],
+  [/(^|\.)(claude|anthropic)(\.|$)/, "claude"], [/^(www\.)?grok\.com$|^ai\.x\.grok$/, "grok"], [/(^|\.)deepseek(\.|$)/, "deepseek"], [/(^|\.)meta\.ai$/, "metaai"]];
 // the page that linked here is one of ours (a model page, the magazine, the home page itself): an arrival from outside it is not
 const REF_OWN = (() => { try { const h = new URL(document.referrer).hostname.toLowerCase(); return h === location.hostname || /(^|\.)luchit\.app$/.test(h); } catch { return false; } })();
 const LAND = (() => { try {
@@ -1414,6 +1418,7 @@ const LAND = (() => { try {
   if (q.get("plate") || q.get("cmp") || q.get("compare")) return own ? "site" : "share";
   if (!h) return "direct";
   if (own) return "site";
+  const ai = REF_AI.find(([re]) => re.test(h)); if (ai) return ai[1];
   if (ref.protocol === "android-app:") return REF_APPS[h] || "other";
   for (const [re, k] of [[/(^|\.)(youtube\.|youtu\.be$)/, "youtube"], [/(^|\.)(whatsapp\.|wa\.me$)/, "whatsapp"], [/(^|\.)(facebook|fb)\./, "facebook"],
     [/(^|\.)instagram\./, "instagram"], [/(^|\.)tiktok\./, "tiktok"], [/(^|\.)(linkedin\.|lnkd\.in$)/, "linkedin"], [/^mail\.google\./, "other"],
