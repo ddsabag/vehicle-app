@@ -1472,9 +1472,12 @@ const PLATE_SETS = [
    unless the same vehicle's import or public row lent them (D.datesFrom, lendsDates). A saved car keeps no dates from such a register
    (newSavedItem): its daily check reads that register only, so a lent date would go stale there */
 const NO_TEST = {moto: "לרכב דו-גלגלי", heavy: "לרכב כבד", inactive2: "לחלק מהרכבים הלא פעילים, וביניהם הרכב הזה"};
-const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] || "";
+const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] ? noCode(D) ? "לרכב הזה" : NO_TEST[D.primary.key] : "";
 /* a trailer: the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026), and a
    trailer has no engine or air conditioner and tows nothing */
+/* the heavy register is "vehicles over 3.5 tonnes and vehicles without a model code": old private cars and vans, and tractors, stand in it beside the trucks (24.12.2026: 107 of
+   728 read there weigh up to 3.5 tonnes or are private cars with no weight at all). They are not called heavy */
+const noCode = D => !!(D && D.v) && !!D.primary && D.primary.key === "heavy" && !isTrailer(D) && (posN(D.v.mishkal_kolel) ? num(D.v.mishkal_kolel) <= 3500 : /^(M1|T[1-5])$/i.test(String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim()));
 const isTrailer = D => !!(D && D.v) && (/גרור|נגרר/.test(String(D.v.kvutzat_sug_rechev || "")) || /^O[1-4]$/i.test(String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim()));
 /* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
 const MODEL_SETS = {
@@ -1867,7 +1870,7 @@ function towOf(ranked, v){
 }
 /* "מקוריות" in the ministry's records is the first ownership type, when the car went on the road new
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
-function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
+function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return !t || /יבוא|משומש/.test(t) ? null : /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t; }   // "יבוא אישי-משומש" is how the car came, not who held it
 /* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
    Calibrated 2026-10 on asking prices in public ads (58 of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
    pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
@@ -1904,7 +1907,7 @@ function brandTier(D, ev){
 function ownerKind(t){
   t = String(t || "");
   if (/השכר/.test(t)) return {k: "rental", pct: VAL.fleet, text: "הרכב שימש חברת השכרה, עם נהגים רבים לתקופות קצרות. בדרך כלל זה מוריד את ערך הרכב."};
-  if (/ליסינג|החכר|חכיר/.test(t)) return {k: "lease", pct: VAL.fleet, text: "הרכב נקנה על ידי חברת ליסינג והוחכר לנהג או לחברה לתקופה ארוכה, לרוב 3 שנים."};
+  if (/ליסינג|החכר|חכיר/.test(t)) return {k: "lease", pct: VAL.fleet, text: "הרכב נרשם כרכב ליסינג (\"החכר\"), לרוב לנהג או לחברה אחת לכ-3 שנים."};
   if (/לנהיגה|לימוד/.test(t)) return {k: "special", pct: -30, text: "הרכב שימש בית ספר לנהיגה: נהגים מתחילים רבים, הרבה שעות נסיעה עירונית ובלאי גבוה במצמד, בבלמים ובתיבה. זה מוריד את ערך הרכב."};
   if (/מונית|ממשל|סיור|תיור|הסעה/.test(t)) return {k: "special", pct: -30, text: "הרכב שימש לשימוש ייעודי (" + t + "). שימוש כזה מוריד את ערך הרכב."};
   if (/חברה|חברת|תאגיד/.test(t)) return {k: "company", pct: VAL.fleet, text: "הרכב נרשם על שם חברה, לרוב כרכב תפעולי של העסק ולא כליסינג."};
@@ -2007,10 +2010,10 @@ function proLockCard(title, text){
 const foldKey = t => "fold:" + t;
 const FOLD_DEFAULT = new Set(["שאלות נפוצות", "בעלות", "מסירות בתקופה", "שינויים ברכב", "היסטוריית בעלויות", "ריקולים שנפתחו לדגם", "בדקנו גם", "מסמכים", "הוצאות שרשמתם", "נתוני הדגם", "משקלים וצמיגים", "בטיחות", "אבזור", "סביבה", "מספרי זיהוי", "כמה מותר לגרור", "שווי שימוש (רכב צמוד)"]);
 const foldDef = t => FOLD_DEFAULT.has(t) || /^סימני גיול/.test(t);
-const isFolded = t => { try { const k = localStorage.getItem(foldKey(t)); return k === null ? foldDef(t) : k === "1"; } catch { return foldDef(t); } };
-const card = (title, icon, color, inner, extra) => {
+const isFolded = (t, def = foldDef(t)) => { try { const k = localStorage.getItem(foldKey(t)); return k === null ? def : k === "1"; } catch { return def; } };
+const card = (title, icon, color, inner, extra, open) => {   // open: this time the card has something to say, so it is not folded unless the visitor folded it
   if (!inner) return "";
-  const closed = isFolded(title);
+  const closed = isFolded(title, open ? false : undefined);
   return `<section class="card ${color}${closed ? " folded" : ""}"><div class="head" role="button" tabindex="0" aria-expanded="${!closed}" data-fold="${esc(title)}"><span class="badge">${ico(icon)}</span><h2>${esc(title)}</h2>${extra||""}<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></div><div class="fold-body">${inner}</div></section>`;
 };
 // a card that only says what to do next: it never folds, so it has no chevron
@@ -2052,7 +2055,7 @@ function safetyOf(D){
   const p = firstPos(v.ramat_eivzur_betihuty, w.ramat_eivzur_betihuty);
   return {lvl: p !== undefined ? num(p) : null, row: !posN(v.ramat_eivzur_betihuty) || ownW(D) ? w : null};
 }
-const safetyNote = lvl => "משרד התחבורה מחשב מחדש את הרמה של כל הרכבים לפי רשימת מערכות שמתעדכנת כל שנה, ונותן ניקוד רק למערכות החדשות ביותר, כמו התרעת עייפות ובלימה אוטומטית ברוורס. לכן רכב בן כמה שנים מקבל רמה נמוכה גם אם היה מאובזר היטב בזמנו. זה לא ציון של מבחן ריסוק."
+const safetyNote = lvl => "משרד התחבורה מחשב מחדש את הרמה של כל הרכבים לפי רשימת מערכות שמתעדכנת כל שנה, ונותן ניקוד רק למערכות החדשות ביותר, כמו התרעה על היסח דעת הנהג ובלימה אוטומטית ברוורס. לכן רכב בן כמה שנים מקבל רמה נמוכה גם אם היה מאובזר היטב בזמנו. זה לא ציון של מבחן ריסוק."
   + (lvl === 0 ? " רמה 0 פירושה שאין ברכב אף אחת מהמערכות החדשות שהמשרד מנקד השנה, או שיש בו פחות כריות אוויר מהנדרש." : "");
 const unit = (v, u) => empty(v) ? "" : `${esc(fmtN(v))} ${u}`;
 const mono = v => empty(v) ? "" : `<span class="mono">${esc(v)}</span>`;
@@ -3478,7 +3481,8 @@ async function fetchVehicle(plate, signal, onProgress, list){
     title: (nm => [/^[A-Za-z]/.test(make) && nm.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/i.test(nm.slice(make.length)) ? "" : make, nm].filter(Boolean).join(" "))(niceModel(model)) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
-    isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom};
+    isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom,
+    noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length};   // both history registers answered, and neither holds the car
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
   D.cost = costs(D);
@@ -3527,7 +3531,7 @@ function buildInsights(D){
   const v = D.v, out = []; const add = (level, title, text, priv) => out.push({level, title, text, priv});
   const now = new Date();
   // a cancelled car gets the red banner above the tabs, not a card here
-  if (!D.isCancelled && D.primary && /^inactive/.test(D.primary.key)) add("warn", "הרכב לא פעיל", "הרכב רשום כלא פעיל במאגר משרד התחבורה.");
+  if (!D.isCancelled && D.primary && /^inactive/.test(D.primary.key)) add("warn", "הרכב לא פעיל", "הרישיון של הרכב לא חודש יותר מ-13 חודשים. לפני עסקה בודקים אם יש חוב אגרה, ומה נדרש כדי להחזיר את הרכב לכביש.");   // the register's own rule; the shortest among 571 such cars was 407 days (24.12.2026)
   // no main register has the plate, only the side ones (26.10: a new car registered 3 weeks earlier, its active row missing for a while)
   if (!D.primary) add("warn", "הרכב לא מופיע כרגע במאגר הרכבים", `הרכב לא נמצא כרגע במאגר הרכבים של משרד התחבורה, ולכן חלק מהפרטים (כמו תוקף הטסט) חסרים${toDate(v.rishum_rishon_dt) ? `. הוא נרשם לראשונה ב-${fmtDate(v.rishum_rishon_dt)}` : ""}. רכב חדש נכנס למאגר לפעמים באיחור של כמה שבועות, כדאי לבדוק שוב בהמשך.`);
   // a deposited licence or a removal from the road in the public register: the ministry's own words and date
@@ -3594,11 +3598,12 @@ function buildInsights(D){
   if (yes(v.shinui_mivne_ind)) add("warn", "בוצע שינוי מבנה", "נרשם שינוי במבנה הרכב.");
   if (yes(v.gapam_ind)) add("warn", "הותקנה מערכת גפ״מ", "הרכב הוסב לנסיעה על גז.");
   if (yes(v.shnui_zeva_ind)) add("info", "הצבע שונה", "צבע הרכב שונה מהצבע המקורי.");
-  if (D.importKind) add("info", "יבוא אישי", "הרכב יובא ביבוא אישי, ולא דרך יבואן רשמי. חלפים, שירות וריקולים עשויים להיות פחות זמינים, וחלק מהנתונים על הדגם חסרים במאגר.");
-  // the heavy register holds light trailers too (750 kg): "over 3.5 tonnes" only where the registered total weight says so (deep audit 12/2026)
-  if (D.primary && D.primary.key === "heavy") { const tr = isTrailer(D), light = posN(v.mishkal_kolel) && num(v.mishkal_kolel) <= 3500;
-    add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים."
-      : `במאגר של משרד התחבורה לרכבים כבדים${light ? "" : " (מעל 3.5 טון)"} יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.`); }
+  if (D.importKind) add("info", "יבוא אישי", `הרכב יובא ביבוא אישי${usedImport(v) ? " כרכב משומש" : ""}, ולא דרך יבואן רשמי. חלפים, שירות וריקולים עשויים להיות פחות זמינים, וחלק מהנתונים על הדגם חסרים במאגר.`);
+  // the heavy register holds light trailers too (750 kg), and light cars without a model code (noCode)
+  if (D.primary && D.primary.key === "heavy") { const tr = isTrailer(D);
+    if (noCode(D)) add("info", "רכב בלי קוד דגם: מידע חלקי", "הרכב רשום במאגר של משרד התחבורה לרכבים כבדים ולרכבים בלי קוד דגם. אין בו תאריך טסט, ק״מ, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים.");
+    else add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים."
+      : `במאגר של משרד התחבורה לרכבים כבדים (מעל 3.5 טון) יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.`); }
   if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}.`, true);   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
@@ -3978,6 +3983,16 @@ const handExtra = D => { if (!D.own.length || D.isCancelled) return false; const
 const handsFloor = D => D.ownersFloor || handExtra(D);
 const handsOf = D => D.own.filter(r => !isDealerRec(r)).length + (handExtra(D) ? 1 : 0);
 // the register's owner of a car off the road is its last owner, not a current one (data thread's audit, 28.10)
+/* Why a car has no past owners, no km and no changes here. The ministry's two history registers (yearly tests, ownerships) hold one kind of car: private, up to 3.5 tonnes, on the
+   road today, and first on it from 1.2017 on. Read whole on 24.12.2026: 2.52 million of the 2.55 million such cars, and none that went on the road earlier. The others among the
+   2.55 million are taxis, the ones turned private among them (wasTaxi). A buyer is told what to ask for instead */
+function pastNote(D){
+  if (!D.noPast || D.isCancelled || !D.primary || D.primary.key === "heavy") return "";   // the heavy register's own line says it
+  const only = D.pubUse ? "" : /^inactive/.test(D.primary.key) && !D.ownersFloor && !/^M/i.test(String(D.v.sug_degem || "")) ? "לרכב פעיל"
+    : num(specWeight(D)) > 3500 && !D.ownersFloor ? "לרכב פרטי עד 3.5 טון" : D.ownersFloor || /^M/i.test(String(D.v.sug_degem || "")) || D.primary.key === "moto" ? "לרכב פרטי שעלה לכביש מ-2017 והלאה" : null;
+  if (only === null) return "";
+  return `משרד התחבורה ${only ? `מפרסם בעלים קודמים, ק״מ ושינויים רק ${only}` : "לא מפרסם בעלים קודמים, ק״מ ושינויים של רכב ציבורי"}.${isMine(D) ? "" : " לרכב הזה מבקשים מהמוכר ספר טיפולים וחשבוניות עם ק״מ."}`;
+}
 const ownNowKey = D => D.isCancelled ? "בעלות אחרונה" : "בעלות נוכחית";
 const HAND_ORD = ["", "ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית", "תשיעית", "עשירית"];
 const isFirstHand = D => { const h = D.own.filter(r => !isDealerRec(r)); return h.length === 1 && !D.ownersFloor && (!firstOwner(D.v) || ownerKind(firstOwner(D.v)).k === ownerKind(h[0].baalut).k); };
@@ -4084,7 +4099,7 @@ function serviceRule(D){
 const svMonths = m => m === 12 ? "שנה" : m === 6 ? "חצי שנה" : m === 24 ? "שנתיים" : m + " חודשים";
 const svWhen = o => `כל ${fmtN(o.km)} ק״מ${o.months ? ` או ${svMonths(o.months)} (המוקדם מביניהם)` : ""}`;
 function serviceInfo(D){
-  if (D.kind === "model" || isCommercial(D)) return null;
+  if (D.kind === "model" || isCommercial(D) || D.primary && D.primary.key === "heavy") return null;   // a car without a model code: the maker alone says nothing of its intervals
   const t = serviceFromTable(D);
   if (t && t.none) return {none: true};
   if (t && t.opts && t.opts.length) return {opts: t.opts, src: "מרווחי הטיפול שמפרסמים היבואנים", url: ""};
@@ -4838,8 +4853,9 @@ function tabOverview(D){
        <p class="note">${D.own.some(isDealerRec) ? "סוחר שמחזיק את הרכב למכירה לא נספר כיד. " : ""}משך הבעלות מחושב לפי חודש ההעברה בלבד, ולכן הוא מדויק עד כדי חודש. ${D.ownMirror ? "המאגר של המשרד לא החזיר בעלויות כרגע, והרשימה כאן מעותק יומי שלנו, ולכן ייתכן שבעלות שנרשמה היום חסרה. " : ""}${D.ownersFloor ? "יומן הבעלויות מתחיל בינואר 2017, ולכן ברכבים ותיקים יותר ייתכן שהיו בעלים נוספים לפני כן." : ""}</p>`,
       `<span class="count">${ownersLabel(D)}</span>`));
   } else if (!empty(v.baalut)) {
-    const ownErr = D.errs && D.errs.some(x => x.key === "owners");
-    html.push(card("בעלות", "users", "violet", foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (ownErr ? `<p class="note">היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע.</p>` : ""), `<span class="count">${e(v.baalut)}</span>`));   // folded: the current owner on the header, as the history card shows its count
+    const why = D.errs && D.errs.some(x => x.key === "owners") ? "היסטוריית הבעלויות לא נטענה כרגע ממאגר משרד התחבורה. בדקו שוב בעוד רגע." : pastNote(D);
+    // folded when it only repeats its header (the current owner, as the history card shows its count), open when it says why the past is missing
+    html.push(card("בעלות", "users", "violet", foLine + facts([[ownNowKey(D), e(v.baalut)]]) + (why ? `<p class="note">${why}</p>` : ""), `<span class="count">${e(v.baalut)}</span>`, !!why));
   }
   html.push(card("שינויים ברכב", "wrench", "teal", modsCard(v)));
   html.push(...towHtml);
@@ -5434,6 +5450,9 @@ function zihumScale(g){
   const n = Math.round(num(g)); if (!(n >= 1 && n <= 15)) return "";
   return `<div class="zscale" role="img" aria-label="קבוצת זיהום ${n} מתוך 15">${Array.from({length: 15}, (_, i) => `<i class="${i + 1 === n ? "on" : ""}" style="background:hsl(${Math.round(120 - i * 120 / 14)},55%,50%)">${i + 1 === n ? n : ""}</i>`).join("")}</div><div class="zlbl"><span>הנקי ביותר</span><span>המזהם ביותר</span></div>`;
 }
+/* one set of limits stands behind the group of every model year (104,000 rows of the model register, 24.12.2026), so a small car of 2018 that was sold in group 3 stands in 14 today */
+const ZIHUM_NOTE = "המשרד מחשב את הקבוצה לפי הנוסחה של היום, ולכן היא לרוב גבוהה מזו שפורסמה כשהרכב היה חדש.";
+const zihumOld = D => { const y = num(D.v.shnat_yitzur || D.w.shnat_yitzur); return y > 0 && new Date().getFullYear() - y >= 4; };
 function tabSpecs(D){
   const v = D.v, w = D.w, html = [];
   const gearbox = empty(w.automatic_ind) ? "" : yes(w.automatic_ind) ? "אוטומטית" : "ידנית";
@@ -5451,7 +5470,7 @@ function tabSpecs(D){
     ["כוח", pw ? unit(pw.v, pw.u) : ""], ["תיבת הילוכים", e(gearbox)],
     ["הנעה", e(specDrive(D))], ["דגם מנוע", mono(v.degem_manoa)],
     ["צריכה (הערכה)", consumption(D)],
-  ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? "לפי נתוני הדגם." : `לפי נתון הפליטה של הדגם${D.cost.wltp ? " (WLTP)" : ""}.`} בנסיעה אמיתית בדרך כלל יותר.</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
+  ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? "לפי משקל הרכב, לנסיעה מעורבת. משרד התחבורה לא מפרסם צריכת חשמל." : `לפי נתון הפליטה של הדגם${D.cost.wltp ? " (WLTP)" : ""}. בנסיעה אמיתית בדרך כלל יותר.`}</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
   html.push(card("משקלים וצמיגים", "scale", "slate", facts([
     ["משקל כולל מותר", unitPos(specWeight(D), "ק״ג")], ["משקל עצמי", unitPos(v.mishkal_azmi, "ק״ג")],
     // a count of axles is a small number: the heavy and public registers write 204-6,000 there, a length (deep audit 12/2026: "226 סרנים")
@@ -5472,7 +5491,7 @@ function tabSpecs(D){
   html.push(card("סביבה", "leaf", "leaf", facts([
     ["פליטת CO₂", co2 === undefined ? "" : unit(co2, "גרם לק״מ")], ["מדד ירוק", num(w.madad_yarok) >= 999 ? "" : e(w.madad_yarok)],   // 999 is the register's ceiling, not a measurement
     ["מסנן חלקיקים", D.dpf ? `הותקן${empty(D.dpf.taarich_hatkana) ? "" : " ב-" + fmtDate(D.dpf.taarich_hatkana)}` : ""],
-  ]) + (empty(zihum) ? "" : `<div class="qsec" style="margin:10px 0 6px">קבוצת זיהום ${esc(zihum)} מתוך 15</div>${zihumScale(zihum)}`)));
+  ]) + (empty(zihum) ? "" : `<div class="qsec" style="margin:10px 0 6px">קבוצת זיהום ${esc(zihum)} מתוך 15</div>${zihumScale(zihum)}${zihumOld(D) ? `<p class="note">${ZIHUM_NOTE}</p>` : ""}`)));
   html.push(usageCard(D));
   html.push(card("מספרי זיהוי", "id", "slate",
     (D.vin ? `<div><p class="note" style="margin-bottom:6px">מספר שלדה (VIN)</p><div class="copy-row"><span class="mono">${esc(D.vin)}</span><button class="copy-btn" type="button" data-copy="${esc(D.vin)}" data-label="מספר השלדה">${ico("copy")}העתקה</button></div></div>` : "") +
@@ -6419,7 +6438,7 @@ function renderCompare(){
   const L = cmp, n = L.length, OK = L.filter(D => D.kind !== "fail");
   const anyCar = OK.some(D => D.kind !== "model");
   // a motorcycle against a family car, or a truck against a model: the rows still render, but the reader is told why many cells are empty
-  const kinds = new Set(OK.map(D => D.kind === "model" ? "רכב" : (D.primary && D.primary.kind) || (isCommercial(D) ? "רכב מסחרי" : "רכב")));
+  const kinds = new Set(OK.map(D => D.kind === "model" ? "רכב" : !noCode(D) && D.primary && D.primary.kind || (isCommercial(D) ? "רכב מסחרי" : "רכב")));
   const anyModel = OK.some(D => D.kind === "model");
   const mixNote = (kinds.size > 1 ? `<p class="note" style="margin:0 0 8px">ההשוואה היא בין סוגי רכב שונים (${[...kinds].join(" מול ")}). שורות שלא קיימות לאחד מהם מסומנות ב-—.</p>` : "")
     + (anyCar && anyModel ? `<p class="note" style="margin:0 0 8px">דגם כללי (מסומן "דגם") הוא הרכב "על הנייר": בלי ק״מ, טסט ובעלויות. השורות האלה מלאות רק לרכבים הספציפיים, ומי עדיף נקבע רק בין ערכים שקיימים.</p>` : "");
