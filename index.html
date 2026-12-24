@@ -2418,11 +2418,19 @@ const IMPORTER_RECALL = [
    An entry is data. mk / md: patterns on the normalised maker / model names (the register's spelling too: מזדה, וולבו, גי.איי.סי);
    y: production years; m: model alternatives, one must fit ({md, not, y}); not: model names it never takes; color / fuel / nofuel: patterns on
    the car's colour and fuel; txt: on fuel + trim + names (any case); cc: engine size range, ccAny lets a missing size pass; age: at most N years
-   old; made: on the maker's name as the register writes it, with the country (קיה סלובקיה), a car without that name passes.
+   on the road, by the month the car went on it (stlYoung); made: on the maker's name as the register writes it, with the country (קיה סלובקיה), a car without that name passes.
    stlCompile turns it into the {mk, md, y, ok} form the matching uses; an entry with a broken pattern is left out, never the whole list.
    A deal binds the official importer, so a personal import and a car off the road are never matched (settlementsFor).
+   est: `until` is our own estimate (no source states a last date, or it runs from a letter or from each car's age): never shown as a date (stlSoon).
    Second-hand and not legal advice: the cards always say "ייתכן". */
 /* stl-compile */
+/* an entry's age: "10 years from delivery" is counted in months from the month the car went on the road, as the register writes it ("2017-3").
+   By calendar years alone a car stayed up to a year after its time (24.12.2026). A car with no such month, or with one that cannot be its own
+   (years before its model year), counts whole years from the model year */
+function stlYoung(v, y, n){
+  const r = /^(\d{4})-?(\d{1,2})/.exec(v.moed_aliya_lakvish || ""), t = new Date();
+  return r && +r[1] >= y - 1 && +r[2] >= 1 && +r[2] <= 12 ? (t.getFullYear() - r[1]) * 12 + t.getMonth() + 1 - r[2] <= n * 12 : y >= t.getFullYear() - n;
+}
 function stlCompile(e){
   try {
     const rx = (s, f) => s ? new RegExp(s, f) : null, inY = (r, y) => !r || y >= r[0] && y <= r[1];
@@ -2434,7 +2442,7 @@ function stlCompile(e){
       && (!made || !v.tozeret_nm || made.test(v.tozeret_nm))
       && (!txt || txt.test([v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" ")))
       && (!e.cc || (c => c ? c >= e.cc[0] && c <= e.cc[1] : !!e.ccAny)(num(v.nefach_manoa)))
-      && (!e.age || y >= new Date().getFullYear() - e.age);
+      && (!e.age || stlYoung(v, y, e.age));
     return {...e, mk, md, y: Array.isArray(e.y) ? e.y : null, ok};
   } catch { return null; }
 }
@@ -2474,17 +2482,22 @@ function stlCar(D){
     if (!D || !D.v || D.kind === "model" || D.isCancelled || D.importKind) return null;
     const v = D.v;
     return {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" ")), y: num(v.shnat_yitzur), color: v.tzeva_rechev || "", fuel: v.sug_delek_nm || "",
-      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || ""};
+      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || "", on: v.moed_aliya_lakvish || ""};
   } catch { return null; }
 }
 const stlSeen = new Set();
 const stlAsOf = () => STL_DATE ? `${+STL_DATE.slice(5, 7)}/${STL_DATE.slice(0, 4)}` : "10/2026";
-const stlActive = () => { const now = new Date(); return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)).length; };
-/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all */
+// how many deals stand behind the list: one case written as two entries (two tracks of a deal, or two engines) counts once (24.12.2026)
+const stlActive = () => { const now = new Date(); return new Set(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)).map(s => (/ת״צ [\d-]+/.exec(s.cond) || [s.t + s.cond])[0])).size; };
+/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all. Only a date that was published:
+   not our own estimate (est), and not for a deal that waits for the court, whose last date is not set yet (24.12.2026: 33 of the 41 entries) */
 function stlSoon(s){
+  if (s.est || s.st !== "ok") return "";
   const t = new Date(), left = Math.round((new Date(s.until + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);   // calendar days
   return left >= 0 && left <= 60 ? `<p class="stl-soon">${ico("clock")}כדאי לפנות בהקדם: לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(s.until)}, ${left === 0 ? "היום" : left === 1 ? "מחר" : `בעוד ${left} ימים`}.</p>` : "";
 }
+/* where the card's button leads: the deal's own page, an importer's home page when the notice has none of its own, or an article */
+const stlLink = u => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? "לכתבה על ההסדר" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
 function settlementCard(D){
   const list = D.kind === "model" || D.isCancelled ? [] : settlementsFor(D);
   if (!reportBuild && list.length && !stlSeen.has(D.plate)) { stlSeen.add(D.plate); track("settlement_shown", {n: list.length}); }
@@ -2492,7 +2505,7 @@ function settlementCard(D){
   if (!list.length) return "";
   const full = !PRO_LOCK || atLeast("pro");
   const items = list.map(s => `<li class="stl ${s.st === "ok" ? "ok" : "wait"}"><div class="stl-h"><b>${esc(s.t)}</b><span class="stl-st">${s.st === "ok" ? ico("check") + "אושר" : ico("clock") + "ממתין לאישור"}</span></div>${stlSoon(s)}${full
-    ? `<div class="stl-b"><small>מה מגיע</small>${esc(s.b)}</div><p class="note" style="margin:6px 0 0">${esc(s.cond)}${s.low ? " ההתאמה לרכב הזה פחות ודאית." : ""}</p><button type="button" class="link-btn" data-url="${esc(s.url)}">${ico("search")}לדף ההסדר אצל היבואן</button>` : ""}</li>`).join("");
+    ? `<div class="stl-b"><small>${s.st === "ok" ? "מה מגיע" : "מה יגיע אם בית המשפט יאשר"}</small>${esc(s.b)}</div><p class="note" style="margin:6px 0 0">${esc(s.cond)}${s.low ? " ההתאמה לרכב הזה פחות ודאית." : ""}</p><button type="button" class="link-btn" data-url="${esc(s.url)}">${ico("search")}${stlLink(s.url)}</button>` : ""}</li>`).join("");
   return card("ייתכן שמגיעה לכם הטבה מהסדר פשרה", "scale", "amber",
     `<p class="est-tag"><b>התאמה משוערת לפי דגם ושנתון</b>, לא רשומה אישית של הרכב. לא מצאנו אישור שהרכב הזה נכלל בהסדר.</p><p style="margin:0 0 8px">${list.length === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב." : `נמצאו ${list.length} הסדרי פשרה שעשויים לחול על הרכב.`}</p><ul class="stls">${items}</ul>${full ? `<p class="note">לפי הודעות היבואנים והעיתונות, נכון ל-${stlAsOf()}. הזכאות נקבעת לפי הרכב (לפעמים לפי מספר שלדה), וייתכן שהמועד חלף. לפני תיקון בתשלום כדאי לבדוק מול היבואן.</p>` : `<p class="note">פרטי ההטבה, התנאים והקישור ליבואן זמינים ב-PRO.</p><button type="button" class="link-btn" data-act="proInfo">הצטרפות ל-PRO</button>`}`, `<span class="count">${list.length}</span>`);
 }
@@ -4762,7 +4775,7 @@ function checkLine(D, fr){
   if (!saved && noModelRecalls(D)) row("info", "ריקולים לדגם לא נבדקו", "במאגר של הרכב הזה אין נתוני דגם, ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד לא מופיע ברשימה");
   if (!saved && D.importKind) row("info", "ריקול ביבוא אישי לא תמיד מופיע ברשימה", "רכב ביבוא אישי לא תמיד נכלל בריקולים של היבואן הרשמי. היבואן הרשמי של הדגם או היצרן יכולים לבדוק לפי מספר השלדה");
   if (D.importKind) row("info", "לא נבדק מול הסדרי פשרה", "הרכב יובא ביבוא אישי, וההסדרים חלים על רכבים שיובאו דרך היבואן הרשמי");
-  else if (stlOn) row("ok", "לא נמצא הסדר פשרה מוכר לדגם ולשנתון", `נבדק מול ${stlActive()} הסדרים פעילים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה`);
+  else if (stlOn) row("ok", "לא נמצא הסדר פשרה מוכר לדגם ולשנתון", `נבדק מול ${stlActive()} הסדרים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה`);
   else row("info", "רשימת הסדרי הפשרה לא נטענה כרגע", "");
   // one calm row for older model recalls with which no car stands in the list: not a warning (most years, a third or more of recalls are such)
   if (noList.length) row("info", noList.length === 1 ? "ריקול אחד משנים קודמות: לא ידוע אם הרכב נכלל" : `${noList.length} ריקולים משנים קודמות: לא ידוע אם הרכב נכלל`, `${noList.length === 1 ? "הריקול עשוי" : "הריקולים עשויים"} לחול על שנת הייצור. אף רכב לא מופיע ${noList.length === 1 ? "איתו" : "איתם"} ברשימת הרכבים שלא תוקנו, והרשימה לא אומרת אילו רכבים נכללו. היבואן יכול לבדוק.`);

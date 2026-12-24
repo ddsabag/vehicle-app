@@ -35,18 +35,25 @@ const COLORS = ["לבן", "לבן שנהב", "שחור", "כסף מטלי", "א�
 const FUELS = ["בנזין", "דיזל", "חשמל", "היברידי", "חשמל/בנזין", undefined];
 const TRIMS = ["", "PREMIUM", "HYBRID", "TYPE R", "Hybrid Plus", undefined];
 const CCS = [undefined, "", 0, 998, "1,598", 1995, 2400, 2999, 3500];
+// the month on the road an entry's `age` counts from: early and late in the model year, a year before and after it, and months no car has
+const ROADS = y => [`${y}-1`, `${y}-06`, `${y}-12`, `${y + 1}-2`, `${y - 1}-11`, `${y + 2}-7`, `${y - 5}-3`, `${y}-0`, `${y}-13`, `${y}`, "", null, undefined, `${y}03`];
 const cars = [];
 for (const [maker, model, from, to] of JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows) {
   for (let y = Math.max(1990, from - 1); y <= Math.min(2027, to + 1); y++) for (let k = 0; k < 2; k++) {
-    cars.push({make: maker, v: {kinuy_mishari: model, degem_nm: rnd(["", model.split(" ")[0], undefined]), shnat_yitzur: rnd([y, String(y)]), tzeva_rechev: rnd(COLORS), sug_delek_nm: rnd(FUELS), ramat_gimur: rnd(TRIMS), nefach_manoa: rnd(CCS), tozeret_nm: rnd([maker, maker + " סלובקיה", undefined])}});
+    cars.push({make: maker, v: {kinuy_mishari: model, degem_nm: rnd(["", model.split(" ")[0], undefined]), shnat_yitzur: rnd([y, String(y)]), tzeva_rechev: rnd(COLORS), sug_delek_nm: rnd(FUELS), ramat_gimur: rnd(TRIMS), nefach_manoa: rnd(CCS), tozeret_nm: rnd([maker, maker + " סלובקיה", undefined]), moed_aliya_lakvish: rnd(ROADS(y))}});
   }
 }
 // each entry's own names (pickups and other models the private-car catalogue lacks), every year 2005-2027 with every fuel
 const lits = p => String(p || "").replace(/\(\?<?[=!][^)]*\)/g, "").replace(/[\^$()?\\.]/g, "").split("|").filter(Boolean);
 for (const e of items) for (const mk of lits(e.mk).slice(0, 2)) for (const md of [...new Set([...lits(e.md), ...(e.m || []).flatMap(a => lits(a.md))])].slice(0, 8).concat([""])) {
-  for (let y = 2005; y <= 2027; y++) for (const f of FUELS) cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, tzeva_rechev: rnd(COLORS), sug_delek_nm: f, ramat_gimur: rnd(TRIMS), nefach_manoa: rnd(CCS), tozeret_nm: rnd([mk + " סלובקיה", mk + " ד. קוריאה", "", undefined])}});
+  for (let y = 2005; y <= 2027; y++) for (const f of FUELS) cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, tzeva_rechev: rnd(COLORS), sug_delek_nm: f, ramat_gimur: rnd(TRIMS), nefach_manoa: rnd(CCS), tozeret_nm: rnd([mk + " סלובקיה", mk + " ד. קוריאה", "", undefined]), moed_aliya_lakvish: rnd(ROADS(y))}});
   // the same car as a personal import and off the road: neither side may match it (the phone has no summary of it)
   cars.push({make: mk, importKind: "יבוא אישי · משומש", v: {kinuy_mishari: md, shnat_yitzur: (e.y || [2018])[0]}}, {make: mk, isCancelled: true, v: {kinuy_mishari: md, shnat_yitzur: (e.y || [2018])[0]}});
+}
+// an entry with an age: every month on the road around its limit, in the years it takes
+for (const e of items.filter(e => e.age)) for (const mk of lits(e.mk).slice(0, 2)) for (const md of [...new Set([...lits(e.md), ...(e.m || []).flatMap(a => lits(a.md))])].slice(0, 3).concat([""])) {
+  const now = new Date(), n = now.getFullYear() * 12 + now.getMonth() - e.age * 12;
+  for (let k = n - 14; k <= n + 14; k++) for (const d of [0, -1, 1]) cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: Math.floor(k / 12) + d, sug_delek_nm: rnd(FUELS), moed_aliya_lakvish: `${Math.floor(k / 12)}-${k % 12 + 1}`}});
 }
 // a car on the road has no engine size in its own row: the size comes from the model register (D.w.nefah_manoa), or from nowhere
 for (const e of items.filter(e => e.cc)) for (const mk of lits(e.mk).slice(0, 2)) for (const md of [...new Set([...lits(e.md), ...(e.m || []).flatMap(a => lits(a.md))])].slice(0, 4).concat([""])) {
