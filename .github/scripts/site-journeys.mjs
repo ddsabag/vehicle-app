@@ -307,6 +307,7 @@ async function old2() {
   try { fs.mkdirSync("out/j", { recursive: true }); for (const f of fs.readdirSync(path.join(dir, "pics"))) fs.copyFileSync(path.join(dir, "pics", f), path.join("out/j", "old-" + f)); } catch {}
 }
 async function old() {
+  try { const r = await fetch(SITE + "build.txt", { headers: { "cache-control": "no-cache" } }); say(`live build ${(await r.text()).trim().slice(0, 12)}`); } catch (e) { say(`build.txt: ${e.message}`); }
   const dir = "/tmp/oldwk"; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "old.js"), OLD_JS);
   for (const [v, os] of [["1.20.0", "focal"], ["1.25.0", "focal"], ["1.32.0", "focal"]]) {
     const t0 = Date.now();
