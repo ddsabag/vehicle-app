@@ -67,7 +67,7 @@ const FIXTURES = [
   // buy version 1: an expired test names the test as a blocker, a disabled-parking tag stays on the screen, a personal import has no price gauge,
   // a dashboard km far under the car's pace, an asking price above the range (the gauge's dot at its edge)
   { name: "buy-expired", rec: { ...BASE, tokef_dt: iso(-30) }, buy: { transfer: /^bad:הטסט פג .*העברה באינטרנט לא אפשרית/ } },
-  { name: "buy-tag", rec: BASE, sets: { "c8b9f9c8": [{ _id: 1, "MISPAR RECHEV": 12345678, "TAARICH HAFAKAT TAG": "20240115" }] }, buy: { transfer: /^bad:לרכב יש תג חניה לנכה/ } },
+  { name: "buy-tag", rec: BASE, sets: { "c8b9f9c8": [{ _id: 1, "MISPAR RECHEV": 12345678, "TAARICH HAFAKAT TAG": "20240115" }] }, buy: { transfer: /^bad:יש פרט ברישום הרכב/, secret: /נכה/ } },
   { name: "buy-km-low", rec: { ...BASE, kilometer_test_aharon: 60000, mivchan_acharon_dt: iso(-365), misgeret: "JTDKB3FU503124417" }, model: { price: { mehir: 150000 }, modelRecalls: [] }, buy: { km: [61000, "low"], ask: [400000, "above", true] } },
   { name: "buy-import", rec: BASE, sets: { "03adc637": [{ _id: 1, mispar_rechev: 12345678, tozeret_nm: "טויוטה יפן", kinuy_mishari: "COROLLA", shnat_yitzur: 2021, sug_yevu: "יבוא אישי משומש", tozeret_cd: 1, degem_cd: 1 }] }, buy: { transfer: /^unk:רכב ביבוא אישי/, noGauge: true } },
   { name: "buy-bought", rec: BASE, buy: { bought: true } },
@@ -243,8 +243,11 @@ async function buyChecks(page, fx, label, out) {
   const b = await page.evaluate(() => ({ rows: transferCheck(current).map((r) => r.k + ":" + r.t), pub: transferCheck(current, true).map((r) => r.t), msg: sellerText(current), chips: document.querySelectorAll(".bchips [data-bstage]").length }));
   if (b.chips !== 4) fail(`[${label}] the buy tab shows ${b.chips} stage chips, not 4`);
   if (ex.transfer && !b.rows.some((r) => ex.transfer.test(r))) fail(`[${label}] no transfer row matches ${ex.transfer}: ${b.rows.join(" | ")}`);
-  if (/תג חניה לנכה|לרכב יש תג/.test(await page.evaluate(() => buyPrint(current)))) fail(`[${label}] the disabled-parking tag reaches the checklist PDF`);
-  if (b.pub.some((t) => /נכה/.test(t)) || /נכה/.test(b.msg)) fail(`[${label}] the disabled-parking tag reaches a report or the seller message`);
+  if (/תג חניה לנכה|לרכב יש תג|פרט ברישום הרכב/.test(await page.evaluate(() => buyPrint(current)))) fail(`[${label}] the disabled-parking tag reaches the checklist PDF`);
+  if (b.pub.some((t) => /נכה|פרט ברישום/.test(t)) || /נכה|פרט ברישום/.test(b.msg)) fail(`[${label}] the disabled-parking tag reaches a report or the seller message`);
+  // what the page names nowhere: no tab, not the short view, not the report (the disabled-parking tag of the car's owner)
+  if (ex.secret) { const seen = await page.evaluate(() => [document.querySelector("#out").textContent, simpleCard(current), buildReport(current, true).textContent, ...Object.values(TAB_FN()).map((f) => f(current))]);
+    if (seen.some((t) => ex.secret.test(t))) fail(`[${label}] the page names what it should not: ${ex.secret}`); }
   if (/לוחית/.test(b.msg)) fail(`[${label}] the seller message names לוחית without the buyer ticking it`);
   await page.click("[data-bm=msg]"); await page.waitForTimeout(150);
   if (!(await page.$("#smsg:not([hidden]) #smPrev"))) fail(`[${label}] the seller message did not open`);

@@ -3565,7 +3565,6 @@ const INSIGHT_TODO = [
   [/גפ״מ/, "בקשו את אישור ההתקנה ואישור בדיקת גפ״מ בתוקף."],
   [/הצבע שונה/, "בדקו במכון אם יש סימני פחחות."],
   [/יבוא אישי/, "בררו זמינות חלפים ושירות לפני הקנייה."],
-  [/תג חניה לנכה/, "ייתכן שלא ניתן להעביר בעלות לפני שהבעלים מסיר את התג במשרד הרישוי."],
   [/החליף בעלים לאחרונה/, "שאלו למה הרכב נמכר שוב כל כך מהר."],
   [/^הרישיון מופקד|^הורד מהכביש/, "בררו מתי ואיך הרכב חוזר לכביש, ואל תשלמו לפני כן."],
   [/^ייתכן שהרכב (היה|שימש)/, "שאלו את המוכר, ובקשו ספר טיפולים וחשבוניות עם ק״מ."],
@@ -3675,7 +3674,6 @@ function buildInsights(D){
     if (noCode(D)) add("info", "רכב בלי קוד דגם: מידע חלקי", "הרכב רשום במאגר של משרד התחבורה לרכבים כבדים ולרכבים בלי קוד דגם. אין בו תאריך טסט, ק״מ, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים.");
     else add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון, היסטוריית בעלויות ונתוני דגם. מוצג כל מה שקיים."
       : `במאגר של משרד התחבורה לרכבים כבדים (מעל 3.5 טון) יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים. מוצג כל מה שקיים.`); }
-  if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}.`, true);   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
   const lvl = safetyLevel(D);
@@ -3843,7 +3841,7 @@ function simpleCard(D){
     ["הנעה", specDrive(D)], ["תיבת הילוכים", gear], ["מרכב", w.merkav], ["מושבים", specSeats(D)], ["דלתות", posN(w.mispar_dlatot) ? w.mispar_dlatot : ""],
     ["עלה לכביש", empty(v.moed_aliya_lakvish) ? "" : fmtDate(v.moed_aliya_lakvish)], ["סוג יבוא", D.importKind], ["יבואן", importerOf(D)], [ownNowKey(D), v.baalut], ["בעלות ראשונה", firstOwner(v)], ["מספר בעלים", own],
     ["טסט אחרון", !noTestFor(D) && testedOn(v) ? fmtDate(v.mivchan_acharon_dt) : ""], [licKey(D), !noTestFor(D) && toDate(v.tokef_dt) ? fmtDate(v.tokef_dt) : ""], ["ק״מ בטסט האחרון", D.km ? fmtN(D.km) : D.kmOdd ? `${fmtN(D.kmOdd)} (כנראה טעות הקלדה)` : ""],
-    ["ריקולים פתוחים", D.recallUnknown ? "לא זמין כרגע" : D.recalls.length ? String(D.recalls.length) : "לא נמצאו"], ["תג נכה", D.tag ? "יש" : "", "", true], ["מספר שלדה", vin, vin],
+    ["ריקולים פתוחים", D.recallUnknown ? "לא זמין כרגע" : D.recalls.length ? String(D.recalls.length) : "לא נמצאו"], ["מספר שלדה", vin, vin],
   ];
   const safety = safetyLevel(D), zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
   const more = [
@@ -3954,7 +3952,6 @@ function renderResult(){
   if (L) facts[0] = L.k === "ok" ? `<span class="pill ${L.days <= 60 ? "warn" : "ok"}">${L.fee ? "רישיון" : "טסט"} עד ${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear()}</span>` : L.k === "bad" ? `<span class="pill bad">${L.fee ? "רישיון" : "טסט"} לא בתוקף</span>` : `<span class="pill warn">לא ברור אם ${licNm(L)} חודש</span>`;
   if (D.own.length) facts[1] = `<span class="pill">${ownersLabel(D)}</span>`;
   if (!empty(v.shnat_yitzur)) facts[3] = `<span class="pill">${esc(v.shnat_yitzur)}</span>`;
-  if (D.tag) pills.push(`<span class="pill" data-priv>תג נכה</span>`);
   html.push(carHead(D));
   if (isDemo(D)) html.push(`<p class="msg demo-note" role="note">${DEMO_NOTE}</p>`);
   html.push(`<div class="side">`);
@@ -5205,8 +5202,9 @@ function stageChips(D, st){
 }
 /* "אפשר להעביר בעלות?": a row for each thing that can stop the transfer on the day, from what the registers show (spec 3.5 ב). It never says the
    transfer will go through: a lien, partners and heirs are seen only at the pledges registrar or the licensing office, so they are always rows of
-   their own. A register that did not answer gives "not checked now", never "fine". The disabled-parking tag is personal: on the screen only, never
-   in a report, a PDF or the shared picture (pub) */
+   their own. A register that did not answer gives "not checked now", never "fine". The disabled-parking tag is a personal fact about the owner, and any
+   plate can be typed: the page names it nowhere (audit 24.12.2026), and this check only says that a detail is to be settled, without the reason, on the
+   screen and never in a report, a PDF or the shared picture (pub) */
 const XK = {ok: "✓", bad: "✗", warn: "!", unk: "?", info: "i"};
 // what the check reads: the main registers (the car's standing), the per-car recall list and the tag. A register outside it (owners, km, the
 // filter) that did not answer leaves the transfer checked, but the page partial, so the summary names what it rests on (xferSide)
@@ -5225,8 +5223,8 @@ function transferCheck(D, pub){
   // the car found in one register while another main register did not answer: its standing (off the road, inactive) is checked in part
   if ((D.errs || []).some(isRare)) add("unk", "חלק ממאגרי הרכב לא ענו עכשיו, ולכן לא נבדק אם הרכב ירד מהכביש או רשום כלא פעיל.", {id: "status", reg: 1});
   if (!pub && !reportBuild) {
-    if (D.tag) add("bad", "לרכב יש תג חניה לנכה. העברה באינטרנט לא אפשרית עד שהבעלים מסיר את התג במשרד הרישוי.", {id: "tag"});
-    else if (failed("tag")) add("unk", "מאגר תגי החניה לנכה לא ענה עכשיו, ולכן תג לא נבדק.", {id: "tag", reg: 1});
+    if (D.tag) add("bad", "יש פרט ברישום הרכב שהבעלים צריכים להסדיר במשרד הרישוי. עד אז העברה באינטרנט לא אפשרית.", {id: "tag"});
+    else if (failed("tag")) add("unk", "אחד המאגרים שנוגעים להעברה לא ענה עכשיו, ולכן הבדיקה חלקית.", {id: "tag", reg: 1});
   }
   const pr = pendingRecalls(D), unl = unlistedRecalls(D);
   if (D.recallUnknown) add("unk", "מאגר הריקולים לא ענה עכשיו, ולכן ריקול פתוח לא נבדק.", {id: "recall", reg: 1});
@@ -6916,8 +6914,7 @@ function buildReport(D, full, biz){
     const c = li.closest(".card"), h = c && c.querySelector(".head h2"), m = h && h.textContent.match(/\((\d+) בדיקות\)/);
     li.remove(); if (m) h.textContent = h.textContent.replace(m[0], `(${m[1] - 1} בדיקות)`);
   });
-  // the disabled-parking tag is personal, so it is never printed: every place that shows it (header pill, overview note, simple-view row) is marked
-  // data-priv, and a notes card left empty by it goes too
+  // what is the owner's own (the car's nickname) is marked data-priv and never printed, and a notes card left empty by it goes too
   el.querySelectorAll("[data-priv]").forEach(x => x.remove());
   el.querySelectorAll("ul.insights:empty").forEach(u => { const c = u.closest(".card"); (c && c.querySelectorAll(".fold-body > *").length === 1 ? c : u).remove(); });
   // a dealer's own branded PDF carries no value estimate or costs unless the dealer switched them on in settings
@@ -8583,7 +8580,7 @@ function buyerCard(D){
   for (const i of buildInsights(D)) if (i.level === "bad" || i.level === "warn") flags.push([i.level, i.title]);
   if (ownNow(D).kind === "rental") { qs.push("כמה קילומטרים עשה הרכב בהשכרה, ויש תיעוד של כל הטיפולים?"); }
   if (wasPublic(D)) qs.push("האם הרכב היה מונית או רכב ציבורי אחר, ויש תיעוד של הק״מ והטיפולים?");
-  if (D.tag && !reportBuild) flags.push(["warn", "יש לרכב תג חניה לנכה, שצריך להסיר לפני העברת בעלות"]);   // personal: on the screen only, never in a report
+  if (D.tag && !reportBuild) flags.push(["warn", "יש פרט ברישום הרכב שצריך להסדיר לפני העברת בעלות"]);   // the reason is personal: named nowhere, and the line never in a report
   // "no red flags" only when every register answered: a recall register that did not load hides open recalls
   const none = !D.recallUnknown && !D.modelErr && !D.modelRecallsUnknown && !(D.errs || []).length ? "לא עלו דגלים אדומים בנתונים. זה לא מחליף בדיקה במכון." : "לא כל הנתונים נטענו, ולכן אין סיכום דגלים.";
   const dtk = driveType(D);

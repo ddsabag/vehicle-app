@@ -556,7 +556,7 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   if (quiet) return;   // a personal fact (the disability tag): only the totals are printed
   STAT[field].cases.push(c.id);
   // the tag stays out of the other checks' lines too: they list the findings, the pills and the transfer check's rows by name
-  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
+  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה|יש פרט ברישום הרכב[^|\/]*)(?: [|\/·] |, )?/g, "");
   const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${pub(shown).slice(0, 140)}" | expected="${pub(expected).slice(0, 140)}"${evidence ? " | evidence: " + pub(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
@@ -841,8 +841,10 @@ function compare(c, X, P) {
       check(c, "owners.insight_new_dealer", nZk === (newDealer ? 1 : 0), ins.join(" | ").slice(0, 120), newDealer ? zk : "(none)", leaseZk ? "one such title is the short first lease's" : "");
     }
   }
-  { const has = (X.sets.tag || []).length > 0, said = /לרכב יש תג חניה לנכה/.test(P.tabs.overview.text);
-    if (X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.insight", has === said, "", "", "", true); }
+  // the tag itself is named nowhere on the page of a car; the transfer check says a detail is to be settled, without the reason (audit 24.12.2026)
+  { const has = (X.sets.tag || []).length > 0, xs = (P.tabs.buy || {cards: []}).cards.flatMap(x => x.xfer || []), said = xs.length > 0 && xs.every(b => b.rows.some(r => /^יש פרט ברישום הרכב/.test(r.t)));
+    const named = Object.values(P.tabs).some(t => /תג (?:חניה ל)?נכה/.test((t && t.text) || ""));
+    if (X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.insight", !named && (cancelled || !xs.length || has === said), "", "", "", true); }
   // open recalls on this car (the per-car list; a recall listed twice for one plate is one recall)
   const openIds = [...new Set((X.sets.recall || []).map(r => String(r.RECALL_ID ?? "").trim()))];
   { const ids = openIds.slice().sort();
