@@ -7,3 +7,5 @@ for (const p of ["/rate_limit", "/repos/ddsabag/vehicle-app/actions/workflows/li
 }
 const h = await fetch("https://luchit-uptime.ddsabag.workers.dev/health", { signal: AbortSignal.timeout(15000) }).then(async r => ({ s: r.status, j: await r.json().catch(() => ({})) })).catch(e => ({ s: String(e) }));
 console.log("health", h.s, JSON.stringify(h.j?.clock || null), "tick", h.j?.tick);
+const st = await fetch("https://www.githubstatus.com/api/v2/incidents.json", { signal: AbortSignal.timeout(15000) }).then(r => r.json()).catch(e => ({ incidents: [], e: String(e) }));
+for (const i of (st.incidents || []).slice(0, 4)) console.log("status", i.created_at, i.resolved_at, i.impact, "·", i.name.slice(0, 120));
