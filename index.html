@@ -2608,6 +2608,8 @@ const RECALL_OTHER = new Set("CROSS CUSTOM CONNECT COURIER SPORT SPORTSVAN CC VE
 /* words after a model name that keep it the same model: the body, a trim, an engine (LANCER SEDAN, GOLF GTI, MACAN S, A3 SPORTBACK) */
 const RECALL_BODY = new Set("SEDAN SDN SALOON HATCHBACK HB LIFTBACK SPORTBACK SB SBACK WAGON SW ESTATE TOURING TOURER SPORTSTOURER SPORTWAGON COMBI KOMBI VARIANT AVANT ALLROAD SCOUT COUPE CABRIO CABRIOLET CONVERTIBLE LIMOUSINE LIM VAN".split(" "));
 const RECALL_TRIM = new Set("TURBO GTS GTI GT RS ST S R N RAPTOR TFSI TSI TDI CDI DCI HDI CRDI VTEC BLUETEC BLUEHDI ECOBOOST".split(" "));
+/* sporty versions the register writes in the trim: a CLIO RS or an EXPLORER ST recall is not that of a CLIO whose trim is COLLECTION */
+const RECALL_SPORT = new Set("GTS GTI RS ST RAPTOR".split(" "));
 /* a variant after a model name: the row is for that variant only, while the car with it is still the model (GIULIA QV, IMPREZA WRX, TIGUAN LWB) */
 const RECALL_VARIANT = new Set("QV WRX STI LWB ALLSPACE".split(" "));
 /* a word that keeps the model, also cut short by the register (MUSTANG ECOBO, LANCER SPORTBAC) */
@@ -2746,6 +2748,7 @@ function recallParse(rows, models){
         const gc = tk.slice(1).find(t => kind === "vw" ? /^T\d$/.test(t) : /^\d{3}$/.test(t)); if (gc && (kind === "mb" || kind === "lex" || kind === "vw")) { it.gc = gc; it.gk = kind; }   // SPRINTER 906, LAND CRUISER 250, CARAVELLE T6
         if (tk.length > 1 && tk[tk.length - 1] === "ETRON") it.ev.add(norm(tk.slice(0, -1).join("")));   // Q4 E-TRON registered as Q4 40: the electric one
         for (const n of it.names) { it.gen.delete(n); it.sub.delete(n); }
+        it.sport = tk.slice(1).find(t => RECALL_SPORT.has(t));
       }
       list.push(it);
     }
@@ -2847,7 +2850,8 @@ function recallCar(v, w, p){
   const lex = (m = t0.match(LEX_NUM)) ? {fam: m[1], num: m[1] + m[2]} : LEX_FAM.test(t0) ? {fam: t0, num: /^\d{3}/.test(bare[1] || "") ? t0 + bare[1].slice(0, 3) : null} : null;
   // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
   const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
-  return {drive, fuel, plainEngine, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  const trims = new Set(recWords(String((w && w.ramat_gimur) || v.ramat_gimur || "").toUpperCase()));
+  return {drive, fuel, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -2884,7 +2888,7 @@ function recallItemFits(it, car, p){
   if (!ptOk(it.q, car.drive) || (it.fu && car.fuel && it.fu !== car.fuel) || (it.mq && car.mq && it.mq !== car.mq)) return false;
   for (const n of it.names) if (car.names.has(n)) return true;
   if (recallGenOk(it, car)) for (const n of it.gen) if (car.names.has(n)) return true;
-  for (const n of it.sub) if (car.names.has(n)) return true;
+  if (!it.sport || !car.trims.size || car.trims.has(it.sport)) for (const n of it.sub) if (car.names.has(n)) return true;
   if (car.drive === "ev") for (const n of it.ev) if (car.names.has(n)) return true;
   // a name the register cut at 15 letters is the start of the row's name, cut inside a word: JEEP GRAND CHER is a GRAND CHEROKEE, GRANDE CHEROKEE is not a GRAND CHEROKEE L
   if (car.cut) for (const t of it.txts) if (t.length > car.cut.length && t.startsWith(car.cut) && t[car.cut.length] !== " " && /^[A-Z]{1,8}$/.test(t.slice(car.cut.length).replace(/ /g, ""))) return true;
