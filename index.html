@@ -1525,7 +1525,7 @@ function fmtPlate(d){ d = String(d);
    רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number and a number inside a link (but for our own plate=) are none of these.
    (The plate field used to cut a pasted text after ten characters, and what was left of "רכב 123-45-678" is another car's number; audit 24.12.2026) */
 const PLATE_WAYS = [/(^|[^\w.-])([1-9]\d{2}[-.]\d{2}[-.]\d{3}|[1-9]\d[-.]\d{3}[-.]\d{2})(?!\w|[.-]\d)/g, /(^|[^\w -] ?)([1-9]\d{2} \d{2} \d{3}|[1-9]\d \d{3} \d{2})(?! ?\d|\w|-\d)/g,
-  /(^|[^\w.,/-])([1-9]\d{6,7})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g, /(^|[^\w.,/-])([1-9]\d{4,5})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g];
+  /(^|[^\w.,/-])([1-9]\d{6,7})(?!\w|[.,/-]\d| ?(?:₪|שקל|ש["״']?ח|ק["״']?מ))/g, /(^|[^\w.,/-])([1-9]\d{4,5})(?!\w|[.,/-]\d| ?(?:₪|שקל|ש["״']?ח|ק["״']?מ))/g];
 function plateInText(text){
   const t = String(text || "").replace(/(?:https?:\/\/|www\.)\S+/gi, u => " " + ((u.match(/[?&]plate=(\d{5,8})(?!\d)/) || [])[1] || "") + " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
     .replace(/[\u2010-\u2015\u2212\u05be]/g, "-").replace(/([א-ת])-(?=\d)/g, "$1 ").replace(/\s+/g, " ").trim(), all = digits(t);
@@ -1534,7 +1534,10 @@ function plateInText(text){
     const found = [];
     for (const m of t.matchAll(way)) {
       const at = m.index + m[0].length - m[2].length, before = t.slice(Math.max(0, at - 30), at);
-      if (/(?:^|[^א-ת])ב?(?:טל(?:פון)?|נייד|פלאפון|phone|tel)(?![א-ת])\D{0,10}$|(?:₪|ש["״]ח|ק["״]מ)[\s:]*$/i.test(before)) continue;
+      // a unit that has its own number before it says nothing of the next one ("45,000 ק״מ 76-543-21")
+      if (/(?:^|[^א-ת])ב?(?:טל(?:פון)?|נייד|פלאפון|phone|tel)(?![א-ת])\D{0,10}$|מחיר[\s:]*$|(?:^|[^\d\s])\s*(?:₪|ש["״]ח|ק["״]מ)[\s:]*$/i.test(before)) continue;
+      // "קוד האימות: 482913", and a phone with a space after its first digits: "050 4444444"
+      if (!/\D/.test(m[2]) && /(?:^|[^א-ת])ה?קוד(?![א-ת])\D*$|\bcode\b\D*$|(?:^|[^\d./-])(?:0|972[ -]?)(?:[57]\d|[23489])[ -]$/i.test(before)) continue;
       found.push({d: digits(m[2]), near: /רכב|רישוי|לוחית|מספר/.test(before)});
     }
     if (found.length) return (found.find(x => x.near) || found[0]).d;
