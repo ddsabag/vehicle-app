@@ -70,3 +70,12 @@ jobs:
             [ "$code" = 200 ] || { echo "::error::$code $u"; bad=1; }
           done < urls.txt
           echo "probed $(wc -l < urls.txt) urls"; exit $bad
+      # the importers' recall pages that every recall card and the table in check/recall/ link to (their sites, not ours)
+      - uses: actions/checkout@v7
+        if: always()
+      - uses: actions/setup-node@v7
+        if: always()
+        with: { node-version: 20 }
+      - name: Importers' recall pages are still there
+        if: always()
+        run: node .github/scripts/importer-links.mjs --check

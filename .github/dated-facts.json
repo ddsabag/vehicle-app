@@ -1,0 +1,45 @@
+{
+ "_": "Values on the pages that a ministry renews on a known date. seo-check.mjs warns from the checkBy date on, and the weekly SEO round reads the warning. After a check: correct the value and its date on the page when it changed, then move checked and checkBy here.",
+ "facts": [
+  {
+   "what": "Price of the yearly test at the licensing institutes",
+   "where": "TEST_PRICE in .github/scripts/landing.mjs (check/test/)",
+   "source": "https://www.gov.il/he/pages/2027-licensing-institute-rates",
+   "renewed": "1 June and 1 December",
+   "checked": "2026-12-24",
+   "checkBy": "2027-06-01"
+  },
+  {
+   "what": "Price groups of the licence fee for models first registered in the new year",
+   "where": "FEE_GROUPS in .github/scripts/landing.mjs (check/license-fee/)",
+   "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=2",
+   "renewed": "1 January",
+   "checked": "2026-12-24",
+   "checkBy": "2027-01-10"
+  },
+  {
+   "what": "Licence fee amounts, the broadcast levy (135) and the reservists' discount (70, 141, 211)",
+   "where": "FEE_TABLE and FEE_SOURCE in index.html (product), and the license-fee section of .github/scripts/landing.mjs",
+   "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=2",
+   "renewed": "1 April",
+   "checked": "2026-12-24",
+   "checkBy": "2027-04-01"
+  },
+  {
+   "what": "Fee for a change of ownership (235 online, 257 by post)",
+   "where": "guide/buy-used-car/ in .github/scripts/pages.mjs",
+   "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=3",
+   "renewed": "1 April",
+   "checked": "2026-12-24",
+   "checkBy": "2027-04-01"
+  },
+  {
+   "what": "Plate endings: how many cars carry each ending of an eight-digit number",
+   "where": "check/plate/ in .github/scripts/landing.mjs",
+   "source": "a count of the ministry's vehicle register (plate-endings.mjs on branch seo/plate-endings)",
+   "renewed": "grows every month",
+   "checked": "2026-12-24",
+   "checkBy": "2027-01-31"
+  }
+ ]
+}
