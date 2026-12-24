@@ -111,7 +111,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", 
 const clean = s => String(s || "").replace(/\s+/g, " ").trim();
 // the ministry's field holds 120 characters, so a long description arrives cut mid-word: end it at the last whole word with "…"
 export const CAP = 119;
-const cut = s => { s = clean(s).slice(0, CAP + 1); if (s.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
+// a few descriptions were typed with the brackets the wrong way round ("שיחות חירום ) E-CALL( אשר"): turned back, only when every bracket has its pair
+export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); return b >= 0 && a > b && s.split("(").length === s.split(")").length ? s.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : s; };
+// spaces the way they are written: none before a full stop or a comma, one on the outer side of a bracket ("התנגשות(FCM)המערכת")
+const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
+const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(raw)); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
 
@@ -171,6 +175,8 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
     const mk = recallsByMaker(dir).get("TOYOTA") || [];
     ok(mk.length === 2, "a maker's list: the same rows under two codes, and one campaign under two numbers, count once: " + mk.map(r => r.RECALL_ID));
     ok(recallsByMaker("/nonexistent-cat-data").size === 0, "no recall files: an empty list, never a throw");
+    ok(cut("הבקרה עלולה להשחיר .") === "הבקרה עלולה להשחיר." && cut("סכנת התנגשות(FCM)המערכת") === "סכנת התנגשות (FCM) המערכת" && cut("א ".repeat(40) + "מילה , " + "ב".repeat(60)).endsWith("מילה…"), "spaces in a description, and a cut one still ends with …");
+    ok(brackets("שיחות חירום ) E-CALL( אשר") === "שיחות חירום (E-CALL) אשר" && brackets("א (ב) ג") === "א (ב) ג" && brackets("1) א (ב) ג") === "1) א (ב) ג", "brackets typed the wrong way round");
     ok(recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}) === "CX-3, COROLLA, A, B ועוד 1", "model names: " + recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}));
     fs.rmSync(dir, {recursive: true, force: true});
   }

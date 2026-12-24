@@ -36,7 +36,7 @@ const MAKER_HE = {"ALFA ROMEO": "אלפא רומיאו", AUDI: "אאודי", BMW
   SUZUKI: "סוזוקי", TESLA: "טסלה", TOYOTA: "טויוטה", VOLKSWAGEN: "פולקסווגן", VOLVO: "וולוו"};
 // the register cuts a description at 120 characters: a cut one loses its broken last word and ends with "…", so it reads as a quote that goes on
 const tidy = t => { const raw = String(t || ""); let x = raw.replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").trim();
-  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[,\s]+$/, "") + "…";
+  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[\s.,;:(-]+$/, "") + "…";
   x = x.replace(/[.\s]+$/, ""); return x ? x + "." : ""; };
 const NUM_M = ["", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
 function newRecalls() {
