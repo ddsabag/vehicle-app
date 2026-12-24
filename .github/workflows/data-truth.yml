@@ -1,0 +1,224 @@
+name: Data truth
+run-name: Data truth${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
+# Does what the app shows still match the Ministry of Transport's registers? Two jobs, one branch (data-truth) for their files:
+#  audit (daily):       site-data-truth.mjs opens a fresh sample of about 40 cars in this checkout's index.html (main = what is live), reads every
+#                       tab like a user and compares it with the ministry's raw rows (site-data-audit.mjs). Only totals, case ids and plate-free
+#                       values are published (latest.json, history.json). A field that has to match and did not sends one Telegram line
+#                       through the alert router (key truth:<groups>); too few cars read sends truth:fail.
+#  invariants (weekly): data-invariants.mjs reads the registers in full and checks the facts the app's rules rest on (fresh test dates,
+#                       licence renewals reaching the data, plates shared between registers, the register's current owner against the
+#                       ownership log, the towing hook against the model data, the price list, odd dates, public vehicles cancelled for good
+#                       against the cancel registers, the registers that lend each other dates) against fixed limits
+#                       (invariants.json, inv-history.json). A broken limit sends one line (key truth:inv:<ids>).
+#  deep (monthly):      deep-audit.mjs (Claude API use #7, Dudu 28.10.2026): the same audit on about 100 cars drawn with a seed nobody sees,
+#                       then Claude reads each car's page against its rows in one Message Batch. Findings the fixed rules missed are
+#                       candidates for new rules. Only counts in the clear (deep-summary.json); the findings encrypted (deep-audit.enc.json).
+#                       The router hears truth:deep (one key, the areas in the text; news for the data thread), truth:deep-fail, ai:audit or ai:key. Never red over
+#                       the API. The 2nd and the 3rd are retries that end at once when the month's audit is done.
+on:
+  schedule:
+    - cron: "47 4 * * *"   # 04:47 UTC = 07:47 Israel summer time, 06:47 winter: after the ministry's nightly rebuild and Ministry watch (04:07)
+    - cron: "17 1 * * 0"   # Sunday 01:17 UTC: the weekly full read (about 40 min), done long before the morning
+    - cron: "17 5 1-3 * *"   # the 1st of the month 05:17 UTC (after the daily audit has its cars), the 2nd and the 3rd only when the 1st could not finish
+    - cron: "17 5 18-19 * *"   # the extra deep audit, about 200 cars, before the API credit cycle ends on the 20th (Dudu 1.11.2026 22:50 UTC); the 19th only when the 18th could not finish
+    - cron: "17 11 18-19 * *"  # a second run on each of the two days, every month since 12.11.2026 (the $100 renews each cycle): up to 800 in all as the cycle's credit left allows (period() and plan() in deep-audit.mjs)
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "audit = the daily sample of cars, invariants = the weekly full read, deep = the monthly deep audit with Claude"
+        type: choice
+        options: [audit, invariants, deep]
+        default: audit
+      queries:
+        description: "audit or deep, e.g. n=30;rare=10;minutes=55 (seed= replaces the date; deep also wait=, effort=, max=, dry=1)"
+        default: ""
+      dry_run:
+        description: "Print the alert instead of sending it (the files are still published)"
+        type: boolean
+        default: false
+      publish:
+        description: "Publish latest.json and the day in history.json (off for the check after a web deploy, so the morning's sample stays the day's record)"
+        type: boolean
+        default: true
+      schedule:
+        description: "Set by the backup clock (luchit-uptime): the cron line this run stands in for. Empty for a run by hand"
+        type: string
+        default: ""
+permissions:
+  contents: write   # the data-truth branch
+jobs:
+  # GitHub starts the daily and the weekly run hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run
+  # ends here when the earlier one passed on the same page and scripts, and its answer was full and clean (ops + data 22.12.2026): both
+  # checks also end green when they found something or read too little, and then this run is the retry, or closes the alert after a fix.
+  # A run by hand (the check after a web deploy too) skips this job; the deep job has its own check
+  slot:
+    if: ${{ contains(fromJSON('["47 4 * * *", "17 1 * * 0"]'), github.event.schedule || inputs.schedule) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.full.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: "index.html .github/scripts/site-data-audit.mjs .github/scripts/site-data-truth.mjs .github/scripts/data-invariants.mjs"
+      - id: full
+        if: ${{ steps.slot.outputs.done == '1' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+        run: |
+          get() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=data-truth" -H 'accept: application/vnd.github.raw+json'; }
+          d=$(TZ=Asia/Jerusalem date +%F)
+          case "$SLOT" in
+            "47 4 * * *") get latest.json | jq -e --arg d "$d" '.d == $d and .cars >= 30 and .mism == 0' ;;
+            *) get invariants.json | jq -e --arg d "$d" '.d == $d and ([.checks[].ok] | length > 0 and all)' ;;
+          esac && echo "done=1" >> "$GITHUB_OUTPUT" || echo "today's answer was not full and clean: it runs"
+  audit:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && (github.event.schedule == '47 4 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'audit')) }}
+    runs-on: ubuntu-24.04   # Playwright 1.49.1 predates Ubuntu 26.04
+    timeout-minutes: 75
+    concurrency:
+      group: data-truth-publish   # the daily and the weekly job commit to the same branch, one at a time (the deep job's hours do not hold them)
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Install a browser (the audit opens the app like a user)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Audit a fresh sample of cars
+        run: node .github/scripts/site-data-truth.mjs
+        env:
+          QUERIES: ${{ inputs.queries }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Publish on the data-truth branch
+        if: ${{ always() && hashFiles('out/latest.json') != '' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
+        run: .github/scripts/data-truth-publish.sh "audit" $(ls out/latest.json out/history.json 2>/dev/null)   # no history.json: the published one could not be read, and stays
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  invariants:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && (github.event.schedule == '17 1 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.job == 'invariants')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    concurrency:
+      group: data-truth-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Read the registers and check the invariants
+        run: node --max-old-space-size=12000 .github/scripts/data-invariants.mjs
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Publish on the data-truth branch
+        if: ${{ always() && hashFiles('out/invariants.json') != '' }}
+        run: .github/scripts/data-truth-publish.sh "invariants" $(ls out/invariants.json out/inv-history.json 2>/dev/null)   # as above
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  deep:
+    if: ${{ github.event.schedule == '17 5 1-3 * *' || github.event.schedule == '17 5 18-19 * *' || github.event.schedule == '17 11 18-19 * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'deep') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350   # the audit's own budget (minutes=140) and the batch's wait (wait=180: a test batch of 12 took an hour), with room
+    concurrency:
+      group: data-truth-deep   # its own: it publishes once, at the end, and data-truth-publish.sh starts again from the other jobs' commit
+      cancel-in-progress: false
+    permissions:
+      contents: write   # the data-truth branch
+      actions: read     # slot-done.mjs reads this workflow's runs
+    steps:
+      - uses: actions/checkout@v7
+      # GitHub's scheduler runs late or not at all since 1.11.2026, and the backup clock then starts this run by hand: the later of the two
+      # finds the earlier here and ends (slot-done.mjs, ops; never fails: done=0)
+      - name: This slot run already?
+        id: slot
+        run: node .github/scripts/slot-done.mjs || echo "done=0" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+      - name: Done this month already? (a scheduled retry after a good run ends here)
+        id: due
+        run: |
+          # the slot comes through env and must be one of this workflow's own cron lines (ops W2-03, 6.12: no input text pasted into a run: line)
+          case "$SLOT" in ""|"47 4 * * *"|"17 1 * * 0"|"17 5 1-3 * *"|"17 5 18-19 * *"|"17 11 18-19 * *") ;; *) echo "::error::schedule is not one of this workflow's cron lines"; exit 1;; esac
+          if [ "${{ steps.slot.outputs.done }}" = "1" ]; then echo "this slot already ran"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -n "$SLOT" ] && git fetch -q --depth 1 origin data-truth 2>/dev/null && git show FETCH_HEAD:deep-summary.json > "$RUNNER_TEMP/prev.json" 2>/dev/null \
+            && node --input-type=module -e 'import fs from "node:fs"; import { period } from "./.github/scripts/deep-audit.mjs"; const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(s.d === period(new Date()) && s.answered >= 10 ? 0 : 1)' "$RUNNER_TEMP/prev.json"; then
+            echo "this month's deep audit is done"; echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+      - uses: actions/setup-node@v7
+        if: ${{ steps.due.outputs.skip != '1' }}
+        with:
+          node-version: 20
+      - name: Install a browser and the Claude SDK (the version pinned in claude.mjs; the app never loads it)
+        if: ${{ steps.due.outputs.skip != '1' }}
+        run: |
+          # one install for both (a second --no-save install would drop the first); without the SDK the script tells the router (ai:audit)
+          npm install --no-save --no-audit --no-fund --loglevel=error playwright@1.49.1 "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)" \
+            || npm install --no-save --no-audit --no-fund --loglevel=error playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Read the cars like a user, then ask Claude about each (Claude API use #7)
+        if: ${{ steps.due.outputs.skip != '1' }}
+        run: |
+          # the four end-of-cycle runs (18th-19th) are sized by the credit really left in the cycle (plan() in deep-audit.mjs; every month since
+          # 12.11.2026, no run without a readable counter from 12.2026): the log shows only cars and effort, never money
+          # a hand-typed queries line comes through env and may hold only key=value pairs (ops W2-03, 6.12)
+          case "$INPUT_QUERIES" in *[!a-z0-9=\;.,_\ -]*) echo "::error::queries may hold only key=value pairs"; exit 1;; esac
+          if [ -z "$INPUT_QUERIES" ] && [ -n "$QUERIES" ]; then P=$(node .github/scripts/deep-audit.mjs --plan); if [ "$P" = "skip" ]; then echo "the credit left is kept for the other bots: no run"; exit 0; fi; [ -n "$P" ] && QUERIES="$P"; fi
+          echo "deep audit: $QUERIES"
+          QUERIES="$QUERIES" node .github/scripts/deep-audit.mjs
+        env:
+          OUT: out
+          INPUT_QUERIES: ${{ inputs.queries }}
+          # the extra run on the 18th: about 200 cars (the most the reading allows), before the credit cycle ends on the 20th
+          # the 1st's run: 200 cars since 20.11.2026 (Dudu "כן, שחרר" on the credit plan for 20.11-20.12; was 100)
+          QUERIES: ${{ inputs.queries || (((github.event.schedule || inputs.schedule) == '17 5 18-19 * *' || (github.event.schedule || inputs.schedule) == '17 11 18-19 * *' || (github.event.schedule || inputs.schedule) == '17 5 1-3 * *') && 'n=150 rare=50 max=200 minutes=150') || '' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Publish on the data-truth branch (the findings encrypted, the counts in the clear)
+        if: ${{ always() && steps.due.outputs.skip != '1' && hashFiles('out/deep-summary.json') != '' }}
+        # a copy named by the run's period too, so a later run never replaces an earlier run's findings (four runs in 11.2026)
+        run: |
+          d=$(node -p 'String(require("./out/deep-summary.json").d || "").replace(/[^0-9a-z-]/g, "")')
+          if [ -n "$d" ] && [ -f out/deep-audit.enc.json ]; then cp out/deep-audit.enc.json "out/deep-audit-$d.enc.json"; fi
+          .github/scripts/data-truth-publish.sh "deep" out/deep-audit*.enc.json out/deep-summary.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

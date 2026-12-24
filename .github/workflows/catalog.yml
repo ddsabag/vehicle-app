@@ -1,0 +1,156 @@
+name: Model catalogue
+# The static model catalogue the comparison reads (maker › model › year › trim + engine, with the list price, counts and recalls):
+# built from the ministry's datasets and published as small per-maker files on the catalog-data branch (one commit, force-pushed).
+# The app falls back to live ministry queries when a file is missing, so a failed run costs nothing but freshness.
+run-name: Model catalogue${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
+on:
+  schedule:
+    - cron: "20 9 * * *"   # 09:20 UTC (12:20 Israel summer time, 11:20 winter): a failure alert never comes at night, clear of the 04:00-04:30 data.gov.il checks
+  workflow_dispatch:
+    inputs:
+      skip_gate:
+        description: "Publish even when the catalogue dropped against the day before (the drop is real)"
+        type: boolean
+        default: false
+      schedule:
+        description: "Set by the backup clock only (the cron line it stands in for); leave empty"
+        type: string
+        default: ""
+permissions:
+  contents: write
+jobs:
+  # GitHub starts the daily build hours late, after the backup clock (luchit-uptime) already ran the same slot. The later run ends here when
+  # the earlier one passed on the same scripts (ops + data 22.12.2026: in a week of evenings the second build added no model and no
+  # version, and a failed read turns the run red, so green is enough). trim-fix.json is not in the list: the build itself commits it
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.slot.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
+          SLOT_SAME: ".github/scripts/catalog-build.mjs .github/scripts/catalog-rules.mjs .github/scripts/recall-percar.mjs .github/scripts/recall-health.mjs .github/scripts/name-match.mjs .github/scripts/trim-fix.mjs .github/scripts/app-matcher.mjs .github/workflows/catalog.yml"
+  build:
+    needs: slot
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60   # the per-car recall list read against the active and inactive registers adds about 7 minutes
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node --max-old-space-size=6144 .github/scripts/catalog-build.mjs
+        env:
+          OUT: cat-out
+          SKIP_GATE: ${{ inputs.skip_gate && '1' || '0' }}
+      - name: Run the picker rules on what is new in the register (report + state next to the catalogue)
+        run: node .github/scripts/catalog-rules.mjs
+        env:
+          OUT: cat-out
+          # when every name cut that an alert flagged is handled, the open catalogue alert is closed through the router
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+      - name: Telegram line when a rule needs a human (new models, unknown name cuts)
+        if: ${{ hashFiles('cat-out/rules-alert.txt') != '' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "no Telegram credentials"; exit 0; }
+          # through the alert router: a 🔵/✅ line (new models the picker already shows) is news under catalog:info and waits for the Sunday
+          # summary (silent now); the rest is the to-do "catalog" and rings today; a direct send when the router does not take it
+          if grep -q '^<b>🔵\|^<b>✅' cat-out/rules-alert.txt; then
+          r=$(node .github/scripts/alert.mjs send summary catalog:info --file cat-out/rules-alert.txt --today silent --link "$RUN_URL" || true)
+          else
+          r=$(node .github/scripts/alert.mjs send day catalog --file cat-out/rules-alert.txt --today loud --link "$RUN_URL" || true)
+          fi; echo "$r"
+          if ! echo "$r" | grep -q '^ALERT_DONE'; then
+          curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text@cat-out/rules-alert.txt" --data-urlencode "parse_mode=HTML" --data-urlencode "disable_notification=$(grep -q '^<b>🔵\|^<b>✅' cat-out/rules-alert.txt && echo true || echo false)" --data-urlencode "disable_web_page_preview=true"
+          fi
+          rm -f cat-out/rules-alert.txt
+      - name: Mend and check the recall answers (what the build lost is kept from the day before; the per-car list's reach, new recall rows that match no model; report + state next to the catalogue)
+        run: node .github/scripts/recall-health.mjs
+        env:
+          OUT: cat-out
+          # a check with nothing for a person closes the open recall alert through the router (it tells the outcome once)
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+      - name: Telegram line when the recall check found a change
+        if: ${{ hashFiles('cat-out/recall-alert.txt') != '' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "no Telegram credentials"; exit 0; }
+          # through the alert router: a 🔵/✅ line waits for the Sunday summary (silent now), the rest rings today; a direct send when the router does not take it
+          # an information line (🔵) is not a problem: its own key, so it is not listed as an open problem in the morning ledger
+          if grep -q '^<b>🔵\|^<b>✅' cat-out/recall-alert.txt; then
+          r=$(node .github/scripts/alert.mjs send summary recalls:info --file cat-out/recall-alert.txt --today silent --link "$RUN_URL" || true)
+          else
+          r=$(node .github/scripts/alert.mjs send day recalls --file cat-out/recall-alert.txt --today loud --link "$RUN_URL" || true)
+          fi; echo "$r"
+          if ! echo "$r" | grep -q '^ALERT_DONE'; then
+          curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text@cat-out/recall-alert.txt" --data-urlencode "parse_mode=HTML" --data-urlencode "disable_notification=$(grep -q '^<b>🔵\|^<b>✅' cat-out/recall-alert.txt && echo true || echo false)" --data-urlencode "disable_web_page_preview=true"
+          fi
+          rm -f cat-out/recall-alert.txt
+      - name: The Claude SDK for the name suggestions (the version pinned in claude.mjs; the app never loads it)
+        continue-on-error: true   # without it the suggestions wait for the next build, and the catalogue is published as always
+        run: npm install --no-save --no-audit --no-fund --loglevel=error "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)"
+      - name: Suggest matches for what the rules leave to a person (recall rows with no model, unclear trim words; Claude API use #4, never applied)
+        continue-on-error: true   # the script tells the router itself and exits 0; this only keeps a broken file from holding back the catalogue (alert-check's self-test catches that)
+        run: node .github/scripts/name-match.mjs
+        env:
+          OUT: cat-out
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}
+          AI: ${{ vars.AI }}   # one switch for every Claude bot (claude.mjs gate; CEO review 12.11.2026)
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
+          # an API failure goes to the router (ai:names, ai:key when the key or the credit is the cause); a good call closes both
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Publish the trim completions the rules and the name answers added (trim-fix.json on main; the app reads it from the site, no release)
+        # catalog-rules.mjs adds a confident completion of a new 12-character cut, name-match.mjs a settled answer for an old one (trim-fix.mjs).
+        # Web deploy publishes the commit (workflow_run on this workflow). A failed push loses nothing: the next run adds what main still
+        # lacks (rules-state "added"; name-match.json keeps the answers).
+        if: ${{ github.ref == 'refs/heads/main' }}
+        continue-on-error: true   # never holds back the catalogue; what main lacks is added again on the next run
+        run: |
+          if [ -z "$(git status --porcelain trim-fix.json)" ]; then echo "trim-fix.json unchanged"; exit 0; fi
+          node .github/scripts/trim-fix.mjs --selftest
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trim-fix.json && git commit -qm "Trim completions $(date -u +%F)"
+          for i in 1 2 3; do git push -q origin HEAD:main && exit 0; sleep $((i * 5)); git pull -q --rebase origin main || exit 1; done; exit 1
+      - name: Publish on the catalog-data branch
+        run: |
+          test -s cat-out/meta.json && ls cat-out/c | wc -l
+          cd cat-out && git init -q && git checkout -q -b catalog-data && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Catalogue $(date -u +%F)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" catalog-data

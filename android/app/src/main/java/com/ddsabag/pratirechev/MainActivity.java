@@ -66,32 +66,54 @@ public class MainActivity extends Activity {
     private InstallStateUpdatedListener updateListener;
 
     private boolean pageReady = false;
-    private String pendingJs = null;
+    private static long lastRendererGone = 0;
+    private final java.util.List<String> pendingJs = new java.util.ArrayList<>();   // every script queued before the page loads runs, in order
 
     private WebView webView;
     private FrameLayout root;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
 
+    // the page's colours (index.html's tokens; app-wiring.mjs keeps them equal): --bg, --band-tint at the top of home, and the bottom bar
+    // (--card at 90% over --bg). The window shows them from the first frame, until the page sends the colours of its own edges (setBars)
+    static final int PAGE_LIGHT = 0xFFF2F4F8, TOP_LIGHT = 0xFFE2ECFD, BOTTOM_LIGHT = 0xFFFEFEFE;
+    static final int PAGE_DARK = 0xFF0E121A, TOP_DARK = 0xFF182338, BOTTOM_DARK = 0xFF1B212E;
+    private final BarsDrawable bars = new BarsDrawable();
+    private volatile boolean systemNight;   // the phone's dark mode, which the page's "לפי המכשיר" follows
+    private boolean dark;                   // the page is dark: its choice, or the phone's under "לפי המכשיר"
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // the look the page chose, before the window is made: the window, the WebView's prefers-color-scheme and the first frame follow it
+        systemNight = night(getResources().getConfiguration());
+        String mode = themeMode();
+        if ("dark".equals(mode)) setTheme(R.style.AppTheme_Dark);
+        else if ("auto".equals(mode)) setTheme(R.style.AppTheme_DayNight);
+        dark = isDark(mode);
         super.onCreate(savedInstanceState);
+        initAnalytics();
         // shared pictures and PDFs are temporary: drop the ones older than a day
         try {
             File[] old = sharedDir().listFiles();
             if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 24L * 3600 * 1000) f.delete();
         } catch (Exception ignored) {}
 
+        // the root paints nothing: the window's background (BarsDrawable) shows through the bars and, on Android 15, through its padding
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        // the app guardian drives the page of a debuggable build (build type qa, made only in CI) through the WebView's DevTools;
+        // a build for Google Play is never debuggable, so its page cannot be inspected
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         webView = new WebView(this);
+        webView.setBackgroundColor(dark ? PAGE_DARK : PAGE_LIGHT);   // until the page has drawn: its own colour, never a white flash
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
-        setDark(false);
+        getWindow().setBackgroundDrawable(bars);
+        paintBars(dark ? TOP_DARK : TOP_LIGHT, dark ? BOTTOM_DARK : BOTTOM_LIGHT);
 
         // Keep the page clear of the status and navigation bars (edge-to-edge is enforced on new Android versions)
         root.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
+            bars.invalidateSelf();   // the bars' strips follow their size (a turn, a cutout)
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime();
                 android.graphics.Insets i = insets.getInsets(types);
@@ -109,11 +131,26 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true); // lets the page read the plate photo picked from the camera or gallery
 
         // Serve the bundled page from an https origin so API calls to data.gov.il pass CORS
-        // Lets the page tell us its light/dark choice so the system bars match it
         webView.addJavascriptInterface(new Object() {
+            /** The look the user chose in the page: light, dark, or auto (the phone's). Kept for the next launch, whose splash follows it */
             @JavascriptInterface
-            public void setDark(boolean dark) {
-                runOnUiThread(() -> MainActivity.this.setDark(dark));
+            public void setTheme(String mode) {
+                if (!"light".equals(mode) && !"dark".equals(mode) && !"auto".equals(mode)) return;
+                runOnUiThread(() -> themeChosen(mode));
+            }
+
+            /** The phone's dark mode now: the page's "לפי המכשיר" (the WebView's prefers-color-scheme keeps the mode it opened with) */
+            @JavascriptInterface
+            public boolean systemDark() {
+                return systemNight;
+            }
+
+            /** The colours of the page's top and bottom edges (#rrggbb): the status bar and the navigation bar take them */
+            @JavascriptInterface
+            public void setBars(String top, String bottom) {
+                Integer t = rgb(top), b = rgb(bottom);
+                if (t == null || b == null) return;
+                runOnUiThread(() -> paintBars(t, b));
             }
 
             /** A silent failure in the page (tag only), recorded as a non-fatal in Crashlytics */
@@ -139,9 +176,14 @@ public class MainActivity extends Activity {
                         String k = it.next();
                         if (!k.matches("[a-z][a-z0-9_]{0,39}")) continue;
                         Object v = o.get(k);
-                        if (v instanceof Number) b.putLong(k, ((Number) v).longValue());
+                        if (v instanceof Number) { long lv = ((Number) v).longValue(); if (Math.abs(lv) < 10000) b.putLong(k, lv); }   // counts and flags only, never a plate-sized number
                         else if (v instanceof Boolean) b.putLong(k, ((Boolean) v) ? 1 : 0);
-                        else b.putString(k, String.valueOf(v).substring(0, Math.min(String.valueOf(v).length(), 60)));
+                        else {
+                            String sv = String.valueOf(v);
+                            // never a plate (5+ digits, with or without separators) or an email
+                            if (sv.replaceAll("[^0-9]", "").length() >= 5 || sv.contains("@")) continue;
+                            b.putString(k, sv.substring(0, Math.min(sv.length(), 60)));
+                        }
                     }
                     com.google.firebase.analytics.FirebaseAnalytics.getInstance(MainActivity.this).logEvent(name, b);
                 } catch (Throwable ignored) {
@@ -156,14 +198,18 @@ public class MainActivity extends Activity {
                     android.content.ClipData d = cm == null ? null : cm.getPrimaryClip();
                     if (d == null || d.getItemCount() == 0) return "";
                     CharSequence t = d.getItemAt(0).coerceToText(MainActivity.this);
-                    return t == null ? "" : t.toString();
+                    // only the plate the page is looking for leaves the clipboard (same pattern as #pastePlate), never the rest of it (codes, passwords)
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d[\\d\\s-]{4,12}\\d").matcher(t == null ? "" : t);
+                    return m.find() ? m.group() : (t == null || t.length() == 0 ? "" : "-");
                 } catch (Exception e) { return ""; }
             }
 
             @JavascriptInterface
             public void setAnalytics(boolean on) {
                 try {
-                    com.google.firebase.analytics.FirebaseAnalytics.getInstance(MainActivity.this).setAnalyticsCollectionEnabled(on);
+                    getSharedPreferences("analytics", MODE_PRIVATE).edit().putBoolean("on", on).apply();   // the next launch switches on before the page loads (initAnalytics)
+                    com.google.firebase.analytics.FirebaseAnalytics.getInstance(MainActivity.this).setAnalyticsCollectionEnabled(on && !testLab);
+                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(on);   // crash reports from pre-launch devices are kept: they find real crashes
                 } catch (Throwable ignored) {
                 }
             }
@@ -220,7 +266,7 @@ public class MainActivity extends Activity {
                         startActivity(Intent.createChooser(send, "שיתוף"));
                     });
                 } catch (Exception e) {
-                    runOnUiThread(() -> webView.evaluateJavascript("window.toast && toast('השיתוף נכשל')", null));
+                    runOnUiThread(() -> pageJs("window.toast && toast('השיתוף נכשל')"));
                 }
             }
 
@@ -235,7 +281,7 @@ public class MainActivity extends Activity {
                     try {
                         startActivityForResult(i, REQ_VOICE);
                     } catch (ActivityNotFoundException e) {
-                        webView.evaluateJavascript("window.onVoiceResult && window.onVoiceResult(null)", null);
+                        pageJs("window.onVoiceResult && window.onVoiceResult(null)");
                     }
                 });
             }
@@ -257,9 +303,16 @@ public class MainActivity extends Activity {
                                 .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86400000L);
                         startActivity(i);
                     } catch (Exception e) {
-                        webView.evaluateJavascript("window.calendarFallback && calendarFallback()", null);
+                        pageJs("window.calendarFallback && calendarFallback()");
                     }
                 });
+            }
+
+            /** The app's own copy of the saved cars (the daily check's list): the page restores from it when its storage reads as empty
+             *  (a nearly full disk, 12.11.2026) */
+            @JavascriptInterface
+            public String savedCopy() {
+                return SavedCheckWorker.prefs(MainActivity.this).getString("saved", "[]");
             }
 
             /** The page hands over the saved cars so the daily check can run without it */
@@ -422,13 +475,28 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
 
+            /** The page's renderer died (low memory, a heavy photo): rebuild the screen instead of letting the whole app close */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view == webView) { webView = null; pageReady = false; pendingJs.clear(); }
+                root.removeView(view);
+                view.destroy();
+                long now = android.os.SystemClock.elapsedRealtime();
+                boolean loop = now - lastRendererGone < 15000;   // a second crash right after a rebuild: close cleanly rather than loop
+                lastRendererGone = now;
+                if (isFinishing()) return true;
+                if (loop) { finish(); return true; }
+                setIntent(new Intent(MainActivity.this, MainActivity.class));   // the rebuilt screen must not replay a share or link that was already handled
+                recreate();
+                return true;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
-                if (pendingJs != null) {
-                    String js = pendingJs;
-                    pendingJs = null;
-                    view.evaluateJavascript(js, null);
+                if (!pendingJs.isEmpty()) {
+                    for (String js : pendingJs) view.evaluateJavascript(js, null);
+                    pendingJs.clear();
                 }
             }
 
@@ -449,15 +517,51 @@ public class MainActivity extends Activity {
         SavedCheckWorker.ensureChannel(this);
         SavedCheckWorker.schedule(this);
         String plate = plateFrom(getIntent());
-        if (plate != null) {
-            webView.loadUrl(START_URL + "#" + plate);
+        String nk = kindFrom(getIntent());
+        if (savedInstanceState == null) notifOpened(getIntent());
+        // after process death Android rebuilds the activity from its first intent: restore the page instead of replaying the link or the notification
+        if (plate != null && savedInstanceState == null) {
+            webView.loadUrl(START_URL + (nk != null ? "?nk=" + nk : "") + "#" + plate);
         } else if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
+            if (webView.restoreState(savedInstanceState) == null) webView.loadUrl(START_URL);   // a restore that fails must not leave a white screen
         } else {
             webView.loadUrl(START_URL);
         }
-        handleIncoming(getIntent());
+        if (savedInstanceState == null) handleIncoming(getIntent());   // a shared link, text or photo is handled once, not again on a restore (link_open counted twice)
         checkInstallReferrer();
+    }
+
+    /* Usage statistics are off in the manifest and switched on here, before the first screen is counted. Google Play's pre-launch report
+       runs the app on Firebase Test Lab devices: they are not users, so they never count. The user's own off switch is kept by setAnalytics. */
+    private boolean testLab;
+
+    private void initAnalytics() {
+        try {
+            testLab = "true".equals(android.provider.Settings.System.getString(getContentResolver(), "firebase.test.lab"));
+        } catch (Throwable e) {
+            testLab = false;   // unreadable: counted as before
+        }
+        try {
+            android.content.SharedPreferences p = getSharedPreferences("analytics", MODE_PRIVATE);
+            Boolean on = null;
+            if (testLab) on = false;
+            else if (p.contains("on")) on = p.getBoolean("on", true);   // the choice the page passed on its last load
+            else if (firstRun()) on = true;   // a new install is counted from its first_open
+            // otherwise an update from a version without the flag: Firebase still holds the page's last choice until the page repeats it
+            if (on != null) com.google.firebase.analytics.FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(on);
+        } catch (Throwable ignored) {
+            // analytics must never break the app
+        }
+    }
+
+    /** Never run before: not an update, and nothing restored from a backup (the first launch records the install referrer check) */
+    private boolean firstRun() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.firstInstallTime == pi.lastUpdateTime && !getSharedPreferences("install", MODE_PRIVATE).contains("referrerChecked");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Installed from a shared link: the store passes "plate=…", and the first launch opens that car */
@@ -512,15 +616,29 @@ public class MainActivity extends Activity {
         return billingMgr;
     }
 
+    /** Runs page code on the live WebView; nothing when it is being replaced after a renderer crash */
+    private void pageJs(String js) {
+        if (webView != null) webView.evaluateJavascript(js, null);
+    }
+
     /** Runs page code now, or once the page has loaded */
     private void runJs(String js) {
+        if (webView == null) return;
         if (pageReady) webView.evaluateJavascript(js, null);
-        else pendingJs = js;
+        else pendingJs.add(js);
     }
 
     /** Text or a picture shared from another app, and the launcher shortcuts */
     private void handleIncoming(Intent i) {
         if (i == null) return;
+        try {
+            handleIncomingIntent(i);
+        } catch (Exception e) {
+            // a malformed intent from another app (a non-Uri stream, an opaque URI) must not crash the launch
+        }
+    }
+
+    private void handleIncomingIntent(Intent i) {
         String action = i.getAction();
         if (Intent.ACTION_SEND.equals(action)) {
             String type = i.getType() == null ? "" : i.getType();
@@ -534,10 +652,11 @@ public class MainActivity extends Activity {
                 runJs("window.onSharedText && onSharedText(" + JSONObject.quote(text) + ")");
             }
             i.setAction(null);
-        } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "https".equals(i.getData().getScheme())) {
-            // an App Link from luchit.app: ?plate=, #plate or ?cmp=
+        } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "https".equals(i.getData().getScheme()) && i.getData().isHierarchical()) {
+            // an App Link from luchit.app: ?plate=, #plate, ?cmp= or ?compare= (the readable form the site shares: 1234567,m413.20.2019.SUN)
             Uri d = i.getData();
             String cmp = d.getQueryParameter("cmp");
+            String compare = d.getQueryParameter("compare");
             String plate = d.getQueryParameter("plate");
             if (plate == null && d.getFragment() != null) plate = d.getFragment();
             if (plate != null) plate = plate.replaceAll("[^0-9]", "");
@@ -545,9 +664,22 @@ public class MainActivity extends Activity {
             via = via == null ? "none" : via.replaceAll("[^a-z]", "");
             if (via.isEmpty()) via = "none";
             if (via.length() > 8) via = via.substring(0, 8);
-            String seen = "typeof track==='function'&&track('link_open',{via:'" + via + "'});";
-            if (cmp != null && cmp.matches("[A-Za-z0-9_-]{1,4000}")) runJs("window.loadCompareLink && loadCompareLink(" + JSONObject.quote(cmp) + ");" + seen);
-            else if (plate != null && plate.length() >= 5 && plate.length() <= 8) runJs("window.run && run(" + JSONObject.quote(plate) + ");" + seen);
+            // kind as the site's link_landing has it: a comparison link carries no s=, so the dashboard counts it as a shared arrival by its kind
+            String seen = "typeof track==='function'&&track('link_open',{via:'" + via + "',kind:'";
+            if (cmp != null && cmp.matches("[A-Za-z0-9_-]{1,4000}")) runJs("window.loadCompareLink && loadCompareLink(" + JSONObject.quote(cmp) + ");" + seen + "cmp'});");
+            else if (compare != null && !compare.trim().isEmpty() && compare.length() <= 2000) runJs("window.loadCompareLink && loadCompareLink(" + JSONObject.quote(compare.trim()) + ");" + seen + "cmp'});");
+            else if (plate != null && plate.length() >= 5 && plate.length() <= 8) runJs("window.run && run(" + JSONObject.quote(plate) + ");" + seen + "plate'});");
+            else {
+                // a campaign link (luchit.app/go/fb?c=market answers luchit.app/?utm_source=...&utm_campaign=market): counted as the site's link_landing kind campaign, with its topic
+                String src = d.getQueryParameter("utm_source");
+                src = src == null ? "" : src.toLowerCase().replaceAll("[^a-z]", "");
+                if (src.length() > 12) src = src.substring(0, 12);
+                String camp = d.getQueryParameter("utm_campaign");
+                camp = camp == null ? "" : camp.toLowerCase().replaceAll("[^a-z0-9_]", "");
+                if (camp.length() > 24) camp = camp.substring(0, 24);
+                if (!src.isEmpty() && !"share".equals(src) && !"luchitapp".equals(src))
+                    runJs("typeof track==='function'&&track('link_open',{kind:'campaign',via:(typeof srcName==='function'?srcName('" + src + "'):'" + src + "')" + (camp.isEmpty() ? "" : ",camp:'" + camp + "'") + "});");
+            }
             i.setAction(null);
         } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "luchit".equals(i.getData().getScheme())) {
             String what = i.getData().getHost();
@@ -606,6 +738,21 @@ public class MainActivity extends Activity {
         return androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled();
     }
 
+    // a tapped alert is counted once by its kind (never the plate); reopening the app from recent apps repeats the old intent and is not counted
+    private void notifOpened(Intent i) {
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String kind = i.getStringExtra("nkind");
+        if (kind == null || !kind.matches("[a-z]{1,12}")) return;
+        i.removeExtra("nkind");
+        SavedCheckWorker.logUsage(this, "notif_open", kind);
+    }
+
+    // the kind of a tapped alert (test, recall, svc, doc ...), read before notifOpened removes it: the page opens the tab it is about
+    private static String kindFrom(Intent i) {
+        String k = i == null ? null : i.getStringExtra("nkind");
+        return k != null && k.matches("[a-z]{1,12}") ? k : null;
+    }
+
     // a tapped notification carries the plate of the saved car
     private static String plateFrom(Intent i) {
         if (i == null) return null;
@@ -657,7 +804,9 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         String plate = plateFrom(intent);
-        if (plate != null) webView.evaluateJavascript("window.run && run(" + JSONObject.quote(plate) + ")", null);
+        String nk = kindFrom(intent);
+        notifOpened(intent);
+        if (plate != null) pageJs("window.openAlert ? openAlert(" + JSONObject.quote(plate) + "," + JSONObject.quote(nk == null ? "" : nk) + ") : window.run && run(" + JSONObject.quote(plate) + ")");
         handleIncoming(intent);
     }
 
@@ -666,7 +815,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQ_NOTIFY) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            webView.evaluateJavascript("window.onAlertsPermission && onAlertsPermission(" + ok + ")", null);
+            pageJs("window.onAlertsPermission && onAlertsPermission(" + ok + ")");
         }
     }
 
@@ -699,14 +848,22 @@ public class MainActivity extends Activity {
                 ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                 if (r != null && !r.isEmpty()) text = TextUtils.join("\n", r);
             }
-            webView.evaluateJavascript("window.onVoiceResult && window.onVoiceResult(" + JSONObject.quote(text) + ")", null);
+            pageJs("window.onVoiceResult && window.onVoiceResult(" + JSONObject.quote(text) + ")");
         }
     }
 
     private void handleBack() {
+        if (webView == null) { leave(); return; }
         webView.evaluateJavascript("(window.appBack && window.appBack()) ? 'y' : 'n'", result -> {
-            if (result == null || !result.contains("y")) finish();
+            if (result == null || !result.contains("y")) leave();
         });
+    }
+
+    // Back with nothing left to close in the page: the app goes to the background, as Android 12 and later do with every app, and opens
+    // again where it was. Opened inside another app (an ad shared from it) it closes, so Back returns to that app
+    private void leave() {
+        if (isTaskRoot()) moveTaskToBack(true);
+        else finish();
     }
 
     @Override
@@ -718,25 +875,157 @@ public class MainActivity extends Activity {
         return super.onKeyDown(keyCode, event);
     }
 
-    private void setDark(boolean dark) {
-        root.setBackgroundColor(dark ? Color.parseColor("#0A0F1A") : Color.WHITE);
-        int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+    // ---- the look: the theme the page chose, the bars in the colours of the page's edges, their icons readable on them
+
+    private android.content.SharedPreferences ui() {
+        return getSharedPreferences("ui", MODE_PRIVATE);
+    }
+
+    private String themeMode() {
+        String m = ui().getString("theme", "light");
+        return "dark".equals(m) || "auto".equals(m) ? m : "light";
+    }
+
+    private static boolean night(android.content.res.Configuration c) {
+        return (c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private boolean isDark(String mode) {
+        return "dark".equals(mode) || ("auto".equals(mode) && systemNight);
+    }
+
+    /** The page applied a theme (on every load, and when the user picks one in its settings) */
+    private void themeChosen(String mode) {
+        android.content.SharedPreferences p = ui();
+        if (!mode.equals(p.getString("theme", "light"))) p.edit().putString("theme", mode).apply();
+        // the splash of the next launch: Android 12 and later keep it per app (SplashScreen.setSplashScreenTheme, API 31; earlier versions
+        // draw the manifest's light theme)
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !mode.equals(p.getString("splash", "light"))) {
+            try {
+                getSplashScreen().setSplashScreenTheme("dark".equals(mode) ? R.style.AppTheme_Dark : "auto".equals(mode) ? R.style.AppTheme_DayNight : android.content.res.Resources.ID_NULL);
+                p.edit().putString("splash", mode).apply();
+            } catch (Throwable ignored) {
+            }
+        }
+        lookChanged(isDark(mode));
+    }
+
+    // light turned dark or back: the window and the WebView's ground in the new colours at once (the page sends its own edges right after)
+    private void lookChanged(boolean d) {
+        if (d == dark) return;
+        dark = d;
+        if (webView != null) webView.setBackgroundColor(dark ? PAGE_DARK : PAGE_LIGHT);
+        paintBars(dark ? TOP_DARK : TOP_LIGHT, dark ? BOTTOM_DARK : BOTTOM_LIGHT);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        boolean n = night(c);
+        if (n == systemNight) return;
+        systemNight = n;
+        // the phone turned dark or light with the app open: "לפי המכשיר" follows it now, not at the next launch
+        if ("auto".equals(themeMode())) {
+            lookChanged(n);
+            pageJs("window.onSystemDark && window.onSystemDark(" + n + ")");
+        }
+    }
+
+    /** The status bar takes the colour of the page's top edge and the navigation bar that of its bottom edge; each one's icons are dark or
+     *  light, whichever reads better on it */
+    private void paintBars(int top, int bottom) {
+        bars.set(dark ? PAGE_DARK : PAGE_LIGHT, top, bottom);
+        boolean lightTop = lightBar(top), lightBottom = lightBar(bottom);
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) c.setSystemBarsAppearance(dark ? 0 : light, light);
+            int both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (c != null) c.setSystemBarsAppearance((lightTop ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0)
+                    | (lightBottom ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0), both);
         } else {
-            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             View d = getWindow().getDecorView();
-            int cur = d.getSystemUiVisibility();
-            d.setSystemUiVisibility(dark ? (cur & ~flags) : (cur | flags));
+            int f = d.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            d.setSystemUiVisibility(f | (lightTop ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0) | (lightBottom ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         }
-        // the bars are transparent (theme): the window background shows through them, so no deprecated bar-colour calls are needed
-        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(dark ? Color.parseColor("#0A0F1A") : Color.WHITE));
+    }
+
+    // dark icons where they contrast more than light ones: relative luminance above 0.179, where black and white contrast equally (WCAG)
+    private static boolean lightBar(int c) {
+        return 0.2126 * lin(Color.red(c)) + 0.7152 * lin(Color.green(c)) + 0.0722 * lin(Color.blue(c)) > 0.179;
+    }
+
+    private static double lin(int v) {
+        double s = v / 255.0;
+        return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    }
+
+    private static Integer rgb(String s) {
+        if (s == null || !s.matches("#[0-9a-fA-F]{6}")) return null;
+        return 0xFF000000 | Integer.parseInt(s.substring(1), 16);
+    }
+
+    /** The window's background, which the transparent bars show: the status bar's strip in the colour of the page's top edge, the
+     *  navigation bar's in that of its bottom edge, the rest (the sides of a phone on its side) in the page's own colour */
+    private final class BarsDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint();
+        private int page = PAGE_LIGHT, top = TOP_LIGHT, bottom = BOTTOM_LIGHT;
+
+        void set(int page, int top, int bottom) {
+            if (page == this.page && top == this.top && bottom == this.bottom) return;
+            this.page = page;
+            this.top = top;
+            this.bottom = bottom;
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect r = getBounds();
+            int t = 0, b = 0;
+            WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+            if (wi != null) {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    t = wi.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
+                    b = wi.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                } else {
+                    t = wi.getStableInsetTop();
+                    b = wi.getStableInsetBottom();
+                }
+            }
+            paint.setColor(page);
+            c.drawRect(r, paint);
+            if (t > 0) { paint.setColor(top); c.drawRect(r.left, r.top, r.right, r.top + t, paint); }
+            if (b > 0) { paint.setColor(bottom); c.drawRect(r.left, r.bottom - b, r.right, r.bottom, paint); }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.OPAQUE;
+        }
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        webView.saveState(outState);
+        if (webView != null) webView.saveState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        // the WebView holds a renderer and the whole page: released with the screen (a rebuilt screen makes a new one)
+        if (updateManager != null && updateListener != null) updateManager.unregisterListener(updateListener);
+        if (webView != null) {
+            root.removeView(webView);
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
     }
 }

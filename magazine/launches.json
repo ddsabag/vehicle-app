@@ -1,0 +1,2445 @@
+{
+ "_about": "The launch calendar of the magazine's 'השקה בנתונים' section (launch-detect.mjs, launch-piece.mjs). One row per launch: slug, maker (the ministry's Hebrew spelling), model, importer, expected (YYYY-MM-DD), planned (07:00 Israel on that day in UTC, set only when known 48 h ahead, else null), unplanned, source_url (the official release of the maker or the importer, on a domain in official_domains), status (signal | planned | drafted | published | held), reason (why held), signals (where the hint came from: ministry catalogue, a headline link, a release; never any article text), segment {body, fuel}, competitors (market.json model keys) and the model's own market key once it appears. feeds: public RSS feeds for the headline scan, [{name, url}], titles and links only. maker_aliases: other spellings of a maker in headlines.",
+ "feeds": [],
+ "maker_aliases": {
+  "מזדה": [
+   "מאזדה",
+   "Mazda"
+  ],
+  "אקספנג": [
+   "אקספנג",
+   "XPeng"
+  ],
+  "טסלה": [
+   "Tesla"
+  ]
+ },
+ "official_domains": {
+  "מזדה": [
+   "mazda.co.il",
+   "delekmotors.co.il",
+   "delek-motors.co.il",
+   "newsroom.mazda.com",
+   "mazda-press.com"
+  ]
+ },
+ "launches": [
+  {
+   "slug": "mazda-cx-6e",
+   "maker": "מזדה",
+   "model": "CX-6e",
+   "importer": "דלק מוטורס",
+   "expected": "2026-11-18",
+   "planned": null,
+   "unplanned": true,
+   "source_url": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
+   "status": "published",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "manual",
+     "at": "2026-11-23T20:00:00.000Z",
+     "ref": "the magazine plan of 23.11.2026 (first launch piece)"
+    },
+    {
+     "kind": "official",
+     "at": "2026-12-02T08:14:40.891Z",
+     "link": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
+     "source_kind": "model_page"
+    }
+   ],
+   "first_seen": "2026-11-23T20:00:00.000Z",
+   "updated": "2026-12-02T10:51:58.754Z",
+   "maker_display": "מאזדה",
+   "maker_en": "Mazda",
+   "segment": {
+    "body": "פנאי-שטח",
+    "fuel": "חשמל"
+   },
+   "competitors": [
+    "אקספנג|G6",
+    "טסלה|MODEL Y"
+   ],
+   "source_candidate": "https://www.mazda.co.il/model/1004/mazda-cx-6e",
+   "note": "the data part uses market.json through October 2026 (November data is due early December); rebuild before publishing",
+   "official_tried": "2026-12-02T08:14:40.891Z",
+   "source_kind": "model_page",
+   "release_at": "2026-12-02T08:14:40.891Z",
+   "published": "2026-12-02T10:51:58.754Z"
+  },
+  {
+   "slug": "q3-sb-tfsi-e",
+   "maker": "אאודי",
+   "model": "Q3 SB TFSI E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "Q3 SB TFSI E"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-23T11:55:33.019Z"
+  },
+  {
+   "slug": "q4-sb-e-tron-pe",
+   "maker": "אאודי",
+   "model": "Q4 SB E-TRON PE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "Q4 SB E-TRON PE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-23T11:55:33.019Z"
+  },
+  {
+   "slug": "q6-55-e-tron-qu",
+   "maker": "אאודי",
+   "model": "Q6 55 E-TRON QU",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "Q6 55 E-TRON QU"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-23T11:55:33.019Z"
+  },
+  {
+   "slug": "rs-5",
+   "maker": "אאודי",
+   "model": "RS 5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "RS 5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-23T11:55:33.019Z"
+  },
+  {
+   "slug": "q5-45-tfsi",
+   "maker": "אודי",
+   "model": "Q5 45 TFSI",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "Q5 45 TFSI",
+      "Q5 SPORTBACK 45"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-23T11:55:33.019Z"
+  },
+  {
+   "slug": "omoda-4-shs",
+   "maker": "אומודה",
+   "model": "OMODA 4 SHS",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אומודה (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "OMODA 4 SHS"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
+  },
+  {
+   "slug": "540d-xdrive",
+   "maker": "ב מ וו",
+   "model": "540D XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "540D XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
+  },
+  {
+   "slug": "550e",
+   "maker": "ב מ וו",
+   "model": "550E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "550E"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
+  },
+  {
+   "slug": "740xdrive",
+   "maker": "ב מ וו",
+   "model": "740XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "740XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
+  },
+  {
+   "slug": "m2-m-xdrive",
+   "maker": "ב מ וו",
+   "model": "M2 M XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for ב מ וו (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "M2 M XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z",
+   "official_tried": "2026-12-16T15:42:56.841Z"
+  },
+  {
+   "slug": "x3-m50i",
+   "maker": "ב מ וו",
+   "model": "X3 M50I",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "X3 M50I"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "x5-xdrive40",
+   "maker": "ב מ וו",
+   "model": "X5 XDRIVE40",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "X5 XDRIVE40",
+      "X5 XDRIVE 40"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "550e-xdrive",
+   "maker": "ב מ וו ארהב\"",
+   "model": "550E XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "550E XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "x3-m50i",
+   "maker": "ב מ וו ארהב\"",
+   "model": "X3 M50I",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "X3 M50I"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "x5-xdrive40",
+   "maker": "ב מ וו ארהב\"",
+   "model": "X5 XDRIVE40",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "X5 XDRIVE40",
+      "X5 XDRIVE 40"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "b30",
+   "maker": "באייק",
+   "model": "B30",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "B30"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "denza-bao5",
+   "maker": "בי ווי די",
+   "model": "DENZA BAO5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "DENZA BAO5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "seal-u-dm-i",
+   "maker": "בי ווי די",
+   "model": "SEAL U DM-I",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "SEAL U DM-I"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "rox-adams",
+   "maker": "בייג'ינג אוטו",
+   "model": "ROX ADAMS",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "ROX ADAMS",
+      "ROX ADAMAS"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "hummer",
+   "maker": "ג'י.אמ.סי ארה",
+   "model": "HUMMER",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "HUMMER",
+      "HUMMER X3 SUV"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "vigo",
+   "maker": "דונגפנג",
+   "model": "VIGO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "VIGO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "ds-n7",
+   "maker": "די אס",
+   "model": "DS N7",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "DS N7"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "sieena-xle",
+   "maker": "טויוטה",
+   "model": "SIEENA XLE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "SIEENA XLE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "sieena-xle",
+   "maker": "טויוטה ארהב\"",
+   "model": "SIEENA XLE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "SIEENA XLE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "defender-p300",
+   "maker": "לנדרובר סלובקי",
+   "model": "DEFENDER P300",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "DEFENDER P300"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "defender110p400",
+   "maker": "לנדרובר סלובקי",
+   "model": "DEFENDER110P400",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "DEFENDER110P400"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "lexus-nx",
+   "maker": "לקסוס",
+   "model": "LEXUS NX",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "LEXUS NX",
+      "LEXUS TX500H"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "tx-500h",
+   "maker": "לקסוס",
+   "model": "TX 500H",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "TX 500H"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "lexus-tx500h",
+   "maker": "לקסוס ארהב\"",
+   "model": "LEXUS TX500H",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "LEXUS TX500H"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "tx-500h",
+   "maker": "לקסוס ארהב\"",
+   "model": "TX 500H",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "TX 500H"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "mazda-cx-6e",
+   "maker": "מזדה",
+   "model": "MAZDA CX-6E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "MAZDA CX-6E"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "amg-gle53-e",
+   "maker": "מרצדס בנץ",
+   "model": "AMG GLE53 E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "AMG GLE53 E",
+      "AMG 53 HYB 4M",
+      "AMG GLE53 SUV",
+      "AMG GLE53E 4M",
+      "AMG 53E 4MATIC",
+      "AMG GLE53 PLUS"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "gel-450-4matic",
+   "maker": "מרצדס בנץ",
+   "model": "GEL 450 4MATIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GEL 450 4MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "gle53-plus-cpe",
+   "maker": "מרצדס בנץ",
+   "model": "GLE53 PLUS CPE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GLE53 PLUS CPE",
+      "GLE53 PLUS SUV",
+      "GLE53 4M HYB CO",
+      "GLE53 HYB 4M CO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "gle53e-amg",
+   "maker": "מרצדס בנץ",
+   "model": "GLE53E AMG",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GLE53E AMG",
+      "GLE53E COUPE",
+      "GLE53E 4 MATIC",
+      "GLE53E 4M COUP",
+      "GLE53E 4M COUPE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "glecoupe-amg53e",
+   "maker": "מרצדס בנץ",
+   "model": "GLECOUPE AMG53E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GLECOUPE AMG53E"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "580e-4matic",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "580E 4MATIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "580E 4MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "amg-sl55",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "AMG SL55",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "AMG SL55",
+      "AMG GLC 53",
+      "AMG GLC53 CUPE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "glc250-electric",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC250 ELECTRIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GLC250 ELECTRIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "glc300-electric",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC300 ELECTRIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "GLC300 ELECTRIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "s450d",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "S450D",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "S450D"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "c-400-electric",
+   "maker": "מרצדס בנץ הונג",
+   "model": "C 400 ELECTRIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "C 400 ELECTRIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "caddy-cargo",
+   "maker": "פולקסווגן פולי",
+   "model": "CADDY CARGO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "CADDY CARGO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "mustang-conv",
+   "maker": "פורד",
+   "model": "MUSTANG CONV",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "MUSTANG CONV"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "mustang-conv",
+   "maker": "פורד ארהב\"",
+   "model": "MUSTANG CONV",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "MUSTANG CONV"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "lepas-l4",
+   "maker": "צ'רי",
+   "model": "LEPAS L4",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "LEPAS L4",
+      "LEPAS L6"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "kaiyi-x3-pro",
+   "maker": "קאיווי",
+   "model": "KAIYI X3 PRO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "KAIYI X3 PRO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "leon-2-0-vz",
+   "maker": "קופרה",
+   "model": "LEON 2.0 VZ",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "LEON 2.0 VZ"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "ev3",
+   "maker": "קיה",
+   "model": "EV3",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "EV3"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "ev5",
+   "maker": "קיה",
+   "model": "EV5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "EV5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "k5",
+   "maker": "קיה",
+   "model": "K5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "K5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "pv5",
+   "maker": "קיה",
+   "model": "PV5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "PV5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "renault-4",
+   "maker": "רנו",
+   "model": "RENAULT 4",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-05T13:55:48.190Z",
+     "ref": "models.json 2026-12-05",
+     "names": [
+      "RENAULT 4"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-05T13:55:48.190Z",
+   "updated": "2026-12-05T13:55:48.190Z"
+  },
+  {
+   "slug": "a3-30-sb",
+   "maker": "אאודי",
+   "model": "A3 30 SB",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "A3 30 SB",
+      "A3 35 SB",
+      "A3 35 SE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z",
+   "official_tried": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "q7-tdi-quattro",
+   "maker": "אאודי",
+   "model": "Q7 TDI QUATTRO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "Q7 TDI QUATTRO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z",
+   "official_tried": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "q9-tdi-quattro",
+   "maker": "אאודי",
+   "model": "Q9 TDI QUATTRO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אאודי (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "Q9 TDI QUATTRO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z",
+   "official_tried": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "ora-h7",
+   "maker": "אורה",
+   "model": "ORA H7",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אורה (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "ORA H7"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z",
+   "official_tried": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "g9l",
+   "maker": "אקספנג",
+   "model": "G9L",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "no official domain known for אקספנג (launches.json official_domains)",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "G9L"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z",
+   "official_tried": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "bmw-x5",
+   "maker": "ב מ וו",
+   "model": "BMW X5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "BMW X5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "m5-xdrive",
+   "maker": "ב מ וו",
+   "model": "M5 XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "M5 XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "x5-40-xdrive",
+   "maker": "ב מ וו",
+   "model": "X5 40 XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "X5 40 XDRIVE",
+      "X5 40I XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "bmw-x5",
+   "maker": "ב מ וו ארהב\"",
+   "model": "BMW X5",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "BMW X5"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "x5-40-xdrive",
+   "maker": "ב מ וו ארהב\"",
+   "model": "X5 40 XDRIVE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "X5 40 XDRIVE",
+      "X5 40I XDRIVE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "byd-shark",
+   "maker": "בי ווי די",
+   "model": "BYD SHARK",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "BYD SHARK"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "monjaro-em-i",
+   "maker": "ג'ילי",
+   "model": "MONJARO EM-I",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "MONJARO EM-I"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "xc60-t8-xlr",
+   "maker": "וולבו",
+   "model": "XC60 T8 XLR",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "XC60 T8 XLR"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "xc90-t8-xlr",
+   "maker": "וולבו",
+   "model": "XC90 T8 XLR",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "XC90 T8 XLR"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "yc",
+   "maker": "טויוטה",
+   "model": "YC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "YC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "ioniq-9",
+   "maker": "יונדאי ד. קורי",
+   "model": "IONIQ 9",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "IONIQ 9"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "m1",
+   "maker": "לנדרובר",
+   "model": "M1",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "M1"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "r-rover-p550e",
+   "maker": "לנדרובר",
+   "model": "R.ROVER P550E",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "R.ROVER P550E"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "r-rover-sport",
+   "maker": "לנדרובר סלובקי",
+   "model": "R ROVER SPORT",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "R ROVER SPORT"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "rangrover-sport",
+   "maker": "לנדרובר סלובקי",
+   "model": "RANGROVER SPORT",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "RANGROVER SPORT"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "cooper-c",
+   "maker": "מיני",
+   "model": "COOPER C",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "COOPER C"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "amg-gle-53-4mat",
+   "maker": "מרצדס בנץ",
+   "model": "AMG GLE 53 4MAT",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "AMG GLE 53 4MAT"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "gle-450",
+   "maker": "מרצדס בנץ",
+   "model": "GLE 450",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLE 450",
+      "GLE 450 4M AMG",
+      "GLE 53E 4M AMG",
+      "GLE 450E 4MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "gle63-4matcoupe",
+   "maker": "מרצדס בנץ",
+   "model": "GLE63 4MATCOUPE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLE63 4MATCOUPE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "amg-a45s-4matic",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "AMG A45S 4MATIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "AMG A45S 4MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "amgcle534matic",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "AMGCLE534MATIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "AMGCLE534MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "gla-250-plus",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLA 250 PLUS",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLA 250 PLUS"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "glc-53-4matic",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC 53 4MATIC",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLC 53 4MATIC"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "glc250eq",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC250EQ",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLC250EQ"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "glc400-eq",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC400 EQ",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLC400 EQ",
+      "GLC400 4M EQ"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "glc53-4m-coupe",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "GLC53 4M COUPE",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "GLC53 4M COUPE"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "maybach-s680",
+   "maker": "מרצדס בנץ גרמנ",
+   "model": "MAYBACH S680",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "MAYBACH S680",
+      "MAYBACH S 680"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "12cilindri",
+   "maker": "פולקסווגן טורק",
+   "model": "12CILINDRI",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "12CILINDRI"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "911-gt3-s-c",
+   "maker": "פורשה",
+   "model": "911 GT3 S/C",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "911 GT3 S/C"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "turbo-s-911",
+   "maker": "פורשה",
+   "model": "TURBO S 911",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "TURBO S 911"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "tycan",
+   "maker": "פורשה",
+   "model": "TYCAN",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "TYCAN"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "amalfi-spider",
+   "maker": "פרארי",
+   "model": "AMALFI SPIDER",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "AMALFI SPIDER"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "lepas-l4-ev",
+   "maker": "צ'רי",
+   "model": "LEPAS L4 EV",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "LEPAS L4 EV",
+      "LEPAS L6 EV"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "escalase-iq",
+   "maker": "קאדילאק",
+   "model": "ESCALASE IQ",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "ESCALASE IQ"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "escalase-iq",
+   "maker": "קאדילאק ארהב\"",
+   "model": "ESCALASE IQ",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "ESCALASE IQ"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "pv5-cargo",
+   "maker": "קיה",
+   "model": "PV5 CARGO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "PV5 CARGO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "pv5-cargo",
+   "maker": "קיה ד.",
+   "model": "PV5 CARGO",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "PV5 CARGO"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "corvette-spyder",
+   "maker": "שברולט",
+   "model": "CORVETTE SPYDER",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "CORVETTE SPYDER"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  },
+  {
+   "slug": "corvette-spyder",
+   "maker": "שברולט ארהב\"",
+   "model": "CORVETTE SPYDER",
+   "importer": "",
+   "expected": null,
+   "planned": null,
+   "unplanned": false,
+   "source_url": "",
+   "status": "signal",
+   "reason": "",
+   "signals": [
+    {
+     "kind": "ministry",
+     "at": "2026-12-24T12:00:13.698Z",
+     "ref": "models.json 2026-12-24",
+     "names": [
+      "CORVETTE SPYDER"
+     ]
+    }
+   ],
+   "first_seen": "2026-12-24T12:00:13.698Z",
+   "updated": "2026-12-24T12:00:13.698Z"
+  }
+ ]
+}

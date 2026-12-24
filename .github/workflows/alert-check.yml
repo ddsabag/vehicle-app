@@ -1,0 +1,197 @@
+name: Alert router check
+# Offline checks of the alert router (no secrets, no network): syntax, the engine's self-test (decision table, DST, partial rollout,
+# failures, privacy, CLI marker contract), the Python wrapper's self-test, the Sunday block and weekly brief tests, the Worker tests, the
+# Workers deploy self-test (Ship Tail: guards, rollback, dry mode, on its own fixtures, so normal Worker edits never turn it red), the store
+# listing self-test and files (a too-long description or a bad screenshot on next is red here, before "שחרר") and the block compare.
+# The alert-fallback.test.sh step joins with the call sites (step C).
+# Paths: router files and every call-site directory (the self-test scans call-site keys; spec 15.1).
+on:
+  pull_request:
+    paths:
+      - "trim-fix.json"
+      - "index.html"
+      - ".github/scripts/**"
+      - ".github/workflows/**"
+      - "analytics/**"
+      - "worker/**"
+      - ".github/ship-tail.json"
+      - ".github/store-listing/**"
+  push:
+    branches: [main, next]
+    paths:
+      - "trim-fix.json"
+      - "index.html"
+      - ".github/scripts/**"
+      - ".github/workflows/**"
+      - "analytics/**"
+      - "worker/**"
+      - ".github/ship-tail.json"
+      - ".github/store-listing/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Syntax
+        run: for f in .github/scripts/alert.mjs .github/scripts/waiting.mjs .github/scripts/live-watch.mjs worker/lib/alert-lib.js worker/mail/worker.js worker/uptime/worker.js worker/reviews/worker.js worker/live/worker.js; do [ ! -f "$f" ] || node --check "$f"; done
+      - name: Jobs pinned to ubuntu-24.04
+        run: "! grep -rnE '^[[:space:]]*runs-on:[[:space:]]*ubuntu-latest' .github/workflows/"
+      - name: No dispatcher or event text pasted into a run line (audit 6.12 W2-03)
+        run: node .github/scripts/run-expr-check.mjs selftest && node .github/scripts/run-expr-check.mjs
+      - name: Engine self-test
+        run: node .github/scripts/alert.mjs selftest
+      - name: Telegram texts and self-repair lists self-test (tg-text.mjs, RETRY names, the App guardian emulator-only re-run)
+        run: node .github/scripts/tg-text.mjs selftest
+      - name: Ship tail self-tests (alpha-only guard, data-rebuild skip, release notes, GA4 create-only, analytics contract)
+        run: node .github/scripts/play-alpha.mjs selftest && node .github/scripts/ga4-admin.mjs selftest
+      # the contract's other side: every event the dashboard (worker/live) and the reports (analytics/) read is still sent by the page, the
+      # app's code, worker/api or GA4 itself, so a new tile is red here before its event exists, not at the next change to the page (1 s)
+      - name: Dashboard reads still sent
+        run: node .github/scripts/analytics-flows.cjs --static
+      - name: Live goals self-test (made-up weeks; anchors, floors and caps, proposals, the kill switch, small samples)
+        run: node .github/scripts/goals-check.mjs selftest
+      - name: Store listing self-test and files (iw-IL only, Play's limits, nothing committed when Play keeps something else)
+        run: node .github/scripts/play-listing.mjs selftest && node .github/scripts/play-listing.mjs check
+      - name: Data safety self-test and file (Play's export format, sent only when it changed)
+        run: node .github/scripts/play-data-safety.mjs selftest && node .github/scripts/play-data-safety.mjs check
+      - name: Release watch self-test (reads only, new issues told once, 72 h windows)
+        run: node .github/scripts/release-watch.mjs selftest
+      - name: Production self-test (production only, 20% start, halt on a new crash, 100% 48 h after published, manual start only)
+        run: node .github/scripts/play-production.mjs selftest
+      - name: Live watch self-test (the 20.10 hang is caught, a tab closed mid-load is not)
+        run: node .github/scripts/live-watch.mjs selftest
+      - name: Pipe canary self-test (a broken analytics pipe is caught, quiet days are not, no count in the log)
+        run: node .github/scripts/pipe-canary.mjs selftest
+      - name: Data truth self-tests (no plate published, alert keys and wording, every weekly check on made-up registers)
+        run: node .github/scripts/site-data-truth.mjs --selftest && node .github/scripts/data-invariants.mjs --selftest
+      - name: Catalogue rules self-test (a whole word that ends at 12 characters is not a cut; a flagged cut stays open until handled)
+        run: node .github/scripts/catalog-rules.mjs --selftest
+      - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
+        run: node .github/scripts/trim-fix.mjs --selftest
+      - name: Model price check self-test (a price at a fraction of everybody's goes, a cheap new car and a right price beside a wrong one stay)
+        run: node .github/scripts/price-guard.mjs --selftest
+      - name: Claude API helper self-test (no key, no SDK or an API error leaves a bot as it was; a reason never carries the key)
+        run: node .github/scripts/claude.mjs --selftest
+      - name: Recall explanations self-test (the wording rules, urgency, retries with the broken rule, a batch left running, no key, ai:recalls / ai:key)
+        run: node .github/scripts/recall-explain.mjs --selftest
+      - name: Name match self-test (a suggestion holds only with the maker's models, the recall's years and the app's matcher; the second look; ai:names / ai:key)
+        run: node .github/scripts/name-match.mjs --selftest
+      - name: Deep audit self-test (the plate scrub, quotes that must be on the page and in the rows, the encryption, truth:deep / ai:audit / ai:key)
+        run: node .github/scripts/deep-audit.mjs --selftest
+      - name: Diff review self-test (only lines the change touched, the month's cap, no key or an API error skips, the usage sealed)
+        run: node .github/scripts/diff-review.mjs selftest
+      - name: Exploratory walk self-test (the tools on a fake page, the step and month caps, no key or an API error skips, the usage sealed)
+        run: node .github/scripts/explore.cjs selftest
+      - name: Visual review self-test (only the guardians' shots, an unchanged shot not sent again, the caps, no key or an API error skips, the usage sealed)
+        run: node .github/scripts/visual-review.mjs selftest
+      - name: Kit draft self-test (the week's slots, facts only from ideas.json by reference, lint violations back to the model, no key or an API error skips)
+        run: node .github/scripts/kit-draft.mjs --selftest
+      - name: Kit visual QA self-test (the posts and reel frames, low confidence apart, no key or an API error skips)
+        run: node .github/scripts/kit-qa.mjs --selftest
+      - name: Review themes self-test (tags from a fixed list, inside the encrypted snapshot only; any failure leaves the snapshot untagged)
+        run: node .github/scripts/review-themes.mjs --selftest
+      - name: Review digest self-test (Sonnet once a week; counts and versions from the tags, a line with a plate, phone or link left out)
+        run: node .github/scripts/review-digest.mjs --selftest
+      - name: Triage prep self-test (the facts of the morning triage, Haiku only when something is not clean)
+        run: node .github/scripts/triage-prep.mjs --selftest
+      - name: Alert-noise review self-test (Sundays, Sonnet once, at most 8 suggestions, nothing without a key)
+        run: node .github/scripts/alert-noise.mjs --selftest
+      - name: Settlements news reading self-test (a verdict stands only on a found source, light or full review, Opus once on a bad answer, ai:stlnews / ai:key)
+        run: node .github/scripts/settlements-ai.mjs --selftest
+      - name: Settlements weekly review self-test (the quote rule, low for press-only, coverage fixes, held items carried, stl:review / ai:stlrev / ai:key)
+        run: node .github/scripts/settlements-review.mjs --selftest
+      - name: Release guard self-test (day 1, 3 and 7 only, four guardrails, thin data not judged)
+        run: node .github/scripts/release-guard.mjs selftest
+      - name: Bots board self-test (cron words, Hebrew names of every scheduled bot in bot-names.json and worker.js)
+        run: node .github/scripts/bots-status.mjs selftest
+      - name: Sparse checkouts list every file their scripts load (2.11 break; a load inside try is optional by design)
+        run: node .github/scripts/sparse-check.mjs selftest && node .github/scripts/sparse-check.mjs
+      - name: Slot check self-test (a late scheduled run finds the backup clock's start of the same slot; the same slots as luchit-uptime)
+        run: node .github/scripts/slot-done.mjs selftest
+      - name: Claude API helper, spend counter and competitor check self-tests (fallbacks, web search fees, re-base line, a change kept only with a found source, no cost in the log)
+        run: node .github/scripts/claude.mjs --selftest && node .github/scripts/ai-usage.mjs --selftest && node .github/scripts/competitor-check.mjs --selftest
+      - name: Copy audit and release-notes drafter self-tests (a point tied to its line, the Play notes rules, fallbacks, no cost in the log)
+        run: node .github/scripts/copy-audit.mjs --selftest && node .github/scripts/notes-draft.mjs --selftest
+      - name: Anomaly review self-test (a hidden red still flags, encrypted reply, no numbers in the status, router keys)
+        run: node .github/scripts/anomaly-review.mjs --selftest && node .github/scripts/guard-explain.mjs --selftest
+      - name: Python wrapper self-test
+        run: python3 -I analytics/alert.py --selftest
+      - name: Sunday block self-test
+        run: node .github/scripts/waiting.mjs --selftest
+      - name: Weekly brief block test
+        run: python3 -I -B analytics/test_run_block.py
+      - name: Weekly report Play vitals test (the days asked end where Google's data ends)
+        run: python3 -I -B analytics/test_play_vitals.py
+      - name: Worker block test
+        run: node worker/lib/test.mjs
+      - name: Uptime Worker test
+        run: node worker/uptime/test.mjs
+      - name: Mail Worker test
+        run: node worker/mail/test.mjs
+      - name: API Worker test (the mail-sending routes keep their limits)
+        run: node worker/api/test.mjs
+      - name: og Worker test (security headers on every answer, the CSP only reported, the page unchanged)
+        run: node worker/og/test.mjs
+      - name: Forms check self-test (each page's address check, the API refusals; Site smoke test runs it live)
+        run: node .github/scripts/form-check.mjs --selftest
+      - name: Infra watch self-test (the encryption mode and the settings behind Cloudflare, a reading that failed, no counts in the public log)
+        run: node .github/scripts/infra-watch.mjs --selftest
+      - name: Cloudflare settings self-test (edge.json names no page; what is put back, and what is taken off again when the site does not answer)
+        run: node .github/scripts/edge-settings.mjs --selftest
+      - name: State loader self-test (a branch that cannot be read is not a first run)
+        run: bash .github/scripts/last-state.sh --selftest
+      - name: Flags check self-test (the flags.json judge that Site smoke test runs live)
+        run: node .github/scripts/flags-check.mjs selftest
+      - name: Reviews Worker test
+        run: node worker/reviews/test.mjs
+      - name: Workers deploy self-test
+        run: node .github/scripts/workers-deploy.mjs --selftest
+      # worker/lib/alert-lib.js: QUIET and the isDaytime body equal alert.mjs's; each Worker that already holds the block holds it byte-identical
+      - name: Worker block compare
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from "node:fs";
+          const read = f => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null);
+          const quiet = s => (/\bconst QUIET\s*=\s*(\{[^}]*\})/.exec(s) || [])[1];
+          const body = s => {   // isDaytime's body, from its opening brace to the matching one
+            const i = s.indexOf("function isDaytime(");
+            if (i < 0) return null;
+            const a = s.indexOf(") {", i) + 2;
+            for (let j = a, depth = 0; j < s.length; j++) { if (s[j] === "{") depth++; else if (s[j] === "}" && !--depth) return s.slice(a, j + 1); }
+            return null;
+          };
+          const START = "// >>> alert-lib v1", END = "// <<< alert-lib v1";
+          const block = s => { const a = s.indexOf(START), b = s.indexOf(END); return a < 0 && b < 0 ? null : a < 0 || b < a ? "broken" : s.slice(a, b + END.length); };
+          const eng = read(".github/scripts/alert.mjs"), lib = read("worker/lib/alert-lib.js");
+          let bad = 0;
+          const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
+          const ref = lib && block(lib);
+          check(ref && ref !== "broken", "worker/lib/alert-lib.js holds the alert-lib v1 block");
+          check(quiet(eng) && quiet(eng) === quiet(ref || ""), "QUIET equals alert.mjs");
+          check(body(eng) && body(eng) === body(ref || ""), "isDaytime body equals alert.mjs");
+          for (const f of ["worker/uptime/worker.js", "worker/mail/worker.js", "worker/reviews/worker.js"]) {
+            const s = read(f), b = s && block(s);
+            if (!b) { console.log(`skip ${f}: ${s ? "no alert-lib v1 block yet" : "not in the repo yet"}`); continue; }
+            check(b === ref, f + " block is byte-identical to worker/lib/alert-lib.js");
+          }
+          // worker/lib/answer-lint.mjs (the text rules the recall explanations share with the advisor's answers): each Worker that holds
+          // the answer-lint v1 block holds it byte-identical
+          const LS = "// >>> answer-lint v1", LE = "// <<< answer-lint v1";
+          const lblock = s => { const a = s.indexOf(LS), b = s.indexOf(LE); return a < 0 && b < 0 ? null : a < 0 || b < a ? "broken" : s.slice(a, b + LE.length); };
+          const lref = lblock(read("worker/lib/answer-lint.mjs") || "");
+          check(lref && lref !== "broken", "worker/lib/answer-lint.mjs holds the answer-lint v1 block");
+          for (const f of ["worker/worker.js", ...fs.readdirSync("worker", { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `worker/${d.name}/worker.js`)]) {
+            const s = read(f), b = s && lblock(s);
+            if (b) check(b === lref, f + " answer-lint block is byte-identical to worker/lib/answer-lint.mjs");
+          }
+          process.exit(bad ? 1 : 0);
+          EOF

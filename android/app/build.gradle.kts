@@ -27,6 +27,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The release build as the app guardian runs it on an emulator (app-guardian.yml): the same shrinking and the same minified page,
+        // but debuggable, so its WebView can be driven, and signed with the debug key so it installs. Never uploaded anywhere.
+        create("qa") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -40,25 +48,27 @@ android {
 
 val copyWebApp by tasks.registering(Copy::class) {
     // release builds in CI minify the page first (.github/scripts/obfuscate.mjs); otherwise the source is used
-    from(rootProject.file("build-web/index.html").takeIf { it.exists() } ?: rootProject.file("../index.html"))
+    // a minified copy older than the source is a stale leftover of an earlier build: never ship it
+    from(rootProject.file("build-web/index.html").takeIf { it.exists() && it.lastModified() >= rootProject.file("../index.html").lastModified() } ?: rootProject.file("../index.html"))
     from(rootProject.file("../market.json"))   // bundled copy, used when the site copy cannot be fetched
     from(rootProject.file("../modelstats.json"))
     from(rootProject.file("../models.json"))
-    from(rootProject.file("../service.json"))
+    from(rootProject.file("../settlements.json"))   // the settlements list; the app reads the site copy first, so a weekly update needs no release
+    from(rootProject.file("../service.bin"))   // the private service table, sealed at build time (seal-service.mjs)
     from(rootProject.file("../lib")) { into("lib") }   // libraries the page loads from its own origin (jsPDF)
     into(layout.buildDirectory.dir("generated/webassets"))
 }
 tasks.named("preBuild") { dependsOn(copyWebApp) }
 
 dependencies {
-    implementation("androidx.webkit:webkit:1.12.1")
-    implementation("androidx.core:core:1.13.1")
-    implementation("androidx.work:work-runtime:2.9.1")
+    implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.core:core:1.17.0")
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("com.google.android.play:review:2.0.2")
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("com.android.billingclient:billing:8.0.0")
-    implementation("androidx.fragment:fragment:1.8.5")
+    implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.activity:activity:1.9.3")
     implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
     implementation("com.google.firebase:firebase-analytics")

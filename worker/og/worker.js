@@ -1,7 +1,26 @@
 /* Luchit dynamic link preview (Cloudflare Worker, route luchit.app/*).
    Messaging crawlers (WhatsApp, Telegram, Facebook, X, Slack...) get og:title / og:description for
-   ?plate= and ?cmp= links; everyone else gets the page untouched. The plate is looked up once and not stored or logged.
+   ?plate= and ?cmp= links; everyone else gets the page untouched. The plate is not logged; the ministry answer for that link is held in the Cloudflare edge cache for 10 minutes (cacheTtl below) so repeated previews do not hit the ministry again.
    Needs luchit.app proxied by Cloudflare (orange cloud). */
+
+/* Short source links (marketing plan decision 1, 2026-10-19): luchit.app/go/<code> answers a 302 to the home page with the channel's
+   campaign tags, so a bio link or a post is counted by source (GA4 session source, the page's link_landing event, the Play referrer).
+   Optional ?c=<topic> becomes utm_campaign (letters, digits and _ only, as lib/cfb.js keeps them). Sources are letters only, at most 12;
+   punctuation pasted after the code (/go/fb. or /go/fb)) is ignored, and an unknown code goes to the home page. */
+const GO = {
+  tiktok: ["tiktok", "social", "bio"], ig: ["instagram", "social", "bio"], fb: ["facebook", "social", "post"], li: ["linkedin", "social", "post"],
+  yt: ["youtube", "social", "bio"], wa: ["whatsapp", "social", "message"], mail: ["newsletter", "email", "magazine"],
+  press: ["press", "referral", "article"], qr: ["qr", "print", "qr"], dealer: ["dealer", "referral", "dealer"],
+};
+function goLink(u) {
+  const m = u.pathname.toLowerCase().match(/^\/go(?:\/([a-z]*)[^a-z/]*)?\/?$/);
+  if (!m) return null;
+  const g = Object.hasOwn(GO, m[1] || "") ? GO[m[1]] : null;
+  if (!g) return new Response(null, {status: 302, headers: {location: u.origin + "/", "cache-control": "no-store"}});
+  const c = (u.searchParams.get("c") || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24) || g[2];
+  const to = `${u.origin}/?utm_source=${g[0]}&utm_medium=${g[1]}&utm_campaign=${c}`;
+  return new Response(null, {status: 302, headers: {location: to, "cache-control": "no-store"}});
+}
 const CRAWLER = /WhatsApp|TelegramBot|facebookexternalhit|Facebot|Twitterbot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|Applebot|Google-PageRenderer|Viber/i;
 const DS = "https://data.gov.il/api/3/action/datastore_search?limit=20&resource_id=";
 const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", RECALL = "36bf1404-0be4-49d2-82dc-2f1ead4a8b93", CANCELLED = "851ecab1-0622-4dbe-a6c7-f950cf82abf9";
@@ -13,44 +32,77 @@ const label = v => [clean(v.tozeret_nm).split(" ")[0], clean(v.kinuy_mishari || 
 const rows = (id, filters) => fetch(DS + id + "&filters=" + encodeURIComponent(JSON.stringify(filters)), {signal: AbortSignal.timeout(2500), cf: {cacheTtl: 600, cacheEverything: true}})
   .then(r => r.ok ? r.json() : null).then(j => j && j.success ? j.result.records : null).catch(() => null);
 
-/* the car and its most important finding: off the road, test expired, open recall, or a clean bill */
+/* The licence like licState in index.html: whole calendar days in Israel time, the expiry day itself still valid. A renewal reaches
+   the nightly register a day or two late, so a licence that ended 1-LIC_LAG days ago, or one with a last test from LIC_NEAR days before
+   the end on that is at most LIC_FRESH days old, is "unknown" (lag / renew), never "expired". */
+const LIC_LAG = 3, LIC_NEAR = 30, LIC_FRESH = 30;
+const IL = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit"});
+const ilToday = () => { const p = Object.fromEntries(IL.formatToParts(new Date()).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day) / 864e5; };
+// a register date as a day number; a zero ("0000-00-00"), pre-1950 or impossible one is no date
+const regDay = v => { const m = String(v ?? "").match(/^(\d{4})-?(\d{2})-?(\d{2})/); if (!m || +m[1] < 1950) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? d.getTime() / 864e5 : null; };
+function licKind(tokef, test) {
+  const ex = regDay(tokef); if (ex === null) return null;
+  const today = ilToday(), t = regDay(test);
+  return ex >= today ? "ok" : t !== null && t >= ex - LIC_NEAR && t >= today - LIC_FRESH ? "renew" : ex >= today - LIC_LAG ? "lag" : "bad";
+}
+
+/* the car and its most important finding: off the road, test expired or not yet seen renewed, open recall, or the test date. A preview stays in
+   the chat for good, so it never says "no open recall": the app can mark a car "maybe in a recall" that the per-car list does not hold yet, and the
+   list answers 0 rows for every plate while the ministry reloads it overnight. A clean car gets the neutral picture, not the green "no problems". */
 async function plateInfo(plate) {
   const [act, rec, can] = await Promise.all([
     rows(ACTIVE, {mispar_rechev: Number(plate)}),
     rows(RECALL, {MISPAR_RECHEV: Number(plate)}),
     rows(CANCELLED, {mispar_rechev: [plate, plate.padStart(7, "0"), plate.padStart(8, "0")]}),   // text column, zero-padded in old rows
   ]);
-  const v = (act && act[0]) || (can && can[0]); if (!v) return null;
-  const cancelled = !(act && act[0]) && !!(can && can[0]);
-  const exp = Date.parse(v.tokef_dt), testOk = !cancelled && exp ? exp >= Date.now() - 864e5 : null, nRec = rec ? rec.length : null;
+  if (act === null) return null;   // the active register did not answer: a cancelled row alone is not the car's state (data D9), so the generic preview
+  const v = act[0] || (can && can[0]); if (!v) return null;
+  const cancelled = act !== null && !act[0] && !!(can && can[0]);   // only when the active register answered and does not list the car
+  const lic = cancelled ? null : licKind(v.tokef_dt, v.mivchan_acharon_dt), nRec = rec ? rec.length : null;
+  const recs = nRec ? (nRec === 1 ? ", ריקול פתוח" : `, ${nRec} ריקולים פתוחים`) : "";
   let verdict = "", tone = "";
   if (cancelled) { verdict = "ירד מהכביש"; tone = "bad"; }
-  else if (testOk === false) { verdict = "הטסט לא בתוקף"; tone = "bad"; if (nRec) verdict += nRec === 1 ? ", ריקול פתוח" : `, ${nRec} ריקולים פתוחים`; }
-  else if (nRec) { verdict = nRec === 1 ? "ריקול פתוח אחד" : `${nRec} ריקולים פתוחים`; tone = "warn"; if (testOk) verdict = "טסט בתוקף, " + verdict; }
-  else if (testOk && nRec === 0) { verdict = "טסט בתוקף, אין ריקול פתוח"; tone = "ok"; }
+  else if (lic === "bad") { verdict = "הטסט לא בתוקף" + recs; tone = "bad"; }
+  else if (lic === "lag" || lic === "renew") { verdict = "לא ברור אם הטסט חודש" + recs; tone = "warn"; }
+  else if (nRec) { verdict = nRec === 1 ? "ריקול פתוח אחד" : `${nRec} ריקולים פתוחים`; tone = "warn"; if (lic === "ok") verdict = "טסט בתוקף, " + verdict; }
+  else if (lic === "ok") { const m = String(v.tokef_dt || "").match(/^(\d{4})-?(\d{2})/); verdict = m ? `טסט בתוקף עד ${m[2]}/${m[1].slice(2)}` : "טסט בתוקף"; }
   return {label: label(v), fuel: clean(v.sug_delek_nm), color: clean(v.tzeva_rechev), verdict, tone};
 }
-function cmpInfo(code) {
+/* a compare link: ?cmp=<base64 JSON> (items {p: plate} or {m: model fields}) or ?compare=<plate or model token, comma separated>. A plate is named
+   by its car (the first 3, in parallel, inside the same 2.5 s budget) and never printed; a model token is "דגם". */
+async function cmpInfo(code, plain) {
+  let items;
   try {
-    const t = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
-    const items = JSON.parse(decodeURIComponent(escape(t)));
-    if (!Array.isArray(items) || !items.length) return null;
-    const names = items.slice(0, 6).map(it => it.m ? label(Object.fromEntries(CMP_KEYS.map((k, i) => [k, it.m[i]]))) : it.p ? "רכב " + String(it.p).replace(/\D/g, "") : "").filter(Boolean);
-    return {n: items.length, names};
+    if (plain) items = code.split(",").slice(0, 6).map(x => /^\d{5,8}$/.test(x.trim()) ? {p: x.trim()} : x.trim() ? {t: 1} : null).filter(Boolean);
+    else { const j = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, "+").replace(/_/g, "/"))))); items = Array.isArray(j) ? j : []; }
   } catch { return null; }
+  if (!items.length || items.length > 6) return null;
+  let asked = 0;
+  const names = await Promise.all(items.map(async it => {
+    if (it.m) return label(Object.fromEntries(CMP_KEYS.map((k, i) => [k, it.m[i]])));
+    const p = String(it.p || "").replace(/\D/g, "");
+    if (p.length >= 5 && p.length <= 8 && asked++ < 3) { const r = await rows(ACTIVE, {mispar_rechev: Number(p)}); if (r && r[0]) return label(r[0]); }
+    return it.p ? "רכב" : "דגם";
+  }));
+  return {n: items.length, names};
 }
 
 export default {
   async fetch(req, env, ctx) {
-    const res = await fetch(req);
     const u = new URL(req.url);
-    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return res;
+    const go = (req.method === "GET" || req.method === "HEAD") && /^\/go/i.test(u.pathname) && goLink(u);
+    if (go) return versioned(go, env);
+    const res = await fetch(req);
+    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res);
     const plate = (u.searchParams.get("plate") || "").replace(/\D/g, "");
-    const cmp = u.searchParams.get("cmp");
+    const cmp = u.searchParams.get("cmp"), compare = u.searchParams.get("compare");
     let title, desc, image;
-    if (cmp && cmp.length < 4000) {
-      const c = cmpInfo(cmp);
-      if (c) { title = `השוואת ${c.n} רכבים בלוחית`; desc = c.names.join(" מול ") + ". עלות, אמינות וירידת ערך, זה לצד זה."; }
+    if ((cmp && cmp.length < 4000) || (compare && compare.length < 400)) {
+      const c = await cmpInfo(cmp || compare, !cmp);
+      if (c) { title = `השוואת ${c.n} רכבים בלוחית`; desc = (c.names.some(n => n !== "רכב" && n !== "דגם") ? c.names.join(" מול ") + ". " : "") + "טסט, ריקולים, ק״מ ומפרט זה לצד זה, ממאגרי משרד התחבורה."; }
+    } else if (plate.replace(/^0+/, "") === "7654321") {   // the app's built-in sample car (DEMO_PLATE): no register holds it, so it is never looked up
+      title = "רכב לדוגמה · בדיקת רכב בלוחית";
+      desc = "דוח לדוגמה עם נתונים להמחשה. בודקים כל רכב לפי מספר רישוי: בעלויות, טסט, ריקולים וק״מ ממאגרי משרד התחבורה.";
     } else if (plate.length >= 5 && plate.length <= 8) {
       const p = await plateInfo(plate);
       if (p) {
@@ -59,9 +111,9 @@ export default {
         if (p.tone) image = `${u.origin}/og-${p.tone}.png`;
       }
     }
-    if (!title) return res;
+    if (!title) return secured(res);
     const set = (prop, val) => ({element(e) { e.setAttribute("content", val); }});
-    return new HTMLRewriter()
+    const out = new HTMLRewriter()
       .on('meta[property="og:title"]', set("t", title))
       .on('meta[name="twitter:title"]', set("t", title))
       .on('meta[property="og:description"]', set("d", desc))
@@ -71,5 +123,30 @@ export default {
       .on('meta[name="twitter:image"]', set("i", image || u.origin + "/og.png"))
       .on('meta[property="og:image:alt"]', set("a", image ? "דוח רכב בלוחית" : "לוחית, בדיקת רכב לפי מספר"))
       .transform(res);
+    return secured(versioned(out, env));
   },
 };
+
+// Security headers on every answer (CEO review 12.11.2026, F2): GitHub Pages cannot set them. Nothing users see changes: the CSP is
+// Report-Only (the browser only notes what it would block), and the other three are the standard safe values. Enforce the CSP after
+// 22.11 and two weeks of clean reports. A header the origin already sends is kept as it is.
+export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net static.cloudflareinsights.com",
+  "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
+  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
+export function secured(r) {
+  let out;
+  try { out = new Response(r.body, r); } catch { return r; }   // an answer that cannot be copied goes out untouched
+  for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", CSP);
+  return out;
+}
+
+// which version answered (binding CF_VERSION_METADATA in wrangler.toml): the Workers deploy check waits for the new one
+function versioned(r, env) {
+  const id = env?.CF_VERSION_METADATA?.id;
+  if (!id) return r;
+  const named = new Response(r.body, r);
+  named.headers.set("x-luchit-version", id);
+  return named;
+}

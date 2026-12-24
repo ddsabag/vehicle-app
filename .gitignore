@@ -1,6 +1,7 @@
 android/build-web/
 .github/scripts/node_modules
 service.json
+service.bin
 *.jks
 *.keystore
 keystore.properties
@@ -12,3 +13,6 @@ __pycache__/
 out/
 ui-shots/
 ui-baseline/
+ui-flows/
+cat-data/
+analytics-flows/

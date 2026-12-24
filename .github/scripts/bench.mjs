@@ -1,10 +1,11 @@
 // Times the ministry API the way the app uses it (runs on GitHub; data.gov.il is not reachable from the dev container).
 import fs from "node:fs";
+import {probePlates} from "./datasets.mjs";
 const html = fs.readFileSync("index.html", "utf8");
 const block = html.slice(html.indexOf("const PLATE_SETS"), html.indexOf("const MODEL_SETS"));
 const sets = [...block.matchAll(/\{key:"([^"]+)",\s*id:"([0-9a-f-]{36})"([^}]*)\}/g)].map(m => ({key: m[1], id: m[2], field: (m[3].match(/field:"([^"]+)"/) || [])[1] || "mispar_rechev", pad: /pad:true/.test(m[3])}));
 const API = "https://data.gov.il/api/3/action/datastore_search";
-const plates = (process.env.PLATES || "75350003,46644401").split(",");
+const plates = probePlates(process.env.PLATES);   // the app's public example plate (EXAMPLE_PLATE) unless another example plate is given
 const ms = () => Number(process.hrtime.bigint() / 1000000n);
 async function q(id, filters, limit = 100, extra = {}) {
   const t = ms();
@@ -15,8 +16,8 @@ async function q(id, filters, limit = 100, extra = {}) {
   } catch (e) { return {ms: ms() - t, status: "ERR " + e.message, rows: -1, bytes: 0}; }
 }
 const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
-for (const plate of plates) {
-  console.log(`\n===== plate ${plate} =====`);
+for (const [pi, plate] of plates.entries()) {
+  console.log(`\n===== plate #${pi + 1} =====`);   // the number itself never goes to the log
   console.log("-- one request per dataset, string form vs number form (3 reps each), median ms");
   for (const s of sets) {
     const a = [], b = []; let ra = 0, rb = 0;
@@ -26,7 +27,7 @@ for (const plate of plates) {
   console.log("-- whole lookup, all datasets in parallel with the app's retry forms (5 runs)");
   for (let i = 0; i < 5; i++) {
     const t = ms(); let reqs = 0;
-    await Promise.all(sets.map(async s => { const forms = [plate, Number(plate)]; if (s.pad) forms.push(plate.padStart(7, "0"), plate.padStart(8, "0")); for (const v of [...new Set(forms)]) { reqs++; const x = await q(s.id, {[s.field]: v}); if (x.rows > 0) break; } }));
+    await Promise.all(sets.map(async s => { const forms = s.pad ? [plate, plate.padStart(7, "0"), plate.padStart(8, "0")] : [plate]; for (const v of [...new Set(forms)]) { reqs++; const x = await q(s.id, {[s.field]: v}); if (x.rows > 0) break; } }));
     console.log(`run ${i + 1}: ${ms() - t}ms, ${reqs} requests`);
   }
   console.log("-- same, but only the first form per dataset (what a learned form would cost)");

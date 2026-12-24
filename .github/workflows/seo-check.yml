@@ -1,7 +1,10 @@
 name: SEO check
+# Push: only main, next and seo-auto (staged SEO changes), and only when site files or the SEO scripts change.
+# pull_request stays unfiltered: it is the only check on the Dependabot gradle/pip PRs (see dependabot.yml).
 on:
   push:
-    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/**", ".github/workflows/seo-check.yml"]
+    branches: [main, next, seo-auto]
+    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/seo-check.mjs", ".github/scripts/pages.mjs", ".github/scripts/landing.mjs", ".github/scripts/brands.mjs", ".github/scripts/model-recalls.mjs", ".github/scripts/index-guard.mjs", ".github/scripts/magazine-ai.mjs", ".github/scripts/model-answers.mjs", "model-answers.json", ".github/scripts/seo-weekly.mjs", ".github/scripts/claude.mjs", ".github/workflows/seo-check.yml"]
   pull_request:
   schedule:
     - cron: "30 5 * * 1"   # Mondays: also probe the live site
@@ -10,25 +13,46 @@ permissions:
   contents: read
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 20 }
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs
-      # the committed model pages and sitemap must equal what the generator produces (keeps lastmod/sitemap honest)
-      - name: Generated files are up to date
+      # the home FAQ: the static section crawlers read and the FAQPage JSON-LD must say the same
+      - name: FAQ parity
+        run: node .github/scripts/faq-parity.mjs
+      # the index guard (seo-data.mjs): when Google dropped pages, and when the alert's pages are back so the router can close it
+      - name: Index guard self-test
+        run: node .github/scripts/index-guard.mjs selftest
+      # the monthly article's prose from Claude (magazine-ai.mjs, offline through a fake API): a good draft is used with the data's title, a
+      # rejected one is asked once more, and no key, an API error or a refusal leaves the template; ai:key only for the key or the credit
+      - name: Magazine prose self-test
+        run: node .github/scripts/magazine-ai.mjs --selftest && node .github/scripts/magazine-style.mjs --selftest
+      - name: Model page summaries self-test
+        run: node .github/scripts/model-answers.mjs --selftest
+      - name: Weekly SEO analysis self-test
+        run: node .github/scripts/seo-weekly.mjs --selftest
+      # the ministry's recall lists per maker (catalog-data branch, catalog.yml) for the model pages' recall section (model-recalls.mjs);
+      # without them pages.mjs builds the pages without that section and prints a warning
+      - name: Recall lists for the model pages
         run: |
+          git fetch -q --depth 1 origin catalog-data && mkdir -p cat-data && git archive FETCH_HEAD r meta.json | tar -x -C cat-data \
+            || echo "::warning::catalog-data could not be read: the model pages are built without their recall section"
+      # smoke run of the page generators (pages.mjs + landing.mjs + brands.mjs) followed by the same lint, the pair magazine.yml runs before it
+      # publishes on the 6th: a crash or a lint error fails here first. Output stays in this checkout (the committed pages drift from it by design).
+      - name: Page generators run
+        run: |
+          node .github/scripts/model-recalls.mjs selftest
           node .github/scripts/pages.mjs
-          if ! git diff --quiet -- model sitemap.xml guide; then
-            echo "::warning::model pages / sitemap.xml differ from the generator output; run: node .github/scripts/pages.mjs"
-            git diff --stat -- model sitemap.xml guide | tail -5
-          fi
+          node .github/scripts/seo-check.mjs
   live:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Probe live URLs
         run: |

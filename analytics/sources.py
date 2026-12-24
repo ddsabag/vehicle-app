@@ -6,7 +6,8 @@
   Brevo (mailing list size, signups, last campaign) needs BREVO_API_KEY (or BREVO_KEY) + BREVO_LIST_ID
 """
 import json, os, time, urllib.parse, urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 
 def _http(url, data=None, headers=None, timeout=60):
@@ -26,7 +27,8 @@ def search_console(per, cfg):
     site = cfg["sources"]["search_console_site"]
     s = _google_session(["https://www.googleapis.com/auth/webmasters.readonly"])
     url = f"https://www.googleapis.com/webmasters/v3/sites/{urllib.parse.quote(site, safe='')}/searchAnalytics/query"
-    lag = timedelta(days=3)   # Search Console numbers arrive 2-3 days late
+    # Search Console numbers arrive 2-3 days late: the week ends 3 days before the report's day, the same week the live dashboard shows
+    lag = timedelta(days=2)
     def q(a, b, dims=None, limit=10):
         body = {"startDate": (a - lag).isoformat(), "endDate": (b - lag).isoformat(), "rowLimit": limit}
         if dims: body["dimensions"] = dims
@@ -46,16 +48,24 @@ def search_console(per, cfg):
     # 28 days of queries with position and CTR, for the opportunity finder (analytics/insights.py)
     wide = [{"query": r["keys"][0], "clicks": int(r["clicks"]), "impressions": int(r["impressions"]), "position": round(r["position"], 1)}
             for r in q(per["end"] - timedelta(days=27), per["end"], ["query"], 500)]
-    return {"cur": tot(per["start"], per["end"]), "prev": tot(per["prev_start"], per["prev_end"]), "queries": top, "pages": pages, "sections": sections, "wide": wide}
+    return {"cur": tot(per["start"], per["end"]), "prev": tot(per["prev_start"], per["prev_end"]), "queries": top, "pages": pages, "sections": sections, "wide": wide,
+            "range": [(per["start"] - lag).isoformat(), (per["end"] - lag).isoformat()]}
+
+
+def il_start(d):
+    """The first moment of an Israel calendar day, as UTC (the report's weeks are Israel days, like GA4's)."""
+    return datetime(d.year, d.month, d.day, tzinfo=ZoneInfo("Asia/Jerusalem")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def cloudflare(per, cfg):
-    tok, acc, tag = os.environ["CF_API_TOKEN"], os.environ["CF_ACCOUNT_ID"], cfg["sources"]["cloudflare_site_tag"]
+    """Both Web Analytics sites of luchit.app (the home page's own beacon and the one Cloudflare adds to every page: a page reports through one
+    of them only), without the owner's /live screen and without automated browsers (headless Chrome, which only the added beacon counts)."""
+    tok, acc, tags = os.environ["CF_API_TOKEN"], os.environ["CF_ACCOUNT_ID"], cfg["sources"]["cloudflare_site_tags"]
     def gql(a, b, grouped):
         dim = "dimensions{requestPath}" if grouped else ""
         qry = ("query($acc:String!,$f:AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject){viewer{accounts(filter:{accountTag:$acc}){"
                f"rumPageloadEventsAdaptiveGroups(filter:$f,limit:{300 if grouped else 1},orderBy:[count_DESC]){{count sum{{visits}} {dim}}}}}}}}}")
-        f = {"AND": [{"datetime_geq": a.isoformat() + "T00:00:00Z", "datetime_leq": (b + timedelta(days=1)).isoformat() + "T00:00:00Z"}, {"siteTag": tag}]}
+        f = {"AND": [{"datetime_geq": il_start(a), "datetime_lt": il_start(b + timedelta(days=1))}, {"siteTag_in": tags}, {"requestPath_notlike": "/live%"}, {"userAgentBrowser_neq": "ChromeHeadless"}]}
         r = _http("https://api.cloudflare.com/client/v4/graphql", json.dumps({"query": qry, "variables": {"acc": acc, "f": f}}).encode(),
                   {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
         if r.get("errors"): raise RuntimeError(str(r["errors"])[:160])
@@ -71,33 +81,58 @@ def cloudflare(per, cfg):
     return {"cur": total(per["start"], per["end"]), "prev": total(per["prev_start"], per["prev_end"]), "sections": parts}
 
 
-def psi(per, cfg):
+# the Lighthouse opportunities a page most often has, in plain Hebrew; any other one keeps its English title
+FIX_HE = {"unused-javascript": "להוריד קוד JavaScript שלא בשימוש בדף", "render-blocking-resources": "לטעון אחרי הציור את מה שחוסם אותו",
+          "unused-css-rules": "להוריד CSS שלא בשימוש", "modern-image-formats": "תמונות בפורמט קל יותר", "uses-optimized-images": "לכווץ תמונות",
+          "offscreen-images": "לטעון תמונות רק כשמגיעים אליהן", "uses-text-compression": "לדחוס את הקבצים", "server-response-time": "תשובה מהירה יותר מהשרת"}
+
+
+def psi_run(u):
+    q = {"url": u, "strategy": "mobile", "category": "performance"}
+    if os.environ.get("PSI_API_KEY"): q["key"] = os.environ["PSI_API_KEY"]
+    for wait in (0, 20, 45):    # PageSpeed answers 429 when called without a key; a short backoff usually gets through
+        time.sleep(wait)
+        try: return _http("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + urllib.parse.urlencode(q), timeout=120)
+        except Exception as e:
+            if "429" not in str(e): raise
+    raise RuntimeError("PageSpeed מגביל בקשות בלי מפתח (429). הוסיפו סוד PSI_API_KEY, בחינם")
+
+
+def psi(per, cfg, runs=3):
+    """Mobile lab speed per URL: the median of 3 runs, since one run moves by up to 10 points (25.10: the home page gave 84, 93, 84),
+    plus the opportunity that saves the most time, so a slow page comes with what to fix."""
     out = []
     for u in cfg["sources"]["psi_urls"]:
-        q = {"url": u, "strategy": "mobile", "category": "performance"}
-        if os.environ.get("PSI_API_KEY"): q["key"] = os.environ["PSI_API_KEY"]
-        j = None
-        for wait in (0, 20, 45):    # PageSpeed answers 429 when called without a key; a short backoff usually gets through
-            time.sleep(wait)
-            try: j = _http("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + urllib.parse.urlencode(q), timeout=120); break
-            except Exception as e:
-                if "429" not in str(e): raise
-        if j is None: raise RuntimeError("PageSpeed מגביל בקשות בלי מפתח (429). הוסיפו סוד PSI_API_KEY, בחינם")
-        lh = j["lighthouseResult"]; a = lh["audits"]
-        out.append({"url": u, "score": round(lh["categories"]["performance"]["score"] * 100), "lcp": round(a["largest-contentful-paint"]["numericValue"] / 1000, 1),
-                    "cls": round(a["cumulative-layout-shift"]["numericValue"], 3), "tbt": round(a["total-blocking-time"]["numericValue"])})
+        rs = []
+        for _ in range(runs):
+            lh = psi_run(u)["lighthouseResult"]; a = lh["audits"]
+            ops = sorted(((k, (v.get("details") or {}).get("overallSavingsMs") or 0) for k, v in a.items()), key=lambda x: -x[1])
+            rs.append({"score": round(lh["categories"]["performance"]["score"] * 100), "lcp": round(a["largest-contentful-paint"]["numericValue"] / 1000, 1),
+                       "cls": round(a["cumulative-layout-shift"]["numericValue"], 3), "tbt": round(a["total-blocking-time"]["numericValue"]),
+                       "fix": FIX_HE.get(ops[0][0], a[ops[0][0]].get("title", ops[0][0])) if ops and ops[0][1] >= 300 else None})
+        rs.sort(key=lambda r: r["score"])
+        out.append({"url": u, "runs": [r["score"] for r in rs], **rs[len(rs) // 2]})
     return out
 
 
 def play_vitals(per, cfg):
     pkg = os.environ.get("PLAY_PACKAGE") or cfg["sources"]["play_package"]
     s = _google_session(["https://www.googleapis.com/auth/playdeveloperreporting"])
+    base = f"https://playdeveloperreporting.googleapis.com/v1beta1/apps/{pkg}"
     def day(d): return {"year": d.year, "month": d.month, "day": d.day}
-    end = per["end"] - timedelta(days=2)    # vitals arrive a couple of days late
     def metric(kind, names):
-        body = {"timelineSpec": {"aggregationPeriod": "DAILY", "startTime": {**day(end - timedelta(days=6)), "timeZone": {"id": "America/Los_Angeles"}},
-                                 "endTime": {**day(end + timedelta(days=1)), "timeZone": {"id": "America/Los_Angeles"}}}, "metrics": names + ["distinctUsers"]}
-        r = s.post(f"https://playdeveloperreporting.googleapis.com/v1beta1/apps/{pkg}/{kind}:query", json=body, timeout=60); r.raise_for_status()
+        # vitals arrive days late, and the newest day Google has computed moves: ask the set itself (a fixed "two days ago" answered 400
+        # whenever it was ahead of the data, as on 25.10); the 7 days end there, at the latest the day before the report's last day
+        end = per["end"] - timedelta(days=1)    # exclusive
+        try:
+            f = s.get(f"{base}/{kind}", timeout=30)
+            le = next((x.get("latestEndTime") for x in (f.json().get("freshnessInfo") or {}).get("freshnesses") or [] if x.get("aggregationPeriod") == "DAILY"), None) if f.ok else None
+            if le and le.get("year"): end = min(end, date(le["year"], le["month"], le["day"]))
+        except Exception: pass
+        body = {"timelineSpec": {"aggregationPeriod": "DAILY", "startTime": {**day(end - timedelta(days=7)), "timeZone": {"id": "America/Los_Angeles"}},
+                                 "endTime": {**day(end), "timeZone": {"id": "America/Los_Angeles"}}}, "metrics": names + ["distinctUsers"]}
+        r = s.post(f"{base}/{kind}:query", json=body, timeout=60)
+        if not r.ok: raise RuntimeError(f"{kind} {r.status_code} {' '.join(r.text.split())[:150]}")    # Google's reason, no numbers
         w = u = 0.0
         for row in r.json().get("rows", []):
             m = {x["metric"]: float(x["decimalValue"]["value"]) for x in row.get("metrics", []) if "decimalValue" in x}
@@ -141,6 +176,9 @@ def brevo(per, cfg):
     return {"total": total, "new": {"cur": new_cur, "prev": new_prev}, "lost": {"cur": lost(per["start"], per["end"]), "prev": lost(per["prev_start"], per["prev_end"])}, "last": last}
 
 
+SRC_HE = {"search_console": "חיפוש בגוגל (Search Console)", "cloudflare": "ביקורי האתר (Cloudflare)", "psi": "מהירות האתר", "brevo": "דיוור (Brevo)", "play": "Google Play"}
+
+
 def collect_all(per, cfg):
     """Returns ({source: data}, [notes]) for every source whose secrets are present."""
     res, notes = {}, []
@@ -148,7 +186,7 @@ def collect_all(per, cfg):
     plan = [("search_console", search_console, have_sa), ("cloudflare", cloudflare, bool(os.environ.get("CF_API_TOKEN") and os.environ.get("CF_ACCOUNT_ID"))),
             ("psi", psi, True), ("brevo", brevo, bool((os.environ.get("BREVO_API_KEY") or os.environ.get("BREVO_KEY")) and os.environ.get("BREVO_LIST_ID"))), ("play", play_vitals, have_sa and os.environ.get("PLAY_VITALS", "1") != "0")]
     for name, fn, on in plan:
-        if not on: (notes.append(f"המקור {name} לא הוגדר, ולכן לא נכלל.") if name != "brevo" else None); continue
+        if not on: (notes.append(f"המקור {SRC_HE.get(name, name)} לא הוגדר, ולכן לא נכלל.") if name != "brevo" else None); continue
         try: res[name] = fn(per, cfg)
         except Exception as e:
             import sys; print(f"source {name} failed: {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)    # technical detail stays in the Actions log, never in the report

@@ -1,30 +1,48 @@
 name: Back-on-road detector
-# Monthly: compares the active register with last month's snapshot and keeps the plates that left the road and came back,
-# as small shards on the zombie-data branch (the app reads only the shard for the plate it shows).
+# Monthly: compares the active register with last month's snapshot and keeps the plates that left the road and came back (zombie-detector.mjs).
+# Its files are history that cannot be read again later, and real plates (constitution rule 10), so since 12.2026 they live in one place only:
+# the PRIVATE repository ddsabag/luchit-history, on a branch of its own, zombie (the km archive of vanished.yml writes to main there, sometimes on
+# the same morning), with the HISTORY_TOKEN secret. Every month is a commit, so a bad month can be undone. The log prints counts only.
+# Before that: the public zombie-data branch (snapshots to 22.11.2026, flagged plates to 6.12.2026), then an Actions cache, which GitHub drops after
+# 7 days without a read, so a weekly run had to keep it alive. zombie-data is not written any more.
+# The app does not read the flagged plates (index.html ZOMBIE_ON=false). Turning it back on needs a private way to serve one plate (a Worker).
+# No access to the private repository = red before the long read, and nothing is lost: the next run compares with the last month that was kept.
 on:
   schedule:
-    - cron: "10 4 3 * *"
+    # 07:07 UTC (10:07 Israel summer time, 09:07 winter; off the full hour, when GitHub delays or drops the most scheduled runs): a failure alert never comes at night, and the heavy pull stays clear of the
+    # 04:00-04:30 data.gov.il latency checks (data health, data guard, infra watch)
+    - cron: "7 7 3 * *"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency: zombie
 jobs:
   detect:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Load last month's state
+      - name: Load the history from the private repository
+        env:
+          HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
         run: |
-          git clone -q --depth 1 --branch zombie-data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" zombie-out || mkdir -p zombie-out
-          rm -rf zombie-out/.git
+          git clone -q --depth 1 --branch zombie "https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git" zombie-out \
+            || { echo "::error::no access to the private repository luchit-history (HISTORY_TOKEN missing or expired), or its branch zombie is gone"; exit 1; }
+          # without last month's files the detector would start again from nothing, so a missing one stops the run
+          for f in meta.json state/active.u32.gz state/gone.bin.gz z; do
+            test -s "zombie-out/$f" || test -d "zombie-out/$f" || { echo "::error::$f is missing from the private repository"; exit 1; }
+          done
+          echo "loaded: $(cat zombie-out/meta.json)"
       - run: node --max-old-space-size=6144 .github/scripts/zombie-detector.mjs
         env:
           DIR: zombie-out
-      - name: Publish on the zombie-data branch
+      - name: Keep this month in the private repository
         run: |
-          cd zombie-out && git init -q && git checkout -q -b zombie-data && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Back-on-road snapshot $(date -u +%F)"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" zombie-data
+          cd zombie-out && git add -A
+          if git diff --cached --quiet; then echo "nothing new to keep"; exit 0; fi
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Back on the road $(date -u +%F)"
+          git push -q origin HEAD:zombie || { sleep 30; git push -q origin HEAD:zombie; }
+          echo "kept: $(cat meta.json)"
