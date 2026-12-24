@@ -19,7 +19,7 @@ final class ClipText {
     private static final Pattern LINK = Pattern.compile("(?:https?://|www\\.)\\S+", Pattern.CASE_INSENSITIVE);
     private static final Pattern PLATE = Pattern.compile("[?&]plate=([0-9]{5,8})(?![0-9])");
     private static final Pattern WORD = Pattern.compile("[^0-9\\s.,:/\\u20aa-]+");
-    private static final Pattern KEEP = Pattern.compile("רכב|רישוי|לוחית|מספר|טל|נייד|פלאפון|קוד|ש.?ח|ק.?מ|phone|tel|code", Pattern.CASE_INSENSITIVE);
+    private static final Pattern KEEP = Pattern.compile("רכב|רישוי|לוחית|מספר|טל|נייד|פלאפון|קוד|מחיר|שקל|ש.?ח|ק.?מ|phone|tel|code", Pattern.CASE_INSENSITIVE);
     private static final Pattern LATIN = Pattern.compile("[A-Za-z_]");
 
     static String mask(CharSequence text) {

@@ -22,12 +22,14 @@ const P = "7654321", CASES = [
   ["a date with hyphens first", "טסט עד 12-03-2027, מספר 76-543-21", P], ["a date with dots first", "טסט עד 12.03.2027, מספר 76-543-21", P], ["year and km", "קורולה 2019 85,000 ק״מ, 76-543-21", P],
   ["a price with a comma", "מחיר 85,000 ₪ לוחית 76-543-21", P], ["a price without one", "מחיר 85000 ש״ח לוחית 76-543-21", P], ["our own link", "https://luchit.app/?plate=7654321&s=wa", P], ["our own link in a message", "תראו https://luchit.app/?plate=7654321&s=wa&v=3 שווה", P],
   ["a link before the number", "https://example.com/item/99887766 מספר 76-543-21", P], ["a code before the number", "קוד 482913, רכב 76-543-21", P],
+  ["km right before the number", "45,000 ק״מ 76-543-21", P], ["a price right before the number", "85,000 ₪ 7654321", P], ["a phone with a space first", "050 4444444 דני, רכב 7654321", P], ["a date, then the bare number", "טסט עד 12/03 7654321", P], ["second hand, then the bare number", "מאזדה 3 יד 2 7654321", P],
+  ["a phone with a space", "להתקשר 050 4444444", null], ["an office phone with a space", "משרד 03 4444444", null], ["a phone from abroad with spaces", "+972 50 4444444", null], ["a price in one run of digits", "מחיר 1250000 שקל", null], ["a price and nothing after it", "מחיר: 1250000", null], ["shekels after it", "רק 1250000 שקלים", null],
   ["an ad without a plate: 208 2020", "פיג'ו 208 2020 יד 2, 50,000 ק״מ", null], ["an ad without a plate: 320 2018", "ב.מ.וו 320 2018 שמורה", null], ["an ad without a plate: 500 2019", "פיאט 500 2019 במצב מצוין", null], ["an ad without a plate: 2019 120", "קורולה 2019 120 אלף ק״מ", null],
   ["an ad with a phone from abroad", "מאזדה 3 2018 יד 2 +972 50-444-4444", null], ["an ad with a phone", "מאזדה 3 שנת 2018 יד 2 נייד 050-4444444", null], ["a phone without its word", "מאזדה 3 שנת 2018 יד 2 050-4444444 דני", null],
   ["a chassis number", "KMHD381BBHU123456", null], ["a one-time code", "קוד האימות שלך: 482913", null], ["a one-time code in English", "Your code is 482913", null], ["a link with a number", "https://example.com/item/7654321", null], ["words only", "סיסמה: Aa!bcDEf", null], ["nothing", "", null],
 ];
 // a word that left the clipboard as it was: only these may
-const MAY = /^(?:[xא]|.*(?:רכב|רישוי|לוחית|מספר|טל|נייד|פלאפון|קוד|ש.?ח|ק.?מ|phone|tel|code).*)$/i;
+const MAY = /^(?:[xא]|.*(?:רכב|רישוי|לוחית|מספר|טל|נייד|פלאפון|קוד|מחיר|שקל|ש.?ח|ק.?מ|phone|tel|code).*)$/i;
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clip-text-"));
 fs.writeFileSync(path.join(dir, "ClipTextRun.java"), `package com.ddsabag.pratirechev;
