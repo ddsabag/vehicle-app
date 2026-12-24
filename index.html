@@ -8352,9 +8352,9 @@ function msCard(D){
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole)
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
-  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["רכבים עם ריקול פתוח, מכל 1,000", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, vs(c.rec, avg.rec)]);
+  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["רכבים עם ריקול פתוח, מכל 1,000", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, ""]);   // no colour: a repair campaign still open says nothing bad of a model or its importer
   // no sentence sums the figures up ("better than average in every measure"): they are two registers' counts, not a measure of how reliable a model is (audit 24.12.2026)
-  return card("איך הדגם הזה מחזיק", "chart", "teal", `<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. ירוק: טוב מהממוצע, אדום: פחות טוב, בלי צבע: קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
+  return card("איך הדגם הזה מחזיק", "chart", "teal", `<table class="dtab mst">${rows.map(([a, b, n, k]) => `<tr><td>${a}</td><td><b>${b}</b></td><td><small class="${k}">${n}</small></td></tr>`).join("")}</table><p class="note">הנתונים של ${fmtN(all)} רכבים משנתון ${c.year} ${c.fam ? `של כל גרסאות ${esc(c.fam)}` : "של הדגם"}, מול הממוצע של כל הדגמים מאותו שנתון. הצבע הוא בירידה מהכביש ובק״מ בלבד: ירוק טוב מהממוצע, אדום פחות טוב, בלי צבע קרוב לממוצע. מבוסס על מאגרי משרד התחבורה, עד כמה שהם מתעדים.</p>`);
 }
 function fillModelStats(){
   const el = document.getElementById("mstat"); if (!el || !current) return;
