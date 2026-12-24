@@ -200,6 +200,23 @@ async function attach(timeout = 30000) {
     await sleep(400);
   }
 }
+// the app's window has the input focus (22.12, API 35, 411-f100, twice in one day, both on the first start after the emulator booted: the
+// first journey took twice its time, its four screens were black, bars 0,0,0, and the first Back ended in an ANR "Application does not
+// have a focused window", while the page itself ran behind). A start whose window does not get the focus within 10 s failed, like one
+// whose page closed: the first start of a phone setting gets its second try, and elsewhere it is the phone's, not the app's. Another
+// app's dialog that holds the focus is cleared first (clearDialogs). f.on is what held the focus, for the log
+const focusNow = () => (sh("dumpsys window | grep -m1 mCurrentFocus").match(/mCurrentFocus=(.*)$/m) || [])[1] || "nothing";
+async function focusWait(ms = 10000) {
+  const t0 = Date.now();
+  let on = focusNow(), first = on;
+  while (!on.includes(`${PKG}/`)) {
+    if (Date.now() - t0 > ms) return { ok: false, s: ((Date.now() - t0) / 1000).toFixed(1), on: on.trim().slice(0, 120) };
+    clearDialogs();
+    await sleep(250);
+    on = focusNow();
+  }
+  return { ok: true, s: first === on ? 0 : ((Date.now() - t0) / 1000).toFixed(1), on: first.trim().slice(0, 120) };
+}
 const READY = "#homeMark, #chead .mini-plate, #carsHead, #alertsHead";
 async function launch({ clear = false, extra = "" } = {}) {
   const t0 = Date.now();
@@ -213,7 +230,9 @@ async function launch({ clear = false, extra = "" } = {}) {
   // the system can stop the app while it starts (4.11, API 31: the emulator's first start of 411-extra stopped responding outside the
   // app's code, and its page had closed by the time the WebView held still): that start failed, like one that never showed its page
   if (page.isClosed()) throw new Error(`the app's page has been closed as it started (app pid ${pidOf() || "none"}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-  log(`launched${clear ? " (fresh install state)" : ""}, pid ${pidOf()}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const f = await focusWait();
+  if (!f.ok) throw new Error(`the app's window did not get the focus as it started (after ${f.s} s the focus was on ${f.on}; app pid ${pidOf() || "none"}, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  log(`launched${clear ? " (fresh install state)" : ""}, pid ${pidOf()}, ${((Date.now() - t0) / 1000).toFixed(1)} s, ${f.s ? `its window got the focus after ${f.s} s (before that: ${f.on})` : "its window has the focus"}`);
   return page;
 }
 // a data state (no cars / one / many / an owner's car) and a theme, then the page loaded again with them
@@ -596,7 +615,7 @@ async function darkChecks(sc) {
 // finding). Then that part runs once more on a fresh start and only that try counts (of the first, what is the app's own in any case
 // stays: a crash, an ANR); closed in both tries without a crash of the app, it is the emulator (Gone: the workflow runs the phone setting
 // on a new one). An error that is not a closed page is the part's finding, as before
-const closedErr = (e) => /has been closed/.test(String(e && e.message));
+const closedErr = (e) => /has been closed|did not get the focus/.test(String(e && e.message));
 // a check that failed on a page that is no longer there tells nothing about the app: the part runs again instead
 const stillOpen = (p) => { if (!p || p.isClosed()) throw new Error(`the app's page has been closed during ${cur.run} ${cur.step} (app pid ${pidOf() || "none"})`); };
 async function part(page, fn) {

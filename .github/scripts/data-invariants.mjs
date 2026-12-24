@@ -24,6 +24,7 @@
 //   node data-invariants.mjs --selftest   offline: every check on small made-up registers
 import fs from "node:fs";
 import { msg, heError } from "./tg-text.mjs";
+import { readHistory } from "./datasets.mjs";
 
 const API = "https://data.gov.il/api/3/action/";
 const ID = { active: "053cea08-09bc-40ec-8f7a-156f0677aff3", cancel: "851ecab1-0622-4dbe-a6c7-f950cf82abf9", cancel2010: "4e6b9724-4c1e-43f0-909a-154d4cc4e046",
@@ -202,8 +203,9 @@ async function main() {
   IO.out("info " + JSON.stringify(got.info));
   fs.mkdirSync("out", { recursive: true });
   fs.writeFileSync("out/invariants.json", JSON.stringify({ v: 1, d: day, checks: res, info: got.info }, null, 1));
-  let hist = null; try { const h = await IO.fetch(IO.env.HISTORY_URL || HISTORY_URL, { signal: AbortSignal.timeout(20000) }); if (h.ok) hist = await h.json(); } catch {}
-  fs.writeFileSync("out/inv-history.json", JSON.stringify(addWeek(hist, { d: day, v: got.v, info: got.info })));
+  const hist = await readHistory(IO.env.HISTORY_URL || HISTORY_URL, u => IO.fetch(u, { signal: AbortSignal.timeout(20000) }));
+  if (hist === undefined) IO.out("inv-history.json could not be read: it stays as it is, without this week");
+  else fs.writeFileSync("out/inv-history.json", JSON.stringify(addWeek(hist, { d: day, v: got.v, info: got.info })));
   const m = message(res, day);
   await closeOpen(m ? ["truth:inv-fail"] : ["truth:inv"]);
   if (!m) { log("every invariant holds"); return 0; }
