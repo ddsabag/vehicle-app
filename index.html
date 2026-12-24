@@ -2561,7 +2561,7 @@ const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]
    "GIULIA QUADRIFO" is the Giulia QV, "TIGUAN AS" the Tiguan Allspace, "X6X DRIVE" an X6 xDrive, "MAZDA3" the Mazda 3 and "MAZDA3 SPORT" its hatchback,
    "ATLAS CR SPORT" the Atlas Cross Sport, "RAPTOR F150" an F-150 Raptor, "HUMMER EVSUV" the Hummer EV, Kia's "RI0" the Rio, "TOYOTA CITY" the Proace City,
    "SPORTBACK A3" an A3 Sportback, "EDGE-SEL" and "EXPLORER-LIMITD" an Edge and an Explorer with a trim) */
-const CAR_ALIASES = [[/\bRANG[\s-]+ROVER\b/, "RANGE ROVER"], [/^CRUISER$/, "LAND CRUISER"], [/\bLAND[\s-]*CR(?:ISER|IUSER|UISR|USIER)\b/, "LAND CRUISER"], [/\bR\.?\s*ROVER\b/, "RANGE ROVER"],
+const CAR_ALIASES = [[/\b(?:RANG|RENGE|RAN)[\s.-]+(?=R(?:OVER)?\b)/, "RANGE "], [/^CRUISER$/, "LAND CRUISER"], [/\bLAND[\s-]*CR(?:ISER|IUSER|UISR|USIER)\b/, "LAND CRUISER"], [/\bR\.?\s*ROVER\b[\s.]*/, "RANGE ROVER "],
   [/\bRANGE\s+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
   [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE)\s*(?=CHER|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
   [/^HASHTAG ONE$/, "SMART 1"], [/^HASHTAG THREE$/, "SMART 3"], [/^HASHTAG FIVE$/, "SMART 5"], [/^(\d{1,2})[\s-]*(CX|MX|BT)$/, "$2-$1"],
