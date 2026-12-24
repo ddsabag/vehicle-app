@@ -1823,9 +1823,9 @@ const BRAND_TIERS = [
   {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
   {k: 1.12, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
   {k: 1.00, r: 0.065, re: /יונדאי|קיה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|ניסאן|מיצובישי|HYUNDAI|KIA\b|SKODA|VOLKSWAGEN|SEAT|CUPRA|NISSAN|MITSUBISHI/i},
-  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?<![א-ת])אא?ודי|AUDI/i},
+  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?:^|[^א-ת])אא?ודי|AUDI/i},
   {k: 0.93, late: 0.965, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
-  {k: 0.86, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
+  {k: 0.86, r: 0.10, re: /(?:^|[^א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
   {k: 1.08, r: 0.10, re: /טסלה|TESLA/i},
   {k: 1.13, r: 0.10, re: /צ.?רי|CHERY/i},
   {k: 1.40, full: 1, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
@@ -2360,7 +2360,9 @@ function costs(D){
     // the range widens with age (old cars spread more: condition counts more than the year) and when the mileage or the first owner is unknown
     const r = tier.r + Math.min(0.10, Math.max(0, ageY - 4) * 0.01) + (D.km && D.kmYears ? 0 : 0.04) + (first.k === "other" ? 0.02 : 0);
     // no value for a model (no registration date, owners or mileage: it read 110-115% of its list price) or for a car off the road (no market)
-    if (D.kind !== "model" && !D.isCancelled) { c.valueLow = Math.round(mid * (1 - r) / 1000) * 1000; c.valueHigh = Math.round(Math.min(top, mid * (1 + r)) / 1000) * 1000; }
+    // in whole thousands, so an old car's range starts at one thousand and is at least one wide (20,000 real pages, 24.12.2026: cars of 1996-1999 read "1–1", and
+    // those that rounded to zero read "no list price" beside a list price the register holds)
+    if (D.kind !== "model" && !D.isCancelled) { c.valueLow = Math.max(1000, Math.round(mid * (1 - r) / 1000) * 1000); c.valueHigh = Math.max(c.valueLow + 1000, Math.round(Math.min(top, mid * (1 + r)) / 1000) * 1000); }
     c.tierK = tier.k; c.range = r; c.mid = Math.round(mid);   // the centre of the range, for checks of the estimate
   }
   // company-car taxable benefit (שווי שימוש), cars first registered from 2010: list price in the registration
@@ -4868,7 +4870,7 @@ function priceCard(D){
      ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}
      <p class="note">הערכה בלבד, לפי מחירון, שנה, ק״מ וידיים. היא לא יודעת את מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
-     <p class="note">לחוות דעת שנייה: מחירון לוי יצחק, או מדריך המחירים של יד2.</p>`
+     <p class="note">לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
   return card("המחיר", "tag", "pink", `${askRow}<div class="pval">${value}</div>`);
 }
