@@ -843,14 +843,14 @@ function compare(c, X, P) {
       // one name split by a comma ("RAV4,PLUG IN", "C5,AIRCROSS", "JEEP,GRAND ,CHEROKEE") is not the shorter model's
       const TWO = /^(TRANSIT|TOURNEO)\|(CUSTOM|CONNECT|COURIER)$|^C\d[A-Z]*\|(AIRCROSS|PICASSO|SPACETOURER|CACTUS)$|^(COROLLA|YARIS|ECLIPSE)\|CROSS$|^(RANGEROVER|DISCOVERY|BRONCO)\|SPORT$|^PRIUS\|PLUS$|^MUSTANG\|MACH|\|(ETRON|PLUGIN|BEV|EV|HEV|PHEV|HYBRID)$|^ETRON\|GT$|^GRAND\|/;
       const whole = (r, ps) => ps.filter((x, i) => { const at = j => ps[j] ? J(front(ps[j])) : "", two = (p, q) => TWO.test(p + "|" + q) || /^(AVENSIS|COROLLA)\|VERSO$/.test(p + "|" + q) && !(recYear(r.BUILD_END_A) >= 2011); return !two(at(i), at(i + 1)) && !(i && two(at(i - 1), at(i))); });
-      const cls = r => { const ps = whole(r, partsOf(r).map(tkR));
+      const cls = r => { const named = partsOf(r).map(tkR), ps = whole(r, named);   // what may be this car's looks at every name of the row
         if (plainSome && hvR(r)) return "no";
         if (desig && desig(r)) return "strict";
         if (br && br.test(String(r.TOZAR_TEUR || "")) && ps.some(lead)) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
-        if (ps.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
-        if (ps.some(p => names.some(n => sub(p, n)))) return "narrower";   // the row names a shorter model ("E-TRON" for an A3 SB E-TRON, "COROLLA" for a COROLLA HSD SDN)
+        if (named.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
+        if (named.some(p => names.some(n => sub(p, n)))) return "narrower";   // the row names a shorter model ("E-TRON" for an A3 SB E-TRON, "COROLLA" for a COROLLA HSD SDN)
         return "no"; };
       const descOf = r => sp(E(r.TEUR_TAKALA) ? (E(r.SUG_TAKALA) ? "ריקול" : r.SUG_TAKALA) : r.TEUR_TAKALA);
       const dgOf = r => sp(String(r.DEGEM || "").split(/\s*,\s*/).join(", "));
