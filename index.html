@@ -3558,9 +3558,10 @@ async function fetchVehicle(plate, signal, onProgress, list){
 
 /* ---------- insights ---------- */
 /* a concrete next step for the findings a buyer can act on */
+const PAST_IN_VALUE = " הערכת השווי בלוחית כבר כוללת הפחתה על זה.";   // left out of a dealer's own PDF that carries no value (buildReport)
 const INSIGHT_TODO = [
   [/(^|\s)יד (רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|\d+)/, "שאלו למה הרכב עבר כל כך הרבה ידיים."],   // not «כיד 2» (design check 23.12)
-  [/השכרה/, D => pastOff(D) && D.cost.past.ks.includes("rental") ? "בקשו בדיקה יסודית במכון. הערכת השווי שלנו כבר כוללת הפחתה על זה." : "בקשו הנחה במחיר ובדיקה יסודית במכון."],
+  [/השכרה/, D => pastOff(D) && D.cost.past.ks.includes("rental") ? "בקשו בדיקה יסודית במכון." + PAST_IN_VALUE : "בקשו הנחה במחיר ובדיקה יסודית במכון."],
   [/ק״מ גבוה/, "בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."],
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
   [/גפ״מ/, "בקשו את אישור ההתקנה ואישור בדיקת גפ״מ בתוקף."],
@@ -6924,6 +6925,7 @@ function buildReport(D, full, biz){
   el.querySelectorAll("ul.insights:empty").forEach(u => { const c = u.closest(".card"); (c && c.querySelectorAll(".fold-body > *").length === 1 ? c : u).remove(); });
   // a dealer's own branded PDF carries no value estimate or costs unless the dealer switched them on in settings
   if (biz && !biz.value) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^(שווי משוער|המחיר$)/.test(t.trim())) c.remove(); });
+  if (biz && !biz.value) el.querySelectorAll(".todo").forEach(x => { x.innerHTML = x.innerHTML.replace(PAST_IN_VALUE, ""); });
   if (biz && !biz.costs) el.querySelectorAll(".card").forEach(c => { const t = (c.querySelector(".head h2") || {}).textContent || ""; if (/^שווי שימוש/.test(t.trim())) c.remove(); });
   el.querySelectorAll("details").forEach(d => d.setAttribute("open", ""));
   el.querySelectorAll(".card.folded").forEach(c => c.classList.remove("folded"));
