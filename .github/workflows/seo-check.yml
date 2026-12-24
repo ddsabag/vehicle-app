@@ -22,6 +22,12 @@ jobs:
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs
+      # the header of the pages kept by hand (privacy, terms, accessibility, business) is written by apply-header.mjs from site-footer.mjs: a change
+      # there that was not applied left them with yesterday's header (24.12.2026)
+      - name: The pages kept by hand carry the shared header
+        run: |
+          node .github/scripts/apply-header.mjs
+          if ! git diff --exit-code --stat; then echo "::error::the shared header changed: run apply-header.mjs and commit the pages"; exit 1; fi
       # the home FAQ: the static section crawlers read and the FAQPage JSON-LD must say the same
       - name: FAQ parity
         run: node .github/scripts/faq-parity.mjs
