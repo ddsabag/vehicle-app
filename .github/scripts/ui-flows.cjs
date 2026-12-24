@@ -270,6 +270,34 @@ const asked = (want) => async (m, c) => {
 // how the page reads the register's spelling of a maker and of a model
 const NAMES = [["makeOf", "לקסוס ארהב\"", "לקסוס"], ["makeOf", "קיה ד. קוריאה", "קיה"], ["cleanModelName", "LAND ROVER P400", "P400"], ["cleanModelName", "LAND CRUISER", "LAND CRUISER"], ["niceModel", ".SIRION", "SIRION"], ["niceModel", "PICANT0", "PICANTO"], ["niceModel", "TIGGO8PRO", "TIGGO 8 PRO"], ["niceModel", "ZEEKR 001", "ZEEKR 001"]];
 const named = (c) => c.page.evaluate((L) => L.map(([f, x, want]) => { const got = { makeOf, cleanModelName, niceModel }[f](x); return got === want ? "" : `${f} of ${x} should be ${want}, got ${got}`; }).filter(Boolean).join("; ") || true, NAMES).catch((e) => String(e.message).split("\n")[0]);
+// the model search by names as people write them (24.12.2026): the register's spelling of maker and model, and what each search must list first. "וולוו"
+// listed a Hyundai, "טסלה" and "צ'רי" nothing, and the buttons of the makers under the search did no better
+const NAME_LIST = [["טויוטה", "COROLLA", 1998, YEAR], ["טויוטה", "COROLLA CROSS", 2021, YEAR], ["טויוטה", "HILUX", 1998, YEAR], ["לקסוס ארהב\"", "LEXUS LS400", 1996, 2000], ["יונדאי ד. קורי", "TUCSON", 2005, YEAR], ["יונדאי ד. קורי", "ELANTRA", 2001, YEAR], ["יונדאי ד. קורי", "SANTA FE", 2001, YEAR],
+  ["קיה", "SPORTAGE", 1997, YEAR], ["קיה", "NIRO EV", 2019, 2024], ["סקודה", "OCTAVIA", 1998, YEAR], ["מזדה", "MAZDA 6", 2003, YEAR - 2], ["מזדה", "CX-6E", YEAR, YEAR], ["טסלה", "MODEL 3", 2020, YEAR], ["שברולט", "BOLT EUV", 2022, 2023], ["ג'י.אמ.", "VOLT", 2011, 2011],
+  ["מיצובישי", "L200", 1998, 2023], ["מיצובישי", "ATTRAGE", 2013, 2021], ["סוזוקי", "SWIFT", 2001, YEAR], ["ניסאן", "QASHQAI", 2007, YEAR], ["פולקסווגן גרמנ", "TOUAREG", 2004, YEAR], ["פולקסווגן גרמנ", "GOLF", 1997, YEAR], ["רנו", "CLIO", 2002, YEAR], ["רנו", "קליאו 2 INR אוט'+כא\"", 1996, 1997],
+  ["וולבו", "XC60", 2009, YEAR], ["ג'ילי", "GEOMETRY C", 2021, 2025], ["צ'רי", "TIGGO 7 PRO", 2022, YEAR], ["לנדרובר", "RANG ROVER SPOR", YEAR, YEAR], ["רובר", "R ROVER EVOQUE", 2011, 2025], ["הונדה", "HR-V", 1999, YEAR], ["דייהטסו", "YRV", 2001, 2006], ["סיאט", "ATECA", 2016, YEAR],
+  ["ג'יפ", "RENEGADE", 2021, 2022], ["ג'יפ", "AVENGER", 2023, YEAR], ["ב מ וו", "318I", 1998, YEAR - 1], ["ב מ וו", "COOPER", 2001, YEAR], ["מיני", "COUNTRYMAN", 2024, YEAR], ["מרצדס בנץ", "C 180", 2011, YEAR], ["פורשה", "CAYENNE", 2005, YEAR], ["אף איי דבליו", "EHS7", 2024, YEAR]].map(([mk, md, y0, y1]) => [mk, md, y0, y1, 150, /HILUX|L200/.test(md) ? "תא כפול" : "פנאי-שטח", /EV$/.test(md) ? "e150" : "p150"]);
+const SAID = [["וולוו", "וולבו XC60"], ["מאזדה", "מזדה MAZDA 6|מזדה CX-6E"], ["ניסן", "ניסאן QASHQAI"], ["טסלה", "טסלה MODEL 3"], ["ג'ילי", "ג'ילי GEOMETRY C"], ["צרי", "צ'רי TIGGO 7 PRO"], ["הונגצ'י", "אף איי דבליו EHS7"], ["סנטה פה", "יונדאי SANTA FE"], ["טוסאן", "יונדאי TUCSON"], ["ספורטאז'", "קיה SPORTAGE"],
+  ["נירו חשמלי", "קיה NIRO EV"], ["מאזדה 6", "מזדה MAZDA 6"], ["מיצובישי טריטון", "מיצובישי L200"], ["אטראז'", "מיצובישי ATTRAGE"], ["סוויפט", "סוזוקי SWIFT"], ["היילקס", "טויוטה HILUX"], ["קורולה 1.8", "טויוטה COROLLA"], ["ריינג' רובר ספורט", "לנדרובר RANG ROVER SPOR"], ["איווק", "רובר R ROVER EVOQUE"], ["HRV", "הונדה HR V|הונדה HR-V"],
+  ["אטקה", "סיאט ATECA"], ["ג'יפ רנגייד", "ג'יפ RENEGADE"], ["אוונג'ר", "ג'יפ AVENGER"], ["סדרה 3", "BMW 318I"], ["מיני", "BMW COOPER|מיני COUNTRYMAN"], ["סי קלאס", "מרצדס-בנץ C 180"], ["פורשה קאין", "פורשה CAYENNE"], ["בולט", "שברולט BOLT EUV"], ["טנדר", "טויוטה HILUX"], ["רכב 7 מקומות", ""]];
+const firstModel = (p) => p.evaluate(() => mGroups.length ? mGroups[0].make + " " + mGroups[0].model : "");
+const saidRight = async (p, c) => {
+  c.bad = [];
+  for (const [text, want] of SAID) {
+    await p.evaluate((t) => { document.getElementById("mq").value = t; return runModelSearch(); }, text);
+    const got = await firstModel(p); if (!want.split("|").includes(got)) c.bad.push(`"${text}" should list ${want || "nothing"} first, got ${got || "nothing"}`);
+  }
+};
+const makersRight = async (p, c) => {
+  c.bad = []; const clear = () => p.evaluate(() => { document.getElementById("mq").value = ""; mGroups = []; return runModelSearch(); });
+  await clear(); const makers = await p.evaluate(() => [...document.querySelectorAll("[data-maker]")].map((b) => b.dataset.maker)); if (makers.length < 6) c.bad.push(`only ${makers.length} makers under the search`);
+  for (const mk of makers) {
+    await clear(); await p.locator(`[data-maker="${mk}"]`).first().click({ timeout: 4000 });
+    const ok = await p.waitForFunction((m) => mGroups.length && mGroups.every((x) => x.make === makerSaid(m)), mk, { timeout: 4000 }).catch(() => null);
+    if (!ok) c.bad.push(`the button ${mk} should list that maker's models, got ${await p.evaluate(() => mGroups.map((x) => x.make + " " + x.model).slice(0, 3).join(", ")) || "nothing"}`);
+  }
+};
+const noneBad = (m, c) => c.bad.length ? c.bad.join("; ") : true;
 const pickOnly = async (p) => { await tap("#mres [data-mg]")(p); await p.waitForSelector("#mres [data-my]", { timeout: 8000 }); };
 const onYear = (want) => async (m, c) => {
   const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-my]")].map((x) => x.dataset.my + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "));
@@ -389,6 +417,11 @@ const JOURNEYS = [
     ["sold", async (p) => { await ask("סדאן עד 200 אלף")(p); await pickOnly(p); }, onYear(`${YEAR} ${YEAR - 1} ${YEAR - 2} ${YEAR - 3}*`)],
     ["sold-back", (p, c) => back(p, c), (m) => /compare/i.test(m.sheet || "") || `Back from a model should return to the list of models, got ${m.screen} ${m.sheet || ""}`],
     ["models-close", back, (m) => m.screen === "home" && !m.sheet || `Back from חיפוש דגמים: ${m.screen} ${m.sheet || ""}`],
+  ] },
+  { name: "model-names", once: true, gov: "models", steps: [
+    ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, NAME_LIST); }, (m) => /compare/i.test(m.sheet || "") || `חיפוש דגמים: ${m.screen} ${m.sheet}`],
+    ["names", saidRight, noneBad],
+    ["makers", makersRight, noneBad],
   ] },
   { name: "owner", only: "owner", steps: [
     ["check", check(), isCar()],
