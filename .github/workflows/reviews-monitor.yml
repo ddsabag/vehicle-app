@@ -65,9 +65,11 @@ jobs:
       - name: Publish the weekly feedback snapshot on the feedback-data branch (encrypted)
         if: ${{ hashFiles('feedback-out/reviews.enc.json') != '' }}
         run: |
-          # the digest is written once a week: a run without it keeps the last one (the branch is replaced on every push)
-          if [ ! -f feedback-out/digest.enc.json ] && git fetch -q --depth=1 origin feedback-data 2>/dev/null; then
-            git show FETCH_HEAD:digest.enc.json > feedback-out/digest.enc.json 2>/dev/null || rm -f feedback-out/digest.enc.json
+          # the digest is written once a week: a run without it keeps the last one (the branch is replaced on every push). When the branch cannot
+          # be read nothing is pushed: the next run publishes a newer snapshot, and the last digest is still there
+          if [ ! -f feedback-out/digest.enc.json ]; then
+            bash .github/scripts/last-state.sh feedback-data "$RUNNER_TEMP/last" || { echo "::warning::the snapshot waits for the next run"; exit 0; }
+            [ ! -f "$RUNNER_TEMP/last/digest.enc.json" ] || cp "$RUNNER_TEMP/last/digest.enc.json" feedback-out/
           fi
           cd feedback-out && git init -q && git checkout -q -b feedback-data && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Feedback snapshot (encrypted)"

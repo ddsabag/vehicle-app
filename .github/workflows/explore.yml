@@ -49,7 +49,9 @@ jobs:
       # main still walks with the current bot
       - if: ${{ steps.slot.outputs.done != '1' }}
         uses: actions/checkout@v7
-        with: { ref: "${{ inputs.ref || 'main' }}", path: page }
+        # refs/heads/: only a branch of this repository. The walk runs that branch's ui-flows.cjs in the step that holds the keys, and a bare
+        # name would also take a commit or a pull request's ref, which a stranger can bring (security check 24.12.2026)
+        with: { ref: "refs/heads/${{ inputs.ref || 'main' }}", path: page }
       - if: ${{ steps.slot.outputs.done != '1' }}
         uses: actions/checkout@v7
         with: { path: bot }
@@ -61,7 +63,7 @@ jobs:
         if: ${{ steps.slot.outputs.done != '1' }}
         working-directory: bot
         run: |
-          npm install --no-save --no-package-lock playwright "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
+          npm install --no-save --no-package-lock playwright@1.66.1 "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
           if ! timeout 480 npx playwright install --with-deps chromium; then
             echo "::warning::installing the browser took over 8 minutes or failed (a slow Ubuntu mirror?): once more from archive.ubuntu.com"
             sudo pkill -x apt-get || true

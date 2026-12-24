@@ -1,19 +1,22 @@
-# Luchit caching proxy
+# The Cloudflare Workers behind luchit.app
 
-Cloudflare Worker between the app and data.gov.il. Not deployed yet; `PROXY` in index.html is empty, so the app talks to the ministry directly.
+The car check itself needs no server: the page asks data.gov.il directly. Around it six Workers are live, all on the free plan (100,000 requests a day for the whole account), and all put up from main by the Workers deploy workflow (last section).
 
-Deploy (free plan is enough to start): `npm i -g wrangler && wrangler login && cd worker && wrangler deploy`. Then set `const PROXY = "https://<name>.workers.dev"` in index.html.
+| Folder | Name | What it does |
+|---|---|---|
+| `og/` | luchit-og | the site's pages pass through it: link previews, the short links `/go/<code>`, security headers |
+| `api/` | luchit-api | `/api/*`: magazine sign-up, business waitlist, dealer key, web usage events, and `GET /api/health` (does the mail service take its key) |
+| `mail/` | luchit-mail | mail to support@luchit.app: a summary to Telegram, the original to the inbox |
+| `uptime/` | luchit-uptime | looks at the site every 10 minutes, and starts the scheduled bots that GitHub did not start on time (the backup clock) |
+| `reviews/` | luchit-reviews | drafts replies to Google Play reviews; a person sends them |
+| `live/` | luchit-live | the private dashboard at `/live` |
 
-Before turning it on:
-- Privacy policy and Play Data Safety: plate numbers will pass through a server you control (not stored, no logs). Update both.
-- Cache API entries are per Cloudflare data centre, not global, so the first lookup in each region still goes to the ministry.
-- Not tested against the live ministry (the build container cannot reach data.gov.il). Test with a few plates and with the ministry blocked.
-- Add rate limiting in the Cloudflare dashboard (Security > WAF > Rate limiting) if abuse appears.
+When the day's free requests end, visitors go straight to GitHub Pages (`request_limit_fail_open`, kept by `.github/edge.json`, checked every morning): the site and the short links (`go/<code>.html`, written by `go-pages.mjs`) go on, and only sign-ups, previews, `/live` and the backup clock wait for 00:00 UTC. `lib/` holds the alert block that some of them share. `worker.js` and `wrangler.toml` in this folder are a caching proxy for data.gov.il that was written in 10.2026 and never deployed (`deploy: "off"`; `PROXY` in index.html is empty): turning it on would send plate numbers through our own server, so the privacy policy and Play's data safety form come first.
 
 ## Dynamic link preview (og/)
 
 `worker/og/worker.js` (luchit-og) rewrites og:title / og:description for `?plate=` and `?cmp=` links when a messaging crawler (WhatsApp, Telegram, Facebook, ...) fetches the page; everyone else gets the page untouched. Its route is `luchit.app/*`: the exact `luchit.app/` does not match a URL with a query, so with it alone no `?plate=` or `?cmp=` link gets a preview (found 2026-10-12, and again 2026-10-18 after the route was narrowed on 2026-10-16). The whole site passes through it: a broken deploy takes luchit.app down, which is why it is deployed only by the Workers deploy workflow below, with a check and a rollback.
-Privacy: the plate in a shared link is looked up once from data.gov.il (cached an hour, never logged); mention it in the privacy policy. Test with `curl -A WhatsApp "https://luchit.app/?plate=<plate>"`.
+Privacy: the plate in a shared link is looked up from data.gov.il when a messaging app builds the preview (the answer is held 10 minutes in the edge cache, never logged); the privacy policy says so. Test with `curl -A WhatsApp "https://luchit.app/?plate=<plate>"`.
 
 ## Support mail to Telegram (mail/)
 
@@ -25,7 +28,7 @@ Privacy: the plate in a shared link is looked up once from data.gov.il (cached a
 
 ## Deploys (Workers deploy workflow)
 
-`.github/workflows/workers-deploy.yml` deploys the Workers that `.github/ship-tail.json` marks `deploy: "main"` (today uptime, og, api, mail) when their `worker.js` or `wrangler.toml` changes on main, or by hand (Actions > Workers deploy > Run workflow, mode dry or on). Kill switch: repository variable `SHIP_TAIL` = off / dry / on (unset = on), so set it to `dry` before the Cloudflare secrets exist and switch to `on` only after a clean dry run.
+`.github/workflows/workers-deploy.yml` deploys the Workers that `.github/ship-tail.json` marks `deploy: "main"` (today all six) when their `worker.js` or `wrangler.toml` changes on main, or by hand (Actions > Workers deploy > Run workflow, mode dry or on). Kill switch: repository variable `SHIP_TAIL` = off / dry / on (unset = on), so set it to `dry` before the Cloudflare secrets exist and switch to `on` only after a clean dry run.
 
 A Worker is refused, with a day alert saying what to change, when a deploy would lose something set in the dashboard (a var with another value, a binding, a route, a cron, a custom domain, workers.dev or preview URLs, a compatibility flag, Workers Logs), when its live code is not a version of the file on main (edited in the dashboard, deployed from another branch, or bundled by a plain `wrangler deploy`; the manual input `force_code=<key>` replaces it for that Worker only), when the live version was chosen by hand in the dashboard (a rollback: only a manual run with `workers=<key>` replaces it), or when its check already fails on the live version (`skip_precheck=<key>` when only the new code fixes it). A Worker for which main already has newer files is skipped quietly (a re-run of an older run never deploys older code). A Worker with a route is never created automatically.
 

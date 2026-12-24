@@ -53,7 +53,7 @@ jobs:
         run: npm install --no-save --no-audit --no-fund --loglevel=error "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)"
       - name: The last run's file
         if: steps.slot.outputs.done != '1'
-        run: mkdir -p prev && { git fetch -q --depth 1 origin competitor-check 2>/dev/null && git show FETCH_HEAD:competitors.json > prev/competitors.json || echo "no earlier run"; }
+        run: bash .github/scripts/last-state.sh competitor-check prev competitors.json   # after four tries a branch that cannot be read stops this paid run; only no branch at all is a first run
       - name: Look for changes since the last run
         if: steps.slot.outputs.done != '1'
         run: node .github/scripts/competitor-check.mjs

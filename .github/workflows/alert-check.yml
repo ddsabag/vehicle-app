@@ -82,6 +82,8 @@ jobs:
         run: node .github/scripts/catalog-rules.mjs --selftest
       - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
         run: node .github/scripts/trim-fix.mjs --selftest
+      - name: Model price check self-test (a price at a fraction of everybody's goes, a cheap new car and a right price beside a wrong one stay)
+        run: node .github/scripts/price-guard.mjs --selftest
       - name: Claude API helper self-test (no key, no SDK or an API error leaves a bot as it was; a reason never carries the key)
         run: node .github/scripts/claude.mjs --selftest
       - name: Recall explanations self-test (the wording rules, urgency, retries with the broken rule, a batch left running, no key, ai:recalls / ai:key)
@@ -146,8 +148,18 @@ jobs:
         run: node worker/api/test.mjs
       - name: og Worker test (security headers on every answer, the CSP only reported, the page unchanged)
         run: node worker/og/test.mjs
+      - name: Short links self-test (the pages that stand in for the og Worker send every code and topic where it would)
+        run: node .github/scripts/go-pages.mjs --selftest
       - name: Forms check self-test (each page's address check, the API refusals; Site smoke test runs it live)
         run: node .github/scripts/form-check.mjs --selftest
+      - name: Infra watch self-test (the encryption mode and the settings behind Cloudflare, a reading that failed, no counts in the public log)
+        run: node .github/scripts/infra-watch.mjs --selftest
+      - name: Cloudflare settings self-test (edge.json names no page; what is put back, and what is taken off again when the site does not answer)
+        run: node .github/scripts/edge-settings.mjs --selftest
+      - name: Keys check self-test (every key a workflow uses is known and handed over, names only)
+        run: node .github/scripts/secrets-check.mjs --selftest
+      - name: State loader self-test (a branch that cannot be read is not a first run)
+        run: bash .github/scripts/last-state.sh --selftest
       - name: Flags check self-test (the flags.json judge that Site smoke test runs live)
         run: node .github/scripts/flags-check.mjs selftest
       - name: Reviews Worker test
