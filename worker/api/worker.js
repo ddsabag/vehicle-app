@@ -1,6 +1,7 @@
 // luchit-api: double opt-in for the magazine newsletter, without a database and without Brevo's double-opt-in feature.
 //   POST /api/subscribe  { email, consent:true, website:"" }  -> sends a confirmation mail (Brevo transactional API) with a signed, 48h link
 //   GET  /api/confirm?e=<email>&x=<expiry>&t=<signature>      -> verifies the signature, adds the contact to the Brevo list, redirects to /magazine/?subscribed=1
+//   GET  /api/health                                          -> { mail: ok | refused | off | list | unreachable }: does Brevo take this Worker's key today (read once a day by infra-watch.mjs)
 //   POST /api/waitlist   { name, company, type, interest, email, phone, notes, consent:true, website:"" } -> business waitlist (/business/): contact into Brevo list BREVO_B2B_LIST_ID,
 //                        a notification mail to NOTIFY_TO, and (optional) a cookie-less GA4 event b2b_lead_submit through the Measurement Protocol
 //   POST /api/business-key { name, company, type, size, email, phone, notes, consent:true, marketing?:true, website:"" } -> the dealer beta (strategy's dealer offer, Dudu 20.11.2026,
@@ -228,11 +229,37 @@ async function webEvent(req, env) {
   return new Response(null, { status: 204 });
 }
 
+/* can this Worker still sign people up? The key lives only here, and the daily check asked for an expired link, which is answered before Brevo is ever
+   asked: a cancelled key would have been noticed only by whoever tried to sign up (full check 24.12.2026). One word, no detail of the account:
+   ok; refused = the key is not taken; off = Brevo switched the account's sending off; list = one of the two lists is gone; unreachable = no answer.
+   A clear answer is held for 10 minutes in the edge cache, so calls cannot be used to press Brevo; "unreachable" is not held, the caller tries again. */
+async function mailHealth(env) {
+  const ask = path => fetch("https://api.brevo.com/v3" + path, { headers: { "api-key": env.BREVO_KEY || "", accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  try {
+    const [a, ...lists] = await Promise.all(["/account", "/contacts/lists/" + Number(env.BREVO_LIST_ID), "/contacts/lists/" + Number(env.BREVO_B2B_LIST_ID)].map(ask));
+    if ([a, ...lists].some(r => r.status === 401 || r.status === 403)) return "refused";
+    if (lists.some(r => r.status === 400 || r.status === 404)) return "list";
+    if (!a.ok || lists.some(r => !r.ok)) return "unreachable";
+    return (await a.json()).relay?.enabled === false ? "off" : "ok";
+  } catch { return "unreachable"; }
+}
+async function health(env, ctx) {
+  const key = new Request(ORIGIN + "/__health/mail");
+  try { const r = await caches.default.match(key); if (r) return json({ mail: await r.text() }); } catch { /* asked again below */ }
+  const mail = await mailHealth(env);
+  if (mail !== "unreachable") {
+    const p = (async () => { try { await caches.default.put(key, new Response(mail, { headers: { "cache-control": "max-age=600" } })); } catch { /* the next call asks again */ } })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
+  }
+  return json({ mail });
+}
+
 const app = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
 
     if (url.pathname === "/api/e") return webEvent(req, env);
+    if (url.pathname === "/api/health" && req.method === "GET") return health(env, ctx);
 
     if (url.pathname === "/api/confirm" && req.method === "GET") {
       const email = (url.searchParams.get("e") || "").toLowerCase(), exp = Number(url.searchParams.get("x")), t = url.searchParams.get("t") || "";

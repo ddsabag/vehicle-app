@@ -36,6 +36,7 @@ globalThis.fetch = async (u, o = {}) => {
     const m = u.match(/workflows\/([a-z-]+\.yml)\/(runs|dispatches)/);
     gh.calls.push(m ? m[1] + " " + m[2] : u);
     if (gh.status) return new Response(gh.body || "{}", { status: gh.status, headers: gh.headers || {} });
+    if (m && m[1] === gh.gone) return new Response("{}", { status: 404 });
     if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
@@ -614,7 +615,10 @@ ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused to
 gh.status = 0; gh.dispatchStatus = 429; gh.runs = {}; gh.sent = [];   // the morning after, everything late: the first start meets the limit
 x = await tick(env, T("2026-11-06T09:21:00Z"));
 ok(gh.sent.length === 1 && U(env).clock.last === "GitHub limit", "the limit reached on a start: the other starts wait for the next pass " + gh.sent.map(a => a[0]).join());
-gh.dispatchStatus = 0;
+gh.dispatchStatus = 0; gh.sent = []; gh.gone = "release-watch.yml";   // one workflow renamed on main, and the Worker still has the old list
+x = await tick(env, T("2026-11-06T10:21:00Z"));
+ok(gh.sent.length > 3 && !gh.sent.some(a => a[0] === gh.gone) && U(env).clock.no === 0 && /release-watch.yml 404/.test(U(env).clock.last), "a workflow that is gone: only its own entry fails, the others are started, and it is not a refused token " + gh.sent.map(a => a[0]).join() + " | " + U(env).clock.last);
+gh.gone = "";
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {

@@ -141,6 +141,8 @@ jobs:
         run: node worker/api/test.mjs
       - name: og Worker test (security headers on every answer, the CSP only reported, the page unchanged)
         run: node worker/og/test.mjs
+      - name: Short links self-test (the pages that stand in for the og Worker send every code and topic where it would)
+        run: node .github/scripts/go-pages.mjs --selftest
       - name: Forms check self-test (each page's address check, the API refusals; Site smoke test runs it live)
         run: node .github/scripts/form-check.mjs --selftest
       - name: Infra watch self-test (the encryption mode and the settings behind Cloudflare, a reading that failed, no counts in the public log)

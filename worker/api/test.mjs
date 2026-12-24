@@ -42,6 +42,22 @@ store.clear(); sent = []; await sub("y@example.com", "5.5.5.5"); sent = [];
 globalThis.caches = { default: { match: async () => { throw new Error("down"); }, put: async () => { throw new Error("down"); } } };
 r = await sub("c@example.com", "6.6.6.6"); ok(r.status === 200 && mails() === 1, "a cache that cannot be read lets the signup through, as before");
 r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env, {}); ok(r.status === 302 && /subscribed=expired/.test(r.headers.get("location")), "the confirm link check is unchanged");
+// /api/health (24.12.2026): does Brevo take this Worker's key; one word, nothing of the account
+{ let ans = {}, asked = []; const held = new Map(), keep = [globalThis.fetch, globalThis.caches];
+  globalThis.caches = { default: { match: async k => (held.has(k.url) ? new Response(held.get(k.url)) : undefined), put: async (k, r) => { held.set(k.url, await r.text()); } } };
+  globalThis.fetch = async (u, o = {}) => { const p = String(u).replace("https://api.brevo.com/v3", ""); asked.push([p, o.method || "GET", o.headers["api-key"]]); const a = ans[p] ?? 200; if (a === "down") throw new Error("down");
+    return new Response(JSON.stringify(p === "/account" ? { email: "owner@example.com", relay: { enabled: ans.relay !== false } } : { id: 1 }), { status: a }); };
+  const ask = async a => { ans = a; asked = []; const x = await W.fetch(new Request("https://luchit.app/api/health"), env, {}); return [x.status, await x.text()].join(" "); };
+  ok(await ask({ "/account": "down" }) === '200 {"mail":"unreachable"}' && held.size === 0, "health: Brevo does not answer, and that is not held, so a second try asks again");
+  ok(await ask({}) === '200 {"mail":"ok"}' && asked.map(x => x[0]).join() === "/account,/contacts/lists/1,/contacts/lists/2" && asked.every(x => x[1] === "GET" && x[2] === "k"), "health: the account and both lists are read, with the Worker's own key, and only read");
+  ok(await ask({ "/account": 401 }) === '200 {"mail":"ok"}' && !asked.length, "health: a clear answer is held for 10 minutes, and Brevo is not asked again");
+  const fresh = async a => { held.clear(); return ask(a); };
+  ok(await fresh({ "/account": 401 }) === '200 {"mail":"refused"}' && await fresh({ "/contacts/lists/1": 403 }) === '200 {"mail":"refused"}', "health: a refused key");
+  ok(await fresh({ "/contacts/lists/2": 404 }) === '200 {"mail":"list"}' && await fresh({ relay: false }) === '200 {"mail":"off"}' && await fresh({ "/contacts/lists/1": 502 }) === '200 {"mail":"unreachable"}', "health: a list that is gone, sending switched off at Brevo, an error of Brevo");
+  globalThis.caches = { default: { match: async () => { throw new Error("down"); }, put: async () => { throw new Error("down"); } } };
+  ok(await ask({}) === '200 {"mail":"ok"}', "health: a cache that does not work changes nothing");
+  const x = await W.fetch(new Request("https://luchit.app/api/health", { method: "POST" }), env, {}); ok(x.status === 404, "health: read only");
+  [globalThis.fetch, globalThis.caches] = keep; }
 // /api/business-key (dealer beta, 20.11.2026): off unless flags.json says biz_signup, the key only by mail, valid and checkable offline
 { const crypto = await import("node:crypto"), { verify } = await import("./biz-keygen.mjs");
   const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");

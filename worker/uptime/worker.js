@@ -350,7 +350,7 @@ async function backupClock(env, u, now, fire) {
       reads++;
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
       if (r.busy) { errs.push("GitHub limit"); break; }
-      if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
+      if ([401, 403].includes(r.status)) { refused = r.status; break; }   // a 404 is this workflow alone (renamed or deleted on main): an error below, and the others go on
       if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
       const mine = (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since), own = mine.find(run => !lost(run, now));
       // remembered, so the next passes need no read until the next cut-off; a run still in the queue is read again, since GitHub may lose it
@@ -358,7 +358,7 @@ async function backupClock(env, u, now, fire) {
       if (mine.length > 1) { console.log(`clock ${key}: ${mine.length} runs lost in GitHub's queue, no more starts`); continue; }   // one more for a lost run, not one an hour
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
       if (d.busy) { errs.push("GitHub limit"); break; }
-      if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
+      if ([401, 403].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
       if (d.status === 204) { if (!started.includes(x.he)) started.push(x.he); c.n++; } else errs.push(`${x.wf} ${d.status}`);
     } catch (e) { console.log(`clock ${x.wf}: ${String(e?.name || e).slice(0, 60)}`); errs.push(`${x.wf} ${String(e?.name || e).slice(0, 30)}`); }

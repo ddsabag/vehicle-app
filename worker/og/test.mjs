@@ -16,4 +16,8 @@ r = await go("/fuel.json"); ok(r.headers.get("x-content-type-options") === "nosn
 r = await go("/missing"); ok(r.status === 404 && r.headers.get("referrer-policy"), "a 404 keeps its status and gets the headers");
 r = await go("/hsts"); ok(r.headers.get("strict-transport-security") === "max-age=1", "a header the origin sends is kept");
 r = await go("/?plate=7654321", "facebookexternalhit/1.1"); ok(r.headers.get("x-content-type-options") === "nosniff", "a crawler's preview gets them too");
+r = await go("/embed/box/"); { const c = r.headers.get("content-security-policy-report-only"); ok(!/frame-ancestors/.test(c) && /form-action 'self'/.test(c) && /object-src 'none'/.test(c), "the box other sites embed: no rule about frames, the rest of the CSP stays"); }
+r = await go("/"); { const c = r.headers.get("content-security-policy-report-only"); ok(/frame-ancestors 'self';/.test(c) && /worker-src 'self' blob:;/.test(c), "any other page: the frame rule, and the document reader's worker is allowed"); }
+{ let armed = 0; await W.default.fetch(new Request("https://luchit.app/"), {}, { passThroughOnException() { armed++; } }); ok(armed === 1, "an error in the Worker lets the visitor through to the page"); }
+{ const x = await go("/go/fb?c=Kit_7!"); ok(x.status === 302 && x.headers.get("location") === "https://luchit.app/?utm_source=facebook&utm_medium=social&utm_campaign=kit_7", "a short link: the source, and the topic cleaned"); }
 console.log(bad ? `og test: ${bad} of ${n} checks FAILED` : `og test ok (${n} checks)`); process.exit(bad ? 1 : 0);
