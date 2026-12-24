@@ -2416,11 +2416,18 @@ const IMPORTER_RECALL = [
    An entry is data. mk / md: patterns on the normalised maker / model names (the register's spelling too: מזדה, וולבו, גי.איי.סי);
    y: production years; m: model alternatives, one must fit ({md, not, y}); not: model names it never takes; color / fuel / nofuel: patterns on
    the car's colour and fuel; txt: on fuel + trim + names (any case); cc: engine size range, ccAny lets a missing size pass; age: at most N years
-   old; made: on the maker's name as the register writes it, with the country (קיה סלובקיה), a car without that name passes.
+   on the road, by the month the car went on it (stlYoung); made: on the maker's name as the register writes it, with the country (קיה סלובקיה), a car without that name passes.
    stlCompile turns it into the {mk, md, y, ok} form the matching uses; an entry with a broken pattern is left out, never the whole list.
    A deal binds the official importer, so a personal import and a car off the road are never matched (settlementsFor).
    Second-hand and not legal advice: the cards always say "ייתכן". */
 /* stl-compile */
+/* an entry's age: "10 years from delivery" is counted in months from the month the car went on the road, as the register writes it ("2017-3").
+   By calendar years alone a car stayed up to a year after its time (24.12.2026). A car with no such month, or with one that cannot be its own
+   (years before its model year), counts whole years from the model year */
+function stlYoung(v, y, n){
+  const r = /^(\d{4})-?(\d{1,2})/.exec(v.moed_aliya_lakvish || ""), t = new Date();
+  return r && +r[1] >= y - 1 && +r[2] >= 1 && +r[2] <= 12 ? (t.getFullYear() - r[1]) * 12 + t.getMonth() + 1 - r[2] <= n * 12 : y >= t.getFullYear() - n;
+}
 function stlCompile(e){
   try {
     const rx = (s, f) => s ? new RegExp(s, f) : null, inY = (r, y) => !r || y >= r[0] && y <= r[1];
@@ -2432,7 +2439,7 @@ function stlCompile(e){
       && (!made || !v.tozeret_nm || made.test(v.tozeret_nm))
       && (!txt || txt.test([v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" ")))
       && (!e.cc || (c => c ? c >= e.cc[0] && c <= e.cc[1] : !!e.ccAny)(num(v.nefach_manoa)))
-      && (!e.age || y >= new Date().getFullYear() - e.age);
+      && (!e.age || stlYoung(v, y, e.age));
     return {...e, mk, md, y: Array.isArray(e.y) ? e.y : null, ok};
   } catch { return null; }
 }
@@ -2472,7 +2479,7 @@ function stlCar(D){
     if (!D || !D.v || D.kind === "model" || D.isCancelled || D.importKind) return null;
     const v = D.v;
     return {mk: normS(makerOnly(D)), md: normS([v.kinuy_mishari, v.degem_nm].join(" ")), y: num(v.shnat_yitzur), color: v.tzeva_rechev || "", fuel: v.sug_delek_nm || "",
-      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || ""};
+      txt: [v.sug_delek_nm, v.ramat_gimur, v.kinuy_mishari, v.degem_nm].join(" "), cc: stlCc(D), made: v.tozeret_nm || "", on: v.moed_aliya_lakvish || ""};
   } catch { return null; }
 }
 const stlSeen = new Set();

@@ -8,7 +8,8 @@
 //                                        PREV_STATE = last week's state.json, NEXT_FILE = settlements.json on next (its `checked` date counts too)
 //   node settlements.mjs tell <old> <new>   one Telegram line (alert router, day) naming what a push to main added, changed or removed
 //   node settlements.mjs selftest        offline
-// Entry fields (index.html stlCompile has the matching): id, mk, md, not, y, m [{md, not, y}], color, fuel, nofuel, txt, cc, ccAny, age, made (the
+// Entry fields (index.html stlCompile has the matching): id, mk, md, not, y, m [{md, not, y}], color, fuel, nofuel, txt, cc, ccAny, age (the
+// benefit lasts this many years from delivery or from going on the road: the app counts the months from the car's month on the road), made (the
 // maker's name with its country as the register writes it, e.g. קיה סלובקיה), nocat (a model the private-car catalogue does not hold, e.g. a pickup:
 // no coverage warning), t, b, cond, st (ok | wait = waits for court approval), until, url, low (from the press only: the card adds "ההתאמה לרכב הזה
 // פחות ודאית", so cond does not say it). t is the suit's claim, never a finding against the importer: it starts "בטענה ל..." or "בטענה ש..."
@@ -91,9 +92,12 @@ export function validate(j, stlCompile){
 // ---- 2. coverage against the catalogue (models.json rows: [maker, model, from year, to year, ...]) ----
 const tokens = p => String(p || "").split("|").map(t => t.replace(/\(\?<?[=!][^)]*\)|\\[a-zA-Z]|[\^$()[\]?*+.]/g, "")).filter(t => t.length >= 2);
 export function coverage(items, rows, stlCompile, prevSnap = {}, on = today()){
-  const r = {none: [], longer: [], fresh: {}, retire: [], soon: [], snap: {}, gaps: [], wide: []};
+  const r = {none: [], longer: [], fresh: {}, retire: [], soon: [], snap: {}, gaps: [], wide: [], timed: []};
   for (const e of items) {
     if (e.until < on) { r.retire.push(e.id); continue; }
+    // a benefit counted from the car's own delivery with no `age` is shown to every car of its years until `until`, long after its time (24.12.2026:
+    // three entries, about 130,000 cars). A deal that still waits for the court, or whose refund is open to older cars too, is on KNOWN_TIMED
+    if (!e.age && e.st === "ok" && PER_CAR.test(`${e.b} ${e.cond}`) && !KNOWN_TIMED.has(e.id)) r.timed.push(e.id);
     if (days(on, e.until) <= 14) r.soon.push(e.id);
     if (e.nocat) continue;
     const s = stlCompile(e); if (!s) continue;
@@ -144,6 +148,11 @@ export const KNOWN_GAPS = new Set(["aud-q5oil: no catalogue name for 2008", "sub
 // entries the deal itself defines by a part, not by model (an engine family, the evaporator's maker, a gearbox on the importer's chassis list):
 // checked by hand against the importer's notice on 15.12.2026, so their width is the deal's and not a missing model pattern
 export const KNOWN_WIDE = new Set(["vag-pump", "vag-evap-goodwill", "vag-dq200"]);
+// "6 שנים מהמסירה", "60 חודשים מהרישום", "עד 8 שנים או 175,000 ק״מ": the car's own age decides, not one date for all
+export const PER_CAR = /\d+ (?:שנים|חודשים) (?:מהמסיר|מהעלי|מהייצור|מהרישום|מההוצאה|ממסיר|מעלי|מיום ה|ממועד ה(?:מסיר|עלי|ייצור|רישום|הוצאה))|עד (?:גיל )?\d+ שנים/;
+// checked by hand (24.12.2026): kia-sport-dash counts from manufacture and its years (y) say it; mazda-mirror and bmw-pump also give a refund for an
+// earlier repair, open to older cars; hy-paint names the car's age in 9.2021 for the share it pays
+export const KNOWN_TIMED = new Set(["kia-sport-dash", "mazda-mirror", "bmw-pump", "hy-paint"]);
 
 // the catalogue's own rows, one per register maker (with its country) and model name, with that name's years for that maker: models.json joins
 // the makers and spans every year a name was ever seen (ACCENT 1996-2023), which hides a gap such as the I25 years
@@ -268,13 +277,14 @@ const maker = e => [...new Set(String(e.mk).split("|").map(t => t.replace(/\(\?<
 export function describe(oldJ, newJ){
   const o = new Map((oldJ && oldJ.items || []).map(e => [e.id, e])), n = new Map((newJ.items || []).map(e => [e.id, e]));
   const line = e => `${e.t} (${maker(e)}${e.st === "wait" ? ", מחכה לאישור בית המשפט" : ""})`;
+  const site = e => { try { return " · הקישור: " + esc(new URL(e.url).host.replace(/^www\./, "")); } catch { return ""; } };   // where the card's button leads
   const added = [...n.values()].filter(e => !o.has(e.id)), gone = [...o.values()].filter(e => !n.has(e.id));
   const changed = [...n.values()].filter(e => o.has(e.id) && JSON.stringify(o.get(e.id)) !== JSON.stringify(e));
   if (!added.length && !gone.length && !changed.length) return "";
   // entries whose title wording alone changed (29.11: every title reworded as the suit's claim) take one line, not one each
   const worded = changed.filter(e => JSON.stringify({...o.get(e.id), t: e.t}) === JSON.stringify(e)), many = worded.length > 1;
   return msg({kind: "done", area: "data", title: "הסדרי הפשרה עודכנו באפליקציה ובאתר", text: [
-    ...added.map(e => "נוסף: " + esc(line(e))), ...changed.filter(e => !many || !worded.includes(e)).map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "")),
+    ...added.map(e => "נוסף: " + esc(line(e)) + site(e)), ...changed.filter(e => !many || !worded.includes(e)).map(e => "עודכן: " + esc(line(e)) + (o.get(e.id).st === "wait" && e.st === "ok" ? " · אושר בבית המשפט" : "") + (o.get(e.id).url !== e.url ? site(e) : "")),
     ...(many ? [`עודכן נוסח הכותרת ב-${worded.length} הסדרים`] : []), ...gone.map(e => "הוסר: " + esc(line(e))),
     `סך הכול ${n.size} הסדרים.`].join("\n"), what: ""});
 }
@@ -322,7 +332,16 @@ function selftest(){
     ok(has("honda-oil", "הונדה", civic) && !has("honda-oil-typer", "הונדה", civic), "a Civic 1.5 takes honda-oil only");
   }
   if (live("audi-etron")) ok(has("audi-etron", "אאודי", {kinuy_mishari: "ETRON", shnat_yitzur: 2020}) && !has("audi-etron", "אאודי", {kinuy_mishari: "E-TRON GT", shnat_yitzur: 2021}) && !has("audi-etron", "אאודי", {kinuy_mishari: "20I VALVETRONIC", shnat_yitzur: 2020}), "e-tron: not the GT, not a 20I VALVETRONIC engine name");
-  if (live("mazda-screen")) for (const k of ["MAZDA 3", "MAZDA3", "MAZDA3-SPORT", "MAZDA3 SPORT", "MAZDA 3 SPORT"]) ok(has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2018}) && !has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2016}), `mazda-screen reads "${k}" as a Mazda 3 (2017 on)`);
+  if (live("mazda-screen")) { for (const k of ["MAZDA 3", "MAZDA3", "MAZDA3-SPORT", "MAZDA3 SPORT", "MAZDA 3 SPORT"]) ok(!has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2022}), `mazda-screen reads "${k}" as a Mazda 3, which is no longer in it`);
+    ok(has("mazda-screen", "מזדה", {kinuy_mishari: "CX-3", shnat_yitzur: 2022}) && !has("mazda-screen", "מזדה", {kinuy_mishari: "CX-3", shnat_yitzur: 2018}), "mazda-screen: a CX-3 of 2022, not one past its six years"); }
+  if (live("kia-sport-dash")) ok(has("kia-sport-dash", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2021}) && !has("kia-sport-dash", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2016}), "kia-sport-dash: six years from manufacture, so 2021 only");
+  // age: months from the month on the road, as the register writes it; without that month whole years from the model year
+  const nowM = new Date().getFullYear() * 12 + new Date().getMonth(), ym = back => `${Math.floor((nowM - back) / 12)}-${(nowM - back) % 12 + 1}`, yr = back => Math.floor((nowM - back) / 12), aged6 = stlCompile({...base, mk: "קיה", md: "SPORTAGE", age: 6});
+  const onRoad = (back, y = yr(back)) => fit(aged6, "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: y, moed_aliya_lakvish: ym(back)});
+  ok(onRoad(72) && !onRoad(73) && onRoad(1) && !onRoad(100), "age 6: through the 72nd month on the road, not the 73rd");
+  ok(onRoad(70, yr(70) - 1) && !onRoad(75, yr(75) + 1), "age counts from the road, whatever the model year (a car sold a year later, a model year named early)");
+  ok(fit(aged6, "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: yr(0) - 6}) && !fit(aged6, "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: yr(0) - 7}), "no month on the road: whole years from the model year");
+  ok(fit(aged6, "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: yr(0) - 1, moed_aliya_lakvish: "1901-1"}) && fit(aged6, "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: yr(0) - 1, moed_aliya_lakvish: `${yr(0) - 1}-0`}), "a month that cannot be the car's own is left aside");
   if (live("kia-sport-lamp")) ok(has("kia-sport-lamp", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2017, tozeret_nm: "קיה סלובקיה"}) && !has("kia-sport-lamp", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2017, tozeret_nm: "קיה ד. קוריאה"}), "kia-sport-lamp: a Sportage built in Slovakia only");
   if (live("sub-cvt")) ok(!has("sub-cvt", "סובארו", {kinuy_mishari: "FORESTER", shnat_yitzur: 2012}), "sub-cvt: a 2012 Subaru is past the 10 years");
   const rows = [["מאזדה יפן", "CX-5", 2017, 2026], ["מאזדה יפן", "CX-50", 2023, 2026], ["מאזדה יפן", "CX-30", 2020, 2026], ["יונדאי קוריאה", "I30", 2010, 2020], ["ב.מ.וו גרמניה", "X5 3.0D", 2008, 2012], ["מאזדה יפן", "מאזדה 323", 1995, 2003]];
@@ -347,6 +366,9 @@ function selftest(){
   const wide = Array.from({length: 41}, (_, i) => ["סובארו יפן", "M" + i, 2015, 2016]);
   ok(coverage([{...base, id: "sb", mk: "סובארו", md: undefined, y: [2015, 2016]}], wide, stlCompile, {}, "2026-12-15").wide.join() === "sb: no model pattern, takes 41 catalogue model names"
     && !coverage([{...base, id: "sb", mk: "סובארו", md: "M\\d+", y: [2015, 2016]}], wide, stlCompile, {}, "2026-12-15").wide.length, "a rule with no model pattern that takes over 40 names is listed");
+  const tm = coverage([{...base, id: "t1", cond: "עד 6 שנים מהמסירה או 160,000 ק״מ."}, {...base, id: "t2", cond: "עד 6 שנים מהמסירה.", age: 6}, {...base, id: "t3", b: "התיקון ל-60 חודשים מהרישום."}, {...base, id: "t4", cond: "עד 8 שנים מהמסירה.", st: "wait"}, {...base, id: "t5", cond: "הגשה בתוך 6 חודשים ממכתב היבואן, ותוקף של 18 חודשים מהמועד הקובע."}, {...base, id: "mazda-mirror", b: "תיקון ללא עלות עד 8 שנים."}], rows, stlCompile, {}, "2026-10-19");
+  ok(tm.timed.join() === "t1,t3", "a time counted from the car's own delivery with no age is told: " + tm.timed);
+  ok(!coverage(j.items, rows, stlCompile, {}, today()).timed.length, "no entry of the file counts from delivery without an age: " + coverage(j.items, rows, stlCompile, {}, today()).timed);
   ok(issueHe("gap hy: no catalogue name for 2016") === "שנתונים שהכלל מכסה בלי אף שם דגם במאגר (אולי שם אחר במאגר): hy: no catalogue name for 2016", "gap issue in words");
   const feed = `<rss><channel><title>x</title><item><title><![CDATA[יוניון מוטורס תפצה בעלי טויוטה בהסכם פשרה - ביזפורטל]]></title><link>https://news.google.com/rss/articles/abc</link><pubDate>Sun, 18 Oct 2026 08:00:00 GMT</pubDate><source url="https://www.bizportal.co.il">ביזפורטל</source></item><item><title>פשרה: הפניקס תשיב מיליונים למבוטחים בביטוח רכב</title><link>https://x.example/</link></item><item><title>מבחן דרכים: קיה EV3</title><link>https://y.example/</link></item></channel></rss>`;
   const its = parseFeed({s: "Google News"}, feed);
@@ -357,7 +379,7 @@ function selftest(){
   ok(!relevant({t: "הסכם פשרה | 1-2-3 | צפריר פורטנוי נ' ויקטורי רשת סופרמרקטים בע״מ", x: ""}), "צפריר is not צ'רי");
   ok(!relevant({t: "הסכם פשרה בטורקיה על מחירי חשמל", x: ""}) && relevant({t: "הסדר פשרה לבעלי קיה נירו", x: ""}) && relevant({t: "ייצוגית נגד צ'רי", x: ""}), "short brand names as words");
   const d = describe({items: [{...base, st: "wait"}, {...base, id: "gone"}]}, {items: [{...base, st: "ok"}, {...base, id: "new", mk: "טויוטה|לקסוס"}]});
-  ok(/נוסף: בטענה לכותרת \(טויוטה, לקסוס\)/.test(d) && /עודכן: בטענה לכותרת \(יונדאי\) · אושר/.test(d) && /הוסר: /.test(d) && /סך הכול 2/.test(d), "describe: " + d);
+  ok(/נוסף: בטענה לכותרת \(טויוטה, לקסוס\) · הקישור: a\.example/.test(d) && (d.match(/הקישור/g) || []).length === 1 && / · הקישור: b\.example/.test(describe({items: [base]}, {items: [{...base, url: "https://www.b.example/x"}]})) && /עודכן: בטענה לכותרת \(יונדאי\) · אושר/.test(d) && /הוסר: /.test(d) && /סך הכול 2/.test(d), "describe: " + d);
   ok(describe({items: [base]}, {items: [base], checked: "2026-10-26"}) === "", "a review that changed nothing says nothing");
   const three = ["a", "b", "c"].map(x => ({...base, id: "w-" + x})), d3 = describe({items: three}, {items: three.map((e, i) => ({...e, t: e.t + " חדש", ...(i === 2 ? {st: "wait"} : {})}))});
   ok(/עודכן נוסח הכותרת ב-2 הסדרים/.test(d3) && (d3.match(/עודכן: /g) || []).length === 1 && /סך הכול 3/.test(d3), "describe: title-only rewording is one line, another change keeps its own: " + d3);
@@ -384,6 +406,7 @@ else if (cmd === "check") {
   if (!cat) console.log("::notice::settlements.json: the catalogue (catalog-data meta.json) did not answer: no year-gap check this time");
   else for (const x of coverage(j.items, cat, stlCompile).gaps) console.log(`::warning::settlements.json: ${x} (a register name the rule does not know?)`);
   for (const x of cov.wide) console.log(`::notice::settlements.json: ${x}`);
+  for (const id of cov.timed) console.log(`::warning::settlements.json: ${id}: the benefit is counted from the car's own delivery and the entry has no age: cars past it still see it`);
   for (const id of cov.retire) console.log(`::warning::settlements.json: ${id} ended (until passed): remove it`);
   console.log(`settlements.json: ${j.items.length} entries, ${bad.length ? bad.length + " problems" : "valid"}; ${Object.values(cov.snap).reduce((n, l) => n + l.length, 0)} catalogue model names matched`);
   code = bad.length ? 1 : 0;

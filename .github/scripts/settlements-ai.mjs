@@ -36,6 +36,7 @@ export const DOMAINS = [
   "colmobil.co.il", "delek-motors.co.il", "kia-israel.co.il", "toyota.co.il", "lexus.co.il", "subaru.co.il", "suzuki.co.il", "honda.co.il",
   "mazda.co.il", "hyundai.co.il", "championmotors.co.il", "samelet.com", "lubinski.co.il", "carasso.co.il", "unionmotors.co.il",
   "volvocars.com", "landrover.co.il", "chevrolet.co.il", "ford.co.il", "mitsubishi.co.il", "nissan.co.il", "renault.co.il", "geely.co.il", "tesla.com",
+  "dacia.co.il", "hondacars.co.il", "hyundaimotors.co.il",   // three entries of the list already lead there (24.12.2026)
 ];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const clean = (s, n) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, n);

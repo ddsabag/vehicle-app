@@ -33,7 +33,7 @@ export const DEEP_PAGES = ["https://www.delek-motors.co.il/", "https://www.colmo
   "https://www.subaru.co.il/compromise-arrangements/", "https://www.suzuki.co.il/pshara/", "https://www.honda.co.il/", "https://www.volvocars.com/il/l/legal/settlement/",
   "https://www.landrover.co.il/", "https://www.championmotors.co.il/"];
 const FIELDS = ["mk", "md", "not", "y", "m", "color", "fuel", "nofuel", "txt", "cc", "ccAny", "age", "made", "nocat", "t", "b", "cond", "st", "until", "url", "low"];
-const UPDATE = ["st", "until", "y", "md", "not", "m", "b", "cond", "url", "t", "nocat"], COVER = ["md", "not", "m", "nocat"];
+const UPDATE = ["st", "until", "y", "md", "not", "m", "age", "b", "cond", "url", "t", "nocat"], COVER = ["md", "not", "m", "nocat"];
 const host = u => { try { return new URL(u).host.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const norm = u => { try { const x = new URL(u); return (x.host.replace(/^www\./, "") + decodeURI(x.pathname).replace(/\/+$/, "")).toLowerCase(); } catch { return ""; } };
 const onSite = (u, list) => { const h = host(u); return !!h && list.some(d => h === d || h.endsWith("." + d)); };
@@ -83,7 +83,7 @@ export function prompt({ today, items, stories, issues, deep, models, notices })
     "- person: you could not verify it at a source, or a person must decide. Say what is missing.",
     "Quotes: for add, update and remove give 1 to 3 quotes, each copied word for word from a page you fetched here, with that page's url. They are checked by machine; a decision without them is held for a person.",
     "Never guess. Importers and dealers are never at fault in your words: describe neutrally. Never write \"זכאי\" or its forms (\"זכאים\", \"זכאות\"); the app says \"ייתכן\".",
-    "Entry fields (Hebrew where text): id = lower-case latin words joined by - (new, not in the list); mk = maker pattern as the Israeli register writes it (Hebrew, e.g. \"פיאט|FIAT\"); md = model pattern in capital latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); not = model codes to exclude; y = [from, to] model years; m = [{md, not, y}] when years differ by model; nocat = true for a model that is not a private car; t = short title, 90 characters at most, worded as the suit's claim and never as a finding: it starts \"בטענה ל\" or \"בטענה ש\" (e.g. \"בטענה לקילוף צבע ברכב לבן\", \"בטענה שהריפוד הוצג כעור מלא\"), and ends with \", ללא הודאה\" only when a page you quote says the settlement is without admission; b = the benefit; cond = who it covers and the last date to claim; st = ok or wait; until = YYYY-MM-DD, the last date to claim (about two years after approval if none is stated); url = https link to the importer's page or the court notice.",
+    "Entry fields (Hebrew where text): id = lower-case latin words joined by - (new, not in the list); mk = maker pattern as the Israeli register writes it (Hebrew, e.g. \"פיאט|FIAT\"); md = model pattern in capital latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); not = model codes to exclude; y = [from, to] model years; m = [{md, not, y}] when years differ by model; age = whole years, only when the benefit is counted from the car's own delivery or from the day it went on the road (e.g. 10 for \"10 years or 160,000 km from delivery\", 5 for 60 months): the app then stops showing it to a car past that time; nocat = true for a model that is not a private car; t = short title, 90 characters at most, worded as the suit's claim and never as a finding: it starts \"בטענה ל\" or \"בטענה ש\" (e.g. \"בטענה לקילוף צבע ברכב לבן\", \"בטענה שהריפוד הוצג כעור מלא\"), and ends with \", ללא הודאה\" only when a page you quote says the settlement is without admission; b = the benefit; cond = who it covers and the last date to claim; st = ok or wait; until = YYYY-MM-DD, the last date to claim (about two years after approval if none is stated); url = https link to the importer's page or the court notice.",
     "The list now (JSON):", JSON.stringify(items),
   ];
   if (stories.length) L.push("Stories to verify (ref | first seen | title | link | the news reader's first reading, a lead and never proof):",
@@ -143,6 +143,9 @@ export function apply(decisions, ctx) {
     }
     const e = trial.find(x => x.id === id);
     if (e && !noZakai(e)) { hold(d, "the text says זכאי or זכאות"); continue; }
+    // the card's button opens this link, and the list goes to main with no person in between: only a court's, an importer's or a known press site
+    // (ops audit 24.12.2026: the quotes were checked against the list of sites, the link was not)
+    if (e && (act === "add" || String(e.url) !== String((items.find(x => x.id === id) || {}).url)) && !onSite(e.url, DOMAINS)) { hold(d, `the link leads to a site that is not on the list (${host(e.url) || "bad url"})`); continue; }
     if (!ok(trial)) { hold(d, "the entry does not pass the list's check: " + validate({ updated: today, items: trial }).join("; ").slice(0, 200)); continue; }
     const after = covIssues(trial);
     if (cov && after.has(r.issue)) { hold(d, "the fix does not clear the issue"); continue; }
@@ -351,6 +354,16 @@ if (process.argv[1] && process.argv[1].endsWith("settlements-review.mjs")) {
     r = await run({ env: dir(4, { verdicts: [V("a", "new")] }), router, log: quiet, today, validate, coverage,
       api: fake([{ stop_reason: "end_turn", content: [page(court, NOTICE + " כל בעלי הרכב זכאים להחלפה"), json({ decisions: [{ ref: "s1", action: "add", id: "skoda-x", entry: { mk: "סקודה", md: "OCTAVIA", t: "x", b: "בעלי הרכב זכאים להחלפה", cond: "c", st: "ok", until: "2028-01-01", url: court }, quotes: [{ url: court, text: "כל בעלי הרכב זכאים להחלפה" }] }] })] }]) });
     ok(r.held.some(h => /זכאי/.test(h.why)), "a text that says זכאי is held");
+    { const add = url => run({ env: dir("4b", { verdicts: [V("a", "new"), V("b", "change", { id: "fiat-500e" })] }), router, log: quiet, today, validate, coverage,
+        api: fake([{ stop_reason: "end_turn", content: [page(court, NOTICE), json({ decisions: [
+          { ref: "s1", action: "add", id: "skoda-y", entry: { mk: "סקודה", md: "OCTAVIA", t: "x", b: "החלפה ללא תשלום", cond: "c", st: "ok", until: "2028-01-01", url }, quotes: [{ url: court, text: "חיישני חגורה ברכבי סקודה אוקטביה 2019-2021" }] },
+          { ref: "s2", action: "update", id: "fiat-500e", fields: { url, st: "ok" }, quotes: [{ url: court, text: "אישר ביום 29.8.2026 את הסדר הפשרה" }] }] })] }]) });
+      const list = () => JSON.parse(fs.readFileSync(path.join(tmp, "4b", "list.json"), "utf8")).items;
+      r = await add("https://kia-israel.co.il.example.com/notice");
+      ok(r.held.filter(h => /not on the list \(kia-israel\.co\.il\.example\.com\)/.test(h.why)).length === 2 && !list().some(e => e.id === "skoda-y") && list().find(e => e.id === "fiat-500e").url === "https://www.fiat.co.il/x", "a link to a site that is not on the list is held, added or changed, whatever the quote");
+      r = await add("https://www.championmotors.co.il/arrangements/x");
+      ok(!r.held.length && list().some(e => e.id === "skoda-y") && list().find(e => e.id === "fiat-500e").url === "https://www.championmotors.co.il/arrangements/x", "a link to an importer's site passes"); }
+    { const off = JSON.parse(fs.readFileSync(path.join(ROOT, "settlements.json"), "utf8")).items.filter(e => !onSite(e.url, DOMAINS)).map(e => `${e.id} ${host(e.url)}`); ok(!off.length, "every link of the list leads to a site that is on the list of sites" + (off.length ? ": " + off.join(", ") : "")); }
     calls.length = 0;
     r = await run({ env: dir(5, { verdicts: [V("a", "new")] }), router, log: quiet, today, validate, coverage, api: fake([Object.assign(new Error("x"), { status: 400, error: { error: { type: "invalid_request_error", message: "Your credit balance is too low" } } })]) });
     ok(!r.ok && r.held.length === 1 && calls.some(c => c[2] === "ai:key" && c[1] === "day") && JSON.parse(fs.readFileSync(path.join(tmp, "5", "list.json"), "utf8")).items.length === 2, "the credit ran out: rule only, held, ai:key");
