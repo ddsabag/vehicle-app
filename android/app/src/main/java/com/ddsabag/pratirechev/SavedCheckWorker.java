@@ -131,7 +131,7 @@ public class SavedCheckWorker extends Worker {
                 }
                 if (on(pr, "test")) {
                     try {
-                        checkTest(c, p, plate, name);
+                        checkTest(c, p, plate, name, car.isNull("t1") ? null : car.optString("t1"));
                     } catch (Exception ignored) {
                     }
                 }
@@ -205,7 +205,7 @@ public class SavedCheckWorker extends Worker {
             title = "טיפול לרכב " + fmtPlate(plate) + " בעוד כחודש";
             text = prefix + "מועד הטיפול הבא לפי תיק הרכב: " + when + ". כדאי לתאם מראש.";
         } else if (stage == 7) {
-            title = "טיפול לרכב " + fmtPlate(plate) + (days == 0 ? " היום" : " בעוד " + days + " ימים");
+            title = "טיפול לרכב " + fmtPlate(plate) + " " + AlertRules.inDays(days);
             text = prefix + "מועד הטיפול הבא לפי תיק הרכב: " + when + ".";
         } else {
             title = "הטיפול לרכב " + fmtPlate(plate) + " מתעכב";
@@ -216,13 +216,26 @@ public class SavedCheckWorker extends Worker {
         p.edit().putStringSet(key, sent).apply();
     }
 
+    /**
+     * The ministry's list by plate: a car is in it only when half a year has passed since the importer's letter and the repair was not reported, so
+     * the alert says that and what it stops (openRecallWhy in index.html), not "a new recall".
+     */
     private void checkRecalls(Context c, SharedPreferences p, String plate, String name) throws Exception {
         if (!budget(c)) return;
         JSONArray rows = query(RECALLS, "MISPAR_RECHEV", plate);
         List<String> ids = new ArrayList<>();
         Set<String> now = new HashSet<>();
-        for (int i = 0; i < rows.length(); i++) { String id = rows.getJSONObject(i).optString("RECALL_ID", "").trim(); ids.add(id); if (!id.isEmpty()) now.add(id); }
+        boolean safety = false;   // a service campaign ("קמפיין שרות טכני") stops nothing
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject r = rows.getJSONObject(i);
+            String id = r.optString("RECALL_ID", "").trim();
+            ids.add(id);
+            if (!id.isEmpty()) now.add(id);
+            if (!r.optString("SUG_RECALL", "").contains("קמפיין")) safety = true;
+        }
         String key = "recalls_" + plate, seenKey = "recalls_seen_" + plate;
+        // every later answer is compared with the first one, so an empty first answer counts only when the list itself has rows (it answers 0 for every car while it is reloaded)
+        if (now.isEmpty() && !p.contains(key) && !p.contains(seenKey) && !hasRows(RECALLS)) return;
         // the first check only records what is already known, so saving a car never triggers an alert (AlertRules.recalls)
         Set<String> known = p.contains(key) ? new HashSet<>(p.getStringSet(key, new HashSet<>())) : null;
         Set<String> seen = p.contains(seenKey) ? new HashSet<>(p.getStringSet(seenKey, new HashSet<>())) : null;
@@ -231,8 +244,10 @@ public class SavedCheckWorker extends Worker {
         if (!now.isEmpty()) p.edit().remove("miss_" + key).apply();
         if (r.alert) {
             notify(c, plate, "recall", ("recall" + plate).hashCode(),
-                    "ריקול חדש לרכב " + fmtPlate(plate),
-                    (name.isEmpty() ? "" : name + ": ") + "נפתח ריקול חדש. כדאי לתאם תיקון אצל היבואן.");
+                    "ריקול שלא תוקן ברכב " + fmtPlate(plate),
+                    (name.isEmpty() ? "" : name + ": ") + "עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח."
+                            + (safety ? " עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות." : "")
+                            + " כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.");
         }
         // recalls_ keeps the last answer for checkTest; an empty answer for a car that had recalls replaces it only when it repeats
         boolean hold = known != null && !known.isEmpty() && now.isEmpty() && !repeated(p, key);
@@ -246,7 +261,7 @@ public class SavedCheckWorker extends Worker {
         if (!budget(c)) return;
         int now = query(OWNERS, "mispar_rechev", plate).length();
         String key = "owners_" + plate;
-        if (now == 0 && p.getInt(key, 0) > 0) return;   // an empty answer for a car that had owners is a register hiccup, not a change
+        if (now == 0 && (p.getInt(key, 0) > 0 || !p.contains(key) && !hasRows(OWNERS))) return;   // an empty answer for a car that had owners is a register hiccup, not a change; an empty first one counts only when the log itself has rows
         AlertRules.Count r = AlertRules.owners(p.contains(key) ? p.getInt(key, 0) : null, now);
         if (r.alert) {
             notify(c, plate, "owner", ("owner" + plate).hashCode(),
@@ -285,7 +300,7 @@ public class SavedCheckWorker extends Worker {
      * after the expiry, or while the last test is from LIC_NEAR days before the expiry on (a test that has not become a renewal) and at
      * most LIC_FRESH days old. It is tried for a week from the first day the page shows red, and names such a test when there is one.
      */
-    private void checkTest(Context c, SharedPreferences p, String plate, String name) throws Exception {
+    private void checkTest(Context c, SharedPreferences p, String plate, String name, String t1) throws Exception {
         if (!budget(c)) return;
         JSONArray rows = query(ACTIVE, "mispar_rechev", plate);
         if (rows.length() == 0) return;
@@ -310,36 +325,39 @@ public class SavedCheckWorker extends Worker {
         if (mark.equals(p.getString(key, ""))) return;
         SimpleDateFormat dm = new SimpleDateFormat("d.M.yyyy", Locale.US);
         String when = dm.format(end);
+        String own = r.optString("baalut", "");
+        boolean fleet = own.contains("ליסינג") || own.contains("השכרה");
+        int kind = days < 0 && near ? AlertRules.TEST : AlertRules.licence(t1, AlertRules.month(tokef), AlertRules.month(r.optString("moed_aliya_lakvish", "")),
+                "P".equalsIgnoreCase(r.optString("sug_degem", "").trim()), fleet);
+        String what = kind == AlertRules.TEST ? "הטסט לרכב " : "הרישיון של רכב ";   // before the first test only the licence ends, as on the car's page
         boolean shown;
         if (days < 0) {
             shown = notify(c, plate, "test", ("test" + plate).hashCode(),
-                    "הטסט לרכב " + fmtPlate(plate) + " פג",
+                    what + fmtPlate(plate) + " פג",
                     (name.isEmpty() ? "" : name + ": ") + "לפי מאגר משרד התחבורה, תוקף הרישיון הסתיים ב-" + when + "."
                             + (near ? " במאגר רשום טסט מ-" + dm.format(test) + ", אבל הרישיון לא חודש בו." : "")
                             + " נסיעה בלי רישיון בתוקף עלולה לסכן את הביטוח ולגרור קנס.");
         } else {
             shown = notify(c, plate, "test", ("test" + plate).hashCode(),
-                    "הטסט לרכב " + fmtPlate(plate) + (days == 0 ? " פג היום" : " פג בעוד " + days + " ימים"),
-                    (name.isEmpty() ? "" : name + ": ") + "תוקף הרישיון עד " + when + ". " + renewal(r, end, recall, old, stage));
+                    what + fmtPlate(plate) + " פג " + AlertRules.inDays(days),
+                    (name.isEmpty() ? "" : name + ": ") + "תוקף הרישיון עד " + when + ". " + renewal(kind, fleet, recall, old, stage));
         }
         if (shown) p.edit().putString(key, mark).apply();   // a reminder the phone did not show (weekly budget, notifications off) is tried again the next day
     }
 
     /**
      * What this car's renewal needs, by the transport ministry's rules (gov.il "חידוש רישיון רכב"): the fee and the test can be done up to
-     * 60 days before the expiry; a private car not yet 3 years old pays the fee without a test; a car of 15 years or more needs a brake
-     * check at an authorised garage before the test; an open safety recall blocks the renewal. The register may still list a recall that
+     * 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence); a car of 15 years or more needs
+     * a brake check at an authorised garage before the test; an open safety recall blocks the renewal. The register may still list a recall that
      * was fixed and not yet reported, so the text says how to settle that.
      */
-    static String renewal(JSONObject r, Date end, boolean recall, boolean old, int stage) {
-        String own = r.optString("baalut", "");
-        boolean fleet = own.contains("ליסינג") || own.contains("השכרה");
-        int age = ageAt(r, end);
-        boolean feeOnly = !fleet && "P".equalsIgnoreCase(r.optString("sug_degem", "").trim()) && age >= 0 && age < 36;
+    static String renewal(int kind, boolean fleet, boolean recall, boolean old, int stage) {
+        boolean feeOnly = kind != AlertRules.TEST;
         StringBuilder t = new StringBuilder();
-        if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול פתוח, וריקול שלא תוקן עלול לעכב את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
+        if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד לתיקון המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
         if (fleet) t.append("ברכב ליסינג או השכרה החידוש בדרך כלל באחריות החברה, כדאי לוודא מולה. ");
-        else if (feeOnly) t.append("השנה לא נדרש טסט, רק תשלום האגרה. ");
+        else if (kind == AlertRules.FEE) t.append("השנה לא נדרש טסט, רק תשלום האגרה. ");
+        else if (kind == AlertRules.RULE) t.append("ברכב פרטי חדש אין טסט בשלוש השנים הראשונות (בשנתיים, אם היה רכב ליסינג או השכרה), ומשלמים רק את האגרה. ");
         else if (old) t.append("לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה. ");
         if (!fleet && !feeOnly && stage != 60) t.append("כדאי לחדש מראש: טסט ותשלום האגרה.");
         if (stage == 60) t.append(feeOnly ? "אפשר לשלם את האגרה כבר עכשיו, החל מ-60 יום לפני תום התוקף." : "אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.");
@@ -417,8 +435,7 @@ public class SavedCheckWorker extends Worker {
             String prefix = name.isEmpty() ? "" : name + ": ";
             String title;
             if (stage == -1) title = cat + " לרכב " + fmtPlate(plate) + " פג";
-            else if (stage == 0) title = cat + " לרכב " + fmtPlate(plate) + " פג היום";
-            else title = cat + " לרכב " + fmtPlate(plate) + " פג בעוד " + days + " ימים";
+            else title = cat + " לרכב " + fmtPlate(plate) + " פג " + AlertRules.inDays(days);
             String text = prefix + "התוקף שרשמתם בתיק הרכב: " + when + (stage == -1 ? ". כדאי לחדש בהקדם." : ". כדאי לחדש מראש.");
             notify(c, plate, "doc", ("doc" + plate + cat).hashCode(), title, text);
             sent.add(mark);
@@ -544,6 +561,12 @@ public class SavedCheckWorker extends Worker {
         int miss = p.getInt("miss_" + key, 0) + 1;
         p.edit().putInt("miss_" + key, miss < 2 ? miss : 0).apply();
         return miss >= 2;
+    }
+
+    /** The register itself holds rows now (false also when it did not say) */
+    private static boolean hasRows(String resource) {
+        Long total = registerTotal(resource);
+        return total != null && total > 0;
     }
 
     /** The register's own row count (limit=0, no filter), or null when the request failed: an empty register is not news about one car */
