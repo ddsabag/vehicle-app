@@ -24,7 +24,7 @@ const STL_NAME = {SANTAFE: "סנטה פה", ACCENT: "אקסנט", I25: "i25", EL
 // entries whose pattern does not read as a list of names: the words come from the entry's own conditions
 const STL_CARS = {"honda-oil": "סיוויק ו-CR-V טורבו (2017 עד 2021), סיוויק טייפ-R (2022 עד 2023)", "mazda-screen": "מאזדה 3 (2017 עד 2018), ושאר הדגמים (2015 עד 2022) חוץ מ-CX-30 ו-CX-9",
   "vag-tiguan-airbag": "טיגואן אולספייס (2021 עד 2023)", "fiat-500e": "500 חשמלית (2021 עד 2023)"};
-const stlNames = src => { const r = []; for (const tk of String(src || "").replace(/\(\?<?[!=][^)]*\)/g, "").replace(/[()^$]/g, "").split("|")) {
+const stlNames = src => { const r = []; for (const tk of String(src || "").replace(/\(\?<?[!=][^)]*\)|\(\?:\^\|\[\^[^\]]*\]\)/g, "").replace(/[()^$]/g, "").split("|")) {
   const n = tk in STL_NAME ? STL_NAME[tk] : /[א-ת\\.\[\]?*+{}]/.test(tk) ? "" : tk;   // a Hebrew spelling only repeats the Latin one beside it
   if (n && !r.includes(n)) r.push(n); } return r; };
 const heList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " ו" + (/^[A-Za-z0-9]/.test(a[a.length - 1]) ? "-" : "") + a[a.length - 1];
@@ -33,8 +33,10 @@ const yrsOf = y => !y ? "" : y[0] === y[1] ? String(y[0]) : `${y[0]} עד ${y[1]
 const srcOf = r => r && r.source !== undefined ? r.source : r;
 export const stlCars = s => {
   const parts = [], sub = s.m && s.m.length ? s.m : [{md: s.md, y: s.y}];
-  if (STL_CARS[s.id]) parts.push(STL_CARS[s.id]);
-  else for (const a of sub) { const n = heList(stlNames(srcOf(a.md) || srcOf(s.md))), y = yrsOf(a.y || s.y); if (n) parts.push(n + (y ? ` (${y})` : "")); }
+  const text = STL_CARS[s.id] && (s.id !== "mazda-screen" || s.m && s.m.length) ? STL_CARS[s.id] : "";
+  if (text) parts.push(text);
+  else for (const a of sub) { const md = srcOf(a.md) || srcOf(s.md), but = md ? [] : stlNames(srcOf(a.not) || srcOf(s.not)), n = md ? heList(stlNames(md)) : but.length ? "כל הדגמים" : "", y = yrsOf(a.y || s.y);
+    if (n) parts.push(n + (y ? ` (${y})` : "") + (but.length ? ` חוץ מ${/^[A-Za-z0-9]/.test(but[0]) ? "-" : ""}${heList(but)}` : "")); }
   const years = parts.length ? "" : yrsOf(s.y);
   return parts.length ? `דגמים${/\d{4}/.test(parts.join(" ")) ? " ושנתונים" : ""}: ${parts.join(", ")}.` : years ? `שנתונים: ${years}.` : "";
 };
