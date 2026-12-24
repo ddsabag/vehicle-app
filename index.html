@@ -5028,7 +5028,9 @@ function checkLine(D, fr){
   const noList = D.modelRecallsUnknown ? [] : modelRecallList(D).filter(r => r.fits !== false && !recallPending(r) && r.reach === "nolist");
   // a recall of the production year with no car list: the data cannot say "checked", only the importer can (data truth 11/2026: airbags, timing chain)
   const unl = !pw && !saved && noList.some(r => r.fits === true);
-  const rows = [], row = (k, t, sub) => rows.push(`<li class="${k}">${ico(k === "ok" ? "check" : "info")}<b>${esc(t)}</b><span>${esc(sub)}</span></li>`);
+  const title = pw ? pw.title : unl ? "כדאי לבדוק מול היבואן" : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
+  // a row that says what the title above it already says keeps its explanation alone (the PDF prints the line opened, and read the same words twice)
+  const rows = [], row = (k, t, sub) => rows.push(`<li class="${k}">${ico(k === "ok" ? "check" : "info")}${t === title ? "" : `<b>${esc(t)}</b>`}<span>${esc(sub)}</span></li>`);
   if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, D.gone ? "הרכב לא מופיע כרגע במאגרים, ולכן אי אפשר לדעת אם נפתח ריקול מאז" : "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
   // what the per-car list says, no more: a recall missing from it is not "not open" (deep audit 12/2026: an iX2 read "no open recall" beside
   // three brake recalls of its build years that the list does not cover)
@@ -5041,7 +5043,6 @@ function checkLine(D, fr){
   // one calm row for older model recalls with which no car stands in the list: not a warning (most years, a third or more of recalls are such)
   if (noList.length) row("info", noList.length === 1 ? "ריקול אחד משנים קודמות: לא ידוע אם הרכב נכלל" : `${noList.length} ריקולים משנים קודמות: לא ידוע אם הרכב נכלל`, `${noList.length === 1 ? "הריקול עשוי" : "הריקולים עשויים"} לחול על שנת הייצור. אף רכב לא מופיע ${noList.length === 1 ? "איתו" : "איתם"} ברשימת הרכבים שלא תוקנו, והרשימה לא אומרת אילו רכבים נכללו. היבואן יכול לבדוק.`);
   if (D.modelRecallsUnknown) row("info", "רשימת הריקולים לדגם לא נטענה כרגע", "ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד לא מופיע ברשימה");
-  const title = pw ? pw.title : unl ? "כדאי לבדוק מול היבואן" : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
   const retry = state === "cached" || state === "partial" ? `<div><button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button></div>` : "";
   return `<details class="ckl${pw || unl ? " warn" : state === "ok" ? "" : " plain"}" data-line="${unl ? "unlisted" : state}"><summary>${ico(pw || unl ? "alert" : state === "ok" ? "check" : "info")}<b>${title}</b><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ckl-body">${pw ? `<p>${pw.body}</p><ul class="rlist">${fr.map(r => recRow(D, r, pendPill(r))).join("")}</ul>` : ""}<ul class="ckl-rows">${rows.join("")}</ul>${pw || noList.length ? `<div>${importerBtn(D)}</div>` : ""}${retry}</div></details>`;
 }
