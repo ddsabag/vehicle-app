@@ -17,10 +17,45 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      - name: Which secrets are set (yes or no only)
+        env:
+          SET: |
+            AI_CAP_USD=${{ secrets.AI_CAP_USD != '' }}
+            AI_GRANTS=${{ secrets.AI_GRANTS != '' }}
+            ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY != '' }}
+            BREVO_API_KEY=${{ secrets.BREVO_API_KEY != '' }}
+            BREVO_KEY=${{ secrets.BREVO_KEY != '' }}
+            CF_ACCOUNT_ID=${{ secrets.CF_ACCOUNT_ID != '' }}
+            CF_API_TOKEN=${{ secrets.CF_API_TOKEN != '' }}
+            CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+            EMAIL_TO=${{ secrets.EMAIL_TO != '' }}
+            GA_PROPERTY_ID=${{ secrets.GA_PROPERTY_ID != '' }}
+            GA_SERVICE_ACCOUNT_JSON=${{ secrets.GA_SERVICE_ACCOUNT_JSON != '' }}
+            GH_DISPATCH_TOKEN=${{ secrets.GH_DISPATCH_TOKEN != '' }}
+            GOOGLE_SERVICES_JSON_B64=${{ secrets.GOOGLE_SERVICES_JSON_B64 != '' }}
+            HISTORY_TOKEN=${{ secrets.HISTORY_TOKEN != '' }}
+            IG_PUBLISH_TOKEN=${{ secrets.IG_PUBLISH_TOKEN != '' }}
+            KEYSTORE_B64=${{ secrets.KEYSTORE_B64 != '' }}
+            KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD != '' }}
+            KEY_ALIAS=${{ secrets.KEY_ALIAS != '' }}
+            META_PUBLISH_TOKEN=${{ secrets.META_PUBLISH_TOKEN != '' }}
+            PAGES_ADMIN_TOKEN=${{ secrets.PAGES_ADMIN_TOKEN != '' }}
+            PLAY_SERVICE_ACCOUNT_JSON=${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+            PSI_API_KEY=${{ secrets.PSI_API_KEY != '' }}
+            REVIEWS_SA_JSON=${{ secrets.REVIEWS_SA_JSON != '' }}
+            SERVICE_JSON_B64=${{ secrets.SERVICE_JSON_B64 != '' }}
+            SHIP_SA_JSON=${{ secrets.SHIP_SA_JSON != '' }}
+            SLACK_WEBHOOK_URL=${{ secrets.SLACK_WEBHOOK_URL != '' }}
+            SMTP_FROM=${{ secrets.SMTP_FROM != '' }}
+            SMTP_HOST=${{ secrets.SMTP_HOST != '' }}
+            SMTP_PASSWORD=${{ secrets.SMTP_PASSWORD != '' }}
+            SMTP_PORT=${{ secrets.SMTP_PORT != '' }}
+            SMTP_USER=${{ secrets.SMTP_USER != '' }}
+            TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID != '' }}
+        run: echo "$SET"
       - name: Read (encrypted)
         env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
-        run: node .github/probe/today.mjs && node .github/probe/clock.mjs
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_KEY: ${{ secrets.BREVO_KEY }}
+        run: node .github/probe/brevo.mjs
