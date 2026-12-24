@@ -6,9 +6,16 @@ const get = async (p) => { const r = await fetch(SITE + p + bust(), { headers: {
 let fails = 0; const say = (ok, what) => { if (!ok) fails++; console.log((ok ? "PASS " : "FAIL ") + what); };
 const home = await get("");
 say(home.ok && home.text.includes("min-height:min(560px,88vh)"), "home: full-screen sheets fit a short screen (bf5c78b1)");
-say(home.text.includes("const modelTitle = r =>"), "home: model titles keep the whole name (20e0fec)");
-say(home.text.includes("KM_TYPO_YEAR") && home.text.includes("SVC_KM_MAX"), "home: km typo check and car file km limit (5956bd1)");
-say(home.text.includes('t[0] !== "LAND" || t[1] === "ROVER"'), "home: LAND CRUISER keeps its name (d407eb7)");
+// the page's script is served minified as app.<hash>.js (web-build.mjs): its name is the one a local build of main e38ddc35 gives
+const app = (home.text.match(/src="\/(app\.[0-9a-f]{10}\.js)"/) || [])[1];
+say(app === "app.548e2bf5dd.js", `home: script ${app} = main's own build`);
+const js = app ? (await get(app)).text : "";
+say(js.includes("modelTitle") && js.includes('"דגם"'), "script: model titles keep the whole name (20e0fec)");
+say(js.includes("KM_TYPO_YEAR") && js.includes("SVC_KM_MAX") && js.includes("הק״מ נראה גבוה מדי"), "script: km typo check and car file km limit (5956bd1)");
+say(/"LAND"!==\w\[0\]\|\|"ROVER"===\w\[1\]/.test(js), "script: LAND CRUISER keeps its name (d407eb7)");
+const build = (await get("build.txt")).text.trim();
+const cmp = await (await fetch(`https://api.github.com/repos/ddsabag/vehicle-app/compare/ea005d1a...${build}`)).json().catch(() => ({}));
+say(/^[0-9a-f]{40}$/.test(build) && ["ahead", "identical"].includes(cmp.status), `build.txt ${build.slice(0, 8)} holds the window's merge (${cmp.status})`);
 const val = await get("check/value/");
 say(val.ok && val.text.includes("מחירי יד שנייה של מאות גרסאות רכב"), "check/value: the calibration line (PR 151)");
 const mj = await get("models.json"); let m = null; try { m = JSON.parse(mj.text); } catch {}
