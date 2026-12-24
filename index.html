@@ -132,9 +132,11 @@ form{display:flex;gap:10px}
    button says what it does, the example reads as an example ("למשל"), and a short trust line. The sentence and the trust line show only on the
    first visit's home (the screen with the hero); the app keeps its own first screen until its next version */
 .promise,.trust,.go-w{display:none}
-@media (max-width:999px){html.web body[data-screen=home]:has(#out .hero) .promise{display:block;margin:2px 0 0;font:800 1.375rem/1.25 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}}   /* a wide screen has its headline in .bhero. Not "כל מה שהמשרד מפרסם": two of its per-car tables are not read (data, 20.12) */
-@media (max-width:359px){html.web body[data-screen=home]:has(#out .hero) .promise{font-size:1rem}}   /* 320px: still two lines */
-html.web body[data-screen=home]:has(#out .hero) .trust{display:flex;list-style:none;margin:2px 0 0;padding:0;flex-wrap:wrap;gap:4px 14px;font-size:.875rem;font-weight:700;color:var(--band-fg)}
+/* a first visit's home (.fst): the early script under the footer sets it before the page's own script has arrived, so the sentence is there with the first paint
+   (on a slow phone it came after 3.1 s, now 1.0 s); renderHome keeps it right afterwards */
+@media (max-width:999px){html.web body.fst[data-screen=home] .promise{display:block;margin:2px 0 0;font:800 1.375rem/1.25 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}}   /* a wide screen has its headline in .bhero. Not "כל מה שהמשרד מפרסם": two of its per-car tables are not read (data, 20.12) */
+@media (max-width:359px){html.web body.fst[data-screen=home] .promise{font-size:1rem}}   /* 320px: still two lines */
+html.web body.fst[data-screen=home] .trust{display:flex;list-style:none;margin:2px 0 0;padding:0;flex-wrap:wrap;gap:4px 14px;font-size:.875rem;font-weight:700;color:var(--band-fg)}
 .trust li{display:flex;align-items:center;gap:5px}.trust svg.i{width:17px;height:17px;color:var(--accent);stroke-width:2.6}
 html.web #go{width:auto;padding:0 16px 0 14px;display:flex;gap:6px;align-items:center;font-weight:800;font-size:1rem}html.web #go svg.i{width:22px;height:22px}html.web #go .go-w{display:inline}
 @media (max-width:359px){html.web #go{width:64px;padding:0;justify-content:center}html.web #go .go-w{display:none}html.web #go svg.i{width:26px;height:26px}}   /* 320px: the plate keeps its room */
@@ -310,7 +312,7 @@ a.row{color:var(--fg);text-decoration:none}a.row .t small{text-decoration:none}a
 /* settings sheet */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,15,25,.45)}
 .sheet[hidden]{display:none}
-.sheet-in{background:var(--card);color:var(--fg);width:100%;max-width:680px;border-radius:18px 18px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;max-height:90vh;overflow:auto}
+.sheet-in{background:var(--card);color:var(--fg);width:100%;max-width:680px;border-radius:18px 18px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;max-height:90vh;max-height:90dvh;overflow:auto}
 .sheet-head{display:flex;justify-content:space-between;align-items:center}
 .sheet-head h2{margin:0;font-size:1.125rem}
 .hs-lead{margin:0;line-height:1.55}
@@ -839,10 +841,10 @@ body:has(> .snack) .sheet-in{padding-bottom:calc(84px + env(safe-area-inset-bott
   /* the first visit's home on a wide screen (site design review 20.12, recommendation 7): one headline, the phone's sentence, with the search
      words under it; the home's plate field keeps a plate's proportions (it stretched to 708px) */
   html.web .bhero .bh-1{display:none}
-  html.web body[data-screen=home]:has(#out .hero) .band .promise{display:block;margin:0;font:800 1.75rem/1.2 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}
-  html.web body[data-screen=home]:has(#out .hero) .band .bhero{margin-top:-8px}
-  html.web body[data-screen=home]:has(#out .hero) .bhero > :not(.bh-1){display:none}
-  html.web body[data-screen=home]:has(#out .hero) .bhero .bh-1{display:block}
+  html.web body.fst[data-screen=home] .band .promise{display:block;margin:0;font:800 1.75rem/1.2 var(--f-body);color:var(--band-fg);letter-spacing:-.005em}
+  html.web body.fst[data-screen=home] .band .bhero{margin-top:-8px}
+  html.web body.fst[data-screen=home] .bhero > :not(.bh-1){display:none}
+  html.web body.fst[data-screen=home] .bhero .bh-1{display:block}
   html.web body[data-screen=home]:has(#out > .hrail) .band-in > #f{max-width:540px}
   html.web body[data-screen=home]:has(#out > .hrail) #f :is(.plate,.go){height:70px}
   html.web body:is([data-screen=car],[data-screen=sub],[data-screen=cars],[data-screen=alerts]) .bn-f{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
@@ -906,6 +908,7 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 /* the save button filled with the accent colour, so it reads as the screen's main action, not a link (Dudu 15.12, option A on the CEO card) */
 .chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);padding:0 14px 0 10px}.chead .ch-b.star:has(.ch-l):hover{filter:brightness(1.08)}.chead .ch-b.star:has(.ch-l):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.chead .ch-b.star:has(.ch-l) .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star:has(.ch-l) .ch-l{display:none}}
+.chead.snug .ch-t .mini-plate{font-size:.8125rem;padding-inline:5px}.chead.snug .ch-t .mini-plate i{display:none}
 .chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star:has(.ch-l) .ch-l{display:none}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.875rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
@@ -1154,7 +1157,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <details class="ft-mdl" id="ftModels"><summary>דגמים נפוצים</summary><ul aria-label="דגמים נפוצים"><li><a href="model/corolla-413/">טויוטה קורולה</a></li><li><a href="model/picanto-885/">קיה פיקנטו</a></li><li><a href="model/mazda3-588/">מזדה 3</a></li><li><a href="model/sportage-416/">קיה ספורטאז׳</a></li><li><a href="model/octavia-676/">סקודה אוקטביה</a></li><li><a href="model/tucson-481/">יונדאי טוסון</a></li><li><a href="model/outlander-590/">מיצובישי אאוטלנדר</a></li><li><a href="model/i10-845/">יונדאי i10</a></li><li><a href="model/i20-845/">יונדאי i20</a></li><li><a href="model/yaris-672/">טויוטה יאריס</a></li><li><a href="model/mazda2-139/">מזדה 2</a></li><li><a href="model/rav4-413/">טויוטה RAV4</a></li><li><a href="model/ioniq-481/">יונדאי איוניק</a></li><li><a href="model/ibiza-778/">סיאט איביזה</a></li><li><a href="model/kona-481/">יונדאי קונה</a></li><li><a href="model/i30-481/">יונדאי i30</a></li><li><a href="model/elantra-481/">יונדאי אלנטרה</a></li><li><a href="model/focus-730/">פורד פוקוס</a></li><li><a href="model/civic-155/">הונדה סיוויק</a></li><li><a href="model/qashqai-637/">ניסאן קשקאי</a></li></ul></details>
 <p class="ft-legal"><span class="ft-l">המידע מגיע מהמאגרים הפתוחים של משרד התחבורה ב-<a href="https://data.gov.il/" target="_blank" rel="noopener">data.gov.il</a>, ואינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. לוחית אינה קשורה למשרד התחבורה או לגוף ממשלתי.</span><span>© 2026 לוחית</span></p>
 </footer>
-<script>(function(){if(!window.AndroidApp){document.documentElement.classList.add("web");var pi=document.getElementById("plate");if(pi)pi.placeholder="למשל 76-543-21"}if(window.AndroidApp){var f=document.querySelector("body > footer.ft"),l=f&&f.querySelector(".ft-l");if(l){f.className="";f.textContent="";f.appendChild(l)}}})()</script>
+<script>(function(){if(!window.AndroidApp){document.documentElement.classList.add("web");var pi=document.getElementById("plate");if(pi)pi.placeholder="למשל 76-543-21";try{if(!/[?&](plate|compare|cmp)=/.test(location.search)&&location.hash.length<2&&!/\d/.test((localStorage.getItem("savedVehicles")||"")+(localStorage.getItem("recentPlates")||""))){document.body.classList.add("fst");document.body.dataset.screen="home"}}catch(e){}}if(window.AndroidApp){var f=document.querySelector("body > footer.ft"),l=f&&f.querySelector(".ft-l");if(l){f.className="";f.textContent="";f.appendChild(l)}}})()</script>
 
 <div class="sheet" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <div class="sheet-in">
@@ -3504,19 +3507,31 @@ const BASE_TITLE = document.title;
 function syncTitle(){ if (window.AndroidApp) return; const s = document.body.dataset.screen; document.title = s === "cars" ? "הרכבים שלי · לוחית" : s === "alerts" ? "התראות · לוחית" : s === "car" && current ? `${current.title && current.title !== "רכב " + fmtPlate(current.plate) ? current.title : "רכב"} · לוחית` : BASE_TITLE; }
 // the screen's address alone: a ?plate= left from a link would open that car on a reload instead of the screen
 const screenUrl = h => { if (!WEB_HIST || location.hash === "#" + h && !location.search) return; try { history.replaceState(history.state, "", location.pathname + "#" + h); } catch {} };
+// the home page's address is bare: with the last car's number still in it a reload opened that car again, and the browser's own "share" sent it (audit 24.12.2026)
+const homeUrl = () => { if (WEB_HIST && (location.hash || /[?&](?:plate|compare|cmp)=/.test(location.search))) try { history.replaceState(history.state, "", location.pathname); } catch {} };
+/* a comparison's address is its link's own words after a # (#compare=…), which a browser never sends to a server: a reload, or a tab that the phone
+   had put to sleep, opens the comparison again and not the car it began with. Leaving it gives the address back to that car, or to the home page */
+const cmpOf = q => { const u = new URLSearchParams(q); return u.get("cmp") || u.get("compare") || ""; };
+const cmpUrlOff = () => { if (cmpOf(location.search) || cmpOf(location.hash.slice(1))) { if (current && current.plate) screenUrl(current.plate); else homeUrl(); } };
+function cmpUrl(){
+  if (!WEB_HIST || cmp.some(D => D.kind === "fail")) return;   // a car that did not load keeps the address that asked for it: a reload asks again
+  const q = cmp.length > 1 ? new URL(cmpLink()).search.slice(1) : "";
+  if (!q) cmpUrlOff(); else if (cmpOf(location.search) !== cmpOf(q)) screenUrl(q);
+}
 let skipPop = false;
+const atHome = () => { const go = document.getElementById("go"); return document.body.dataset.screen === "home" && !current && !(go && go.disabled); };   // a check on its way (the search button is off) is not the home page yet
 function syncHist(){
   if (!WEB_HIST) return;
-  const go = document.getElementById("go"), root =   // a check on its way (the search button is off) is not the home page yet
-    document.body.dataset.screen === "home" && !current && !(go && go.disabled), ours = !!(history.state && history.state.lu);
+  const root = atHome(), ours = !!(history.state && history.state.lu);
   try {
     if (!root && !ours) history.pushState({lu: 1}, "", location.href);
     else if (root && ours) { skipPop = true; history.back(); }
+    else if (root) homeUrl();
   } catch {}
 }
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
-  if (skipPop) { skipPop = false; return; }
+  if (skipPop) { skipPop = false; if (atHome()) homeUrl(); return; }   // the entry under the home page still named the car that was checked from it
   window.appBack();
   syncHist();
 });
@@ -3539,7 +3554,7 @@ async function lookup(raw){
   parked = null;
   const ot = openTab; openTab = null;
   const plate = (plateInText(raw) || digits(raw)).replace(/^0+(?=\d{5})/, "");
-  const out = $("#out");
+  const out = $("#out"); document.body.classList.remove("fst");
   if (plate.length < 5 || plate.length > 8) { plateInvalid(); out.innerHTML = `<div class="msg err edge" role="alert" id="plateErr"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-id"/></svg></div>מספר רישוי צריך להכיל 5 עד 8 ספרות.</div>`; return; }
   if (ctrl) ctrl.abort();
   ctrl = new AbortController(); const signal = ctrl.signal;
@@ -3699,9 +3714,10 @@ const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
    (App guardian 29.11, API 35 360-f130 and 411-f200), so the header drops the word whenever the plate or the bar overflows */
 function fitHead(){
   const h = document.getElementById("chead"); if (!h || !h.querySelector(".ch-b.star .ch-l")) return;
-  h.classList.remove("tight");
-  const p = h.querySelector(".mini-plate");
-  if ((p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1) h.classList.add("tight");
+  h.classList.remove("tight", "snug");
+  const p = h.querySelector(".mini-plate"), over = () => (p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1;
+  if (over()) h.classList.add("snug");   // eight digits on a 360px phone: a slightly smaller plate, and the button keeps its word
+  if (over()) { h.classList.remove("snug"); h.classList.add("tight"); }
 }
 new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
 addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
@@ -4840,7 +4856,7 @@ function usageCard(D){
   const pp = D.price, near = pp && pp.own === false && posN(pp.mehir) ? ` מחיר המחירון הוא של ${esc(rowAt(pp))} הקרוב, ולכן ייתכן פער.` : "";
   return card("שווי שימוש (רכב צמוד, הערכה)", "users", "teal",
     `<div class="tow-grid"><div><div class="k">לחודש</div><div class="v">${fmtN(u.monthly)}<span class="u">₪</span></div></div><div><div class="k">לשנה</div><div class="v">${fmtN(u.monthly * 12)}<span class="u">₪</span></div></div></div>
-     <p class="note">${u.green ? `כולל הפחתה של ${fmtN(u.green[1])} ₪ לרכב ${u.green[0]}. ` : ""}זה הסכום שמתווסף למשכורת לצורך מס, לא המס עצמו. חישוב לפי נוסחת רשות המסים, ממחיר המחירון בשנת העלייה לכביש וצמוד למדד. הסכום המחייב הוא זה שבתלוש השכר.${near}</p>`,
+     <p class="note">${u.green ? `כולל הפחתה של ${fmtN(u.green[1])} ₪ לרכב ${u.green[0]}. ` : ""}זה הסכום שמתווסף למשכורת לצורך מס, לא המס עצמו. חישוב לפי נוסחת רשות המסים לשנת ${USAGE.year}, ממחיר המחירון בשנת העלייה לכביש וצמוד למדד. הסכום המחייב הוא זה שבתלוש השכר.${near}</p>`,
     `<span class="count">${fmtN(u.monthly)} ₪ לחודש</span>`);   // folded by default: the amount stays on the header
 }
 
@@ -6128,7 +6144,7 @@ async function runCompare(raw){
   } catch (err) { msg.textContent = "החיפוש נכשל. נסו שוב."; }
 }
 function renderCompare(){
-  inCompare = true; setScreen("sub");
+  inCompare = true; setScreen("sub"); cmpUrl();
   // late model counts re-draw once, in place: the scroll position is kept so nothing jumps
   if (!MSTATS) loadModelStats().then(j => { if (j && inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } });
   const L = cmp, n = L.length, OK = L.filter(D => D.kind !== "fail");
@@ -6219,7 +6235,7 @@ function renderCompare(){
   const body = secs.filter(x => x.n).map(x => {
     const open = cmpOpen.has(x.title);
     return `<div class="cmp-sec"><button type="button" data-sec="${esc(x.title)}" aria-expanded="${open}">${esc(x.title)}${open ? "" : `<small>${x.n === 1 ? "שורה אחת" : x.n + " שורות"}</small>`}${ico("chev")}</button></div>` + (open ? x.html.join("") : "");
-  }).join("") + (OK.some(D => D.plate) ? `<div class="cmp-k">ברכבים שלי</div>` + L.map((D, i) => `<div class="cmp-v">${D.plate && D.kind !== "fail" ? `<button type="button" class="cmp-save" data-cmpsave="${i}" aria-pressed="${isSaved(D.plate)}">${isSaved(D.plate) ? "נשמר ✓" : "שמירה"}</button>` : ""}</div>`).join("") : "");
+  }).join("") + (OK.some(D => D.plate) ? `<div class="cmp-k cmp-sv">ברכבים שלי</div>` + L.map((D, i) => `<div class="cmp-v cmp-sv">${D.plate && D.kind !== "fail" ? `<button type="button" class="cmp-save" data-cmpsave="${i}" aria-pressed="${isSaved(D.plate)}">${isSaved(D.plate) ? "נשמר ✓" : "שמירה"}</button>` : ""}</div>`).join("") : "");
   const head = (D, i) => D.kind === "fail" ? `<div class="cmp-h fail"><div class="cmp-top"><span class="mini-plate"><i></i>${esc(D.title)}</span><button type="button" class="x" data-rm="${i}" aria-label="הסרה מההשוואה">${ico("x")}</button></div><small>${esc(D.why)}</small>${D.retry ? `<button type="button" class="retry" data-retry-cmp="${i}">נסו שוב</button>` : ""}</div>` : `<div class="cmp-h"><div class="cmp-top">${D.kind === "model" ? `<span class="tag">דגם</span>` : `<span class="mini-plate"><i></i>${fmtPlate(D.plate)}</span>`}<button type="button" class="x" data-rm="${i}" aria-label="הסרה מההשוואה">${ico("x")}</button></div><b title="${esc(D.title)}"><bdi>${esc(D.title)}</bdi></b><small class="cut">${cutHtml(D.alts && D.alts.length > 1 ? String(D.v.shnat_yitzur || "") : D.sub)}</small>${ownW(D) ? "" : `<span class="note">${esc(wFrom(D))}</span>`}${D.alts && D.alts.length > 1 ? `<select class="trim-sel" data-trim="${i}" aria-label="רמת גימור">${(mixed => D.alts.map((r, j) => `<option value="${j}"${rowKey(r) === D.key ? " selected" : ""}>${esc(altLabel(r, mixed))}</option>`).join(""))(new Set(D.alts.map(engKey)).size > 1)}</select>` : ""}</div>`;
   const base = OK.length && n < cmpMax() ? OK[OK.length - 1] : null;
   if (base) loadSimilar(base);
@@ -6397,7 +6413,7 @@ function setLand(on, redraw = true){
   }
   if (redraw) renderCompare();
 }
-function closeCompare(){ if (land) setLand(false, false); inCompare = false; dropIntents(); if (current) renderResult(); else if (view === "cars") renderCars(); else renderHome(); window.scrollTo({top: 0}); }
+function closeCompare(){ if (land) setLand(false, false); inCompare = false; dropIntents(); cmpUrlOff(); if (current) renderResult(); else if (view === "cars") renderCars(); else renderHome(); window.scrollTo({top: 0}); }
 // closing the picker on an empty comparison goes back to where the user came from
 // a picker closed with nothing chosen goes back to where it was opened, not to an empty comparison
 /* closing the picker before a second car was added: back to where the comparison started (the car page), not a comparison of one */
@@ -6813,7 +6829,7 @@ async function makeComparePdf(){
   out.replaceChildren(live); cmpOpen.clear(); keep.forEach(t => cmpOpen.add(t));
   window.scrollTo(0, y); if (focus && focus !== document.body && focus.isConnected) focus.focus({preventScroll: true});
   card.querySelectorAll(".trim-sel").forEach(x => { const o = x.querySelector("option[selected]") || x.options[0], sm = x.parentElement.querySelector("small"); if (o && sm) sm.textContent += " · " + o.textContent; });
-  card.querySelectorAll(".cmp-bar, .head .count, .cmp-top .x, .trim-sel, .sim-box").forEach(x => x.remove());
+  card.querySelectorAll(".cmp-bar, .head .count, .cmp-top .x, .trim-sel, .sim-box, .cmp-sv").forEach(x => x.remove());
   el.innerHTML = brandHead() + `<div class="rep-head"><b>השוואת רכבים</b><span>${today}</span></div>`;
   el.appendChild(card);
   el.insertAdjacentHTML("beforeend", `<p class="rep-foot">המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il. הערכות העלות והשווי משוערות. ${BRAND_FOOT}</p>`);
@@ -7125,6 +7141,8 @@ function testReminder(D){
   window.calendarFallback = () => testReminderFile(D);
   const b = bridge();
   if (b && b.addCalendar) { try { b.addCalendar(title, desc, ymd(d)); return; } catch {} }
+  // inside another app's browser there is no calendar file and no Google account: Google's sales page opened, and the list then said "opened in the calendar" (audit 24.12.2026)
+  if (IN_APP_BROWSER && !window.AndroidApp) { copyText(`${SITE}#${D.plate}`, "הקישור", false, "הקישור לרכב הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari) ולחצו שם על ״תזכורת ביומן״."); return false; }
   // iPhone: the phone's own calendar opens a calendar file from a blob: link (WebKit refuses a data: link); Google Calendar's page would ask for a Google sign-in
   if (IS_IOS && !IN_APP_BROWSER) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testIcs(D)], {type: "text/calendar"}));
@@ -7746,7 +7764,7 @@ $("#out").addEventListener("click", ev => {
     if (x.go === "cal") { track("calendar_reminder_click", {where: "alerts"}); testReminder(savedCalD(x.s)); }
     else { openTab = x.go === "recalls" ? {p: x.s.plate, t: "recalls"} : null; run(x.s.plate); } return; }
   if (b.dataset.calsaved) { ev.stopImmediatePropagation(); const s = store.get("savedVehicles").find(x => x.plate === b.dataset.calsaved); if (!s) return;
-    track("calendar_reminder_click", {where: "alerts_list"}); testReminder(savedCalD(s));
+    track("calendar_reminder_click", {where: "alerts_list"}); if (testReminder(savedCalD(s)) === false) return;
     const m = calSentGet(); m[s.plate] = {d: s.tokef, t: Date.now()}; try { localStorage.setItem("calSent", JSON.stringify(m)); } catch {}
     setTimeout(refreshView, 400); return; }
   if (b.dataset.alerts && document.body.dataset.screen === "alerts") { ev.stopImmediatePropagation(); try { window.AndroidApp.setAlerts(b.dataset.alerts === "on"); localStorage.setItem("alertsAsked", "1"); } catch {} setTimeout(refreshView, 300); return; }
@@ -8335,6 +8353,7 @@ function renderHome(){
   if (land) setLand(false, false);
   current = null; inCompare = false; view = "search"; setScreen("home");
   const saved = store.get("savedVehicles"), recent = store.get("recentPlates");
+  document.body.classList.toggle("fst", !window.AndroidApp && !saved.length && !recent.length);   // the first visit's sentence above the plate (.promise, .trust)
   const html = [];
   if (!window.AndroidApp && !IS_IOS) html.push(`<button type="button" class="webcta" data-url="${playWeb("home_top")}" data-hint="home-top">באפליקציה: התראות על ריקול וטסט · <b><bdi>Google Play</bdi></b></button>`);
   const tryEx = `<div class="try"><span>רוצים לראות איך זה נראה?</span><button type="button" class="chip" data-open="${EXAMPLE_PLATE}">נסו לדוגמה <bdi dir="ltr">${fmtPlate(EXAMPLE_PLATE)}</bdi></button></div>`;
@@ -8872,8 +8891,8 @@ if (!window.AndroidApp && "serviceWorker" in navigator && window.isSecureContext
     navigator.serviceWorker.register("/sw.js").then(r => r.update()).catch(() => {});
   });
 }
-const start = digits(location.hash) || digits(new URLSearchParams(location.search).get("plate"));
-const cmpParam = new URLSearchParams(location.search).get("cmp") || new URLSearchParams(location.search).get("compare");
+const cmpAsk = cmpOf(location.search), cmpParam = cmpAsk || cmpOf(location.hash.slice(1));   // a link's ?compare=, or the comparison's own address (cmpUrl)
+const start = cmpParam ? "" : digits(location.hash) || digits(new URLSearchParams(location.search).get("plate"));
 /* web: this page was opened from a shared report, so it is shown as "sent to you" (see sharedBar) */
 const SHARED = !window.AndroidApp && start && new URLSearchParams(location.search).has("s") ? start : null;
 const SHARE_VIA = (new URLSearchParams(location.search).get("s") || "none").replace(/[^a-z]/g, "").slice(0, 8) || "none";
@@ -8891,7 +8910,7 @@ if (NEW_VISIT && (IOS_HOME || matchMedia("(display-mode: standalone)").matches))
    arrivals from a link. No plate or personal data */
 if (!window.AndroidApp && !NAV_AGAIN && !REF_OWN && SHARE_VIA !== "bar" && SHARE_VIA !== "copy") {
   const q = new URLSearchParams(location.search), u = srcName(q.get("utm_source"));
-  if (digits(q.get("plate")) || cmpParam) track("link_landing", {kind: cmpParam ? "cmp" : "plate", via: SHARE_VIA});
+  if (digits(q.get("plate")) || cmpAsk) track("link_landing", {kind: cmpAsk ? "cmp" : "plate", via: SHARE_VIA});
   else if (u && u !== "share" && u !== "luchitapp") track("link_landing", {kind: "campaign", via: u});
 }
 /* a tapped phone alert opens its car on the tab the alert is about: a recall on the recalls tab, a test, service or document in the car file

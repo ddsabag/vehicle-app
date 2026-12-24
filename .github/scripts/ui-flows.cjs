@@ -235,6 +235,7 @@ const check = (which) => async (p, c) => {
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
+const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
 const isCar = (plate) => (m, c) => m.screen === "car" && m.carPlate === (plate || c.plate) || `expected the car ${plate || c.plate}, got screen ${m.screen} ${m.carPlate} ${m.msg.slice(0, 50)}`;
 // the "keeps" journey: what is filled in, a page that tells what it did (the toast), and the page opened again
 const KEEP = { nick: "הרכב של אמא", svcKm: 70500, cost: 940, note: "רפידות קדמיות", km: 71200, ins: day(380), fuel: "7.45" };
@@ -469,6 +470,25 @@ const JOURNEYS = [
     ["reload-alerts", async (p) => { await p.reload(); await p.waitForSelector("#alertsHead", { timeout: 8000 }); }, (m) => m.screen === "alerts" || `a reload of התראות should keep it, got ${m.screen}`],
     ["back", back, (m) => m.screen === "home" && m.home || `Back after a reload of התראות should lead home, got ${m.screen}`],
   ] },
+  // web: the address is that of the screen. The home page's kept the last car's number, and a reload opened that car again; a comparison has its own
+  // (#compare=…, never sent to a server), so a reload, or a tab the phone had put to sleep, opens it again and not the car it began with (audit 24.12.2026)
+  { name: "address", web: true, steps: [
+    ["check", check(), isCar()],
+    ["home", async (p) => { await nav("search")(p); await p.waitForTimeout(250); }, (m) => m.screen === "home" && !/\d{5}/.test(m.url) || `the home page's address should hold no car's number, got ${m.url}`],
+    ["reload-home", async (p) => { await p.reload(); await p.waitForSelector("#homeMark", { state: "attached", timeout: 8000 }); }, (m) => m.screen === "home" && m.home || `a reload of the home page should keep it, got ${m.screen} ${m.carPlate}`],
+    ["check-again", check(), isCar()],
+    ["compare", async (p, c) => { await p.evaluate((l) => window.loadCompareLink(l), `${c.plate},${other(c)}`); await p.waitForTimeout(300); }, (m, c) => m.screen === "sub" && m.url.endsWith(`#compare=${c.plate},${other(c)}`) || `a comparison should have its own address, got ${m.url} on ${m.screen}`],
+    ["reload-compare", async (p) => { await p.reload(); await p.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); }, async (m, c) => { const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return m.screen === "sub" && n === 2 || `a reload of a comparison should open both cars again, got ${m.screen} with ${n}`; }],
+    ["back", back, (m) => m.screen === "home" && m.home && !/compare/.test(m.url) || `Back from a comparison opened by its address should lead to a bare home page, got ${m.screen} ${m.url}`],
+  ] },
+  // web: a comparison that began on a car page gives the address back to that car
+  { name: "address-car", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["compare", async (p, c) => { await p.evaluate((l) => window.loadCompareLink(l), `${c.plate},${other(c)}`); await p.waitForTimeout(300); }, (m) => m.screen === "sub" && /#compare=/.test(m.url) || `a comparison should have its own address, got ${m.url} on ${m.screen}`],
+    ["one-left", async (p) => { await p.locator("#out [data-rm]").last().click(); await p.waitForTimeout(150); }, (m, c) => m.screen === "sub" && m.url.endsWith("#" + c.plate) || `a comparison with one car left should have that car's address, got ${m.url}`],
+    ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
+    ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+  ] },
   // a tablet turned on its side (and back) while on a car page
   { name: "rotate", when: (c) => c.dev.w >= 600 && c.dev.w < 1100, steps: [
     ["check", check(), isCar()],
@@ -524,6 +544,9 @@ const JOURNEYS = [
   { name: "in-app", web: true, once: true, when: (c) => c.dev.id === "android-360", agent: "Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/487.0.0.0.0;]", steps: [
     ["report", async (p) => { await p.goto(new URL("/?plate=4444444&s=wa", p.url()).href); await settle(p); }, isCar("4444444")],
     ["copy", async (p) => { await p.evaluate(() => { window.__toasts = []; }); await tap("[data-act=copylink]")(p); await p.waitForTimeout(3000); }, async (m, c) => { const all = await told(c.page), now = await c.page.evaluate(() => document.getElementById("toast").textContent); return all === now && /^הקישור הועתק\. הדביקו אותו בדפדפן רגיל/.test(now) || `"copy the link" should say where to paste it, for longer than 3 s: it said "${all}", and now "${now}"`; }],
+    // there is no calendar in that browser: Google's sales page opened, and the row then said "opened in the calendar"
+    ["calendar", async (p) => { await p.evaluate((l) => { localStorage.setItem("savedVehicles", l); window.__toasts = []; }, JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }])); await p.goto(new URL("/#alerts", p.url()).href); await p.reload(); await p.waitForSelector("#alertsHead", { timeout: 8000 }); await tap("#out [data-calsaved]")(p); await p.waitForTimeout(900); },
+      async (m, c) => { const says = await told(c.page), row = await outText(c.page); return m.screen === "alerts" && /הקישור לרכב הועתק/.test(says) && !/נפתח ביומן/.test(row) || `the calendar button inside another app's browser should copy the car's link and not say that a calendar opened: ${m.url} says "${says}", the row "${row.slice(0, 120)}"`; }],
   ] },
   // the website on an iPad on its side: the bar is at the top and holds a plate field on a car; typing in it keeps the bar (and the field)
   // on screen, a touch screen or not
