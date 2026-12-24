@@ -1,14 +1,14 @@
 // Audit 24.12.2026 (play): the Android app that is live on Google Play (1.41.0, page of commit 57818eb2, minified as android.yml builds it) run in app mode at
 // its own origin against the real luchit.app, raw.githubusercontent.com and data.gov.il, first with the site's models.json as it is today, then with the one
 // that the branch data/model-list-fields builds. Prints counts, model names and PASS/FAIL: never a plate, a business number or an importer's name.
-// PLAY_PARTS: files,build,live,cand,car,main (all by default). Local try-out: PLAY_LOCAL=<folder with the answers> (see the audit's notes), never on a runner.
+// PLAY_PARTS: files,build,live,cand,car,main (run 51540058470), chips,promises (by default). Local try-out: PLAY_LOCAL=<folder with the answers> (see the audit's notes), never on a runner.
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), { chromium } = require("playwright");
 const LOCAL = process.env.PLAY_LOCAL || "", APP = "57818eb2e42f651ae5e03dfcbba47f214ee4b3e4", BRANCH = "data/model-list-fields", T = "/tmp/play";
-const PARTS = (process.env.PLAY_PARTS || "files,build,live,cand,car,main").split(","), ORIGIN = "https://appassets.androidplatform.net";
+const PARTS = (process.env.PLAY_PARTS || "chips,promises").split(","), ORIGIN = "https://appassets.androidplatform.net";
 const sh = (c, o = {}) => execSync(c, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28, ...o });
 const FILES = ["models.json", "modelstats.json", "trim-fix.json", "settlements.json", "fuel.json", "market.json", "experiments.json"];
 const res = []; const say = (ok, what, more = "") => { res.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${what}${more ? "  | " + more : ""}`); };
@@ -133,6 +133,41 @@ if (PARTS.includes("main")) {
   const { ctx, page } = await open({ apk: LOCAL ? process.cwd() : process.cwd() }); console.log("\n== main's page in the app, today's list"); await nap(4000); await page.evaluate(() => { cmp = []; renderCompare(); openCompare("search"); });
   for (const q of ["ג'יפ רנגלר", "רנגלר", "טסלה", "מאזדה", "מזדה", "סיאט", "קיה עד 150 אלף", "טויוטה עד 100 אלף", "לקסוס TX350"]) { const r = await ask(page, q), l = r.last.all; console.log(`  «${q}» ${l.length} models: ${l.slice(0, 8).join(", ")}${r.last.msg ? " | " + r.last.msg : ""}`); }
   await ctx.close();
+}
+// ---- 6. the maker chips and one-maker questions at a person's pace (the first run asked more than one question a second, and the ministry's search
+// stopped answering for two minutes): each chip pressed, each word typed, about 7 s apart; the ministry's answers are counted by status
+if (PARTS.includes("chips")) {
+  for (const [tag, o] of [["1.41.0", {}], ["main's page", { apk: process.cwd() }]]) {
+    const { ctx, page, log } = await open(o); const st = {}; console.log(`\n== maker chips at a person's pace, ${tag}`);
+    page.on("response", r => { try { if (new URL(r.url()).host === "data.gov.il") st[r.status()] = (st[r.status()] || 0) + 1; } catch {} });
+    page.on("requestfailed", r => { try { if (new URL(r.url()).host === "data.gov.il") { const k = (r.failure() || {}).errorText || "failed"; st[k] = (st[k] || 0) + 1; } } catch {} });
+    await nap(6000); await page.evaluate(() => { cmp = []; renderCompare(); openCompare("search"); });
+    const settle = async () => { const t0 = Date.now(); for (;;) { await nap(500); const s = await page.evaluate(() => ({ msg: document.querySelector("#compareMsg").textContent, n: mGroups.length, l: mGroups.slice(0, 4).map(g => `${g.make} ${g.model}${isFinite(g.to) ? " -" + g.to : ""}`) })); if ((!/מחפשים/.test(s.msg) && Date.now() - t0 > 1500) || Date.now() - t0 > 40000) return s; } };
+    const line = (how, q, s) => console.log(`  ${how} «${q}» ${s.n} models: ${s.l.join(", ")}${s.msg ? " | " + s.msg : ""}`), bad = [];
+    for (const m of CHIPS) { await page.fill("#mq", ""); await nap(600); await page.click(`#mquick [data-maker="${m}"]`); const s = await settle(); line("chip", m, s); if (!s.n || s.n < 5) bad.push(`${m} ${s.n}`); await nap(6000); }
+    say(!bad.length, `${tag}: every maker chip lists at least five models`, bad.join(", "));
+    const none = [];
+    for (const q of ["מזדה", "ג'יפ", "ג'יפ רנגלר", "ג'יפ רנגלר 2024", "לקסוס", "TESLA", "mazda"]) { await page.fill("#mq", ""); await nap(400); await page.fill("#mq", q); const s = await settle(); line("typed", q, s); if (!s.n) none.push(q); await nap(6000); }
+    say(!none.length, `${tag}: every typed maker or model finds something`, none.join(", "));
+    console.log("  the ministry's answers by status:", JSON.stringify(st), "script errors:", log.err.length); await ctx.close(); await nap(20000);
+  }
+}
+// ---- 7. what the store page promises, on the car page of the app's test car: PASS and FAIL only, nothing of the car itself
+if (PARTS.includes("promises")) {
+  const { ctx, page, log } = await open({}); console.log("\n== the store page's promises on the car page (the app's test car)"); await nap(5000);
+  await page.fill("#plate", LOCAL ? "7654321" : "38548003"); await page.click("#go");
+  const ok = await page.waitForFunction(() => typeof current === "object" && current && !current.offline && !current.notFound && document.body.dataset.screen === "car" && current.cost, null, { timeout: 60000 }).then(() => true, () => false); say(ok, "the car page opens");
+  if (ok) {
+    await nap(8000);
+    const tabs = await page.evaluate(() => [...document.querySelectorAll("[role=tab][data-tab]")].map(x => x.dataset.tab)), T = {};
+    for (const k of tabs) { await page.evaluate(k => document.querySelector(`[role=tab][data-tab="${k}"]`).click(), k); await nap(1500); await page.evaluate(() => document.querySelectorAll("#out details:not([open])").forEach(d => { d.open = true; })); await nap(500); T[k] = await page.evaluate(() => document.querySelector("#out").innerText + "\n" + [...document.querySelectorAll("#out input,#out button")].map(e => (e.getAttribute("aria-label") || "") + " " + (e.placeholder || "")).join("\n")); }
+    const all = Object.values(T).join("\n"), P = { "owners by type": /פרטי|ליסינג|השכרה|סוחר/, "how long each owner held it": /(שנ(ה|ים|תיים)|חודש(ים|יים)?)/, "test date and validity": /טסט/, "km against the car's age": /לגיל/, "estimated value": /שווי/, "asking price field": /מבוקש|מבקש/, "what was checked, and what cannot be known": /(מה נבדק|בדקנו גם)[\s\S]*שעבוד|שעבוד[\s\S]*(מה נבדק|בדקנו גם)/,
+      "four buying stages": /לפני שנפגשים[\s\S]*ליד הרכב[\s\S]*לפני שמשלמים[\s\S]*ביום ההעברה/, "a ready message to the seller": /הודעה/, "insurance history request": /עבר ביטוחי/, "lien check": /שעבוד/, "checklist as PDF": /PDF/, "licence fee": /אגרת/, "usage value": /שווי שימוש/, "how the model holds up": /מחזיק/, "per 1,000 cars": /1,000/, "engine number": /מספר מנוע/, "chassis number": /שלד/,
+      "power": /כ״ס/, "consumption": /צריכ/, "safety": /בטיחות/, "equipment list": /אבזור/, "air pollution grade": /זיהום/, "service interval": /טיפול/, "settlement": /הסדר/, "calendar reminder": /יומן/ };
+    for (const [k, re] of Object.entries(P)) say(re.test(all), "promise on the car page: " + k);
+    say(!/undefined|NaN|\[object/.test(all), "no broken value on any tab"); console.log("  tabs:", tabs.join(", "));
+  }
+  say(!log.err.length, "promises: no script error"); await ctx.close();
 }
 await browser.close();
 console.log(`\n${res.filter(Boolean).length} passed, ${res.filter(x => !x).length} failed`);
