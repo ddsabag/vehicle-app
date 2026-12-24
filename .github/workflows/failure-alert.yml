@@ -67,7 +67,7 @@ on:
       - "Data truth"
       - "App guardian (real app)"   # owner: product (QA); nightly on main. Re-run once only when it failed on the emulator alone (tg-text.mjs RETRY_INFRA, product 8.11.2026); a finding is never re-run
       - "UI guardian (browser)"
-      - "Diff review"   # owner: product (QA); Claude Opus reads a change before release, suggestions only: red = its own crash, never a point
+      - "Diff review"   # owner: product (QA); Claude Opus reads a pull request, suggestions only: red = its own crash, never a point. Seen on the pull request; told from here only for a run by hand on main
       - "Exploratory walk"   # owner: product (QA); Claude Sonnet walks the page weekly, report only: red = its own crash, never a note
       - "Visual review"   # owner: product (QA); Claude's look at the guardians' screenshots, report only: red = its own crash, never a finding
       - "Kit draft"   # owner: marketing; Claude drafts the weekly kit's texts the night before, red = its own crash
