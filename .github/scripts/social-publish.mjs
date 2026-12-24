@@ -5,6 +5,7 @@
 //                                    caption_facebook?, caption_instagram? (a network's own wording, e.g. a clickable link on Facebook),
 //                                    needs_live? (an app version, e.g. "1.37": the item shows UI that ships in it),
 //                                    ai? (false = a reel without an AI voice or picture; every other reel carries Meta's AI label)}
+//                                    cover: the picture a reel shows before it plays, on Instagram and on the Page (without it: the first frame)
 //                                    reminders? [{id, at, text, link?, needs_live?, until?}]: a Telegram line to the owner at that time (or,
 //                                    with needs_live, once that version is live), until `until` (default at + LATE_MS), for what only a
 //                                    person can do (TikTok: its API posts privately only, so the browser extension schedules it)
@@ -230,7 +231,31 @@ async function cdnUrl(A, file) {   // a public JPEG address for Instagram: an un
   if (!img?.source) throw new GraphError(`no image address for ${path.basename(file)}`);
   return img.source;
 }
-async function fbReel(A, file, caption, label = {}) {
+// A reel's cover on the Page. Meta's reels call takes no picture, so without this the Page shows the first frame, before anything is drawn on it;
+// the picture is sent on its own, as the video's preferred thumbnail (developers.facebook.com/docs/graph-api/reference/video/thumbnails, which
+// Meta's reels guide links to). The reel is already up by then, so a refused cover is a warning and never a failed post
+async function fbCover(A, video, file) {
+  try {   // reading the picture too: an error here after the reel is up would mark the post failed, and the next run would post it twice
+    const f = new FormData();
+    f.set("is_preferred", "true");
+    f.set("source", blobOf(file, mime(file)), path.basename(file));
+    await graph("POST", `/${video}/thumbnails`, {}, { token: A.page.token, form: f, timeout: 120000 }); return true;
+  } catch (e) { IO.log(`::warning::Facebook refused the cover of reel ${video}: ${e.message}`); return false; }
+}
+// covers of reels that are already on the Page (mode covers): covers.json on social-queue, [{video, file}], written by the marketing thread
+export async function covers(dir) {
+  const f = path.join(dir, "covers.json"), list = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : [];
+  const A = await connect();
+  if (!A.page) throw A.errs.facebook || new GraphError("no Facebook Page (META_PUBLISH_TOKEN)");
+  let set = 0;
+  for (const { video, file } of list) {
+    const ok = /^\d+$/.test(video) && /^[\w./-]+\.(?:jpe?g|png)$/i.test(file) && !file.includes("..") && fs.existsSync(path.join(dir, file)) && await fbCover(A, video, path.join(dir, file));
+    IO.log(`${ok ? "cover set" : "cover NOT set"}: ${video} ${file}`); if (ok) set++;
+  }
+  IO.log(`${set} of ${list.length} covers set`);
+  return { set, total: list.length };
+}
+async function fbReel(A, file, caption, label = {}, cover = "") {
   const start = await graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "start" }, { token: A.page.token });
   const bytes = fs.readFileSync(file);
   const up = await IO.fetch(start.upload_url || `https://rupload.facebook.com/video-upload/${VERSION}/${start.video_id}`, {
@@ -246,6 +271,7 @@ async function fbReel(A, file, caption, label = {}) {
     if (s.status?.video_status === "error") throw new GraphError(`Facebook could not process the reel: ${scrub(JSON.stringify(s.status))}`);
     if (s.permalink_url) link = s.permalink_url.startsWith("http") ? s.permalink_url : "https://www.facebook.com" + s.permalink_url;
   }
+  if (cover) await fbCover(A, start.video_id, cover);
   return { id: start.video_id, link: link || `https://www.facebook.com/${A.page.id}/videos/${start.video_id}` };
 }
 export async function publishFacebook(A, item, dir) {
@@ -262,7 +288,7 @@ export async function publishFacebook(A, item, dir) {
     const j = await graph("POST", `/${A.page.id}/feed`, p, { token: A.page.token });
     return { id: j.id, link: `https://www.facebook.com/${j.id}` };
   }
-  if (item.type === "reel") return fbReel(A, files[0], item.caption, aiLabel(item));
+  if (item.type === "reel") return fbReel(A, files[0], item.caption, aiLabel(item), item.cover ? path.join(dir, item.cover) : "");
   if (item.type === "story") {
     const { id } = await fbPhoto(A, files[0], { published: false });
     const j = await graph("POST", `/${A.page.id}/photo_stories`, { photo_id: id }, { token: A.page.token });
@@ -684,7 +710,7 @@ async function selftest() {
     { id: "story", type: "story", at: "2026-10-27T06:15:00Z", targets: ["instagram"], files: ["story-02.png"] },
   ], reminders: [{ id: "tiktok", at: "2026-10-25T06:00:00Z", text: "להדביק בתוסף את פרומפט הטיקטוק של ערכה 2", link: "https://www.tiktok.com/tiktokstudio" }] }));
   const calls = [], sent = [];
-  let clock = T("2026-10-25T06:40:00Z"), failNext = 0, refuseAi = false, igPosts = [], linkStatus = 200, siteStatus = 200, alertState = null;
+  let clock = T("2026-10-25T06:40:00Z"), failNext = 0, refuseAi = false, refuseCover = false, igPosts = [], linkStatus = 200, siteStatus = 200, alertState = null;
   const J = (o, status = 200) => ({ ok: status < 400, status, json: async () => o });
   IO.fetch = async (u, o = {}) => {
     const s = String(u), m = o.method || "GET", p = new URL(s).pathname.replace(/^\/v[\d.]+/, "");
@@ -702,6 +728,7 @@ async function selftest() {
     if (m === "POST" && p === "/111/video_reels") return J(o.body.get("upload_phase") === "start" ? { video_id: "v1", upload_url: "https://rupload.facebook.com/video-upload/v24.0/v1" } : { success: true });
     if (s.startsWith("https://rupload.facebook.com/")) { if (!String(o.headers.Authorization).startsWith("OAuth ")) return J({}, 401); return J({ success: true }); }
     if (m === "GET" && p === "/v1") return J({ permalink_url: "/reel/v1", status: { video_status: "ready" } });
+    if (m === "POST" && /^\/(v1|\d+)\/thumbnails$/.test(p)) return refuseCover || o.body.get("is_preferred") !== "true" || !(o.body.get("source")?.size > 0) ? J({ error: { message: "(#200) Permissions error", code: 200 } }, 403) : J({ success: true });
     if (m === "POST" && p === "/222/media") return J({ id: "c" + calls.length, uri: "https://rupload.facebook.com/ig-api-upload/v24.0/c" + calls.length });
     if (m === "GET" && /^\/c\d+$/.test(p)) return J({ status_code: "FINISHED" });
     if (m === "POST" && p === "/222/media_publish") { const id = "m" + calls.length; igPosts.push({ id, caption: o.body.get("creation_id") }); return J({ id }); }
@@ -749,13 +776,20 @@ async function selftest() {
   ck(calls.filter(c => c.startsWith("POST /video-upload") || c.startsWith("POST /ig-api-upload")).length === 2, "reel bytes uploaded once to each network");
   ck(st()["2026-10-22/reel/instagram"].status === "done", "Instagram reel done");
   ck(sent.filter(b => b.ai === "true").map(b => b.p + " " + (b.phase || "")).join() === "/111/video_reels finish,/222/media ", "Meta's AI label goes on the reel on both networks, and on nothing else");
+  ck(calls.indexOf("POST /v1/thumbnails") > calls.lastIndexOf("POST /111/video_reels") && calls.filter(c => c === "POST /v1/thumbnails").length === 1, "the reel on Facebook gets its cover, after it is up");
   // the label is off when the item says so, and a refusal of the label never costs the post
   ck(!Object.keys(aiLabel({ type: "reel", ai: false })).length && !Object.keys(aiLabel({ type: "image" })).length, "no AI label on ai: false and on pictures");
   const k9 = path.join(tmp, "kits", "2026-10-28"); fs.mkdirSync(k9); for (const f of ["reel.mp4", "reel-cover.jpg"]) fs.writeFileSync(path.join(k9, f), "x");
   fs.writeFileSync(path.join(k9, "autopost.json"), JSON.stringify({ items: [{ id: "noai", type: "reel", at: "2026-10-29T18:30:00Z", targets: ["facebook", "instagram"], files: ["reel.mp4"], cover: "reel-cover.jpg", caption: "ריל שני" }] }));
-  refuseAi = true; calls.length = 0; logs.length = 0; r = await run(tmp); refuseAi = false;
+  refuseAi = refuseCover = true; calls.length = 0; logs.length = 0; r = await run(tmp); refuseAi = refuseCover = false;
   ck(st()["2026-10-28/noai/facebook"].status === "done" && st()["2026-10-28/noai/instagram"].status === "done"
     && calls.filter(c => c === "POST /222/media_publish").length === 1 && logs.filter(l => l.includes("refused the AI label")).length === 2, "a refused AI label: each reel still goes out once, with a warning");
+  ck(logs.filter(l => l.includes("refused the cover of reel v1")).length === 1, "a refused cover: the reel stays up and done, with a warning");
+  // covers of reels that are already up: only the listed ones, and a file outside the queue or a missing one is never sent
+  fs.mkdirSync(path.join(tmp, "covers")); fs.writeFileSync(path.join(tmp, "covers", "a.jpg"), "x");
+  fs.writeFileSync(path.join(tmp, "covers.json"), JSON.stringify([{ video: "901", file: "covers/a.jpg" }, { video: "902", file: "../secret.jpg" }, { video: "903", file: "covers/none.jpg" }]));
+  calls.length = 0; const cv = await covers(tmp);
+  ck(cv.set === 1 && cv.total === 3 && calls.filter(c => c.endsWith("/thumbnails")).join() === "POST /901/thumbnails", "mode covers sends the listed covers and nothing else");
 
   // missed: an item more than LATE_MS late is never posted
   const k2 = path.join(tmp, "kits", "2026-10-15"); fs.mkdirSync(k2); fs.writeFileSync(path.join(k2, "a.png"), "x");
@@ -975,7 +1009,8 @@ if (isMain) {
       if (IO.env.GITHUB_STEP_SUMMARY && r.summary.length) fs.appendFileSync(IO.env.GITHUB_STEP_SUMMARY, `### Social publish\n${r.summary.map(s => "- " + s).join("\n")}\n`);
       return 0;
     }
-    console.error("usage: node social-publish.mjs run|check|selftest"); return 2;
+    if (cmd === "covers") { const r = await covers(IO.env.QUEUE || "queue"); return r.set === r.total ? 0 : 1; }
+    console.error("usage: node social-publish.mjs run|check|covers|selftest"); return 2;
   };
   go().then(c => process.exit(c), e => { console.error(scrub(e.stack || e.message)); process.exit(1); });
 }
