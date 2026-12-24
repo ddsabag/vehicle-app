@@ -36,13 +36,14 @@ export const DOMAINS = [
   "colmobil.co.il", "delek-motors.co.il", "kia-israel.co.il", "toyota.co.il", "lexus.co.il", "subaru.co.il", "suzuki.co.il", "honda.co.il",
   "mazda.co.il", "hyundai.co.il", "championmotors.co.il", "samelet.com", "lubinski.co.il", "carasso.co.il", "unionmotors.co.il",
   "volvocars.com", "landrover.co.il", "chevrolet.co.il", "ford.co.il", "mitsubishi.co.il", "nissan.co.il", "renault.co.il", "geely.co.il", "tesla.com",
+  "dacia.co.il", "hondacars.co.il", "hyundaimotors.co.il",   // three entries of the list already lead there (24.12.2026)
 ];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const clean = (s, n) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const norm = u => { try { const x = new URL(u); return (x.host.replace(/^www\./, "") + decodeURI(x.pathname).replace(/\/+$/, "")).toLowerCase(); } catch { return ""; } };
 
 // the list as the model needs it to match a story to an entry: no conditions or benefits, only who, what and the status
-export const brief = items => items.map(e => `${e.id} | ${e.mk} | ${e.md || (e.m || []).map(a => a.md).filter(Boolean).join("|")} | ${(e.y || []).join("-")} | ${e.t} | ${e.st}${e.until ? " until " + e.until : ""}`).join("\n");
+export const brief = items => items.map(e => `${e.id} | ${e.mk} | ${e.md || (e.m || []).map(a => a.md).filter(Boolean).join("|")} | ${(e.y || []).join("-")} | ${e.t} | ${e.st}${e.until ? " until " + e.until + (e.est ? " (our estimate)" : "") : ""}`).join("\n");
 export function prompt(stories, items, today) {
   return [
     `Today is ${today}. You help keep a list of Israeli class-action settlements that give car owners something (a free repair, a refund, a longer warranty).`,
@@ -54,7 +55,7 @@ export function prompt(stories, items, today) {
     "- skip: nothing for the list. Give why, one of: " + SKIPS.join(", ") + " (filing = a request filed, no settlement yet; certified = the court certified a class action, no settlement yet; listed = in the list and nothing changed, give its id).",
     "- unclear: you could not tell at a source. Say what is missing.",
     "Never guess. A fact you did not see on a page you searched or fetched in this conversation is not known. Importers and dealers are never at fault in your words: describe neutrally.",
-    "Entry fields for new (Hebrew where text): mk = maker pattern as the Israeli register writes it, Hebrew (e.g. \"פיאט|FIAT\"); md = model pattern in capital Latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); y = [from, to] model years; t = short title; b = the benefit; cond = conditions and the last date to claim; st = ok or wait; until = YYYY-MM-DD the last date to claim (or about two years after approval if none is stated); url = https link to the importer's page or the court notice.",
+    "Entry fields for new (Hebrew where text): mk = maker pattern as the Israeli register writes it, Hebrew (e.g. \"פיאט|FIAT\"); md = model pattern in capital Latin letters and digits only, no spaces or dashes (e.g. \"CX5(?!0)\"); y = [from, to] model years; t = short title; b = the benefit; cond = conditions and the last date to claim; st = ok or wait; until = YYYY-MM-DD the last date to claim; when no source states one, or the deal waits for the court, about two years after approval with est = true (an estimate, never shown as a date); url = https link to the importer's page or the court notice.",
     "The list now (id | maker | models | years | title | status):", brief(items),
     "The stories (n | first seen | published | source | title | link):",
     ...stories.map((s, i) => `${i + 1} | ${s.d} | ${s.p || "?"} | ${s.s} | ${s.t} | ${s.u}`),
@@ -98,12 +99,12 @@ export function check(o, stories, items, seen, validate) {
       v.id = ids.has(a.id) ? a.id : "";
       if (!v.id) unclear(`${a.kind} without a known id`);
       else if (!v.sources.length) unclear("no source page found");
-      else if (v.kind === "change") v.fields = Object.fromEntries(Object.entries(a.fields && typeof a.fields === "object" ? a.fields : {}).filter(([f]) => ["st", "until", "y", "md", "b", "cond", "url", "t"].includes(f)).slice(0, 8).map(([f, x]) => [f, typeof x === "string" ? clean(x, 400) : x]));
+      else if (v.kind === "change") v.fields = Object.fromEntries(Object.entries(a.fields && typeof a.fields === "object" ? a.fields : {}).filter(([f]) => ["st", "until", "est", "y", "md", "b", "cond", "url", "t"].includes(f)).slice(0, 8).map(([f, x]) => [f, typeof x === "string" ? clean(x, 400) : x]));
     } else if (v.kind === "new") {
       if (!v.sources.length) unclear("no source page found");
       else {
         const e = a.entry && typeof a.entry === "object" ? a.entry : {};
-        v.entry = { id: "x-new", ...Object.fromEntries(["mk", "md", "y", "t", "b", "cond", "st", "until", "url"].filter(f => e[f] !== undefined).map(f => [f, typeof e[f] === "string" ? clean(e[f], 400) : e[f]])) };
+        v.entry = { id: "x-new", ...Object.fromEntries(["mk", "md", "y", "t", "b", "cond", "st", "until", "est", "url"].filter(f => e[f] !== undefined).map(f => [f, typeof e[f] === "string" ? clean(e[f], 400) : e[f]])) };
         const bad = validate ? validate(v.entry) : [];
         if (bad.length) v.note = "entry needs work: " + bad.join("; ").slice(0, 300);
       }
