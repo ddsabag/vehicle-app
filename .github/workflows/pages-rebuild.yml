@@ -6,7 +6,7 @@ name: Model pages rebuild
 on:
   workflow_dispatch:
   schedule:
-    - cron: "20 0 1 1 *"   # 02:20 in Israel on 1 January: the scripts read the year in UTC, so not before 00:00 UTC. If GitHub drops the run, the magazine's run of the 6th does the same
+    - cron: "20 0 1 1 *"   # 02:20 in Israel on 1 January: the scripts read the year in UTC, so not before 00:00 UTC. The backup clock (luchit-uptime) starts it when GitHub does not; a second run finds nothing to change
 permissions:
   contents: write
   pages: write
