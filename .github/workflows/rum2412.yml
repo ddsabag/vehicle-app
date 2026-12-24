@@ -1,0 +1,29 @@
+name: Visits by country (one-off, probe-perf branch)
+# 24.12.2026, measurement thread: visits to the home page by country and referring site, from Cloudflare's analytics. Read-only, nothing asks luchit.app,
+# output encrypted on the branch rum2412-out. Runs on a push to the probe-perf branch only; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/rum2412-probe.mjs", ".github/workflows/rum2412.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: main beside it
+        run: git fetch -q --depth=1 origin main && git worktree add -q "$RUNNER_TEMP/main" FETCH_HEAD
+      - run: node .github/scripts/rum2412-probe.mjs
+        env:
+          M_DIR: ${{ runner.temp }}/main
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      - name: Publish on rum2412-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b rum2412-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Visits by country (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" rum2412-out
