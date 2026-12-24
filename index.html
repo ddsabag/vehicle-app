@@ -1747,7 +1747,7 @@ function towOf(ranked, v){
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
 /* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
-   Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
+   Calibrated 2026-10 on asking prices in public ads (58 of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
    pulled half way toward the earlier estimate). 2026-12: checked against current price-guide values for 74 trims of 17 models
    (2012-2023): Japanese makers 1.15 -> 1.00 (they read about 20% high, the rest about 5%) and the French/GM/Ford/Fiat group back to 0.70
    (at 0.80 it read about 15% high). 2026-12, second pass on 281 trims of 123 models (a change was kept only when it also held for models left
@@ -2187,7 +2187,7 @@ function costs(D){
     const ageY = ageR + (ageM - ageR) * Math.min(1, Math.max(0, (ageM - VAL.monthTo) / (VAL.monthFull - VAL.monthTo)));
     const age = Math.floor(ageY);
     const lux = num(D.price.mehir) > 300000, ev = kind === "ev", cheap = num(D.price.mehir) < 100000;
-    // calibrated 2026-10 on Yad2 asking prices (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
+    // calibrated 2026-10 on asking prices in public ads (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
     // ~10% a year after, small cheap cars ~9%, and from the eighth year every car loses another 5% a year (the market drops old cars faster).
     // 2026-12, against a trade price guide's current values (281 trims): hybrids and plug-ins (except the Prius, which in Israel is mostly a taxi
     // and sells like one) lose about 26% in their first year and then only about 3% a year until 7.5 years, 6% a year after (young ones read
@@ -4677,7 +4677,7 @@ function priceCard(D){
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}
      <p class="note">הערכה בלבד, לפי מחירון, שנה, ק״מ וידיים. היא לא יודעת את מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
-     <p class="note">לחוות דעת שנייה: מחירון לוי יצחק, או מדריך המחירים של יד2.</p>`
+     <p class="note">לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
   return card("המחיר", "tag", "pink", `${askRow}<div class="pval">${value}</div>`);
 }
