@@ -23,7 +23,7 @@
 // Every reply is counted toward the credit cycle's spend (ai-usage.mjs, branch ai-usage; ops 1.11): never blocking, never a throw.
 // The workflow installs the SDK (npm install --no-save, the version in SDK); the app never loads it.
 //   node claude.mjs --selftest   offline: the fallbacks, the error reasons, reading a reply, and a batch through a fake API
-import { record, open } from "./ai-usage.mjs";
+import { record, open, price } from "./ai-usage.mjs";
 export const SDK = "@anthropic-ai/sdk@0.133.0";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -91,12 +91,9 @@ async function results(api, id) {
     const res = r.result || {}, err = res.error && (res.error.error || res.error);
     out.set(r.custom_id, res.type === "succeeded" ? { ok: true, msg: res.message } : { ok: false, why: res.type === "errored" ? `errored ${(err && err.type) || ""}`.trim() : String(res.type) });
   }
-  const sum = {}; let model = "";   // the batch's spend, at half price, in one count
-  for (const v of out.values()) if (v.ok && v.msg && v.msg.usage) {
-    model ||= v.msg.model; for (const [k, n] of Object.entries(v.msg.usage)) if (typeof n === "number") sum[k] = (sum[k] || 0) + n;
-    const w = v.msg.usage.server_tool_use && v.msg.usage.server_tool_use.web_search_requests; if (w) sum.web_search_requests = (sum.web_search_requests || 0) + w;   // ai-usage prices it
-  }
-  if (model) await record(model, sum, { batch: true });
+  let model = "", usd = 0;   // the batch's spend, at half price: each request priced by itself (a long prompt can cost more), one count for them all
+  for (const v of out.values()) if (v.ok && v.msg && v.msg.usage) { model ||= v.msg.model; usd += price(v.msg.model, v.msg.usage, { batch: true }); }
+  if (model) await record(model, null, { usd });
   return out;
 }
 async function finish(api, id, { minutes = 0, every = 30, cancel = false }) {

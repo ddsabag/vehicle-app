@@ -314,6 +314,9 @@ export function clockDue(now, hbT) {
 // a run of the entry's own: started by GitHub's schedule or by hand (site smoke and the two guardians also run on pushes and pull requests,
 // which are other checks; 3.11.2026), not skipped, and with the entry's title when it has one (for a workflow with parts by run name)
 export const counts = (x, r) => ["schedule", "workflow_dispatch"].includes(r?.event) && r.conclusion !== "skipped" && (!x.title || String(r.display_title || "").includes(x.title));
+// a run GitHub lost: it stays "queued" for days and no job of it ever starts (five on 7.12.2026, still queued on 24.12). A runner is there within
+// minutes, so 90 minutes in the queue is lost, and it does not count for its slot
+export const lost = (r, now) => r?.status === "queued" && now - ms(r.created_at) > 90 * 6e4;
 async function gh(env, path, body) {
   const r = await fetch(GH_API + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": UA, ...(body ? { "content-type": "application/json" } : {}) } });
@@ -346,8 +349,10 @@ async function backupClock(env, u, now, fire) {
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
       if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
       if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
-      const own = (r.j?.workflow_runs || []).find(run => counts(x, run) && ms(run.created_at) >= since);
-      if (own) { c.seen[key] = own.created_at; continue; }   // remembered, so the next passes need no read until the next cut-off
+      const mine = (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since), own = mine.find(run => !lost(run, now));
+      // remembered, so the next passes need no read until the next cut-off; a run still in the queue is read again, since GitHub may lose it
+      if (own) { if (own.status !== "queued") c.seen[key] = own.created_at; continue; }
+      if (mine.length > 1) { console.log(`clock ${key}: ${mine.length} runs lost in GitHub's queue, no more starts`); continue; }   // one more for a lost run, not one an hour
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
       if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
