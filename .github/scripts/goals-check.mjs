@@ -170,6 +170,16 @@ function live() {
   st = gTick(st, { "2026-12-06": wk(500, 30, 25) }, "2026-12-13", {}, "live");
   V = gView(st, "2026-12-14"); vc = V.items.find(i => i.k === "checks");
   ok(vc.road.need > vc.road.line && st.g.checks.a === 625, "a low week: the line stays for the month, the growth asked for from here rises: " + JSON.stringify(vc.road));
+  // three weeks of four under the line are told once, and only weeks the road was in force count (it was drawn on 6.12)
+  ok(!st.g.checks.red && !st.log.some(l => l.kind === "red"), "weeks before the road do not count as weeks under the road");
+  st = gTick(st, { "2026-12-13": wk(500, 30, 25), "2026-12-20": wk(480, 30, 25) }, "2026-12-27", {}, "live");
+  ok(!st.g.checks.red, "three road weeks are not four");
+  st = gTick(st, { "2026-12-27": wk(520, 30, 25) }, "2027-01-03", {}, "live");
+  ok(st.g.checks.red === "2027-01-03" && st.log.filter(l => l.kind === "red").length === 1, "four road weeks, at least three under the line: told once");
+  // the range of a count is wider than chance by the measured scatter, and the forecast says how wide its pace is
+  const [pl, ph] = E.gPois(1000), [dl, dh] = E.gPois(1000, 4), F = gView(st, "2027-01-04").fc.checks;
+  ok(near(1000 - dl, 2 * (1000 - pl), 1e-6) && near(dh - 1000, 2 * (ph - 1000), 1e-6) && E.gPois(3, 9)[0] === 0, "a scatter of 4 doubles the width, and a range never goes under zero");
+  ok(F.lo < F.pace && F.pace < F.hi && F.xl < F.x && F.x < F.xh, "the forecast comes with the range of its pace and where both ends lead: " + JSON.stringify(F));
   // the level above the go-on line: the line is the go-on line itself
   let hi = gTick(null, { "2026-10-18": wk(go + 500, 100, 20), "2026-10-25": wk(go + 300, 80, 30), "2026-11-01": wk(go + 400, 90, 25) }, "2026-11-08", {}, "live");
   ok(hi.g.checks.a === go && hi.g.checks.rate === 1 && gTarget(hi.g.checks, G_BY.checks, "2026-11-08") === go && gView(hi, "2026-11-09").items.find(i => i.k === "checks").road.need === 0, "above the gate line the weekly line is the gate line");
