@@ -2568,7 +2568,7 @@ const CAR_ALIASES = [[/\bRANG[\s-]+ROVER\b/, "RANGE ROVER"], [/^CRUISER$/, "LAND
   [/\bPLUG[\s-]*IN\b/g, "PLUGIN"], [/(?<=[A-Z])0(?=[A-Z]{2})|(?<=[A-Z]{3})0\b/g, "O"], [/\bQUADRIF\w*/, "QV"], [/\bTIGUAN\s+(?:AS|ALL[\s-]*SPA\w*)\b/, "TIGUAN ALLSPACE"],
   [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
   [/\bATLAS\s+(?:CR\.?\s*SPORT|CROSS\s*SPO\w*|CROSSPORT|CROSS\s+SP|CROSS)$/, "ATLAS CROSS SPORT"], [/^RAPTOR\s+F-?\s*150$/, "F150 RAPTOR"], [/^(?:GMC\s+)?HUMMER\s*EV\s*/, "HUMMER EV "],
-  [/^RI0\b/, "RIO"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "]];
+  [/^RI0\b/, "RIO"], [/^([A-Z]{2,}\d*|[A-Z]\d+)-?(\d\.\d)/, "$1 $2"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "]];
 /* powertrain and fuel words: the row is for that powertrain or fuel only (a KUGA PHEV recall is not a petrol Kuga's) */
 const RECALL_PT = {PHEV: "phev", PHV: "phev", PLUGIN: "phev", "4XE": "phev", HEV: "hybrid", HYBRID: "hybrid", HSD: "hybrid", MHEV: "mhev", BEV: "ev", EV: "ev", ELECTRIC: "ev"};
 const RECALL_FUEL = {DIESEL: "diesel", DIZEL: "diesel", DISEL: "diesel", PETROL: "petrol", BENZIN: "petrol", GASOLINE: "petrol"};
@@ -2760,6 +2760,17 @@ function recallFix(f, p){
   });
   return changed ? out : null;
 }
+/* a model with its engine or its trim typed against it (XC40P8, VITO119, PANAMERA4SE, F150HYBRID, 911CABRIO): the list's own name in front and the rest as
+   the next word, which recallLead then judges. Not a number of its own (TIGGO8PRO), nor one more letter (500L, C5X, AYGOX: other cars) */
+function recallGlued(t, p){
+  if (!t || p.vocab.has(t)) return null;
+  for (let i = t.length - 1; i >= 2; i--) {
+    const a = t.slice(0, i), b = t.slice(i);
+    if (/\d$/.test(a) === /^\d/.test(b) || !p.vocab.has(a) || /^[A-Z]$/.test(b)) continue;
+    if (/^(?:[A-Z]{1,3}\d{1,3}|[A-Z]{4,}|\d{3}|X[EFJ])$/.test(a) && !RECALL_NUMBERED.has(a) && !RECALL_MARQUES.has(a) && !RECALL_GENERIC.has(a)) return [a, b];
+  }
+  return null;
+}
 /* the car's names, read the same ways */
 function recallCar(v, w, p){
   const tech = String((w && w.technologiat_hanaa_nm) || v.technologiat_hanaa_nm || "").toUpperCase(), reg = String(v.sug_delek_nm || ""), fuelNm = String(reg || (w && w.delek_nm) || "").trim();
@@ -2773,7 +2784,7 @@ function recallCar(v, w, p){
   // the brand or a version word in front ("TOYOTA C-HR", "NEW TRANSPORTER", "T6 TRANSPORTER", "CUPRA FORMENTOR", "MODEL 3", "GENESIS GV80", "AMG G63")
   // (not a brand before a powertrain: HUMMER EV is the model)
   while (raw.length > 1 && !ptLike(norm(raw[1])) && (RECALL_MARQUES.has(norm(raw[0])) || p.bw.has(norm(raw[0])) || /^(T\d|GR|MODEL|AMG)$/.test(norm(raw[0])) || (norm(raw[0]) === "GENESIS" && /^GV?\d/.test(norm(raw[1]))))) raw = raw.slice(1);
-  if (raw[0] && /^E-[A-Z0-9]/.test(raw[0])) raw[0] = raw[0].slice(2);   // the electric E- ("E-2008", "E-C4")
+  if (raw[0] && /^E-(?!TRON)[A-Z0-9]/.test(raw[0])) raw[0] = raw[0].slice(2);   // the electric E- ("E-2008", "E-C4"), not Audi's E-TRON 55
   const bare = raw.map(norm).filter(Boolean);
   let core = bare.flatMap(t => { const q = ptSplit(t); return q ? [q[0]] : [t]; });
   if (core.length > 1) core = [core[0], ...core.slice(1).filter(t => !ptLike(t))];   // "C-HR HYBRID", "KONA EV", "CAMRY HYBRIDE"
@@ -2785,6 +2796,7 @@ function recallCar(v, w, p){
   let lead = core.slice();   // an engine code in front ("111CDI VITO", "112 CDI VITO", "323 LANTIS", "B9 TRIBECA")
   while (lead.length > 1 && (/^\d{2,3}(?:CDI|D|TD|TDI|CDTI|BLUETEC)?$/.test(lead[0]) || /^(CDI|BLUETEC|B9)$/.test(lead[0]))) lead = lead.slice(1);
   if (lead.length < core.length && /^[A-Z]{4,}$/.test(lead[0]) && !RECALL_TRIM.has(lead[0]) && !RECALL_BODY.has(lead[0])) forms.push(lead);
+  const glued = recallGlued(core[0], p); if (glued) forms.push([...glued, ...core.slice(1)]);
   for (let i = 0; i < forms.length; i++) forms[i] = recallFix(forms[i], p) || forms[i];
   const names = new Set([v.degem_nm, v.kinuy_mishari].map(norm).filter(n => n.length >= 2));
   if (bare.length) names.add(norm(bare.join("")));
