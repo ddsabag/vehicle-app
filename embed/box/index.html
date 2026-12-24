@@ -16,9 +16,9 @@ html,body{margin:0;background:#fff;font-family:Heebo,Arial,sans-serif;color:#222
 .bd{padding:12px 14px}
 p{margin:0 0 10px;font-size:14px;line-height:1.4}
 .row{display:flex;gap:8px}
-input{flex:1;min-width:0;background:#f6c500;border:2px solid #222;border-radius:8px;font:700 20px/1 inherit;text-align:center;padding:8px 6px;color:#111;direction:ltr}
+input{flex:1;min-width:0;background:#f6c500;border:2px solid #222;border-radius:8px;font:700 20px/1.2 Heebo,Arial,sans-serif;text-align:center;padding:6px;min-height:44px;color:#111;direction:ltr}
 input::placeholder{color:#5c4a00}
-button{background:#c8102e;color:#fff;border:0;border-radius:8px;padding:0 16px;font:700 16px inherit;cursor:pointer}
+button{background:#c8102e;color:#fff;border:0;border-radius:8px;padding:0 16px;font:700 16px Heebo,Arial,sans-serif;min-height:44px;cursor:pointer}
 .ft{margin:10px 0 0;font-size:12px;color:#666}
 .ft a{color:#c8102e;font-weight:700}
 </style>
@@ -29,7 +29,7 @@ button{background:#c8102e;color:#fff;border:0;border-radius:8px;padding:0 16px;f
   <div class="bd">
     <p>מקלידים מספר רישוי ורואים בעלויות, ריקולים פתוחים, טסט וק״מ. בחינם.</p>
     <div class="row">
-      <input name="plate" inputmode="numeric" autocomplete="off" placeholder="76-543-21" required maxlength="60" pattern="[\s\-]*(?:[0-9][\s\-]*){7,8}" title="מספר רישוי בן 7 או 8 ספרות" aria-label="מספר רישוי">
+      <input name="plate" inputmode="numeric" autocomplete="off" placeholder="76-543-21" required pattern="[\s\-]*(?:[0-9][\s\-]*){5,8}" title="מספר רישוי: 5 עד 8 ספרות" aria-label="מספר רישוי">
       <button type="submit">בדיקה</button>
     </div>
     <input type="hidden" name="utm_source" value="embed"><input type="hidden" name="utm_medium" value="referral"><input type="hidden" name="utm_campaign" value="box">
@@ -39,10 +39,13 @@ button{background:#c8102e;color:#fff;border:0;border-radius:8px;padding:0 16px;f
 <script>
 (function(){var s=(new URLSearchParams(location.search).get("src")||"").toLowerCase(),f=document.querySelector("form");
 if(/^[a-z_]{1,24}$/.test(s))f.utm_source.value=s;
-// the digits are taken out of a pasted sentence, or of a number copied with an invisible mark, before the pattern looks at them
-f.plate.addEventListener("input",function(){var v=f.plate.value,o=/[^\d\-\s]/g;if(v.search(o)>-1)f.plate.value=v.replace(o,"").trim();});
+// the plate number is taken out of a pasted sentence, or of a number copied with an invisible mark, before the pattern looks at it: the one
+// group of 7 or 8 digits, else the only digits there are; with two numbers the field asks (the same rule as plateForm in site-footer.mjs)
+f.plate.addEventListener("input",function(){var v=f.plate.value,g,m;if(!/[^\d\-\s]/.test(v))return;
+g=v.replace(/[.\u2010-\u2015\u2212\u05be]/g,"-").match(/\d[\d\-\s]*/g)||[""];m=g.filter(function(x){return/^[1-9]\d{6,7}$/.test(x.replace(/\D/g,""))});
+if(m.length===1||g.length===1)f.plate.value=(m[0]||g[0]).trim();});
 // the number goes after a #: that part of an address never leaves the browser (audit 24.12.2026). Without this script the form sends ?plate=
-f.addEventListener("submit",function(e){var n=f.plate.value.replace(/\D/g,"");if(n.length<7)return;e.preventDefault();
+f.addEventListener("submit",function(e){var n=f.plate.value.replace(/\D/g,"");if(n.length<5)return;e.preventDefault();
 var a=document.createElement("a");a.href="https://luchit.app/?utm_source="+f.utm_source.value+"&utm_medium="+f.utm_medium.value+"&utm_campaign="+f.utm_campaign.value+"#"+n;
 a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();});})();
 </script>
