@@ -11,6 +11,8 @@ import {recallBuilder} from "./model-recalls.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 const DATES = datesBefore();   // before the first page is written
+// how many pages on disk have the recall section before the first one is written: the run ends red when more than a tenth of them lose it (CEO audit 24.12.2026)
+const RECALL_H2 = "<h2>ריקולים שפורסמו ל", recallBefore = (() => { try { return fs.readdirSync("model").filter(d => { try { return fs.readFileSync(`model/${d}/index.html`, "utf8").includes(RECALL_H2); } catch { return false; } }).length; } catch { return 0; } })();
 const N = Number(process.argv[2]) || 200, SITE = "https://luchit.app/";
 // how far the ministry's per-car recall list reaches (catalog-data meta.json recHz.d), shown with the open-recall rate
 const REC_HZ = (() => { try { const d = JSON.parse(fs.readFileSync((process.env.CAT_DIR || "cat-data") + "/meta.json", "utf8")).recHz?.d; return d ? String(d).slice(0, 10).split("-").reverse().join(".") : ""; } catch { return ""; } })();
@@ -120,7 +122,7 @@ h1{font-size:1.75rem;margin:0 0 6px;line-height:1.3}h1::after{content:"";display
 .cta{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;text-decoration:none}a{color:var(--accent)}
 .wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.875rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}${HEADER_CSS}${PLATE_CSS}
-p.gp{margin:0;padding:6px 16px;text-align:center;font-size:.875rem;background:var(--card);border-bottom:1px solid var(--line)}p.gp a{color:var(--muted);text-decoration:none}p.gp a:hover{text-decoration:underline}ul.l{columns:2;list-style:none;padding:0}ul.l li{break-inside:avoid;padding:3px 0}.top{font-weight:800;text-decoration:none;color:var(--fg)}.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:10;background:var(--card);color:var(--fg);border:2px solid var(--accent);border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}.skip:focus{top:8px}#main:focus{outline:none}@media(prefers-color-scheme:dark){.cta{color:#0e121a}}`;
+p.gp{margin:0;padding:0 16px;text-align:center;font-size:.875rem;background:var(--card);border-bottom:1px solid var(--line)}p.gp a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none}main h1,main h2,main h3,.hero strong,.hero em{overflow-wrap:anywhere}p.gp a:hover{text-decoration:underline}ul.l{columns:2;list-style:none;padding:0}ul.l li{break-inside:avoid;padding:3px 0}.top{font-weight:800;text-decoration:none;color:var(--fg)}.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:10;background:var(--card);color:var(--fg);border:2px solid var(--accent);border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}.skip:focus{top:8px}#main:focus{outline:none}@media(prefers-color-scheme:dark){.cta{color:#0e121a}}`;
 // design review 20.12.2026 (Dudu: «כל השבע לפי הסדר»): number tiles under the intro, and long year tables cut to 10 rows with a "show all" button
 // (every row stays in the HTML). Same tile as the app's .stat and the magazine: card, 4px plate-yellow line on top, label above, Plex Mono number.
 export const MB_CSS = `main h2{font-size:1.375rem;font-weight:800;margin:30px 0 10px;line-height:1.3}main h1{font-weight:800}ul.mkt{list-style:none;margin:14px 0 6px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}ul.mkt li{background:var(--card);border:0;border-top:4px solid var(--plate);border-radius:16px;padding:10px 14px 12px;margin:0;display:flex;flex-direction:column;gap:3px;box-shadow:var(--shadow)}ul.mkt span{font:700 .875rem/1.3 "Assistant",system-ui,sans-serif;color:var(--muted)}ul.mkt b{font:600 1.5rem/1.15 "IBM Plex Mono",ui-monospace,monospace;color:var(--fg);font-variant-numeric:tabular-nums}ul.mkt small{font:400 .8125rem/1.3 "Assistant",system-ui,sans-serif;color:var(--muted)}@media (min-width:700px){ul.mkt{grid-template-columns:repeat(4,minmax(0,1fr))}}tr.mx{display:none}table.all tr.mx{display:table-row}button.more{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--accent);font:700 1rem "Assistant",system-ui,sans-serif;cursor:pointer}`;
@@ -173,13 +175,16 @@ for (const m of models) {
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
   const hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
+  // against the 12 months before: only when those held 100 cars or more (a new model went "up 10544%"), and from three times on as "פי 4.2"
+  const mkPct = Math.abs(Math.round((d12 / p12 - 1) * 100));
+  const mkRel = p12 < 100 ? "" : `, ${d12 / p12 >= 3 ? "פי " + (d12 / p12).toFixed(1).replace(/\.0$/, "") : mkPct < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + ` של ${mkPct}%`} לעומת 12 החודשים שלפניהם`;
   const facts = [
     `<b>${fmt(act)}</b> רכבים פעילים ו-<b>${fmt(off)}</b> שירדו מהכביש (${offPct.toFixed(1)}% מכל מה שנרשם) ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr} עם ${fmt(peakRow.act)} רכבים.`,
     offRel === null ? "" : `שיעור הירידה מהכביש הוא ${relText(offRel, "בשנתונים המקבילים")}. ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו.`,
     kmRel === null ? "" : `הק״מ הטיפוסי בטסט האחרון הוא ${relText(kmRel, "של רכבים מאותם שנתונים")}.`,
     owRel === null ? "" : `מספר רשומות הבעלות לרכב הוא ${relText(owRel, "בשנתונים המקבילים")}. הנתון כולל גם העברות בין חברות ליסינג וסוחרים.`,
     rcPer >= 0.5 ? `כ-${rcPer.toFixed(0)} מכל 1,000 רכבים פעילים מהדגם עם ריקול פתוח שעדיין לא תוקן (לפי רשימת הריקולים לפי רכב של משרד התחבורה${REC_HZ ? `, עד ${REC_HZ}` : ""}).` : "",
-    d12 >= 50 ? `מכירות רכב חדש: ${fmt(d12)} רכבים ב-12 החודשים שעד ${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}${p12 >= 50 ? `, ${Math.abs(Math.round((d12 / p12 - 1) * 100)) < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + " של " + Math.abs(Math.round((d12 / p12 - 1) * 100)) + "%"} לעומת 12 החודשים שלפניהם` : ""}.` : "",
+    d12 >= 50 ? `מכירות רכב חדש: ${fmt(d12)} רכבים ב-12 החודשים שעד ${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}${mkRel}.` : "",
     prs.length && Number(hi) >= 2023 ? `מחירון משרד התחבורה לגרסאות עדכניות בקטלוג: ${Math.min(...prs) === Math.max(...prs) ? fmt(prs[0] * 1000) : fmt(Math.min(...prs) * 1000) + " עד " + fmt(Math.max(...prs) * 1000)} ₪ (${cr.length === 1 ? "גרסה אחת" : cr.length + " גרסאות"} בקטלוג בסך הכול).` : ""
   ].filter(Boolean);
   const af = {name, years: yrs, active: fmt(act), off_road: fmt(off), off_road_share: offPct.toFixed(1) + "%", peak_year: peakRow.yr, peak_year_active: fmt(peakRow.act),
@@ -221,7 +226,7 @@ ${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act
 <p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
 ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
 <h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. " : ""}סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.${MOD ? ` הנתונים עודכנו ב-${MOD.split("-").reverse().join(".")}.` : ""}</p>
-${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
+${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, הק״מ בטסט האחרון והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
   fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; slugMap[m.make + "|" + m.model] = m.slug;
@@ -257,7 +262,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   const L = (u, t) => `<a href="${u}" rel="noopener">${esc(t)}</a>`;
   const I = (p, t) => `<a href="${SITE}${p}">${esc(t)}</a>`;
   const ul = items => `<ul class="g">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  const UPDATED = "2026-12-06", UPDATED_HE = "6 בדצמבר 2026", CHECKED_HE = "3 בדצמבר 2026", PUBLISHED = "2026-10-10";   // CHECKED_HE: the last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it)
+  const UPDATED = "2026-12-24", UPDATED_HE = "24 בדצמבר 2026", PUBLISHED = "2026-10-10";   // one date on the page (audit 24.12.2026). The last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it), 24.12 the ownership records (from 2017), the transfer fee and a company as the seller
   let IMG = {};
   try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) if (x && x.key && x.url) IMG[x.key] = x; } catch {}
   // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
@@ -266,8 +271,8 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     return `<figure class="gimg"><img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="(max-width: 720px) calc(100vw - 32px), 688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async"><figcaption>${esc(x.credit)}</figcaption></figure>`; };
   const steps = [
     ["home", "1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד, ודוח אחד שמבקשים מהמוכר:</p>${ul([
-      `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסטים ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
-      `<b>משכון:</b> ${L("https://www.gov.il/he/service/pawn_perusal", "עיון במרשם המשכונות")} של רשות התאגידים, לפי מספר הרישוי ובתשלום סמלי. כשרשום משכון, הנושה (לרוב בנק או חברת מימון) צריך להסיר אותו לפני העסקה.`,
+      `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסט האחרון ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
+      `<b>משכון:</b> ${L("https://www.gov.il/he/service/pawn_perusal", "עיון במרשם המשכונות")} של רשות התאגידים, לפי מספר הרישוי ובתשלום סמלי. כשרשום משכון, הנושה (לרוב בנק או חברת מימון) צריך להסיר אותו לפני העסקה. כשהמוכר הוא חברה, מבקשים גם נסח חברה מרשם החברות: שעבודים של חברה נרשמים שם, ולא לפי מספר הרכב.`,
       `<b>עבר ביטוחי:</b> את דוח העבר הביטוחי של מרכז הסליקה של חברות הביטוח מזמין בעל הרכב, בתשלום, ולכן בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה. הדוח מראה רק תביעות שדווחו לחברות הביטוח: נזק לרכב, אובדן גמור וגניבה. דוח נקי לא מוכיח שלא היו נזקים.`,
       `<b>גניבה:</b> ${L("https://www.gov.il/he/service/licence_plate_stolen_vehicle_identification", "בדיקת רכב שדווח כגנוב")} באתר המשטרה. התשובה מתייחסת רק לדיווחים שהגיעו למשטרה.`
     ])}<p>כדי לדעת אם המחיר סביר, השוו אותו למחירון ולמודעות של רכבים דומים, באותו שנתון ועם ק״מ דומה. ראו גם ${I("check/value/", "שווי רכב לפי מספר רישוי")}.</p>`, "home"],
@@ -297,17 +302,17 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ])],
     ["payment", "6. לפני התשלום", `<p>ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:</p>${ul([
       "רישיון רכב בתוקף: טסט שעבר ואגרה שנתית ששולמה.",
-      "ריקול פתוח שטופל. לפי תקנות התעבורה, ריקול שלא בוצע תוך שישה חודשים מההודעה מונע חידוש רישיון והעברת בעלות.",
+      "ריקול פתוח שטופל. לפי משרד התחבורה, ריקול שלא בוצע תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות.",
       "הסרת שעבוד, משכון או עיקול, עם אישור בכתב מהגורם שרשם אותם.",
       "הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.",
       "רישום היורשים, אם הבעלים נפטר."
     ])}<p><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b> העדיפו אמצעי תשלום מתועד, כמו העברה בנקאית, ושמרו את האסמכתה. החוק לצמצום השימוש במזומן מגביל גם תשלום במזומן על רכב.</p>`, "payment"],
-    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
+    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. האגרה היא 235 ₪ באזור האישי ו-257 ₪ בדואר (מ-1 באפריל 2026). אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
   ];
   const extra = [
     ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, בדוח העבר הביטוחי שהמוכר מזמין ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p>"],
     ["warnings", "סימני אזהרה ומה לשאול", ul([
-      "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן תוך שישה חודשים מונע חידוש רישיון והעברת בעלות.",
+      "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות.",
       "<b>קילומטראז׳ גבוה ביחס לשנתון:</b> בדקו שהק״מ בטסט האחרון תואם לטסטים הקודמים ולחשבוניות הטיפול. ק״מ שירד בין טסטים הוא סימן אזהרה.",
       "<b>היה רכב השכרה:</b> רכבי השכרה עוברים בין נהגים רבים. בקשו הנחה במחיר ובדיקה יסודית במכון.",
       "<b>מחיר נמוך בהרבה מרכבים דומים, או בקשה למקדמה לפני שראיתם את הרכב:</b> בדקו את כל השלבים לפני כל תשלום.",
@@ -319,7 +324,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["איך בודקים רכב יד שנייה לפי מספר רישוי?", "מקלידים את מספר הרישוי באפליקציה או באתר ומקבלים נתונים ממאגרי משרד התחבורה: ריקולים פתוחים, תוקף וטסט אחרון, רשומות בעלות, קילומטראז׳ מהטסט האחרון ושינויים שנרשמו ברכב."],
     ["האם בדיקה לפי מספר רישוי מחליפה בדיקה במכון?", "לא. היא מראה מה רשום במאגרים הממשלתיים, אבל לא מצב מכני, תאונות או טיפולים. מומלץ להשלים בבדיקה במכון בדיקה עצמאי."],
     ["מה ההבדל בין שעבוד למשכון?", "שעבוד נרשם במשרד הרישוי ומופיע ברישיון הרכב. משכון נרשם במרשם המשכונות של רשות התאגידים. בנק או חברת מימון רושמים לרוב את שניהם, ולכן בודקים את שני המקומות."],
-    ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. היבואן מבצע את התיקון בדרך כלל ללא עלות. ריקול שלא בוצע תוך שישה חודשים מההודעה מונע חידוש רישיון והעברת בעלות, ולכן כדאי לבקש מהמוכר לבצע אותו לפני העסקה או להתחשב בכך במחיר."],
+    ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. היבואן מבצע את התיקון בדרך כלל ללא עלות. ריקול שלא בוצע תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות, ולכן כדאי לבקש מהמוכר לבצע אותו לפני העסקה או להתחשב בכך במחיר."],
     ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "לרכבים שעלו לכביש מינואר 2017 משרד התחבורה מפרסם את רשומות הבעלות ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי. לרכב ישן יותר מפורסם רק סוג הבעלות הנוכחי, ולכן שואלים את המוכר ומבקשים מסמכים."],
     ["אפשר להעביר בעלות על רכב באינטרנט?", "כן, באזור האישי ב-gov.il, כשהמוכר והקונה מחוברים בו בזמן. אפשר גם בסניף הדואר."],
     ["מתי משלמים על רכב יד שנייה?", "רק במעמד העברת הבעלות, אחרי שפעלתם לפי השלבים: טסט בתוקף, ריקול שטופל, הסרת שעבוד ושאר הסדרים."]
@@ -341,7 +346,7 @@ ${plateForm({label: "בדיקת רכב לפי מספר רישוי"})}
 ${steps.map(([id, h, t, img]) => `<h2 id="${id}">${h}</h2>${img ? fig(img) : ""}${t}`).join("")}
 ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
 <h2 id="faq">שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
-<p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי. נבדק לאחרונה ב-${CHECKED_HE}.</p>
+<p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
   urls.push(url); lastmod[url] = UPDATED;
@@ -355,3 +360,4 @@ Object.assign(lastmod, datesAfter(DATES, urls.filter(u => !u.startsWith(SITE + "
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);
+if (N >= 200 && recallPages < recallBefore * 0.9) { console.error(`::error::only ${recallPages} model pages have a recall section, ${recallBefore} had one before: the recall lists are missing or cut (bash .github/scripts/recall-lists.sh), so do not publish these pages`); process.exitCode = 1; }
