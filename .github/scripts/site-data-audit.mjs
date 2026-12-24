@@ -603,7 +603,7 @@ function compare(c, X, P) {
   { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
     if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
   { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
-    const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
+    const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : X.primary ? "הרכב פעיל ולא בוטל" : "הרכב לא מופיע כרגע במאגר הרכבים הפעילים";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
   // the buy plan follows what the vehicle is (index.html tabBuy, 28.10): an electric one is checked for its battery, charging port and range
   // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets one line and no plan
@@ -797,8 +797,23 @@ function compare(c, X, P) {
         const drive = /חשמלי/.test(tech) || fuelNm === "חשמל" ? "ev" : /PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && (/חשמל\//.test(reg) || /חשמל\//.test(fuelNm))) ? "phev" : /היברידי/.test(tech) ? "hybrid" : tech || fuelNm ? "ice" : null;
         return drive === "ice" && (/רגיל/.test(tech) || !tech && /דיזל/.test(fuelNm)); };
       const plainSome = Ws.some(plainOf), plainAll = Ws.every(plainOf), hvR = r => HV_BATT.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
+      // BMW and Mercedes recalls name a car by a designation: the series digit ("3", "2 3 4", "5,7", the E46 and its kin) or a model code in a row of them ("X5M X6M X5 X6"),
+      // a class with or without its chassis number ("S CLASS 223", "GLE 167", "205 213 238"). With a word of another kind beside it, it is not one
+      const wordsOf = s => String(s || "").toUpperCase().split(/[\s-]+/).map(w => w.replace(/[^A-Z0-9]/g, "")).filter(Boolean);
+      const desig = (() => { const mk = String(R.tozeret_nm || ""), dg = String(R.degem_nm || "").toUpperCase(), w0 = wordsOf(R.kinuy_mishari); while (w0.length > 1 && (LAT.has(w0[0]) || w0[0] === "BENZ")) w0.shift();
+        const t0 = w0[0] || "", of = (row, brand, fits) => brand.test(String(row.TOZAR_TEUR || "").trim()) && partsOf(row).some(p => fits(wordsOf(p.toUpperCase().replace(/(CLASS|KLASSE)\s*(\d{3})\b/g, " $2")))); let m;
+        if (/ב ?מ ?וו|BMW/i.test(mk)) { const CODE = "X[1-7]M?|XM|I[3-8]|IX[1-3]?|Z[34]|M[2-8]", code = new RegExp(`^(${CODE})$`), OLD = {E46: "3", E60: "5", E61: "5", E63: "6", E64: "6", G11: "7", G12: "7"};
+          const mine = (m = t0.match(/^M?([1-8])\d\d[A-Z]*$/) || t0.match(code) || t0.match(/^(X[1-7]|I[3-8]|IX[1-3]?|Z[34]|M[2-8])(?:M?\d{2}[A-Z]{0,2}|COMP\w*)$/) || t0.match(/^([1-8])SERIES$/) || dg.match(/^([1-8])\d\d[A-Z]{1,2}\d/)) && m[1];
+          return mine && (r => of(r, /^BMW/i, w => { const d = w.map(x => /^[1-8]$/.test(x) || code.test(x) ? x : OLD[x] || (/^SERIES?$/.test(x) ? "" : null)); return !d.includes(null) && d.includes(mine); })); }
+        if (/מרצדס|MERCEDES/i.test(mk)) { const CLS = "EQ[ABCESTV]|GL[ABCEKS]|CL[AEKS]|SL[CKRS]|GL|CL|SL|ML|GT|[ABCEGRSVX]", one = new RegExp(`^(${CLS})(\\d{3})?$`), ch = (dg.match(/^(\d{3})\.?\d{3}/) || [])[1] || null;
+          const mine = (t0.replace(/(CLASS|KLASSE)$/, "").match(new RegExp(`^(${CLS})(?:\\d+[A-Z0-9]*)?$`)) || [])[1] || null;
+          return (mine || ch) && (r => of(r, /^MERCEDES/i, w => { const d = [];
+            for (const x of w.map(x => x.replace(/(CLAS+|KLASSE)$/, "")).filter(Boolean)) { if ((m = x.match(one))) d.push({c: m[1], ch: m[2] || null}); else if (/^\d{3}$/.test(x)) { const l = d[d.length - 1]; if (l && l.c && !l.ch) l.ch = x; else d.push({c: null, ch: x}); } else return false; }
+            return d.some(x => x.c ? x.c === mine && (!x.ch || !ch || x.ch === ch) : x.ch === ch); })); }
+        return null; })();
       const cls = r => { const ps = partsOf(r).map(tk);
         if (plainSome && hvR(r)) return "no";
+        if (desig && desig(r)) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
         if (ps.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
