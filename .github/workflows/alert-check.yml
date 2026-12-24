@@ -77,6 +77,8 @@ jobs:
         run: node .github/scripts/catalog-rules.mjs --selftest
       - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
         run: node .github/scripts/trim-fix.mjs --selftest
+      - name: Model price check self-test (a price at a fraction of everybody's goes, a cheap new car and a right price beside a wrong one stay)
+        run: node .github/scripts/price-guard.mjs --selftest
       - name: Claude API helper self-test (no key, no SDK or an API error leaves a bot as it was; a reason never carries the key)
         run: node .github/scripts/claude.mjs --selftest
       - name: Recall explanations self-test (the wording rules, urgency, retries with the broken rule, a batch left running, no key, ai:recalls / ai:key)

@@ -73,3 +73,6 @@ jobs:
         with: { node-version: 20 }
       - name: Market-intel self-test (magazine section)
         run: node .github/scripts/market-intel.mjs --selftest
+      # value-table.mjs reads the page's naming functions the same way, once a month: a change that breaks them is told the next morning
+      - name: Value table self-test (the value estimate's counts)
+        run: node .github/scripts/value-table.mjs --selftest
