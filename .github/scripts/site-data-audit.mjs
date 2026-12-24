@@ -784,7 +784,7 @@ function compare(c, X, P) {
     else {
       const tk = x => String(x || "").toUpperCase().replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[^A-Z0-9א-ת]+/).filter(Boolean);
       const LAT = new Set(["TOYOTA", "MAZDA", "HYUNDAI", "KIA", "SKODA", "SEAT", "AUDI", "BMW", "MERCEDES", "NISSAN", "HONDA", "SUZUKI", "SUBARU", "PEUGEOT", "CITROEN", "RENAULT", "OPEL", "FORD", "FIAT", "JEEP", "VOLVO", "LEXUS", "MITSUBISHI", "CHEVROLET", "VOLKSWAGEN", "VW", "TESLA", "BYD", "MG", "DACIA", "CUPRA", "MINI", "PORSCHE", "GEELY", "CHERY", "DS", "ALFA", "ROMEO"]);
-      const kin = tk(R.kinuy_mishari), names = [kin, kin.length > 1 && LAT.has(kin[0]) ? kin.slice(1) : [], tk(R.degem_nm)].filter(n => n.length);
+      const kin = tk(R.kinuy_mishari), names = [kin, kin.length > 1 && LAT.has(kin[0]) ? kin.slice(1) : [], sp(R.degem_nm).length > 1 ? tk(R.degem_nm) : []].filter(n => n.length);
       const J = a => a.join(""), sub = (a, b) => a.length && b.length >= a.length && b.some((_, i) => a.every((t, j) => b[i + j] === t));
       const partsOf = r => String(r.DEGEM || "").split(/[,\/+;]/).map(x => x.trim()).filter(Boolean);
       // BMW's electric iX1 to iX3 are the X1 to X3 with another drive: a BMW row that names X<n> beside an electric BMW (IX, IX1, I4) covers them
@@ -798,22 +798,55 @@ function compare(c, X, P) {
         return drive === "ice" && (/רגיל/.test(tech) || !tech && /דיזל/.test(fuelNm)); };
       const plainSome = Ws.some(plainOf), plainAll = Ws.every(plainOf), hvR = r => HV_BATT.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
       // BMW and Mercedes recalls name a car by a designation: the series digit ("3", "2 3 4", "5,7", the E46 and its kin) or a model code in a row of them ("X5M X6M X5 X6"),
-      // a class with or without its chassis number ("S CLASS 223", "GLE 167", "205 213 238"). With a word of another kind beside it, it is not one
-      const wordsOf = s => String(s || "").toUpperCase().split(/[\s-]+/).map(w => w.replace(/[^A-Z0-9]/g, "")).filter(Boolean);
-      const desig = (() => { const mk = String(R.tozeret_nm || ""), dg = String(R.degem_nm || "").toUpperCase(), w0 = wordsOf(R.kinuy_mishari); while (w0.length > 1 && (LAT.has(w0[0]) || w0[0] === "BENZ")) w0.shift();
-        const t0 = w0[0] || "", of = (row, brand, fits) => brand.test(String(row.TOZAR_TEUR || "").trim()) && partsOf(row).some(p => fits(wordsOf(p.toUpperCase().replace(/(CLASS|KLASSE)\s*(\d{3})\b/g, " $2")))); let m;
-        if (/ב ?מ ?וו|BMW/i.test(mk)) { const CODE = "X[1-7]M?|XM|I[3-8]|IX[1-3]?|Z[34]|M[2-8]", code = new RegExp(`^(${CODE})$`), OLD = {E46: "3", E60: "5", E61: "5", E63: "6", E64: "6", G11: "7", G12: "7"};
-          const mine = (m = t0.match(/^M?([1-8])\d\d[A-Z]*$/) || t0.match(code) || t0.match(/^(X[1-7]|I[3-8]|IX[1-3]?|Z[34]|M[2-8])(?:M?\d{2}[A-Z]{0,2}|COMP\w*)$/) || t0.match(/^([1-8])SERIES$/) || dg.match(/^([1-8])\d\d[A-Z]{1,2}\d/)) && m[1];
-          return mine && (r => of(r, /^BMW/i, w => { const d = w.map(x => /^[1-8]$/.test(x) || code.test(x) ? x : OLD[x] || (/^SERIES?$/.test(x) ? "" : null)); return !d.includes(null) && d.includes(mine); })); }
+      // a class with or without its chassis number ("S CLASS 223", "GLE 167", "205 213 238"). With another model's name beside it, it is not one; a short unknown word
+      // is a slip of typing and passed over ("SQE SUV"). A powertrain word ("E CLASS HYBRID") asks for more than a name, so such a row is not demanded
+      const wordsOf = s => String(s || "").toUpperCase().split(/\s+/).map(w => w.replace(/[^A-Z0-9א-ת]/g, "")).filter(Boolean);
+      const desig = (() => { const mk = String(R.tozeret_nm || ""), dg = String(R.degem_nm || "").toUpperCase(), w0 = wordsOf(R.kinuy_mishari); while (w0.length > 1 && (LAT.has(w0[0]) || /^(MERCEDESBENZ|BENZ|AMG)$/.test(w0[0]))) w0.shift();
+        const t0 = w0[0] || "", brandIs = (r, re) => re.test(String(r.TOZAR_TEUR || "").trim()), split = r => partsOf(r).map(p => p.toUpperCase()); let m;
+        if (/ב ?מ ?וו|BMW/i.test(mk)) { const code = /^(X[1-7]M?|XM|I[3-8]|IX[1-3]?|Z[34]|M[2-8])$/, OLD = {E46: "3", E60: "5", E61: "5", E63: "6", E64: "6", G11: "7", G12: "7"};
+          const mine = (m = t0.match(/^M?([1-8])\d\d[A-Z]*$/) || t0.match(code) || t0.match(/^(X[1-7]|I[3-8]|IX[1-3]?|Z[34]|M[2-8])(?:M?\d{2}[A-Z]{0,2}|COMP\w*)$/) || t0.match(/^([1-8])SERIES$/)
+            || w0.join("").match(/^(X[1-7]|IX[1-3]?|I[3-8]|Z[34])[XSE]DRIVE/) || dg.match(/^([1-8])\d\d[A-Z]{1,2}\d/) || dg.match(/^(Z[34])[A-Z]/)) && m[1];
+          return mine && (r => { if (!brandIs(r, /^BMW/i)) return false;
+            const d = split(r).map(p => wordsOf(p.replace(/\bE (\d\d)\b/g, "E$1")).map(x => /^[1-8]$/.test(x) || code.test(x) ? x : OLD[x] || (/^SERIES?$/.test(x) ? "" : null))).filter(x => !x.includes(null)).flat();
+            return d.includes(mine) || /^IX[1-3]$/.test(mine) && d.includes(mine.slice(1)) && d.some(x => /^I(X\d?|\d)$/.test(x)); }); }
         if (/מרצדס|MERCEDES/i.test(mk)) { const CLS = "EQ[ABCESTV]|GL[ABCEKS]|CL[AEKS]|SL[CKRS]|GL|CL|SL|ML|GT|[ABCEGRSVX]", one = new RegExp(`^(${CLS})(\\d{3})?$`), ch = (dg.match(/^(\d{3})\.?\d{3}/) || [])[1] || null;
-          const mine = (t0.replace(/(CLASS|KLASSE)$/, "").match(new RegExp(`^(${CLS})(?:\\d+[A-Z0-9]*)?$`)) || [])[1] || null;
-          return (mine || ch) && (r => of(r, /^MERCEDES/i, w => { const d = [];
-            for (const x of w.map(x => x.replace(/(CLAS+|KLASSE)$/, "")).filter(Boolean)) { if ((m = x.match(one))) d.push({c: m[1], ch: m[2] || null}); else if (/^\d{3}$/.test(x)) { const l = d[d.length - 1]; if (l && l.c && !l.ch) l.ch = x; else d.push({c: null, ch: x}); } else return false; }
+          const mine = (t0.replace(/(CLASS|KLASSE)$/, "").match(new RegExp(`^(${CLS})(?:\\d+[A-Z0-9]*)?$`)) || [])[1] || (/^GT[SCR]$/.test(t0) ? "GT" : null);
+          return (mine || ch) && (r => brandIs(r, /^MERCEDES/i) && split(r).some(p => { const d = [];
+            for (const x0 of wordsOf(p.replace(/(CLASS|KLASSE)\s*(\d{3})\b/g, " $2").replace(/\bS-CUPE\b/, "S COUPE"))) { const x = x0.replace(/(CLAS+|KLASSE)$/, "") || x0;
+              if (/^(EV|BEV|HEV|PHEV|MHEV)$/.test(x)) return false;
+              if ((m = x.match(one))) d.push({c: m[1], ch: m[2] || null}); else if (/^\d{3}$/.test(x)) { const l = d[d.length - 1]; if (l && l.c && !l.ch) l.ch = x; else d.push({c: null, ch: x}); }
+              else if (/^[A-Z]{4,}$/.test(x) && !/^(CLAS+|KLAS+E?|COUPE|CUPE|CABRIO|CABRIOLET|CONVERTIBLE|ROADSTER|DOORS?|LONG)$/.test(x)) return false; }
+            if (/\b4[- ]?DOORS?\b|\bGT 4\b/.test(p)) for (const x of d) if (x.c === "GT" && !x.ch) x.ch = "290";   // the four-door GT is the X290
+            if (/COUPE|CUPE/.test(p) && d.length === 1 && d[0].c === "S" && !d[0].ch) d[0] = {c: null, ch: "217"};       // the S coupe is the C217
             return d.some(x => x.c ? x.c === mine && (!x.ch || !ch || x.ch === ch) : x.ch === ch); })); }
         return null; })();
-      const cls = r => { const ps = partsOf(r).map(tk);
+      // the model with the car's own trim, body or engine behind it ("COROLLA" for a COROLLA TERRA, "RAV4" for a RAV4 PLUG-IN, "WRANGLER" for a WRANGLER 4XE) is this car's recall
+      // as well, and so is its name with a generation code ("QASHQAI J12", "TUCSON NX4E"): a third of the recalls the page ties to the cars on the road by their name were never
+      // demanded of it (tools/recall-names.mjs asks both about every model of the catalogue). Not where the next word makes another model (COROLLA CROSS, RANGE ROVER SPORT,
+      // IONIQ 5), or where the maker's list itself names a longer model that this car is, or may be
+      const OTHER = /^(CROSS|CROSSBACK|CUSTOM|CONNECT|COURIER|SPORT|SPORTSVAN|SPACE|SPACETOURER|CC|VERSO|AIRCROSS|PICASSO|CACTUS|PLUS|MACH|SCENIC|MAX|IQ|IQL|GRAND|PRADO|GT|VAN|ALLROAD|STEPWAY|TREK|TRAC|PRO|MAXI|LONG)$/,
+        MAKES = /(PICASSO|SPACETOURER|AIRCROSS|VERSO|CUSTOM|CONNECT|COURIER|PRADO|CROSSS?PO|CRSPO|ETRO)/, NUMBERED = /^(IONIQ|MODEL|TIGGO|ATTO|ARRIZO|OMODA|JAECOO|SEAL|DOLPHIN|LYNK|ZEEKR|AVATR|AION|DEEPAL|GEOMETRY|GENESIS|ID|EV|EQ|IX)$/,
+        GENERIC = /^(GRAND|LAND|RANGE|SANTA|NEW|CITY|SPORTS?|CROSS|SUPER|MINI|GT|RS|AMG|MODEL)$/, LEX = /^(CT|ES|GS|GX|HS|IS|LC|LM|LS|LX|NX|RC|RX|RZ|SC|TX|UX)$/;
+      const SLIPS = [[/\bTUSCON\b/g, "TUCSON"], [/\bCOROLA\b/g, "COROLLA"], [/\bHIBRID\b/g, "HYBRID"], [/\bX-TRAIK\b/g, "X-TRAIL"], [/\bSPART\b/g, "SPARK"], [/\bCRUSIER\b/g, "CRUISER"], ...(/מזדה|מאזדה/.test(String(R.tozeret_nm || "")) ? [[/^\s*B[KLMNP](?:\s+3)?\s*$/, "3"]] : [])];
+      const tkR = x => tk(SLIPS.reduce((t, [re, to]) => t.replace(re, to), String(x || "").toUpperCase()));
+      const PT = /(?:HYBRIDE?|HSD|HEV|PHEV|MHEV|PLUGIN|BEV|EV|ELECTRIC)$/, bare = j => { while (PT.test(j) && j.replace(PT, "")) j = j.replace(PT, ""); return j; };   // a name without its powertrain
+      const front = a => { let n = a.slice(); while (n.length > 1 && (LAT.has(n[0]) || /^(NEW|GR|JEEP|DODGE|CHRYSLER|RAM|INFINITI|LINCOLN|CADILLAC|BUICK|GMC|SMART|JAGUAR)$/.test(n[0]) || n[0] === "MODEL" && /TESLA/.test(String(br || "")))) n = n.slice(1); return n; };
+      const voc = new Set((RECALL_LIST || []).filter(r => br && br.test(String(r.TOZAR_TEUR || ""))).flatMap(r => partsOf(r).map(x => bare(J(front(tkR(x))))))), own = front(tkR(R.kinuy_mishari));
+      const lead = p0 => { const p = front(p0), a = J(p), o = J(own); if (!a || GENERIC.test(a)) return false;
+        for (let k = 1; k <= own.length; k++) { if (J(own.slice(0, k)) !== a) continue; if (k === own.length) return true;
+          const rest = own.slice(k), w = rest[0], tail = J(rest), num = /^\d/.test(w); if (LEX.test(a) && num && /LEXUS/.test(String(br || ""))) return true;
+          if (OTHER.test(w) || MAKES.test(tail) || /^[A-Z]$/.test(w) && !/^\d/.test(rest[1] || "") || a.length < 2 && !/^[A-Z]{4,}$/.test(w) || /^\d$/.test(w) && NUMBERED.test(a)) return false;
+          return PT.test(tail) && !bare(tail) || tail === "PLUGIN" || ![...voc].some(v => v.length > a.length && v.startsWith(a) && (o.startsWith(v) || v.slice(a.length).startsWith(w))); }
+        // the row's name is this car's with a generation code behind it; a code the list keeps apart as a model of its own ("GOLF GTI", "MOKKA X") is not one
+        const me = bare(o); if (me.length > 2 && a.length > me.length && a.startsWith(me) && !NUMBERED.test(me)) { const t = bare(a).slice(me.length); return /^(?:[A-Z]{1,2}\d{1,2}[A-Z]?|[A-Z]{2}\d[A-Z]|[IV]{2,3}|DG|FL|DM|TL)$/.test(t) && !/^(CC|SW|GT|RS|ST|XL|EV)/.test(t); }
+        return false; };
+      // one name split by a comma ("RAV4,PLUG IN", "C5,AIRCROSS", "JEEP,GRAND ,CHEROKEE") is not the shorter model's
+      const TWO = /^(TRANSIT|TOURNEO)\|(CUSTOM|CONNECT|COURIER)$|^C\d[A-Z]*\|(AIRCROSS|PICASSO|SPACETOURER|CACTUS)$|^(COROLLA|YARIS|ECLIPSE)\|CROSS$|^(RANGEROVER|DISCOVERY|BRONCO)\|SPORT$|^PRIUS\|PLUS$|^MUSTANG\|MACH|\|(ETRON|PLUGIN|BEV|EV|HEV|PHEV|HYBRID)$|^ETRON\|GT$|^GRAND\|/;
+      const whole = (r, ps) => ps.filter((x, i) => { const at = j => ps[j] ? J(front(ps[j])) : "", two = (p, q) => TWO.test(p + "|" + q) || /^(AVENSIS|COROLLA)\|VERSO$/.test(p + "|" + q) && !(recYear(r.BUILD_END_A) >= 2011); return !two(at(i), at(i + 1)) && !(i && two(at(i - 1), at(i))); });
+      const cls = r => { const ps = whole(r, partsOf(r).map(tkR));
         if (plainSome && hvR(r)) return "no";
         if (desig && desig(r)) return "strict";
+        if (br && br.test(String(r.TOZAR_TEUR || "")) && ps.some(lead)) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
         if (ps.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
