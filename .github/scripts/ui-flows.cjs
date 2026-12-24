@@ -536,6 +536,21 @@ const JOURNEYS = [
     ["back-2", back, (m) => m.screen === "car" || m.screen === "home" || `Back from specs: ${m.screen}`],
     ["back-3", back, (m) => m.screen === "home" || m.screen === "car" || `Back: ${m.screen}`],
   ] },
+  // web: a car opened by a link is where the visit began. Back leaves to the page the link was on, also after a step inside it (a tab, a menu closed by
+  // hand), and not to a home page the visitor has not seen (24.12.2026)
+  { name: "from-link", web: true, once: true, steps: [
+    ["back-out", async (p, c) => {
+      c.bad = []; const page = new URL("/privacy.html", p.url()).href;
+      const arrive = async () => { await p.goto(page); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/?plate=4444444&s=wa"; document.body.append(a); a.click(); }); await p.waitForURL(/plate=4444444/); await settle(p); };
+      const leaves = async (when) => { await back(p, c); await p.waitForTimeout(400); if (!/\/privacy\.html$/.test(p.url())) c.bad.push(`${when}, Back should leave to the page the link was on, got ${new URL(p.url()).pathname} on ${await p.evaluate(() => document.body.dataset.screen).catch(() => "?")}`); };
+      await arrive(); await leaves("nothing touched");
+      await arrive(); await tap(".tabs [data-tab=specs]")(p); await back(p, c); await p.waitForTimeout(300);
+      const at = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (at !== "car overview") c.bad.push(`Back from a tab should lead to the car's overview, got ${at}`);
+      await leaves("after a tab");
+      await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
+      await arrive();
+    }, (m, c) => m.screen === "car" && m.carPlate === "4444444" ? noneBad(m, c) : `the link should open 4444444, got ${m.screen} ${m.carPlate}`],
+  ] },
   // web: "הרכבים שלי" and "התראות" have their own address and tab title, so a reload or a bookmark opens them again; Back still leads home
   { name: "reload", web: true, steps: [
     ["cars", nav("cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) && m.docTitle.startsWith("הרכבים שלי") || `הרכבים שלי should have its own address and title, got ${m.url} "${m.docTitle}"`],

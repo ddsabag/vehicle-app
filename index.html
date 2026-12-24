@@ -3621,19 +3621,40 @@ function cmpUrl(){
   if (!q) cmpUrlOff(); else if (cmpOf(location.search) !== cmpOf(q)) screenUrl(q);
 }
 let skipPop = false;
+/* a visit that opened straight on a car or a comparison (a shared link, the plate box of one of our pages) has that screen for its root, until the
+   home page was on screen: Back from it goes to the page the visitor came from, and not to a home page they have not seen (24.12.2026: every such
+   visit needed one more Back to leave). The entry in front is added at the first step from it: a tab, a menu, a sheet (stepWatch), another screen.
+   {lr: 1} in the history state keeps the root over a reload */
+const ARRIVED = {on: false, cmp: false, k: "", t: ""};   // on: until the home page was seen; cmp: a comparison was asked for; k: the car, or "cmp", once it was drawn; t: the tab it opened on
+const stepOpen = () => !!document.querySelector(".doc-view,#roadSheet,.ch-menu,#settings:not([hidden]),#helpSheet:not([hidden]),#compareSheet:not([hidden])");
+function atLanding(){
+  if (!ARRIVED.on || stepOpen()) return false;
+  const s = document.body.dataset.screen || "", car = s === "car" && current ? String(current.plate || current.title) : "", k = inCompare ? "cmp" : car;
+  if (!ARRIVED.k && !k) return !s || s === "home" || ARRIVED.cmp && s === "sub";   // still loading, or a message in its place
+  if (!ARRIVED.k) Object.assign(ARRIVED, {k, t: currentTab});
+  return k === ARRIVED.k && (k === "cmp" || currentTab === "overview" || currentTab === ARRIVED.t);
+}
+const stepWatch = new MutationObserver(() => { if (ARRIVED.on) syncHist(); else stepWatch.disconnect(); });
+function arriveOn(cmp){
+  const st = history.state || {}; if (!WEB_HIST || (NAV_AGAIN || st.lu) && !st.lr) return;   // a reload of a visit that had seen the home page keeps it as the root
+  Object.assign(ARRIVED, {on: true, cmp});
+  stepWatch.observe(document.body, {childList: true}); for (const id of ["settings", "helpSheet", "compareSheet"]) stepWatch.observe($("#" + id), {attributes: true, attributeFilter: ["hidden"]});
+}
 const atHome = () => { const go = document.getElementById("go"); return document.body.dataset.screen === "home" && !current && !(go && go.disabled); };   // a check on its way (the search button is off) is not the home page yet
 function syncHist(){
   if (!WEB_HIST) return;
-  const root = atHome(), ours = !!(history.state && history.state.lu);
+  const home = atHome(), root = home || atLanding(), ours = !!(history.state && history.state.lu); if (home) ARRIVED.on = false;
   try {
-    if (!root && !ours) history.pushState({lu: 1}, "", location.href);
-    else if (root && ours) { skipPop = true; history.back(); }
-    else if (root) homeUrl();
+    if (!root && !ours) history.pushState({lu: 1, ...(ARRIVED.on ? {lr: 1} : {})}, "", location.href);
+    else if (root && ours) { if (!skipPop) { skipPop = true; history.back(); } }   // one on its way is enough: a second would leave the site
+    else if (home) homeUrl();
+    else if (root && !(history.state || {}).lr) history.replaceState({lr: 1}, "", location.href);
   } catch {}
 }
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
-  if (skipPop) { skipPop = false; if (atHome()) homeUrl(); return; }   // the entry under the home page still named the car that was checked from it
+  if (skipPop) { skipPop = false; syncHist(); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
+  if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
   window.appBack();
   syncHist();
 });
@@ -7873,14 +7894,14 @@ function carHead(D){
 }
 function carMenu(b){
   const box = b.parentElement, open = box.querySelector(".ch-menu");
-  if (open) { open.remove(); b.setAttribute("aria-expanded", "false"); return; }
+  if (open) { open.remove(); b.setAttribute("aria-expanded", "false"); syncHist(); return; }
   const D = current, saved = D.plate && D.kind !== "model" && savedItem(D.plate);
   const items = [...(isMine(D) ? [["share", "שיתוף הדוח"]] : []), ["compare", "השוואה עם רכב אחר"], ...(fileOk(D) ? [["mineMenu", "זה הרכב שלי"]] : []), ["simple", simpleOn() ? "תצוגה מלאה" : "תצוגה פשוטה"], ...(D.plate ? [["pdfReport", "הורדת דוח PDF"]] : []), ...(D.plate && PRO_LOCK && isBiz() ? [["bizPdfReport", "PDF ממותג"]] : []), ...(saved ? [["nickCar", saved.nick ? "שינוי כינוי" : "הוספת כינוי"], ["unsaveCar", "הסרה מהרכבים שלי", "danger"]] : [])];
   box.insertAdjacentHTML("beforeend", `<div class="ch-menu" role="menu">${items.map(([a, t, c]) => `<button type="button" role="menuitem" data-act="${a}"${c ? ` class="${c}"` : ""}>${t}</button>`).join("")}</div>`);
   b.setAttribute("aria-expanded", "true");
-  const f = box.querySelector(".ch-menu button"); if (f) f.focus();
+  const f = box.querySelector(".ch-menu button"); if (f) f.focus(); syncHist();
 }
-const closeCarMenu = () => { const m = document.querySelector(".ch-menu"); if (m) { const b = m.parentElement.querySelector("[data-act=cmenu]"); m.remove(); if (b) b.setAttribute("aria-expanded", "false"); } };
+const closeCarMenu = () => { const m = document.querySelector(".ch-menu"); if (m) { const b = m.parentElement.querySelector("[data-act=cmenu]"); m.remove(); if (b) b.setAttribute("aria-expanded", "false"); syncHist(); } };
 document.addEventListener("click", ev => { if (!ev.target.closest(".ch-m")) closeCarMenu(); }, true);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") { const cm = document.querySelector(".ch-menu"), cb = cm && cm.parentElement.querySelector("[data-act=cmenu]"); closeCarMenu(); if (cb) cb.focus(); const rs = $("#roadSheet"); if (rs) rs.remove(); } });
 // the header gets a hairline once the page scrolls under it
@@ -9289,6 +9310,7 @@ window.openAlert = (plate, kind) => { dropIntents(); const p = digits(plate), t 
 { const t = window.AndroidApp && start ? alertTab(new URLSearchParams(location.search).get("nk")) : null; if (t) openTab = {p: start, t}; }
 /* a link can name the tab its car opens on (?plate=…&t=buy from the value pages); a tab that car does not have falls back to the overview */
 { const t = start && !openTab ? new URLSearchParams(location.search).get("t") : null; if (TABS.some(([k]) => k === t)) openTab = {p: start, t}; }
+if (cmpParam || start) arriveOn(!!cmpParam);
 if (cmpParam) loadCompareLink(cmpParam).then(ok => { if (!ok) renderHome(); }); else if (start) { lookupAgain = NAV_AGAIN; run(start); }
 else if (WEB_HIST && /^#(cars|alerts)$/.test(location.hash)) { if (location.hash === "#cars") renderCars(); else renderAlerts(); }   // a reload or a bookmark of "הרכבים שלי" / "התראות"
 else renderHome();
