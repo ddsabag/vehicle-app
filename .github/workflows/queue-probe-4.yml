@@ -1,0 +1,17 @@
+name: Queue probe 4
+# one-off (ops, 24.12.2026): the same group, asked for by a job and not by the whole workflow. Never on main
+on:
+  push:
+    branches: [ops/live-probe-2412]
+    paths: ["queue-probe/**"]
+permissions: {}
+jobs:
+  hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: queue-probe-2412
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - run: echo "start $(date -u +%T)"; sleep 25; echo "end $(date -u +%T)"

@@ -1,0 +1,17 @@
+name: Queue probe 2
+# one-off (ops, 24.12.2026): do several workflows of one concurrency group all wait their turn with "queue: max"? Never on main
+on:
+  push:
+    branches: [ops/live-probe-2412]
+    paths: ["queue-probe/**"]
+permissions: {}
+concurrency:
+  group: queue-probe-2412
+  cancel-in-progress: false
+  queue: max
+jobs:
+  hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: echo "start $(date -u +%T)"; sleep 25; echo "end $(date -u +%T)"
