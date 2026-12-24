@@ -619,7 +619,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .pm-dot.edge::after{content:"";position:absolute;top:50%;margin-top:-5px;border-block:5px solid transparent}.pm-dot.edge.hi::after{inset-inline-start:100%;margin-inline-start:4px;border-inline-start:7px solid var(--accent)}.pm-dot.edge.lo::after{inset-inline-end:100%;margin-inline-end:4px;border-inline-end:7px solid var(--accent)}
 .vd.n{color:var(--fg);font-weight:700}
 .vd.ok{color:var(--ok);font-weight:700}.vd.bad{color:var(--bad);font-weight:700}.dtab .g,.sum3 .g{color:var(--ok)}.dtab .w,.sum3 .w{color:var(--warn)}.dtab .r,.sum3 .r{color:var(--bad)}.dtab td.g,.dtab td.w,.dtab td.r{font-weight:700}
-.sum3{display:flex;gap:6px;margin:10px 0}.sum3 div{flex:1;background:var(--soft);border-radius:10px;padding:6px;text-align:center;font-size:.875rem;color:var(--muted)}.sum3 b{display:block;font-size:1.375rem}
+.sum3{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.sum3 div{flex:1 1 56px;background:var(--soft);border-radius:10px;padding:6px;text-align:center;font-size:.875rem;color:var(--muted)}.sum3 b{display:block;font-size:1.375rem}
 .kinds{display:flex;flex-direction:column;gap:2px}.kinds label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:.875rem;cursor:pointer}.kinds input[type=checkbox]{order:2;appearance:none;-webkit-appearance:none;flex:none;margin:0;width:44px;height:26px;border-radius:999px;background:#8a93a3;position:relative;transition:background .15s}.kinds input[type=checkbox]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}.kinds input[type=checkbox]:checked{background:var(--accent)}.kinds input[type=checkbox]:checked::after{transform:translateX(-18px)}.kinds input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media (prefers-reduced-motion:reduce){.kinds input[type=checkbox],.kinds input[type=checkbox]::after{transition:none}}.doc-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.doc-add .inp{flex:1 1 160px;min-width:0}
 .doc-acts{display:flex;gap:2px;flex:0 0 auto}
 .doc-view{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px}
@@ -2357,7 +2357,9 @@ function costs(D){
     // the range widens with age (old cars spread more: condition counts more than the year) and when the mileage or the first owner is unknown
     const r = tier.r + Math.min(0.10, Math.max(0, ageY - 4) * 0.01) + (D.km && D.kmYears ? 0 : 0.04) + (first.k === "other" ? 0.02 : 0);
     // no value for a model (no registration date, owners or mileage: it read 110-115% of its list price) or for a car off the road (no market)
-    if (D.kind !== "model" && !D.isCancelled) { c.valueLow = Math.round(mid * (1 - r) / 1000) * 1000; c.valueHigh = Math.round(Math.min(top, mid * (1 + r)) / 1000) * 1000; }
+    // in whole thousands, so an old car's range starts at one thousand and is at least one wide (20,000 real pages, 24.12.2026: cars of 1996-1999 read "1–1", and
+    // those that rounded to zero read "no list price" beside a list price the register holds)
+    if (D.kind !== "model" && !D.isCancelled) { c.valueLow = Math.max(1000, Math.round(mid * (1 - r) / 1000) * 1000); c.valueHigh = Math.max(c.valueLow + 1000, Math.round(Math.min(top, mid * (1 + r)) / 1000) * 1000); }
     c.tierK = k; c.range = r; c.mid = Math.round(mid);   // the centre of the range, for checks of the estimate
   }
   // company-car taxable benefit (שווי שימוש), cars first registered from 2010: list price in the registration
@@ -2944,24 +2946,26 @@ function learnedRecalls(rows, links, v, hits){
 }
 /* the model recall history of a car: the free-text match, the per-car list's models and years, and what that list can answer for a plate (recallReach) */
 const modelRecallsOf = (rows, v, meta, w) => markReach(learnedRecalls(rows, CAT_LINKS.get(catCd(v.tozeret_cd)), v, matchModelRecalls(rows, v, brandModels(meta, v), w)), meta);
-/* The ministry's per-car list of unfixed cars can lag its recall list: in 10/2026 it held recalls opened up to 14.4.2026 (RECALL_ID 16576) while the
-   recall list ran to 16821, and recalls opened in the months before that were often not in it yet. For such a recall ("fresh": newer than the per-car
-   list, or opened in the 90 days before its newest recall and not in it) the list says nothing about a plate, so the app says "not yet known if this car
-   is included", never "not open on this car". The catalogue writes the current reach daily (meta.recHz, recall-percar.mjs); REC_HZ is the one of 19.10.2026. */
+/* The ministry's per-car list holds a car only when more than half a year has passed since the importer's letter and the repair was not reported
+   (REC_RULE; until 24.12.2026 this page took it for a list that comes late). So a recall of the last half year is never in it: on 19.10.2026 it held
+   recalls opened up to 14.4.2026 (RECALL_ID 16576) while the recall list ran to 16821, and recalls go on joining it until about 11 months after they were
+   opened. For such a recall ("fresh": newer than the per-car list, or opened in the 90 days before its newest recall and not in it) the list says nothing
+   about a plate, so the app says "not yet known if this car is included", never "not open on this car". The catalogue writes the current reach daily
+   (meta.recHz, recall-percar.mjs); REC_HZ is the one of 19.10.2026. */
 const REC_HZ = {id: 16576, d: "2026-04-14", from: 16426, max: 16821, ids: [16426, 16436, 16437, 16438, 16439, 16440, 16447, 16452, 16460, 16462, 16463, 16464, 16465, 16467, 16468, 16469, 16471, 16474, 16484, 16485, 16499, 16502, 16506, 16511, 16512, 16513, 16515, 16518, 16530, 16531, 16543, 16544, 16551, 16552, 16573, 16574, 16575, 16576]};
 const recallHz = meta => meta && meta.recHz && meta.recHz.id ? meta.recHz : REC_HZ;
-// the date shown to the user comes only from the loaded catalogue meta: with no meta, no date (REC_HZ is a stale fallback for the logic only)
-const recallHzShown = () => catMetaV && catMetaV.recHz && catMetaV.recHz.id ? catMetaV.recHz : null;
-/* The list also lacks many recalls altogether, old ones too: 35-65% of every year's recalls on 20.10.2026 (all fixed, no Israeli cars, or never published:
-   the data cannot tell which). The catalogue lists the recalls it holds (meta.recIn, catalog-build.mjs), and this is the one place that decides what the
+/* The list also lacks many recalls altogether, old ones too: 35-65% of every year's recalls on 20.10.2026 (every car fixed in time, no Israeli cars, or
+   nothing reported: the data cannot tell which). The catalogue lists the recalls it holds (meta.recIn, catalog-build.mjs), and this is the one place that decides what the
    list can say about a plate that is not in it, for one model recall:
      "fresh"   newer than the list, or opened in the 90 days before its newest recall and not in it: not yet known whether this car is included
      "absent"  not in the list at all, opened in the last REC_ABSENT_YEARS years: the same, check with the importer
-     "nolist"  not in the list at all, older: the ministry publishes no car list for it, so the data cannot show whether this car was included or fixed
+     "nolist"  not in the list at all, older: no car stands there as unfixed, which does not say whether this car was included or fixed
      "listed"  the list holds the recall and not this plate: fixed, or the car was not included ("not open on this car")
    A catalogue without recIn (older builds, or a day the list could not be read) answers "fresh" or "listed" only, as before. The recall list gives only
    the year a recall was opened (SHNAT_RECALL), so "the last N years" counts that year whole. */
-const REC_ABSENT_YEARS = 3;   // to be tuned from measured data
+/* Measured on 24.12.2026 on 4.26 million cars on the road: a recall not in the list a year after it was opened does not join it any more, and the share of
+   recalls with no car in it is the same for every older year. So only this year's and last year's count as recent; three years marked one car in four */
+const REC_ABSENT_YEARS = 1;
 const REC_IN = new WeakMap();
 const recInOf = meta => { if (!meta || !Array.isArray(meta.recIn)) return null; let s = REC_IN.get(meta); if (!s) REC_IN.set(meta, s = new Set(meta.recIn.map(Number))); return s; };
 function recallReach(r, meta){
@@ -2977,12 +2981,12 @@ function markReach(rows, meta){
 /* a model recall that may include this car while the per-car list cannot tell: one that has not reached the list (or a saved copy from before recallReach
    that says fresh), or one missing from it that is recent; a recall of other production years is not */
 const recallPending = r => r.fits !== false && (!!r.fresh || r.reach === "absent");
-/* a recall of the car's production year that the ministry published no car list for ("nolist"): the per-car list cannot say whether this car was
-   included or fixed, only the importer can. The checked line turns amber for it (checkLine), and the buy tab's checks, the buyer card and the
+/* a recall of the car's production year with which no car stands in the per-car list ("nolist"): the list cannot say whether this car was included or
+   fixed, only the importer can. The checked line turns amber for it (checkLine), and the buy tab's checks, the buyer card and the
    transfer check say it too (deep audit 12/2026: a 2016 Corolla's airbag recall had a tick in the checks card under an amber line) */
 const unlistedRecalls = D => D.kind === "model" || D.recallUnknown || D.modelRecallsUnknown || D.isCancelled ? []
   : modelRecallList(D).filter(r => r.fits === true && !recallPending(r) && r.reach === "nolist");
-const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הייצור, בלי רשימת רכבים" : `${u.length} ריקולים לדגם ולשנת הייצור, בלי רשימת רכבים`;
+const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל" : `${u.length} ריקולים לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל`;
 /* One defect is often filed as several recalls, a batch of cars each (the Corolla brake recall of 2026 is 14 RECALL_IDs with one text and one build range),
    so one entry per text and build range stands for all: the one that says the most about this car (the production year in range, a near year, no range,
    other years; within each, one the per-car list cannot answer first, since a car missing from the earlier batches can still be in a later one, then one
@@ -3010,23 +3014,27 @@ function pendingWords(pr){
   const n = pr.length, isNew = pr.every(r => r.fresh), year = pr.every(r => r.fits === true);
   return {
     title: `ייתכן שהרכב נכלל ב${n === 1 ? "ריקול" : "ריקולים"}${isNew ? (n === 1 ? " חדש" : " חדשים") : ""}`,
-    body: `משרד התחבורה פתח לדגם${year ? " ולשנת הייצור" : ""} ${n === 1 ? "ריקול שעדיין אין לו" : `${n} ריקולים שעדיין אין להם`} פירוט לפי מספר רכב. כדאי לבדוק באתר היבואן.`,
-    line: isNew ? "ייתכן ריקול חדש לדגם, עוד בלי פירוט לפי רכב" : "ייתכן ריקול לדגם, בלי פירוט לפי רכב",
+    body: `משרד התחבורה פתח לדגם${year ? " ולשנת הייצור" : ""} ${n === 1 ? "ריקול" : `${n} ריקולים`}${isNew ? (n === 1 ? " חדש" : " חדשים") : ""}. הרשימה לפי מספר רישוי ${isNew ? "עוד " : ""}לא מראה אם הרכב הזה נכלל. כדאי לבדוק באתר היבואן.`,
+    short: isNew ? "ייתכן ריקול חדש לדגם" : "ייתכן ריקול לדגם",
+    line: isNew ? "ייתכן ריקול חדש לדגם, בודקים באתר היבואן" : "ייתכן ריקול לדגם, בודקים באתר היבואן",
     ask: isNew ? "האם הרכב נכלל בריקול החדש לדגם? אפשר לבדוק באתר היבואן לפי מספר הרישוי." : "האם הרכב נכלל בריקול לדגם? אפשר לבדוק באתר היבואן לפי מספר הרישוי.",
   };
 }
 /* What the per-car list is, in one sentence for every screen that reads it (data thread, 24.12.2026). It is not late: a car enters it only when more than half
    a year has passed since the importer's letter and the repair was not reported (the ministry's description of it, and four readings of ours: the newest
-   recall in it was 188, 188, 201 and 188 days old). So it never says that a newer recall of the model does not include the car */
+   recall in it was 188, 188, 201 and 188 days old; the 607 open recalls on 20,000 real pages were all 210 days old or more). So it never says that a newer
+   recall of the model does not include the car, and a date for "how far it reaches" is no promise either: recalls join it later than others of their age */
 const REC_RULE = "ברשימה של משרד התחבורה מופיע רכב רק אחרי שעברה חצי שנה מהמכתב של היבואן והתיקון לא דווח.";
-/* "no open recall" names how far the per-car list reaches while it lags the recall list (in 10/2026: recalls opened up to 14.4.2026) */
-const perCarTo = () => { const hz = recallHzShown(); return hz && hz.max > hz.id && hz.d ? fmtDate(hz.d) : ""; };
+/* An open recall is past that half year, and then the ministry may refuse the yearly test, the licence renewal and a transfer of ownership (gov.il, the
+   recall service: traffic regulations 266, 277 and 306). A service campaign that stands in the list (1 in 50) is no safety recall, and says only the first
+   part, as a car off the road does */
+const openRecallWhy = D => `עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח.${D.isCancelled || D.recalls.every(r => /קמפיין/.test(r.SUG_RECALL || "")) ? "" : " עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות."}`;
 /* where the per-car list is the only recall check: a vehicle with no model code in its register (two-wheelers, heavy vehicles, a car known
    only from the import register) never had its model's recalls read, and a personal import is not always in an official importer's recall
    (the insights say both). There the lines say what the list showed, never "נבדק" (data thread's audit, 28.10) */
 const noModelRecalls = D => !!D.v && (empty(D.v.tozeret_cd) || empty(D.v.degem_cd));
 const recallThin = D => noModelRecalls(D) || !!D.importKind;
-const noOpenRecall = thin => { const d = perCarTo(); return thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : d ? `לא נמצא ריקול פתוח שנפתח עד ${d}` : "לא נמצא ריקול פתוח"; };
+const noOpenRecall = thin => thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח";
 /* The list price: the car's own year and trim first, then its trim in the nearest year, then any trim of its year, then the nearest row; the live
    price list and the catalogue read it alike. A price of 0 or none is missing. The row's year and trim go with it (own: the car's own row), so a
    borrowed price says whose it is; the importer is the chosen row's, else the nearest row's. */
@@ -3578,7 +3586,7 @@ function simpleCard(D){
     ["הנעה", specDrive(D)], ["תיבת הילוכים", gear], ["מרכב", w.merkav], ["מושבים", specSeats(D)], ["דלתות", posN(w.mispar_dlatot) ? w.mispar_dlatot : ""],
     ["עלה לכביש", empty(v.moed_aliya_lakvish) ? "" : fmtDate(v.moed_aliya_lakvish)], ["סוג יבוא", D.importKind], ["יבואן", importerOf(D)], [ownNowKey(D), v.baalut], ["בעלות ראשונה", firstOwner(v)], ["מספר בעלים", own],
     ["טסט אחרון", !noTestFor(D) && toDate(v.mivchan_acharon_dt) ? fmtDate(v.mivchan_acharon_dt) : ""], [licKey(v), !noTestFor(D) && toDate(v.tokef_dt) ? fmtDate(v.tokef_dt) : ""], ["ק״מ בטסט האחרון", D.km ? fmtN(D.km) : ""],
-    ["ריקולים פתוחים", D.recallUnknown ? "לא זמין כרגע" : D.recalls.length ? String(D.recalls.length) : (d => d ? `לא נמצאו (הרשימה כוללת ריקולים עד ${d})` : "לא נמצאו")(perCarTo())], ["תג נכה", D.tag ? "יש" : "", "", true], ["מספר שלדה", vin, vin],
+    ["ריקולים פתוחים", D.recallUnknown ? "לא זמין כרגע" : D.recalls.length ? String(D.recalls.length) : "לא נמצאו"], ["תג נכה", D.tag ? "יש" : "", "", true], ["מספר שלדה", vin, vin],
   ];
   const safety = safetyLevel(D), zihum = firstPos(v.kvutzat_zihum, w.kvutzat_zihum);
   const more = [
@@ -3710,7 +3718,7 @@ function renderResult(){
   const toRecalls = (cls, inner) => currentTab === "recalls" ? `<div class="${cls}">${inner}</div>` : `<button type="button" class="${cls}" data-tab="recalls">${inner}</button>`;
   // An open recall is the one thing that must never be missed: banner above the tabs
   if (D.recalls.length) {
-    html.push(toRecalls("alert-banner", `${ico("alert")}<span><b>${D.recalls.length === 1 ? "לרכב יש ריקול פתוח" : `לרכב ${D.recalls.length} ריקולים פתוחים`}</b>לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב.</span>`));
+    html.push(toRecalls("alert-banner", `${ico("alert")}<span><b>${D.recalls.length === 1 ? "לרכב יש ריקול פתוח" : `לרכב ${D.recalls.length} ריקולים פתוחים`}</b>${openRecallWhy(D)} התיקון ניתן בדרך כלל ללא עלות אצל היבואן.</span>`));
   }
   // a model recall that may include this car while the ministry's per-car list cannot say whether it does (pendingRecalls): a banner to the
   // recalls tab when the car has one, else the checked line turns amber and opens in place; a car off the road has the red banner above
@@ -4348,7 +4356,7 @@ function fileNext(D, info, n, est){
   const t0 = today0(), out = [], dm = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
   const li = (when, sub, cls, title, text, acts, at) => out.push({at, h: `<li><span class="cf-date${cls ? " " + cls : ""}">${when}<small>${sub}</small></span><div class="d"><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ""}</div>${acts ? `<div class="cf-acts">${acts}</div>` : ""}</li>`});
   const renew = `<button type="button" class="link-btn" data-url="${RENEW_URL}">${ico("globe")}חידוש באתר משרד התחבורה</button>`;
-  if (D.recalls.length) li(ico("alert"), "עכשיו", "bad", D.recalls.length === 1 ? "ריקול פתוח לרכב" : `${D.recalls.length} ריקולים פתוחים לרכב`, "התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ריקול שלא תוקן עלול לעכב את חידוש הרישיון.", `<button type="button" class="link-btn" data-tab="recalls">${ico("alert")}לפרטים</button>`, -Infinity);
+  if (D.recalls.length) li(ico("alert"), "עכשיו", "bad", D.recalls.length === 1 ? "ריקול פתוח לרכב" : `${D.recalls.length} ריקולים פתוחים לרכב`, `${openRecallWhy(D)} התיקון ניתן בדרך כלל ללא עלות אצל היבואן.`, `<button type="button" class="link-btn" data-tab="recalls">${ico("alert")}לפרטים</button>`, -Infinity);
   const L = licOf(D);
   if (L && L.k === "ok") {
     const open = L.days <= 60, from = new Date(L.ex); from.setDate(from.getDate() - 60);
@@ -4703,7 +4711,7 @@ function importerBtn(D){
    little about it. */
 function checkLine(D, fr){
   if (D.kind === "model" || D.isCancelled || D.recallUnknown) return "";
-  const stlOn = !D.importKind && SETTLEMENTS.length, pw = fr.length ? pendingWords(fr) : null, hz = perCarTo();
+  const stlOn = !D.importKind && SETTLEMENTS.length, pw = fr.length ? pendingWords(fr) : null;
   const saved = D.fromCache ? dmy(D.fromCache) : "";
   const thin = recallThin(D), state = pw ? "warn" : saved ? "cached" : D.modelRecallsUnknown ? "partial" : thin ? "thin" : "ok";
   const noList = D.modelRecallsUnknown ? [] : modelRecallList(D).filter(r => r.fits !== false && !recallPending(r) && r.reach === "nolist");
@@ -4713,15 +4721,15 @@ function checkLine(D, fr){
   if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
   // what the per-car list says, no more: a recall missing from it is not "not open" (deep audit 12/2026: an iX2 read "no open recall" beside
   // three brake recalls of its build years that the list does not cover)
-  else row("ok", "אין ריקול פתוח ברשימה לפי מספר רישוי", `${hz ? `ברשימה של משרד התחבורה, שכוללת ריקולים שנפתחו עד ${hz}` : "ברשימה של משרד התחבורה"}. לא לכל ריקול יש בה פירוט לפי רכב`);
-  if (!saved && noModelRecalls(D)) row("info", "ריקולים לדגם לא נבדקו", "במאגר של הרכב הזה אין נתוני דגם, ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד אין לו פירוט לפי רכב");
+  else row("ok", "אין ריקול פתוח ברשימה לפי מספר רישוי", `${REC_RULE} קיבלתם מכתב? מתקנים גם אם הרכב לא מופיע בה`);
+  if (!saved && noModelRecalls(D)) row("info", "ריקולים לדגם לא נבדקו", "במאגר של הרכב הזה אין נתוני דגם, ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד לא מופיע ברשימה");
   if (!saved && D.importKind) row("info", "ריקול ביבוא אישי לא תמיד מופיע ברשימה", "רכב ביבוא אישי לא תמיד נכלל בריקולים של היבואן הרשמי. היבואן הרשמי של הדגם או היצרן יכולים לבדוק לפי מספר השלדה");
   if (D.importKind) row("info", "לא נבדק מול הסדרי פשרה", "הרכב יובא ביבוא אישי, וההסדרים חלים על רכבים שיובאו דרך היבואן הרשמי");
   else if (stlOn) row("ok", "לא נמצא הסדר פשרה מוכר לדגם ולשנתון", `נבדק מול ${stlActive()} הסדרים פעילים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה`);
   else row("info", "רשימת הסדרי הפשרה לא נטענה כרגע", "");
-  // one calm row for older model recalls the ministry published no car list for: not a warning (most years, a third or more of recalls have none)
-  if (noList.length) row("info", noList.length === 1 ? "לריקול אחד לדגם אין רשימת רכבים" : `ל-${noList.length} ריקולים לדגם אין רשימת רכבים`, `ריקול${noList.length === 1 ? "" : "ים"} משנים קודמות שעשוי${noList.length === 1 ? "" : "ים"} לחול על שנת הייצור. משרד התחבורה לא פרסם אילו רכבים נכללו, ולכן אי אפשר לדעת מהמאגר אם הרכב הזה נכלל או תוקן. היבואן יכול לבדוק.`);
-  if (D.modelRecallsUnknown) row("info", "רשימת הריקולים לדגם לא נטענה כרגע", "ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד אין לו פירוט לפי רכב");
+  // one calm row for older model recalls with which no car stands in the list: not a warning (most years, a third or more of recalls are such)
+  if (noList.length) row("info", noList.length === 1 ? "ריקול אחד משנים קודמות: לא ידוע אם הרכב נכלל" : `${noList.length} ריקולים משנים קודמות: לא ידוע אם הרכב נכלל`, `${noList.length === 1 ? "הריקול עשוי" : "הריקולים עשויים"} לחול על שנת הייצור. אף רכב לא מופיע ${noList.length === 1 ? "איתו" : "איתם"} ברשימת הרכבים שלא תוקנו, והרשימה לא אומרת אילו רכבים נכללו. היבואן יכול לבדוק.`);
+  if (D.modelRecallsUnknown) row("info", "רשימת הריקולים לדגם לא נטענה כרגע", "ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד לא מופיע ברשימה");
   const title = pw ? pw.title : unl ? "כדאי לבדוק מול היבואן" : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
   const retry = state === "cached" || state === "partial" ? `<div><button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button></div>` : "";
   return `<details class="ckl${pw || unl ? " warn" : state === "ok" ? "" : " plain"}" data-line="${unl ? "unlisted" : state}"><summary>${ico(pw || unl ? "alert" : state === "ok" ? "check" : "info")}<b>${title}</b><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ckl-body">${pw ? `<p>${pw.body}</p><ul class="rlist">${fr.map(r => recRow(D, r, pendPill(r))).join("")}</ul>` : ""}<ul class="ckl-rows">${rows.join("")}</ul>${pw || noList.length ? `<div>${importerBtn(D)}</div>` : ""}${retry}</div></details>`;
@@ -4747,16 +4755,16 @@ function tabRecalls(D){
         <span class="note">${[recType(r.SUG_RECALL), !empty(r.TAARICH_PTICHA) && "נפתח ב-" + fmtDate(r.TAARICH_PTICHA), !empty(r.RECALL_ID) && "מספר " + r.RECALL_ID].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(" · ")}</span>
         ${fixRows(r, d)}
         ${contact ? `<p class="note">${contact}</p>` : ""}</div>`;
-    }).join("") + `<p class="note">התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב.${D.isCancelled ? "" : " ריקול שלא תוקן עלול לעכב את חידוש הרישיון. תוקן כבר ועדיין מופיע כאן? משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם."}</p>${btn}`));
+    }).join("") + `<p class="note">התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב.${D.isCancelled ? "" : ` ${openRecallWhy(D)} תוקן כבר ועדיין מופיע כאן? משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם.`}</p>${btn}`));
   }
   html.push(settlementCard(D));
   if (check) {
     const parts = [];
     // with the per-car list down, the model's recalls of the production year are the ones that may be open: listed here, since a car page has no model history
     if (D.recallUnknown) parts.push(`<p style="margin:0 0 8px">לא הצלחנו לבדוק כרגע אם לרכב יש ריקול פתוח.${known.length ? ` לדגם ${known.length === 1 ? "היה ריקול שעשוי" : `היו ${known.length} ריקולים שעשויים`} לחול על שנת הייצור:` : ""}</p>${known.length ? `<ul class="rlist">${known.map(r => recRow(D, r, pendPill(r))).join("")}</ul>` : ""}`);
-    // "new": every one is newer than the per-car list; otherwise some are recent recalls the list does not hold at all
+    // "new": every one is newer than the per-car list; otherwise some are of this year or the last one and no car stands with them in the list
     const isNew = fresh.every(r => r.fresh), n = fresh.length;
-    if (n) parts.push(`<p style="margin:0 0 8px">${isNew ? (n === 1 ? "ריקול חדש לדגם עשוי" : `${n} ריקולים חדשים לדגם עשויים`) : (n === 1 ? "ריקול לדגם מהשנים האחרונות עשוי" : `${n} ריקולים לדגם מהשנים האחרונות עשויים`)} לחול על הרכב. משרד התחבורה ${isNew ? "עוד " : ""}לא פרסם אילו רכבים נכללים ${n === 1 ? "בו" : "בהם"}, ולכן ${isNew ? "עוד " : ""}לא ידוע אם הרכב הזה נכלל.</p>
+    if (n) parts.push(`<p style="margin:0 0 8px">${isNew ? (n === 1 ? "ריקול חדש לדגם עשוי" : `${n} ריקולים חדשים לדגם עשויים`) : (n === 1 ? "ריקול לדגם מהשנתיים האחרונות עשוי" : `${n} ריקולים לדגם מהשנתיים האחרונות עשויים`)} לחול על הרכב. הרשימה לפי מספר רישוי ${isNew ? "עוד " : ""}לא מראה אם הרכב הזה נכלל${n === 1 ? "" : " בהם"}. היבואן יכול לבדוק.</p>
       <ul class="rlist">${fresh.map(r => recRow(D, r, pendPill(r))).join("")}</ul>`);
     if (D.modelRecallsUnknown) parts.push(`<p style="margin:0 0 8px">רשימת הריקולים לדגם לא נטענה כרגע.</p>`);
     html.push(card("כדאי לבדוק מול היבואן", "alert", "amber", parts.join("") + (D.recalls.length ? `<p class="note" style="margin:0">אפשר לבדוק גם את זה בכפתור שבכרטיס הריקולים הפתוחים למעלה.</p>` : btn)));
@@ -4771,13 +4779,13 @@ function tabRecalls(D){
       else if (known.length) row(false, `${pl(known.length, "ריקול לדגם עשוי לחול", "ריקולים לדגם עשויים לחול")} על שנת הייצור`);
     }
     // one calm line for all the older recalls the per-car list does not hold, not a warning each
-    else if (noList.length) row("info", `${noList.length === 1 ? "לריקול אחד לדגם שעשוי" : `ל-${noList.length} ריקולים לדגם שעשויים`} לחול על שנת הייצור משרד התחבורה לא מפרסם רשימת רכבים, ולכן אי אפשר לדעת מהמאגר אם הרכב הזה נכלל ${noList.length === 1 ? "בו" : "בהם"} או תוקן. היבואן יכול לבדוק.`);
+    else if (noList.length) row("info", `${noList.length === 1 ? "ריקול אחד משנים קודמות עשוי" : `${noList.length} ריקולים משנים קודמות עשויים`} לחול על שנת הייצור. אף רכב לא מופיע ${noList.length === 1 ? "איתו" : "איתם"} ברשימת הרכבים שלא תוקנו, והרשימה לא אומרת אילו רכבים נכללו. היבואן יכול לבדוק.`);
   }
   // a personal import is not checked against the deals (settlementsFor): one calm line says why, in place of "not found"
   if (car && D.importKind) row("info", "הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה. ההסדרים חלים על רכבים שיובאו דרך היבואן הרשמי.");
   else if (car && !stl.length) row(SETTLEMENTS.length, SETTLEMENTS.length ? "לא נמצא הסדר פשרה מוכר לדגם ולשנתון" : "רשימת הסדרי הפשרה לא נטענה כרגע");
   const above = D.recalls.length || stl.length || check;
-  const src = [plateView && (perCarTo() ? `ריקולים פתוחים: רשימת משרד התחבורה לפי מספר רישוי מתעדכנת באיחור, וכוללת כרגע ריקולים שנפתחו עד ${esc(perCarTo())}. ריקולים חדשים יותר מופיעים כאן לפי הדגם.` : "ריקולים פתוחים: לפי רשימת משרד התחבורה."),
+  const src = [plateView && `ריקולים פתוחים: ${REC_RULE} ריקולים חדשים יותר מופיעים כאן לפי הדגם.`,
     car && !D.importKind && !stl.length && stlActive() && `הסדרי פשרה: נבדקו מול ${stlActive()} הסדרים פעילים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה.`].filter(Boolean);
   if (rows.length || src.length) html.push(card(above ? "בדקנו גם" : `מה נבדק (${rows.length === 1 ? "בדיקה אחת" : rows.length + " בדיקות"})`, "check", rows.some(r => r.includes("ins warn")) ? "amber" : "green",
     `${rows.length ? `<ul class="insights plain">${rows.join("")}</ul>` : ""}${src.length ? `<p class="note">${src.join("<br>")}</p>` : ""}${D.recalls.length || check ? "" : btn}`));
@@ -4911,10 +4919,10 @@ function transferCheck(D, pub){
   }
   const pr = pendingRecalls(D), unl = unlistedRecalls(D);
   if (D.recallUnknown) add("unk", "מאגר הריקולים לא ענה עכשיו, ולכן ריקול פתוח לא נבדק.", {id: "recall", reg: 1});
-  else if (D.recalls.length) add("warn", "ריקול פתוח עלול לעכב את ההעברה ואת חידוש הרישיון. מבקשים מהמוכר אישור תיקון מהיבואן. התיקון בדרך כלל ללא עלות.", {id: "recall"});
+  else if (D.recalls.length) add("warn", "עם ריקול פתוח משרד התחבורה יכול לחסום את העברת הבעלות ואת חידוש הרישיון. מבקשים מהמוכר אישור תיקון מהיבואן. התיקון בדרך כלל ללא עלות.", {id: "recall"});
   // a model recall the per-car list cannot answer for this car is a question to the importer, not a thing to settle (deep audit 12/2026: "one thing to
   // settle, without it you may not transfer" for a recall not known to include the car)
-  else if (pr.length || unl.length) add("unk", `${pr.length ? pendingWords(pr).line : unlistedLine(unl)}. אם הרכב נכלל ולא תוקן, זה עלול לעכב את ההעברה. בודקים באתר היבואן לפני העסקה.`, {id: "recall", note: 1});
+  else if (pr.length || unl.length) add("unk", `${pr.length ? `${pendingWords(pr).short}. בודקים באתר היבואן לפני העסקה אם הרכב נכלל ותוקן.` : `${unlistedLine(unl)}. בודקים באתר היבואן לפני העסקה.`}`, {id: "recall", note: 1});
   // the model's recall list (the daily catalogue) did not load: a recall opened for the model and not yet on the car's list was not looked for,
   // so the check is partial, never "no block found" (exploratory walks 30.11-21.12: «לא נמצא חסם» under «לא כל הנתונים נטענו»)
   else if (D.modelRecallsUnknown) add("unk", "רשימת הריקולים לדגם לא נטענה עכשיו, ולכן ריקול חדש לדגם לא נבדק. בודקים באתר היבואן לפני העסקה.", {id: "recall", reg: 1});
@@ -7806,9 +7814,9 @@ function msCard(D){
   // this car's own km against the model's: in colour, but it says nothing about the model, so the verdict leaves it out
   if (c.km) rows.push(["ק״מ אופייני בטסט האחרון", fmtN(c.km), D.km ? `הרכב הזה: ${fmtN(D.km)}` : "", D.km ? (D.km <= c.km * 1.1 ? "ok" : "bad") : "", "car"]);
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
-  // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole), and otherwise it says how far the list runs
+  // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole)
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
-  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}${recallHzShown() && hz.d ? `, לפי ריקולים שנפתחו עד ${fmtDate(hz.d)}` : ""}`, vs(c.rec, avg.rec)]);
+  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, vs(c.rec, avg.rec)]);
   const model = rows.filter(r => !r[4]), good = model.filter(r => r[3] === "ok").length, bad = model.filter(r => r[3] === "bad").length;
   const verdict = !avg ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב."
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
@@ -8097,7 +8105,7 @@ function bulkRow(D){
   if (D.offline) return {plate: D.plate, title: "שגיאת חיבור", lvl: 1, nf: "לא נבדק", status: "לא נבדק", ...none};
   const L = licOf(D), cell = licCell(L), pr = pendingRecalls(D);
   const state = D.isCancelled ? "ירד מהכביש" : !D.primary ? "לא מופיע כרגע במאגר הרכבים" : (D.primary.tone || "ok") !== "ok" ? D.primary.status : "";
-  const pend = !pr.length || D.isCancelled ? "" : pr.every(r => r.fresh) ? "ייתכן ריקול חדש לדגם" : "ייתכן ריקול לדגם", part = (D.errs || []).some(e => e.role === "main" || /^(owners|tech)$/.test(e.key));
+  const pend = pr.length && !D.isCancelled ? pendingWords(pr).short : "", part = (D.errs || []).some(e => e.role === "main" || /^(owners|tech|public)$/.test(e.key));
   const bad = D.isCancelled || cell[0] === "r" || D.recalls.length > 0;
   const warn = D.recallUnknown || cell[0] === "w" || !!state || !!pend || part || !L && !noTestFor(D);
   return {recallUnknown: !!D.recallUnknown, state, pend, part, plate: D.plate, title: D.title + (isDemo(D) ? " (דוגמה)" : ""), year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, status: D.isCancelled ? "ירד מהכביש" : D.primary ? D.primary.status : "",
@@ -8110,11 +8118,11 @@ function bulkTable(running, total){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   const skip = BULK_SKIP.length ? `<p class="note bulk-over">${pl(BULK_SKIP.length, "שורה אחת לא זוהתה", "שורות לא זוהו")} כמספר רישוי: ${BULK_SKIP.slice(0, 2).map(x => `"<bdi>${esc(x.length > 40 ? x.slice(0, 40) + "…" : x)}</bdi>"`).join(", ")}${BULK_SKIP.length > 2 ? " ועוד" : ""}.</p>` : "";
   // under the plate, what the page of the car says first about it: its state, a possible recall of the model, a register that did not answer
-  const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}"><b>${esc(t.join(" · "))}</b></small>` : "")([r.state, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean));
+  const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}" style="font-weight:700">${esc(t.join(" · "))}</small>` : "")([r.state, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean));
   return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>בלי ממצא</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נמצאו</div>` : ""}${unc ? `<div><b>${unc}</b>לא נבדקו</div>` : ""}</div>
     <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
-    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. מצב מכני ותאונות לא נבדקים כאן.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
+    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. הטבלה בודקת טסט, ריקולים ומצב הרישום. מספר ידיים, ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב, ומצב מכני ותאונות לא נבדקים.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
   if (land) setLand(false, false);
