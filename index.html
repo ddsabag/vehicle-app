@@ -39,6 +39,19 @@
 </script>
 <link rel="preconnect" href="https://data.gov.il" crossorigin>
 <link rel="dns-prefetch" href="https://data.gov.il">
+<script>
+/* a link with a plate asks the ministry from here, before the page's own script arrives (DS_EARLY; the nine registers are PLATE_SETS without the rare ones) */
+(function(){
+  var q = new URLSearchParams(location.search), d = function(s){ return String(s || "").replace(/\D/g, "") }, p = (d(location.hash) || d(q.get("plate"))).replace(/^0+(?=\d{5})/, ""), early = {};
+  if (window.AndroidApp || !window.AbortController || p.length < 5 || p.length > 8 || p === "7654321" || q.get("cmp") || q.get("compare")) return;
+  "053cea08-09bc-40ec-8f7a-156f0677aff3 cf29862d-ca25-4691-84f6-1be60dcb4a1e 03adc637-b6fe-402b-9937-7c3d3afc9140 0866573c-40cd-4ca8-91d2-9dd2d7a492e5 56063a99-8a3e-4ff4-912e-5966c0279bad bb2355dc-9ec7-4f06-9c3f-3344672171da 36bf1404-0be4-49d2-82dc-2f1ead4a8b93/MISPAR_RECHEV c8b9f9c8-4612-4068-934f-d4acd2e3c06e/MISPAR+RECHEV 7cb2bd95-bf2e-49b6-aea1-fcb5ff6f0473".split(" ").forEach(function(s){
+    var a = s.split("/"), f = {}, c = new AbortController(); f[(a[1] || "mispar_rechev").replace("+", " ")] = p;
+    var u = "https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams({resource_id: a[0], filters: JSON.stringify(f), limit: "100"});
+    early[u] = {c: c, r: fetch(u, {headers: {Accept: "application/json"}, signal: c.signal})}; early[u].r.catch(function(){});
+  });
+  window.__early = early;
+})();
+</script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="dns-prefetch" href="https://raw.githubusercontent.com">
 <link rel="preload" href="lib/fonts/assistant-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -1618,6 +1631,11 @@ const DS_CACHE = new Map();   // identical queries (also while still in flight) 
 /* the list check's answers (bulkPreload): each plate's rows from one request per register for the whole list, under the URL the page asks for that
    plate alone. Read before DS_CACHE, with no 60 s age or 300-entry limit, and emptied when the list check ends */
 const DS_PRE = new Map();
+/* a link with a plate (?plate=, or #plate after a check): the first round of questions leaves from a small script in the <head>, about 2 s before
+   this one has arrived on a slow phone (24.12.2026). It asks the registers fetchVehicle asks first (PLATE_SETS without the rare ones: keep the two in
+   step) at the very addresses dsUrl() builds. Each answer is used once, by the first caller that asks for its address; an address that does not
+   match is asked again as always. Not in the app, whose script is on the phone, and not for the sample car */
+const DS_EARLY = window.__early || {};
 /* every request the page sends to the ministry, stamped for one minute: data.gov.il refuses one address above about 80 requests a minute, and the
    list check keeps every minute under DS_PACE (dsRoom). dsHeld: the requests the cars still running may yet send */
 const DS_HITS = [], DS_PACE = 50;
@@ -1666,7 +1684,11 @@ function dsFetch(url, tmo = 15000){
       let r = null;
       if (PROXY) { try { r = await fetch(url.replace(API, PROXY + "/api"), {headers:{Accept:"application/json"}, signal: tc.signal}); if (!r.ok) r = null; } catch (e) { if (tc.signal.aborted) throw e; r = null; } }
       if (r) { const st = Number(r.headers.get("X-Stale-At")); if (st) STALE_AT = Math.max(STALE_AT, st); }
-      else r = await fetch(url, {headers:{Accept:"application/json"}, signal: tc.signal});
+      else {
+        const e = DS_EARLY[url]; delete DS_EARLY[url];
+        if (e) tc.signal.addEventListener("abort", () => e.c.abort(), {once: true});   // the same time limit as a question sent now
+        r = await (e ? e.r : fetch(url, {headers:{Accept:"application/json"}, signal: tc.signal}));
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       j = await r.json();
     } catch (e) { throw tc.signal.aborted ? new Error("timeout") : e; }
