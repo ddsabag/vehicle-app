@@ -1,0 +1,35 @@
+name: Live-79 check (one-off, probe-perf branch)
+# 24.12.2026, measurement thread: the Worker of the branch meas/live-e2e-2412 against the real sources, before it goes out. Read-only everywhere, nothing asks
+# luchit.app, output encrypted on the branch live79-out. Runs on a push to the probe-perf branch only; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/live79-probe.mjs", ".github/workflows/live79.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: The branch and main beside it
+        run: |
+          git fetch -q --depth=1 origin meas/live-e2e-2412 && git worktree add -q "$RUNNER_TEMP/branch" FETCH_HEAD && echo "branch $(git rev-parse --short FETCH_HEAD)"
+          git fetch -q --depth=1 origin main && git worktree add -q "$RUNNER_TEMP/main" FETCH_HEAD && echo "main $(git rev-parse --short FETCH_HEAD)"
+      - run: node .github/scripts/live79-probe.mjs
+        env:
+          B_DIR: ${{ runner.temp }}/branch
+          M_DIR: ${{ runner.temp }}/main
+          GUARD_DAYS: "2026-12-02,2026-12-03,2026-12-05,2026-12-06,2026-12-10,2026-12-11,2026-12-14,2026-12-15,2026-12-23,2026-12-24"
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publish on live79-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b live79-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Live-79 check (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live79-out
