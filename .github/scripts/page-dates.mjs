@@ -8,7 +8,8 @@ export const core = h => [
   (h.match(/<title>[^<]*/) || [""])[0], (h.match(/<meta name="description"[^>]*>/) || [""])[0],
   ...[...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => m[1].replace(/"date(Modified|Published)":"[^"]*",?/g, "")),
   (h.match(/<main\b[\s\S]*<\/main>/) || [h])[0].replace(/<div class="card"><b>המגזין החודשי של לוחית<\/b>[\s\S]*?<\/div>/, "").replace(/<(script|style|svg|form|button)\b[\s\S]*?<\/\1>/g, "")
-    .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")].join("\n");
+    .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>/g, " $1 ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")].join("\n")
+  .replace(/(נכון ל-?|עודכנו ב-?|לאחרונה ב-?)[\d./]+/g, "$1");   // an "as of" date alone is not a change of the page
 const read = u => { try { return core(fs.readFileSync(fileOf(u), "utf8")); } catch { return null; } };
 export function datesBefore() {
   const old = new Map();

@@ -57,8 +57,9 @@ export function recallsFor({cds, names, lo, hi, make = "", models = null}, M, re
     for (const n of names) for (const r of M.match(rows, {kinuy_mishari: n, degem_nm: "", shnat_yitzur: "", tozeret_nm: make}, models)) {
       const from = recallYear(r.BUILD_BEGIN_A), to = recallYear(r.BUILD_END_A);
       if (from && to && (to < lo || from > hi)) continue;   // built outside the vintages on the page
-      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once
-      const k = [r.SHNAT_RECALL, clean(r.TEUR_TAKALA), from, to].join("|");
+      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once,
+      // also when the two texts differ only in a full stop or a space
+      const k = [r.SHNAT_RECALL, clean(r.TEUR_TAKALA).replace(/[^\p{L}\p{N}]+/gu, ""), from, to].join("|");
       if (!seen.has(k) && !ids.has(r.RECALL_ID)) { seen.set(k, {...r, from, to}); ids.add(r.RECALL_ID); }
     }
   }
