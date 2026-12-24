@@ -380,7 +380,7 @@ async function selftest() {
     ok(fileStale(F("meta"), { u: "2026-10-16" }, Date.parse("2026-10-18T23:30:00Z")) === null, "catalog: UTC dates, not Jerusalem dates");
     const real = wfFiles();
     const crons = f => real.find(w => w.file === f)?.crons || [];
-    ok(crons("weekly-analytics.yml").includes("20 6 * * 0") && !crons("alert-check.yml").length && !crons("seo-publish.yml").length && real.every(w => w.crons.every(c => lastFire(c, NOW + 40 * D))), "workflow files read from disk: every line has a slot, a commented one is off");
+    ok(crons("weekly-analytics.yml").includes("20 6 * * 0") && !crons("alert-check.yml").length && !crons("seo-publish.yml").length && real.every(w => w.crons.every(c => Array.from({ length: 13 }, (_, i) => NOW + 40 * D * (i + 1)).some(t => lastFire(c, t)))), "workflow files read from disk: every line has a slot (a yearly one within the year), a commented one is off");
     // every output branch names a workflow that exists and writes it, and has a Hebrew name
     const srcs = real.map(w => ({ ...w, src: fs.readFileSync(path.join(WF_DIR, w.file), "utf8") }));
     for (const o of OUT) ok(srcs.some(w => w.name === o.wf && w.src.includes(o.b)) && botName(o.wf) !== o.wf, `output branch ${o.b}: its workflow exists, names the branch and has a Hebrew name`);

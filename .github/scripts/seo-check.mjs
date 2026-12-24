@@ -140,6 +140,13 @@ const rb = fs.readFileSync("robots.txt", "utf8");
 if (!/Sitemap:\s*https:\/\/luchit\.app\/sitemap\.xml/.test(rb)) E("robots.txt", "no Sitemap line");
 if (/^\s*Disallow:\s*\/\*?\s*(#.*)?$/im.test(rb)) E("robots.txt", "blocks the whole site");
 for (const f of ["manifest.json", "og.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) if (!fs.existsSync(f)) E(f, "referenced file missing");
+// values a ministry renews on a known date (.github/dated-facts.json): the test price changed on 1.12.2026 and the pages kept the old one for 23 days
+try {
+  for (const f of JSON.parse(fs0.readFileSync(".github/dated-facts.json", "utf8")).facts) {
+    if (!f.what || !f.where || !f.source || !/^\d{4}-\d\d-\d\d$/.test(f.checkBy || "") || !(f.checkBy > f.checked)) E(".github/dated-facts.json", `a row needs what, where, source, checked and a later checkBy: ${JSON.stringify(f).slice(0, 120)}`);
+    else if (f.checkBy <= today) W(".github/dated-facts.json", `check again since ${f.checkBy}: ${f.what} (${f.where}), source ${f.source}`);
+  }
+} catch (e) { E(".github/dated-facts.json", "unreadable: " + e.message); }
 if (AS) { const mine = e => e.startsWith(AS + ":"); const keep = errs.filter(mine), keepW = warns.filter(mine); errs.length = 0; errs.push(...keep); warns.length = 0; warns.push(...keepW); }
 console.log(`checked ${pages.length} pages, ${locs.length} sitemap urls${AS ? `; only ${AS} counts` : ""}`);
 for (const w of warns.slice(0, 40)) console.log("WARN ", w);
