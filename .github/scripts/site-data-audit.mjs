@@ -505,7 +505,9 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   STAT[field].bad++;
   if (quiet) return;   // a personal fact (the disability tag): only the totals are printed
   STAT[field].cases.push(c.id);
-  const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${String(shown).slice(0, 140)}" | expected="${String(expected).slice(0, 140)}"${evidence ? " | evidence: " + String(evidence).slice(0, 260) : ""}`;
+  // the tag stays out of the other checks' lines too: they list the findings, the pills and the transfer check's rows by name
+  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
+  const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${pub(shown).slice(0, 140)}" | expected="${pub(expected).slice(0, 140)}"${evidence ? " | evidence: " + pub(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
 const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.test(c.title));
@@ -907,7 +909,8 @@ function compare(c, X, P) {
     if (!X.errs.import && !P.head.errs.includes("import")) { const noModel = E(R.tozeret_cd) || E(R.degem_cd), thin = noModel || imp, why = [noModel && "no model code", imp && "personal import"].filter(Boolean).join(", ") || "model code, official import";
       const TH = "אין ריקול פתוח ברשימה לפי מספר רישוי", say = (a, b) => [a && "model recalls not checked", b && "an import not always listed"].filter(Boolean).join(", ") || "(neither row)";
       if (ln && ln.state !== "cached") {
-        if (ln.state !== "warn") check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
+        // (the amber line on a recall of the year with no car list is said of any car, an import too: recalls.checked_unlisted looks at it)
+        if (!/^(warn|unlisted)$/.test(ln.state)) check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
         const sh = say(ln.text.includes("ריקולים לדגם לא נבדקו"), ln.text.includes("ריקול ביבוא אישי לא תמיד מופיע ברשימה")), ex = say(noModel, imp);
         check(c, "recalls.thin_rows", sh === ex, sh, ex, why); }
       const row = ((cardOf(P, "buy", /^מה נבדק/) || {items: []}).items.find(t => /^לא נמצא ריקול פתוח/.test(t)));
