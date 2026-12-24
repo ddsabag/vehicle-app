@@ -19,6 +19,7 @@ const sub = (email, ip) => post("/api/subscribe", { email, consent: true, websit
 const mails = () => sent.filter(s => s[0] === "/smtp/email").length;
 
 let r = await sub("a@example.com"); ok(r.status === 200 && mails() === 1, "a signup sends its confirmation mail");
+{ const m = sent.find(s => s[0] === "/smtp/email"); ok(m && m[1].replyTo?.email === "support@luchit.app", "a reply to the confirmation mail reaches support@, not the sending address"); }
 for (let i = 0; i < 2; i++) await sub("a@example.com", "2.2.2." + i);
 r = await sub("a@example.com", "3.3.3.3"); ok(r.status === 200 && (await r.json()).ok === true && mails() === 3, "a fourth mail to the same address in a day: answered ok, nothing sent");
 store.clear(); sent = [];

@@ -313,7 +313,8 @@ const app = {
     const exp = Date.now() + TTL_MS;
     const link = `${ORIGIN}/api/confirm?e=${encodeURIComponent(email)}&x=${exp}&t=${await sign(env, email, exp)}`;
     const r = await brevo(env, "/smtp/email", {
-      sender: { name: "לוחית", email: "updates@luchit.app" }, to: [{ email }], subject: "אשרו את ההרשמה למגזין לוחית",
+      sender: { name: "לוחית", email: "updates@luchit.app" }, replyTo: { email: "support@luchit.app" },   // support@ is read by a person (luchit-mail)
+      to: [{ email }], subject: "אשרו את ההרשמה למגזין לוחית",
       htmlContent: CONFIRM_HTML.replaceAll("{{CONFIRM_URL}}", link.replaceAll("&", "&amp;")),
     });
     if (r.ok) return json({ ok: true });

@@ -129,8 +129,10 @@ export default {
 };
 
 // Security headers on every answer (CEO review 12.11.2026, F2): GitHub Pages cannot set them. Nothing users see changes: the CSP is
-// Report-Only (the browser only notes what it would block), and the other three are the standard safe values. Enforce the CSP after
-// 22.11 and two weeks of clean reports. A header the origin already sends is kept as it is.
+// Report-Only (the browser notes in its own console what it would block), and the other three are the standard safe values. No report reaches us:
+// there is no report-uri, because each report would cost a request of the day's free quota. So "no violation" is known only from a check that
+// opens the pages and reads the console (product, 24.12.2026: ten devices, none). Before enforcing: the same check over every kind of page with
+// the CSP enforced on a local copy. A header the origin already sends is kept as it is.
 export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net static.cloudflareinsights.com",
   "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
   "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
