@@ -94,7 +94,7 @@ export default {
     const go = (req.method === "GET" || req.method === "HEAD") && /^\/go/i.test(u.pathname) && goLink(u);
     if (go) return versioned(go, env);
     const res = await fetch(req);
-    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res, u.pathname);
+    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res, u.pathname, u.search);
     const plate = (u.searchParams.get("plate") || "").replace(/\D/g, "");
     const cmp = u.searchParams.get("cmp"), compare = u.searchParams.get("compare");
     let title, desc, image;
@@ -112,7 +112,7 @@ export default {
         if (p.tone) image = `${u.origin}/og-${p.tone}.png`;
       }
     }
-    if (!title) return secured(res);
+    if (!title) return secured(res, u.pathname, u.search);
     const set = (prop, val) => ({element(e) { e.setAttribute("content", val); }});
     const out = new HTMLRewriter()
       .on('meta[property="og:title"]', set("t", title))
@@ -124,7 +124,7 @@ export default {
       .on('meta[name="twitter:image"]', set("i", image || u.origin + "/og.png"))
       .on('meta[property="og:image:alt"]', set("a", image ? "דוח רכב בלוחית" : "לוחית, בדיקת רכב לפי מספר"))
       .transform(res);
-    return secured(versioned(out, env));
+    return secured(versioned(out, env), u.pathname, u.search);
   },
 };
 
@@ -140,10 +140,13 @@ export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn
 // (embed/box): there the rule about frames is left out, so that enforcing the CSP will not blank the box on their pages (product, 24.12.2026)
 export const CSP_EMBED = CSP.replace(" frame-ancestors 'self';", "");
 export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
-export function secured(r, path = "") {
+// a car link (?plate=, ?cmp=, ?compare=) carries a licence plate: it stays out of every search index. The page's canonical is only a hint; this is a rule
+const CAR_LINK = /[?&](?:plate|cmp|compare)=/i;
+export function secured(r, path = "", search = "") {
   let out;
   try { out = new Response(r.body, r); } catch { return r; }   // an answer that cannot be copied goes out untouched
   for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  if (CAR_LINK.test(search)) out.headers.set("x-robots-tag", "noindex");
   if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", /^\/embed\//i.test(path) ? CSP_EMBED : CSP);
   return out;
 }
