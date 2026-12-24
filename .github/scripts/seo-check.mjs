@@ -23,6 +23,8 @@ const exists = u => { const p = u.slice(SITE.length); return p === "" || fs.exis
 const titles = new Map(), descs = new Map();
 const attr = (tag, n) => (tag.match(new RegExp(`\\b${n}="([^"]*)"`)) || [])[1];
 const inbound = new Map(), noindex = new Set();
+const stubs = new Set(walk(".").map(f => f.replace(/^\.\//, "")).filter(f => f.endsWith(".html") && /<meta http-equiv="refresh"/.test(fs.readFileSync(f, "utf8").slice(0, 2000))).map(urlOf));   // merged model pages
+const ids = new Map(), anchors = [], today = new Date().toISOString().slice(0, 10);   // ids per page, links to a place inside a page
 const isStatic = f => f !== "index.html"; // index.html is the app shell: only headline checks
 // magazine articles (stage 1 template, magazine-page.mjs): the only images allowed are the ones the image ledger lists with their licence
 let LEDGER = new Set();
@@ -75,6 +77,21 @@ for (const f of pages) {
     if (!fig) E(f, "magazine article without its own image (every article goes up with one: an entry for its page in magazine/images-ledger.json)");
     else { const n = norm(attr(fig[0], "src") || ""); if (n && n.startsWith(SITE) && !fs.existsSync(decodeURIComponent(n.slice(SITE.length)))) E(f, `the article's image file is not in the repo: ${n.slice(SITE.length, SITE.length + 80)}`); }
   }
+  // every page, the app shell too: no link to a merged page, and a link to a place inside a page needs that place (24.12.2026 audit: the footer
+  // pointed at two merged pages from 29.11 to 13.12 and nothing noticed)
+  ids.set(u, new Set([...body.matchAll(/\sid="([^"]+)"/g)].map(m => m[1])));
+  for (const m of body.matchAll(/<a\b[^>]*?href="([^"]*)"/g)) { const [to, frag] = m[1].split("#"), n = to ? norm(to) : u; if (!n) continue;
+    if (stubs.has(n)) E(f, `link to a merged page ${m[1]}`); if (!isStatic(f) && to && !exists(n)) E(f, `broken internal link ${m[1]}`);
+    if (frag && !to.includes("?")) anchors.push([f, n, frag, m[1]]); }
+  // text slips of the generators, and an "as of" month that is more than two months old
+  const text = body.replace(/<[^>]+>/g, "\u0001");
+  for (const [re, msg] of [[/ריקול אחד[^.]{0,12}שמתאימים/, "singular needs שמתאים"], [/(?:^|[\s\u0001])[לבמ][A-Za-z]/, "a Hebrew prefix before a Latin name needs a hyphen (ל-BMW)"], [/\bundefined\b|\bNaN\b|\[object|\$\{/, "template leftover"]]) { const m = text.match(re); if (isStatic(f) && m) E(f, `${msg}: ${text.slice(Math.max(0, m.index - 20), m.index + 25).replace(/[\u0001\s]+/g, " ")}`); }
+  for (const m of text.matchAll(/נכון ל-?(\d{1,2})\/(\d{4})/g)) if ((+today.slice(0, 4) - +m[2]) * 12 + +today.slice(5, 7) - +m[1] >= 2) W(f, `old "as of" month ${m[1]}/${m[2]}`);
+  // articles and the guide: a large preview is allowed, and the share image is the page's own
+  if ((isArticle(f) || isGuide(f)) && !/noindex/.test((h.match(/<meta name="robots"[^>]*>/) || [""])[0])) { const og = (h.match(/property="og:image" content="([^"]*)"/) || [])[1] || "", n = norm(og);
+    if (!/<meta name="robots" content="[^"]*max-image-preview:large/.test(h)) E(f, "no max-image-preview:large (Discover shows only a small image)");
+    if (og === SITE + "og.png") W(f, "og:image is the site's general card, not the page's own"); else if (n && !fs.existsSync(decodeURIComponent(n.slice(SITE.length)))) E(f, `og:image file missing ${og}`); }
+  if (f === "index.html") { if (!/<link rel="icon"[^>]*href="\/?[\w.-]+\.(png|ico)"/.test(h)) E(f, "no PNG or ICO favicon file (Google reads the icon from the home page, and not SVG)"); if (!/"@type":"WebSite"[^}]*"alternateName"/.test(h)) W(f, "WebSite without alternateName (backup for the site name in Google)"); }
   // JSON-LD
   for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     let j; try { j = JSON.parse(m[1]); } catch (e) { E(f, "invalid JSON-LD: " + e.message); continue; }
@@ -82,6 +99,8 @@ for (const f of pages) {
       if (!n["@type"]) E(f, "JSON-LD node without @type");
       if (n["@type"] === "FAQPage" && !((n.mainEntity || []).length && n.mainEntity.every(q => q.name && q.acceptedAnswer && q.acceptedAnswer.text))) E(f, "FAQPage malformed (or empty)");
       if (n["@type"] === "Article" && !(n.headline && n.datePublished)) E(f, "Article missing headline/datePublished");
+      for (const k of ["datePublished", "dateModified"]) if (n[k] && String(n[k]).slice(0, 10) > today) E(f, `${k} in the future`);
+      if (n.datePublished && n.dateModified && n.dateModified < n.datePublished) E(f, "dateModified before datePublished");
       if (n["@type"] === "BreadcrumbList" && !(n.itemListElement || []).every((x, i) => x.position === i + 1 && x.name)) E(f, "BreadcrumbList malformed");
     }
   }
@@ -92,6 +111,8 @@ for (const f of pages) {
     (inbound.get(n) || inbound.set(n, new Set()).get(n)).add(u);
   }
 }
+for (const [f, n, frag, raw] of anchors) if (ids.has(n) && !ids.get(n).has(decodeURIComponent(frag))) E(f, `link to a missing place ${raw}`);
+for (const u of noindex) for (const from of inbound.get(u) || []) W("links", `${from} links to the noindex page ${u}`);
 for (const [t, a] of titles) if (a.length > 1 && a.length < 50) W(a[0], `duplicate title in ${a.length} pages`); else if (a.length >= 50) E(a[0], `title shared by ${a.length} pages`);
 for (const [t, a] of descs) if (a.length > 1) E(a[0], `description shared by ${a.length} pages`);
 // sitemap
@@ -101,12 +122,14 @@ for (const [l, lm] of locs.map(x => [x[1], x[2]])) { if (!exists(l)) E("sitemap.
 for (const f of pages) if (f !== AS && !set.has(urlOf(f)) && !/^(404|google)/.test(f) && !noindex.has(urlOf(f))) E(f, "page not in sitemap.xml");
 for (const u of noindex) if (set.has(u)) E("sitemap.xml", `noindex page listed ${u}`);
 if (set.size !== locs.length) E("sitemap.xml", "duplicate url");
+// a model page that only one or two pages link to can wait for a crawl for weeks (found on 24.12.2026)
+for (const f of pages) { const u = urlOf(f), k = (inbound.get(u) || []).size; if (/^model\/[^/]+\/index\.html$/.test(f) && k <= 3) W(f, `only ${k} page(s) link here`); }
 // orphans
 // a noindex page (an unpublished article's "הכתבה הוסרה" page, magazine-unpublish.mjs) keeps its URL but no link leads to it on purpose
 for (const f of pages) { const u = urlOf(f); if (f !== AS && u !== SITE && !noindex.has(u) && !(inbound.get(u) || []).size) E(f, "orphan page (no inbound link)"); }
 // reachable from the home page through internal links: a group of pages that link only to each other is cut off too
 { const out = new Map(); for (const [to, from] of inbound) for (const s of from) (out.get(s) || out.set(s, new Set()).get(s)).add(to);
-  const home = new Set([...fs.readFileSync("index.html", "utf8").matchAll(/<a\b[^>]*?href="([^"#]+)/g)].map(m => norm(m[1])).filter(Boolean));   // the app shell's own links (its footer, header and menus)
+  const home = new Set([...fs.readFileSync("index.html", "utf8").replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a\b[^>]*?href="([^"#]+)/g)].map(m => norm(m[1])).filter(Boolean));   // the app shell's own links (its footer, header and menus)
   out.set(SITE, new Set([...(out.get(SITE) || []), ...home]));
   const seen = new Set([SITE]), q = [SITE]; while (q.length) for (const n of out.get(q.shift()) || []) if (!seen.has(n)) { seen.add(n); q.push(n); }
   for (const f of pages) { const u = urlOf(f); if (!noindex.has(u) && !/^(404|google)/.test(f) && (inbound.get(u) || []).size && !seen.has(u)) E(f, "not reachable from the home page"); } }
