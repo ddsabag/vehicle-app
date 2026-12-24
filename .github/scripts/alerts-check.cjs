@@ -1,7 +1,9 @@
 // Nightly in the App guardian (since 7.11.2026; first a one-off of 5.11 for the CEO thread): does a real notification reach the phone from the saved-car check?
 // The app (qa build of main) gets a saved car with an insurance document that expires in 5 days and a service due in 3 days (both checked
 // on the phone, no registry needed), the background check is forced to run, and the phone's notification list is read. Then the phone is
-// restarted and the check must still be scheduled and run. Example plate only (the app's own, 38548003). Usage: node alerts-check.cjs app.apk out.json (exit 1 unless ALERT_SHOWN)
+// restarted and the check must still be scheduled and run. Example plate only (the app's own, 38548003). Before all that (since 1.41.1), the
+// phone's own question about alerts and its settings page for the app (asking()), and a yes-or-no window of the page (yesNo()).
+// Usage: node alerts-check.cjs app.apk out.json (exit 1 unless ALERT_SHOWN)
 const { _android: android } = require("playwright");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -42,6 +44,66 @@ async function force(res, tag, when) {
   res[tag + "_log"] = sh(`logcat -d | grep -E "WM-|SavedCheck|pratirechev" | tail -8`);
   res[tag + "_prefs"] = sh(`run-as ${PKG} cat shared_prefs/saved_alerts.xml`).replace(/<string name="saved">[\s\S]*?<\/string>/, "<saved list kept>").slice(0, 800);
 }
+// ---- what is on the phone's screen: a tap on the first node whose id or text matches (nothing is waited for longer than about 25 s)
+const screenXml = () => { sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1"); return sh("cat /sdcard/u.xml 2>/dev/null"); };
+async function tap(want, tries = 8) {
+  let xml = "";
+  for (let i = 0; i < tries; i++) {
+    xml = screenXml();
+    for (const m of xml.matchAll(/<node [^>]*?text="([^"]*)" resource-id="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g))
+      if (want.test(m[2]) || want.test(m[1])) { sh(`input tap ${(+m[3] + +m[5]) >> 1} ${(+m[4] + +m[6]) >> 1}`); await sleep(1500); return m[1] || m[2]; }
+    await sleep(1500);
+  }
+  return "";
+}
+const front = () => (sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'").match(/ ([\w.]+)\/[\w.$]+/) || [])[1] || "nothing";
+async function until(f, ms = 12000) { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(400)) if (await f()) return true; return false; }
+
+// The alerts as a person meets them on a new phone. Android 13 on: the app is not allowed anything yet, so it says "off"; the phone's question is
+// refused once and can be asked again ("off"), refused twice and only the phone's settings are left ("blocked"). Every Android: the button
+// "להגדרות" opens the phone's page for the app, its switch changes the state, and on the way back the page is told
+async function asking(p, sdk) {
+  const seen = [], bad = [], state = () => p.evaluate(() => window.AndroidApp.alertsState()), told = () => p.evaluate(() => window.__told.join());
+  const is = async (what, want, f = state) => { let got = ""; await until(async () => (got = await f()) === want); seen.push(`${what}: ${got}`); if (got !== want) bad.push(`${what}: ${got || "nothing"} instead of ${want}`); };
+  await p.evaluate(() => { window.__told = []; const f = window.onAlertsPermission; window.onAlertsPermission = (ok) => { window.__told.push(ok); f(ok); }; });
+  const toSettings = async (label) => {
+    await p.evaluate(() => window.AndroidApp.alertSettings());
+    if (!await until(() => /settings/.test(front()))) return bad.push(`${label}: the phone's settings did not open (${front()} is in front)`);
+    if (!await tap(/switch_bar|switch_widget|switchWidget|main_switch/)) bad.push(`${label}: no switch found on the phone's page`);
+    sh("input keyevent 4"); await until(() => front() === PKG);
+  };
+  if (sdk >= 33) {
+    await is("a new phone", "off");
+    for (const [i, after] of [[1, "off"], [2, "blocked"]]) {
+      await p.evaluate(() => window.AndroidApp.setAlerts(true));
+      if (!await tap(/permission_deny/)) { bad.push(`question ${i}: the phone did not ask`); break; }
+      await is(`told after refusal ${i}`, Array(i).fill("false").join(), told); await is(`after refusal ${i}`, after);
+    }
+    await toSettings("on again"); await is("switched on in the settings", "on"); await is("told on the way back", "false,false,true", told);
+  } else {
+    await is("a new phone", "on");
+    await toSettings("off"); await is("switched off in the settings", "blocked"); await is("told on the way back", "false", told);
+    await toSettings("on again"); await is("switched on in the settings", "on"); await is("told on the way back again", "false,true", told);
+  }
+  return { seen, bad };
+}
+// a yes-or-no question of the page: the app's own window, with no address in it, and each of its two buttons gives its answer
+async function yesNo(p) {
+  const seen = [], bad = [], keep = () => {};
+  p.on("dialog", keep);   // left alone: the phone's window answers it
+  for (const [button, want] of [["אישור", true], ["ביטול", false]]) {
+    await p.evaluate(() => { window.__yes = undefined; setTimeout(() => { window.__yes = confirm("למחוק את הרשומה מהתיק?"); }, 50); });
+    await sleep(1500);
+    const xml = screenXml();
+    if (!xml.includes("למחוק את הרשומה מהתיק?")) { bad.push(`"${button}": the question is not on the screen`); sh("input keyevent 4"); continue; }
+    if (/appassets|https?:\/\//.test(xml)) bad.push(`"${button}": the window shows the page's address`);
+    const hit = await tap(new RegExp(`^${button}$`), 3);
+    const got = await Promise.race([p.evaluate(() => window.__yes), sleep(8000).then(() => "no answer")]);
+    seen.push(`${button}: ${got}`); if (!hit || got !== want) bad.push(`"${button}": ${hit ? `gave ${got}` : "no such button"}`);
+  }
+  p.off("dialog", keep);
+  return { seen, bad };
+}
 (async () => {
   const res = {};
   try {
@@ -51,8 +113,12 @@ async function force(res, tag, when) {
     // adb root restarts the phone's adb service, and "device offline" can follow for a few seconds (11.11.2026, API 35): three tries
     for (let i = 0; ; i++) { try { adb(["wait-for-device"], 120000); adb(["install", APK]); break; } catch (e) { if (i === 2) throw e; await sleep(10000); } }
     const sdk = +sh("getprop ro.build.version.sdk"); res.sdk = sdk;
-    if (sdk >= 33) sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
     sh(`am start -W -n ${ACT}`); let p = await page();
+    try { res.asking = await asking(p, sdk); } catch (e) { res.asking = { bad: [String(e && e.message || e).slice(0, 300)] }; }
+    try { res.yesNo = await yesNo(p); } catch (e) { res.yesNo = { bad: [String(e && e.message || e).slice(0, 300)] }; }
+    // the rest of the check needs the alerts allowed, whatever came out of the two above (a grant does not restart the app)
+    if (sdk >= 33) sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+    sh(`am force-stop ${PKG}`); sh(`am start -W -n ${ACT}`); p = await page();
     res.seed = await p.evaluate((plate) => {
       const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
       localStorage.setItem("savedVehicles", JSON.stringify([{ plate, title: "רכב לדוגמה", sub: "", at: Date.now(), reg: "active", active: true, events: [] }]));
@@ -99,7 +165,7 @@ async function force(res, tag, when) {
     res.ranAfterReboot = lastRun() !== before && lastRun() !== "";
     res.notesAfterRun2 = notes() || "none";
     res.prefsFile = sh(`run-as ${PKG} sh -c 'cat shared_prefs/saved_alerts.xml' 2>&1 | grep -v '"saved"' | head -30`);
-    res.verdict = !/ביטוח/.test(res.notesAfterRun1) ? "NO_ALERT" : !res.ranAfterReboot ? "NO_RUN_AFTER_REBOOT" : "ALERT_SHOWN";
+    res.verdict = !/ביטוח/.test(res.notesAfterRun1) ? "NO_ALERT" : !res.ranAfterReboot ? "NO_RUN_AFTER_REBOOT" : res.asking.bad.length ? "ASKING_BROKEN" : res.yesNo.bad.length ? "YES_NO_BROKEN" : "ALERT_SHOWN";
   } catch (e) { res.verdict = "ERROR"; res.error = String(e && e.stack || e).slice(0, 600); }
   fs.writeFileSync(OUT, JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, null, 1));
   if (device) await device.close().catch(() => {});

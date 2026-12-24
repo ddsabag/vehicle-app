@@ -72,7 +72,7 @@ export const RETRY = new Set(["Data guard", "Fuel price", "Ministry watch", "Web
   "Model names", "Model statistics", "Ownership data mirror", "Reviews monitor", "SEO data snapshot", "Campaign data snapshot", "Site smoke test", "Site smoke test (after deploy)",
   "Back-on-road detector", "Release watch", "Data truth", "Settlements"]);
 // Re-run once only when every failed job failed on the emulator, never on a finding about the app (product 8.11.2026, from the weekly
-// alert-noise review: the 8.11 run failed only on "adb ETIMEDOUT"). Real verdicts (NO_ALERT, NO_RUN_AFTER_REBOOT, blocking findings,
+// alert-noise review: the 8.11 run failed only on "adb ETIMEDOUT"). Real verdicts (NO_ALERT, NO_RUN_AFTER_REBOOT, ASKING_BROKEN, YES_NO_BROKEN, blocking findings,
 // no result) and a failed build always ring as before.
 export const RETRY_INFRA = new Set(["App guardian (real app)"]);
 // Re-run once also when the same code already passed on main in the last 30 hours (slot-done.mjs `passed`: every file of the guardian's own
@@ -84,7 +84,7 @@ export const RETRY_SAME = new Set(["App guardian (real app)", "UI guardian (brow
 export const retryKind = wf => (RETRY.has(wf) ? "1" : [RETRY_INFRA.has(wf) && "infra", RETRY_SAME.has(wf) && "same"].filter(Boolean).join(" ") || "0");
 // (a phone setting lost on every Android version fails the publish job, whose re-run would read the same results again: not listed)
 const INFRA = [/"verdict": "ERROR",?\s[^]*?"error": "[^"]*\b(adb|ETIMEDOUT)\b/, /Timeout waiting for emulator to boot/];
-const FINDING = /"verdict": "(NO_ALERT|NO_RUN_AFTER_REBOOT|ALERT_SHOWN)"|blocking findings|no result \(app-real\.cjs/;
+const FINDING = /"verdict": "(NO_ALERT|NO_RUN_AFTER_REBOOT|ASKING_BROKEN|YES_NO_BROKEN|ALERT_SHOWN)"|blocking findings|no result \(app-real\.cjs/;
 // log = `gh run view <id> --attempt <n> --log-failed` ("job<TAB>step<TAB>line" lines): true when it names at least one job and every job's
 // failed steps show an emulator failure and no finding
 export function infraOnly(log) {
@@ -168,6 +168,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(infraOnly(adbErr + "\n" + L("alerts (35)", "Error: Timeout waiting for emulator to boot.")), "infra: two jobs, both on the emulator");
     ok(!infraOnly(L("alerts (31)", ' "verdict": "NO_ALERT",')), "finding: no alert");
     ok(!infraOnly(L("alerts (31)", ' "verdict": "NO_RUN_AFTER_REBOOT",', "adb ETIMEDOUT")), "finding: no run after a restart, even with an adb line");
+    ok(!infraOnly(L("alerts (35)", ' "verdict": "ASKING_BROKEN",', "adb ETIMEDOUT")), "finding: the phone's question about alerts, even with an adb line");
     ok(!infraOnly(L("alerts (31)", ' "verdict": "ERROR",', ' "error": "TypeError: x is undefined"')), "unknown: an ERROR without the emulator");
     ok(!infraOnly(adbErr + "\n" + L("device (35, 411-f100)", "::error::(real app, API 35) 411-f100: blocking findings, listed above")), "one job with findings: no re-run");
     ok(!infraOnly(L("apk", "error: cannot find symbol")) && !infraOnly("") && !infraOnly("no tabs here"), "a failed build, an empty or a strange log: no re-run");

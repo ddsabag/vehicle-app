@@ -69,6 +69,14 @@ public class SavedCheckWorker extends Worker {
         return prefs(c).getBoolean("enabled", true);
     }
 
+    /** The phone shows this app's alerts: the permission (or the app's switch in the phone's settings), and the switch of the channel itself */
+    static boolean allowed(Context c) {
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return false;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(CHANNEL);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
     /**
      * Runs every 8 hours while alerts are on and at least one car is saved; each run outside the sending hours ends at once, and the checks
      * themselves run once a day. A daily period drifts later with every delayed run until it lands at night, where no alert may be sent:
@@ -103,7 +111,9 @@ public class SavedCheckWorker extends Worker {
     @Override
     public Result doWork() {
         Context c = getApplicationContext();
-        if (!enabled(c) || quiet()) return Result.success();
+        // alerts the phone does not show are not looked for either: the saved plates are asked about only while they work, as privacy.html says, and
+        // nothing is written down as told that was never seen
+        if (!enabled(c) || !allowed(c) || quiet()) return Result.success();
         SharedPreferences p = prefs(c);
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         if (today.equals(p.getString("last_run", ""))) return Result.success();   // the checks run once a day
@@ -652,7 +662,7 @@ public class SavedCheckWorker extends Worker {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notify).setColor(0xFFFFC400)
                         .setContentTitle("עדכון לרכב שמור").setContentText("פתחו את לוחית לפרטים").build());
-        if (!budget(c) || !NotificationManagerCompat.from(c).areNotificationsEnabled()) return false;   // at most 4 a week, and a blocked notification does not spend the budget
+        if (!budget(c) || !allowed(c)) return false;   // at most 4 a week, and a blocked notification does not spend the budget
         try {
             NotificationManagerCompat.from(c).notify(id, b.build());
             logSent(c);

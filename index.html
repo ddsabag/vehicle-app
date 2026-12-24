@@ -1558,7 +1558,8 @@ function fmtPlate(d){ d = String(d);
   return d; }
 /* The licence plate inside a text that was pasted, shared into the app (an ad, a message) or left in a link. A text of digits, spaces and dashes is the number
    itself. In a longer one a number written the way a plate is wins, then a bare one of seven or eight digits, then one of five or six; among those the one next to
-   רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number and a number inside a link (but for our own plate=) are none of these.
+   רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number, a one-time code and a number inside a link (but for our own plate=)
+   are none of these. In the app the text comes through ClipText.java, which hides the words that are not weighed here: a word added here is added there (clip-text-test.mjs).
    (The plate field used to cut a pasted text after ten characters, and what was left of "רכב 123-45-678" is another car's number; audit 24.12.2026) */
 const PLATE_WAYS = [/(^|[^\w.-])([1-9]\d{2}[-.]\d{2}[-.]\d{3}|[1-9]\d[-.]\d{3}[-.]\d{2})(?!\w|[.-]\d)/g, /(^|[^\w -] ?)([1-9]\d{2} \d{2} \d{3}|[1-9]\d \d{3} \d{2})(?! ?\d|\w|-\d)/g,
   /(^|[^\w.,/-])([1-9]\d{6,7})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g, /(^|[^\w.,/-])([1-9]\d{4,5})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g];
@@ -1571,6 +1572,7 @@ function plateInText(text){
     for (const m of t.matchAll(way)) {
       const at = m.index + m[0].length - m[2].length, before = t.slice(Math.max(0, at - 30), at);
       if (/(?:^|[^א-ת])ב?(?:טל(?:פון)?|נייד|פלאפון|phone|tel)(?![א-ת])\D{0,10}$|(?:₪|ש["״]ח|ק["״]מ)[\s:]*$/i.test(before)) continue;
+      if (!/\D/.test(m[2]) && /(?:^|[^א-ת])ה?קוד(?![א-ת])\D*$|\bcode\b\D*$/i.test(before)) continue;   // "קוד האימות: 482913"
       found.push({d: digits(m[2]), near: /רכב|רישוי|לוחית|מספר/.test(before)});
     }
     if (found.length) return (found.find(x => x.near) || found[0]).d;
@@ -2223,16 +2225,16 @@ document.addEventListener("change", ev => {
 const docExpAll = () => { try { return JSON.parse(localStorage.getItem("docExp") || "[]"); } catch { return []; } };
 const docExpSave = a => { try { localStorage.setItem("docExp", JSON.stringify(a)); } catch {} syncSaved(store.get("savedVehicles")); };
 const alertsSupported = () => !!(window.AndroidApp && window.AndroidApp.setAlerts);
-/* the phone's alerts are really on: not turned off here and not blocked in the phone's settings */
-const alertsOn = () => { try { return alertsSupported() && window.AndroidApp.alertsState() === "on"; } catch { return false; } };
-window.onAlertsPermission = ok => { ALERT_ASK.done(ok ? "granted" : "denied"); toast(ok ? "ההתראות פועלות: נעדכן אתכם אם נרשם לרכב ריקול, ולפני שהטסט פג" : "ההתראות כבויות. אפשר להפעיל אותן במסך התראות."); syncAlertsSeg(); refreshView(); if (current && document.body.dataset.screen === "car") buyRedraw(); };
-function syncAlertsSeg(){
-  const row = document.getElementById("alertsRow"); if (!row) return;
-  row.hidden = !alertsSupported(); if (row.hidden) return;
-  let st = "off"; try { st = window.AndroidApp.alertsState(); } catch {}
-  document.querySelectorAll("[data-alerts]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.alerts === "on") === (st === "on"))));
-  $("#alertsNote").textContent = st === "blocked" ? "ההתראות חסומות בהגדרות הטלפון. כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון." : "התראה אם נרשם לרכב שמור ריקול שלא תוקן, וחודש ושבוע לפני שהטסט שלו פג.";
+/* the phone's alerts as the phone says: "on", "off" (one press switches them on: the phone may ask first), "blocked" (only its settings can), "" where there are none */
+const alertsNow = () => { try { return alertsSupported() ? window.AndroidApp.alertsState() : ""; } catch { return "off"; } };
+const alertsOn = () => alertsNow() === "on";
+/* a press that asks for alerts: the phone's own question, or its settings page for this app when that is the only place left */
+function alertsAsk(){
+  const br = window.AndroidApp;
+  if (alertsNow() === "blocked" && br.alertSettings) br.alertSettings(); else br.setAlerts(true);
+  try { localStorage.setItem("alertsAsked", "1"); } catch {}
 }
+window.onAlertsPermission = ok => { ALERT_ASK.done(ok ? "granted" : "denied"); toast(ok ? "ההתראות פועלות: נעדכן אתכם אם נרשם לרכב ריקול, ולפני שהטסט פג" : document.body.dataset.screen === "alerts" ? "ההתראות נשארו כבויות." : "ההתראות כבויות. אפשר להפעיל אותן במסך ההתראות."); refreshView(); if (current && document.body.dataset.screen === "car") buyRedraw(); };
 // alert slots go to the cars that were saved first, so a new car never takes the slot of one the user already follows
 const alertSet = () => store.get("savedVehicles").filter(x => x.alerts !== false).slice(-alertCap()).map(x => x.plate);
 const trackedOk = p => alertSet().includes(p);
@@ -3848,7 +3850,7 @@ const KEPT = window.AndroidApp ? "אצלכם, לא אצלנו" : "רק בדפד�
    the phone's backup. The cars, services and alerts come back from the person's Android backup, the documents do not yet; the site keeps it all
    in this browser only */
 const KEPT_FILE = window.AndroidApp ? "בטלפון הזה" : "בדפדפן הזה בלבד";
-const KEPT_LINE = window.AndroidApp ? "נשמר בטלפון הזה. רכבים, טיפולים והתראות חוזרים מהגיבוי של Android. מסמכים עדיין לא, אז כדאי לשמור עותק שלהם גם במקום אחר." : "נשמר בדפדפן הזה בלבד. ניקוי הדפדפן מוחק את התיק.";
+const KEPT_LINE = window.AndroidApp ? "נשמר בטלפון הזה. רכבים, טיפולים והתראות חוזרים מהגיבוי של Android, אם הוא פועל בטלפון. מסמכים עדיין לא, אז כדאי לשמור עותק שלהם גם במקום אחר." : "נשמר בדפדפן הזה בלבד. ניקוי הדפדפן מוחק את התיק.";
 /* iPhone and iPad: there is no app for them, so nothing points them at Google Play */
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /* Facebook, Instagram, TikTok, Telegram... open links in their own browser, where intent:// links and App Links do not work and files cannot be downloaded */
@@ -4706,9 +4708,11 @@ function alertAsk(D, hint = "file_ask"){
   if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>תזכורות יש רק באפליקציה</b><span>שם נזכיר לפני הטסט, ונתריע אם נרשם לרכב ריקול. בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${playWeb(hint)}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
   if (!isSaved(D.plate)) return `<p class="note cf-ask-off">כדי לקבל תזכורות לרכב הזה, שומרים אותו ב"הרכבים שלי".</p>`;   // the phone checks only saved cars
   if (alertsOn() || st === "granted" || st === "later") return "";
-  if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל בהגדרות.</p>`;
-  const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", when = tst ? `${L.fee ? "הרישיון מסתיים" : "הטסט"} ב-${dDot(L.ex)}. נזכיר חודש ושבוע לפני.` : "נתריע אם נרשם לרכב ריקול.";
-  return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${tst ? "וגם אם נרשם לרכב ריקול. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל אותן במסך ההתראות.</p>`;
+  const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", 
+    rem = !tst ? "" : L.days > 30 ? " נזכיר חודש ושבוע לפני." : L.days > 7 ? " נזכיר שבוע לפני." : "",   // a reminder whose day has passed is not promised
+    when = tst ? `${L.fee ? "הרישיון מסתיים" : "הטסט"} ב-${dDot(L.ex)}.${rem}` : "נתריע אם נרשם לרכב ריקול.";
+  return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${rem ? "וגם אם נרשם לרכב ריקול. " : tst ? "נתריע אם נרשם לרכב ריקול. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-bm=askOn],[data-bm=askLater]"); if (!b || !current) return;
@@ -4716,9 +4720,9 @@ document.addEventListener("click", ev => {
   ALERT_ASK.from = box && box.dataset.from === "star" ? "star" : "mine";
   if (b.dataset.bm === "askLater") { ALERT_ASK.pending = alertsSupported() ? p : ""; if (ALERT_ASK.pending) ALERT_ASK.done("later"); else ALERT_ASK.mark(p, "later"); buyRedraw(); return; }
   ALERT_ASK.pending = p;
-  try { window.AndroidApp.setAlerts(true); localStorage.setItem("alertsAsked", "1"); } catch { reportErr("alert_ask"); }
+  try { alertsAsk(); } catch { reportErr("alert_ask"); }
   // a phone that allows notifications already (or an Android before 13) answers with no prompt: then the alerts are simply on
-  setTimeout(() => { if (ALERT_ASK.pending === p && alertsOn()) { ALERT_ASK.done("granted"); syncAlertsSeg(); buyRedraw(); } }, 700);
+  setTimeout(() => { if (ALERT_ASK.pending === p && alertsOn()) { ALERT_ASK.done("granted"); buyRedraw(); } }, 700);
 });
 function tabFile(D){
   if (cfFor !== D.plate) { cfFor = D.plate; cfFilter = "all"; cfMore = false; cfDocs = []; }
@@ -7471,7 +7475,7 @@ $("#homeSheet").addEventListener("click", ev => {
    on the web it opens Google Calendar; a calendar file is the last resort */
 /* the calendar button is the fallback for a missing push: always on the web (no push there); in the app only when this car's test alert will not reach the phone */
 // the phone's daily check reads the test date from the active register only, so a car from any other register keeps the button
-const pushCoversTest = D => { try { return !!D.primary && D.primary.key === "active" && alertsSupported() && window.AndroidApp.alertsState() === "on" && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
+const pushCoversTest = D => { try { return !!D.primary && D.primary.key === "active" && alertsOn() && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
 const calSeen = new Set();
 function calendarBtn(D){
   if (!reportBuild && !isDemo(D) && !calSeen.has(D.plate)) { calSeen.add(D.plate); track("calendar_reminder_shown", {where: window.AndroidApp ? "app" : "web"}); }
@@ -8124,11 +8128,10 @@ function renderAlerts(){
   if (ev.length) html.push(`<div class="qhead">עדכונים אחרונים</div><div class="arows">${ev.map(e => `<div class="arow"><div class="t"><b>${esc(e.x)}</b><small>${esc(e.s.nick || e.s.title)} · ${esc(dmy(e.t))}</small></div><button type="button" class="ap" data-open="${e.s.plate}" aria-label="פתיחת הרכב ${fmtPlate(e.s.plate)}"><span class="mini-plate"><i></i>${fmtPlate(e.s.plate)}</span></button></div>`).join("")}</div>`);
   if (all.length) {
     if (alertsSupported()) {
-      let st = "off"; try { st = window.AndroidApp.alertsState(); } catch {}
-      const set = alertSet(), pr = alertPrefs();
+      const st = alertsNow(), set = alertSet(), pr = alertPrefs();
       // the phone-wide switch lives in "עוד"; here it shows only when it stops the cars' switches from working (off, or blocked by the phone)
       html.push(`<div class="qhead">להתריע על</div><div class="arows${st === "on" ? "" : " aoff"}">
-        ${st === "on" ? "" : `<div class="arow anote"><div class="t"><b>${st === "blocked" ? "הטלפון חוסם התראות מלוחית" : "ההתראות בטלפון כבויות"}</b><small>${st === "blocked" ? "כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון." : "המתגים של הרכבים לא יפעלו עד שמפעילים אותן."}</small></div><button type="button" class="link-btn" data-alerts="on">להפעלה</button></div>`}
+        ${st === "on" ? "" : `<div class="arow anote"><div class="t"><b>${st === "blocked" ? "הטלפון חוסם התראות מלוחית" : "ההתראות בטלפון כבויות"}</b><small>${st === "blocked" ? "אפשר לשנות את זה בהגדרות הטלפון, בעמוד של לוחית." : "המתגים של הרכבים לא יפעלו עד שמפעילים אותן."}</small></div><button type="button" class="link-btn" data-alerts="on">${st === "blocked" ? "להגדרות" : "להפעלה"}</button></div>`}
         ${all.map(s => { const on = s.alerts !== false && (!PRO_LOCK || set.includes(s.plate)); return `<div class="arow"><div class="t"><span class="mini-plate"><i></i>${fmtPlate(s.plate)}</span><small>${esc(s.nick || s.title)}</small></div><button type="button" class="sw" role="switch" aria-checked="${on}" data-bell="${s.plate}" aria-label="התראות על ${esc(s.nick || s.title)}"></button></div>`; }).join("")}
       </div>
       <details class="akinds"><summary>סוגי ההתראות</summary><div class="kinds">${ALERT_KINDS.map(([k, t, pro]) => `<label><input type="checkbox" data-kind="${k}"${pr[k] === false ? "" : " checked"}>${esc(t)}${pro && PRO_LOCK ? " (PRO)" : ""}</label>`).join("")}</div>
@@ -8165,7 +8168,7 @@ $("#out").addEventListener("click", ev => {
     track("calendar_reminder_click", {where: "alerts_list"}); if (testReminder(savedCalD(s)) === false) return;
     const m = calSentGet(); m[s.plate] = {d: s.tokef, t: Date.now()}; try { localStorage.setItem("calSent", JSON.stringify(m)); } catch {}
     setTimeout(refreshView, 400); return; }
-  if (b.dataset.alerts && document.body.dataset.screen === "alerts") { ev.stopImmediatePropagation(); try { window.AndroidApp.setAlerts(b.dataset.alerts === "on"); localStorage.setItem("alertsAsked", "1"); } catch {} setTimeout(refreshView, 300); return; }
+  if (b.dataset.alerts && document.body.dataset.screen === "alerts") { ev.stopImmediatePropagation(); try { alertsAsk(); } catch {} setTimeout(refreshView, 300); return; }
   if (b.dataset.open && (document.body.dataset.screen === "cars")) carsY = window.scrollY;
   if (!a) return;
   if (a === "fileHome") { ev.stopImmediatePropagation(); fileIntent = true; addIntent = false; intentAt = Date.now(); window.scrollTo({top: 0, behavior: "smooth"}); $("#plate").focus(); toast("מקלידים את מספר הרישוי של הרכב שלכם, והתיק שלו ייפתח מיד אחרי הבדיקה"); return; }
@@ -9044,12 +9047,11 @@ document.addEventListener("click", ev => {
   });
 })();
 
-$("#openSettings").addEventListener("click", () => { fillAnalytics(); syncPlanUi(); { const el = $("#toAlertsSt"); let st = ""; try { st = alertsSupported() ? window.AndroidApp.alertsState() : ""; } catch {} el.textContent = st === "on" ? "ההתראות בטלפון פועלות" : st === "blocked" ? "הטלפון חוסם התראות מלוחית" : st ? "ההתראות בטלפון כבויות" : ""; el.hidden = !st; } $("#faqBox").innerHTML = FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join(""); sheet.hidden = false; $("#closeSettings").focus(); });
+$("#openSettings").addEventListener("click", () => { fillAnalytics(); syncPlanUi(); { const el = $("#toAlertsSt"), st = alertsNow(); el.textContent = st === "on" ? "ההתראות בטלפון פועלות" : st === "blocked" ? "הטלפון חוסם התראות מלוחית" : st ? "ההתראות בטלפון כבויות" : ""; el.hidden = !st; } $("#faqBox").innerHTML = FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join(""); sheet.hidden = false; $("#closeSettings").focus(); });
 $("#toAlerts").addEventListener("click", () => { sheet.hidden = true; navTo("alerts", {via: "settings"}); });
 const helpSheet = $("#helpSheet");
 $("#openHelp").addEventListener("click", () => { helpSheet.hidden = false; $("#closeHelp").focus(); });
 $("#closeHelp").addEventListener("click", () => { helpSheet.hidden = true; $("#openHelp").focus(); });
-document.querySelectorAll("[data-alerts]").forEach(b => b.addEventListener("click", () => { try { window.AndroidApp.setAlerts(b.dataset.alerts === "on"); localStorage.setItem("alertsAsked", "1"); } catch {} syncAlertsSeg(); }));
 $("#bnSet").addEventListener("click", () => $("#openSettings").click());
 // on home the main thing is the plate field (above <main>, only the brand and the settings before it); on every other screen, <main>
 $("#skipMain").addEventListener("click", e => { e.preventDefault(); const pl = $("#plate"); if (pl && pl.getClientRects().length && !$("#chead")) { pl.focus(); return; } const m = $("#out"); m.tabIndex = -1; m.addEventListener("blur", () => m.removeAttribute("tabindex"), {once: true}); m.focus(); });

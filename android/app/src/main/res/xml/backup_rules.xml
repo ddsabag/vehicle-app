@@ -8,4 +8,5 @@
     <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage" />
     <exclude domain="root" path="app_webview/Default/IndexedDB" />
     <exclude domain="sharedpref" path="billing.xml" />
+    <exclude domain="sharedpref" path="phone.xml" />
 </full-backup-content>

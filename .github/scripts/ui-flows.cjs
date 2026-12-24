@@ -605,6 +605,20 @@ const JOURNEYS = [
     ["update", (p) => p.evaluate(() => { try { localStorage.removeItem("updAsked"); } catch {} window.onUpdateState("available"); }), (m) => /גרסה חדשה/.test(m.snack) || `an available update should be offered on the snack bar, got "${m.snack}"`],
     ["home", nav("search"), (m) => m.screen === "home" && m.home || `home: ${m.screen}`],
   ] },
+  // app: the phone's alerts in each of the phone's own states (MainActivity.alertsState): off, one press asks; blocked, the press opens the phone's
+  // settings, the only place left (it did nothing until 24.12.2026); on, no row and no question. And the file's question promises only a reminder whose
+  // day has not passed: a month and a week before, a week before, or the date alone. alerts-check.cjs walks the same on an emulator
+  { name: "alerts-ask", app: true, once: true, steps: [
+    ["off", async (p, c) => { await p.evaluate(() => { window.__al = "off"; window.AndroidApp.alertsState = () => window.__al; }); await nav("alerts")(p); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
+      async (m, c) => { const [calls, t] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page)]; return /setAlerts/.test(calls) && !/alertSettings/.test(calls) && /ההתראות בטלפון כבויות/.test(t) && /להפעלה/.test(t) || `alerts that are off: a press should ask the phone (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}")`; }],
+    ["refused", async (p) => { await p.evaluate(() => { window.__al = "blocked"; window.onAlertsPermission(false); }); await p.waitForTimeout(150); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
+      async (m, c) => { const [calls, t, says] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page), await told(c.page)]; return /alertSettings/.test(calls) && !/setAlerts/.test(calls) && /הטלפון חוסם התראות מלוחית/.test(t) && /להגדרות/.test(t) && /ההתראות נשארו כבויות\.$/.test(says) || `alerts the phone blocks: a press should open the phone's settings (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}", the line "${says}")`; }],
+    ["on", async (p) => { await p.evaluate(() => { window.__al = "on"; window.__toasts = []; window.onAlertsPermission(true); }); await p.waitForTimeout(150); },
+      async (m, c) => { const [n, says] = [await c.page.evaluate(() => document.querySelectorAll("#out [data-alerts], #out .anote").length), await told(c.page)]; return !n && /ההתראות פועלות/.test(says) || `alerts that are on: the row should go (${n} left) and the page say so ("${says}")`; }],
+    ["file-ask", async (p, c) => { await p.evaluate(() => { window.__al = "off"; }); await check()(p, c); },
+      async (m, c) => { const says = await c.page.evaluate(() => [40, 20, 5].map((n) => { const d = new Date(); d.setDate(d.getDate() + n); const D = { ...current, v: { ...current.v, tokef_dt: d.toISOString().slice(0, 10) } }, e = document.createElement("div"); e.innerHTML = alertAsk(D); return (e.querySelector("b") || { textContent: "nothing" }).textContent.replace(/[\d.]+\d/, "D"); }).join("|"));
+        const want = "הטסט ב-D. נזכיר חודש ושבוע לפני.|הטסט ב-D. נזכיר שבוע לפני.|הטסט ב-D."; return says === want || `the file's question 40, 20 and 5 days before the test should be "${want}", it is "${says}"`; }],
+  ] },
   // app: the keyboard (the app resizes the page above it, as adjustResize does): the plate field and its button stay in view, the
   // bottom bar steps aside, and the car is checked from the keyboard's own key. app-real.cjs opens the phone's real keyboard
   { name: "keyboard", app: true, once: true, steps: [

@@ -197,10 +197,8 @@ public class MainActivity extends Activity {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                     android.content.ClipData d = cm == null ? null : cm.getPrimaryClip();
                     if (d == null || d.getItemCount() == 0) return "";
-                    CharSequence t = d.getItemAt(0).coerceToText(MainActivity.this);
-                    // only the plate the page is looking for leaves the clipboard (same pattern as #pastePlate), never the rest of it (codes, passwords)
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d[\\d\\s-]{4,12}\\d").matcher(t == null ? "" : t);
-                    return m.find() ? m.group() : (t == null || t.length() == 0 ? "" : "-");
+                    // the page finds the plate in it (plateInText); the words of the rest (a code's, a password's) stay here
+                    return ClipText.mask(d.getItemAt(0).coerceToText(MainActivity.this));
                 } catch (Exception e) { return ""; }
             }
 
@@ -266,7 +264,7 @@ public class MainActivity extends Activity {
                         startActivity(Intent.createChooser(send, "שיתוף"));
                     });
                 } catch (Exception e) {
-                    runOnUiThread(() -> pageJs("window.toast && toast('השיתוף נכשל')"));
+                    runOnUiThread(() -> pageJs("window.toast && toast('השיתוף לא הצליח. נסו שוב.')"));
                 }
             }
 
@@ -323,19 +321,35 @@ public class MainActivity extends Activity {
             }
 
             /** "on", "off", or "blocked" when the phone does not allow notifications */
+            /** "on", "off" (one press can switch them on: setAlerts) or "blocked" (only the phone's settings can: alertSettings) */
             @JavascriptInterface
             public String alertsState() {
                 if (!SavedCheckWorker.enabled(MainActivity.this)) return "off";
-                return notificationsAllowed() ? "on" : "blocked";
+                return SavedCheckWorker.allowed(MainActivity.this) ? "on" : canAskAlerts() ? "off" : "blocked";
             }
 
             @JavascriptInterface
             public void setAlerts(boolean on) {
                 SavedCheckWorker.prefs(MainActivity.this).edit().putBoolean("enabled", on).apply();
                 SavedCheckWorker.schedule(MainActivity.this);
-                if (on && !notificationsAllowed() && android.os.Build.VERSION.SDK_INT >= 33) {
+                if (on && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY));
                 }
+            }
+
+            /** Alerts that the phone itself stops ("blocked": its question was refused twice, or the app's switch or the channel's is off) can be
+             *  switched on only in the phone's settings: its page for this app opens, and the page hears the answer on the way back (onResume) */
+            @JavascriptInterface
+            public void alertSettings() {
+                SavedCheckWorker.prefs(MainActivity.this).edit().putBoolean("enabled", true).apply();
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                        inPhoneSettings = true;
+                    } catch (Exception e) {
+                        tellPermission(false);
+                    }
+                });
             }
 
             /** Google decides whether the rating card actually appears, and limits how often */
@@ -430,8 +444,21 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
-        // Photo of a plate: offer the camera and the gallery
         webView.setWebChromeClient(new WebChromeClient() {
+            /** The page's yes-or-no questions ("למחוק?"): the WebView's own window is titled with the address the page is served from */
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, android.webkit.JsResult result) {
+                if (isFinishing() || isDestroyed()) { result.cancel(); return true; }
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("אישור", (d, w) -> result.confirm())
+                        .setNegativeButton("ביטול", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            /** Photo of a plate: offer the camera and the gallery */
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -653,12 +680,14 @@ public class MainActivity extends Activity {
             }
             i.setAction(null);
         } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "https".equals(i.getData().getScheme()) && i.getData().isHierarchical()) {
-            // an App Link from luchit.app: ?plate=, #plate, ?cmp= or ?compare= (the readable form the site shares: 1234567,m413.20.2019.SUN)
+            // an App Link from luchit.app: ?plate=, #plate, ?cmp= or ?compare= (the readable form the site shares: 7654321,m413.20.2019.SUN), #compare=
             Uri d = i.getData();
             String cmp = d.getQueryParameter("cmp");
             String compare = d.getQueryParameter("compare");
-            String plate = d.getQueryParameter("plate");
-            if (plate == null && d.getFragment() != null) plate = d.getFragment();
+            String plate = d.getQueryParameter("plate"), hash = d.getEncodedFragment();
+            // copied from a browser's bar: the site keeps numbers after the # (#plate, #compare=...), which no server sees
+            if (compare == null && hash != null && hash.startsWith("compare=")) compare = Uri.parse("https://luchit.app/?" + hash).getQueryParameter("compare");
+            else if (plate == null && d.getFragment() != null) plate = d.getFragment();
             if (plate != null) plate = plate.replaceAll("[^0-9]", "");
             String via = d.getQueryParameter("s");
             via = via == null ? "none" : via.replaceAll("[^a-z]", "");
@@ -726,16 +755,32 @@ public class MainActivity extends Activity {
                 String data = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                 runOnUiThread(() -> runJs("window.onSharedImage && onSharedImage(" + JSONObject.quote(data) + ")"));
             } catch (Exception e) {
-                runOnUiThread(() -> runJs("window.toast && toast('לא הצלחתי לפתוח את התמונה')"));
+                runOnUiThread(() -> runJs("window.toast && toast('לא הצלחנו לפתוח את התמונה.')"));
             }
         }).start();
     }
 
-    private boolean notificationsAllowed() {
-        if (android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            return false;
-        return androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled();
+    /** Android 13 on: the phone still shows its own question about alerts, because it was never answered here or was refused once. After a
+     *  second refusal it does not, and an older Android has no such question. Kept outside the backup: a new phone has not refused anything */
+    private boolean canAskAlerts() {
+        return android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !getSharedPreferences("phone", MODE_PRIVATE).getBoolean("ask_closed", false);
+    }
+
+    private boolean inPhoneSettings;   // the phone's page for this app was opened (alertSettings)
+
+    private void tellPermission(boolean ok) {
+        pageJs("window.onAlertsPermission && onAlertsPermission(" + ok + ")");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!inPhoneSettings) return;
+        inPhoneSettings = false;
+        SavedCheckWorker.schedule(this);
+        tellPermission(SavedCheckWorker.allowed(this));
     }
 
     // a tapped alert is counted once by its kind (never the plate); reopening the app from recent apps repeats the old intent and is not counted
@@ -815,7 +860,10 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQ_NOTIFY) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            pageJs("window.onAlertsPermission && onAlertsPermission(" + ok + ")");
+            if (!ok && results.length > 0)
+                getSharedPreferences("phone", MODE_PRIVATE).edit()
+                        .putBoolean("ask_closed", !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)).apply();
+            tellPermission(ok);
         }
     }
 
