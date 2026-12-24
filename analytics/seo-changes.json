@@ -81,8 +81,8 @@
     "what": "all articles moved to the new template (byline, summary box, source line, share row, models from the article); URLs unchanged (PR 81/85)"
   },
   "https://luchit.app/magazine/about/": {
-    "date": "2026-11-29",
-    "what": "brand-new page: about the magazine (PR 81/85)"
+    "date": "2026-12-25",
+    "what": "a link to the new page about/; title and description unchanged since 2026-11-29 (PR 81/85)"
   },
   "https://luchit.app/magazine/car-magnetic-fields/": {
     "date": "2026-12-03",
@@ -119,5 +119,9 @@
   "https://luchit.app/check/off-road/": {
     "date": "2026-12-25",
     "what": "new internal links (check/test/, check/license-fee/, check/plate/); title and description unchanged since 2026-10-15"
+  },
+  "https://luchit.app/about/": {
+    "date": "2026-12-25",
+    "what": "brand-new page: what לוחית is, who runs it, the official addresses and how to cite"
   }
 }

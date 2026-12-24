@@ -171,7 +171,7 @@ let oldSlugs = []; try { oldSlugs = Object.values(JSON.parse(fs.readFileSync("mo
 let movedMap = {}; try { movedMap = JSON.parse(fs.readFileSync("model/moved.json", "utf8")); } catch {}   // old slug -> live slug, kept across runs
 fs.rmSync("model", {recursive: true, force: true}); fs.mkdirSync("model", {recursive: true});
 const MOD = ms.updated ? String(ms.updated).slice(0, 10) : "", AS_OF = MOD ? `נכון ל-${dmy(MOD)}` : "", lastmod = {};   // AS_OF: the day the ministry's files were read
-const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "terms/", SITE + "business/", SITE + "model/"], slugMap = {};
+const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "terms/", SITE + "about/", SITE + "business/", SITE + "model/"], slugMap = {};
 if (MOD) lastmod[SITE + "model/"] = MOD;
 const actOf = m => Object.values(m.y).reduce((t, r) => t + r.act, 0);
 const bodyMemo = new Map();
