@@ -940,7 +940,7 @@ function compare(c, X, P) {
     if (!X.errs.import && !P.head.errs.includes("import")) { const noModel = E(R.tozeret_cd) || E(R.degem_cd), thin = noModel || imp, why = [noModel && "no model code", imp && "personal import"].filter(Boolean).join(", ") || "model code, official import";
       const TH = "אין ריקול פתוח ברשימה לפי מספר רישוי", say = (a, b) => [a && "model recalls not checked", b && "an import not always listed"].filter(Boolean).join(", ") || "(neither row)";
       if (ln && ln.state !== "cached") {
-        // (the amber line on a recall of the year with no car in the list is said of any car, an import too: recalls.unlisted_true looks at it)
+        // (the amber line on a recall of the year with no car list is said of any car, an import too: recalls.checked_unlisted looks at it)
         if (!/^(warn|unlisted)$/.test(ln.state)) check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
         const sh = say(ln.text.includes("ריקולים לדגם לא נבדקו"), ln.text.includes("ריקול ביבוא אישי לא תמיד מופיע ברשימה")), ex = say(noModel, imp);
         check(c, "recalls.thin_rows", sh === ex, sh, ex, why); }
