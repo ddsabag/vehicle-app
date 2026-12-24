@@ -6,9 +6,12 @@
 //   DIR (an Actions cache, private to the repository)  details.bin.gz  every active car's compact record at the last run (REC bytes each, by plate)
 //                                                        vanished.json   {plate: {gone, seen, rec}} for the cars still gone
 //                                                        last.json       {date, cars}
+//   REPO (a clone of the private luchit-history)       vanished/list.json  the same list, one car a line: GitHub may drop a cache at any time
 //   OUT (the vanished-data branch, public)              vanished.enc.json  vanished.json encrypted with .github/seo-data.pub.pem (data thread decrypts)
 //                                                        meta.json          counts only
-// A lost cache starts a new baseline: the log says so and nothing is lost but the weeks since the last run.
+// A lost cache (24.12.2026): the list comes back from the private copy, a new snapshot is taken, and the alert router tells which days were not
+// compared. Until then such a run ended green and wrote an empty list over the good one. Neither the cache nor the copy = stop, red, before the
+// long read; BASELINE=true starts again from nothing.
 //   node vanished.mjs            node vanished.mjs selftest (offline)
 import fs from "node:fs"; import path from "node:path"; import zlib from "node:zlib";
 import { encrypt } from "./camp-data.mjs";
@@ -55,6 +58,16 @@ export function compare({ prev, cur, elsewhere, vanished, today, prevDate }) {
   return { left, back };
 }
 
+// the list in the private repository: one car a line, so a run adds and removes only its own lines there
+export const listText = (updated, cars) => `{"updated":${JSON.stringify(updated)},"cars":{\n${Object.keys(cars).sort((a, b) => a - b).map(p => `${JSON.stringify(p)}:${JSON.stringify(cars[p])}`).join(",\n")}\n}}\n`;
+// what a run starts from: the newer of the two lists (the cache's own when they are of one day), and whether the days since the last run can be compared at all
+export function start({ last, prev, list, kept, baseline }) {
+  const own = list && last ? { at: last.date, cars: list } : null, priv = kept && kept.cars && kept.updated ? { at: kept.updated, cars: kept.cars } : null;
+  const use = own && priv ? (priv.at > own.at ? priv : own) : own || priv;
+  if (!use && !baseline) return { stop: "no list of vanished cars, neither in the Actions cache nor in the private repository: stopped, so the published list is not replaced by an empty one. A new start is asked for by hand (the baseline input)" };
+  return { cars: use ? use.cars : {}, lost: use && !prev ? use.at : "" };
+}
+
 async function call(params, tries = 8) {
   for (let i = 0; i < tries; i++) {
     try { const r = await fetch(API + "?" + new URLSearchParams(params), { signal: AbortSignal.timeout(120000) }); const j = await r.json(); if (j.success) return j.result; } catch {}
@@ -83,9 +96,13 @@ async function run() {
   const DIR = process.env.DIR || "vanished-state", OUT = process.env.OUT || "vanished-out", today = new Date().toISOString().slice(0, 10);
   fs.mkdirSync(DIR, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
   const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { return null; } };
-  const last = rd("last.json"), vanished = rd("vanished.json") || {};
-  const prev = last && fs.existsSync(path.join(DIR, "details.bin.gz")) ? zlib.gunzipSync(fs.readFileSync(path.join(DIR, "details.bin.gz"))) : null;
-  log(prev ? `last run ${last.date}: ${last.cars} cars` : "no state from a last run: this run records a new baseline");
+  const REPO = process.env.REPO || "", KEPT = REPO && path.join(REPO, "vanished", "list.json");
+  const last = rd("last.json"), prev = last && fs.existsSync(path.join(DIR, "details.bin.gz")) ? zlib.gunzipSync(fs.readFileSync(path.join(DIR, "details.bin.gz"))) : null;
+  let kept = null; try { kept = JSON.parse(fs.readFileSync(KEPT, "utf8")); } catch {}
+  const from = start({ last, prev, list: rd("vanished.json"), kept, baseline: process.env.BASELINE === "true" });
+  if (from.stop) { console.log("::error::" + from.stop); process.exit(1); }
+  const vanished = from.cars;
+  log(prev ? `last run ${last.date}: ${last.cars} cars` : from.lost ? `the Actions cache is gone: the list of ${from.lost} came back from the private repository, and this run takes a new snapshot` : "a new start, asked for by hand");
   // 1. the active register, every car's record
   let buf = Buffer.alloc(5e6 * REC), n = 0; const cur = new Set();
   log("active rows " + await scan(ACTIVE, FIELDS, r => {
@@ -106,7 +123,19 @@ async function run() {
   fs.writeFileSync(path.join(DIR, "last.json"), JSON.stringify({ date: today, cars: n }));
   fs.writeFileSync(path.join(OUT, "vanished.enc.json"), JSON.stringify(encrypt(vanished, fs.readFileSync(".github/seo-data.pub.pem", "utf8"))));
   fs.writeFileSync(path.join(OUT, "meta.json"), JSON.stringify({ updated: today, baseline: !prev, left, back, vanished: total }) + "\n");
+  if (REPO && fs.existsSync(REPO)) { fs.mkdirSync(path.dirname(KEPT), { recursive: true }); fs.writeFileSync(KEPT, listText(today, vanished)); }
   log("written");
+  if (from.lost) await tell("state", `בוט הנעלמים איבד את הזיכרון ב-GitHub והמשיך לבד: רשימת הרכבים שוחזרה מהמאגר הפרטי. רכבים שירדו מהמרשם מאז ${from.lost.split("-").reverse().join(".")} ועד היום לא נספרו.`);
+}
+
+// the router's line (as km-history.mjs): the state came back by itself, or the private copy was not written; a good run closes both
+async function tell(kind, text) {
+  let router = null; try { router = await import("./alert.mjs"); } catch {}
+  if (!router) return;
+  try {
+    if (kind === "resolve") await router.resolve(["vanished:copy"]);
+    else await router.alert("summary", "vanished:" + kind, text, process.env.RUN_URL || "", { today: "silent", legacy: () => false });
+  } catch (e) { console.log("router: " + e.message); }
 }
 
 function selftest() {
@@ -129,7 +158,20 @@ function selftest() {
   ok(c2.left === 0 && vanished[3000001].gone === "2026-11-15", "a car already on the list keeps the date it vanished");
   { const v3 = { 5: { gone: "x", seen: "y", rec: {} } }; const c3 = compare({ prev: null, cur: new Set(), elsewhere: new Set([5]), vanished: v3, today: "z" }); ok(!v3[5] && c3.back === 1, "a vanished car later found in an inactive or cancel register leaves the list"); }
   ok(compare({ prev: null, cur: new Set([1]), elsewhere: new Set(), vanished: {}, today: "x" }).left === 0, "no last run: a baseline, nothing vanished");
+  // what a run starts from
+  const A = { 7: { gone: "a" } }, B2 = { 8: { gone: "b" } }, L = { date: "2026-12-23", cars: 4 }, buf = Buffer.alloc(REC);
+  const st = (o, want, m) => { const r = start(o); ok(want === "stop" ? !!r.stop : !r.stop && Object.keys(r.cars).join() === want[0] && r.lost === want[1], m); };
+  st({ last: L, prev: buf, list: A, kept: null }, ["7", ""], "the cache is there: its own list, compared as always");
+  st({ last: L, prev: buf, list: A, kept: { updated: "2026-12-23", cars: B2 } }, ["7", ""], "both of one day: the cache's list");
+  st({ last: L, prev: buf, list: A, kept: { updated: "2026-12-27", cars: B2 } }, ["8", ""], "an older cache came back: the newer list, compared with the older snapshot");
+  st({ last: null, prev: null, list: null, kept: { updated: "2026-12-23", cars: B2 } }, ["8", "2026-12-23"], "the cache is gone: the private list, and the days since it are told");
+  st({ last: L, prev: null, list: A, kept: null }, ["7", "2026-12-23"], "the snapshot alone is gone: told too");
+  st({ last: null, prev: null, list: null, kept: null }, "stop", "nothing at all: stopped, not an empty list");
+  st({ last: null, prev: null, list: null, kept: { cars: null } }, "stop", "a broken private copy is no list");
+  st({ last: null, prev: null, list: null, kept: null, baseline: true }, ["", ""], "a new start asked for by hand");
+  const T = listText("2026-12-27", { 20: { rec: { a: 1 } }, 3: { rec: {} } });
+  ok(JSON.parse(T).cars[20].rec.a === 1 && T.split("\n")[1].startsWith('"3"') && T.split("\n").length === 5 && JSON.parse(listText("x", {})).updated === "x", "the private copy: one car a line, by plate, and an empty one reads too");
   console.log(bad ? `selftest: ${bad} failed` : "selftest ok"); process.exit(bad ? 1 : 0);
 }
 
-if (process.argv[1] && process.argv[1].endsWith("vanished.mjs")) { if (process.argv[2] === "selftest") selftest(); else await run(); }
+if (process.argv[1] && process.argv[1].endsWith("vanished.mjs")) { const a = process.argv[2]; if (a === "selftest") selftest(); else if (a === "tell") await tell(process.argv[3], process.argv[4]); else await run(); }

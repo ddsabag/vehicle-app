@@ -1,7 +1,8 @@
 name: Vanished cars
 # Twice a week: cars that left the active register without moving to an inactive or final-cancel register, with the last details the register
-# showed (vanished.mjs). The state lives in an Actions cache (private to the repository); the vanished-data branch gets the list encrypted and
-# counts only. Nothing reaches users (freeze to 22.11).
+# showed (vanished.mjs). The state lives in an Actions cache (private to the repository), and since 12.2026 the list has a copy in the PRIVATE
+# repository ddsabag/luchit-history (vanished/list.json): GitHub may drop a cache at any time, and then the list comes back from there by itself.
+# The vanished-data branch gets the list encrypted and counts only. Nothing reaches users (freeze to 22.11).
 # Since 24.11 the same run keeps the odometer archive (km-history.mjs): every car's test km, written only to the PRIVATE repository
 # ddsabag/luchit-history with the HISTORY_TOKEN secret; the log prints counts only. km_dry reads and counts and writes nothing anywhere.
 on:
@@ -11,6 +12,10 @@ on:
     inputs:
       km_dry:
         description: "Km archive dry run only: read and count, write nothing (no vanished run, no cache, no branch, no private repo)"
+        type: boolean
+        default: false
+      baseline:
+        description: "Start again from an empty list: only when a run stopped because the cache and the private copy are both gone"
         type: boolean
         default: false
 permissions:
@@ -29,16 +34,44 @@ jobs:
       - run: node .github/scripts/vanished.mjs selftest
       - run: node .github/scripts/km-history.mjs selftest
       - name: Load the last run's state
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: vanished-state
           key: vanished-state-${{ github.run_id }}
           restore-keys: vanished-state-
+      - name: The private repository (the list's copy and the km archive)
+        if: ${{ !inputs.km_dry }}
+        env:
+          HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
+        # no access is no reason to stop while the cache holds the state: vanished.mjs stops by itself when it has neither, and the km step below tells
+        run: |
+          for i in 1 2 3; do
+            [ -n "$HISTORY_TOKEN" ] && git clone -q --depth 1 "https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git" km-repo 2>/dev/null && break
+            rm -rf km-repo; [ $i = 3 ] && echo "::warning::no access to the private repository luchit-history" || sleep 10
+          done
+          exit 0
       - if: ${{ !inputs.km_dry }}
         run: node --max-old-space-size=6144 .github/scripts/vanished.mjs
         env:
           DIR: vanished-state
           OUT: vanished-out
+          REPO: km-repo
+          BASELINE: ${{ inputs.baseline }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Keep the list in the private repository
+        if: ${{ !inputs.km_dry }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # its own commit, before the km archive's: a km step that fails does not take the list with it
+        run: |
+          [ -d km-repo/.git ] || exit 0
+          if git -C km-repo add vanished && { git -C km-repo diff --cached --quiet || { git -C km-repo -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Vanished cars $(date -u +%F)" \
+             && { git -C km-repo push -q origin HEAD:main || { sleep 30; git -C km-repo push -q origin HEAD:main; }; }; }; }; then
+            node .github/scripts/vanished.mjs tell resolve
+          else
+            echo "::warning::the list was not copied to the private repository"
+            node .github/scripts/vanished.mjs tell copy "העותק של רשימת הנעלמים לא נשמר במאגר הפרטי בריצה הזאת. הרשימה עצמה שמורה, והריצה הבאה מנסה שוב."
+          fi
       - name: Km archive dry run (writes nothing)
         if: ${{ inputs.km_dry }}
         run: node --max-old-space-size=6144 .github/scripts/km-history.mjs
@@ -48,15 +81,12 @@ jobs:
       - name: Km archive in the private repository
         if: ${{ !inputs.km_dry }}
         env:
-          HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
           DIR: vanished-state
           REPO: km-repo
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         # never fails the job: the vanished state and branch below are saved either way, and the router tells what happened
         run: |
-          if [ -z "$HISTORY_TOKEN" ] || ! git clone -q --depth 1 "https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git" km-repo 2>/dev/null; then
-            node .github/scripts/km-history.mjs tell token; exit 0
-          fi
+          if [ ! -d km-repo/.git ]; then node .github/scripts/km-history.mjs tell token; exit 0; fi
           if node --max-old-space-size=6144 .github/scripts/km-history.mjs \
              && git -C km-repo add -A \
              && { git -C km-repo diff --cached --quiet || { git -C km-repo -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Km readings $(date -u +%F)" && git -C km-repo push -q origin HEAD:main; }; }; then
@@ -67,7 +97,7 @@ jobs:
           fi
       - name: Keep the state for the next run
         if: ${{ !inputs.km_dry }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: vanished-state
           key: vanished-state-${{ github.run_id }}
