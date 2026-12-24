@@ -7564,8 +7564,11 @@ $("#micBtn").addEventListener("click", startVoice);
 /* saved cars: test expiry from the saved record, open recalls re-checked once a day */
 // a car off the road (found in a cancellation register) or from a register without dates has no licence to judge
 const licSaved = s => s.active === false || NO_TEST[s.reg] ? null : licState(s.tokef, s.mivchan, s.t1 ? {from: parseYM(s.t1)} : null);
-// kept with a saved car (YYYY-MM): the first licence end that needs a test, from the page, where the technical register's origin is known
-const t1Of = D => { const f = firstTest(D); return f ? `${f.from.getFullYear()}-${String(f.from.getMonth() + 1).padStart(2, "0")}` : ""; };
+/* kept with a saved car: the month (YYYY-MM) of the first licence end that needs a test, "" when there is none (a taxi, a commercial car), undefined while
+   a register it takes did not answer: without the car's origin a private car would be told of a test a year early */
+const t1Of = D => { if ((D.errs || []).some(s => /^(tech|public)$/.test(s.key))) return undefined; const f = firstTest(D); return f ? `${f.from.getFullYear()}-${String(f.from.getMonth() + 1).padStart(2, "0")}` : ""; };
+// by its own register's row alone: a private car that may still be before its first test, by the longest rule (three years)
+const maybeNew = v => { const f = firstTest({v: {...v, rishum_rishon_dt: "1"}}); return !!f && f.from > new Date(); };
 function savedFlags(s){
   const f = [], L = licSaved(s);
   if (s.active === false) f.push(`<span class="pill bad">ירד מהכביש</span>`);
@@ -7629,7 +7632,7 @@ async function checkSaved(){
     // the car the person checks meanwhile is not the one refused (audit 24.12.2026)
     const deep = due.length && plan() !== "free" && prefOn("settlement") && await loadSettlements();
     for (const s of due) {
-      const room = deep && (s.stlSig !== STL_SIG || s.stlCar === undefined) ? 16 : 4;
+      let room = deep && (s.stlSig !== STL_SIG || s.stlCar === undefined) ? 16 : 4;
       await dsRoom(room);
       try {
         // each car from its own register (motorcycle, heavy, import...); a car saved before the register was kept starts from the active one
@@ -7662,10 +7665,14 @@ async function checkSaved(){
           if (main[0] && !empty(main[0].tzeva_rechev)) it.color = String(main[0].tzeva_rechev);
           if (savedSig(it) !== was) changed = true;
         }
-        if (ext && prefOn("settlement") && await loadSettlements() && (it.stlSig !== STL_SIG || it.stlCar === undefined)) {
+        const stlDue = ext && prefOn("settlement") && await loadSettlements() && (it.stlSig !== STL_SIG || it.stlCar === undefined);
+        // a car saved before its first test's month was kept (t1Of) is read in full once when it may be that new; an older one has none
+        const t1Due = it.t1 === undefined && !!at && !!main[0] && maybeNew(main[0]); if (it.t1 === undefined && at && main[0] && !t1Due) it.t1 = "";
+        if (stlDue || t1Due) {
+          if (room < 16) { await dsRoom(16 - room); room = 16; }
           const D = await fetchVehicle(s.plate).catch(() => null);
-          if (D && !D.offline && !D.notFound && D.kind !== "model" && !(D.errs || []).some(e => e.role === "main")) { it.stlCar = stlCar(D); const pend = pendKeep(D); if (pend && JSON.stringify(pend) !== JSON.stringify(it.pend)) { it.pend = pend; changed = true; } }   // cars saved before 1.35 get it here
-          if (D && !D.offline && !D.notFound && D.kind !== "model" && !D.isCancelled) {
+          if (D && !D.offline && !D.notFound && D.kind !== "model" && !(D.errs || []).some(e => e.role === "main")) { it.stlCar = stlCar(D); const pend = pendKeep(D); if (pend && JSON.stringify(pend) !== JSON.stringify(it.pend)) { it.pend = pend; changed = true; } const t1 = t1Of(D); if (t1 !== undefined && t1 !== it.t1) { it.t1 = t1; changed = true; } }   // cars saved before 1.35 get it here
+          if (stlDue && D && !D.offline && !D.notFound && D.kind !== "model" && !D.isCancelled) {
             const ids = settlementsFor(D).map(x => x.id), fresh = it.stl ? ids.filter(i => !it.stl.includes(i)) : [];
             if (fresh.length) add("settlement", "ייתכן שהרכב נכלל בהסדר פשרה חדש");
             it.stl = ids; it.stlSig = STL_SIG;
@@ -7703,8 +7710,7 @@ function savedSync(D){
   // the asking price is measured against today's range, as on the car page, not the one from the day it was typed (data, D8)
   const nf = it.ask && !(D.errs || []).length && !D.modelErr ? candFields(D).fair : null, fairNew = !!nf && JSON.stringify(nf) !== JSON.stringify(it.fair || null); if (fairNew) it.fair = nf;
   const pend = pendKeep(D), pendNew = !!pend && JSON.stringify(pend) !== JSON.stringify(it.pend); if (pendNew) it.pend = pend;
-  // only with the origin known: without the technical register a private car would be told of a test a year early (t1Of)
-  const t1 = (D.errs || []).some(s => /^(tech|public)$/.test(s.key)) ? it.t1 : t1Of(D), t1New = t1 !== it.t1; if (t1New) it.t1 = t1;
+  const t1 = t1Of(D), t1New = t1 !== undefined && t1 !== it.t1; if (t1New) it.t1 = t1;
   if (savedSig(it) === was && !ev.length && !scNew && !colNew && !fairNew && !pendNew && !t1New) return;
   if (ev.length) it.events = [...ev, ...(it.events || [])].slice(0, 30);
   store.set("savedVehicles", list);
