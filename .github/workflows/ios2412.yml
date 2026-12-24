@@ -1,0 +1,26 @@
+name: iOS versions read (one-off, probe-perf branch)
+# 24.12.2026, measurement for the product thread: read-only counts by iOS version, encrypted on branch ios2412-out; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/ios2412-probe.mjs", ".github/workflows/ios2412.yml"]
+permissions:
+  contents: write
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node .github/scripts/ios2412-probe.mjs
+        env:
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publish on ios2412-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b ios2412-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "iOS versions read (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ios2412-out
