@@ -3548,6 +3548,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
     isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom,
+    noInstr: !!top && "horaat_rishum" in top && empty(top.horaat_rishum),   // the column came and is empty: a column that is gone says nothing of the car
     noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length};   // both history registers answered, and neither holds the car
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
@@ -4100,13 +4101,14 @@ function pastNote(D){
    - white, from 2017 on: 9,871 cars, and 99 of 100 are a diesel, a model that is a taxi today or a trim named TAXI (20 of 100 of the other white cars)
    - white, 2013-2016: 5,270 cars, 96 of 100 diesel (6 of 100 of the others). The petrol ones are too few to tell, and are left out
    - another colour: 1,130 cars. The 723 diesels are tour and transport cars (Mercedes, Skoda); the rest are petrol cars of every maker, so nothing is said of their past
-   A trim named TAXI says it of any year. null, or {what, name, past} */
+   A trim named TAXI says it of any year. How many cars have an empty instruction is counted every week (data-invariants.mjs "instr"): when the ministry stops filling the column, this
+   rule has to go. null, or {what, name, past} */
 const TAXI_NAME = /(^|[^A-Z])TAXI/i;
 function wasPublic(D){
   if (!D.primary || !/^(active|inactive)/.test(D.primary.key) || D.pubUse || D.isCancelled) return null;
   const v = D.v, trim = String(v.ramat_gimur || "").trim(), road = parseYM(v.moed_aliya_lakvish);
   if (TAXI_NAME.test(trim)) return {what: "מונית", name: trim};
-  if (D.primary.key !== "active" || !road || road < new Date(2013, 0, 1) || !D.ownersFloor && !D.noPast || !empty(v.horaat_rishum) || isM(D) || D.importKind || num(specWeight(D)) > 3500
+  if (D.primary.key !== "active" || !road || road < new Date(2013, 0, 1) || !D.ownersFloor && !D.noPast || !D.noInstr || isM(D) || D.importKind || num(specWeight(D)) > 3500
     || (D.errs || []).some(x => x.key === "public")) return null;
   const white = /לבן|שנהב/.test(String(v.tzeva_rechev || ""));
   if (fuelKind(D) !== "diesel" && !(white && !D.ownersFloor)) return null;
