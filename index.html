@@ -172,7 +172,7 @@ main{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:16px 40px;d
 /* identity */
 .id-card{gap:14px}
 .id-cmp{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--accent);font-weight:800;font-size:1rem}   /* one visible way to compare (Dudu 25.10: a fifth of 1.37 checkers opened compare) */
-.pills.fstrip{align-items:center}.id-top .id-cmp{width:auto;flex:none;min-height:40px;padding:0 14px;border-radius:999px;font-size:.875rem;gap:6px}.id-top{flex-wrap:nowrap}.id-top>div{flex:1 1 0}@media (max-width:359px){.id-top .id-cmp{width:44px;padding:0;justify-content:center}.id-top .id-cmp span{display:none}}
+.pills.fstrip{align-items:center}.id-top .id-cmp{width:auto;flex:none;min-height:40px;padding:0 14px;border-radius:999px;font-size:.875rem;gap:6px}.id-top>div{flex:1 1 0;flex-basis:min-content}.id-top .id-cmp{margin-inline-start:auto}@media (max-width:359px){.id-top .id-cmp{width:44px;padding:0;justify-content:center}.id-top .id-cmp span{display:none}}
 .plate-strip{position:fixed;inset-inline:0;top:env(safe-area-inset-top,0px);z-index:30;display:flex;align-items:center;gap:10px;padding:7px 16px;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.08);transform:translateY(-110%);transition:transform .18s;pointer-events:none}
 .plate-strip.on{transform:none}
 .plate-strip b{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plate-strip span:last-child:not(.mini-plate){color:var(--muted);font-variant-numeric:tabular-nums}
@@ -565,7 +565,7 @@ section[style*="--n:3"] .cmp-k{font-size:.8125rem}
 .stl-st{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:.8125rem;font-weight:700;color:#8a6500;background:#fdf1d0;border-radius:999px;padding:2px 8px}
 .stl.ok .stl-st{color:#1d7a43;background:#e3f4ea}
 .stl-st .i{width:12px;height:12px}
-.stl-b{margin-top:8px;padding:8px 10px;border-radius:10px;background:#eef8f1;color:#17492c;font-weight:700}
+.stl-b{margin-top:8px;padding:8px 10px;border-radius:10px;background:#eef8f1;color:#17492c;font-weight:700}.stl .link-btn{margin-top:8px}
 .stl.wait .stl-b{background:#fdf6e3;color:#5c4400}
 .stl-b small{display:block;font-weight:700;font-size:.8125rem;opacity:.75;margin-bottom:2px}
 .stl-soon{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.875rem;font-weight:700;color:#8a6500}
@@ -911,8 +911,9 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 /* the save button filled with the accent colour, so it reads as the screen's main action, not a link (Dudu 15.12, option A on the CEO card) */
 .chead .ch-b.star:has(.ch-l){background:var(--accent);color:var(--accent-fg);padding:0 14px 0 10px}.chead .ch-b.star:has(.ch-l):hover{filter:brightness(1.08)}.chead .ch-b.star:has(.ch-l):focus-visible{outline:3px solid var(--accent);outline-offset:2px}.chead .ch-b.star:has(.ch-l) .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b.star:has(.ch-l) .ch-l{display:none}}
-.chead.snug .ch-t .mini-plate{font-size:.8125rem;padding-inline:5px}.chead.snug .ch-t .mini-plate i{display:none}
+.chead.snug .ch-t .mini-plate{font-size:.8125rem;padding-inline:3px;justify-content:center}.chead.snug .ch-t .mini-plate i{display:none}
 .chead.tight .ch-b.star:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.tight .ch-b.star:has(.ch-l) .ch-l{display:none}
+.chead.bare .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead.bare .ch-b[data-act=share]:has(.ch-l) .ch-l{display:none}.chead.bare .ch-t .mini-plate i{display:none}.chead.bare .ch-t .mini-plate{padding-inline:3px;justify-content:center}
 .ch-doc{flex:0 0 auto;height:40px;margin-inline:4px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:800;font-size:.875rem;display:inline-flex;align-items:center;gap:6px}.ch-doc svg.i{width:18px;height:18px}
 @media (max-width:359px){.ch-doc{padding:0 11px}.ch-doc .ch-dt{display:none}}   /* 320px: the plate keeps its room next to back, star and more */
 .ch-m{position:relative;flex:0 0 auto}
@@ -2127,7 +2128,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש ושינוי רשום", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -3787,10 +3788,15 @@ const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
    (App guardian 29.11, API 35 360-f130 and 411-f200), so the header drops the word whenever the plate or the bar overflows */
 function fitHead(){
   const h = document.getElementById("chead"); if (!h || !h.querySelector(".ch-b.star .ch-l")) return;
-  h.classList.remove("tight", "snug");
-  const p = h.querySelector(".mini-plate"), over = () => (p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1;
-  if (over()) h.classList.add("snug");   // eight digits on a 360px phone: a slightly smaller plate, and the button keeps its word
-  if (over()) { h.classList.remove("snug"); h.classList.add("tight"); }
+  const p = h.querySelector(".mini-plate"); h.classList.remove("tight", "snug", "bare"); if (p) p.style.fontSize = "";
+  const over = () => (p && p.scrollWidth > p.clientWidth + 1) || h.scrollWidth > h.clientWidth + 1;
+  // a digit past the plate's own margin leans on its frame, and scrollWidth does not count it
+  const text = () => { const r = document.createRange(); r.selectNodeContents(p); return r.getBoundingClientRect(); };
+  const lean = () => { if (!p) return false; const cs = getComputedStyle(p); return text().right > p.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) + 1; };
+  if (over() || lean()) h.classList.add("snug");   // eight digits on a 360px phone: a slightly smaller plate, and the button keeps its word
+  if (over() || p && text().width > p.clientWidth - 3) { h.classList.remove("snug"); h.classList.add("tight"); }
+  // text at 150-200%: the digits ran out of the plate and over the back arrow. The share word goes too, and the digits take the size that fits
+  if (p && over()) { h.classList.add("bare"); const k = (p.clientWidth - 6) / text().width; if (k < 1) p.style.fontSize = (parseFloat(getComputedStyle(p).fontSize) * k).toFixed(1) + "px"; }
 }
 new MutationObserver(fitHead).observe(document.getElementById("out"), {childList: true});
 addEventListener("resize", fitHead); try { document.fonts.ready.then(fitHead); } catch {}
