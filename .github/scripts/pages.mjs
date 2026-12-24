@@ -309,7 +309,8 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
   const fig = (key, first = false) => { const x = IMG[key]; if (!x) return "";
     const p = x.url.replace(SITE, "/"), s = x.small ? x.small.replace(SITE, "/") : "";
-    return `<figure class="gimg"><img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="(max-width: 720px) calc(100vw - 32px), 688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async"><figcaption>${esc(x.credit)}</figcaption></figure>`; };
+    // a phone gets the 720 px copy, also with a dense screen: `sizes` alone gives it to a screen of x1.75 (the speed tests' phone) and the 1200 px file to every x2 to x3 phone
+    return `<figure class="gimg">${s ? `<picture><source media="(max-width: 720px)" srcset="${s}">` : ""}<img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async">${s ? "</picture>" : ""}<figcaption>${esc(x.credit)}</figcaption></figure>`; };
   const steps = [
     ["home", "1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד, ודוח אחד שמבקשים מהמוכר:</p>${ul([
       `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסט האחרון ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
