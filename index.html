@@ -1209,7 +1209,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
         <div class="set-row" id="anaRow" hidden><div class="kinds"><label><input type="checkbox" id="anaChk">שיתוף נתוני שימוש אנונימיים</label></div>
           <p class="note">עוזר לשפר את לוחית. לא נשלחים מספרי רישוי או פרטים אישיים.</p>
         </div>
-        <a class="set-go" href="https://luchit.app/privacy.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-lock"/></svg><span class="t"><b>מדיניות פרטיות</b><small>עודכנה ב-25 בדצמבר 2026</small></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
+        <a class="set-go" href="https://luchit.app/privacy.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-lock"/></svg><span class="t"><b>מדיניות פרטיות</b><small>עודכנה ב-27 בדצמבר 2026</small></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
         <a class="set-go" href="https://luchit.app/accessibility/" target="_blank" rel="noopener"><svg class="i"><use href="#i-users"/></svg><span class="t"><b>הצהרת נגישות</b></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
         <a class="set-go" href="https://luchit.app/terms/" target="_blank" rel="noopener"><svg class="i"><use href="#i-doc"/></svg><span class="t"><b>תנאי שימוש</b><small>עודכנו ב-25 בדצמבר 2026</small></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></a>
         <button class="set-go danger" type="button" id="clearRecent"><svg class="i"><use href="#i-trash"/></svg><span class="t"><b>מחיקת היסטוריית החיפושים</b></span></button>
@@ -3623,9 +3623,10 @@ let lookupAgain = false, demoVia = "", listBack = null;
 /* a plate of the wrong length: the field says so to a screen reader (aria-invalid, pointing at the message) until it is typed in again (accessibility review 12.11.2026) */
 function plateInvalid(){ const f = $("#plate"); if (!f) return; f.setAttribute("aria-invalid", "true"); f.setAttribute("aria-describedby", "plateErr"); f.addEventListener("input", () => { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); }, {once: true}); }
 /* somebody began to type a plate (typed), or pressed with an empty field (empty) or with a number of the wrong length (length): once each per page load,
-   never the digits. Without it a visit that ends with no check reads the same whether the person did not want one or did not manage */
+   never the digits. Without it a visit that ends with no check reads the same whether the person did not want one or did not manage.
+   The website only: in the app nobody asks it, and the privacy page tells it under the website */
 const plateTried = new Set();
-function plateTry(kind){ if (!plateTried.has(kind)) { plateTried.add(kind); track("plate_try", {kind}); } }
+function plateTry(kind){ if (!window.AndroidApp && !plateTried.has(kind)) { plateTried.add(kind); track("plate_try", {kind}); } }
 async function lookup(raw){
   if (Date.now() - intentAt > INTENT_MS) dropIntents();
   const again = lookupAgain, via = demoVia; lookupAgain = false; demoVia = "";
