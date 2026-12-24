@@ -179,7 +179,8 @@ for (const m of models) {
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
   // against the 12 months before: only when those held 100 cars or more (a new model went "up 10544%"), and from three times on as "פי 4.2"
   const mkPct = Math.abs(Math.round((d12 / p12 - 1) * 100));
-  const mkRel = p12 < 100 ? "" : `, ${d12 / p12 >= 3 ? "פי " + (d12 / p12).toFixed(1).replace(/\.0$/, "") : mkPct < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + ` של ${mkPct}%`} לעומת 12 החודשים שלפניהם`;
+  const mkTxt = p12 < 100 ? "" : d12 / p12 >= 3 ? "פי " + (d12 / p12).toFixed(1).replace(/\.0$/, "") : mkPct < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + ` של ${mkPct}%`;
+  const mkRel = mkTxt ? `, ${mkTxt} לעומת 12 החודשים שלפניהם` : "";
   const facts = [
     `<b>${fmt(act)}</b> רכבים פעילים ו-<b>${fmt(off)}</b> שירדו מהכביש (${offPct.toFixed(1)}% מכל מה שנרשם) ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr} עם ${fmt(peakRow.act)} רכבים.`,
     offRel === null ? "" : `שיעור הירידה מהכביש הוא ${relText(offRel, "בשנתונים המקבילים")}. ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו.`,
@@ -193,7 +194,7 @@ for (const m of models) {
     body_types: bodies, by_year: rows.slice().reverse().map(r => ({year: r.yr, active: fmt(r.act), off_road: fmt(r.off), ...(r.km ? {typical_km: fmt(r.km)} : {})})),
     ...(offRel === null ? {} : {off_road_rate_vs_same_years: relText(offRel, "בשנתונים המקבילים")}), ...(kmRel === null ? {} : {km_vs_same_years: relText(kmRel, "של רכבים מאותם שנתונים")}),
     ...(owRel === null ? {} : {ownership_records_vs_same_years: relText(owRel, "בשנתונים המקבילים")}), ...(rcPer >= 0.5 ? {open_recall_cars_per_1000_active: rcPer.toFixed(0)} : {}),
-    ...(d12 >= 50 ? {new_sales_12_months: fmt(d12), new_sales_until: `${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}`, ...(p12 >= 50 ? {new_sales_change: Math.abs(Math.round((d12 / p12 - 1) * 100)) < 3 ? "בלי שינוי משמעותי" : (d12 > p12 ? "עלייה" : "ירידה") + " של " + Math.abs(Math.round((d12 / p12 - 1) * 100)) + "%"} : {})} : {}),
+    ...(d12 >= 50 ? {new_sales_12_months: fmt(d12), new_sales_until: `${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}`, ...(mkTxt ? {new_sales_change: mkTxt} : {})} : {}),
     ...(listed ? {list_price_shekel: `החל מ-${fmt(listed[1] * 1000)}`, list_price_model_year: listed[0]} : {})};
   factsOut[slugOf(m)] = af;
   const ans = ANSWERS[slugOf(m)], answerHtml = ans && ans.text && ans.h === factsHash(af) ? `<p>${esc(ans.text)}</p><p class="muted">הסיכום נכתב בעזרת מודל שפה מהנתונים שבעמוד, ונבדק אוטומטית מולם.</p>` : "";
