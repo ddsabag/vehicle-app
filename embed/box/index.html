@@ -29,16 +29,22 @@ button{background:#c8102e;color:#fff;border:0;border-radius:8px;padding:0 16px;f
   <div class="bd">
     <p>מקלידים מספר רישוי ורואים בעלויות, ריקולים פתוחים, טסט וק״מ. בחינם.</p>
     <div class="row">
-      <input name="plate" inputmode="numeric" autocomplete="off" placeholder="76-543-21" required pattern="[0-9\- ]{7,10}" title="מספר רישוי בן 7 או 8 ספרות" aria-label="מספר רישוי">
+      <input name="plate" inputmode="numeric" autocomplete="off" placeholder="76-543-21" required maxlength="60" pattern="[\s\-]*(?:[0-9][\s\-]*){7,8}" title="מספר רישוי בן 7 או 8 ספרות" aria-label="מספר רישוי">
       <button type="submit">בדיקה</button>
     </div>
     <input type="hidden" name="utm_source" value="embed"><input type="hidden" name="utm_medium" value="referral"><input type="hidden" name="utm_campaign" value="box">
-    <p class="ft">הנתונים ממאגרי משרד התחבורה · באמצעות <a href="https://luchit.app/" target="_blank" rel="noopener">לוחית</a></p>
+    <p class="ft">נתונים פתוחים של משרד התחבורה · <a href="https://luchit.app/" target="_blank" rel="noopener">לוחית</a>, שירות פרטי</p>
   </div>
 </form>
 <script>
-(function(){var s=(new URLSearchParams(location.search).get("src")||"").toLowerCase();if(/^[a-z_]{1,24}$/.test(s))document.querySelector('[name=utm_source]').value=s;
-var f=document.querySelector("form");f.addEventListener("submit",function(){var i=f.plate;i.value=i.value.replace(/\D/g,"");});})();
+(function(){var s=(new URLSearchParams(location.search).get("src")||"").toLowerCase(),f=document.querySelector("form");
+if(/^[a-z_]{1,24}$/.test(s))f.utm_source.value=s;
+// the digits are taken out of a pasted sentence, or of a number copied with an invisible mark, before the pattern looks at them
+f.plate.addEventListener("input",function(){var v=f.plate.value,o=/[^\d\-\s]/g;if(v.search(o)>-1)f.plate.value=v.replace(o,"").trim();});
+// the number goes after a #: that part of an address never leaves the browser (audit 24.12.2026). Without this script the form sends ?plate=
+f.addEventListener("submit",function(e){var n=f.plate.value.replace(/\D/g,"");if(n.length<7)return;e.preventDefault();
+var a=document.createElement("a");a.href="https://luchit.app/?utm_source="+f.utm_source.value+"&utm_medium="+f.utm_medium.value+"&utm_campaign="+f.utm_campaign.value+"#"+n;
+a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();});})();
 </script>
 </body>
 </html>
