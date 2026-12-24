@@ -1,7 +1,7 @@
 {
  "v": 1,
- "d": "2026-12-23",
- "seed": "20261223",
+ "d": "2026-12-24",
+ "seed": "20261224",
  "cars": 40,
  "sampled": 40,
  "mism": 0,
@@ -17,7 +17,7 @@
    0
   ],
   "fee.borrowed_note": [
-   27,
+   25,
    0
   ],
   "fee.licence": [
@@ -109,11 +109,11 @@
    0
   ],
   "owners.current_no_log": [
-   26,
+   27,
    0
   ],
   "owners.durations": [
-   11,
+   9,
    0
   ],
   "owners.first_owner": [
@@ -129,7 +129,7 @@
    0
   ],
   "owners.insight_company_now": [
-   11,
+   9,
    0
   ],
   "owners.insight_dealer_now": [
@@ -137,27 +137,27 @@
    0
   ],
   "owners.insight_lease": [
-   11,
+   9,
    0
   ],
   "owners.insight_new_dealer": [
-   11,
+   9,
    0
   ],
   "owners.insight_rental": [
-   11,
+   9,
    0
   ],
   "owners.insight_short_lease": [
-   11,
+   9,
    0
   ],
   "owners.insight_was_dealer": [
-   11,
+   9,
    0
   ],
   "owners.now_line": [
-   11,
+   9,
    0
   ],
   "owners.timeline": [
@@ -173,7 +173,7 @@
    0
   ],
   "recalls.buyer_unlisted": [
-   6,
+   2,
    0
   ],
   "recalls.check_line": [
@@ -181,19 +181,19 @@
    0
   ],
   "recalls.checked_unlisted": [
-   27,
+   30,
    0
   ],
   "recalls.checks_unlisted": [
-   6,
+   2,
    0
   ],
   "recalls.hv_on_plain": [
-   20,
+   23,
    0
   ],
   "recalls.line_honest": [
-   33,
+   36,
    0
   ],
   "recalls.model_count": [
@@ -205,11 +205,11 @@
    0
   ],
   "recalls.model_fits": [
-   14,
+   11,
    0
   ],
   "recalls.model_missing": [
-   32,
+   31,
    0
   ],
   "recalls.open": [
@@ -221,7 +221,7 @@
    0
   ],
   "recalls.pending_after_road": [
-   11,
+   10,
    0
   ],
   "recalls.pending_banner": [
@@ -229,7 +229,7 @@
    0
   ],
   "recalls.pending_listed": [
-   14,
+   11,
    0
   ],
   "recalls.tab_shown": [
@@ -241,15 +241,15 @@
    0
   ],
   "recalls.thin_line": [
-   27,
+   29,
    0
   ],
   "recalls.thin_rows": [
-   33,
+   36,
    0
   ],
   "recalls.transfer_possible": [
-   17,
+   12,
    0
   ],
   "road.first_date": [
@@ -265,11 +265,11 @@
    0
   ],
   "settlements.import_line": [
-   2,
+   1,
    0
   ],
   "settlements.scope": [
-   5,
+   4,
    0
   ],
   "specs.axles": [
@@ -405,7 +405,7 @@
    0
   ],
   "status.import_type": [
-   2,
+   1,
    0
   ],
   "status.inactive_pill": [
@@ -461,7 +461,7 @@
    0
   ],
   "tow.hook": [
-   23,
+   26,
    0
   ],
   "tow.limits": [
