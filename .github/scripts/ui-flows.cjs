@@ -231,8 +231,8 @@ const check = (which) => async (p, c) => {
 };
 // Back: the app's own handler in the browser, the browser's Back on the web, the phone's Back key on the emulator (c.back)
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
-const tap = (sel) => async (p) => p.locator(sel).filter({ visible: true }).first().click({ timeout: 4000 });
-const tapIf = (sel) => async (p) => { const l = p.locator(sel).filter({ visible: true }).first(); if (await l.count()) await l.click({ timeout: 4000 }); };
+const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
+const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
 const isCar = (plate) => (m, c) => m.screen === "car" && m.carPlate === (plate || c.plate) || `expected the car ${plate || c.plate}, got screen ${m.screen} ${m.carPlate} ${m.msg.slice(0, 50)}`;
 // the "keeps" journey: what is filled in, a page that tells what it did (the toast), and the page opened again
 const KEEP = { nick: "הרכב של אמא", svcKm: 70500, cost: 940, note: "רפידות קדמיות", km: 71200, ins: day(380), fuel: "7.45" };
@@ -319,7 +319,7 @@ const JOURNEYS = [
     // the place to come back to is the list's position at the tap: Playwright's click first scrolls a card that is partly off screen
     // into view, so a position read before the click was off by the page's last screen (3.11: 37 px at 320 px once the footer grew a line)
     ["open", async (p) => { await p.evaluate(() => document.addEventListener("click", () => { window.__y = Math.round(scrollY); }, { capture: true, once: true }));
-      const l = p.locator("#out [data-open]").filter({ visible: true }); await l.nth((await l.count()) - 1).click({ timeout: 4000 }); }, (m) => m.screen === "car" || `opening a saved car: ${m.screen} ${m.msg.slice(0, 40)}`],
+      const l = p.locator("#out [data-open]").locator("visible=true"); await l.nth((await l.count()) - 1).click({ timeout: 4000 }); }, (m) => m.screen === "car" || `opening a saved car: ${m.screen} ${m.msg.slice(0, 40)}`],
     ["arrow-back", tap("#chead [data-act=back]"), async (m, c) => { const y0 = await c.page.evaluate(() => window.__y); return m.screen === "cars" && Math.abs(m.y - y0) < 30 || `the arrow from a car opened in "הרכבים שלי" should return to the list where it was (y ${y0}), got ${m.screen} y ${m.y}`; }],
     ["alerts", nav("alerts"), (m) => m.screen === "alerts" || "alerts"],
     ["alerts-open", tapIf("#out [data-open]"), (m) => m.screen === "car" || m.screen === "alerts" || `a car in התראות: ${m.screen}`],
@@ -381,7 +381,7 @@ const JOURNEYS = [
       async (m, c) => { const t = await told(c.page); return /המסמך נשמר/.test(t) || `adding a policy should say it was saved, got "${t}"`; }],
     ["policy-date", async (p) => { await p.locator("#docList [data-docexp]").first().fill(KEEP.ins); await p.waitForTimeout(300); },
       async (m, c) => { const t = await told(c.page); return /בתוקף עד/.test(t) || `a policy's expiry should say it was saved, got "${t}"`; }],
-    ["look", async (p) => { await p.click("#bnav [data-nav=search]"); await tap("#openSettings, #bnSet")(p); await p.click('[data-theme-choice="dark"]'); await p.click('[data-unit="kml"]'); await p.fill("#fuelPrice", KEEP.fuel); await p.locator("#fuelPrice").blur(); await p.click("#closeSettings"); },
+    ["look", async (p) => { await p.click("#bnav [data-nav=search]"); await tap("#openSettings, #bnSet")(p); await p.click('[data-theme-choice="dark"]'); await p.click('[data-unit="kml"]'); await p.fill("#fuelPrice", KEEP.fuel); await p.locator("#fuelPrice").evaluate((e) => e.blur()); await p.click("#closeSettings"); },
       (m) => !m.sheet || `settings should close, got ${m.sheet}`],
     ["alerts", async (p, c) => { await nav("alerts")(p); if (!c.app) return; await p.click("#out details.akinds > summary"); await p.locator('#out [data-kind="service"]').uncheck(); await p.click('#out [data-bell="1234567"]'); },
       (m) => m.screen === "alerts" || `alerts: ${m.screen}`],
@@ -594,6 +594,8 @@ async function openCtx(browser, dev, theme, stateName, J) {
   if (J && J.flags) await ctx.route(/raw\.githubusercontent\.com\/ddsabag\/vehicle-app\/flags\/flags\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(J.flags) }));
   const net = { offline: false };   // a mocked answer would still arrive with the context offline, so the mock stops answering too
   await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : govRoute(r, J && J.gov)));
+  // an old browser tool (see --engine webkit above) does not know the serviceWorkers option, so there the page's own call registers nothing
+  if (ENGINE === "webkit") await ctx.addInitScript(() => { try { navigator.serviceWorker.register = () => new Promise(() => {}); } catch {} });
   await ctx.addInitScript(({ ls, app, bridge, quiet }) => {
     // the data state is laid down on the context's first page only (a cookie marks it), so a reload keeps what a journey stored; null takes a key out
     try { if (!/(?:^|; )uf_seeded=1/.test(document.cookie)) { localStorage.setItem("analyticsOff", "1"); for (const [k, v] of Object.entries(ls)) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); document.cookie = "uf_seeded=1; path=/"; } } catch {}
