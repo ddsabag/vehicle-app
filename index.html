@@ -3377,7 +3377,11 @@ async function fetchVehicle(plate, signal, onProgress, list){
   })();
   await Promise.all([activeP, ...rest, rare]);
   if (recEmpty && await recEmpty) res.recall = {rows: [], err: "the per-car list is empty", empty: true};
-  if (!res.owners.rows.length) { const m = (await withTimeout(ownMirror(plate, signal), 8000)) || []; if (m.length) { res.owners = {rows: m}; res.ownMirror = true; } }
+  // the ownership log has no car that went on the road before 2017 (37% of the active cars, 24.12.2026), so neither has our copy: such a car is not
+  // held for two more requests. Both the production year and the on-road month must say so; when one is missing the copy is asked as before
+  const car0 = PLATE_SETS.map(s => s.role === "main" && res[s.key].rows[0]).find(Boolean) || {}, road0 = parseYM(car0.moed_aliya_lakvish);
+  const beforeLog = !!road0 && road0 < new Date(2017, 0, 1) && num(car0.shnat_yitzur) < 2017;
+  if (!res.owners.rows.length && !beforeLog) { const m = (await withTimeout(ownMirror(plate, signal), 8000)) || []; if (m.length) { res.owners = {rows: m}; res.ownMirror = true; } }
   res.zombie = await zombieP;
   // beside the active register's row the import and public registers add only the import kind and a hold: if one fails the car is partial, not a half-empty main record
   const errs = PLATE_SETS.filter(s => res[s.key].err).map(s => (s.key === "import" || s.key === "public") && res.active.rows.length ? {...s, role: "extra"} : s);
