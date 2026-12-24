@@ -20,7 +20,8 @@ export function loadNormModel(html) {
 const firstWord = s => String(s || "").trim().split(/\s+/)[0];
 
 export function build(market, stats, normModel, now = new Date()) {
-  const key = (maker, model) => firstWord(maker) + "|" + normModel(model);
+  // the register writes some names both ways ("JAECOO 7 PHEV" and "JAECOO7 PHEV"): one key, or one car stands in both the "more" and the "fewer" list
+  const key = (maker, model) => firstWord(maker) + "|" + normModel(model).replace(/([A-Z]{2,}) (?=\d)/g, "$1");
   const months = Object.keys(market.months || {}).sort();
   const win = months.slice(-RECENT), prevWin = win.map(m => String(Number(m.slice(0, 4)) - 1) + m.slice(4));
   const sum = (o, ms) => ms.reduce((t, m) => t + (o[m] || 0), 0);

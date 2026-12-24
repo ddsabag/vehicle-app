@@ -260,6 +260,6 @@ export function rebuildAll({sitemap = []} = {}) {
   fs.mkdirSync("magazine/about", {recursive: true}); fs.writeFileSync("magazine/about/index.html", about());
   fs.writeFileSync("magazine/feed.json", JSON.stringify(feed(posts), null, 1) + "\n");
   if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit, alt, width, height, thumb?}. magazine-page.mjs shows the entry whose page is the article's url; seo-check refuses an <img> on an article that is not listed here.", images: []}, null, 1) + "\n");
-  sitemapSet([[SITE + "magazine/", posts[0] && posts[0].date], [ABOUT_URL, ABOUT_UPDATED], ...sitemap]);
+  sitemapSet([[SITE + "magazine/", posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), "")], [ABOUT_URL, ABOUT_UPDATED], ...sitemap, ...posts.filter(p => p.updated).map(p => [`${SITE}magazine/${p.slug}/`, p.updated])]);
   return n;
 }
