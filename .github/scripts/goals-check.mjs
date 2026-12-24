@@ -105,7 +105,7 @@ function reanchor() {
   let g = a.g.checks, gi = a.g.installs;
   ok(g.a === 1000 && g.aw === "2026-11-08" && g.rate === 1.05 && gi.a === 70 && gi.aw === "2026-11-08", "the anchor is the week 8.11, for checks and installs: " + g.a + " " + gi.a);
   ok(Math.abs(gTarget(g, G_BY.checks, "2026-11-22") - 1000 * 1.05 * 1.05) < .01 && Math.abs(gTarget(g, G_BY.checks, "2027-03-28") - 1000 * 1.05 ** 20) < .1, "5% a week: 22.11 = a x 1.05^2, 28.3 = a x 1.05^20");
-  ok(gTarget(g, G_BY.checks, "2027-05-02") / gTarget(g, G_BY.checks, "2027-04-25") < 1.045, "after 31.3 the plan's slope again");
+  ok(gTarget(g, G_BY.checks, "2027-05-02") / gTarget(g, G_BY.checks, "2027-04-25") < 1.045, "a goal with no road goes back to the slope of the plan after 31.3");
   ok(a.props[0].st === "re" && a.re[R.id] === "2026-11-19" && a.log.filter(l => l.kind === "re").length === 2, "the open proposal closes; logged once per goal");
   const V = gView(a, "2026-11-19"), vc = V.items.find(i => i.k === "checks");
   ok(vc.fix === 1 && vc.rate === 5 && vc.now === 1050 && V.gl.checks.go === 3000 && V.gl.checks.turn === 1700, "the page: 5% fixed, this week's target, the gate lines: " + JSON.stringify([vc.fix, vc.rate, vc.now]));
@@ -177,6 +177,14 @@ function live() {
   ok(!st.g.checks.red, "three road weeks are not four");
   st = gTick(st, { "2026-12-27": wk(520, 30, 25) }, "2027-01-03", {}, "live");
   ok(st.g.checks.red === "2027-01-03" && st.log.filter(l => l.kind === "red").length === 1, "four road weeks, at least three under the line: told once");
+  // the road ends in the week the decision reads (21-27.3). That week is still judged, on the go-on line; after it there is no line, no slope of the
+  // yearly plan in its place, no new anchor in April, no mark of low weeks and no proposal, until the decision of 31.3 sets what comes next
+  let en = st, vG = null; for (let w = "2027-01-03"; w <= "2027-04-04"; w = gAdd(w, 7)) { en = gTick(en, { [w]: wk(700, 30, 25) }, gAdd(w, 7), {}, "live"); if (w === "2027-03-14") vG = gView(en, "2027-03-25").items.find(i => i.k === "checks"); }
+  const ge = en.g.checks, ve = gView(en, "2027-04-12"), vE = ve.items.find(i => i.k === "checks");
+  ok(ge.j["2027-03-21"][1] === go && ge.j["2027-03-21"][2] === "bad" && vG.now === go && vG.road.weeks === 1 && !vG.road.over, "the week the decision reads is judged on the go-on line: " + JSON.stringify([ge.j["2027-03-21"], vG.now, vG.road]));
+  ok(["2027-03-28", "2027-04-04", "2027-05-02"].every(w => gTarget(ge, G_BY.checks, w) == null) && ge.j["2027-03-28"][1] == null && ge.j["2027-03-28"][2] === "ref" && ge.j["2027-04-04"][2] === "ref", "after it no target and no verdict: " + JSON.stringify(ge.j["2027-04-04"]));
+  ok(ge.ps === "2027-03-07" && !ge.red && !en.props.length, "after it no new anchor, no red mark and no proposal: " + ge.ps + " " + ge.red);
+  ok(vE.road && vE.road.over === 1 && vE.road.go === go && vE.now == null && vE.rate == null && !vE.fix && vE.s === "ref", "the page after it: the go-on line, and no weekly goal: " + JSON.stringify([vE.road, vE.now, vE.rate, vE.s]));
   // the range of a count is wider than chance by the measured scatter, and the forecast says how wide its pace is
   const [pl, ph] = E.gPois(1000), [dl, dh] = E.gPois(1000, 4), F = gView(st, "2027-01-04").fc.checks;
   ok(near(1000 - dl, 2 * (1000 - pl), 1e-6) && near(dh - 1000, 2 * (ph - 1000), 1e-6) && E.gPois(3, 9)[0] === 0, "a scatter of 4 doubles the width, and a range never goes under zero");
