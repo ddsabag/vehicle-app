@@ -1,6 +1,15 @@
 {
  "at": "2026-12-24T07:12:16Z",
- "open": [],
+ "open": [
+  {
+   "id": "wait-seo-browser-2412",
+   "what": "«SEO»: באיזה דפדפן לפתוח את Bing ואת Search Console",
+   "owner": "SEO",
+   "me": 1,
+   "ask": "כרטיס בשרשור ה-SEO: Browser 1 או Browser 2. הבדיקה ממשיכה גם בלי זה",
+   "since": "2026-12-24T07:37:18Z"
+  }
+ ],
  "items": [
   {
    "id": "relguard-1410-d3",
