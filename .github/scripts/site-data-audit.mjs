@@ -848,10 +848,19 @@ function compare(c, X, P) {
       // one name split by a comma ("RAV4,PLUG IN", "C5,AIRCROSS", "JEEP,GRAND ,CHEROKEE") is not the shorter model's
       const TWO = /^(TRANSIT|TOURNEO)\|(CUSTOM|CONNECT|COURIER)$|^C\d[A-Z]*\|(AIRCROSS|PICASSO|SPACETOURER|CACTUS)$|^(COROLLA|YARIS|ECLIPSE)\|CROSS$|^(RANGEROVER|DISCOVERY|BRONCO)\|SPORT$|^PRIUS\|PLUS$|^MUSTANG\|MACH|\|(ETRON|PLUGIN|BEV|EV|HEV|PHEV|HYBRID)$|^ETRON\|GT$|^GRAND\||^JEEP\|/;
       const whole = (r, ps) => ps.filter((x, i) => { const at = j => ps[j] ? J(front(ps[j])) : "", two = (p, q) => TWO.test(p + "|" + q) || /^(AVENSIS|COROLLA)\|VERSO$/.test(p + "|" + q) && !(recYear(r.BUILD_END_A) >= 2011); return !two(at(i), at(i + 1)) && !(i && two(at(i - 1), at(i))); });
+      // the list files some models under another name than the register's. Each pair was proved by the per-car list, which holds cars of that very model in those recalls at
+      // about their share of the road (tools/recall-share.mjs): the maker, the car's name, its type code where the name is not enough, the name in the list
+      const ALSO = [[/סוזוקי/, /^(SX4[ -]*)?(S[ -]*CROSS|CROSSOVER)/, , /^C[RE]OSSOVER$/], [/מיצובישי/, /^ECLIPSE? CROSS/, , /^ECLIPSE$/], [/מיצובישי/, /^ASX/, , /^AXS$/], [/סובארו/, /^B4$/, , /^LEGACY$/],
+        [/הונדה/, /^(HONDA )?CR-?V/, , /^CVR$/], [/הונדה/, /^TYPE\W*R$/, , /^CIVIC$/], [/סיטרואן/, /CACTUS/, , /^CACTUS$/], [/אופל/, /BERLINA$/, , /^ASTRA$/], [/איסוזו/, /^PICK\W*UP$/, /^T[FR]/, /^D[ -]?MAX$/],
+        [/סקודה/, /^(SPACEBACK|S\.BACK)/, , /^RAPID$/], [/סקודה/, /^(CITIGO|ROOMSTER)/, , /FABIA.*RAPID.*YETI|YETI.*FABIA.*RAPID/], [/טויוטה/, /^D\/F +HILUX/, , /^HI-?LUX$/], [/ניסאן/, /^PICK\W*UP$/, /D22/, /^WIN+ER$/],
+        [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /Y51/, /^Q70$/], [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /V37/, /^Q50$/], [/מרצדס/, /^\d{3} ?(CDI|BLUETEC)$/, /^90[1-7]/, /^SPRINTER$/], [/פיג/, /^308SW/, , /^308$/],
+        [/רובר/, /^DEFEND/, , /^DEFENDER$/], [/אאודי/, /^(AUDI )?Q4/, , /^Q4$/], [/סיאט|קופרה/, /^CUPRA$/, /^KM/, /^(CUPRA )?FORMENTOR$/], [/סיאט|קופרה/, /^CUPRA$/, /^K[LU]/, /^LEON$/],
+        [/סיאט|קופרה/, /^((SEAT )?CUPRA )?BORN|^CUPRA$/, /^K11/, /BORN$/], [/ג'אקו/, /^JAECOO ?7/, /^DB21/, /^DB21$/]];
+      const also = ALSO.filter(([mk, nm, ty]) => mk.test(String(R.tozeret_nm || "")) && nm.test(String(R.kinuy_mishari || "").trim().toUpperCase()) && (!ty || ty.test(String(R.degem_nm || "").toUpperCase()))).map(a => a[3]);
       const cls = r => { const named = partsOf(r).map(tkR), ps = whole(r, named);   // what may be this car's looks at every name of the row
         if (plainSome && hvR(r)) return "no";
         if (desig && desig(r)) return "strict";
-        if (br && br.test(String(r.TOZAR_TEUR || "")) && ps.some(lead)) return "strict";
+        if (br && br.test(String(r.TOZAR_TEUR || "")) && (ps.some(lead) || also.some(re => re.test(String(r.DEGEM || "").toUpperCase()) || partsOf(r).some(p => re.test(p.toUpperCase()))))) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
         if (named.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
