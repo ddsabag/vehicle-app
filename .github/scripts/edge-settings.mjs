@@ -37,7 +37,7 @@ export async function readEdge(zone, want = WANT) {
 // what differs: { kind: "setting" | "open" | "bare" | "taken" }. taken = the pattern belongs to a Worker, so a person decides
 export function plan(live, want = WANT) {
   const out = Object.entries(want.settings).filter(([k, v]) => live.settings[k] !== v).map(([k, v]) => ({ kind: "setting", id: k, to: v, say: `${k}: ${live.settings[k]}, must be ${v}` }));
-  for (const r of live.routes) if (want.failOpen.includes(r.script) && r.request_limit_fail_open !== true) out.push({ kind: "open", id: r.id, pattern: r.pattern, script: r.script, say: `${r.pattern}: shuts the site when the day's free requests end` });
+  for (const r of live.routes) if (want.failOpen.includes(r.script) && r.request_limit_fail_open !== true) out.push({ kind: "open", id: r.id, pattern: r.pattern, script: r.script, say: `${r.pattern}: fail open is off` });
   for (const p of want.noWorker) { const r = live.routes.find(x => x.pattern === p);
     if (!r) out.push({ kind: "bare", pattern: p, say: `${p}: still goes through a Worker` });
     else if (r.script) out.push({ kind: "taken", pattern: p, say: `${p}: belongs to ${r.script}` }); }
@@ -116,7 +116,7 @@ async function selftest() {
   };
   const go = async (mode, w) => { const out = []; const code = await run(mode, { pasted: `curl -H "Authorization: Bearer ${"Ab1_".repeat(10)}"`, ask: w.ask, log: x => out.push(x), wait: 1 }); return { code, out: out.join("\n"), w }; };
   const writes = w => w.asked.filter(x => !x.startsWith("GET")).length, bare = w => w.routes.filter(r => !r.script && r.pattern !== "luchit.app/old/*").length;
-  let r = await go("", world()); ok(r.code === 0 && writes(r.w) === 0 && /must be custom/.test(r.out) && /shuts the site/.test(r.out) && r.w.auth === "Bearer " + "Ab1_".repeat(10), "compare only: says what differs, writes nothing, the key is taken out of the pasted command");
+  let r = await go("", world()); ok(r.code === 0 && writes(r.w) === 0 && /must be custom/.test(r.out) && /fail open is off/.test(r.out) && r.w.auth === "Bearer " + "Ab1_".repeat(10), "compare only: says what differs, writes nothing, the key is taken out of the pasted command");
   r = await go("routes", world()); ok(r.code === 0 && r.w.s.ssl_automatic_mode === "auto" && r.w.routes.filter(x => x.script === "luchit-og").every(x => x.request_limit_fail_open === true) && bare(r.w) === WANT.noWorker.length && /by hand only/.test(r.out), "after a deploy: the routes only, a setting is said and left");
   ok(r.w.routes.find(x => x.id === "c").request_limit_fail_open === false && r.w.routes.some(x => x.id === "x"), "another Worker's route and a route made by hand stay as they are");
   const n0 = writes(r.w), again = await go("routes", r.w); ok(again.code === 0 && writes(again.w) === n0 && /differs · ssl_automatic_mode/.test(again.out), "nothing of its own left to do: no write, and what is left is said");

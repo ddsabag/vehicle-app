@@ -104,7 +104,7 @@ export function edgeVerdict(off, sslSaid) {
   if (!left.length) return null;
   const he = [has("open") && "ביום שבו נגמרת המכסה החינמית של הבקשות האתר ייעצר, במקום להמשיך לעבוד", has("bare") && "קבצים שלא צריכים את השרת שלנו מנצלים את המכסה היומית",
     has("taken") && "נתיב של קבצים כאלה שייך עכשיו לשרת", has("setting") && "מצב ההצפנה לא קבוע"].filter(Boolean).join(". ");
-  return { id: "edge", he: `הגדרות ב-Cloudflare לא כמו שנקבע: ${he}. הפעלה של Workers deploy במצב on מחזירה אותן`, raw: left.map(c => c.say).join("; ").slice(0, 300) };
+  return { id: "edge", he: `הגדרות ב-Cloudflare לא כמו שנקבע: ${he}. שרשור התפעול מחזיר אותן בהפעלה אחת`, raw: ("Workers deploy, mode on · " + left.map(c => c.say).join("; ")).slice(0, 300) };
 }
 // the zone as it is: {mode, auto} of its encryption, and what differs
 export async function zoneState(pasted, ask = get) {
