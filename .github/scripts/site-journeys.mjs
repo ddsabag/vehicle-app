@@ -120,7 +120,7 @@ let govAll = 0, lastReal = 0, chain = Promise.resolve(); const looks = { n: 0 };
 const paced = fn => { const p = chain.then(async () => { const w = lastReal + 26000 - Date.now(); if (w > 0) await sleep(w); looks.n++; try { return await fn(); } finally { lastReal = Date.now(); } }); chain = p.catch(() => {}); return p; };
 const CORS = { "access-control-allow-origin": "*" };
 async function gov(ctx, mode) {
-  if (mode === "real") return;
+  if (mode === "real" || mode === "none") return;
   await ctx.route(/^https:\/\/data\.gov\.il\//, async r => {
     const u = r.request().url();
     if (mode === "mock") return flows.govRoute(r, "");
@@ -130,7 +130,7 @@ async function gov(ctx, mode) {
 }
 
 // ---- pictures for the eye, of the sample and the made-up car only (out/ goes to a public branch)
-const shot = async (p, name, full) => { try { fs.mkdirSync("out/j", { recursive: true }); const f = `out/j/${name.replace(/[^\w-]+/g, "_")}.jpg`; await p.screenshot({ path: f, type: "jpeg", quality: 60, scale: "css", fullPage: !!full, animations: "disabled", timeout: 15000 }); return f; } catch { return ""; } };
+const shot = async (p, name, full) => { try { fs.mkdirSync("out/j", { recursive: true }); const f = `out/j/${name.replace(/[^\w-]+/g, "_")}.jpg`; const h = full ? await p.evaluate(() => Math.min(3600, document.documentElement.scrollHeight)) : 0, w = full ? await p.evaluate(() => innerWidth) : 0; await p.screenshot({ path: f, type: "jpeg", quality: 50, scale: "css", ...(full ? { fullPage: true, clip: { x: 0, y: 0, width: w, height: h } } : {}), animations: "disabled", timeout: 15000 }); return f; } catch { return ""; } };
 
 // ---- one device's visit
 class Bad extends Error {}
@@ -147,7 +147,7 @@ async function open(id, o = {}) {
   const writes = []; await ctx.route(u => u.host === HOST && u.pathname.startsWith("/api/"), r => { if (r.request().method() === "GET") return r.continue(); writes.push(`${r.request().method()} ${at(r.request().url())}`); return r.abort(); });
   if (MOCK_ALL) await ctx.route(/^https:\/\/luchit\.app\//, async r => { try { const x = await fetch(SITE + new URL(r.request().url()).pathname.slice(1)); return r.fulfill({ status: x.status, headers: CORS, contentType: x.headers.get("content-type") || "", body: Buffer.from(await x.arrayBuffer()) }); } catch { return r.abort(); } });
   if (MOCK_ALL) await ctx.route(/^https:\/\/(raw\.githubusercontent\.com|cdn\.jsdelivr\.net)\//, r => { try { const f = execFileSync("curl", ["-sS", "--max-time", "20", "-w", "\n%{http_code}", r.request().url()], { maxBuffer: 1 << 27 }); const i = f.lastIndexOf(10); return r.fulfill({ status: +f.subarray(i + 1).toString() || 502, headers: CORS, contentType: /\.js(\?|$)/.test(r.request().url()) ? "text/javascript" : "application/json", body: f.subarray(0, i) }); } catch { return r.abort(); } });
-  await gov(ctx, MOCK_ALL ? "mock" : o.gov || "mock");
+  await gov(ctx, MOCK_ALL && o.gov !== "none" ? "mock" : o.gov || "mock");
   const k = { id, d, ctx, o, writes, ev: [], govN: 0, fails: 0, steps: 0 };
   const watch = p => {
     p.on("pageerror", e => k.ev.push({ t: "js", m: String(e.message || e).split("\n")[0].slice(0, 220) + (e.stack ? " @ " + (String(e.stack).split("\n").find(l => /app\.|:\d+:\d+/.test(l)) || "").trim().replace(/https?:\/\/[^/]+/, "").slice(0, 80) : "") }));

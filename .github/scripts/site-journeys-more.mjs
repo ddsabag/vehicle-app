@@ -8,6 +8,7 @@ export default H => {
   const live = MOCK_ALL ? "mock" : "real";
   const swFor = (id, gov) => gov === "real" ? undefined : DEV[id].eng === "chromium" ? undefined : false;   // WebKit and Firefox: routes work only without the service worker
 
+  const SAVED = JSON.stringify([{ plate: NONE, title: "מרצדס בנץ GLE 450 4MATIC COUPE AMG LINE PREMIUM", sub: "2023", nick: "הרכב של העבודה עם שם ארוך מאוד שלא נגמר", at: 2, reg: "active", tokef: "2026-12-12", mivchan: "2025-12-01", recalls: 0, checked: 1, owners: 2, active: true, events: [], alerts: true }]);
   // ---- 2. the tools without a plate
   async function searchModels(k, q) {
     const p = k.page; await k.tap("#mq"); await p.fill("#mq", ""); await p.keyboard.type(q, { delay: 30 }); const t0 = Date.now();
@@ -40,7 +41,7 @@ export default H => {
       await k.go(""); await homeUp(p); await k.tap("#out [data-act=bulk]"); await p.waitForSelector("#bulkIn"); await k.tap("#bulkIn"); await p.fill("#bulkIn", `${DEMO}\n${NONE}`);
       const go = async () => { await k.tap("#out [data-act=bulkRun]"); await p.waitForFunction(() => document.querySelectorAll("#bulkOut table tr").length > 1 && !document.querySelector("#bulkOut [role=status]"), null, { timeout: 60000 }); }; if (isLive) await paced(go); else await go();
       await sleep(300); const r = await p.evaluate(() => ({ rows: [...document.querySelectorAll("#bulkOut table tr")].slice(1).map(t => t.innerText.replace(/\s+/g, " ").trim().slice(0, 90)), sum: document.querySelector("#bulkOut .sum3") ? document.querySelector("#bulkOut .sum3").innerText.replace(/\s+/g, " ") : "" })), m = await meas(p);
-      need(r.rows.length === 2, `${r.rows.length} rows`); need(!small(m), small(m)); return `${r.sum} · ${isLive ? r.rows.length + " rows" : r.rows.join(" || ")}`;
+      need(r.rows.length === 2, `${r.rows.length} rows`); need(!small(m), small(m)); return `${r.sum} · ${r.rows.join(" || ")}`;
     }, { ms: 150000 });
     await k.step("its CSV and PDF", async () => { await k.clear(); k.dl = []; const res = []; for (const a of ["bulkCsv", "bulkPdf"]) { await k.clear(); k.dl = []; await k.tap(`#out [data-act=${a}]`); const t0 = Date.now(); for (;;) { const g = await k.did(); if (g.shared.length || g.dl.length || k.dl.length || g.toasts.some(t => !/מכינים/.test(t.t))) { await sleep(300); const h = await k.did(); res.push(`${a}: ${h.shared.length ? "shared " + h.shared[0].files.map(f => `${f.name} ${f.size} bytes`).join() : h.dl.length ? "saved " + h.dl[0].name : "nothing"}${h.toasts.length ? ` · toast «${h.toasts.map(t => t.t).join(" / ")}»` : ""} after ${Date.now() - t0} ms`); break; } if (Date.now() - t0 > 30000) { res.push(`${a}: nothing in 30 s`); break; } await sleep(200); } } need(!res.some(x => /nothing in/.test(x)), res.join("; ")); return res.join("; "); }, { ms: 90000 });
     await k.step("from a value page's form to the car", async () => { const r = await k.go("check/value/"); need(r.status() === 200, `HTTP ${r.status()}`); await k.tap("#pl"); await p.keyboard.type(DEMO, { delay: 30 }); await k.tap("form.pcheck button[type=submit]"); await p.waitForURL(u => u.pathname === "/", { timeout: 20000 }); await settled(p); const s = await state(p); need(s.plate === DEMO, `no car: ${s.screen} ${s.msg}`); const a = at(p.url()); await p.goBack({ waitUntil: "commit" }).catch(() => {}); await sleep(900); return `lands on ${a}; Back: ${at(p.url())}`; }, { ms: 90000 });
@@ -98,6 +99,54 @@ export default H => {
     await k.end();
   }
 
+
+
+  // the files a visitor ends up with, of the sample car and two models only, kept for the eye: the share picture, the report, the comparison
+  async function pics(id) {
+    const d = DEV[id], k = await open(id, { gov: "mock", sw: swFor(id, "mock") }), p = k.page; fs.mkdirSync("out/j", { recursive: true });
+    const keepFile = async name => { const g = await waitOut(k, 60000); const b64 = await p.evaluate(async () => { const f = (window.__blobs || []).pop(); if (!f) return null; const b = new Uint8Array(await f.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return [f.type, btoa(s)]; }); const files = await filesOf(k); let b = null, ext = "";
+      if (b64) { b = Buffer.from(b64[1], "base64"); ext = /pdf/.test(b64[0]) ? "pdf" : "jpg"; } else if (files.length && files[0].b) { b = files[0].b; ext = /pdf$/.test(files[0].name) ? "pdf" : "jpg"; } need(b, `no file: ${tell(g)}`); fs.writeFileSync(`out/j/file-${name}-${id}.${ext}`, b); return `${b.length} bytes${ext === "pdf" ? ", " + pdfFacts(b) : ""}`; };
+    const fresh = async () => { await k.clear(); k.dl = []; await p.evaluate(() => { window.__blobs = []; }); };
+    await k.step("the share picture, kept", async () => { await k.go(`?plate=${DEMO}`); await settled(p); await fresh(); await k.tap("#chead [data-act=share]"); return keepFile("picture"); }, { ms: 90000 });
+    await k.step("the report, kept", async () => { await fresh(); await k.tap("#chead [data-act=cmenu]"); await k.tap(".ch-menu [data-act=pdfReport]"); return keepFile("report"); }, { ms: 90000 });
+    await k.step("the comparison's PDF, kept", async () => { await k.go("?compare=m413.812.2026.LE,m588.454.2026.COMFORT"); await p.waitForFunction(() => document.querySelectorAll("#out .cmp-h").length > 1 && !document.querySelector("#out [aria-busy=true]"), null, { timeout: 40000 }); await sleep(600); await fresh(); await k.tap("#out [data-act=cmpPdf]"); return keepFile("comparison"); }, { ms: 90000 });
+    await k.end();
+  }
+  // where the calendar reminder of the in-app browsers lands: Google Calendar's page as each browser gets it (nothing is typed there)
+  async function gcal(id) {
+    const k = await open(id, { gov: "none", sw: false }), p = k.page;
+    await k.step("Google Calendar's new-event page", async () => { await p.goto("https://calendar.google.com/calendar/render?action=TEMPLATE&text=test&dates=20270101/20270102", { waitUntil: "load", timeout: 45000 }); await sleep(2500); k.ev.splice(0, k.ev.length); const u = new URL(p.url()); return `ends at ${u.host}${u.pathname}: «${one(await p.title(), 60)}» «${one(await p.innerText("body"), 170)}»`; });
+    await k.end();
+  }
+
+  // ---- 3b. what goes wrong around the page: its script arrives late, once not at all, or never; the ministry refuses or hangs up; no network
+  // (the page's own kept copy answers, so the service worker stays on where the engine lets routes through); a step out of the site and Back
+  async function early(id) {
+    const d = DEV[id], APP = u => u.host === HOST && /^\/app\.[0-9a-f]{10}\.js$/.test(u.pathname), text = p => p.evaluate(() => { const o = document.getElementById("out"); return { out: (o ? o.innerText : "").replace(/\s+/g, " ").trim().slice(0, 220), body: document.body.innerText.replace(/\s+/g, " ").trim().length, home: !!document.getElementById("homeMark") }; });
+    let k = await open(id, { gov: "mock", sw: false }), p = k.page;
+    await k.step("a search typed before the script arrives (6 s late)", async () => {
+      let held = 0; await k.ctx.route(APP, async r => { if (!held++) await sleep(6000); await r.continue().catch(() => {}); });
+      await p.goto(SITE + (d.q || ""), { waitUntil: "commit" }); await p.waitForSelector("#plate"); await k.tap("#plate"); await p.keyboard.type(DEMO, { delay: 30 }); await sleep(200); await k.tap("#go"); await settled(p, 30000); const s = await state(p); need(s.plate === DEMO, `no car: ${s.screen} ${s.msg}`); await k.ctx.unroute(APP); return `opens the car, address ${at(p.url())}${/plate=/.test(p.url()) ? "?plate=" : ""}${/#/.test(p.url()) ? "#" : ""}`;
+    }, { ms: 90000 });
+    await k.step("the script fails to download once", async () => { let n = 0; await k.ctx.route(APP, r => n++ ? r.continue() : r.abort("connectionreset")); await p.goto(SITE, { waitUntil: "load" }).catch(() => {}); await homeUp(p, 20000); await k.ctx.unroute(APP); k.ev.splice(0, k.ev.length); return `${n} tries, the page comes up, address query ${new URL(p.url()).search || "none"}`; });
+    await k.step("the script never arrives", async () => { let n = 0; await k.ctx.route(APP, r => { n++; return r.abort("connectionreset"); }); await p.goto(SITE, { waitUntil: "load" }).catch(() => {}); await sleep(3000); const t = await text(p); await shot(p, `noscript-${id}`); await k.ctx.unroute(APP); k.ev.splice(0, k.ev.length); return `${n} tries; under the field: «${t.out || "nothing"}»`; });
+    await k.end();
+    for (const [name, how] of [["the ministry answers 500", "500"], ["the ministry hangs up", "abort"], ["the ministry blocks the address (403, no CORS header)", "403"]]) {
+      k = await open(id, { gov: "none", sw: false }); p = k.page; let n = 0;
+      await k.ctx.route(/^https:\/\/data\.gov\.il\//, r => { n++; return how === "500" ? r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" }) : how === "403" ? r.fulfill({ status: 403, headers: { "access-control-allow-origin": "https://nobody.example" }, contentType: "text/html", body: "<html>blocked</html>" }) : r.abort("connectionreset"); });
+      await k.step(name, async () => { await k.go(""); await homeUp(p); await type(k, NONE); await settled(p, 45000); const s = await state(p); k.ev.splice(0, k.ev.length); need(!s.plate && s.msg, `screen ${s.screen}, message ${s.msg || "none"}`); return `${n} requests, says «${s.msg.slice(0, 170)}», next: ${s.btns.join(" | ").slice(0, 120)}`; }, { ms: 80000 });
+      await k.end();
+    }
+    k = await open(id, { gov: "mock", sw: d.eng === "chromium" ? undefined : false }); p = k.page;
+    await k.step("a step out to a guide and Back", async () => { await k.go(`?plate=${NONE}`); await settled(p); await k.tap("#out .tabs [data-tab=specs]"); await sleep(300); const y0 = await p.evaluate(() => { scrollTo(0, 500); return scrollY; }); const a = p.locator("body > footer a[href*='/check/'], body > footer a[href*='check']").first(); await a.scrollIntoViewIfNeeded(); await a.click(); await p.waitForURL(u => /check/.test(u.pathname), { timeout: 20000 }); await sleep(500); await p.goBack({ waitUntil: "load" }).catch(() => {}); await sleep(2500); const s = await state(p); need(s.plate === NONE, `after Back: screen ${s.screen}, car ${s.plate || "none"} ${s.msg}`); return `the car is back, tab ${s.cur} (was specs), scroll ${y0} -> ${s.y}`; }, { ms: 60000 });
+    await k.end();
+    {   // no network at all, after one visit: the kept copy of the page
+      k = await open(id, { gov: "none" }); p = k.page;
+      await k.step("no network, after one visit", async () => { await k.go(""); await homeUp(p); const ctl = await p.evaluate(async () => { const r = await Promise.race([navigator.serviceWorker.ready, new Promise(x => setTimeout(() => x(null), 12000))]); await new Promise(x => setTimeout(x, 2500)); return !!r && !!navigator.serviceWorker.controller; }).catch(() => "no service worker"); await k.ctx.setOffline(true); try { await p.reload({ waitUntil: "load", timeout: 20000 }); await homeUp(p, 10000); await type(k, DEMO); await settled(p, 20000); const demo = (await state(p)).plate === DEMO; await p.goBack().catch(() => {}); await sleep(500); await type(k, NONE); await settled(p, 45000); const s = await state(p); k.ev.splice(0, k.ev.length); return `worker in charge ${ctl}; the page opens, sample car ${demo}, a real check says «${s.msg.slice(0, 130)}»`; } finally { await k.ctx.setOffline(false); } }, { ms: 120000 });
+      await k.end();
+    }
+  }
+
   // ---- 4. the static pages
   const PAGES = ["check/", "check/value/", "check/recall/", "check/test/", "check/owners/", "@guide", "guide/buy-used-car/", "magazine/", "@article", "business/", "model/", "@model", "privacy.html", "terms/", "accessibility/", "no-such-page-audit/"];
   let LINKS = null;
@@ -126,14 +175,14 @@ export default H => {
 
   // ---- 5. the layout of every screen, per engine: wider than the screen, cut or overlapping words, small controls, contrast; light, dark, and
   // the text at 200%. The same screens in Chromium are the measure: what only one engine shows is printed as its own
-  const SAVED = JSON.stringify([{ plate: NONE, title: "מרצדס בנץ GLE 450 4MATIC COUPE AMG LINE PREMIUM", sub: "2023", nick: "הרכב של העבודה עם שם ארוך מאוד שלא נגמר", at: 2, reg: "active", tokef: "2026-12-12", mivchan: "2025-12-01", recalls: 0, checked: 1, owners: 2, active: true, events: [], alerts: true }]);
   const extraProbe = p => p.evaluate(() => {
     const vis = e => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return b.width > 0 && b.height > 0 && cs.visibility !== "hidden" && cs.opacity !== "0" && !e.closest("[hidden],.sr-only"); };
     const label = e => (e.getAttribute("aria-label") || e.textContent || e.getAttribute("name") || e.tagName).replace(/\s+/g, " ").trim().slice(0, 34), sheet = [...document.querySelectorAll(".sheet:not([hidden])")].filter(vis).pop();
     const small = [...document.querySelectorAll("button,a[href],input:not([type=hidden]):not([type=file]),select,summary,[role=button],[role=tab]")].filter(e => vis(e) && (!sheet || sheet.contains(e)) && !e.matches(".note .lnk,.skip") && !(e.tagName === "A" && getComputedStyle(e).display === "inline" && e.closest("p,li,small,td,dd,.note,.muted"))).filter(e => { const b = e.getBoundingClientRect(); const l = e.matches("input[type=checkbox],input[type=radio]") && e.closest("label"); const h = l ? l.getBoundingClientRect() : b; return h.height < 40 && h.width < 40 || h.height < 24; }).map(e => { const b = e.getBoundingClientRect(); return `${label(e)} ${Math.round(b.width)}x${Math.round(b.height)}`; });
     // words painted outside their own button or chip
     const spill = [...document.querySelectorAll("button,a.btn,.chip,.pill,.tag,[role=tab],th,td")].filter(e => vis(e) && (!sheet || sheet.contains(e))).filter(e => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return t.width > 0 && (t.right > b.right + 3 || t.left < b.left - 3) && getComputedStyle(e).overflow === "visible"; }).map(e => label(e));
-    return { small: [...new Set(small)], spill: [...new Set(spill)] };
+    const zoom = [...document.querySelectorAll("input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea")].filter(e => vis(e) && (!sheet || sheet.contains(e)) && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => `${e.id || e.name || e.placeholder || label(e)} ${getComputedStyle(e).fontSize}`);
+    return { small: [...new Set(small)], spill: [...new Set(spill)], zoom: [...new Set(zoom)] };
   });
   async function contrast(p) {
     if (!axe()) return []; await p.addScriptTag({ path: axe() }).catch(() => {});
@@ -145,9 +194,9 @@ export default H => {
     const grow = () => big ? p.evaluate(() => { document.documentElement.style.fontSize = "200%"; }) : 0;
     const see = async name => {
       await grow(); await sleep(big ? 500 : 250); const m = await meas(p), x = await extraProbe(p), c = big ? [] : await contrast(p), L = [];
-      if (m.over > 1) L.push(`wide +${m.over}`); for (const o of m.outside) L.push(`outside: ${o}`); for (const o of m.overlaps) L.push(`overlap: ${o}`); for (const o of m.clipped) L.push(`cut: ${o}`); for (const o of x.spill.slice(0, 5)) L.push(`spill: ${o}`); if (!big) for (const o of x.small.slice(0, 6)) L.push(`small: ${o}`); for (const o of c) L.push(`axe ${o}`); if (m.covered) L.push(`under the bar: ${m.covered}`); if (!big) for (const o of m.wraps) L.push(`wraps: ${o}`);
+      if (m.over > 1) L.push(`wide +${m.over}`); for (const o of m.outside) L.push(`outside: ${o}`); for (const o of m.overlaps) L.push(`overlap: ${o}`); for (const o of m.clipped) L.push(`cut: ${o}`); for (const o of x.spill.slice(0, 5)) L.push(`spill: ${o}`); if (!big) for (const o of x.small.slice(0, 6)) L.push(`small: ${o}`); for (const o of c) L.push(`axe ${o}`); if (!big && id === "iphone") for (const o of x.zoom) L.push(`zooms on tap: ${o}`); if (m.covered) L.push(`under the bar: ${m.covered}`); if (!big) for (const o of m.wraps) L.push(`wraps: ${o}`);
       ((SEEN[name] = SEEN[name] || {})[tag] = SEEN[name][tag] || {})[id] = L; k.steps++;
-      if (["iphone", "ffA", "a360", "mac"].includes(id) && (tag === "light" || id === "iphone")) await shot(p, `look-${name}-${id}-${tag}`.replace("%", ""), true);
+      const page = /\/|\.html$|^an article|^a model/.test(name); if (page ? id === "iphone" && tag === "light" : ["iphone", "ffA", "a360", "mac"].includes(id) && (tag === "light" || id === "iphone")) await shot(p, `look-${name}-${id}-${tag}`.replace("%", ""), true);
     };
     const walk = async (name, fn) => { try { await fn(); } catch (e) { ((SEEN[name] = SEEN[name] || {})[tag] = SEEN[name][tag] || {})[id] = [`not reached: ${String(e.message).split("\n")[0].slice(0, 120)}`]; } };
     await walk("home", async () => { await k.go(""); await homeUp(p); await sleep(500); await see("home"); });
@@ -176,6 +225,9 @@ export default H => {
     async tools() { const L = MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280", "fbI"); await pool(3, L.map(i => () => tools(i, i === "iphone" ? live : "mock"))); },
     async share() { const L = MOCK_ALL ? want("a360", "fbA", "d1280", "fbIc") : want("iphone", "a360", "ffA", "fbA", "fbI", "igA", "igI", "d1280", "mac"); await pool(3, L.map(i => () => share(i))); await pool(2, want("a360").map(i => () => share(i, true))); await pool(2, want("fbA", "fbI").filter(i => !MOCK_ALL || DEV[i].eng === "chromium").map(i => () => refused(i))); /* the photo and voice buttons are the app's own (hidden on the website), so their reader is not walked here; phase=photo does */ },
     async photo() { await pool(2, want("iphone", "a360", "ffA").map(i => () => photo(i))); },
+    async early() { await pool(3, (MOCK_ALL ? want("a360") : want("iphone", "a360", "ffA", "fbA")).map(i => () => early(i))); },
+    async pics() { await pool(3, (MOCK_ALL ? want("a360") : want("iphone", "a360", "ffA")).map(i => () => pics(i))); },
+    async gcal() { for (const i of want("fbA", "fbI", "iphone", "a360")) await gcal(i); },
     async static() { await links(); await pool(3, (MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280")).map(i => () => statics(i))); },
     async look() { await links(); const L = MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "d1280", "mac"), jobs = []; for (const i of L) for (const [t, b] of [["light", false], ["dark", false], ["light", true]]) jobs.push(() => look(i, t, b)); await pool(4, jobs); compare(); },
   };
