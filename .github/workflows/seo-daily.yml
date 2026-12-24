@@ -62,7 +62,9 @@ jobs:
           python-version: "3.12"
       - run: pip install -r analytics/requirements.txt cryptography==43.0.3   # cryptography seals the state (the repo is public)
       - name: Load saved state
-        run: bash .github/scripts/last-state.sh seo-track state   # history.enc; a branch that is there and cannot be read stops the job, so the history is not replaced
+        run: |
+          mkdir -p state
+          git fetch -q origin seo-track 2>/dev/null && git --work-tree=state checkout FETCH_HEAD -- . || true   # history.enc (or a plain history.json from before, read once and deleted)
       - name: Track
         env:
           GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}

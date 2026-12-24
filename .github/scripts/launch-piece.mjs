@@ -35,7 +35,7 @@ import {execFileSync} from "node:child_process";
 import {SITE, esc, article, rebuildAll, sectionOf} from "./magazine-page.mjs";
 import {MODEL, EFFORT, FORBIDDEN_WORDS, allowedNumbers, unknownNumber, misplaced} from "./magazine-ai.mjs";
 import {client, ask, answer} from "./claude.mjs";
-import {load, save, CAL} from "./launch-detect.mjs";
+import {load, save, CAL, domainsOf} from "./launch-detect.mjs";
 import {byNewest} from "./posts-order.mjs";
 import {STYLE_RULES, styleCheck, pretty} from "./magazine-style.mjs";
 export {pretty};
@@ -99,7 +99,7 @@ export function launchData(d) {
 // ---- the release: fetched now, only from an official domain; its text is read here and never stored
 export function officialHost(url, r, cal) {
   let host; try { const u = new URL(url); if (u.protocol !== "https:") return ""; host = u.hostname.toLowerCase(); } catch { return ""; }
-  const doms = [...((cal.official_domains || {})[r.maker] || []), ...(r.official_domains || [])];
+  const doms = domainsOf(cal, r);
   return doms.some(d => host === d || host.endsWith("." + d)) ? host : "";
 }
 export const textOf = html => String(html).replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, "\n").replace(/<[^>]+>/g, " ")
