@@ -618,11 +618,15 @@ function compare(c, X, P) {
         const pt = [...xs.flatMap(b => b.rows).filter(r => /רכב ציבורי/.test(r.t)).map(r => r.t), ...(/במאגר הרכב הציבורי/.test(insT) ? [insT.slice(insT.indexOf("במאגר הרכב הציבורי"))] : [])];
         check(c, "status.public_wording", pt.length > 0 && pt.every(t => /הוסב לפרטי/.test(t) !== pubMainR), pt.map(t => t.slice(0, 50)).join(" / ").slice(0, 160),
           pubMainR ? "the vehicle's own public registration: what the transfer needs, not 'converted to private'" : "still registered as public: check it was converted to private", regs); }
-      const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|בלי רשימת רכבים/.test(r.t));
+      const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(r.t));
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", ""); } }
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
-  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
-    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
+  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/(?:ריקולים פתוחים לכל 1,000 רכבים|רכבים עם ריקול פתוח, מכל 1,000)\s*([\d.]+)/);
+    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", "");
+    // 24.12: the typical km is read at the yearly test, and a private car has its first one after three years: no such figure for a year most of whose cars
+    // had none yet (47,000 km was shown as typical of the cars of 2025). The year whose middle is three years ago is the last one with a figure
+    const lim = (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(new Date(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`)), k = all.match(/ק״מ אופייני בטסט האחרון\s*([\d,]+)|הק״מ האופייני בטסט הוא כ-([\d,]+)/);
+    if (N(R.shnat_yitzur) > lim) check(c, "stats.typical_km", !k, k ? `typical km ${k[1] || k[2]}` : "(none)", "(none: most cars of this year had no yearly test yet)", `shnat_yitzur=${R.shnat_yitzur}, last year with a figure ${lim}`); }
   { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
     const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : X.primary ? "הרכב פעיל ולא בוטל" : "הרכב לא מופיע כרגע במאגר הרכבים הפעילים";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
@@ -765,6 +769,13 @@ function compare(c, X, P) {
     check(c, "recalls.open", ids.join(",") === shown.join(","), shown.join(",") || "(none)", ids.join(",") || "(none)", X.errs.recall ? "my query failed: " + X.errs.recall : (X.sets.recall || []).length > ids.length ? `${(X.sets.recall || []).length} rows for ${ids.length} recalls` : "");
     const bn = ban ? (/יש ריקול פתוח/.test(ban) ? 1 : N((ban.match(/(\d+) ריקולים/) || [])[1])) : 0;
     check(c, "recalls.open_banner", bn === ids.length, ban.slice(0, 60) || "(no banner)", ids.length, "");
+    // what the page says of an open recall (index.html REC_RULE, openRecallWhy; 24.12.2026): the list holds a car only when more than half a year has passed since the
+    // importer's letter. A recall opened less than that ago says that the list has changed, and with it every sentence about it; the block of the test, the licence
+    // and the transfer is a safety recall's, not a service campaign's
+    if (ids.length) { const open = X.sets.recall || [], ages = open.map(r => toD(r.TAARICH_PTICHA)).filter(Boolean).map(d => Math.round((td - d) / 864e5));
+      if (ages.length) check(c, "recalls.open_age", Math.min(...ages) >= 175, `${Math.min(...ages)} days since it was opened`, "more than half a year, as the page says of every open recall", open.map(r => `#${r.RECALL_ID} ${r.TAARICH_PTICHA || ""}`).join(" "));
+      if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || "")));
+        check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(ban) && /יכול לחסום/.test(ban) === safe, ban.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     for (const r of X.sets.recall || []) { const s = card && card.recalls.find(x => x.note.includes("מספר " + String(r.RECALL_ID).trim()));
       if (s && !E(r.TAARICH_PTICHA)) check(c, "recalls.open_date", s.note.includes("נפתח ב-" + fd(r.TAARICH_PTICHA)), s.note, "נפתח ב-" + fd(r.TAARICH_PTICHA), ""); } }
   // model recalls: the recall list's rows that name this model, as the app lists them (one entry per defect and build range, the per-car list's reach)
@@ -963,15 +974,20 @@ function compare(c, X, P) {
         }
         // (b) "checked" with a tick while a recall of this model and year has no per-car list to answer for this plate
         if (hz && knownOpen && line && !cancelled) { const open = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && ["nolist", "absent"].includes(reach(x.r)));
-          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ")); }
+          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; "));
+          // 24.12: and the other way: the amber line stands on a recall of this production year with no car in the list. Which one it is the page does not say, and its
+          // name rule knows families mine does not (a Caravelle takes a Transporter's recall): only a year with no such recall of the maker at all is an error
+          if (line.state === "unlisted") { const nol = r => fitsOf(r).fits === true && reach(r) === "nolist", mine = cands.map(x => x.r).filter(nol), any = mine.length ? mine : catRows.filter(nol);
+            check(c, "recalls.unlisted_true", any.length > 0, `${line.title.slice(0, 50)} [unlisted]`, any.length ? "(a recall of the year with no car in the list)" : "(no amber line: the maker has no such recall)", `year=${y}`);
+            if (!mine.length) AMBIG.push(`${c.id} ${sp(R.kinuy_mishari)} (${R.degem_nm}) ${y}: the amber line stands on a recall my name match does not take`); } }
         // (d) the buy tab says the same as the amber line: a row in its checks card and a flag in the buyer card, never a lone tick or "no red flags"
         // (deep audit 12/2026: a 2016 Corolla's airbag recall of 2021 with no car list). A defect with a batch still pending is the pending row's
         if (hz && knownOpen && !cancelled) {
           const pendKey = new Set(cands.filter(x => fitsOf(x.r).fits === true && ["fresh", "absent"].includes(reach(x.r))).map(x => recKey(x.r)));
           const unl = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !pendKey.has(recKey(x.r)));
           if (unl.length) { const ck = cardOf(P, "buy", /^מה נבדק/), items = ck ? ck.items : [], buyT = (P.tabs.buy || {}).text || "", ev = unl.slice(0, 4).map(x => `#${x.r.RECALL_ID} (${x.r.SHNAT_RECALL}) build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ");
-            if (ck) check(c, "recalls.checks_unlisted", items.some(t => /בלי רשימת רכבים/.test(t)), items.filter(t => /ריקול/.test(t)).join(" | ").slice(0, 120) || "(no recall row)", "a row: a recall of the production year with no car list", ev);
-            if (buyT) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with no car list", ev); } } }
+            if (ck) check(c, "recalls.checks_unlisted", items.some(t => /לא ידוע אם הרכב נכלל/.test(t)), items.filter(t => /ריקול/.test(t)).join(" | ").slice(0, 120) || "(no recall row)", "a row: a recall of the production year with which no car stands in the per-car list", ev);
+            if (buyT) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with which no car stands in the per-car list", ev); } } }
     } }
   // settlements: never for a personal import or a car off the road; the banner, the card and the checklist must agree
   { const card = cardOf(P, "recalls", /הסדר פשרה/), list = card ? card.stl : [];
@@ -994,7 +1010,8 @@ function compare(c, X, P) {
         const sh = say(ln.text.includes("ריקולים לדגם לא נבדקו"), ln.text.includes("ריקול ביבוא אישי לא תמיד מופיע ברשימה")), ex = say(noModel, imp);
         check(c, "recalls.thin_rows", sh === ex, sh, ex, why); }
       const row = ((cardOf(P, "buy", /^מה נבדק/) || {items: []}).items.find(t => /^לא נמצא ריקול פתוח/.test(t)));
-      if (row) check(c, "recalls.thin_check", thin ? row === "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : !/ברשימה לפי מספר רישוי/.test(row), row, thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח (שנפתח עד ...)", why); }
+      const wantRow = thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח";
+      if (row) check(c, "recalls.thin_check", row === wantRow, row, wantRow, why); }
     if (imp || cancelled) check(c, "settlements.scope", !list.length && !bn, `${list.length} shown`, imp ? "(none: a personal import)" : "(none: off the road)", regs);
     if (imp && !cancelled) { const said = ((P.tabs.recalls || {}).text || "").includes("הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה") || !!(P.head.line && P.head.line.text.includes("לא נבדק מול הסדרי פשרה"));
       check(c, "settlements.import_line", said, said ? "line shown" : "(none)", "הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה", ""); }
@@ -1067,7 +1084,8 @@ function compare(c, X, P) {
         check(c, "mods.checks_line", sh === ex, sh || "(no line)", ex || "(no line: the register has no change flags here)", MK.map(k => `${k}=${R[k] ?? ""}`).join(" ")); }
     check(c, "specs.engine_model", sp(spec("דגם מנוע")) === sp(R.degem_manoa || ""), spec("דגם מנוע"), R.degem_manoa || "", "");
     check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === sp(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
-    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(R.hanaa_nm, w.hanaa_nm)));
+    const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
+    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
   // licence fee: the model row's fee group, private cars only
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
@@ -1088,7 +1106,8 @@ function compare(c, X, P) {
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
       check(c, "price.borrowed_note", expN.includes(note), note ? "note shown" : "(none)", expN.map(b => b ? "note: the price of another year or type" : "(none)").join(" or "), cand.map(x => `${x.r.sug_degem || ""}/${x.r.shnat_yitzur}/${sp(x.r.ramat_gimur)}`).join(" | "));
       const vt = (g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {}).v || "";
-      check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && /\d+–\d+/.test(vt), vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", "");
+      const rng = vt.match(/(\d+)–(\d+)/);   // a range from at least one thousand up, never "1–1" (20,000 real pages, 24.12.2026)
+      check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && !!rng && +rng[1] >= 1 && +rng[2] > +rng[1], vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", "");
       // an inactive car's range is a car on the road's: the card says so (deep audit 12/2026: a car off the road since 2017 valued as one that drives)
       if (inactive && /\d+–\d+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs);
       // so is a public registration that stands: the range is a private car's (deep audit 12/2026: two taxis of 2026 valued as private cars)
