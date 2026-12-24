@@ -991,7 +991,7 @@ html.web main#out > .chead{grid-column:1/-1}
 .pm-lbl{position:relative;display:block;height:16px;margin-top:4px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}.pm-lbl span{position:absolute}
 .pmeter small{display:block;font-size:.8125rem;color:var(--muted)}
 .ctab-sum{display:flex;align-items:center;gap:16px;font-size:.875rem;font-weight:700;color:var(--muted);flex-wrap:wrap}.ctab-sum span{display:inline-flex;align-items:center;gap:6px}
-.ctable .dtab td{vertical-align:middle}.ctable .dtab .cr{display:flex;align-items:center;gap:8px}
+.ctable .dtab td{vertical-align:middle}.ctable .dtab button.lnk small{font-size:.8125rem}.ctable .dtab .cr{display:flex;align-items:center;gap:8px}
 .ctable tr.on{background:var(--soft)}@supports (color:color-mix(in srgb,red,blue)){.ctable tr.on{background:color-mix(in srgb,var(--accent) 8%,transparent)}}
 .cfab{position:fixed;z-index:13;bottom:calc(74px + env(safe-area-inset-bottom,0px));inset-inline-end:16px;height:48px;padding:0 20px 0 16px;border-radius:999px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:1rem;border:1px solid var(--line);background:var(--card);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);color:var(--accent);box-shadow:0 14px 34px -12px rgba(20,30,50,.35)}@supports (color:color-mix(in srgb,red,blue)){.cfab{background:color-mix(in srgb,var(--card) 82%,transparent)}}
 .cfab.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
@@ -8519,7 +8519,7 @@ async function loadCompareSet(items, {replace = true, at = null} = {}){
 async function loadCompareLink(code){
   let items;
   const legacy = /^W3[A-Za-z0-9\-_]{18,}$/.test(code);   // ?cmp= is base64url of a JSON array and always starts with "W3"; anything else is the readable form (a trim may hold spaces or Hebrew once the browser decoded it)
-  if (!legacy) items = code.split(",").map(x => {   // ?compare=1234567,m413.20.2019.SUN or m413.20M.2019 for a commercial model
+  if (!legacy) items = code.split(",").map(x => {   // ?compare=7654321,m413.20.2019.SUN or m413.20M.2019 for a commercial model
     if (/^m\d/.test(x)) { const [t, d0, y, ...g] = x.slice(1).split("."), dm = String(d0).match(/^(\d+)([PM])?$/i), d = dm ? dm[1] : d0; let trim = g.join("."); try { trim = decodeURIComponent(trim); } catch {} return t && d && y ? {model: {tozeret_cd: t, degem_cd: d, shnat_yitzur: y, ...(dm && dm[2] ? {sug_degem: dm[2].toUpperCase()} : {}), ...(trim ? {ramat_gimur: trim} : {})}} : null; }
     const p = digits(x); return p.length >= 5 && p.length <= 8 ? {plate: p} : null;
   }).filter(Boolean);
@@ -9434,7 +9434,7 @@ if (NEW_VISIT) track("web_visit");
 if (NEW_VISIT && (IOS_HOME || matchMedia("(display-mode: standalone)").matches)) track("home_open", {os: IS_IOS ? "ios" : "other"});
 /* web: someone opened a link from outside the site, counted once per opening: a link to a car or a comparison (s= says which kind of share it
    came from, when the link carries it), else one of our own campaign links (profile or video descriptions: utm_source=youtube, tiktok ...).
-   A link on one of our own pages, a plate kept in the address (#1234567, a bookmark) and a plate typed into a model page's form are not
+   A link on one of our own pages, a plate kept in the address (#7654321, a bookmark) and a plate typed into a model page's form are not
    arrivals from a link. No plate or personal data */
 if (!window.AndroidApp && !NAV_AGAIN && !REF_OWN && SHARE_VIA !== "bar" && SHARE_VIA !== "copy") {
   const q = new URLSearchParams(location.search), u = srcName(q.get("utm_source"));
