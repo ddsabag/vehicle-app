@@ -149,6 +149,8 @@ jobs:
         run: node .github/scripts/infra-watch.mjs --selftest
       - name: Cloudflare settings self-test (edge.json names no page; what is put back, and what is taken off again when the site does not answer)
         run: node .github/scripts/edge-settings.mjs --selftest
+      - name: Keys check self-test (every key a workflow uses is known and handed over, names only)
+        run: node .github/scripts/secrets-check.mjs --selftest
       - name: State loader self-test (a branch that cannot be read is not a first run)
         run: bash .github/scripts/last-state.sh --selftest
       - name: Flags check self-test (the flags.json judge that Site smoke test runs live)

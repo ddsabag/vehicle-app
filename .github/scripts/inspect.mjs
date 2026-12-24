@@ -18,8 +18,8 @@ for (const [pi, plate] of plates.entries()) {
     for (const v of [plate, Number(plate), plate.padStart(8, "0")]) {
       try {
         const res = await get("datastore_search", {resource_id: s.id, filters: JSON.stringify({[s.field]: v}), limit: "3"});
-        // the row with its plate and VIN masked: the log and the inspect-output branch are public
-        const row = () => JSON.stringify(res.records[0]).split(String(Number(plate))).join("#plate").replace(/"(misgeret|mispar_shilda|vin)":"[^"]*"/gi, '"$1":"#"');
+        // the row without what finds the car again (plate, VIN, engine number, row id): the log and the inspect-output branch are public
+        const row = () => JSON.stringify(res.records[0]).split(String(Number(plate))).join("#plate").replace(/"(misgeret|mispar_shilda|vin|mispar_manoa|_id)":("[^"]*"|\d+)/gi, '"$1":"#"');
         if (res.records.length) { console.log(`--- ${s.key} (${s.id}) ${s.field}=#plate -> ${res.records.length} rows`); console.log(row()); break; }
       } catch (e) { console.log(`--- ${s.key}: ${e.message}`); break; }
     }
