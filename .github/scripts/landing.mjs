@@ -2,7 +2,7 @@
 // Every page answers one search intent with its own explanation and data, and starts with a plate form that opens the
 // check on the home page (?plate=). No claims beyond what the app itself shows.
 import fs from "node:fs";
-import {brandLabel, brandKey} from "./brands.mjs";
+import {brandLabel, brandKey, makeOf} from "./brands.mjs";
 import {PF_INPUT, plateForm} from "./site-footer.mjs";
 import {recallsByMaker, recallItem, recallModels} from "./model-recalls.mjs";
 import {REC_RULE, REC_COUNT, recRate, STL_WHO, dmy} from "./page-words.mjs";
@@ -138,7 +138,7 @@ export function buildLanding(x) {
     settlements: `<a href="${SITE}check/settlements/">הסדרי פשרה</a>: הטבות והארכות אחריות של יבואנים שעשויות לחול על הרכב.`,
     "off-road": `<a href="${SITE}check/off-road/">רכב שירד מהכביש</a>: אם רישום הרכב בוטל, ומתי.`,
     plate: `<a href="${SITE}check/plate/">לוחית הרישוי</a>: מה אומרים הצבע, מספר הספרות והסיומת.`};
-  const brandPath = label => brandPage(label, models.filter(m => m.label === label).length);
+  const brandPath = label => brandPage(label, models.filter(m => m.brand === label).length);
 
   // 1. recalls
   {
@@ -311,7 +311,7 @@ export function buildLanding(x) {
      ["האם רואים תאונות לפי מספר רישוי?", "לא. תאונות ותביעות ביטוח לא מופיעות במאגרים הפתוחים. את דוח העבר הביטוחי מזמין בעל הרכב, ואת מצב הרכב בודקים במכון בדיקה."]]);
 
   // brand pages: every brand with at least two model pages (or a page already published) and a known latin slug
-  const by = new Map(); for (const m of models) (by.get(m.label) || by.set(m.label, []).get(m.label)).push(m);
+  const by = new Map(); for (const m of models) (by.get(m.brand) || by.set(m.brand, []).get(m.brand)).push(m);
   const brandUrls = {};
   // the last five recalls of the ministry's list for this maker, and where to check one car
   const makerRecalls = label => {
@@ -323,10 +323,10 @@ export function buildLanding(x) {
   };
   for (const [label, ms] of by) {
     const path = brandPage(label, ms.length); if (!path) continue;
-    const all = [...g.values()].filter(e => brandLabel(e.make) === label);
+    const all = [...g.values()].filter(e => makeOf(e.reg) === label);
     let act = 0, off = 0, rc = 0, rcn = 0, exp = 0; const years = {};
     for (const e of all) for (const [yr, t] of Object.entries(e.y)) { act += t.act; off += t.off; rc += t.rc; rcn += t.rcn; years[yr] = (years[yr] || 0) + t.act; const n = NAT[yr]; if (n && n.act + n.off) exp += (t.act + t.off) * n.off / (n.act + n.off); }
-    const st = stats.filter(s => s.m.label === label).sort((a, b) => b.act - a.act);
+    const st = stats.filter(s => s.m.brand === label).sort((a, b) => b.act - a.act);
     const offRel = exp >= 30 ? off / exp : null, whole = brandCars(label);
     if (whole) [act, off] = whole;   // the brand's cars, also of the names too rare for modelstats.json
     const rel = r => { const d = Math.round((r - 1) * 100); return Math.abs(d) < 5 ? "בקירוב כמו הממוצע" : `${Math.abs(d)}% ${d < 0 ? "פחות" : "יותר"} מהממוצע`; };
