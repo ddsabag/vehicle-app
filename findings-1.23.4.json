@@ -1,0 +1,1535 @@
+[
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/empty/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/empty/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/empty/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "tab-recalls",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/empty/web-390/light",
+  "step": "plus",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "tab-buy",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/empty/web-390/light",
+  "step": "compare-back",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/empty/web-390/light",
+  "step": "check-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "tab-file",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "tab-specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/empty/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "tab-overview",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "settings-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/empty/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "menu",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "menu-close",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "covered",
+  "run": "check/empty/web-390/light",
+  "step": "to-cars",
+  "msg": "the bottom bar covers \"© 2026 לוחית\" at the end of cars"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "models-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/empty/web-390/light",
+  "step": "escape",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "settings-close",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "back-to-car",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "market",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/empty/web-390/light",
+  "step": "cars-dark",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/empty/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "market-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "bulk",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "bulk-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/empty/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/empty/web-390/light",
+  "step": "bulk-search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "covered",
+  "run": "back-chain/empty/web-390/light",
+  "step": "cars",
+  "msg": "the bottom bar covers \"© 2026 לוחית\" at the end of cars"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/empty/web-390/light",
+  "step": "reload-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "back-1",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/empty/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "owner/owner/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "back-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/empty/web-390/light",
+  "step": "reload-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/empty/web-390/light",
+  "step": "back-3",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "owner/owner/web-390/light",
+  "step": "file",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/empty/web-390/light",
+  "step": "back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "title-moved",
+  "run": "reload/empty/web-390/light",
+  "step": "alerts",
+  "msg": "the screen title moves between cars and alerts: [245,16,129,37] 28px → [279,19,95,31] 28px"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "settings-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "owner/owner/web-390/light",
+  "step": "docs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "owner/owner/web-390/light",
+  "step": "docs-back",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "settings-close",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/owner/web-390/light",
+  "step": "cars-dark",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "tab-recalls",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "tab-buy",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/one/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "tab-file",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/one/web-390/light",
+  "step": "plus",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo/one/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "tab-specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/one/web-390/light",
+  "step": "check-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo/one/web-390/light",
+  "step": "plus",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "settings-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "tab-overview",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/one/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "menu",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "menu-close",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo/one/web-390/light",
+  "step": "undo",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "settings-close",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo/one/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "back-to-car",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo-file/one/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/one/web-390/light",
+  "step": "cars-dark",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo-file/one/web-390/light",
+  "step": "plus",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/one/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo-file/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "home-sheet/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo-file/one/web-390/light",
+  "step": "file",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "file-door/one/web-390/light",
+  "step": "door",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus-undo-file/one/web-390/light",
+  "step": "undo",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "scroll",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "file-door/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "open",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "file-door/one/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "home-sheet/one/web-390/light",
+  "step": "beside",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "arrow-back",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "home-sheet/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "alerts-open",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/one/web-390/light",
+  "step": "compare-back",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "recent",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "home-sheet/one/web-390/light",
+  "step": "once",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/one/web-390/light",
+  "step": "escape",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/one/web-390/light",
+  "step": "search-again",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "models-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "go-offline",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "market",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "market-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "fake-door/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "nick",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "bulk",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "fake-door/one/web-390/light",
+  "step": "door",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "mine",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "behind",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "bulk-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "fake-door/one/web-390/light",
+  "step": "to-list",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/one/web-390/light",
+  "step": "bulk-search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "service",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "fake-door/one/web-390/light",
+  "step": "door-buy",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "fake-door/one/web-390/light",
+  "step": "pdf-free",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "online",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "km",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "policy",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "offline/one/web-390/light",
+  "step": "check-again",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "policy-date",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "registry-500/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "registry-500/one/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "look",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "reopen",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "back-1",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "cars-kept",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/one/web-390/light",
+  "step": "reload-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "back-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "car-kept",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/one/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/one/web-390/light",
+  "step": "back-3",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/one/web-390/light",
+  "step": "reload-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/one/web-390/light",
+  "step": "back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "file-kept",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "slow-leave/one/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "slow-leave/one/web-390/light",
+  "step": "behind",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "keeps/one/web-390/light",
+  "step": "alerts-kept",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "slow-leave/one/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "slow-leave/one/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "tab-recalls",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "tab-buy",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "settings-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "tab-file",
+  "msg": "label on two lines on car: 1לפני שנפגשים · 2ליד הרכב · 3לפני שמשלמים · 4ביום ההעברה · דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/many/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "tab-specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/many/web-390/light",
+  "step": "plus",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "scroll",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "tab-overview",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "open",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "covered",
+  "run": "saved/many/web-390/light",
+  "step": "open",
+  "msg": "the bottom bar covers \"© 2026 לוחית\" at the end of car"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "menu",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/many/web-390/light",
+  "step": "check-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "settings-close",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "menu-close",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "plus/many/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tour/many/web-390/light",
+  "step": "cars-dark",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "arrow-back",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "to-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "back-to-car",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "alerts-open",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "check/many/web-390/light",
+  "step": "arrow",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "home",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "recent",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare/many/web-390/light",
+  "step": "compare-back",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "saved/many/web-390/light",
+  "step": "search-again",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "compare-esc/many/web-390/light",
+  "step": "escape",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "models-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "market",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "unsave-keeps/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "market-back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "check",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "bulk",
+  "msg": "label on two lines on sub: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "unsave-keeps/many/web-390/light",
+  "step": "remove",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/many/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "specs",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "bulk-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "unsave-keeps/many/web-390/light",
+  "step": "undo",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/many/web-390/light",
+  "step": "reload-cars",
+  "msg": "label on two lines on cars: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "tools/many/web-390/light",
+  "step": "bulk-search",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "unsave-keeps/many/web-390/light",
+  "step": "star-off",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "back-1",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/many/web-390/light",
+  "step": "alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "unsave-keeps/many/web-390/light",
+  "step": "star-on",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "back-2",
+  "msg": "label on two lines on car: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/many/web-390/light",
+  "step": "reload-alerts",
+  "msg": "label on two lines on alerts: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "back-chain/many/web-390/light",
+  "step": "back-3",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ },
+ {
+  "sev": "warn",
+  "kind": "wrap",
+  "run": "reload/many/web-390/light",
+  "step": "back",
+  "msg": "label on two lines on home: דגמים נפוצים בישראל"
+ }
+]
