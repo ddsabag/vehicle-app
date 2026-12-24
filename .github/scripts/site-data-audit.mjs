@@ -615,8 +615,12 @@ function compare(c, X, P) {
       const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(r.t));
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", ""); } }
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
-  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
-    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
+  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/(?:ריקולים פתוחים לכל 1,000 רכבים|רכבים עם ריקול פתוח, מכל 1,000)\s*([\d.]+)/);
+    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", "");
+    // 24.12: the typical km is read at the yearly test, and a private car has its first one after three years: no such figure for a year most of whose cars
+    // had none yet (47,000 km was shown as typical of the cars of 2025). The year whose middle is three years ago is the last one with a figure
+    const lim = (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(new Date(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`)), k = all.match(/ק״מ אופייני בטסט האחרון\s*([\d,]+)|הק״מ האופייני בטסט הוא כ-([\d,]+)/);
+    if (N(R.shnat_yitzur) > lim) check(c, "stats.typical_km", !k, k ? `typical km ${k[1] || k[2]}` : "(none)", "(none: most cars of this year had no yearly test yet)", `shnat_yitzur=${R.shnat_yitzur}, last year with a figure ${lim}`); }
   { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
     const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
@@ -905,7 +909,12 @@ function compare(c, X, P) {
         }
         // (b) "checked" with a tick while a recall of this model and year has no per-car list to answer for this plate
         if (hz && knownOpen && line && !cancelled) { const open = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && ["nolist", "absent"].includes(reach(x.r)));
-          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ")); }
+          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; "));
+          // 24.12: and the other way: the amber line stands on a recall of this production year with no car in the list. Which one it is the page does not say, and its
+          // name rule knows families mine does not (a Caravelle takes a Transporter's recall): only a year with no such recall of the maker at all is an error
+          if (line.state === "unlisted") { const nol = r => fitsOf(r).fits === true && reach(r) === "nolist", mine = cands.map(x => x.r).filter(nol), any = mine.length ? mine : catRows.filter(nol);
+            check(c, "recalls.unlisted_true", any.length > 0, `${line.title.slice(0, 50)} [unlisted]`, any.length ? "(a recall of the year with no car in the list)" : "(no amber line: the maker has no such recall)", `year=${y}`);
+            if (!mine.length) AMBIG.push(`${c.id} ${sp(R.kinuy_mishari)} (${R.degem_nm}) ${y}: the amber line stands on a recall my name match does not take`); } }
         // (d) the buy tab says the same as the amber line: a row in its checks card and a flag in the buyer card, never a lone tick or "no red flags"
         // (deep audit 12/2026: a 2016 Corolla's airbag recall of 2021 with no car list). A defect with a batch still pending is the pending row's
         if (hz && knownOpen && !cancelled) {
@@ -931,7 +940,8 @@ function compare(c, X, P) {
     if (!X.errs.import && !P.head.errs.includes("import")) { const noModel = E(R.tozeret_cd) || E(R.degem_cd), thin = noModel || imp, why = [noModel && "no model code", imp && "personal import"].filter(Boolean).join(", ") || "model code, official import";
       const TH = "אין ריקול פתוח ברשימה לפי מספר רישוי", say = (a, b) => [a && "model recalls not checked", b && "an import not always listed"].filter(Boolean).join(", ") || "(neither row)";
       if (ln && ln.state !== "cached") {
-        if (ln.state !== "warn") check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
+        // (the amber line on a recall of the year with no car in the list is said of any car, an import too: recalls.unlisted_true looks at it)
+        if (!/^(warn|unlisted)$/.test(ln.state)) check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
         const sh = say(ln.text.includes("ריקולים לדגם לא נבדקו"), ln.text.includes("ריקול ביבוא אישי לא תמיד מופיע ברשימה")), ex = say(noModel, imp);
         check(c, "recalls.thin_rows", sh === ex, sh, ex, why); }
       const row = ((cardOf(P, "buy", /^מה נבדק/) || {items: []}).items.find(t => /^לא נמצא ריקול פתוח/.test(t)));

@@ -4786,7 +4786,7 @@ function tabRecalls(D){
   else if (car && !stl.length) row(SETTLEMENTS.length, SETTLEMENTS.length ? "לא נמצא הסדר פשרה מוכר לדגם ולשנתון" : "רשימת הסדרי הפשרה לא נטענה כרגע");
   const above = D.recalls.length || stl.length || check;
   const src = [plateView && `ריקולים פתוחים: ${REC_RULE} ריקולים חדשים יותר מופיעים כאן לפי הדגם.`,
-    car && !D.importKind && !stl.length && stlActive() && `הסדרי פשרה: נבדקו מול ${stlActive()} הסדרים פעילים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה.`].filter(Boolean);
+    car && !D.importKind && !stl.length && stlActive() && `הסדרי פשרה: נבדקו מול ${stlActive()} הסדרים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה.`].filter(Boolean);
   if (rows.length || src.length) html.push(card(above ? "בדקנו גם" : `מה נבדק (${rows.length === 1 ? "בדיקה אחת" : rows.length + " בדיקות"})`, "check", rows.some(r => r.includes("ins warn")) ? "amber" : "green",
     `${rows.length ? `<ul class="insights plain">${rows.join("")}</ul>` : ""}${src.length ? `<p class="note">${src.join("<br>")}</p>` : ""}${D.recalls.length || check ? "" : btn}`));
   // the model's recall history: on a model's page and model searches only (checkLine says why a car page has none)
@@ -5134,7 +5134,7 @@ function buySteps(D, print){
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${trailer ? "בשלדה, בסרן או בוו החיבור" : `${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה`}. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
        ${fdBox(D, "institutes")}<form class="msearch" data-insp><input id="inspCity" placeholder="עיר, למשל חולון" value="${esc(setting("inspCity", ""))}" aria-label="עיר"><button type="submit" class="go sm" aria-label="חיפוש">${ico("search")}</button></form>
        <div id="inspRes" style="margin-top:10px"></div></div>`],
-    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> לרוב מחליפים אחרי 30 עד 36 חודשים. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li><b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
+    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li><b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
     6: ["לפני התשלום", `${day}<p class="note"><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
     after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב.</p>
        ${lk("https://car.cma.gov.il/", "doc", `השוואת<span class="lk-x"> מחירי</span> ביטוח חובה`)}</div></li>`,
@@ -7748,14 +7748,18 @@ function loadModelStats(){
   })());
 }
 const msKey = D => D && D.v && D.v.tozeret_cd && D.v.kinuy_mishari ? D.v.tozeret_cd + "|" + String(D.v.kinuy_mishari).trim().toUpperCase() : null;
+// the typical km comes from the yearly test, and a private car has its first one after three years (a hire or leasing car after two): until then the few
+// readings are of cars that drive a lot, or of a day of delivery (47,000 km for all cars of 2025, 48,800 for one hybrid of 2025, 200 for another), and a
+// new car with 12,000 km was marked good or bad against them (24.12.2026). The same rule as KM_MAX in pages.mjs; it moves by itself
+const kmMaxYear = () => { const d = new Date(`${String((MSTATS || {}).updated || new Date().toISOString()).slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 42); return d.getUTCFullYear(); };
 function msCohort(D){
   if (!MSTATS || D.kind === "model") return null;
   const t = msFold(D), y = num(D.v.shnat_yitzur);
   // the folded count covers every version of the base model (CIVIC HYBRID counts all CIVIC): fam names that group when it is wider than the car's own name
   const fam = normModel(D.v.kinuy_mishari), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
-  if (t && t.n + t.c >= POP_MIN) return {n: t.n, c: t.c, km: t.kW ? Math.round(t.kS / t.kW) : null, own: t.oW ? t.oS / t.oW : null, rec: t.n ? t.rS / t.n : 0, year: y, fam: fam !== own ? fam : ""};
+  if (t && t.n + t.c >= POP_MIN) return {n: t.n, c: t.c, km: t.kW && y <= kmMaxYear() ? Math.round(t.kS / t.kW) : null, own: t.oW ? t.oS / t.oW : null, rec: t.n ? t.rS / t.n : 0, year: y, fam: fam !== own ? fam : ""};
   const k = msKey(D), m = k && MSTATS.m[k], row = m && y && m.y[y];
-  return row ? {n: row[0], c: row[1], km: row[2], own: row[3], rec: row[4], year: y} : null;
+  return row ? {n: row[0], c: row[1], km: y <= kmMaxYear() ? row[2] : null, own: row[3], rec: row[4], year: y} : null;
 }
 function msYearAvg(y){
   if (!MSTATS) return null;
@@ -7816,7 +7820,7 @@ function msCard(D){
   // the rate counts the per-car list, which runs only to its horizon: no rate when the list did not answer for this car, or for a year still built
   // after it (data truth 11/2026: 0.0 for a 2025 model a new recall covers whole)
   const hz = recallHz(catMetaV), hzY = recallYear(hz.d);
-  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["ריקולים פתוחים לכל 1,000 רכבים", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, vs(c.rec, avg.rec)]);
+  if (avg && c.n >= POP_MIN && !D.recallUnknown && !(hzY && c.year >= hzY)) rows.push(["רכבים עם ריקול פתוח, מכל 1,000", c.rec.toFixed(c.rec < 10 ? 1 : 0), `בממוצע לשנתון: ${avg.rec.toFixed(avg.rec < 10 ? 1 : 0)}. נספרים רכבים שלא תוקנו יותר מחצי שנה`, vs(c.rec, avg.rec)]);
   const model = rows.filter(r => !r[4]), good = model.filter(r => r[3] === "ok").length, bad = model.filter(r => r[3] === "bad").length;
   const verdict = !avg ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב."
     : good ? (good === model.length ? "הדגם הזה, בשנתון הזה, טוב מהממוצע בכל המדדים." : "בסך הכול הדגם הזה טוב מהממוצע.")
@@ -8122,7 +8126,7 @@ function bulkTable(running, total){
   return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>בלי ממצא</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נמצאו</div>` : ""}${unc ? `<div><b>${unc}</b>לא נבדקו</div>` : ""}</div>
     <table class="dtab"><tr><th>לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
-    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. הטבלה בודקת טסט, ריקולים ומצב הרישום. מספר ידיים, ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב, ומצב מכני ותאונות לא נבדקים.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
+    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. מספר ידיים, ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
   if (land) setLand(false, false);
