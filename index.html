@@ -6484,6 +6484,14 @@ async function snapFast(el, ratio, bg){
 }
 /* Paints the laid-out report straight onto a canvas. The browser has already worked out every position, so each box, border and line of text is only drawn,
    with no SVG photograph of the page: a phone needs tens of milliseconds where the snapshot needed seconds. */
+/* roundRect came to Safari in 16.0 and to Chrome's engine in 99: without it an iPhone on iOS 15 got no share picture, and a PDF with no cover page.
+   The radii are read as the standard reads them: one for all, or top left, top right, bottom right, bottom left, shrunk together when a side is too short */
+for (const P of [window.Path2D, window.CanvasRenderingContext2D]) if (P && !P.prototype.roundRect) P.prototype.roundRect = function(x, y, w, h, r){
+  const a = Array.isArray(r) ? r : [r], q = [a[0], a[1] ?? a[0], a[2] ?? a[0], a[3] ?? a[1] ?? a[0]].map(v => Math.max(0, +v || 0));
+  const k = Math.min(1, ...[[w, q[0] + q[1]], [h, q[1] + q[2]], [w, q[2] + q[3]], [h, q[3] + q[0]]].map(([side, sum]) => sum ? side / sum : 1)), [tl, tr, br, bl] = q.map(v => v * k);
+  this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.arcTo(x + w, y, x + w, y + tr, tr); this.lineTo(x + w, y + h - br); this.arcTo(x + w, y + h, x + w - br, y + h, br);
+  this.lineTo(x + bl, y + h); this.arcTo(x, y + h, x, y + h - bl, bl); this.lineTo(x, y + tl); this.arcTo(x, y, x + tl, y, tl); this.closePath(); this.moveTo(x, y);
+};
 /* simple line icons (paths, circles, rectangles) are drawn as vectors; anything more elaborate falls back to a decoded picture */
 function iconPainter(s, color){
   const vb = (s.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(isNaN) || !vb[2] || !vb[3]) return null;
