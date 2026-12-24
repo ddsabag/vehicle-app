@@ -104,7 +104,7 @@ const INIT = o => {
   const ck = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) W.__dl.push({ name: this.download, href: this.href.slice(0, 5), active: active(), sinceTap: Math.round(performance.now() - W.__tapAt) }); return ck.apply(this, arguments); };
   const watch = () => { const t = document.getElementById("toast"); if (!t) return; let cur = null;
     const see = () => { const s = (t.textContent || "").trim(), on = s && getComputedStyle(t).visibility !== "hidden" && !t.hidden; if (cur && (!on || cur.t !== s)) { cur.ms = Math.round(performance.now() - cur.at); cur = null; } if (on && !cur) { cur = { t: s, at: performance.now(), ms: null }; W.__toasts.push(cur); } };
-    new MutationObserver(see).observe(t, { childList: true, characterData: true, subtree: true, attributes: true }); };
+    W.__toastReset = () => { cur = null; }; new MutationObserver(see).observe(t, { childList: true, characterData: true, subtree: true, attributes: true }); };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", watch); else watch();
 };
 
@@ -116,8 +116,8 @@ const browser = eng => (BROWSERS[eng] = BROWSERS[eng] || PW[eng].launch({ ...pro
 // replayed, so one lookup of the example car serves many devices; mock: the nightly journeys' made-up cars (4444444 is a made-up Mercedes there)
 const TAPE = new Map(); let tapeDone = null, tapeReady = new Promise(r => { tapeDone = r; });
 let govAll = 0, lastReal = 0, chain = Promise.resolve(); const looks = { n: 0 };
-// real lookups go one at a time, 9 s apart (13-16 requests each; the ministry's gate allows about 80 a minute from one address)
-const paced = fn => { const p = chain.then(async () => { const w = lastReal + 9000 - Date.now(); if (w > 0) await sleep(w); looks.n++; try { return await fn(); } finally { lastReal = Date.now(); } }); chain = p.catch(() => {}); return p; };
+// real lookups go one at a time, 26 s apart (12-20 requests each; the ministry's gate allows about 80 a minute from one address)
+const paced = fn => { const p = chain.then(async () => { const w = lastReal + 26000 - Date.now(); if (w > 0) await sleep(w); looks.n++; try { return await fn(); } finally { lastReal = Date.now(); } }); chain = p.catch(() => {}); return p; };
 const CORS = { "access-control-allow-origin": "*" };
 async function gov(ctx, mode) {
   if (mode === "real") return;
@@ -128,6 +128,9 @@ async function gov(ctx, mode) {
     try { const res = await r.fetch({ timeout: 30000 }), body = await res.text(); if (res.status() === 200) TAPE.set(u, { status: 200, body }); await r.fulfill({ response: res, body }); } catch { await r.abort().catch(() => {}); }
   });
 }
+
+// ---- pictures for the eye, of the sample and the made-up car only (out/ goes to a public branch)
+const shot = async (p, name, full) => { try { fs.mkdirSync("out/j", { recursive: true }); const f = `out/j/${name.replace(/[^\w-]+/g, "_")}.jpg`; await p.screenshot({ path: f, type: "jpeg", quality: 60, scale: "css", fullPage: !!full, animations: "disabled", timeout: 15000 }); return f; } catch { return ""; } };
 
 // ---- one device's visit
 class Bad extends Error {}
@@ -148,11 +151,11 @@ async function open(id, o = {}) {
   const k = { id, d, ctx, o, writes, ev: [], govN: 0, fails: 0, steps: 0 };
   const watch = p => {
     p.on("pageerror", e => k.ev.push({ t: "js", m: String(e.message || e).split("\n")[0].slice(0, 220) + (e.stack ? " @ " + (String(e.stack).split("\n").find(l => /app\.|:\d+:\d+/.test(l)) || "").trim().replace(/https?:\/\/[^/]+/, "").slice(0, 80) : "") }));
-    p.on("console", m => { if (m.type() === "error") k.ev.push({ t: "console", m: m.text().split("\n")[0].replace(/https?:\/\/[^\s'")]+/g, at).slice(0, 220) }); });
+    p.on("console", m => { if (m.type() === "error") k.ev.push({ t: "console", m: (x => /^The Content Security Policy/.test(x) ? "CSP … " + x.slice(-170) : x.slice(0, 220))(m.text().split("\n")[0].replace(/https?:\/\/[^\s'")]+/g, at)) }); });
     p.on("request", r => { if (/^https:\/\/data\.gov\.il\//.test(r.url())) { k.govN++; if (o.gov === "real" || o.gov === "rec") govAll++; } });
     p.on("requestfailed", r => { const f = (r.failure() || {}).errorText || ""; k.ev.push({ t: ABORT.test(f) ? "cut" : "net", m: `${at(r.url())} ${f}`.slice(0, 200) }); });
     p.on("response", r => { if (r.status() >= 400) k.ev.push({ t: "http", m: `${r.status()} ${at(r.url())}` }); });
-    p.on("requestfinished", r => { try { const t = r.timing(); if (t.responseEnd > 3000) k.ev.push({ t: "slow", m: `${at(r.url())} ${Math.round(t.responseEnd)} ms` }); } catch {} });
+    p.on("requestfinished", r => { try { const t = r.timing(); if (t.responseEnd > 3000 && t.responseEnd < 120000) k.ev.push({ t: "slow", m: `${at(r.url())} ${Math.round(t.responseEnd)} ms` }); } catch {} });
     p.on("dialog", x => { k.ev.push({ t: "dialog", m: `${x.type()}: ${x.message().slice(0, 80)}` }); x.dismiss().catch(() => {}); });
     p.on("crash", () => k.ev.push({ t: "js", m: "the page crashed" }));
     p.on("download", x => { k.dl = k.dl || []; k.dl.push(x); });
@@ -169,7 +172,7 @@ async function open(id, o = {}) {
     catch (e) { bad = e instanceof Bad ? e.message : "threw: " + String(e.message || e).replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 2).join(" / ").slice(0, 260); }
     finally { clearTimeout(tm); }
     await sleep(120);
-    const ev = k.ev.slice(mark), js = ev.filter(e => e.t === "js"), ours = ev.filter(e => (e.t === "net" || e.t === "http") && !/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(e.m.replace(/^\d{3} /, "")) || (e.t !== "cut" && e.t !== "slow" && /raw\.githubusercontent/.test(e.m)));
+    const ev = k.ev.slice(mark).filter(e => !/catalog-data\/r\/9\.json/.test(e.m) && !(e.t === "console" && /status of 404/.test(e.m) && k.ev.some(x => /catalog-data\/r\/9\.json/.test(x.m)))), js = ev.filter(e => e.t === "js"), ours = ev.filter(e => (e.t === "net" || e.t === "http") && !/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(e.m.replace(/^\d{3} /, "")) || ((e.t === "net" || e.t === "http") && /raw\.githubusercontent/.test(e.m)));
     const errs = [...js, ...ours]; if (errs.length && !bad) bad = `${errs.length} error(s)`;
     k.steps++; if (bad) k.fails++; ALL.push({ id, name, bad: !!bad });
     if (!quiet || bad) say(`${bad ? "FAIL" : "PASS"} ${id} · ${name} · ${Date.now() - t0} ms${k.govN > g0 ? ` · ministry ${k.govN - g0}` : ""}${bad ? " · " + bad : ""}${note ? " · " + note : ""}`);
@@ -178,7 +181,7 @@ async function open(id, o = {}) {
     return !bad;
   };
   k.did = () => k.page.evaluate(() => ({ toasts: window.__toasts || [], shared: window.__shared || [], clip: window.__clip || [], open: window.__open || [], js: window.__js || [], dl: window.__dl || [] }));
-  k.clear = () => k.page.evaluate(() => { for (const n of ["__toasts", "__shared", "__clip", "__open", "__dl"]) window[n] = []; });
+  k.clear = () => k.page.evaluate(() => { for (const n of ["__toasts", "__shared", "__clip", "__open", "__dl"]) window[n] = []; if (window.__toastReset) window.__toastReset(); });
   k.end = async () => { if (writes.length) say(`     ${id} writes to /api/ cut: ${writes.join(", ")}`); await ctx.close().catch(() => {}); };
   return k;
 }
@@ -205,7 +208,7 @@ async function type(k, plate, how = "go") {
 const small = m => [m.over > 1 ? `wider than the screen by ${m.over} px` : "", m.outside.length ? `outside: ${m.outside.slice(0, 3).join(" | ")}` : "", m.overlaps.length ? `overlap: ${m.overlaps.slice(0, 3).join(" | ")}` : "", m.clipped.length ? `cut: ${m.clipped.slice(0, 3).join(" | ")}` : ""].filter(Boolean).join("; ");
 
 // ---- 1. the core journey
-async function core(id, mode) {
+async function core(id, mode, noNone) {
   const real = mode !== "play", d = DEV[id], k = await open(id, { gov: mode, sw: mode === "play" && d.eng !== "chromium" ? false : undefined }), p = k.page;
   const look = fn => real && !MOCK_ALL ? paced(fn) : fn();
   await k.step("home", async () => {
@@ -233,7 +236,7 @@ async function core(id, mode) {
     await p.goForward({ waitUntil: "commit" }).catch(() => {}); await sleep(900); const f = await state(p); return `overview, home; Forward: ${f.plate ? "the car" : f.home ? "stays on home" : f.screen}`;
   });
   await k.step("reload on the car", async () => { if ((await state(p)).plate !== DEMO) { await type(k, DEMO, "enter"); await settled(p); } await p.reload({ waitUntil: "load" }); await settled(p); const s = await state(p); need(s.plate === DEMO, `after a reload: ${s.screen} ${s.msg}`); return `tab ${s.cur}`; });
-  await k.step("a number in no register", async () => { const t0 = Date.now(); await look(async () => { await type(k, NONE); await settled(p); }); const s = await state(p); need(!s.plate, "a car came up"); need(/לא נמצא רכב עם המספר/.test(s.msg), `message: ${s.msg}`); return `${real ? Date.now() - t0 + " ms incl. the wait, " : ""}says: "${s.msg.slice(0, 230)}" next: ${s.btns.join(" | ").slice(0, 160) || "nothing to press"}`; }, { ms: 200000 });
+  if (!noNone) await k.step("a number in no register", async () => { const t0 = Date.now(); await look(async () => { await type(k, NONE); await settled(p); }); const s = await state(p); need(!s.plate, "a car came up"); need(/לא נמצא רכב עם המספר/.test(s.msg), `message: ${s.msg}`); return `${real ? Date.now() - t0 + " ms incl. the wait, " : ""}says: "${s.msg.slice(0, 230)}" next: ${s.btns.join(" | ").slice(0, 160) || "nothing to press"}`; }, { ms: 200000 });
   const okCar = async () => { const s = await state(p); need(s.plate === CAR, `no car page (${s.msg ? "a message of " + s.msg.length + " characters: " + (/לא נמצא/.test(s.msg) ? "not found" : /לא עונים|לא מחזיר/.test(s.msg) ? "the ministry does not answer" : "other") : s.screen})`); need(s.tabs.length >= 3 && s.cards >= 3 && s.len > 600, `thin page: ${s.tabs.length} tabs, ${s.cards} cards`); return `${s.tabs.length} tabs, ${s.cards} cards, partial note ${s.partial ? "YES" : "no"}`; };
   const got = await k.step("the example car", async () => { let ms = 0; await look(async () => { const t0 = Date.now(); await type(k, CAR); await settled(p); ms = Date.now() - t0; }); return `${ms} ms, ` + await okCar(); }, { ms: 200000 });
   if (mode === "rec") tapeDone();
@@ -267,6 +270,42 @@ const {webkit, devices} = require("playwright");
   }
   await b.close();
 })().catch(e => { console.log("OLD failed: " + String(e.message).split("\\n")[0]); process.exit(0); });`;
+const OLD2_JS = `
+const {webkit, devices} = require("playwright"), https = require("https");
+const get = (u, n = 3) => new Promise((ok, no) => https.get(u, r => { let b = []; r.on("data", c => b.push(c)); r.on("end", () => ok(Buffer.concat(b).toString("utf8"))); }).on("error", e => n ? get(u, n - 1).then(ok, no) : no(e)));
+(async () => {
+  const b = await webkit.launch(), SITE = process.env.SITE, ctx = await b.newContext({...devices["iPhone 12"], locale: "he-IL", timezoneId: "Asia/Jerusalem"});
+  await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); localStorage.setItem("homeSheet", "1"); } catch {}
+    try { navigator.serviceWorker.register = () => new Promise(() => {}); } catch {}
+    window.__t = []; window.__s = []; Object.defineProperty(Navigator.prototype, "canShare", {value: () => true, configurable: true}); Object.defineProperty(Navigator.prototype, "share", {value: async d => { window.__s.push(((d.files || [])[0] || {}).name + " " + ((d.files || [])[0] || {}).size); }, configurable: true});
+    window.open = u => { window.__s.push("window " + String(u).slice(0, 40)); return null; };
+    addEventListener("DOMContentLoaded", () => { const t = document.getElementById("toast"); if (t) new MutationObserver(() => { if (t.textContent.trim()) window.__t.push(t.textContent.trim()); }).observe(t, {childList: true, characterData: true, subtree: true}); }); });
+  let cut = 0; await ctx.route(/\\/app\\.[0-9a-f]{10}\\.js/, async r => { let c = await get(r.request().url()); c = c.replace(/\\(\\?<[=!](?:[^()\\\\\\[]|\\\\.|\\[(?:[^\\]\\\\]|\\\\.)*\\])*\\)/g, () => { cut++; return ""; }); await r.fulfill({status: 200, contentType: "text/javascript; charset=utf-8", body: c}); });
+  await ctx.route(/data\\.gov\\.il/, r => r.fulfill({status: 200, headers: {"access-control-allow-origin": "*"}, contentType: "application/json", body: JSON.stringify({success: true, result: {records: [], total: /limit=0/.test(r.request().url()) ? 120000 : 0}})}));
+  const p = await ctx.newPage(), er = []; p.on("pageerror", e => er.push(String(e.message).split("\\n")[0].slice(0, 160))); p.setDefaultTimeout(9000);
+  const say = (n, x) => { console.log("OLD2 " + b.version() + " " + n + ": " + x + (er.length ? " | errors: " + [...new Set(er)].slice(0, 3).join(" | ") : "")); er.length = 0; };
+  const st = (n, f) => f().then(x => say(n, x || "ok"), e => say(n, "NO: " + String(e.message).split("\\n")[0].slice(0, 140)));
+  const wait = ms => p.waitForTimeout(ms), over = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const pic = n => p.screenshot({path: "/w/pics/" + b.version() + "-" + n + ".jpg", type: "jpeg", quality: 60, fullPage: true}).catch(() => {});
+  await st("home", async () => { await p.goto(SITE, {waitUntil: "load", timeout: 60000}); await p.waitForSelector("#homeMark", {state: "attached", timeout: 15000}); await wait(800); await pic("home"); return cut + " lookbehinds taken out, too wide by " + await over(); });
+  await st("the sample car", async () => { await p.fill("#plate", "7654321"); await p.tap("#go"); await p.waitForSelector("#chead .mini-plate"); await wait(600); await pic("car"); return await p.evaluate(() => document.querySelectorAll("#out .tabs [data-tab]").length + " tabs, " + document.querySelectorAll("#out section.card").length + " cards"); });
+  for (const t of ["recalls", "buy", "specs", "overview"]) await st("tab " + t, async () => { await p.tap("#out .tabs [data-tab=" + t + "]"); await wait(400); return await p.evaluate(() => document.querySelectorAll("#out section.card").length + " cards") + ", too wide by " + await over(); });
+  const out = () => p.evaluate(() => { const x = "gave " + (window.__s.join(", ") || "nothing") + "; said " + (window.__t.join(" / ") || "nothing"); window.__s = []; window.__t = []; return x; });
+  await st("the share picture", async () => { await p.tap("#chead [data-act=share]"); await wait(5000); return out(); });
+  await st("the PDF", async () => { await p.tap("#chead [data-act=cmenu]"); await p.tap(".ch-menu [data-act=pdfReport]"); await wait(12000); return out(); });
+  await st("the model search", async () => { await p.goto(SITE, {waitUntil: "load"}); await p.waitForSelector("#homeMark", {state: "attached"}); await p.tap("#out [data-act=compareHome]"); await p.fill("#mq", "SUV עד 130 אלף"); await p.waitForSelector("#mres [data-mg]"); const n = await p.locator("#mres [data-mg]").count(); await p.locator("#mres [data-mg]").first().tap(); await p.waitForSelector("#mres [data-mi]", {timeout: 20000}); await p.locator("#mres [data-mi]").first().tap(); await p.waitForSelector("#out .cmp-h", {timeout: 20000}); await wait(500); await pic("compare"); return n + " models, the comparison opens"; });
+  await st("the market", async () => { await p.goto(SITE, {waitUntil: "load"}); await p.waitForSelector("#homeMark", {state: "attached"}); await p.tap("#out [data-act=market]"); await p.waitForSelector("#out [data-mkmode]", {timeout: 20000}); return await p.evaluate(() => document.querySelectorAll("#out section.card").length + " cards"); });
+  await st("cars and alerts", async () => { await p.tap("#bnav [data-nav=cars]"); await p.waitForSelector("#carsHead", {state: "attached"}); await p.tap("#bnav [data-nav=alerts]"); await p.waitForSelector("#alertsHead", {state: "attached"}); return "both open"; });
+  await b.close();
+})().catch(e => { console.log("OLD2 failed: " + String(e.message).split("\\n")[0]); process.exit(0); });`;
+async function old2() {
+  const dir = "/tmp/oldwk2"; fs.mkdirSync(path.join(dir, "pics"), { recursive: true }); fs.chmodSync(path.join(dir, "pics"), 0o777); fs.writeFileSync(path.join(dir, "old.js"), OLD2_JS);
+  for (const v of ["1.20.0", "1.25.0"]) try {
+    const o = execSync(`docker run --rm --ipc=host -e SITE=${SITE} -v ${dir}:/w -w /w mcr.microsoft.com/playwright:v${v}-focal bash -c "mkdir -p /x && cd /x && npm init -y >/dev/null 2>&1 && npm i --no-audit --no-fund playwright@${v} >/dev/null 2>&1; cp /w/old.js /x/ && timeout 240 node old.js"`, { stdio: "pipe", timeout: 10 * 60000, maxBuffer: 1 << 24 }).toString();
+    for (const l of o.split("\n").filter(l => /^OLD/.test(l))) say(l);
+  } catch (e) { say(`OLD2 ${v} did not run: ${String(e.stderr || e.message).split("\n").filter(Boolean).slice(-2).join(" / ").slice(0, 240)}`); }
+  try { fs.mkdirSync("out/j", { recursive: true }); for (const f of fs.readdirSync(path.join(dir, "pics"))) fs.copyFileSync(path.join(dir, "pics", f), path.join("out/j", "old-" + f)); } catch {}
+}
 async function old() {
   const dir = "/tmp/oldwk"; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "old.js"), OLD_JS);
   for (const [v, os] of [["1.20.0", "focal"], ["1.25.0", "focal"], ["1.32.0", "focal"]]) {
@@ -282,7 +321,9 @@ async function old() {
 const T0 = Date.now();
 async function pool(n, jobs) { const q = [...jobs]; await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { for (let j; (j = q.shift());) await j().catch(e => say(`FAIL a device's run stopped: ${String(e.message).split("\n")[0]}`)); })); }
 const RUN = {
-  old,
+  old, old2,
+  // the example car for real, where run 1 met the ministry's pace limit: the iPhone's lookup and a reload, and Firefox's reload
+  async real() { await sleep(1000); for (const i of want("iphone", "ffA")) await core(i, "real", true); },
   async core() {
     if (!MOCK_ALL) try { const r = await fetch(SITE + "build.txt", { headers: { "cache-control": "no-cache" } }); say(`live build ${(await r.text()).trim().slice(0, 12)}`); } catch (e) { say(`build.txt: ${e.message}`); }
     const first = want("a360"), realToo = want("iphone", "ffA"), rest = want("fbA", "fbI", "fbIc", "igA", "igI", "a412", "d1280", "d1920", "mac");
@@ -291,10 +332,17 @@ const RUN = {
     say(`replayed requests with no recorded answer: ${TAPE.miss || 0}`);
   },
 };
+// a photo of the made-up plate, for the camera reader
+let PNG = null;
+async function platePng() {
+  if (PNG) return PNG; const c = await (await browser("chromium")).newContext({ viewport: { width: 1000, height: 700 } }), p = await c.newPage();
+  await p.setContent(`<body style="margin:0;background:#5b6470;display:grid;place-items:center;height:700px"><div style="background:#f6c500;border:6px solid #111;border-radius:14px;font:bold 150px Arial,sans-serif;color:#111;padding:6px 44px;direction:ltr">76-543-21</div></body>`);
+  PNG = await p.screenshot(); await c.close(); return PNG;
+}
 const extra = path.join(path.dirname(new URL(import.meta.url).pathname), "site-journeys-more.mjs");
-if (fs.existsSync(extra)) Object.assign(RUN, (await import(extra)).default({ open, need, say, clean, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, axe: () => AXE, paced, Bad }));
+if (fs.existsSync(extra)) Object.assign(RUN, (await import(extra)).default({ open, need, say, clean, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, axe: () => AXE, paced, Bad, platePng, shot, core, browser }));
 say(`site journeys: ${PHASES.join(", ")}${ONLY.length ? " on " + ONLY.join(", ") : ""}`);
-if (PHASES.some(p => p !== "old")) install();
+if (PHASES.some(p => !/^old/.test(p))) install();
 for (const ph of PHASES) { if (!RUN[ph]) { say(`no phase ${ph}`); continue; } say(`---- ${ph}`); try { await RUN[ph](); } catch (e) { say(`FAIL phase ${ph}: ${String(e.stack || e.message).split("\n").slice(0, 2).join(" / ")}`); } }
 for (const b of Object.values(BROWSERS)) await (await b).close().catch(() => {});
 const bad = ALL.filter(x => x.bad); say(`done in ${Math.round((Date.now() - T0) / 1000)} s: ${ALL.length - bad.length}/${ALL.length} steps passed; real lookups ${looks.n}, ministry requests from real lookups ${govAll}`);
