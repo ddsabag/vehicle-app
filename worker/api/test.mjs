@@ -18,6 +18,10 @@ const post = (path, body, ip = "1.1.1.1") => W.fetch(new Request("https://luchit
 const sub = (email, ip) => post("/api/subscribe", { email, consent: true, website: "" }, ip);
 const mails = () => sent.filter(s => s[0] === "/smtp/email").length;
 
+// the confirmation mail in the Worker is email/confirm.html (email/build.py writes both): an edit of one alone fails here
+{ const page = fs.readFileSync(new URL("../../email/confirm.html", import.meta.url), "utf8").replace('<meta name="robots" content="noindex">', "");
+  const inWorker = JSON.parse(/^const CONFIRM_HTML = ("(?:[^"\\]|\\.)*");/m.exec(src)[1]);
+  ok(inWorker === page && page.includes("mailto:support@luchit.app") && !page.includes("updates@"), "the confirmation mail is the one in email/confirm.html, with an address a person reads"); }
 let r = await sub("a@example.com"); ok(r.status === 200 && mails() === 1, "a signup sends its confirmation mail");
 { const m = sent.find(s => s[0] === "/smtp/email"); ok(m && m[1].replyTo?.email === "support@luchit.app", "a reply to the confirmation mail reaches support@, not the sending address"); }
 for (let i = 0; i < 2; i++) await sub("a@example.com", "2.2.2." + i);
