@@ -1747,9 +1747,9 @@ function towOf(ranked, v){
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return /^ביס לנהיגה/.test(t) ? "בית ספר לנהיגה" : t || null; }
 /* How well a maker holds its value in Israel (resale factor on the base price) and how wide the shown range is.
-   Calibrated 2026-10 on Yad2 asking prices (58 listings of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
+   Calibrated 2026-10 on asking prices in public ads (58 of 8 models, 2012-2021; Japanese and French factors from Corolla, Swift and 308 only,
    pulled half way toward the earlier estimate). 2026-12: French/GM/Ford/Fiat group 0.70 -> 0.80, checked against a public price guide
-   (24 cars of that group read 18% low against the rest; the Yad2 sample is unchanged). A maker that is not listed stays at 1.00. */
+   (24 cars of that group read 18% low against the rest; that sample is unchanged). A maker that is not listed stays at 1.00. */
 const BRAND_TIERS = [
   {k: 1.15, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
   {k: 1.00, r: 0.065, re: /יונדאי|קיה|מאזדה|מזדה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|אאודי|ניסאן|מיצובישי|HYUNDAI|KIA\b|MAZDA|SKODA|VOLKSWAGEN|SEAT|CUPRA|AUDI|NISSAN|MITSUBISHI/i},
@@ -2175,7 +2175,7 @@ function costs(D){
     const ageY = Math.max(0, monthsBetween(regOk ? reg : new Date(year, 5, 15), new Date()) / 12);
     const age = Math.floor(ageY);
     const lux = num(D.price.mehir) > 300000, ev = kind === "ev", cheap = num(D.price.mehir) < 100000;
-    // calibrated 2026-10 on Yad2 asking prices (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
+    // calibrated 2026-10 on asking prices in public ads (dealer prices taken 12% above the price-list value): ordinary cars lose ~13% in the first year and
     // ~10% a year after, small cheap cars ~9%, and from the eighth year every car loses another 5% a year (the market drops old cars faster).
     // Electric and luxury cars were not in the sample and keep the earlier figures.
     const [y1, yr] = ev ? [0.80, 0.88] : lux ? [0.78, 0.90] : cheap ? [0.90, 0.91] : [0.87, 0.90];
@@ -3159,7 +3159,7 @@ const INSIGHT_TODO = [
 const insightTodo = t => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return m ? m[1] : ""; };
 const mc_y = D => num(D.v.shnat_yitzur) || new Date().getFullYear();
 const AVG_KM_YEAR = 15000; // typical private car in Israel, rough benchmark
-// typical mileage after y years when the model has no measured average: old cars drive less (Yad2 2012 cars showed ~150k at 14 years, not 210k)
+// typical mileage after y years when the model has no measured average: old cars drive less (cars of 2012 showed ~150k at 14 years, not 210k)
 const typicalKm = y => AVG_KM_YEAR * Math.min(y, 8) + 9000 * Math.max(0, y - 8);
 const VAL_LATE = 0.95, VAL_LATE_FROM = 8;   // from the eighth year a car loses another 5% of its value a year
 function buildInsights(D){
@@ -4630,7 +4630,7 @@ function priceCard(D){
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}
      <p class="note">הערכה בלבד, לפי מחירון, שנה, ק״מ וידיים. היא לא יודעת את מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
-     <p class="note">לחוות דעת שנייה: מחירון לוי יצחק, או מדריך המחירים של יד2.</p>`
+     <p class="note">לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.</p>`
     : `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
   return card("המחיר", "tag", "pink", `${askRow}<div class="pval">${value}</div>`);
 }
