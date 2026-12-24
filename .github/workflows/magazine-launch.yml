@@ -71,7 +71,8 @@ jobs:
         id: detect
         run: |
           node .github/scripts/launch-detect.mjs
-          for s in $(node .github/scripts/launch-detect.mjs --t7); do
+          t7="$(node .github/scripts/launch-detect.mjs --t7)"   # on its own line, so a crash stops the run
+          for s in $t7; do
             node .github/scripts/launch-piece.mjs "$s" --data >/dev/null && echo "T-7 data part ok: $s" || echo "::warning::T-7 data part failed for $s"
           done
           git config user.name "github-actions[bot]"
@@ -97,7 +98,8 @@ jobs:
             [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
             echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
           else
-            echo "slugs=$(node .github/scripts/launch-detect.mjs --due | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+            due="$(node .github/scripts/launch-detect.mjs --due)"   # on its own line: inside echo a crash of the script looked like "nothing is due"
+            echo "slugs=$(echo $due)" >> "$GITHUB_OUTPUT"
           fi
       - name: Claude SDK and Chromium (for the share card)
         if: steps.due.outputs.slugs != '' && steps.due.outputs.slugs != ' '

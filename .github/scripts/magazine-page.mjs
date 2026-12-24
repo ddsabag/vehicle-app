@@ -21,7 +21,7 @@ const dmy = d => String(d).slice(0, 10).split("-").reverse().join(".");
 export const ABOUT_URL = SITE + "magazine/about/";
 export const AUTHOR = {"@type": "Organization", name: "מערכת לוחית", url: ABOUT_URL};
 export const PUBLISHER = {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}};
-const ABOUT_UPDATED = "2026-11-29";   // the about page's own "updated" date: change it with its text
+const ABOUT_UPDATED = "2026-12-24";   // the about page's own "updated" date: change it with its text
 
 // the sections of the magazine home, in their order there; an article's section comes from its slug unless posts.json names one
 export const SECTIONS = [
@@ -29,7 +29,7 @@ export const SECTIONS = [
   {id: "launch", name: "השקות", home: "השקות", kind: "launch"},
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
-  {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},
+  {id: "offroad", name: "ירדו מהכביש", home: "ירדו מהכביש (רבעוני)", kind: "guide"},
   {id: "guide", name: "מדריך קונים", home: "מדריך קונים", kind: "guide"}
 ];
 export const sectionOf = p => {
@@ -44,7 +44,7 @@ export const cCode = slug => ("mag_" + String(slug).toLowerCase().replace(/[^a-z
 
 // ---- css and head: pages.mjs's own, read from its source text, plus the magazine's additions
 const pagesSrc = fs.readFileSync(".github/scripts/pages.mjs", "utf8");
-export const subCss = `.sub{border-inline-start:4px solid var(--accent)}.sub b{display:block;margin-bottom:2px}.sub p{margin:4px 0 12px}.sub .row{display:flex;gap:8px;flex-wrap:wrap}.sub input[type=email]{flex:1 1 220px;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);direction:ltr;text-align:left}.sub input[type=email]:placeholder-shown{direction:rtl;text-align:right}.sub button{flex:1 1 100%;font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}.sub button[disabled]{opacity:.6;cursor:default}@media(prefers-color-scheme:dark){.sub button{color:#0e121a}}.sub label{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:.875rem;color:var(--muted);line-height:1.5}.sub label input{margin-top:3px}.sub .hp{position:absolute;inset-inline-start:-9999px;width:1px;height:1px;overflow:hidden}.sub .st{min-height:1.4em;margin:8px 0 0;font-size:.875rem}.sub .ok{color:#1d7a46}.sub .er{color:#b3261e}.subbar{background:#e9f6ee;color:#14532d;border-radius:10px;padding:10px 14px;margin:0 0 14px}`;
+export const subCss = `.sub{border-inline-start:4px solid var(--accent)}.sub b{display:block;margin-bottom:2px}.sub p{margin:4px 0 12px}.sub .row{display:flex;gap:8px;flex-wrap:wrap}.sub input[type=email]{flex:1 1 220px;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);direction:ltr;text-align:left}.sub input[type=email]:placeholder-shown{direction:rtl;text-align:right}.sub input::placeholder{color:var(--muted);opacity:1}.sub button{flex:1 1 100%;font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}.sub button[disabled]{opacity:.6;cursor:default}@media(prefers-color-scheme:dark){.sub button{color:#0e121a}}.sub label{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:.875rem;color:var(--muted);line-height:1.5}.sub label input{margin-top:3px}.sub .hp{position:absolute;inset-inline-start:-9999px;width:1px;height:1px;overflow:hidden}.sub .st{min-height:1.4em;margin:8px 0 0;font-size:.875rem}.sub .ok{color:#1d7a46}.sub .er{color:#b3261e}.subbar{background:#e9f6ee;color:#14532d;border-radius:10px;padding:10px 14px;margin:0 0 14px}`;
 const magCss = `.bar{display:block;height:8px;border-radius:4px;background:var(--accent);margin-top:4px}.rk{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.rk:last-child{border-bottom:0}.rk i{font-style:normal;font-weight:800;color:var(--muted)}.rk span{font-variant-numeric:tabular-nums;color:var(--muted)}.tag{display:inline-block;background:#eef2fb;color:var(--accent);border-radius:99px;padding:2px 10px;font-size:.8125rem;font-weight:600;text-decoration:none}@media(prefers-color-scheme:dark){.tag{background:#1d2840}}.lst a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}.lst small{display:block;color:var(--muted)}.tldr{border-inline-start:4px solid var(--accent)}.tldr b{display:block;margin-bottom:4px}.tldr ul{margin:0;padding-inline-start:20px}.tldr li{margin:4px 0}.faq h3{font-size:1.125rem;margin:16px 0 4px}.faq p{margin:0}` + subCss + `
 header.top{background:var(--card)}header.top small{color:var(--muted)}header.top b{color:var(--fg)}header.top .brand{color:var(--fg)}
 main h1{font-size:1.75rem;line-height:1.2;text-wrap:balance;margin:8px 0 10px}main h1::after{display:none}
@@ -60,7 +60,7 @@ p.src{color:var(--muted);font-size:.875rem;border-top:1px solid var(--line);padd
 .cover{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:12px 0 8px;color:var(--fg);text-decoration:none}.cover .dc{min-height:168px}.cover .dc b{font-size:2.6rem}.cover h2{font-size:1.375rem;line-height:1.25;margin:12px 4px 6px;text-wrap:balance}.cover p{margin:0 4px 6px;color:var(--muted)}.cover:hover h2{color:var(--accent)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:8px 0}.pc{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;color:var(--fg);text-decoration:none}.pc h3{font-size:1.125rem;line-height:1.35;margin:0 2px}.pc:hover h3{color:var(--accent)}.pc time,.cover time{color:var(--muted);font-size:.875rem;margin:0 4px}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}.nums a{text-decoration:none}.nums .dc{min-height:104px}.nums .dc i{font-style:normal;font-size:.8125rem;font-weight:700;color:var(--fg)}.nums .dc{background:var(--card);border:0;border-top:4px solid var(--plate);border-radius:16px;justify-content:flex-start;padding:10px 14px 12px;min-height:0;gap:3px;box-shadow:var(--shadow)}.nums .dc::before{display:none}.nums .dc i{font:700 .875rem/1.3 "Assistant",system-ui,sans-serif;color:var(--muted)}.nums .dc b{font:600 1.5rem/1.15 "IBM Plex Mono","Assistant",system-ui,sans-serif;color:var(--fg)}.nums .dc small{font-size:.8125rem}@media(prefers-color-scheme:dark){.nums .dc{background:var(--card)}}
-@media(max-width:599px){.grid .pc{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;column-gap:12px;row-gap:4px;align-items:start}.grid .pc .dc{grid-row:1/3;min-height:84px;padding:10px}.grid .pc .dc b{font-size:1.25rem}.grid .pc .dc small{font-size:.8125rem}.grid .pc h3{margin:2px 0 0}.grid .pc time{margin:0}}
+@media(max-width:599px){.nums{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}.grid .pc{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;column-gap:12px;row-gap:4px;align-items:start}.grid .pc .dc{grid-row:1/3;min-height:84px;padding:10px}.grid .pc .dc b{font-size:1.25rem}.grid .pc .dc small{font-size:.8125rem}.grid .pc h3{margin:2px 0 0}.grid .pc time{margin:0}}
 .mh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.mh h2{margin-bottom:4px}.mh a{font-size:.875rem}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}.fact{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}.fact small{display:block;font-size:.8125rem;color:var(--muted);line-height:1.35}.fact strong{font-size:1.1rem;font-weight:800;line-height:1.3}.fnote{font-size:.875rem;color:var(--muted);margin:0 0 16px}@media(max-width:560px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dtw{overflow-x:auto;margin:8px 0 16px}table.dt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.875rem}table.dt th,table.dt td{text-align:start;padding:5px 8px;border-bottom:1px solid var(--line)}table.dt th{color:var(--muted);font-weight:600}.byline .upd{font-weight:700;color:var(--fg)}
@@ -121,7 +121,8 @@ export function photoOf(slug) {
   return (Array.isArray(l) ? l : l.images || []).find(x => x && x.page === page && x.url && x.alt && x.credit) || null;
 }
 const figureOf = ph => ph ? `<figure class="mimg"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}"${ph.width ? ` width="${ph.width}" height="${ph.height}"` : ""} decoding="async" fetchpriority="high"><figcaption>${esc(ph.credit)}</figcaption></figure>` : "";
-const thumbOf = ph => `<img class="ph" src="${esc(ph.thumb || ph.url)}" alt=""${ph.width ? ` width="${ph.thumbWidth || ph.width}" height="${ph.thumbHeight || ph.height}"` : ""} loading="lazy" decoding="async">`;
+// first: the picture at the top of the page, which the browser should fetch at once; the others wait until they are near the screen
+const thumbOf = (ph, first) => `<img class="ph" src="${esc(ph.thumb || ph.url)}" alt=""${ph.width ? ` width="${ph.thumbWidth || ph.width}" height="${ph.thumbHeight || ph.height}"` : ""} ${first ? `fetchpriority="high"` : `loading="lazy"`} decoding="async">`;
 
 // model pages that exist (and are not redirect stubs of merged pages), linked from the article body
 const modelOk = sl => { try { const h = fs.readFileSync(`model/${sl}/index.html`, "utf8"); return !/<meta http-equiv="refresh"/.test(h.slice(0, 2000)); } catch { return false; } };
@@ -192,11 +193,11 @@ export function home(posts) {
   const idxUrl = SITE + "magazine/", stats = new Map();
   for (const p of posts) { try { stats.set(p.slug, statOf(fs.readFileSync(`magazine/${p.slug}/index.html`, "utf8"))); } catch { stats.set(p.slug, null); } }
   const cover = posts[0], rest = posts.slice(1);
-  const pic = p => { const ph = photoOf(p.slug); return ph ? thumbOf(ph) : dataCard(stats.get(p.slug)); };
+  const pic = (p, first) => { const ph = photoOf(p.slug); return ph ? thumbOf(ph, first) : dataCard(stats.get(p.slug)); };
   const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${pic(p)}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
-  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
+  const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover, true)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
   const latest = SECTIONS.map(s => [s, posts.find(p => sectionOf(p).id === s.id)]).filter(([, p]) => p && stats.get(p.slug));
-  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.name)}: ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small></div></a>`; }).join("")}</div>` : "";
+  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.home)}: ${st.n} ${st.l}${st.m ? ", " + st.m : ""}. ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small>${st.m ? `<small>${st.m}</small>` : ""}</div></a>`; }).join("")}</div>` : "";
   const secs = SECTIONS.map(s => [s, rest.filter(p => sectionOf(p).id === s.id)]).filter(([, l]) => l.length)
     .map(([s, l]) => `<section id="${s.id}"><h2>${esc(s.home)}</h2><div class="grid">${l.map(card).join("")}</div></section>`).join("");
   // the cover's own section still gets its anchor, so the section link on that article lands on the home page
@@ -219,7 +220,7 @@ export function about() {
 <h2>מי כותב</h2><p>הכתבות מתפרסמות בשם <b>מערכת לוחית</b>. העורך הוא דודו.</p>
 <h2>איך נכתבות הכתבות</h2><p>הכתבות מבוססות על המאגרים הרשמיים של משרד התחבורה ועל ההודעות הרשמיות של היצרנים והיבואנים. בכתיבתן אנחנו נעזרים בכלים אוטומטיים, וכל מספר נבדק מול המקור לפני הפרסום. בסוף כל כתבה מופיעה שורת מקור.</p>
 <h2>תיקונים</h2><p>כשמתגלה טעות בכתבה, מתקנים אותה ומוסיפים בראש הכתבה שורת "עודכן" גלויה עם תאריך התיקון. אפשר לדווח על טעות בכתובת <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
-<h2>תוכן ממומן</h2><p>כתבה ממומנת מסומנת בראשה "בשיתוף" ושם הגוף המממן. הסימון מופיע רק על כתבות ממומנות. כתבות הנתונים (שוק חודשי, ריקולים, שטח והשקות בנתונים) אינן ממומנות אף פעם.</p>
+<h2>תוכן ממומן</h2><p>כרגע אין במגזין כתבות ממומנות. אם תהיה כתבה כזו, היא תסומן בראשה במילה "פרסומת" ובשם הגוף המממן. כתבות הנתונים (שוק חודשי, ריקולים, שטח והשקות בנתונים) אינן ממומנות אף פעם.</p>
 <h2>יצירת קשר</h2><p>שאלות, הערות והצעות לכתבות: <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
 <p class="muted">לוחית אינה קשורה למשרד התחבורה. עודכן לאחרונה: <time datetime="${ABOUT_UPDATED}">${dmy(ABOUT_UPDATED)}</time>.</p>
 <p><a href="${SITE}magazine/">לכל הכתבות במגזין</a></p>${foot}`;
@@ -260,6 +261,6 @@ export function rebuildAll({sitemap = []} = {}) {
   fs.mkdirSync("magazine/about", {recursive: true}); fs.writeFileSync("magazine/about/index.html", about());
   fs.writeFileSync("magazine/feed.json", JSON.stringify(feed(posts), null, 1) + "\n");
   if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit, alt, width, height, thumb?}. magazine-page.mjs shows the entry whose page is the article's url; seo-check refuses an <img> on an article that is not listed here.", images: []}, null, 1) + "\n");
-  sitemapSet([[SITE + "magazine/", posts[0] && posts[0].date], [ABOUT_URL, ABOUT_UPDATED], ...sitemap]);
+  sitemapSet([[SITE + "magazine/", posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), "")], [ABOUT_URL, ABOUT_UPDATED], ...sitemap, ...posts.filter(p => p.updated).map(p => [`${SITE}magazine/${p.slug}/`, p.updated])]);
   return n;
 }
