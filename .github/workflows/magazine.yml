@@ -300,6 +300,9 @@ jobs:
         run: |
           sdk=$(node --input-type=module -e 'console.log((await import(process.cwd() + "/.github/scripts/claude.mjs")).SDK)')
           npm install --prefix .github/scripts --no-save --no-package-lock --ignore-scripts --no-audit --no-fund "$sdk" >/dev/null
+      # pages.mjs writes the facts and stops without the ministry's recall lists (24.12.2026), here too
+      - name: Recall lists for the model pages
+        run: bash .github/scripts/recall-lists.sh
       - name: The pilot pages' summaries
         env:
           ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}

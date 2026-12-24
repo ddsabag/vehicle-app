@@ -5,7 +5,7 @@ import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-f
 import {themeCss, fontFaces} from "./brand.mjs";
 // design review 20.12 rec 4: the colours and extra font weights come from brand.mjs (product), so every generator uses the home page's values
 const THEME = themeCss(), FACES = fontFaces({only: ["Assistant 800", "IBM Plex Mono 600"]});
-import {brandLabel, BRAND_ALT} from "./brands.mjs";
+import {brandLabel, makeOf, BRAND_ALT} from "./brands.mjs";
 import {buildLanding, brandPage, stlUnique, stlYearsFor} from "./landing.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, dmy} from "./page-words.mjs";
@@ -21,18 +21,21 @@ const COUNTRY = /\s+(יפן|בריטניה|אנגליה|צרפת|גרמניה|ק
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const fmt = n => Math.round(n).toLocaleString("he-IL");
 // maker names in the data are cut at 14 letters and carry the production country; keep the first word(s) before any country fragment
-const CFRAG = /^(גרמנ|ד\.|קוריא|תאילנ|פורטוג|מקסי|ספרד|ארה|סלוב|צ'כ|צכ|טורק|יפן|סין|הודו|אנגל|בריט|צרפת|איטל|הונג|פולי|רומנ|בלג|שבד|אוסטר|ברזיל|קנדה|הולנד|רוסי|מרוק|אינדונ|מלזי|טייוו|ישראל|אפרי|דרום)/;
+const CFRAG = /^(גרמנ|ד\.|קוריא|תאילנ|פורט|ארגנ|מקסי|ספרד|ארה|סלוב|צ'כ|צכ|טורק|יפן|סין|הודו|אנגל|בריט|צרפת|איטל|הונג|פולי|רומנ|בלג|שבד|אוסטר|ברזיל|קנדה|הולנד|רוסי|מרוק|אינדונ|מלזי|טייוו|ישראל|אפרי|דרום)/;
 const cleanMake = n => { const t = n.replace(/-/g, " ").split(/\s+/); return [t[0], ...t.slice(1).filter(x => !CFRAG.test(x))].join(" "); };
 // the register cuts the maker at 14 letters, so a country can end mid-word ("יונדאי ד. קורי"): the same cut the app makes (COUNTRY_CUT in index.html)
 const COUNTRY_CUT = /\s+(ארהב"|תורכיה|ד\.? ?(קור|אפ)\S*)$/;
-export const makerName = n => cleanMake(String(n).replace(COUNTRY, "").replace(COUNTRY, "").replace(COUNTRY_CUT, "").trim());
-for (const [raw, want] of [["יונדאי ד. קורי", "יונדאי"], ["קיה ד. קוריאה", "קיה"], ["סאנגיונג ד.קור", "סאנגיונג"], ["מרצדס בנץ ארהב\"", "מרצדס בנץ"], ["טויוטה יפן", "טויוטה"]])
+// the register writes these two makers in two ways, and the app joins them (MAKE_FIX in index.html): the Audis made in Mexico and the Dacias made in
+// Morocco were left out of their brand and of their models until 24.12.2026
+const sameMaker = s => ({"אודי": "אאודי", "דאציה": "דאצ'יה"})[s] || s;
+export const makerName = n => sameMaker(cleanMake(String(n).replace(COUNTRY, "").replace(COUNTRY, "").replace(COUNTRY_CUT, "").trim()));
+for (const [raw, want] of [["יונדאי ד. קורי", "יונדאי"], ["קיה ד. קוריאה", "קיה"], ["סאנגיונג ד.קור", "סאנגיונג"], ["מרצדס בנץ ארהב\"", "מרצדס בנץ"], ["טויוטה יפן", "טויוטה"], ["אודי מקסיקו", "אאודי"], ["דאציה מרוקו", "דאצ'יה"], ["פולקסווגן פורט", "פולקסווגן"]])
   if (makerName(raw) !== want) throw new Error(`makerName("${raw}") = "${makerName(raw)}", expected "${want}"`);
 // body-style and drive words split one model into several entries (COROLLA, COROLLA HSD SDN); merge them
 const NOISE = new Set(["HSD", "HEV", "HYBRID", "SDN", "SEDAN", "TS", "FL", "HB", "HATCHBACK", "SW"]);
 const normModel = m => { const t = m.replace(/^\.+/, "").replace(/^([A-Z]{3,})0$/i, "$1O").replace(/\s+-\s+/g, "-").toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)); return (t.length ? t : [m]).join(" ").replace(/([A-Z]) (\d)/g, "$1$2").replace(/([A-Z])-(\d)/g, "$1$2"); };
 // the first word of a maker's name: the lists write "פולקסווגן-ספרד" and "פולקסווגן ספרד"
-const first = s => String(s).split(/[\s-]/)[0];
+const first = s => sameMaker(String(s).split(/[\s-]/)[0]);
 const hebKey = m => m.replace(/\s+/g, "");
 const HEB = {"COROLLA": "קורולה", "PICANTO": "פיקנטו", "MAZDA 3": "מאזדה 3", "MAZDA 2": "מאזדה 2", "MAZDA 6": "מאזדה 6", "SPORTAGE": "ספורטאז׳", "OCTAVIA": "אוקטביה", "OUTLANDER": "אאוטלנדר", "TUCSON": "טוסון", "IBIZA": "איביזה", "FOCUS": "פוקוס", "QASHQAI": "קשקאי", "CIVIC": "סיוויק", "YARIS": "יאריס", "ATTO 3": "אטו 3", "SWIFT": "סוויפט", "MICRA": "מיקרה", "BERLINGO": "ברלינגו", "STONIC": "סטוניק", "GOLF": "גולף", "ARONA": "ארונה", "FABIA": "פביה", "NIRO": "נירו", "FORESTER": "פורסטר", "RIO": "ריו", "HILUX": "היילקס", "VITARA": "ויטרה", "KODIAQ": "קודיאק", "ACCENT": "אקסנט", "FORTE": "פורטה", "SELTOS": "סלטוס", "MEGANE": "מגאן", "MODEL 3": "מודל 3", "MODEL Y": "מודל Y", "CEED": "סיד", "JUKE": "ג׳וק", "X-TRAIL": "אקס-טרייל", "CLIO": "קליאו", "POLO": "פולו", "LANCER": "לנסר", "JAZZ": "ג׳אז", "ELANTRA": "אלנטרה", "SANTA FE": "סנטה פה", "KONA": "קונה", "LEON": "לאון", "ATECA": "אטקה", "SUPERB": "סופרב", "KAROQ": "קארוק", "KAMIQ": "קאמיק", "SORENTO": "סורנטו", "CORSA": "קורסה", "DUSTER": "דאסטר", "SENTRA": "סנטרה", "LAND CRUISER": "לנד קרוזר", "SPACE STAR": "ספייס סטאר", "ATTRAGE": "אטראז׳", "IONIQ": "איוניק", "SPARK": "ספארק", "TRAX": "טראקס", "PRIUS": "פריוס", "IGNIS": "איגניס", "GETZ": "גטס", "SONATA": "סונטה", "ECLIPSE CROSS": "אקליפס קרוס", "S-CROSS": "אס-קרוס", "COROLLA CROSS": "קורולה קרוס", "YARIS CROSS": "יאריס קרוס"};
 const HEBN = Object.fromEntries(Object.entries(HEB).map(([k, v]) => [hebKey(normModel(k)), v]));
@@ -114,7 +117,7 @@ const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).f
     m.total += e.total; for (const [yr, t] of Object.entries(e.y)) { const o = m.y[yr] || (m.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0}); for (const x in o) o[x] += t[x]; }
     g.delete(k);
   } }
-for (const m of models) m.label = brandLabel(m.make);
+for (const m of models) { m.label = brandLabel(m.make); m.brand = makeOf(m.reg); }   // brand: whose brand page the model is on (a Baleno made by Maruti Suzuki is on Suzuki's)
 for (const m of models) { const base = m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model", cd = KEEP[base]; if (cd && m.cds.has(cd)) m.cd = cd; }
 const brandPath = l => brandPage(l, models.filter(o => o.label === l).length);   // brand pages from landing.mjs
 const withBrand = m => { const d = String(m.disp), D = d.toUpperCase(), L = String(m.label).toUpperCase(), lat = LATIN_BRAND[m.label];
@@ -191,7 +194,7 @@ let ANSWERS = {}; try { ANSWERS = JSON.parse(fs.readFileSync("model-answers.json
 const factsOut = {}; let answerPages = 0;
 for (const m of models) {
   const years = Object.keys(m.y).sort();
-  const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn && Number(yr) <= KM_MAX ? t.kmw / t.kmn : null, ow: t.own ? t.ow / t.own : null}; });
+  const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn && Number(yr) <= KM_MAX ? Math.round(t.kmw / t.kmn / 100) * 100 : null, ow: t.own ? t.ow / t.own : null}; });
   const act = rows.reduce((s, r) => s + r.act, 0), off = rows.reduce((s, r) => s + r.off, 0);
   const cr = catRows(m), bodies = bodiesOf(m);
   const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], hebName = heb && (heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)}` : `${m.label} ${heb}`), name = hebName ? `${hebName} (${m.disp})` : withBrand(m);
@@ -394,7 +397,7 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
   urls.push(url); lastmod[url] = UPDATED;
 }
 // label -> [active, off the road], every car of the brand (modelstats.json mk), or null in a file without it
-const brandCars = l => { if (!ms.mk) return null; const t = [0, 0]; for (const [n, a, c] of Object.values(ms.mk)) if (n && brandLabel(makerName(n)) === l) { t[0] += a; t[1] += c; } return t[0] ? t : null; };
+const brandCars = l => { if (!ms.mk) return null; const t = [0, 0]; for (const [n, a, c] of Object.values(ms.mk)) if (n && makeOf(n) === l) { t[0] += a; t[1] += c; } return t[0] ? t : null; };
 buildLanding({brandCars, SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED, KM_MAX, urls, lastmod, MOD, slugOf, MB_CSS, mbTiles, mbMore});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.updated || p.date; const newest = posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), ""); if (newest) lastmod[SITE + "magazine/"] = newest; } catch {}
