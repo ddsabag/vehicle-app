@@ -11,7 +11,7 @@ const E = process.env;
 const WJS = fs.readFileSync(E.W_JS || "worker/live/worker.js", "utf8");
 const WORK = /const work = \(async \(\) => (\(\{[\s\S]*?\}\))\)\(\);/.exec(WJS);
 if (!WORK) throw new Error("liveData's work line changed: update live-audit.mjs");
-const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, collect, onlineNow, realtime, report, cfQuery, ilDay, addDays, REAL, googleToken, SC };\n";
+const src = WJS.replace("export default", "const _default =") + "\nasync function __snap(env) { return " + WORK[1] + "; }\nexport { __snap, rangeData, collect, onlineNow, realtime, report, cfQuery, ilDay, addDays, REAL, googleToken, SC };\n";
 const tmp = E.W_TMP || "/tmp/live-audit-worker.mjs";
 fs.writeFileSync(tmp, src);
 const toml = fs.existsSync(E.W_TOML || "") ? fs.readFileSync(E.W_TOML, "utf8") : "";
@@ -102,6 +102,21 @@ await part("gscEmf", async () => { const t = await W.googleToken(env), u = "http
   const from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), re = /קרינ|קרינה|מגנט|emf|אלקטרומגנט|radiation/i;
   const rows = await q(["query"], from), hit = rows.filter(x => re.test(x.keys[0]));
   return { from, queries: rows.length, hits: hit.map(x => [x.keys[0], x.clicks, x.impressions, Math.round(x.position * 10) / 10]), pages: (await q(["page"], from)).filter(x => /radiat|emf|קרינ/i.test(decodeURIComponent(x.keys[0]))).map(x => [x.keys[0], x.clicks, x.impressions]) }; });
+// 24.12.2026 (Dudu: end-to-end check of /live, number by number against its source): the range answers as the page asks for them
+// (from the start, last 30 days, last 7), and an independent day-by-day table of the main events and installs straight from GA4, so each
+// /live number can be recomputed in a different way. Encrypted with the rest.
+{ const td = W.ilDay(Date.now()), y = W.addDays(td, -1), rng = async (f, t) => { const r = await W.rangeData(env, new URL("https://x/live/range?f=" + f + "&t=" + t)); return r.json(); };
+  await part("rAll", () => rng("2026-10-15", y));
+  await part("r30", () => rng(W.addDays(td, -30), y));
+  await part("r7", () => rng(W.addDays(td, -7), y));
+  const rows = r => r.map(x => [...x.dimensionValues.map(v => v.value), ...x.metricValues.map(v => +v.value)]);
+  await part("tEv", () => W.report(env, { dateRanges: [{ startDate: "60daysAgo", endDate: "today" }], dimensions: [{ name: "date" }, { name: "platform" }, { name: "countryId" }, { name: "eventName" }], metrics: [{ name: "eventCount" }, { name: "totalUsers" }], limit: 100000 }).then(rows));
+  await part("tNew", () => W.report(env, { dateRanges: [{ startDate: "60daysAgo", endDate: "today" }], dimensions: [{ name: "date" }, { name: "platform" }, { name: "countryId" }, { name: "appVersion" }], metrics: [{ name: "newUsers" }, { name: "activeUsers" }], limit: 100000 }).then(rows));
+  await part("tKind", () => W.report(env, { dateRanges: [{ startDate: "28daysAgo", endDate: "yesterday" }], dimensions: [{ name: "date" }, { name: "platform" }, { name: "eventName" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }],
+    dimensionFilter: { andGroup: { expressions: [W.REAL, { filter: { fieldName: "eventName", inListFilter: { values: ["lookup_fail", "car_lookup", "km_check", "share", "car_save"] } } }] } }, limit: 100000 }).then(rows));
+  await part("tCf", () => W.cfQuery(env, W.addDays(td, -30), "date", 40, y, "date_ASC").then(g => g && g.map(x => [x.dimensions.date, Math.round(x.sum.visits), x.count])));
+  for (const k of ["lv:rev", "lv:cal:done", "lv:acts"]) await part("kv_" + k, () => ALERTS.get(k, "json"));
+}
 const P = out.parts;
 out.data = P.snap && !P.snap.error ? P.snap : null;
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -120,3 +135,4 @@ console.log("written, encrypted; parts with errors:", Object.keys(P).filter(k =>
 // run 2026-12-01 22:05: one finished day (1.12) of site visits from every source, old page against new page
 // run 2026-12-02 06:05: site visit to app install conversion
 // run 2026-12-02 08:05: Facebook group tags by day, for the marketing thread
+// run 2026-12-24 07:40: end-to-end /live check (Dudu 24.12 07:28 UTC), ranges + independent GA4 day table
