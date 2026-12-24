@@ -2,7 +2,7 @@
 // is laid out in each engine. Same rules: the ministry is the nightly journeys' made-up cars unless a step says "live", and no form is ever sent.
 import fs from "node:fs";
 export default H => {
-  const { open, need, say, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, axe, paced, shot } = H;
+  const { open, need, say, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, HERE, LOCAL, LDIR, serve, axe, paced, shot } = H;
   const one = (s, n = 200) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
   const TRAP = /אל תמלאו שדה זה/, meas = async p => { const m = await flows.measure(p); m.outside = m.outside.filter(t => !TRAP.test(t)); return m; };   // the forms' trap field sits off the screen on purpose
   const live = MOCK_ALL ? "mock" : "real";
@@ -222,13 +222,13 @@ export default H => {
   }
 
   return {
-    async tools() { const L = MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280", "fbI"); await pool(3, L.map(i => () => tools(i, i === "iphone" ? live : "mock"))); },
-    async share() { const L = MOCK_ALL ? want("a360", "fbA", "d1280", "fbIc") : want("iphone", "a360", "ffA", "fbA", "fbI", "igA", "igI", "d1280", "mac"); await pool(3, L.map(i => () => share(i))); await pool(2, want("a360").map(i => () => share(i, true))); await pool(2, want("fbA", "fbI").filter(i => !MOCK_ALL || DEV[i].eng === "chromium").map(i => () => refused(i))); /* the photo and voice buttons are the app's own (hidden on the website), so their reader is not walked here; phase=photo does */ },
+    async tools() { const L = HERE ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280", "fbI"); await pool(3, L.map(i => () => tools(i, i === "iphone" ? live : "mock"))); },
+    async share() { const L = HERE ? want("a360", "fbA", "d1280", "fbIc") : want("iphone", "a360", "ffA", "fbA", "fbI", "igA", "igI", "d1280", "mac"); await pool(3, L.map(i => () => share(i))); await pool(2, want("a360").map(i => () => share(i, true))); await pool(2, want("fbA", "fbI").filter(i => !HERE || DEV[i].eng === "chromium").map(i => () => refused(i))); /* the photo and voice buttons are the app's own (hidden on the website), so their reader is not walked here; phase=photo does */ },
     async photo() { await pool(2, want("iphone", "a360", "ffA").map(i => () => photo(i))); },
-    async early() { await pool(3, (MOCK_ALL ? want("a360") : want("iphone", "a360", "ffA", "fbA")).map(i => () => early(i))); },
-    async pics() { await pool(3, (MOCK_ALL ? want("a360") : want("iphone", "a360", "ffA")).map(i => () => pics(i))); },
+    async early() { await pool(3, (HERE ? want("a360") : want("iphone", "a360", "ffA", "fbA")).map(i => () => early(i))); },
+    async pics() { await pool(3, (HERE ? want("a360") : want("iphone", "a360", "ffA")).map(i => () => pics(i))); },
     async gcal() { for (const i of want("fbA", "fbI", "iphone", "a360")) await gcal(i); },
-    async static() { await links(); await pool(3, (MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280")).map(i => () => statics(i))); },
-    async look() { await links(); const L = MOCK_ALL ? want("a360", "d1280") : want("iphone", "a360", "ffA", "d1280", "mac"), jobs = []; for (const i of L) for (const [t, b] of [["light", false], ["dark", false], ["light", true]]) jobs.push(() => look(i, t, b)); await pool(4, jobs); compare(); },
+    async static() { await links(); await pool(3, (HERE ? want("a360", "d1280") : want("iphone", "a360", "ffA", "fbA", "d1280")).map(i => () => statics(i))); },
+    async look() { await links(); const L = HERE ? want("a360", "d1280") : want("iphone", "a360", "ffA", "d1280", "mac"), jobs = []; for (const i of L) for (const [t, b] of [["light", false], ["dark", false], ["light", true]]) jobs.push(() => look(i, t, b)); await pool(4, jobs); compare(); },
   };
 };

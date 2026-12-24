@@ -1,23 +1,45 @@
 // Live journeys as real visitors meet them (audit 24.12.2026): the published, minified build behind Cloudflare, in WebKit (iPhone, Mac),
 // Firefox (Android), Chromium (Android, desktop) and with the Facebook and Instagram in-app user agents. One short line per step and device.
 // Run through inspect.yml: script=site-journeys.mjs, queries="phase=core" (old, core, tools, share, look, static, joined with +; dev=a+b limits
-// the devices). The nightly ui-flows.cjs walks a local copy with mocked data; this one opens the live site, so it finds what breaks only there.
+// the devices). queries="local=1 base=<branch> phase=..." builds that branch on the runner and walks the copy: nothing goes to luchit.app. The nightly ui-flows.cjs walks a local copy with mocked data; this one opens the live site, so it finds what breaks only there.
 // Rules it keeps: only the two made-up plates are ever printed; the app's example car prints PASS/FAIL and counts, never text or a picture; no form
 // is ever sent (every write to /api/ is cut here); analytics are off (analyticsOff=1), so a run adds nothing to the visitor counts.
 import fs from "node:fs";
 import path from "node:path";
+import http from "node:http";
 import { execSync, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { probePlates } from "./datasets.mjs";
 const require = createRequire(import.meta.url);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const flows = require("./ui-flows.cjs");   // measure() and the made-up cars of the nightly journeys
 
-const SITE = (process.env.SITE || "https://luchit.app/").replace(/\/?$/, "/"), HOST = new URL(SITE).host;
-const Q = process.env.QUERIES || "", pick = k => (Q.match(new RegExp(`${k}=([\\w+]+)`)) || [, ""])[1].split("+").filter(Boolean);
-const PHASES = pick("phase").length ? pick("phase") : ["core"], ONLY = pick("dev"), MOCK_ALL = process.env.MOCK === "1";   // MOCK: a dry run on a local copy
+const Q = process.env.QUERIES || "", HERE = process.env.MOCK === "1", LOCAL = /(^|\s)local=1/.test(Q);   // HERE: a dry run in the container (Chromium only)
+// ---- local=1: the published build is made here and served on this machine, so a run sends nothing to luchit.app (Cloudflare counts every file
+// against the site's free daily quota: 24.12.2026) and nothing to the ministry; both names are closed on the runner, so nothing slips out either
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", woff2: "font/woff2", xml: "application/xml", txt: "text/plain; charset=utf-8" };
+const serve = (dir, port = 0, o = {}) => new Promise(ok => {
+  const live = new Set(), srv = http.createServer(async (q, r) => {
+    const u = decodeURIComponent(new URL(q.url, "http://x").pathname), hold = o.hold ? o.hold(u) : 0; if (hold) await sleep(hold);
+    let f = path.join(dir, path.normalize("/" + u)); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
+    const good = fs.existsSync(f); if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405); return r.end(); }
+    r.writeHead(good ? 200 : 404, { "content-type": TYPES[(good ? f : "x.html").split(".").pop()] || "application/octet-stream", "cache-control": "max-age=600" }); r.end(fs.readFileSync(good ? f : path.join(dir, "404.html")));
+  });
+  srv.on("connection", c => { live.add(c); c.on("close", () => live.delete(c)); });
+  srv.listen(port, "127.0.0.1", () => ok({ url: `http://localhost:${srv.address().port}/`, stop: () => new Promise(done => { srv.close(done); for (const c of live) c.destroy(); }) }));
+});
+// base=<branch>: which pushed branch is built (main when nothing is said), so a fix can be walked in WebKit and Firefox before it is released
+const BASE = (Q.match(/base=([\w./-]+)/) || [, "main"])[1], LDIR = process.env.LDIR || "/tmp/base/site";
+if (LOCAL && !process.env.LDIR) {
+  execSync(`rm -rf /tmp/base && mkdir -p /tmp/base && git fetch -q --depth 1 origin ${BASE} && git archive FETCH_HEAD | tar -x -C /tmp/base && cd /tmp/base && npm install --no-save --no-audit --no-fund terser@5 >/dev/null 2>&1; node .github/scripts/web-build.mjs site >/dev/null`, { stdio: ["ignore", "ignore", "inherit"], timeout: 300000, shell: "/bin/bash" });
+  execSync("echo '127.0.0.1 luchit.app www.luchit.app data.gov.il' | sudo tee -a /etc/hosts >/dev/null", { stdio: "inherit" });
+}
+const LSRV = LOCAL ? await serve(LDIR) : null;
+const SITE = (LSRV ? LSRV.url : process.env.SITE || "https://luchit.app/").replace(/\/?$/, "/"), HOST = new URL(SITE).host;
+const pick = k => (Q.match(new RegExp(`${k}=([\\w+]+)`)) || [, ""])[1].split("+").filter(Boolean);
+const PHASES = pick("phase").length ? pick("phase") : ["core"], ONLY = pick("dev"), MOCK_ALL = HERE || LOCAL;   // MOCK: a dry run on a local copy
 const CAR = probePlates("")[0], DEMO = "7654321", NONE = "4444444";   // CAR is never printed
 const PWDIR = process.env.PWDIR || "/tmp/pwx", PWV = "1.63.0";
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- printing: every line passes here
 const SEP = "[\\s\\-\\u2010-\\u2015\\u200e\\u200f\\u2066-\\u2069.]*", CAR_RE = new RegExp(CAR.split("").join(SEP), "g");
@@ -340,9 +362,10 @@ async function platePng() {
   await p.setContent(`<body style="margin:0;background:#5b6470;display:grid;place-items:center;height:700px"><div style="background:#f6c500;border:6px solid #111;border-radius:14px;font:bold 150px Arial,sans-serif;color:#111;padding:6px 44px;direction:ltr">76-543-21</div></body>`);
   PNG = await p.screenshot(); await c.close(); return PNG;
 }
-const extra = path.join(path.dirname(new URL(import.meta.url).pathname), "site-journeys-more.mjs");
-if (fs.existsSync(extra)) Object.assign(RUN, (await import(extra)).default({ open, need, say, clean, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, axe: () => AXE, paced, Bad, platePng, shot, core, browser }));
+const SHARED = { open, need, say, clean, state, settled, homeUp, type, small, want, pool, flows, sleep, at, SITE, HOST, DEV, DEMO, NONE, MOCK_ALL, HERE, LOCAL, LDIR, serve, axe: () => AXE, paced, Bad, platePng, shot, core, browser };
+for (const part of ["site-journeys-more.mjs", "site-journeys-edge.mjs"]) { const f = path.join(path.dirname(new URL(import.meta.url).pathname), part); if (fs.existsSync(f)) Object.assign(RUN, (await import(f)).default(SHARED)); }
 say(`site journeys: ${PHASES.join(", ")}${ONLY.length ? " on " + ONLY.join(", ") : ""}`);
+if (LOCAL) say(`a local copy of ${BASE}: ${execSync("git rev-parse --short FETCH_HEAD 2>/dev/null || echo here", { shell: "/bin/bash" }).toString().trim()}, ${fs.readdirSync(LDIR).filter(f => /^app\./.test(f)).join()}; luchit.app is closed here (${execSync("getent hosts luchit.app data.gov.il | cut -d' ' -f1 | sort -u | tr '\\n' ' ' || true", { shell: "/bin/bash" }).toString().trim() || "no address"}), nothing goes to it`);
 if (PHASES.some(p => !/^old/.test(p))) install();
 for (const ph of PHASES) { if (!RUN[ph]) { say(`no phase ${ph}`); continue; } say(`---- ${ph}`); try { await RUN[ph](); } catch (e) { say(`FAIL phase ${ph}: ${String(e.stack || e.message).split("\n").slice(0, 2).join(" / ")}`); } }
 for (const b of Object.values(BROWSERS)) await (await b).close().catch(() => {});
