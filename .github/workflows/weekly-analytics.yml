@@ -103,17 +103,19 @@ jobs:
           fi
       # Claude reads the week's anomalies (anomaly-review.mjs, Dudu 1.11.2026, the monthly API credit): only on a real report, never on a
       # sample. The key is in that one step's env; the reply leaves the job encrypted. Nothing here can turn the report red.
+      # No report file means no review: the second Sunday line builds nothing (--gate), and until 24.12.2026 its empty review then replaced the
+      # good one of the first line on the weekly-review branch (ops).
       - uses: actions/setup-node@v7
-        if: ${{ steps.slot.outputs.done != '1' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
+        if: ${{ steps.slot.outputs.done != '1' && hashFiles('analytics/out/luchit-weekly-*.json') != '' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
         continue-on-error: true
         with:
           node-version: 22
       - name: The Claude SDK (the version pinned in claude.mjs)
-        if: ${{ steps.slot.outputs.done != '1' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
+        if: ${{ steps.slot.outputs.done != '1' && hashFiles('analytics/out/luchit-weekly-*.json') != '' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
         continue-on-error: true
         run: npm install --no-save --no-audit --no-fund --loglevel=error "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)"
       - name: Claude reviews the anomalies (encrypted)
-        if: ${{ steps.slot.outputs.done != '1' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
+        if: ${{ steps.slot.outputs.done != '1' && hashFiles('analytics/out/luchit-weekly-*.json') != '' && (github.event_name == 'schedule' || inputs.schedule != '' || inputs.send == true || inputs.review == true) }}
         continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}

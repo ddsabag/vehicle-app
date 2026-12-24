@@ -146,8 +146,8 @@ function live() {
   const wk = (c, i, x) => ({ checks: { v: c }, installs: { v: i }, google: { v: 30 }, d1: { x, n: 200 }, save1: { x: 40, n: 200 }, share: { x: 9, n: 900 }, fail: { x: 10, n: 1000 } });
   let st = gTick(null, { "2026-10-18": wk(1000, 100, 20), "2026-10-25": wk(800, 80, 30), "2026-11-01": wk(900, 90, 25) }, "2026-11-08", {}, "live");
   let g = st.g.checks;
-  ok(g.a === 900 && g.aw === "2026-11-01" && g.until === "2027-03-31" && near(g.rate, Math.pow(go / 900, 1 / 21), 1e-9), "the road starts at the median of the weeks and asks for the growth that reaches the gate line: " + g.rate);
-  ok(near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6) && near(gTarget(g, G_BY.checks, "2026-11-08"), 900 * g.rate, 1e-9), "the line reaches the go-on line on the gate's week");
+  ok(g.a === 900 && g.aw === "2026-11-01" && g.until === "2027-03-21" && near(g.rate, Math.pow(go / 900, 1 / 20), 1e-9), "the road starts at the median of the weeks and asks for the growth that reaches the gate line: " + g.rate);
+  ok(near(gTarget(g, G_BY.checks, "2027-03-21"), go, 1e-6) && near(gTarget(g, G_BY.checks, "2026-11-08"), 900 * g.rate, 1e-9), "the line reaches the go-on line in the week the gate reads, 21-27.3");
   for (const k of ["installs", "google", "d1", "save1", "share"]) ok(st.g[k].a == null && st.g[k].T == null && st.g[k].ps == null, k + " gets no anchor and no target");
   ok(st.g.installs.j["2026-11-01"][2] === "ref" && st.g.installs.j["2026-11-01"][1] == null && st.g.installs.j["2026-11-01"][3] > 0, "a watched count keeps its value and its interval, with no target: " + JSON.stringify(st.g.installs.j["2026-11-01"]));
   ok(st.g.d1.j["2026-10-25"][2] === "ref" && st.g.d1.j["2026-10-25"][1] == null && st.g.share.j["2026-11-01"][2] === "ref", "a watched share reads neutral");
@@ -159,17 +159,28 @@ function live() {
   const r0 = st.g.checks.rate;
   st = gTick(st, { "2026-11-22": wk(600, 30, 25), "2026-11-29": wk(650, 30, 25) }, "2026-12-06", {}, "live");
   g = st.g.checks;
-  ok(g.a === 625 && g.aw === "2026-11-29" && g.ps === "2026-12-06" && g.rate > r0 && near(g.rate, Math.pow(go / 625, 1 / 17), 1e-9), "6.12: the road starts again at the median, steeper: " + g.a + " " + g.rate);
-  ok(!st.props.length && near(gTarget(g, G_BY.checks, "2027-03-28"), go, 1e-6), "no proposal to lower: the gate does not move");
+  ok(g.a === 625 && g.aw === "2026-11-29" && g.ps === "2026-12-06" && g.rate > r0 && near(g.rate, Math.pow(go / 625, 1 / 16), 1e-9), "6.12: the road starts again at the median, steeper: " + g.a + " " + g.rate);
+  ok(!st.props.length && near(gTarget(g, G_BY.checks, "2027-03-21"), go, 1e-6), "no proposal to lower: the gate does not move");
   ok(!st.g.installs.red && !st.log.some(l => l.k === "installs"), "a watched number is never told it is red");
   let V = gView(st, "2026-12-07"), vc = V.items.find(i => i.k === "checks"), vi = V.items.find(i => i.k === "installs"), vd = V.items.find(i => i.k === "d1");
-  ok(vc.road && vc.road.go === go && vc.road.weeks === 17 && near(vc.road.need, (g.rate - 1) * 100, .01) && vc.road.line === vc.road.need && vc.road.end === go && vc.now > 625 && !vc.watch, "the page: the road, the growth it asks for and the weeks left: " + JSON.stringify(vc.road));
+  ok(vc.road && vc.road.go === go && vc.road.weeks === 16 && near(vc.road.need, (g.rate - 1) * 100, .01) && vc.road.line === vc.road.need && vc.road.end === go && vc.now > 625 && !vc.watch, "the page: the road, the growth it asks for and the weeks left: " + JSON.stringify(vc.road));
+  ok(V.gate === "2027-03-31" && V.gw === "2027-03-21" && gAdd(V.gw, 6) < V.gate && gAdd(V.gw, 13) >= V.gate, "the week the gate reads is the last whole one before its day: " + V.gw);
   ok(vi.watch === 1 && vi.now == null && vi.tgt == null && vi.s === "ref" && vi.road == null && vi.tw == null && vi.lo != null && vi.hist.every(h => h[2] == null), "the page: installs with a value and an interval, no goal: " + JSON.stringify([vi.now, vi.s]));
   ok(vd.watch === 1 && vd.T == null && vd.now == null && vd.bench === 22.5, "the page: the day-1 return with its outside figure for comparison only");
   // between months the growth asked for follows the weeks: a low week raises it before the line itself is redrawn
   st = gTick(st, { "2026-12-06": wk(500, 30, 25) }, "2026-12-13", {}, "live");
   V = gView(st, "2026-12-14"); vc = V.items.find(i => i.k === "checks");
   ok(vc.road.need > vc.road.line && st.g.checks.a === 625, "a low week: the line stays for the month, the growth asked for from here rises: " + JSON.stringify(vc.road));
+  // three weeks of four under the line are told once, and only weeks the road was in force count (it was drawn on 6.12)
+  ok(!st.g.checks.red && !st.log.some(l => l.kind === "red"), "weeks before the road do not count as weeks under the road");
+  st = gTick(st, { "2026-12-13": wk(500, 30, 25), "2026-12-20": wk(480, 30, 25) }, "2026-12-27", {}, "live");
+  ok(!st.g.checks.red, "three road weeks are not four");
+  st = gTick(st, { "2026-12-27": wk(520, 30, 25) }, "2027-01-03", {}, "live");
+  ok(st.g.checks.red === "2027-01-03" && st.log.filter(l => l.kind === "red").length === 1, "four road weeks, at least three under the line: told once");
+  // the range of a count is wider than chance by the measured scatter, and the forecast says how wide its pace is
+  const [pl, ph] = E.gPois(1000), [dl, dh] = E.gPois(1000, 4), F = gView(st, "2027-01-04").fc.checks;
+  ok(near(1000 - dl, 2 * (1000 - pl), 1e-6) && near(dh - 1000, 2 * (ph - 1000), 1e-6) && E.gPois(3, 9)[0] === 0, "a scatter of 4 doubles the width, and a range never goes under zero");
+  ok(F.lo < F.pace && F.pace < F.hi && F.xl < F.x && F.x < F.xh, "the forecast comes with the range of its pace and where both ends lead: " + JSON.stringify(F));
   // the level above the go-on line: the line is the go-on line itself
   let hi = gTick(null, { "2026-10-18": wk(go + 500, 100, 20), "2026-10-25": wk(go + 300, 80, 30), "2026-11-01": wk(go + 400, 90, 25) }, "2026-11-08", {}, "live");
   ok(hi.g.checks.a === go && hi.g.checks.rate === 1 && gTarget(hi.g.checks, G_BY.checks, "2026-11-08") === go && gView(hi, "2026-11-09").items.find(i => i.k === "checks").road.need === 0, "above the gate line the weekly line is the gate line");
