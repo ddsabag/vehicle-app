@@ -5753,9 +5753,9 @@ const NOT_FAMILY = new Set(["MODEL", "CLASS", "SERIES", "TYPE", "PRIUS"]);   // 
    (PICANT0, MONDE0, ACTY0N: 5,000 cars stood apart from their own model), and a number glued to the word before it (JAECOO8, TIGGO8PRO, RECHARGET8).
    For the screen, and for telling which names are one model. The register itself is always asked by its own spelling */
 function fixSlips(m){
-  return String(m || "").replace(/^[^A-Za-z0-9א-ת(]+/, "").replace(/-{2,}/g, "-").replace(/(?<=[A-Z0-9])(?: +- *| *- +)(?=[A-Z])/gi, "-")
-    .replace(/(?<![A-Z0-9])([A-Z]{3,})0(?![A-Z0-9.])/gi, "$1O").replace(/(?<=[A-Z]{2})0(?=[A-Z])/gi, "O")
-    .replace(/(?<![A-Z0-9])(JAECOO|OMODA|TIGGO|POLESTAR|AVATR)(?=\d)/gi, "$1 ").replace(/(?<=TIGGO \d)(?=PRO)/gi, " ").replace(/(?<=RECHARGE)(?=T\d)/gi, " ") || String(m || "");
+  return String(m || "").replace(/^[^A-Za-z0-9א-ת(]+/, "").replace(/-{2,}/g, "-").replace(/([A-Z0-9])(?: +- *| *- +)(?=[A-Z])/gi, "$1-")
+    .replace(/(^|[^A-Z0-9])([A-Z]{3,})0(?![A-Z0-9.])/gi, "$1$2O").replace(/([A-Z]{2})0(?=[A-Z])/gi, "$1O")
+    .replace(/(^|[^A-Z0-9])(JAECOO|OMODA|TIGGO|POLESTAR|AVATR)(?=\d)/gi, "$1$2 ").replace(/(TIGGO \d)(?=PRO)/gi, "$1 ").replace(/(RECHARGE)(?=T\d)/gi, "$1 ") || String(m || "");
 }
 const normModel = m => {
   const toks = fixSlips(String(m || "").trim()).toUpperCase().replace(/\s+/g, " ").split(" ");
