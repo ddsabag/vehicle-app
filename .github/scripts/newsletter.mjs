@@ -46,7 +46,7 @@ const name = `magazine-${post.slug}`;
 const list = await (await api("/emailCampaigns?limit=50&sort=desc")).json();
 if ((list.campaigns || []).some(c => c.name === name)) { console.log("campaign already exists, nothing to do"); process.exit(0); }
 const r = await api("/emailCampaigns", { method: "POST", body: JSON.stringify({
-  name, subject: `פרסומת: ${issue.subject}`, sender: { name: "לוחית", email: "updates@luchit.app" }, replyTo: "updates@luchit.app",
+  name, subject: `פרסומת: ${issue.subject}`, sender: { name: "לוחית", email: "updates@luchit.app" }, replyTo: "support@luchit.app",   // a reply reaches a person (luchit-mail); updates@ only sends
   htmlContent: html, recipients: { listIds: [LIST] } }) });
 const j = await r.json(); if (!r.ok) { console.error("create failed", r.status, JSON.stringify(j).slice(0, 300)); process.exit(1); }
 console.log("campaign created", j.id);
