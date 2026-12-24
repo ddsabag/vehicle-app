@@ -15,7 +15,7 @@ import { execFileSync } from "node:child_process";
 const SITE = "https://luchit.app/", HOST = "luchit.app";
 const UA = "Mozilla/5.0 (compatible; site-check/1.0)";
 const CHROME = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
-const KNOWN = ["crawl", "ext", "routes", "headers", "browser", "speed"];
+const KNOWN = ["crawl", "ext", "routes", "headers", "browser", "speed", "psi", "km", "follow"];
 const words = String(process.env.QUERIES || "").split(",").map(s => s.trim());
 const asked = words.filter(s => KNOWN.includes(s)), LH_ONLY = words.filter(s => s.startsWith("lh:")).map(s => s.slice(3));   // lh:check/value/ = only that page in the speed part
 const PARTS = new Set(asked.length ? asked : ["crawl", "ext", "routes", "headers", "browser"]);
@@ -241,8 +241,8 @@ async function external() {
   const family = u => /^https:\/\/wa\.me\/\?text=/.test(u) ? "wa" : /facebook\.com\/sharer/.test(u) ? "sharer" : null, one = new Set();
   list = list.filter(e => { const f = family(e.u); if (!f) return true; if (one.has(f)) return false; one.add(f); return true; });
   const byHost = new Map(); for (const e of list) { const h = new URL(e.u).hostname; (byHost.get(h) || byHost.set(h, []).get(h)).push(e); }
-  await Promise.all([...byHost.values()].map(async group => { for (const e of group) { const r = await follow(e.u, { headers: { "user-agent": UA }, timeout: 20000, max: 3e6 }); Object.assign(e, { st: r.st, err: r.err, final: r.url, hops: r.hops.length }); if (!(r.st >= 200 && r.st < 300)) { await sleep(1500); const r2 = await follow(e.u, { headers: { "user-agent": CHROME }, timeout: 25000, max: 3e6 }); Object.assign(e, { st2: r2.st, err2: r2.err, final2: r2.url }); } else { const t = text(r).toString("utf8"); e.title = unent((t.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").replace(/\s+/g, " ").trim().slice(0, 90); } await sleep(400); } }));
-  const left = list.filter(e => !(e.st >= 200 && e.st < 300) && !(e.st2 >= 200 && e.st2 < 300) && !/raw\.githubusercontent|cdn\.jsdelivr\.net\/npm\/(tesseract|@tess)|data\.gov\.il\/api/.test(e.u));
+  await Promise.all([...byHost.values()].map(async group => { for (const e of group) { const r = await follow(e.u, { headers: { "user-agent": UA }, timeout: 20000, max: 3e6 }); Object.assign(e, { st: r.st, err: r.err, final: r.url, hops: r.hops.length }); if (!(r.st >= 200 && r.st <= 206)) { await sleep(1500); const r2 = await follow(e.u, { headers: { "user-agent": CHROME }, timeout: 25000, max: 3e6 }); Object.assign(e, { st2: r2.st, err2: r2.err, final2: r2.url }); } else { const t = text(r).toString("utf8"); e.title = unent((t.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").replace(/\s+/g, " ").trim().slice(0, 90); } await sleep(400); } }));
+  const left = list.filter(e => !(e.st >= 200 && e.st <= 206) && !(e.st2 >= 200 && e.st2 <= 206) && !/raw\.githubusercontent|cdn\.jsdelivr\.net\/npm\/(tesseract|@tess)|data\.gov\.il\/api/.test(e.u));
   mark(`external: ${list.length} addresses asked, ${left.length} go to a real browser`);
   if (left.length) try {
     const { chromium } = await import("playwright"); const b = await chromium.launch();
@@ -378,7 +378,60 @@ async function speed() {
   }
 }
 
+// ---------------------------------------------------------------- PageSpeed Insights without a key (a shared daily quota, often used up) and the icon Google shows
+async function psi() {
+  for (const p of ["", "check/value/", "model/corolla-413/", "magazine/", "magazine/recalls-2026-12/"]) {
+    const r = await once("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&locale=iw&category=PERFORMANCE&url=" + encodeURIComponent(SITE + p), { timeout: 120000, headers: { "accept-encoding": "identity" } });
+    let j = {}; try { j = JSON.parse(r.buf.toString("utf8")); } catch {}
+    if (r.st !== 200) { J("psi", { p: p || "/", st: r.st, err: r.err || (j.error && j.error.message || "").slice(0, 160) }); if (r.st === 429) break; continue; }
+    const a = j.lighthouseResult.audits, f = x => x && x.metrics ? Object.fromEntries(Object.entries(x.metrics).map(([k, v]) => [k, [v.percentile, v.category]])) : null;
+    J("psi", { p: p || "/", st: 200, score: Math.round(j.lighthouseResult.categories.performance.score * 100), lcp: Math.round(a["largest-contentful-paint"].numericValue), tbt: Math.round(a["total-blocking-time"].numericValue), cls: a["cumulative-layout-shift"].numericValue, fieldPage: f(j.loadingExperience), fieldPageId: j.loadingExperience && j.loadingExperience.id, fieldSite: f(j.originLoadingExperience) });
+  }
+  for (const [n, u] of [["google s2", "https://www.google.com/s2/favicons?domain=luchit.app&sz=64"], ["google v2", "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://luchit.app&size=64"], ["duckduckgo", "https://icons.duckduckgo.com/ip3/luchit.app.ico"]]) { const r = await follow(u, { headers: { "accept-encoding": "identity" } }); J("icon", { n, st: r.st, ct: r.h["content-type"], len: r.wire, size: imgSize(r.buf), sha: crypto.createHash("sha1").update(r.buf).digest("hex").slice(0, 12) }); }
+}
+
+// ---------------------------------------------------------------- how many cars stand behind the "typical km" of an almost new model year (modelstats.mjs asks for 30 tested cars, not for a share):
+// a sample of a cohort's cars is looked up in the test register in memory; only counts are printed, never a plate
+async function km() {
+  const api = async q => { for (let i = 0; i < 4; i++) { try { const r = await fetch("https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams(q), { signal: AbortSignal.timeout(60000) }); const j = await r.json(); if (j.success) return j.result.records; } catch {} await sleep(3000 * (i + 1)); } return null; };
+  const key = s => String(s || "").trim().toUpperCase();
+  for (const [cd, model, y] of [["1450", "ARRIZO 8 PHEV", 2025], ["1604", "JAECOO 7 PHEV", 2025], ["676", "OCTAVIA FL", 2025], ["481", "KONA HYBRID", 2025], ["413", "LAND CRUISER", 2025], ["672", "YARIS CROSS", 2025], ["672", "YARIS CROSS HSD", 2024], ["839", "COROLLA SDN HSD", 2024], ["672", "YARIS CROSS HSD", 2023], ["672", "YARIS CROSS HSD", 2022], ["839", "COROLLA HSD SDN", 2022]]) {
+    const rows = await api({ resource_id: "053cea08-09bc-40ec-8f7a-156f0677aff3", limit: "32000", fields: "mispar_rechev,kinuy_mishari", filters: JSON.stringify({ tozeret_cd: Number(cd), shnat_yitzur: y }) });
+    if (!rows) { J("km", { cd, model, y, err: "no answer" }); continue; }
+    const cars = rows.filter(r => key(r.kinuy_mishari) === model).map(r => Number(r.mispar_rechev)), pick = cars.sort((a, b) => crypto.createHash("md5").update(String(a)).digest("hex") < crypto.createHash("md5").update(String(b)).digest("hex") ? -1 : 1).slice(0, 600), kms = []; let found = 0, asked = 0;
+    for (let i = 0; i < pick.length; i += 100) { const part = pick.slice(i, i + 100), t = await api({ resource_id: "56063a99-8a3e-4ff4-912e-5966c0279bad", limit: "200", fields: "mispar_rechev,kilometer_test_aharon", filters: JSON.stringify({ mispar_rechev: part }) }); if (!t) continue; asked += part.length; found += t.length; for (const r of t) { const k = Number(r.kilometer_test_aharon); if (k > 0) kms.push(k); } await sleep(300); }
+    kms.sort((a, b) => a - b); J("km", { cd, model, y, cars: cars.length, asked, inTestRegister: found, withKm: kms.length, share: asked ? +(kms.length / asked * 100).toFixed(1) : null, mean: kms.length ? Math.round(kms.reduce((a, b) => a + b, 0) / kms.length) : null, median: kms.length ? kms[kms.length >> 1] : null, under1000: kms.filter(k => k < 1000).length, names: cars.length ? undefined : [...new Set(rows.map(r => key(r.kinuy_mishari)))].filter(n => n.split(" ")[0] === model.split(" ")[0]).slice(0, 12) });
+  }
+}
+
+// ---------------------------------------------------------------- follow-ups of run 1
+async function followUps() {
+  const colo = r => String(r.h["cf-ray"] || "").split("-")[1] || "";
+  // a page script that is not there (an old page after a release, a new one before it): how long is the 404 kept, by the browser (cache-control) and by Cloudflare (HIT, age)?
+  for (const p of ["app.0000000000.js", "app.2412241224.js", "no-such.png", "no-such-2412.png"]) for (let i = 0; i < 3; i++) { const r = await req(SITE + p); J("miss", { p, i, st: r.st, cc: r.h["cache-control"], cf: r.h["cf-cache-status"], age: r.h.age, colo: colo(r) }); await sleep(4000); }
+  // other addresses
+  for (const u of ["https://ddsabag.github.io/vehicle-app/", "https://ddsabag.github.io/vehicle-app/check/value/", SITE + ".well-known/security.txt", "https://data.gov.il/terms", "https://data.gov.il/he/terms", "https://data.gov.il/he/terms-of-use", "https://data.gov.il/en/terms", "https://data.gov.il/he/pages/terms", "https://data.gov.il/pages/terms", "https://www.gov.il/he/pages/data_gov_il_terms", "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz", "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js", "https://www.facebook.com/luchitapp/"]) { const r = await follow(u, { headers: { "user-agent": CHROME } }), t = text(r).toString("utf8"); J("more", { u, st: r.st, err: r.err, hops: r.hops, ct: r.h["content-type"], len: t.length, title: unent((t.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").trim().slice(0, 80), text: /text\/plain/.test(r.h["content-type"] || "") ? t.slice(0, 300) : undefined }); }
+  { const r = await follow("https://data.gov.il/he", { headers: { "user-agent": CHROME } }), t = text(r).toString("utf8"); J("datagov", { st: r.st, len: t.length, links: [...new Set([...t.matchAll(/href="([^"]+)"/g)].map(m => m[1]))].filter(h => /term|licen|usage|policy|תנאי|about/i.test(decodeURIComponent(h))).slice(0, 12), words: [...t.matchAll(/["'\/]([a-z0-9\/_-]*(?:terms|license)[a-z0-9\/_-]*)["']/gi)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i).slice(0, 15) }); }
+  // the dashboard's address must not be offered to a search engine (only its status and its robots words are printed)
+  { const r = await follow(SITE + "live"), t = text(r).toString("utf8"); J("live", { st: r.st, hops: r.hops.length, robotsHeader: r.h["x-robots-tag"], robotsMeta: (t.match(/<meta name="robots" content="([^"]*)"/) || [])[1], cc: r.h["cache-control"] }); }
+  const { chromium } = await import("playwright"), b = await chromium.launch();
+  const step = async (name, fn) => { try { await fn(); } catch (e) { J("fail", { part: "follow: " + name, err: String(e.message).split("\n")[0].slice(0, 200) }); } };
+  const open = async (extra = {}) => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "he-IL", timezoneId: "Asia/Jerusalem", userAgent: CHROME, ...extra }); if (LOCAL) await ctx.route("https://luchit.app/**", async r => { const u = new URL(r.request().url()), x = await fetch(`http://127.0.0.1:${LOCAL}${u.pathname}${u.search}`); await r.fulfill({ status: x.status, contentType: x.headers.get("content-type"), body: Buffer.from(await x.arrayBuffer()) }); }); await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); } catch {} }); await ctx.route("**/api/**", r => new URL(r.request().url()).hostname === HOST ? r.abort() : r.continue()); return ctx; };
+  // the browser itself: is a missing page script read again from its own cache?
+  await step("miss-browser", async () => { const ctx = await open({ serviceWorkers: "block" }), pg = await ctx.newPage(); await pg.goto(SITE + "robots.txt"); const o = await pg.evaluate(async () => { const out = []; for (let i = 0; i < 2; i++) { const u = "/app.2412241225.js", r = await fetch(u); await r.text(); await new Promise(x => setTimeout(x, 800)); const e = performance.getEntriesByName(new URL(u, location.href).href).pop(); out.push({ st: r.status, size: e && e.transferSize, ms: e && Math.round(e.duration) }); } return out; }); J("miss-browser", { o }); await ctx.close(); });
+  // an old copy of the home page that points at a script that is gone: the page must mend itself (onerror -> ?r=1)
+  await step("old-page", async () => { const live = text(await req(SITE)).toString("utf8"), old = live.replace(/\/app\.[0-9a-f]{10}\.js/, "/app.2412241226.js"); const ctx = await open({ serviceWorkers: "block" }); let gave = 0; await ctx.route(u => u.href === SITE, r => { gave++; return r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: old }); }); const pg = await ctx.newPage(), bad = []; pg.on("response", r => { if (r.status() >= 400) bad.push(r.status() + " " + r.url().slice(0, 80)); }); await pg.goto(SITE, { waitUntil: "load" }); await pg.waitForTimeout(5000); J("old-page", { swapped: old !== live, gave, url: pg.url(), ready: await pg.evaluate(() => document.body.classList.contains("rdy") || !!document.querySelector("#plate")), app: await pg.evaluate(() => typeof window.appBack === "function"), bad }); await ctx.close(); });
+  // where the mail links land, and odd links to the home page
+  for (const p of ["magazine/?subscribed=1", "magazine/?subscribed=expired", "magazine/?subscribed=error", "business/?updates=1", "business/?updates=expired", "business/?updates=error", "?plate=abc", "?plate=123", "?cmp=broken", "?compare=,,,", "?plate=4444444", "#nothing-here", "?utm_source=facebook&utm_medium=social&utm_campaign=post", "?r=1"]) await step(p, async () => {
+    const ctx = await open(), pg = await ctx.newPage(), errs = [], bad = []; pg.on("pageerror", e => errs.push(String(e).slice(0, 160))); pg.on("response", r => { if (r.status() >= 400) bad.push(r.status() + " " + r.url().replace(/filters=.*$/, "filters=...").slice(0, 100)); });
+    let o = {}; try { const r = await pg.goto(SITE + p, { waitUntil: "load", timeout: 45000 }); await pg.waitForTimeout(p.includes("4444444") ? 14000 : 3500); o = await pg.evaluate(() => ({ title: document.title, msgs: [...document.querySelectorAll('[role="status"],[role="alert"],[aria-live],.msg,.toast,#out .card h2')].filter(e => e.getClientRects().length && e.innerText.trim()).map(e => e.innerText.trim().replace(/\s+/g, " ").slice(0, 140)).slice(0, 5), input: (document.querySelector("#plate") || {}).value })); o.st = r.status(); } catch (e) { errs.push("open: " + String(e.message).split("\n")[0].slice(0, 120)); }
+    if (p.includes("4444444")) { o = { st: o.st, title: /לוחית/.test(o.title || ""), msgs: (o.msgs || []).length, notFound: (o.msgs || []).some(m => /לא נמצא/.test(m)) }; }   // a looked-up number: only pass or fail
+    J("land", { p, ...o, errs, bad: [...new Set(bad)].slice(0, 5) }); await ctx.close();
+  });
+  await b.close();
+}
+
 await served();
-for (const [name, fn] of [["crawl", crawl], ["ext", external], ["routes", routes], ["headers", headers], ["browser", browser], ["speed", speed]]) if (PARTS.has(name)) { mark(name + " starts"); try { await fn(); } catch (e) { J("fail", { part: name, err: String(e.stack || e).slice(0, 400) }); } }
+for (const [name, fn] of [["crawl", crawl], ["ext", external], ["routes", routes], ["headers", headers], ["browser", browser], ["speed", speed], ["psi", psi], ["km", km], ["follow", followUps]]) if (PARTS.has(name)) { mark(name + " starts"); try { await fn(); } catch (e) { J("fail", { part: name, err: String(e.stack || e).slice(0, 400) }); } }
 await sleep(200); mark("done");
 process.exit(0);
