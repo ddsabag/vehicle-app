@@ -16,7 +16,12 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-24.04   # Playwright 1.49.1 predates Ubuntu 26.04 (ubuntu-latest from November 2026)
-    timeout-minutes: 90
+    timeout-minutes: 150
+    # probe branch only: four runners, each reads a quarter of the register and opens its own cars
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -37,18 +42,20 @@ jobs:
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
+      - name: The public catalogue
+        run: git fetch -q --depth 1 origin catalog-data && mkdir -p "$RUNNER_TEMP/cat" && git archive FETCH_HEAD meta.json c r | tar x -C "$RUNNER_TEMP/cat"
       - run: |
           mkdir -p out
           case "$SCRIPT" in *[!a-z0-9-]*.mjs|"") echo "bad script name"; exit 1;; esac
           [ "${SCRIPT##*.}" = mjs ] || { echo "bad script name"; exit 1; }
-          node ".github/scripts/$SCRIPT" 2>&1 | tee out/report.txt
+          CAT="$RUNNER_TEMP/cat" node ".github/scripts/$SCRIPT" 2>&1 | tee out/report.txt
         env:
           SCRIPT: ${{ inputs.script }}
           PLATES: ${{ inputs.plates }}
-          QUERIES: ${{ inputs.queries }}
+          QUERIES: ${{ inputs.queries }};part=${{ matrix.part }}
           NODE_OPTIONS: --max-old-space-size=6144
       - name: Publish the report on the inspect-output branch
         run: |
-          cd out && git init -q && git checkout -q -b inspect-output && git add -A
+          cd out && git init -q && git checkout -q -b probe-bulk-out && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" inspect-output
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" probe-bulk-out:refs/heads/data/probe-bulk3-out-${{ matrix.part }}
