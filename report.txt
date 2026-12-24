@@ -1,0 +1,32 @@
+Unable to find image 'mcr.microsoft.com/playwright:v1.23.4-focal' locally
+v1.23.4-focal: Pulling from playwright
+d7bfe07ed847: Pulling fs layer
+9affe2f1d66f: Pulling fs layer
+a33b284fb7cd: Pulling fs layer
+fbb473a51f9c: Pulling fs layer
+fbb473a51f9c: Waiting
+d7bfe07ed847: Verifying Checksum
+d7bfe07ed847: Download complete
+a33b284fb7cd: Verifying Checksum
+a33b284fb7cd: Download complete
+d7bfe07ed847: Pull complete
+9affe2f1d66f: Verifying Checksum
+9affe2f1d66f: Download complete
+9affe2f1d66f: Pull complete
+a33b284fb7cd: Pull complete
+fbb473a51f9c: Verifying Checksum
+fbb473a51f9c: Download complete
+fbb473a51f9c: Pull complete
+Digest: sha256:1b299810e9fe589e2487d391bced3f45a525269390e4333b8e9708c8289f18b5
+Status: Downloaded newer image for mcr.microsoft.com/playwright:v1.23.4-focal
+npm notice 
+npm notice New major version of npm available! 8.11.0 -> 12.2.3
+npm notice Changelog: <https://github.com/npm/cli/releases/tag/v12.2.3>
+npm notice Run `npm install -g npm@12.2.3` to update!
+npm notice 
+before 15.4 | text on the page: 0 characters | car page: false | errors: Invalid regular expression: invalid group specifier name / Invalid regular expression: invalid group specifier name
+after 15.4 | text on the page: 770 characters | car page: true | errors: none
+share: gave Luchit-7654321.jpg 100898 1080x1350 | said nothing
+PDF: gave Luchit-7654321.pdf 416745 | said nothing
+share card picture: none
+
