@@ -547,6 +547,26 @@ ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read "
 gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
 x = await tick(env, T("2026-11-08T22:31:00Z"));
 ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
+// 24.12.2026: a run GitHub lost (queued for good, as five on 7.12) does not count for its slot: one more is started, and only one
+{
+  const { lost } = await import("data:text/javascript," + encodeURIComponent(src)), at = T("2026-12-07T10:00:00Z"), Q = (min, status) => ({ status, created_at: new Date(at - min * M).toISOString() });
+  ok(lost(Q(91, "queued"), at) && !lost(Q(89, "queued"), at) && !lost(Q(600, "in_progress"), at) && !lost(Q(600, "completed"), at) && !lost(Q(600), at), "lost: over 90 minutes in the queue; a run that works or ended is not");
+}
+env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN"; hb = "2026-11-05T06:10:00Z";
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T12:20:00Z"), "ministry-watch.yml": [{ created_at: "2026-11-05T05:31:00Z", event: "workflow_dispatch", status: "queued", conclusion: null }] };
+x = await tick(env, T("2026-11-05T06:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && !U(env).clock.seen["ministry-watch.yml"], "an hour in the queue: not started again, and not remembered as done " + JSON.stringify(U(env).clock.seen));
+gh.calls = []; gh.sent = [];
+x = await tick(env, T("2026-11-05T07:31:00Z"));
+ok(gh.sent.filter(a => a[0] === "ministry-watch.yml").length === 1, "two hours in the queue: GitHub lost it, one more is started " + JSON.stringify(gh.sent.map(a => a[0])));
+gh.calls = []; gh.sent = []; gh.runs["ministry-watch.yml"].unshift({ created_at: "2026-11-05T07:32:00Z", event: "workflow_dispatch", status: "queued", conclusion: null });
+x = await tick(env, T("2026-11-05T09:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && x.logs.some(l => /ministry-watch\.yml: 2 runs lost/.test(l)), "the second was lost too: no pile of runs " + JSON.stringify(gh.sent.map(a => a[0])));
+Object.assign(gh.runs["ministry-watch.yml"][0], { status: "completed", conclusion: "success" });
+x = await tick(env, T("2026-11-05T10:31:00Z"));
+gh.calls = []; gh.sent = [];
+x = await tick(env, T("2026-11-05T11:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && !gh.calls.some(c => c.startsWith("ministry-watch")), "the second one ran: remembered, not read again today");
 // audit 6.12 W1-03: an error other than a refused token (here GitHub answers a start with 422, as when a workflow loses the clock's
 // input) marks the clock not ok after three hourly passes in a row, for Alert daily to raise; one or two passes heal by themselves
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
