@@ -97,18 +97,24 @@ const originDays = ip => new Promise((res, rej) => {
     const left = Math.floor((new Date(s.getPeerCertificate().valid_to) - Date.now()) / 864e5); s.end(); res(s.authorized && Number.isFinite(left) ? left : -1); });
   s.on("error", rej); s.setTimeout(15000, () => { s.destroy(); rej(new Error("The operation was aborted due to timeout")); });
 });
-async function originSsl() {
-  const { cleanToken } = await import("./workers-deploy.mjs"), tok = cleanToken(E.CLOUDFLARE_API_TOKEN);   // the secret holds Cloudflare's whole test command
-  if (!tok) return unread("מצב ההצפנה ב-Cloudflare לא נבדק (חסר מפתח)", "Cloudflare: no CLOUDFLARE_API_TOKEN");
-  const cf = async path => { const r = await get("https://api.cloudflare.com/client/v4/zones" + path, { headers: { Authorization: "Bearer " + tok } }), j = await r.json().catch(() => ({}));
+// {mode, auto} of the zone, asked with the key as it was pasted (the secret holds Cloudflare's whole test command); refused = the key, not the network
+export async function zoneSsl(pasted, ask = get) {
+  const { cleanToken } = await import("./workers-deploy.mjs"), tok = cleanToken(pasted).value;
+  const cf = async path => { const r = await ask("https://api.cloudflare.com/client/v4/zones" + path, { headers: { Authorization: "Bearer " + tok } }), j = await r.json().catch(() => ({}));
     if (r.status >= 500) throw new Error("HTTP " + r.status);
     if (!j.success) throw Object.assign(new Error("HTTP " + r.status), { refused: true });
     return j.result; };
+  const zone = (await cf("?name=" + new URL(SITE).hostname))[0]?.id;
+  if (!zone) throw Object.assign(new Error("HTTP 404"), { refused: true });
+  const [mode, automatic] = await Promise.all([cf(`/${zone}/settings/ssl`), cf(`/${zone}/settings/ssl_automatic_mode`)]);
+  return { mode: mode.value, auto: automatic.value === "auto" };
+}
+async function originSsl() {
+  if (!E.CLOUDFLARE_API_TOKEN) return unread("מצב ההצפנה ב-Cloudflare לא נבדק (חסר מפתח)", "Cloudflare: no CLOUDFLARE_API_TOKEN");
   try {
-    const zone = (await cf("?name=" + new URL(SITE).hostname))[0]?.id;
-    const [mode, automatic] = await Promise.all([cf(`/${zone}/settings/ssl`), cf(`/${zone}/settings/ssl_automatic_mode`)]);
+    const z = await zoneSsl(E.CLOUDFLARE_API_TOKEN);
     let days; try { days = await originDays(PAGES_IPS[0]); } catch { days = await originDays(PAGES_IPS[1]); }
-    const v = sslVerdict({ mode: mode.value, auto: automatic.value === "auto", days });
+    const v = sslVerdict({ ...z, days });
     console.log("behind Cloudflare:", v ? "needs attention" : "ok", "· GitHub's certificate:", days < 0 ? "not valid" : `${days} days`);
     read.add("ssl");
     if (v) problems.push(v);
@@ -180,6 +186,12 @@ async function selftest() {
   ok(v("strict", false, 60) === "ok" && v("strict", false, 20) === "day" && v("strict", true, 0) === "day" && v("strict", false, -1) === "now", "strict: told 3 weeks before, at once when it ended");
   ok(v("flexible", false, 60) === "now" && v("off", false, 60) === "now" && v("origin_pull", false, -1) === "now", "no encryption to the origin, or a stricter mode with no certificate: at once");
   ok(/בעוד 16 ימים/.test(sslVerdict({ mode: "full", auto: true, days: 16 }).he) && sslVerdict({ mode: "strict", auto: false, days: 5 }).id === "ssl", "the text says how many days are left");
+  const T = "Ab1_".repeat(10), asked = [], cfFake = (status, result) => async (u, o) => { asked.push([u.split("/zones")[1], o.headers.Authorization]);
+    const r = typeof result === "function" ? result(u) : result; return { status, json: async () => ({ success: status === 200, result: r }) }; };
+  const z = await zoneSsl(`curl "https://api.cloudflare.com/client/v4/user/tokens/verify" \\\n -H "Authorization: Bearer ${T}"\n`, cfFake(200, u => u.includes("?name=") ? [{ id: "z1" }] : { value: u.endsWith("/ssl") ? "full" : "auto" }));
+  ok(z.mode === "full" && z.auto === true && asked.every(a => a[1] === "Bearer " + T) && asked.map(a => a[0]).join() === "?name=luchit.app,/z1/settings/ssl,/z1/settings/ssl_automatic_mode", "the mode is read with the key taken out of the pasted test command " + JSON.stringify(asked.map(a => a[0])));
+  const why = async f => { try { await zoneSsl(T, f); return "none"; } catch (e) { return e.refused ? "refused" : "again"; } };
+  ok(await why(cfFake(403, null)) === "refused" && await why(cfFake(502, null)) === "again" && await why(cfFake(200, [])) === "refused", "a refused key or no such zone is said at once; Cloudflare's own error is tried again");
   ok(share(83999, CF_DAILY_LIMIT) === "83% מהמכסה החינמית" && !/\d{3}/.test(line(83999, CF_DAILY_LIMIT) + line(5, BREVO_DAILY_LIMIT)) && /^over/.test(line(80000, CF_DAILY_LIMIT)) && /^under/.test(line(239, BREVO_DAILY_LIMIT)), "the public log and the message hold a share, never a count");
   const now = Date.parse("2026-12-24T00:00:00Z"), at = d => new Date(now - d * 86400e3).toISOString();
   ok(oldBranches([{ name: "main", at: at(90) }, { name: "a", at: at(31) }, { name: "b", at: at(29) }, { name: "c", at: undefined }], now).map(b => b.name).join() === "a", "old: over 30 days, not a branch the bots keep, not one with no date");

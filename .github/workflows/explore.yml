@@ -61,7 +61,7 @@ jobs:
         if: ${{ steps.slot.outputs.done != '1' }}
         working-directory: bot
         run: |
-          npm install --no-save --no-package-lock playwright "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
+          npm install --no-save --no-package-lock playwright@1.66.1 "$(node --input-type=module -e 'console.log((await import("./.github/scripts/claude.mjs")).SDK)')"
           if ! timeout 480 npx playwright install --with-deps chromium; then
             echo "::warning::installing the browser took over 8 minutes or failed (a slow Ubuntu mirror?): once more from archive.ubuntu.com"
             sudo pkill -x apt-get || true
