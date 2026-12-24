@@ -761,7 +761,7 @@ body.land .band{display:none}
 .cmp-h.fail{border:1px dashed var(--line);background:transparent;justify-content:center;text-align:center;align-items:center}.cmp-h.fail small{white-space:normal;color:var(--muted)}.cmp-h.fail .retry{border:0;border-radius:8px;background:var(--fg);color:var(--card);font:inherit;font-weight:700;font-size:.8125rem;padding:6px 10px;min-height:32px;margin-top:4px}
 .cmp-sec button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;min-height:36px}.cmp-sec button small{margin-inline-start:auto;font-weight:400;color:var(--muted);font-size:.8125rem}.cmp-sec button[aria-expanded="true"] svg.i{margin-inline-start:auto}.cmp-sec button svg.i{width:16px;height:16px;transition:transform .15s}.cmp-sec button[aria-expanded="true"] svg.i{transform:rotate(180deg)}   /* down while folded, up when open (Dudu 25.10) */
 .cmp-save{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;font-weight:700;font-size:.8125rem;padding:6px 4px;min-height:36px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmp-save[aria-pressed="true"]{background:var(--soft);color:var(--muted);font-weight:400}
-.cmp-v .yes{color:var(--fg);font-weight:800}.cmp-v .no{color:var(--muted);font-weight:400}
+.cmp-v .yes{color:var(--fg);font-weight:800}.cmp-v .no{color:var(--muted);font-weight:400}.cmp-v .r{color:var(--bad)}.cmp-v .w{color:var(--warn)}
 @media (max-width:360px){.facts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .msg.edge{text-align:center}/* edge states draw from the same line icons as the rest of the app (an emoji looks different on every phone) */
@@ -3059,7 +3059,12 @@ function learnedRecalls(rows, links, v, hits){
   return out.length === hits.length ? out : out.sort((a, b) => (num(b.SHNAT_RECALL) || 0) - (num(a.SHNAT_RECALL) || 0) || (num(b.RECALL_ID) || 0) - (num(a.RECALL_ID) || 0));
 }
 /* the model recall history of a car: the free-text match, the per-car list's models and years, and what that list can answer for a plate (recallReach) */
-const modelRecallsOf = (rows, v, meta, w) => markReach(learnedRecalls(rows, CAT_LINKS.get(catCd(v.tozeret_cd)), v, matchModelRecalls(rows, v, brandModels(meta, v), w)), meta);
+function modelRecallsOf(rows, v, meta, w){
+  // a model out of a link carries its codes alone: the recalls are matched by its name, so its own row gives it (audit 24.12.2026: the one who opened a
+  // shared comparison read "0 recalls" where the sender read 34). A register's row always has a name, and keeps it: it is the key of the per-car list
+  if (w && empty(v.kinuy_mishari) && empty(v.degem_nm)) v = {...w, ...Object.fromEntries(Object.entries(v).filter(([, x]) => !empty(x)))};
+  return markReach(learnedRecalls(rows, CAT_LINKS.get(catCd(v.tozeret_cd)), v, matchModelRecalls(rows, v, brandModels(meta, v), w)), meta);
+}
 /* The ministry's per-car list holds a car only when more than half a year has passed since the importer's letter and the repair was not reported
    (REC_RULE; until 24.12.2026 this page took it for a list that comes late). So a recall of the last half year is never in it: on 19.10.2026 it held
    recalls opened up to 14.4.2026 (RECALL_ID 16576) while the recall list ran to 16821, and recalls go on joining it until about 11 months after they were
@@ -3502,19 +3507,19 @@ const kmNormal = a => {
 /* the public row is the vehicle's own registration (a taxi or a bus), not an old one beside a private car's; a copy saved before 12/2026 has no pubMain */
 const pubOwn = D => D.pubMain ?? !!(D.primary && D.primary.key === "public");
 function buildInsights(D){
-  const v = D.v, out = []; const add = (level, title, text, priv) => out.push({level, title, text, priv});
+  const v = D.v, out = []; const add = (level, title, text, priv, state) => out.push({level, title, text, priv, state});   // state: how the car stands in the registers (shareRows puts it first)
   const now = new Date();
   // a cancelled car gets the red banner above the tabs, not a card here
-  if (!D.isCancelled && D.primary && /^inactive/.test(D.primary.key)) add("warn", "הרכב לא פעיל", "הרכב רשום כלא פעיל במאגר משרד התחבורה.");
+  if (!D.isCancelled && D.primary && /^inactive/.test(D.primary.key)) add("warn", "הרכב לא פעיל", "הרכב רשום כלא פעיל במאגר משרד התחבורה.", false, true);
   // no main register has the plate, only the side ones (26.10: a new car registered 3 weeks earlier, its active row missing for a while)
-  if (!D.primary) add("warn", "הרכב לא מופיע כרגע במאגר הרכבים", `הרכב לא נמצא כרגע במאגר הרכבים של משרד התחבורה, ולכן חלק מהפרטים (כמו תוקף הטסט) חסרים${toDate(v.rishum_rishon_dt) ? `. הוא נרשם לראשונה ב-${fmtDate(v.rishum_rishon_dt)}` : ""}. רכב חדש נכנס למאגר לפעמים באיחור של כמה שבועות, כדאי לבדוק שוב בהמשך.`);
-  // a deposited licence or a removal from the road in the public register: the ministry's own words and date
+  if (!D.primary) add("warn", "הרכב לא מופיע כרגע במאגר הרכבים", `הרכב לא נמצא כרגע במאגר הרכבים של משרד התחבורה, ולכן חלק מהפרטים (כמו תוקף הטסט) חסרים${toDate(v.rishum_rishon_dt) ? `. הוא נרשם לראשונה ב-${fmtDate(v.rishum_rishon_dt)}` : ""}. רכב חדש נכנס למאגר לפעמים באיחור של כמה שבועות, כדאי לבדוק שוב בהמשך.`, false, true);
+  // a deposited licence or a removal from the road in the public register: the ministry's own words and date, before the register itself
+  if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`, false, true);
   // the public row is live (pubUse): the vehicle is registered as public now, not "used or still used" (deep audit 12/2026: taxis of 2024-2025 whose
   // public licence runs to 2027, read by the buyer as a private car)
   if (D.pubUse && !D.isCancelled) add("warn", `הרכב רשום במאגר הרכב הציבורי (${D.pubUse})`, pubOwn(D)
     ? "הרכב רשום במאגר הרכב הציבורי של משרד התחבורה, כרכב ציבורי. רכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, ומבקשים מהמוכר את היסטוריית הטיפולים."
-    : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.");
-  if (D.hold) add("warn", D.hold.status, `במאגר הרכב הציבורי של משרד התחבורה רשום "${D.hold.nm || D.hold.status}"${empty(D.hold.dt) ? "" : " מ-" + fmtDate(D.hold.dt)}.${D.hold.temp ? " זה מצב זמני, ולא ביטול של הרכב." : ""}`);
+    : "הרכב מופיע גם במאגר הרכב הציבורי של משרד התחבורה, והרישום שם לא בוטל: לפי המאגר הוא עדיין רשום כרכב ציבורי. רכב ששימש כרכב ציבורי שווה בדרך כלל פחות. לפני העסקה בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, ומבקשים את היסטוריית הטיפולים.", false, true);
   // open recalls are not repeated here: the red banner above the tabs already says it
   { const n = D.kind === "model" || D.isCancelled ? 0 : settlementsFor(D).length; if (n) add("info", "ייתכן שמגיעה לכם הטבה מהסדר פשרה", `${n === 1 ? "נמצא הסדר פשרה אחד שעשוי לחול על הרכב" : `נמצאו ${n} הסדרי פשרה שעשויים לחול על הרכב`}. הפרטים בלשונית ${recTabOf(D)}.`); }
   const L = licOf(D), ln = licNote(L);
@@ -3786,15 +3791,12 @@ function sharedBar(D){
   const alt = [canCal ? `<button type="button" class="sb-btn alt" data-act="barcal">📅 תזכורת ${L.fee ? "רישיון" : "טסט"} ביומן</button>` : "", IN_APP_BROWSER ? `<button type="button" class="sb-btn alt" data-act="copylink">העתקת הקישור</button>` : ""].join("");
   return `<div class="sharebar" role="region" aria-label="בדיקת רכב נוסף"><div class="sb-in sb-col"><div class="sb-txt"><b>יש לכם רכב לבדוק?</b><small id="recvHint">מקלידים מספר רישוי ומקבלים את אותו דוח, בחינם</small></div>${form}${alt ? `<div class="sb-btns">${alt}</div>` : ""}</div></div><div class="sb-pad"></div>`;
 }
-/* the found line of a shared report: the one thing a recipient should see first, the same order as the card's rows */
+/* the found line of a shared report: the one thing a recipient should see first, the worst row of the list the picture and its words were made from
+   (shareRows), so what was sent and what opens never disagree */
 function keyLine(D){
-  if (D.isCancelled) return {k: "bad", t: "הרכב ירד מהכביש"};
-  if (D.recalls.length) return {k: "bad", t: D.recalls.length === 1 ? "יש לרכב ריקול פתוח" : `יש לרכב ${D.recalls.length} ריקולים פתוחים`};
-  const L = licOf(D); if (L && L.k === "bad") return {k: "bad", t: licLine(L)};
-  const bad = buildInsights(D).find(i => i.level === "bad" && !i.priv); if (bad) return {k: "bad", t: bad.title};
-  const pr = pendingRecalls(D); if (pr.length) return {k: "warn", t: pendingWords(pr).line};
-  const warn = buildInsights(D).find(i => i.level === "warn" && !i.priv); if (warn) return {k: "warn", t: warn.title};
-  if (D.recallUnknown || D.modelErr || D.modelRecallsUnknown || (D.errs || []).length) return {k: "warn", t: "חלק מהמאגרים לא ענו עכשיו, ולכן הבדיקה חלקית"};
+  if (!D.isCancelled && D.recalls.length) return {k: "bad", t: D.recalls.length === 1 ? "יש לרכב ריקול פתוח" : `יש לרכב ${D.recalls.length} ריקולים פתוחים`};
+  const rows = shareRows(D), r = rows.find(x => x[0] === "bad") || rows.find(x => x[0] === "warn"), L = licOf(D); if (r) return {k: r[0], t: r[1]};
+  if (sharePart(D)) return {k: "warn", t: "חלק מהמאגרים לא ענו עכשיו, ולכן הבדיקה חלקית"};
   return {k: "ok", t: (recallThin(D) ? noOpenRecall(true) : "אין ריקול פתוח") + (L && L.k === "ok" ? ` ו${licNm(L)} בתוקף` : "")};   // a thin check says what the card says (data D6)
 }
 /* after the recipient checked a car of their own from that bar: the next step is keeping it, and on Android the app, as a quiet second link */
@@ -3877,7 +3879,7 @@ function renderResult(){
   if (D.recallUnknown) html.push(`<div class="msg err"><b>מידע על ריקולים לא זמין כרגע.</b> ${D.recallEmpty ? "רשימת הריקולים של משרד התחבורה מתעדכנת כרגע" : "מאגר הריקולים של משרד התחבורה לא ענה"}, ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב. אל תסיקו מכך שאין. נסו שוב ${D.recallEmpty ? "מאוחר יותר" : "בעוד דקה"}, או בדקו באתר היבואן.${D.kind !== "model" && !recTab ? `<div style="margin-top:10px">${importerBtn(D)}</div>` : ""}</div>`);
   // the simple view has its own "open recalls" row, so it gets the line only when the line asks for something
   else if (!recTab && (fr.length || !simpleOn())) html.push(checkLine(D, fr));
-  if ((D.errs && D.errs.some(x => x.key !== "recall")) || D.modelErr) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
+  if (partOf(D)) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
   if (!window.AndroidApp && !IS_IOS) html.push(appBox(D));
   html.push(`</div><div class="mainc">`);
   const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file")).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
@@ -3975,6 +3977,7 @@ const ownersLabel = D => {
 /* the technical register's change flags. A vehicle with no row there (two-wheelers and heavy vehicles, for example) was not checked for them,
    so the lists of checks leave the line out rather than tick "none" (data thread's audit, 28.10) */
 const MOD_KEYS = ["shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"];
+const MOD_NAMES = {shinui_mivne_ind: "מבנה", gapam_ind: "גפ״מ", shnui_zeva_ind: "צבע", shinui_zmig_ind: "מידת צמיגים"};
 const modsOf = v => MOD_KEYS.some(k => !empty(v[k])) ? MOD_KEYS.filter(k => yes(v[k])) : null;
 /* What changed since the car left the factory: structure, LPG, colour, tyre size */
 function modsCard(v){
@@ -6414,6 +6417,10 @@ function renderCompare(){
   const sysOf = D => { const r = safetyOf(D).row; return r && sysKnown(r) ? r : null; };
   // a list price of another model year carries its year
   const listP = D => !D.cost.newPrice ? null : D.price && !empty(D.price.shnat_yitzur) && num(D.price.shnat_yitzur) !== num(D.v.shnat_yitzur) ? `${fmtN(D.cost.newPrice)}\u00a0₪ (לפי\u00a0${D.price.shnat_yitzur})` : D.cost.newPrice;
+  // how each car stands in the registers, in its own page's words (audit 24.12.2026: a scrapped car won the row of the licence fee, and a deposited licence
+  // was told nowhere). The row stands open above the sections, and only when one of the cars is not simply on the road
+  const stand = D => D.kind === "model" || D.kind === "fail" ? null : D.isCancelled ? ["r", "ירד מהכביש"] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
+  const stands = L.map(stand), standRow = stands.some(x => x && x[0]) ? `<div class="cmp-k">מצב הרכב</div>${stands.map((x, i) => L[i].kind === "model" ? `<div class="cmp-v na" title="לא קיים לדגם כללי">דגם</div>` : `<div class="cmp-v">${x ? `<span class="${x[0]}">${esc(x[1])}</span>` : "—"}</div>`).join("")}` : "";
   // [label, value(D), better: "hi" | "lo" | null, unit, plain, carOnly]  — a string label alone opens a section
   const rows = [
     "מנוע וגרירה",
@@ -6452,18 +6459,18 @@ function renderCompare(){
       const d = Math.round((f - low) / 12 / 10) * 10;
       return f === low ? "הזול ביותר" : d ? `${fmtN(d)} ₪ יותר` : "כמעט כמו הזול ביותר";
     }, null, "", true],
-    ["אגרת רישוי (הערכה)", D => D.cost.fee || null, "lo", "₪"],
-    ["שווי שימוש לחודש (הערכה)", D => D.cost.usage ? D.cost.usage.monthly : null, "lo", "₪"],
+    ["אגרת רישוי (הערכה)", D => !D.isCancelled && D.cost.fee || null, "lo", "₪"],   // a car off the road pays none and is nobody's company car, as on its page
+    ["שווי שימוש לחודש (הערכה)", D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, "lo", "₪"],
     "אמינות",
     // a count of model recalls is not a quality score (a careful importer opens more), so no value in this row is marked as the better one
-    ["ריקולים לדגם", D => D.modelRecallsUnknown ? null : recallGroups(D.modelRecalls).filter(r => r.fits !== false).length, null, ""],
+    ["ריקולים לדגם", D => D.modelRecallsUnknown || D.kind === "model" && empty(D.v.kinuy_mishari) && empty(D.v.degem_nm) ? "לא נבדק" : recallGroups(D.modelRecalls).filter(r => r.fits !== false).length, null, ""],
     ["רכבים מהדגם והשנתון על הכביש", D => { const p = msPop(D); return p ? p.n : null; }, null, ""],
     ["ירדו מהכביש (כל הדגם והשנתון)", D => { const p = msPop(D); return p ? Math.round(p.pct * 10) / 10 : null; }, "lo", "%", true],
     ...(anyCar ? [anyModel ? "הרכב הספציפי (לא לדגמים)" : "הרכב הספציפי",
       ["ק״מ בטסט האחרון", D => D.km, "lo", "", false, true],
       ["ק״מ לשנה", D => D.kmPerYear, "lo", "", false, true],
-      ["יד (ללא סוחרים)", D => handsFloor(D) && handsOf(D) ? `לפחות ${handsOf(D)}` : handsOf(D) || null, "lo", "", false, true],   // a floor ("לפחות") is text, so it never wins the row
-      ["ריקולים פתוחים", D => D.recallUnknown ? "לא זמין כרגע" : D.recalls.length, "lo", "", false, true],   // a query that failed is unknown: never 0, never the best
+      ["יד (ללא סוחרים)", D => handsFloor(D) && handsOf(D) ? `לפחות ${handsOf(D)}` : handsOf(D) === 1 && !isFirstHand(D) ? "1 במאגר" : handsOf(D) || null, "lo", "", false, true],   // a floor ("לפחות") and "one in the register" (ownersLabel) are text, so they never win the row
+      ["ריקולים פתוחים", D => D.recallUnknown ? "לא זמין כרגע" : D.recalls.length || (D.isCancelled ? null : 0), "lo", "", false, true],   // a query that failed is unknown: never 0, never the best
       ["טסט בתוקף עד", D => { const L = licOf(D); return !L ? "" : L.k === "ok" && !L.fee ? L.date : licLine(L); }, null, "", false, true],
       ["בעלות ראשונה", D => firstOwner(D.v) || "", null, "", false, true]] : []),
   ];
@@ -6478,13 +6485,15 @@ function renderCompare(){
     if (vals.every(x => x === null)) continue;
     const na = L.map(D => carOnly && D.kind === "model");
     if (diffOnly && n > 1 && new Set(vals.map(x => JSON.stringify(x))).size === 1) continue;
-    const nums = vals.filter(x => typeof x === "number");
+    // "better" is said between cars one can drive, and between values that exist: an equipment list that is not in the register is not a car without
+    // the equipment (audit 24.12.2026: up to 20 green rows against a car nothing is known about), and a car off the road is never the better one
+    const on = vals.filter((x, i) => !L[i].isCancelled), nums = on.filter(x => typeof x === "number");
     let best = null;
-    if (dir === "yes") { if (n > 1 && vals.some(x => x === true) && vals.some(x => x !== true)) best = true; }
+    if (dir === "yes") { if (n > 1 && on.some(x => x === true) && on.some(x => x === false)) best = true; }
     else if (dir && n > 1 && nums.length > 1 && new Set(nums).size > 1) best = dir === "hi" ? Math.max(...nums) : Math.min(...nums);
-    sec.n++; sec.html.push(`<div class="cmp-k">${esc(k)}</div>` + vals.map((x, i) => na[i] ? `<div class="cmp-v na" title="לא קיים לדגם כללי">דגם</div>` : `<div class="cmp-v${best !== null && x === best ? " win" : ""}">${cell(x, u, plain)}</div>`).join(""));
+    sec.n++; sec.html.push(`<div class="cmp-k">${esc(k)}</div>` + vals.map((x, i) => na[i] ? `<div class="cmp-v na" title="לא קיים לדגם כללי">דגם</div>` : `<div class="cmp-v${best !== null && x === best && !L[i].isCancelled ? " win" : ""}">${cell(x, u, plain)}</div>`).join(""));
   }
-  const body = secs.filter(x => x.n).map(x => {
+  const body = standRow + secs.filter(x => x.n).map(x => {
     const open = cmpOpen.has(x.title);
     return `<div class="cmp-sec"><button type="button" data-sec="${esc(x.title)}" aria-expanded="${open}">${esc(x.title)}${open ? "" : `<small>${x.n === 1 ? "שורה אחת" : x.n + " שורות"}</small>`}${ico("chev")}</button></div>` + (open ? x.html.join("") : "");
   }).join("") + (OK.some(D => D.plate) ? `<div class="cmp-k cmp-sv">ברכבים שלי</div>` + L.map((D, i) => `<div class="cmp-v cmp-sv">${D.plate && D.kind !== "fail" ? `<button type="button" class="cmp-save" data-cmpsave="${i}" aria-pressed="${isSaved(D.plate)}">${isSaved(D.plate) ? "נשמר ✓" : "שמירה"}</button>` : ""}</div>`).join("") : "");
@@ -6708,12 +6717,17 @@ function loadScriptOnce(src, key){
 let reportBuild = 0;
 const TAB_FN = () => ({overview: tabOverview, buy: tabBuy, recalls: tabRecalls, file: tabFile, specs: tabSpecs});
 /* The report is built off-screen from the same cards the app shows, with every card open */
+/* a register other than the recall list (that one has words of its own) or the model's rows did not answer: the page says it under the banners, and the
+   PDF on its cover and first page, since a deposited licence or an old owner may be missing from it without a word (data audit 24.12.2026) */
+const partOf = D => (D.errs || []).some(e => e.key !== "recall") || !!D.modelErr;
+const PART_PDF = "חלק ממאגרי משרד התחבורה לא ענו כשהדוח הופק, והמידע על הרכב חלקי";
 function buildReport(D, full, biz){
   const el = document.createElement("div"); el.className = "report";
   const today = D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : dmy(Date.now());
   const parts = [biz ? bizHead(biz) : brandHead(), `<div class="rep-head"><b>דוח רכב</b><span>${fmtPlate(D.plate)} · ${today}${isDemo(D) ? " · " + DEMO_NOTE : ""}</span></div>`];
   const idc = $("#out .id-card"), banner = $("#out .alert-banner"), ck = $("#out details.ckl");
   if (idc) parts.push(idc.outerHTML);
+  if (partOf(D)) parts.push(`<p class="msg">${PART_PDF}.</p>`);
   if (banner) parts.push(banner.outerHTML.replace(/^<button/, "<div").replace(/<\/button>$/, "</div>"));
   // with no recalls section, the checked line says what was checked (opened below with every details)
   else if (ck) parts.push(ck.outerHTML);
@@ -7153,21 +7167,7 @@ async function drawShareCard(D, opt = {}){
   y += 44; x.fillStyle = "#e8ebf1"; x.fillRect(P, y, W - 2 * P, 2); y += 52;
   f(26, 800); text("מה נמצא", R, y, MUT); y += 12;
   // what was found: the same checks, always in the same order
-  const rows = [];
-  const add = (tone, t) => rows.push([tone, t]);
-  const L = licOf(D);
-  if (D.isCancelled) add("bad", "הרכב ירד מהכביש");
-  else {
-    if (L) add(L.k === "ok" ? "ok" : L.k === "bad" ? "bad" : "warn", licLine(L));
-    if (D.recallUnknown) add("warn", "מידע על ריקולים לא זמין כרגע, אין להסיק שאין ריקול"); else add(D.recalls.length ? "bad" : "ok", D.recalls.length ? (D.recalls.length === 1 ? "ריקול פתוח אחד" : `${D.recalls.length} ריקולים פתוחים`) : noOpenRecall(recallThin(D)));
-    const pr = pendingRecalls(D); if (pr.length) add("warn", pendingWords(pr).line);
-    if (D.own.length) add("info", ownersLabel(D));
-    const mods = modsOf(v);
-    if (mods) add(mods.length ? "warn" : "ok", mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, צבע או גפ״מ");
-    // as in the buy tab's checks: no line for a model or a personal import (never checked), unknown while the list is not in
-    if (D.kind !== "model" && !D.importKind) { const stl = settlementsFor(D).length; add(stl || !SETTLEMENTS.length ? "warn" : "ok", !SETTLEMENTS.length ? "מידע על הסדרי פשרה לא זמין כרגע" : stl ? `ייתכן שהרכב נכלל ב${pl(stl, "הסדר פשרה", "הסדרי פשרה")}` : "לא נמצא הסדר פשרה לדגם ולשנתון"); }
-  }
-  for (const i of buildInsights(D)) if ((i.level === "bad" || i.level === "warn") && !i.priv && rows.length < 9 && !rows.some(r => r[1] === i.title) && !LIC_ROW.test(i.title)) add(i.level, i.title);
+  const rows = shareRows(D, true); if (partOf(D)) rows.unshift(["warn", PART_PDF]);
   const tiles = [], cost = D.cost || {};
   if (D.km) tiles.push(["ק״מ בטסט האחרון", fmtN(D.km)]);
   if (D.kmPerYear && D.kmPerYear > 2000) tiles.push(["ממוצע לשנה", fmtN(Math.round(D.kmPerYear / 100) * 100)]);
@@ -7201,29 +7201,37 @@ async function drawShareCard(D, opt = {}){
   if (!boxed) { f(21, 500); text("אינו מחליף נסח רישום או בדיקה במכון", R, FT + 160, "#9aa4b8"); }
   return {canvas: c, breaks: []};
 }
-// the findings that already have a row of their own in the picture and on the cover: the licence, recalls, settlements
-const LIC_ROW = /טסט|ריקול|הסדר|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון/;
-/* What the share picture lists, in a fixed order: the test, open recalls, recalls that may include the car, the hands, changes, and the
-   worst flag the insights raise. Settlements stay in the report: their "ייתכן" reads as blame in a public feed. Personal insights never. */
-function shareRows(D){
-  const rows = [], add = (tone, t) => rows.push([tone, t]), L = licOf(D);
-  if (D.isCancelled) { add("bad", "הרכב ירד מהכביש"); return rows; }
-  if (L) add(L.k === "ok" ? "ok" : L.k === "bad" ? "bad" : "warn", licLine(L));
-  if (D.recallUnknown) add("warn", "מידע על ריקולים לא זמין כרגע"); else add(D.recalls.length ? "bad" : "ok", D.recalls.length ? (D.recalls.length === 1 ? "ריקול פתוח אחד" : `${D.recalls.length} ריקולים פתוחים`) : noOpenRecall(recallThin(D)));
-  const pr = pendingRecalls(D); if (pr.length) add("warn", pendingWords(pr).line);
-  if (D.own.length && ownersLabel(D)) add("info", ownersLabel(D));
-  const mods = modsOf(D.v); if (mods) add(mods.length ? "warn" : "ok", mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, צבע או גפ״מ");
-  const rank = {bad: 0, warn: 1}, flag = buildInsights(D).filter(i => (i.level === "bad" || i.level === "warn") && !i.priv && !LIC_ROW.test(i.title) && !rows.some(r => r[1] === i.title)).sort((a, b) => rank[a.level] - rank[b.level])[0];
-  if (flag) add(flag.level, flag.title);
+// the findings that already have a row of their own in the picture and on the cover: the licence, recalls, settlements, registered changes
+const LIC_ROW = /טסט|ריקול|הסדר|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון|שינוי מבנה|מערכת גפ״מ/;
+/* What a shared car says, one list for the picture, the words sent with it and the cover of the PDF, always in one order: how the car stands in the
+   registers (a deposited licence, inactive, a taxi), its licence, open recalls, a recall that may include it, the hands, registered changes, and then
+   every other warning of its page. Until 26.12.2026 the picture took the first warning alone and hid the page's word on the hands and on a licence
+   about to end, so a green picture led to an amber page (data audit 24.12). Settlements stand on the cover alone: their "ייתכן" reads as blame in a
+   public feed. Personal findings never. A row is [tone, words, shorter words for the caption]. */
+function shareRows(D, cover){
+  const rows = [], add = (tone, t, short) => rows.push([tone, t, short || t]), L = licOf(D);
+  const flags = buildInsights(D).filter(i => (i.level === "bad" || i.level === "warn") && !i.priv && !LIC_ROW.test(i.title));
+  if (D.isCancelled) { add("bad", "הרכב ירד מהכביש"); if (cover) for (const i of flags) add(i.level, i.title); return rows; }   // sent on, a car off the road says that alone
+  for (const i of flags) if (i.state) add(i.level, i.title);
+  if (L) { const near = L.k === "ok" && L.days <= 60; add(L.k === "bad" ? "bad" : L.k === "ok" && !near ? "ok" : "warn", near ? `${licNm(L)} בתוקף רק עד ${L.date}` : licLine(L)); }
+  if (D.recallUnknown) add("warn", `מידע על ריקולים לא זמין כרגע${cover ? ", אין להסיק שאין ריקול" : ""}`); else add(D.recalls.length ? "bad" : "ok", D.recalls.length ? (D.recalls.length === 1 ? "ריקול פתוח אחד" : `${D.recalls.length} ריקולים פתוחים`) : noOpenRecall(recallThin(D)));
+  const pr = pendingRecalls(D), unl = unlistedRecalls(D); if (pr.length) add("warn", pendingWords(pr).line, pendingWords(pr).short); else if (unl.length) add("warn", unlistedLine(unl), "ייתכן ריקול לדגם");
+  const hands = D.own.length ? ownersLabel(D) : ""; if (hands) add(handsOf(D) >= 4 ? "warn" : "info", hands);
+  // a change of structure and an LPG system are warnings on the page, a new colour or tyre size is a fact
+  const mods = modsOf(D.v); if (mods) add(!mods.length ? "ok" : mods.some(k => k === "shinui_mivne_ind" || k === "gapam_ind") ? "warn" : "info", mods.length ? `${mods.length === 1 ? "נרשם שינוי" : "נרשמו שינויים"} ברכב: ${mods.map(k => MOD_NAMES[k]).join(", ")}` : "לא נרשמו שינויי מבנה, צבע או גפ״מ");
+  // as in the buy tab's checks: no line for a model or a personal import (never checked), unknown while the list is not in
+  if (cover && D.kind !== "model" && !D.importKind) { const stl = settlementsFor(D).length; add(stl || !SETTLEMENTS.length ? "warn" : "ok", !SETTLEMENTS.length ? "מידע על הסדרי פשרה לא זמין כרגע" : stl ? `ייתכן שהרכב נכלל ב${pl(stl, "הסדר פשרה", "הסדרי פשרה")}` : "לא נמצא הסדר פשרה לדגם ולשנתון"); }
+  for (const i of flags) if (!rows.some(r => r[1] === i.title)) add(i.level, i.title);
   return rows;
 }
 /* the summary line above the rows: green only when every register answered (the buyer card's "no red flags" rule) */
+const sharePart = D => D.recallUnknown || partOf(D) || !!D.modelRecallsUnknown;
 function shareVerdict(D, rows){
   if (D.isCancelled) return ["bad", "הרכב ירד מהכביש"];
-  if (D.recallUnknown || D.modelErr || (D.errs || []).length) return ["warn", "חלק מהנתונים לא נטענו כרגע"];
+  if (D.recallUnknown || partOf(D)) return ["warn", "חלק מהנתונים לא נטענו כרגע"];
   const ok = rows.filter(r => r[0] === "ok").length, fl = rows.filter(r => r[0] === "bad" || r[0] === "warn").length, bad = rows.some(r => r[0] === "bad");
   if (!fl) return D.modelRecallsUnknown ? ["warn", "חלק מהנתונים לא נטענו כרגע"] : ["ok", "לא עלו דגלים בבדיקה"];   // the model's recall file did not load: not "clean"
-  return [bad ? "bad" : "warn", [ok ? `${ok} ${ok === 1 ? "בדיקה תקינה" : "בדיקות תקינות"}` : "", fl === 1 ? "דבר אחד לבדוק" : `${fl} דברים לבדוק`].filter(Boolean).join(" · ")];
+  return [bad ? "bad" : "warn", [ok ? pl(ok, "בדיקה אחת תקינה", "בדיקות תקינות") : "", fl === 1 ? "דבר אחד לבדוק" : `${fl} דברים לבדוק`].filter(Boolean).join(" · ")];
 }
 /* six spec tiles, the ones car people ask about first (Dudu 20.11: the engine model, not the safety level); a missing one gives way to the next */
 function shareSpecs(D){
@@ -7332,12 +7340,14 @@ async function shareOne(from){
   } catch (e) { clearTimeout(t); reportErr("share_image"); toast("לא הצלחנו להכין את התמונה. נסו שוב."); }
   finally { shareOne.busy = false; }
 }
-/* "בדקתי את טויוטה קורולה 2021 בלוחית: טסט בתוקף, אין ריקול פתוח. הדוח המלא: <link>" */
+/* "בדקתי את טויוטה קורולה 2021 בלוחית: טסט בתוקף עד 27/07/2027, לא נמצא ריקול פתוח. שימו לב: היה רכב השכרה. הדוח המלא: <link>".
+   What is fine comes first, up to three facts, or two when the picture above has something to look at: then its one or two worst findings follow */
 function shareCaption(D){
   const yr = empty(D.v.shnat_yitzur) || String(D.title).includes(String(D.v.shnat_yitzur)) ? "" : " " + D.v.shnat_yitzur;
-  const top = shareRows(D).slice(0, 3).map(r => r[1]).join(", ");
   if (isDemo(D)) return `${DEMO_NOTE}: ${D.title} בלוחית.\nהדוח לדוגמה: ${shareLink(D.plate, "img")}`;
-  return `בדקתי את ${D.title}${yr} בלוחית${top ? ": " + top : ""}.\nהדוח המלא: ${shareLink(D.plate, "img")}`;
+  const rows = shareRows(D), of = (...k) => rows.filter(r => k.includes(r[0])).map(r => r[2]), flags = [...of("bad"), ...of("warn"), ...(sharePart(D) && !D.recallUnknown ? ["חלק מהנתונים לא נטענו"] : [])].slice(0, 2), fine = of("ok", "info").slice(0, flags.length ? 2 : 3);
+  const say = D.isCancelled ? ": " + flags[0] : `${fine.length ? ": " + fine.join(", ") : ""}${flags.length ? `. שימו לב: ${flags.join(", ")}` : ""}`;
+  return `בדקתי את ${D.title}${yr} בלוחית${say}.\nהדוח המלא: ${shareLink(D.plate, "img")}`;
 }
 /* the full report as a PDF, from the car's menu (it left the share button) */
 async function sharePdf(D, branded){
