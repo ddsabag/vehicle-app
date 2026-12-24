@@ -1,7 +1,7 @@
 name: Vanished cars
 # Twice a week: cars that left the active register without moving to an inactive or final-cancel register, with the last details the register
-# showed (vanished.mjs). The state lives in an Actions cache (private to the repository), and since 12.2026 the list has a copy in the PRIVATE
-# repository ddsabag/luchit-history (vanished/list.json): GitHub may drop a cache at any time, and then the list comes back from there by itself.
+# showed (vanished.mjs). Since 12.2026 the list is kept in the PRIVATE repository ddsabag/luchit-history (vanished/list.json). An Actions cache holds
+# the register's snapshot, and the list only while its copy there failed: a pull request from a fork can read a cache of main.
 # The vanished-data branch gets the list encrypted and counts only. Nothing reaches users (freeze to 22.11).
 # Since 24.11 the same run keeps the odometer archive (km-history.mjs): every car's test km, written only to the PRIVATE repository
 # ddsabag/luchit-history with the HISTORY_TOKEN secret; the log prints counts only. km_dry reads and counts and writes nothing anywhere.
@@ -43,7 +43,7 @@ jobs:
         if: ${{ !inputs.km_dry }}
         env:
           HISTORY_TOKEN: ${{ secrets.HISTORY_TOKEN }}
-        # no access is no reason to stop while the cache holds the state: vanished.mjs stops by itself when it has neither, and the km step below tells
+        # no access does not stop the job here: vanished.mjs goes on when the cache holds the list (the last copy failed) and stops by itself when it does not
         run: |
           for i in 1 2 3; do
             [ -n "$HISTORY_TOKEN" ] && git clone -q --depth 1 "https://x-access-token:${HISTORY_TOKEN}@github.com/ddsabag/luchit-history.git" km-repo 2>/dev/null && break
@@ -68,6 +68,7 @@ jobs:
           if git -C km-repo add vanished && { git -C km-repo diff --cached --quiet || { git -C km-repo -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Vanished cars $(date -u +%F)" \
              && { git -C km-repo push -q origin HEAD:main || { sleep 30; git -C km-repo push -q origin HEAD:main; }; }; }; }; then
             node .github/scripts/vanished.mjs tell resolve
+            rm -f vanished-state/vanished.json   # the private copy stands; the cache saved below could be read from outside
           else
             echo "::warning::the list was not copied to the private repository"
             node .github/scripts/vanished.mjs tell copy "העותק של רשימת הנעלמים לא נשמר במאגר הפרטי בריצה הזאת. הרשימה עצמה שמורה, והריצה הבאה מנסה שוב."

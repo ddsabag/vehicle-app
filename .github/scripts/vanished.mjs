@@ -3,15 +3,16 @@
 // stolen", so many of these may be stolen cars; some may be withheld for other reasons. This bot keeps the last details the active register showed
 // for each such car, so a later app version can say "ייתכן" and show what the register said until then (not before 22.11, and never "stolen").
 // Twice a week on a runner. Nothing readable goes to the public repository (constitution rules 10-11):
-//   DIR (an Actions cache, private to the repository)  details.bin.gz  every active car's compact record at the last run (REC bytes each, by plate)
-//                                                        vanished.json   {plate: {gone, seen, rec}} for the cars still gone
+//   REPO (a clone of the private luchit-history)       vanished/list.json  {plate: {gone, seen, rec}} for the cars still gone, one car a line
+//   DIR (an Actions cache of main)                      details.bin.gz  every active car's compact record at the last run (REC bytes each, by plate)
 //                                                        last.json       {date, cars}
-//   REPO (a clone of the private luchit-history)       vanished/list.json  the same list, one car a line: GitHub may drop a cache at any time
+//                                                        vanished.json   the list again, only while its copy in REPO failed: a pull request from a
+//                                                        fork can read a cache of main, so the workflow takes it out once the private copy stands
 //   OUT (the vanished-data branch, public)              vanished.enc.json  vanished.json encrypted with .github/seo-data.pub.pem (data thread decrypts)
 //                                                        meta.json          counts only
 // A lost cache (24.12.2026): the list comes back from the private copy, a new snapshot is taken, and the alert router tells which days were not
 // compared. Until then such a run ended green and wrote an empty list over the good one. Neither the cache nor the copy = stop, red, before the
-// long read; BASELINE=true starts again from nothing.
+// long read; so does a private repository that did not answer when the cache holds no list. BASELINE=true starts again from nothing.
 //   node vanished.mjs            node vanished.mjs selftest (offline)
 import fs from "node:fs"; import path from "node:path"; import zlib from "node:zlib";
 import { encrypt } from "./camp-data.mjs";
@@ -61,9 +62,10 @@ export function compare({ prev, cur, elsewhere, vanished, today, prevDate }) {
 // the list in the private repository: one car a line, so a run adds and removes only its own lines there
 export const listText = (updated, cars) => `{"updated":${JSON.stringify(updated)},"cars":{\n${Object.keys(cars).sort((a, b) => a - b).map(p => `${JSON.stringify(p)}:${JSON.stringify(cars[p])}`).join(",\n")}\n}}\n`;
 // what a run starts from: the newer of the two lists (the cache's own when they are of one day), and whether the days since the last run can be compared at all
-export function start({ last, prev, list, kept, baseline }) {
+export function start({ last, prev, list, kept, baseline, repo = true }) {
   const own = list && last ? { at: last.date, cars: list } : null, priv = kept && kept.cars && kept.updated ? { at: kept.updated, cars: kept.cars } : null;
   const use = own && priv ? (priv.at > own.at ? priv : own) : own || priv;
+  if (!use && !repo) return { stop: "the list of vanished cars is in the private repository, and it did not answer: stopped, nothing was changed and the next run tries again. If this comes back, look at the HISTORY_TOKEN secret" };
   if (!use && !baseline) return { stop: "no list of vanished cars, neither in the Actions cache nor in the private repository: stopped, so the published list is not replaced by an empty one. A new start is asked for by hand (the baseline input)" };
   return { cars: use ? use.cars : {}, lost: use && !prev ? use.at : "" };
 }
@@ -99,7 +101,7 @@ async function run() {
   const REPO = process.env.REPO || "", KEPT = REPO && path.join(REPO, "vanished", "list.json");
   const last = rd("last.json"), prev = last && fs.existsSync(path.join(DIR, "details.bin.gz")) ? zlib.gunzipSync(fs.readFileSync(path.join(DIR, "details.bin.gz"))) : null;
   let kept = null; try { kept = JSON.parse(fs.readFileSync(KEPT, "utf8")); } catch {}
-  const from = start({ last, prev, list: rd("vanished.json"), kept, baseline: process.env.BASELINE === "true" });
+  const from = start({ last, prev, list: rd("vanished.json"), kept, baseline: process.env.BASELINE === "true", repo: !!REPO && fs.existsSync(REPO) });
   if (from.stop) { console.log("::error::" + from.stop); process.exit(1); }
   const vanished = from.cars;
   log(prev ? `last run ${last.date}: ${last.cars} cars` : from.lost ? `the Actions cache is gone: the list of ${from.lost} came back from the private repository, and this run takes a new snapshot` : "a new start, asked for by hand");
@@ -166,6 +168,10 @@ function selftest() {
   st({ last: L, prev: buf, list: A, kept: { updated: "2026-12-27", cars: B2 } }, ["8", ""], "an older cache came back: the newer list, compared with the older snapshot");
   st({ last: null, prev: null, list: null, kept: { updated: "2026-12-23", cars: B2 } }, ["8", "2026-12-23"], "the cache is gone: the private list, and the days since it are told");
   st({ last: L, prev: null, list: A, kept: null }, ["7", "2026-12-23"], "the snapshot alone is gone: told too");
+  st({ last: L, prev: buf, list: null, kept: { updated: "2026-12-23", cars: B2 } }, ["8", ""], "the list stands in the private repository alone: compared as always, and nothing is told");
+  st({ last: L, prev: buf, list: null, kept: null, repo: false }, "stop", "the private repository did not answer and the cache holds no list: stopped");
+  st({ last: L, prev: buf, list: null, kept: null, repo: false, baseline: true }, "stop", "a new start by hand does not run over a private repository that did not answer");
+  st({ last: L, prev: buf, list: A, kept: null, repo: false }, ["7", ""], "it did not answer, and the last copy had failed too: the cache's list");
   st({ last: null, prev: null, list: null, kept: null }, "stop", "nothing at all: stopped, not an empty list");
   st({ last: null, prev: null, list: null, kept: { cars: null } }, "stop", "a broken private copy is no list");
   st({ last: null, prev: null, list: null, kept: null, baseline: true }, ["", ""], "a new start asked for by hand");
