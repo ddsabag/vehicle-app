@@ -2545,30 +2545,47 @@ const RECALL_TYPOS = [[/\bTUSCON\b/g, "TUCSON"], [/\bHIBRID\b/g, "HYBRID"], [/\b
 /* one brand's own names: a model under another market's name or by its generation or chassis code (JEEP LIBERTY is the Cherokee, VW TERAMONT the Atlas and
    HIPOSHIT the Beetle, a VW "T6.1" every T6 van, Mazda's BM and BK the Mazda 3, smart's C453 the ForTwo, MINI's F60 the Countryman, HUMMER "EV" the Hummer EV,
    Nissan's B18 the Sentra, Jaguar's X250 the XF, Hyundai's "F L 5" the Ioniq 5, Citroen's CAX the C4 X, Land Rover's RRS the Range Rover Sport and
-   "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these) */
+   "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these).
+   Mitsubishi's ECLIPSE of 2017 on is the Eclipse Cross and AXS the ASX, Honda's CVR the CR-V, Citroen's CACTUS the C4 Cactus, Chrysler's "GRAND ,JEEP" the
+   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Jaecoo's "DB21,7" is
+   the 7 of type DB21, the petrol one: the maker says its plug-in is not in that recall */
 const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]\s*)AVENGER\b/g, "$1JEEP AVENGER"]]],
   [/^VOLKSWAGEN/, [[/\bTERAMONT\s*,\s*CROSS\s*SPORT\b/g, "ATLAS,ATLAS CROSS SPORT"], [/\bTERAMONT\b/g, "ATLAS"], [/\bATLS\b/g, "ATLAS"], [/\bHIPOSHIT\b/g, "BEETLE"],
-    [/^\s*T\s*([56])(?:\.1)?\s*$/, (m, g) => `T${g},TRANSPORTER T${g},CARAVELLE T${g},MULTIVAN T${g},CALIFORNIA T${g}`]]],
+    [/^\s*T\s*([56])(?:\.1)?\s*$/, (m, g) => `T${g},TRANSPORTER T${g},CARAVELLE T${g},MULTIVAN T${g},CALIFORNIA T${g}`], [/(^|[,\/+]\s*)T-?4(?=\s*(?:[,\/+]|$))/g, "$1TRANSPORTER T4"]]],
   [/^MAZDA/, [[/(^|[,\/+]\s*)(?:B[KLMNP](?:\s+3)?|3\s+B[KLMNP])(?=\s*(?:[,\/+]|$))/g, (m, a) => a + "3"]]],
   [/^RENAULT/, [[/\bCLIO\s*SPORT\b/g, "CLIO RS"], [/\bCLIORS\s*4\b/g, "CLIO RS 4"]]],
   [/^SMART/, [[/\bC453\b/g, "FORTWO"]]],
   [/^(BMW|MINI)/, [[/^\s*XI\s*$/, "IX"], [/\b(?:MINI\s+)?(?:F60|R60|U25)\b/g, "COUNTRYMAN"], [/\b(?:MINI\s+)?(?:F54|R55)\b/g, "CLUBMAN"], [/\b(?:MINI\s+)?R61\b/g, "PACEMAN"]]],
   [/^MERCEDES/, [[/\bS[\s-]*CO?UPE\b/g, "S COUPE"]]],
-  [/^HUMMER/, [[/^\s*EV\s*$/, "HUMMER EV"]]], [/^HYUNDAI/, [[/^\s*F\s*L\s*5\s*$/, "IONIQ 5"]]], [/^NISSAN/, [[/\bB1[78]\b/g, "SENTRA"]]], [/^CITROEN/, [[/\bCAX\b/g, "C4 X"]]],
+  [/^HUMMER/, [[/^\s*EV\s*$/, "HUMMER EV"]]], [/^HYUNDAI/, [[/^\s*F\s*L\s*5\s*$/, "IONIQ 5"]]], [/^NISSAN/, [[/\bB1[78]\b/g, "SENTRA"], [/\bQASHQAI\s*\+\s*2\b/g, "QASHQAI PLUS 2"], [/\bWINER\b/g, "WINNER"]]],
+  [/^CITROEN/, [[/\bCAX\b/g, "C4 X"], [/(^|[,\/+]\s*)CACTUS\b/g, "$1C4 CACTUS"]]],
+  [/^MITSUBISHI/, [[/\bAXS\b/g, "ASX"], [/\bECLIPSE\b(?!\s*CROSS)/g, "ECLIPSE,ECLIPSE CROSS"]]], [/^HONDA/, [[/\bCVR\b/g, "CR-V"]]], [/^CHRYSLER/, [[/^\s*GRAND\s*,\s*JEEP\s*$/, "GRAND CHEROKEE"]]],
+  [/^AUDI/, [[/\bQ([46])\b(?!\s*,?\s*E-?TRON)/g, "Q$1 E-TRON"]]], [/^(SEAT|CUPRA)/, [[/\bCOPRA\b/g, "CUPRA"]]], [/^JAECOO/, [[/^\s*DB21\s*,\s*7\s*$/, "DB21"]]],
+  [/^SKODA/, [[/^(?=.*\bFABIA\b)(?=.*\bRAPID\b)(?=.*\bYETI\b)/, "CITIGO,ROOMSTER,"]]],
   [/^JAGUAR/, [[/\b(X[EFJK]|F-?PACE|E-?PACE|F-?TYPE)\s+X\d{3}\b/g, "$1"]]],
   [/^LAND ROVER/, [[/\s*\bRRS\b/g, ",RANGE ROVER SPORT"], [/\bDISCOVERY\s+(\d)\s*\/\s*(\d)\b/g, "DISCOVERY $1,DISCOVERY $2"]]]];
 /* the register's own spellings of a model ("CRUISER" is the Land Cruiser, "R.ROVER SPORT", "GND CHEROKEE", "HASHTAG ONE" is the Smart #1, a zero for an O,
    "GIULIA QUADRIFO" is the Giulia QV, "TIGUAN AS" the Tiguan Allspace, "X6X DRIVE" an X6 xDrive, "MAZDA3" the Mazda 3 and "MAZDA3 SPORT" its hatchback,
    "ATLAS CR SPORT" the Atlas Cross Sport, "RAPTOR F150" an F-150 Raptor, "HUMMER EVSUV" the Hummer EV, Kia's "RI0" the Rio, "TOYOTA CITY" the Proace City,
-   "SPORTBACK A3" an A3 Sportback, "EDGE-SEL" and "EXPLORER-LIMITD" an Edge and an Explorer with a trim) */
+   "SPORTBACK A3" an A3 Sportback, "EDGE-SEL" and "EXPLORER-LIMITD" an Edge and an Explorer with a trim, "TRA BERLINA" and "BERLINA" the Astra sedan, "S.BACK"
+   and SPACEBACK a Rapid, "D/F HILUX" a Hilux, "20I VALVETRONIC" a 320I) */
 const CAR_ALIASES = [[/\b(?:RANG|RENGE|RAN)[\s.-]+(?=R(?:OVER)?\b)/, "RANGE "], [/^CRUISER$/, "LAND CRUISER"], [/\bLAND[\s-]*CR(?:ISER|IUSER|UISR|USIER)\b/, "LAND CRUISER"], [/\bR\.?\s*ROVER\b[\s.]*/, "RANGE ROVER "],
-  [/\bRANGE\s+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
-  [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE)\s*(?=CHER|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
+  [/\bRANGE[\s.]+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bROVER EVO$/, "ROVER EVOQUE"], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
+  [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE|GRANG|GRADN)\s*(?=CHE|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
   [/^HASHTAG ONE$/, "SMART 1"], [/^HASHTAG THREE$/, "SMART 3"], [/^HASHTAG FIVE$/, "SMART 5"], [/^(\d{1,2})[\s-]*(CX|MX|BT)$/, "$2-$1"],
   [/\bPLUG[\s-]*IN\b/g, "PLUGIN"], [/(?<=[A-Z])0(?=[A-Z]{2})|(?<=[A-Z]{3})0\b/g, "O"], [/\bQUADRIF\w*/, "QV"], [/\bTIGUAN\s+(?:AS|ALL[\s-]*SPA\w*)\b/, "TIGUAN ALLSPACE"],
-  [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
+  [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA|JAECOO|OMODA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
   [/\bATLAS\s+(?:CR\.?\s*SPORT|CROSS\s*SPO\w*|CROSSPORT|CROSS\s+SP|CROSS)$/, "ATLAS CROSS SPORT"], [/^RAPTOR\s+F-?\s*150$/, "F150 RAPTOR"], [/^(?:GMC\s+)?HUMMER\s*EV\s*/, "HUMMER EV "],
-  [/^RI0\b/, "RIO"], [/^([A-Z]{2,}\d*|[A-Z]\d+)-?(\d\.\d)/, "$1 $2"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "]];
+  [/^RI0\b/, "RIO"], [/^([A-Z]{2,}\d*|[A-Z]\d+)-?(\d\.\d)/, "$1 $2"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "],
+  [/^(?:TRA )?BERLINA$/, "ASTRA BERLINA"], [/^(?:SPACEBACK|S\.BACK)\b/, "RAPID SPACEBACK"], [/^D\/F\s+/, ""], [/^LANTIS[\s-]*323\b/, "323 LANTIS"], [/^CURZE\b/, "CRUZE"], [/^CADDYMAXI\b/, "CADDY MAXI"],
+  [/^KADDY\b/, "CADDY"], [/^YARIS SPORT$/, "YARIS"], [/^20I\s+VALVETRONIC$/, "320I"], [/^32O(?=C?I)/, "320"], [/^PICK\W*UP\s+WINNER$/, "WINNER"], [/^CORSA-WR$/, "CORSA"], [/^TYPE\W*R$/, "CIVIC"]];
+/* a car of the 1990s registered in Hebrew letters, its name often typed backwards ("4-VAR", "1H") */
+const CAR_HEBREW = [[/4\W*VAR/, "RAV4"], [/טראק|מיניבוס/, "H1"], [/פראדו/, "LAND CRUISER PRADO"], [/ליאנה/, "LIANA"], [/איגניס/, "IGNIS"], [/לנסר/, "LANCER"], [/פגרו/, "PAJERO"], [/לנטיס/, "323 LANTIS"], [/מא?זדה\s*323/, "323"],
+  [/מא?זדה\s*121/, "121"], [/צרוקי/, "GRAND CHEROKEE"], [/סטארלט/, "STARLET"], [/טרופר/, "TROOPER"], [/לומינה/, "LUMINA"], [/קאווליר/, "CAVALIER"]];
+/* a car registered by a word that is no model: its type code says which one it is. A CUPRA of type KM is the Formentor, KL and KU the Leon and K11 the Born, Isuzu's
+   PICK-UP the D-Max, Nissan's D22 pickup the Winner, "319CDI" on a 906 chassis a Sprinter, Audi's SPORTBACK of type 8P an A3, INFINITI of type Y51 the Q70 */
+const CAR_BY_TYPE = [[/סיאט|קופרה/, /^CUPRA$/, /^KM/, "FORMENTOR"], [/סיאט|קופרה/, /^CUPRA$/, /^K[LU]/, "LEON"], [/סיאט|קופרה/, /^CUPRA$/, /^K11/, "BORN"], [/איסוזו/, /^PICK\W*UP$/, /^T[FR]/, "DMAX"],
+  [/ניסאן/, /^PICK\W*UP$/, /D22/, "WINNER"], [/מרצדס/, /^\d{3}\s*(?:CDI|BLUETEC)$/, /^90[1-7]/, "SPRINTER"], [/אאודי/, /^SPORTBACK$/, /^8P/, "A3"], [/ניסאן/, /^INFINIT[IY](?: M| HYBRID)?$/, /Y51/, "Q70"], [/ניסאן/, /^INFINIT[IY](?: M| HYBRID)?$/, /V37/, "Q50"]];
 /* powertrain and fuel words: the row is for that powertrain or fuel only (a KUGA PHEV recall is not a petrol Kuga's) */
 const RECALL_PT = {PHEV: "phev", PHV: "phev", PLUGIN: "phev", "4XE": "phev", HEV: "hybrid", HYBRID: "hybrid", HSD: "hybrid", MHEV: "mhev", BEV: "ev", EV: "ev", ELECTRIC: "ev"};
 const RECALL_FUEL = {DIESEL: "diesel", DIZEL: "diesel", DISEL: "diesel", PETROL: "petrol", BENZIN: "petrol", GASOLINE: "petrol"};
@@ -2583,8 +2600,9 @@ const RECALL_MARQUES = new Set("NEW JEEP CHRYSLER DODGE RAM FORD LINCOLN MITSUBI
 const RECALL_RIVAL = new Set("JEEP DODGE CHRYSLER RAM LEXUS TOYOTA LINCOLN FORD GMC CHEVROLET BUICK CADILLAC DACIA RENAULT MINI BMW".split(" "));
 /* a family name the register leaves out (TRANSIT CUSTOM is registered as CUSTOM, RANGE ROVER EVOQUE as EVOQUE, LAND CRUISER PRADO as PRADO) */
 const RECALL_FAMILY = new Set(["RANGEROVER", "TRANSIT", "TOURNEO", "LANDCRUISER", "IMPREZA", "MUSTANG"]);
-/* a car's model inside a family the list names by the shorter name (checked against the ministry's per-car list: its NIRO recalls hold NIRO PLUS cars) */
-const RECALL_FAMILY_OF = {NIROPLUS: "NIRO", C4X: "C4", PASSATCC: "PASSAT", GRANDSANTAFE: "SANTAFE"};
+/* a car's model inside a family the list names by the shorter name (checked against the ministry's per-car list: its NIRO recalls hold NIRO PLUS cars), or that the
+   list names otherwise: a Subaru B4 is in LEGACY recalls (369 unfixed cars of three of them), Suzuki's SX4 CROSSOVER and S-CROSS are the list's CROSSOVER */
+const RECALL_FAMILY_OF = {NIROPLUS: "NIRO", C4X: "C4", PASSATCC: "PASSAT", GRANDSANTAFE: "SANTAFE", B4: "LEGACY", SX4CROSSOVER: "CROSSOVER", SCROSS: "CROSSOVER"};
 /* a word after a model name that makes it another model (YARIS CROSS is not a Yaris, TRANSIT CUSTOM is not a Transit, C4 GRAND PICASSO is not a C4) */
 const RECALL_OTHER = new Set("CROSS CUSTOM CONNECT COURIER SPORT SPORTSVAN CC VERSO AIRCROSS PICASSO SPACETOURER CACTUS PLUS MACH SCENIC ETECH CMAX CROSSBACK IQ IQL GRAND PRADO".split(" "));
 /* words after a model name that keep it the same model: the body, a trim, an engine (LANCER SEDAN, GOLF GTI, MACAN S, A3 SPORTBACK) */
@@ -2724,7 +2742,7 @@ function recallParse(rows, models){
       // the name without its code, trim or body; not where a brand designation already reads it (BMW series, Mercedes class, Lexus family)
       if (kind !== "bmw" && kind !== "tesla" && !it.lex && !it.mb) {
         for (const g of recallGen(tk, opel)) { const into = g.sub ? it.sub : it.gen; into.add(norm(g.t.join(""))); recallFamily(g.t, into); }
-        if (tk.length > 1 && /^\d$/.test(tk[tk.length - 1]) && it.gen.has(norm(tk.slice(0, -1).join("")))) gens.add(base);   // DISCOVERY 4: a generation of the Discovery
+        if (tk.length > 1 && (/^\d$/.test(tk[tk.length - 1]) || tk[0] === "DEFENDER") && it.gen.has(norm(tk.slice(0, -1).join("")))) gens.add(base);   // DISCOVERY 4: a generation of the Discovery; DEFENDER 90: its length
         const gc = tk.slice(1).find(t => kind === "vw" ? /^T\d$/.test(t) : /^\d{3}$/.test(t)); if (gc && (kind === "mb" || kind === "lex" || kind === "vw")) { it.gc = gc; it.gk = kind; }   // SPRINTER 906, LAND CRUISER 250, CARAVELLE T6
         if (tk.length > 1 && tk[tk.length - 1] === "ETRON") it.ev.add(norm(tk.slice(0, -1).join("")));   // Q4 E-TRON registered as Q4 40: the electric one
         for (const n of it.names) { it.gen.delete(n); it.sub.delete(n); }
@@ -2763,10 +2781,11 @@ function recallFix(f, p){
 /* a model with its engine or its trim typed against it (XC40P8, VITO119, PANAMERA4SE, F150HYBRID, 911CABRIO): the list's own name in front and the rest as
    the next word, which recallLead then judges. Not a number of its own (TIGGO8PRO), nor one more letter (500L, C5X, AYGOX: other cars) */
 function recallGlued(t, p){
-  if (!t || p.vocab.has(t)) return null;
+  if (!t) return null;
+  const own = p.vocab.has(t);
   for (let i = t.length - 1; i >= 2; i--) {
     const a = t.slice(0, i), b = t.slice(i);
-    if (/\d$/.test(a) === /^\d/.test(b) || !p.vocab.has(a) || /^[A-Z]$/.test(b)) continue;
+    if (/\d$/.test(a) === /^\d/.test(b) || !p.vocab.has(a) || /^[A-Z]$/.test(b) || (own && !RECALL_BODY.has(b))) continue;   // 308SW is a 308, though the list has a "308 SW" of its own
     if (/^(?:[A-Z]{1,3}\d{1,3}|[A-Z]{4,}|\d{3}|X[EFJ])$/.test(a) && !RECALL_NUMBERED.has(a) && !RECALL_MARQUES.has(a) && !RECALL_GENERIC.has(a)) return [a, b];
   }
   return null;
@@ -2777,7 +2796,8 @@ function recallCar(v, w, p){
   const drive = /חשמלי/.test(tech) || fuelNm === "חשמל" ? "ev" : /PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && (/חשמל\//.test(reg) || /חשמל\//.test(fuelNm))) ? "phev" : /היברידי/.test(tech) ? "hybrid" : tech || fuelNm ? "ice" : null;
   const fuel = drive === "ev" ? "electric" : /דיזל/.test(fuelNm) ? "diesel" : /בנזין/.test(fuelNm) ? "petrol" : null;
   const kin = String(v.kinuy_mishari || "").trim().toUpperCase();
-  let s = kin; for (const [re, to] of CAR_ALIASES) s = s.replace(re, to);
+  const heb = /[א-ת]/.test(kin) ? (CAR_HEBREW.find(([re]) => re.test(kin)) || [])[1] : null;
+  let s = heb || kin; for (const [re, to] of CAR_ALIASES) s = s.replace(re, to);
   if (/פיג'ו|סיטרואן|אופל|די אס/.test(String(v.tozeret_nm || ""))) s = s.replace(/^E\s+(?=[A-Z]?\d)/, "E-");   // "E 208", "E C4 X": the electric one (not Mercedes' E 200)
   let raw = recSplit(s).split(/\s+/).filter(t => norm(t));
   const mq = raw.length > 1 && RECALL_RIVAL.has(norm(raw[0])) ? norm(raw[0]) : null, body = String((w && w.merkav) || "").trim();
@@ -2807,9 +2827,10 @@ function recallCar(v, w, p){
   if (drive === "ev" && /^S?Q[468]$/.test(core[0] || "")) names.add(core[0].replace(/^S/, "") + "ETRON");   // Q4 SPORTBACK 40, Q4 SBACK35 ETRO: the Q4 e-tron
   // a model the list names by its family: NIRO PLUS cars are in NIRO recalls, C4 X in C4's, PASSAT CC in PASSAT's, GRAND SANTA FE in SANTA FE's (the ministry's per-car list, 19.10.2026)
   for (const n of [...names]) if (RECALL_FAMILY_OF[n]) names.add(RECALL_FAMILY_OF[n]);
+  for (const [mk, nm, ty, to] of CAR_BY_TYPE) if (nm.test(kin) && mk.test(String(v.tozeret_nm || "")) && ty.test(String(v.degem_nm || "").toUpperCase())) names.add(to);
   if (/קופה/.test(body)) for (const f of forms) if (f.length) names.add(norm(f.join("")) + "COUPE");   // a GENESIS with a coupe body is the GENESIS COUPE
   // the register keeps 15 letters ("GRAND HIGHLANDE", "WRANGLER UNLIMI"): read the cut word as the start of a longer one, if it is the name's last word
-  const cutAt = kin.length >= 15 && core.length && core[core.length - 1] === norm(raw[raw.length - 1] || "") ? core.join(" ") : "";
+  const cutAt = !heb && kin.length >= 15 && core.length && core[core.length - 1] === norm(raw[raw.length - 1] || "") ? core.join(" ") : "";
   const t0 = (bare[0] || "").replace(/(CLASS|KLASSE)$/, "") || bare[0] || "";
   let m;
   const dg = String(v.degem_nm || "").toUpperCase();
