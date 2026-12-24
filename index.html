@@ -340,7 +340,7 @@ a.row{color:var(--fg);text-decoration:none}a.row .t small{text-decoration:none}a
 .seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15),inset 0 0 0 1.5px var(--seg-ring)}   /* dark: card on soft was nearly the same colour (review 12.11), so the choice gets the accent */
 @media (max-width:379px){.seg button{padding-inline:2px}}@media (max-width:359px){.seg button{font-size:.875rem}}   /* "לפי המכשיר" and "ליטר ל-100 ק״מ" stay on one line on a small phone, also in the fallback font before Assistant has loaded (font-display:optional) */
 .link-btn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:10px 12px;font-weight:700;text-align:start}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:16px;font-weight:700;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.2);width:max-content;max-width:calc(100vw - 32px);text-align:center}   /* left:50% alone would cap a long toast at half the screen */
+.toast{position:fixed;pointer-events:none;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:16px;font-weight:700;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.2);width:max-content;max-width:calc(100vw - 32px);text-align:center}   /* left:50% alone would cap a long toast at half the screen */
 footer a{display:inline;padding:0;text-decoration:underline}
 .mini-plate{max-width:100%}.card table{display:block;max-width:100%;overflow-x:auto}.card table>tbody{display:table;width:100%}
 /* website: photo and voice entry stay in the app (the side card says so) */
@@ -1100,7 +1100,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
     <form id="f" autocomplete="off">
       <label class="plate" for="plate">
         <span class="il" aria-hidden="true"><span>IL</span><span>ישראל</span></span>
-        <input id="plate" name="plate" inputmode="numeric" placeholder="76-543-21" maxlength="10" aria-label="מספר רישוי" enterkeyhint="search">
+        <input id="plate" name="plate" inputmode="numeric" placeholder="76-543-21" aria-label="מספר רישוי" enterkeyhint="search">
         <button type="button" class="clr" id="clrPlate" aria-label="ניקוי המספר" hidden><svg class="i"><use href="#i-x"/></svg></button>
         <button type="button" class="clr" id="pastePlate" aria-label="הדבקת מספר מהלוח"><svg class="i"><use href="#i-paste"/></svg></button>
       </label>
@@ -1123,7 +1123,7 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
   <button type="button" data-nav="search" aria-current="page"><span class="bn-i"><svg class="i"><use href="#i-search"/></svg></span><span>חיפוש</span></button>
   <button type="button" data-nav="cars"><span class="bn-i"><svg class="i"><use href="#i-car"/></svg></span><span>הרכבים שלי</span></button>
   <button type="button" data-nav="alerts"><span class="bn-i"><svg class="i"><use href="#i-bell"/></svg><i class="bn-badge" id="bnBadge" aria-hidden="true" hidden></i></span><span>התראות</span><span class="sr-only" id="bnAlTxt"></span></button>
-  <form class="bn-f" id="bnF" autocomplete="off" role="search"><label class="bn-pl"><span class="bn-il" aria-hidden="true">IL</span><input id="bnPlate" inputmode="numeric" placeholder="בדיקת רכב נוסף" maxlength="10" aria-label="מספר רישוי לבדיקה"></label><button type="submit" class="bn-go" aria-label="בדיקה"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button></form>
+  <form class="bn-f" id="bnF" autocomplete="off" role="search"><label class="bn-pl"><span class="bn-il" aria-hidden="true">IL</span><input id="bnPlate" inputmode="numeric" placeholder="בדיקת רכב נוסף" aria-label="מספר רישוי לבדיקה"></label><button type="submit" class="bn-go" aria-label="בדיקה"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button></form>
   <button type="button" class="bn-pro" id="bnPro" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span>לוחית PRO</span></button>
   <button type="button" class="bn-set" id="bnSet" aria-label="הגדרות ועזרה" title="הגדרות ועזרה"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>
 </div></nav>
@@ -1512,6 +1512,27 @@ function fmtPlate(d){ d = String(d);
   if (d.length === 7) return d.slice(0,2)+"-"+d.slice(2,5)+"-"+d.slice(5);
   if (d.length === 8) return d.slice(0,3)+"-"+d.slice(3,5)+"-"+d.slice(5);
   return d; }
+/* The licence plate inside a text that was pasted, shared into the app (an ad, a message) or left in a link. A text of digits, spaces and dashes is the number
+   itself. In a longer one a number written the way a plate is wins, then a bare one of seven or eight digits, then one of five or six; among those the one next to
+   רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number and a number inside a link (but for our own plate=) are none of these.
+   (The plate field used to cut a pasted text after ten characters, and what was left of "רכב 123-45-678" is another car's number; audit 24.12.2026) */
+const PLATE_WAYS = [/(^|[^\w.-])([1-9]\d{2}[-.]\d{2}[-.]\d{3}|[1-9]\d[-.]\d{3}[-.]\d{2})(?!\w|[.-]\d)/g, /(^|[^\w -] ?)([1-9]\d{2} \d{2} \d{3}|[1-9]\d \d{3} \d{2})(?! ?\d|\w|-\d)/g,
+  /(^|[^\w.,/-])([1-9]\d{6,7})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g, /(^|[^\w.,/-])([1-9]\d{4,5})(?!\w|[.,/-]\d| ?(?:₪|ש["״']?ח|ק["״']?מ))/g];
+function plateInText(text){
+  const t = String(text || "").replace(/(?:https?:\/\/|www\.)\S+/gi, u => " " + ((u.match(/[?&]plate=(\d{5,8})(?!\d)/) || [])[1] || "") + " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+    .replace(/[\u2010-\u2015\u2212\u05be]/g, "-").replace(/([א-ת])-(?=\d)/g, "$1 ").replace(/\s+/g, " ").trim(), all = digits(t);
+  if (/^[\d -]*$/.test(t) && all.length >= 5 && all.length <= 8) return all;
+  for (const way of PLATE_WAYS) {
+    const found = [];
+    for (const m of t.matchAll(way)) {
+      const at = m.index + m[0].length - m[2].length, before = t.slice(Math.max(0, at - 30), at);
+      if (/(?:^|[^א-ת])ב?(?:טל(?:פון)?|נייד|פלאפון|phone|tel)(?![א-ת])\D{0,10}$|(?:₪|ש["״]ח|ק["״]מ)[\s:]*$/i.test(before)) continue;
+      found.push({d: digits(m[2]), near: /רכב|רישוי|לוחית|מספר/.test(before)});
+    }
+    if (found.length) return (found.find(x => x.near) || found[0]).d;
+  }
+  return null;
+}
 // a moment as the app writes every date: 05/11/2026
 const dmy = t => { const d = new Date(t); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; };
 function fmtDate(v){
@@ -2011,15 +2032,18 @@ const changed = v => empty(v) ? "" : yes(v) ? `<span class="flag">כן</span>` :
 function monthsBetween(a, b){ return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() - a.getDate()) / 30; }
 function parseYM(v){ const m = String(v || "").match(/^(\d{4})-?(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, 1) : null; }
 
+/* a message stays as long as it takes to read: 2.2 s for a word or three, about 6 for the longest one (the page's sixteen words on why a file was not
+   saved were gone in 2.2 s too, audit 24.12.2026) */
 let toastTimer = null;
-function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", 2200); }
+const toastMs = t => Math.min(8000, Math.max(2200, 900 + 55 * String(t).length));
+function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", toastMs(t)); }
 const bridge = () => window.AndroidApp || null;
-async function copyText(t, label, fem){
+async function copyText(t, label, fem, said){   // said: the whole message for a copy that worked, when there is more to say than "copied"
   let ok = false;
   try { if (bridge() && bridge().copy) { bridge().copy(t); ok = true; } } catch {}
   if (!ok) try { await navigator.clipboard.writeText(t); ok = true; } catch {}
   if (!ok) try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {}
-  toast(ok ? `${label || "הטקסט"} ${fem ? "הועתקה" : "הועתק"}` : "לא הצלחנו להעתיק");
+  toast(ok ? said || `${label || "הטקסט"} ${fem ? "הועתקה" : "הועתק"}` : IN_APP_BROWSER ? "לא הצלחנו להעתיק. פתחו את העמוד בדפדפן (⋮ › פתח בדפדפן) ונסו שוב" : "לא הצלחנו להעתיק");
 }
 /* every share carries a store link; whoever installs from it lands on the same car on first launch */
 /* web visitors who go to Google Play carry a campaign tag, so Play Console can show how many store visits and installs come from luchit.app */
@@ -3498,7 +3522,7 @@ async function lookup(raw){
   const again = lookupAgain, via = demoVia; lookupAgain = false; demoVia = "";
   parked = null;
   const ot = openTab; openTab = null;
-  const plate = digits(raw).replace(/^0+(?=\d{5})/, "");
+  const plate = (plateInText(raw) || digits(raw)).replace(/^0+(?=\d{5})/, "");
   const out = $("#out");
   if (plate.length < 5 || plate.length > 8) { plateInvalid(); out.innerHTML = `<div class="msg err edge" role="alert" id="plateErr"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-id"/></svg></div>מספר רישוי צריך להכיל 5 עד 8 ספרות.</div>`; return; }
   if (ctrl) ctrl.abort();
@@ -4175,9 +4199,9 @@ document.addEventListener("change", async ev => {
   track("doc_exp", {cat: rec.cat, on: v ? 1 : 0, from: v && (docScan.get(rec.id) || {}).d === v ? "scan" : "hand"});
   docScan.delete(rec.id);
   const l = i.closest(".doc-exp"); if (l) { l.classList.toggle("need", !v); const b = l.querySelector("[data-docscan],[data-docsave]"); if (b) b.remove(); if (!v) l.querySelector("label").insertAdjacentHTML("afterend", scanBtn(rec.id, {})); const sm = l.querySelector("small"); if (sm) sm.textContent = v ? expHint(true) : scanHint({}); }
-  toast(v ? `נשמר: ${rec.cat} בתוקף עד ${fmtDate(v)}` : "תאריך התוקף הוסר");
+  const said = v ? `נשמר: ${rec.cat} בתוקף עד ${fmtDate(v)}` : "תאריך התוקף הוסר"; toast(said);
   fillFile();
-  if (v && alertsSupported() && !trackedOk(rec.plate)) setTimeout(() => toast("כדי לקבל התראה על התוקף, שמרו את הרכב ב\"הרכבים שלי\""), 2600);
+  if (v && alertsSupported() && !trackedOk(rec.plate)) setTimeout(() => toast("כדי לקבל התראה על התוקף, שמרו את הרכב ב\"הרכבים שלי\""), toastMs(said) + 400);
 });
 /* ---------- the expiry read from the document itself, on this device: the document is never sent anywhere, only the readers load (from the
    CDN, like the plate reader). A PDF's own text first; a scanned PDF's first page or a photo through the plate reader's OCR, digits only.
@@ -6232,7 +6256,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "openplay") { track("web_hint_click", {where: "share_bar_iab"}); track("web_install_click", FT ? {via: FT.s} : {}); location.href = b.dataset.url; return; }
   if (b.dataset.act === "barcal") { track("web_hint_click", {where: "share_bar_cal"}); if (current) testReminderFile(current); return; }
   if (b.dataset.act === "another") { track("web_hint_click", {where: "share_bar_more"}); location.href = "/"; return; }
-  if (b.dataset.act === "copylink") { track("web_hint_click", {where: "share_bar_copy"}); copyText(location.href.replace(/([?&]s=)[^&#]*/, "$1copy"), "הקישור"); toast("הקישור הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari)."); return; }
+  if (b.dataset.act === "copylink") { track("web_hint_click", {where: "share_bar_copy"}); copyText(location.href.replace(/([?&]s=)[^&#]*/, "$1copy"), "הקישור", false, "הקישור הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari)."); return; }
   if (b.dataset.url) {
     if (b.dataset.copyfirst) { copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
     if (b.dataset.hint) track("web_hint_click", {where: b.dataset.hint});
@@ -8395,12 +8419,21 @@ setInterval(syncClr, 500); // value set from code (search, photo, voice) fires n
 // the keyboard's own paste chip is not reachable from a numeric field, so the app reads the clipboard itself
 $("#pastePlate").addEventListener("click", async ev => {
   ev.preventDefault();
-  let t = "";
-  try { const br = window.AndroidApp; t = br && br.readClipboard ? br.readClipboard() : await navigator.clipboard.readText(); } catch {}
-  const m = String(t || "").match(/\d[\d\s-]{4,12}\d/);
-  const d = m ? digits(m[0]) : "";
-  if (d.length >= 5 && d.length <= 8) { $("#plate").value = d; syncClr(); inMsg(""); $("#plate").focus(); }
-  else inMsg(t ? "לא מצאנו מספר רישוי בלוח ההעתקה." : "אין מה להדביק. העתיקו קודם את מספר הרישוי.");
+  let t = "", refused = false;
+  try { const br = window.AndroidApp; t = br && br.readClipboard ? br.readClipboard() : await navigator.clipboard.readText(); } catch { refused = true; }
+  const d = plateInText(t);
+  if (d) { $("#plate").value = fmtPlate(d); syncClr(); inMsg(""); $("#plate").focus(); }
+  // a browser that does not let a page read the clipboard (the ones inside Facebook and Instagram on Android, or after "block") is not an empty clipboard
+  else if (refused) { inMsg(matchMedia("(pointer: coarse)").matches ? "הדפדפן לא נותן לקרוא מה הועתק. לחיצה ארוכה על שדה המספר ואז «הדבקה»." : "הדפדפן לא נותן לקרוא מה הועתק. הדביקו בשדה המספר עם המקלדת."); $("#plate").focus(); }
+  else inMsg(t ? "לא מצאנו מספר רישוי במה שהועתק." : "אין מה להדביק. העתיקו קודם את מספר הרישוי.");
+});
+// pasted straight into a field: the whole text is read, and only the number in it goes in. A few digits, part of a number, go in as they are
+for (const f of [$("#plate"), $("#bnPlate")]) f.addEventListener("paste", ev => {
+  const t = ev.clipboardData ? ev.clipboardData.getData("text") : "", d = plateInText(t), say = f.id === "plate" ? inMsg : toast;
+  if (!t || (!d && /^[\d\s-]*$/.test(t))) return;
+  ev.preventDefault();
+  if (d) { f.value = fmtPlate(d); f.dispatchEvent(new Event("input", {bubbles: true})); inMsg(""); }
+  else say("לא מצאנו מספר רישוי במה שהועתק.");
 });
 $("#clrPlate").addEventListener("click", ev => { ev.preventDefault(); $("#plate").value = ""; syncClr(); inMsg(""); $("#plate").focus(); });
 
@@ -8633,18 +8666,6 @@ $("#homeBtn").addEventListener("click", goHome);
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); if (d.dataset && d.dataset.svc && d.open) track("svc_line_open", {role: roleOf(current)}); }, true);
 window.appBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
 
-/* Text shared from another app (an ad, a message): find a plate number in it.
-   Phone numbers, prices and mileage are skipped; a number next to the words רכב/רישוי/לוחית wins. */
-function plateInText(text){
-  const t = String(text || ""), found = [];
-  for (const m of t.matchAll(/(?:^|[^\d,.])(\d{2,3}[-\s.]?\d{2,3}[-\s.]?\d{2,3})(?![\d,])/g)) {
-    const d = digits(m[1]); if (d.length < 7 || d.length > 8) continue;
-    const at = m.index + m[0].length - m[1].length, before = t.slice(Math.max(0, at - 30), at);
-    if (/0\d{1,2}[-\s]?$/.test(before) || /טל|נייד|פלאפון|phone|₪|ש"ח|ק"מ|ק״מ/i.test(before.slice(-12))) continue;
-    found.push({d, near: /רכב|רישוי|לוחית|מספר/.test(before)});
-  }
-  return (found.find(x => x.near) || found[0] || {}).d || null;
-}
 window.onSharedText = text => {
   dropIntents();
   const p = plateInText(text);
@@ -8908,6 +8929,25 @@ $("#out").addEventListener("click", ev => {
     const t = s.log[s.log.length - 1]; track("svc_add", {kind: SVC_KEYS[SVC_TYPES.indexOf(t.type)] || "other", n: s.log.length, km: t.km > 0 ? 1 : 0, cost: t.cost > 0 ? 1 : 0});
   }
 });
+window.appUp = true;   // the last line: this script was read and ran to its end (see the note below)
+</script>
+<script>
+/* What to say when the script above did not run: a browser too old to read it, or a file that never arrived. From 11.10 to 24.12.2026 such a visitor got a
+   frame with nothing in it, and nobody was told, because the error counter lives in that same script. So this one stands alone, in words any browser knows.
+   It speaks only when nothing was drawn, a moment after the page has loaded: a file that did not arrive is first asked for once more (web-build.mjs) */
+window.addEventListener("load", function(){ setTimeout(function(){
+  var out = document.getElementById("out"), faq = document.getElementById("faqSrc"), app = window.AndroidApp, ua = navigator.userAgent || "", box, off = false;
+  if (window.appUp || !out || !faq || faq.parentNode !== out) return;
+  box = document.createElement("div");
+  box.innerHTML = '<div class="msg err edge" role="alert" id="notUp"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div><b>לוחית לא נטענה עד הסוף.</b> ' + (app ? 'עדכנו בחנות Google Play את לוחית ואת "Android System WebView", ופתחו שוב.' : 'רעננו את הדף. אם זה חוזר, הדפדפן או מערכת ההפעלה במכשיר הזה ישנים מדי: עדכנו אותם, או פתחו את luchit.app במכשיר אחר.') + '</div><button type="button" class="link-btn">רענון הדף</button>';
+  box.lastChild.onclick = function(){ location.reload(); };
+  while (box.firstChild) out.insertBefore(box.firstChild, faq);
+  faq.hidden = false;
+  try { off = localStorage.getItem("analyticsOff") === "1"; } catch (e) {}
+  if (off || navigator.webdriver || /bot|crawl|spider|slurp|lighthouse|headless|inspectiontool|google/i.test(ua)) return;
+  if (app) { try { app.logError("js_dead_0"); } catch (e) {} }
+  else if (location.protocol === "https:" && navigator.sendBeacon) navigator.sendBeacon("/api/e", new Blob([JSON.stringify({n: "js_error", p: {kind: "dead", line: 0, efile: "own", uacl: /iPhone|iPad|iPod/.test(ua) ? "ios_safari" : /Android/.test(ua) ? "android" : "desktop"}, cid: Math.floor(Math.random() * 2e9) + "." + Math.floor(Date.now() / 1000)})], {type: "text/plain"}));
+}, 1500); });
 </script>
 </body>
 </html>
