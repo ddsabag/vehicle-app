@@ -1571,13 +1571,13 @@ function niceModel(m, keepDrive) {
     .replace(/\s+הנעה?$/, "")
     .replace(/([א-ת])(\d)/g, "$1 $2")
     .replace(/\s{2,}/g, " ").trim()
-    .replace(DRIVE_WORDS_RX, w => DRIVE_WORDS_HE[w.toUpperCase()])
+    .replace(DRIVE_WORDS_RX, (m, pre, w) => pre + DRIVE_WORDS_HE[w.toUpperCase()])
     .replace(/(^|\s)(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|\s|$)/gi, (x, a) => keepDrive ? x : a).replace(/(^|\s)4MATIC(?=\s|$)/gi, (x, a) => keepDrive ? x : a)   // the drive label is noise in a name (X5 XDRIVE40I -> X5 40I)
     .replace(/\s{2,}/g, " ").trim() || String(m || "");
 }
 // the registry writes the drive in English; the screen says it in Hebrew (COROLLA HEV -> COROLLA היברידי)
 const DRIVE_WORDS_HE = {HEV: "היברידי", HYBRID: "היברידי", HSD: "היברידי", PHEV: "פלאג-אין", "PLUG-IN": "פלאג-אין"};
-const DRIVE_WORDS_RX = /(?<![A-Za-z0-9-])(?:PHEV|HEV|HYBRID|HSD|PLUG-IN)(?![A-Za-z0-9-])/gi;
+const DRIVE_WORDS_RX = /(^|[^A-Za-z0-9-])(PHEV|HEV|HYBRID|HSD|PLUG-IN)(?![A-Za-z0-9-])/gi;
 
 /* ---------- API ---------- */
 /* remote switches for tests (flags branch, flags.json): anything missing or unreadable counts as off */
@@ -1833,10 +1833,10 @@ const BRAND_TIERS = [
   {k: 1.00, r: 0.045, re: /טויוטה|לקסוס|סובארו|הונדה|סוזוקי|TOYOTA|LEXUS|SUBARU|HONDA|SUZUKI/i},
   {k: 1.12, r: 0.065, re: /מאזדה|מזדה|MAZDA/i},
   {k: 1.00, r: 0.065, re: /יונדאי|קיה|סקודה|פולקסווגן|פולקסוואגן|סיאט|קופרה|ניסאן|מיצובישי|HYUNDAI|KIA\b|SKODA|VOLKSWAGEN|SEAT|CUPRA|NISSAN|MITSUBISHI/i},
-  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?<![א-ת])אא?ודי|AUDI/i, late: [0.91, 4.5, 10.5], iceOnly: true,
+  {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?:^|[^א-ת])אא?ודי|AUDI/i, late: [0.91, 4.5, 10.5], iceOnly: true,
    lateSkip: /MINI|COOPER|COUNTRYMAN|CLUBMAN|PACEMAN|SPRINTER|VITO|V.?CLASS|CITAN/i},
   {k: 0.88, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i, late: [0.92, 5.5, 12.5]},
-  {k: 0.80, r: 0.10, re: /(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
+  {k: 0.80, r: 0.10, re: /(?:^|[^א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
   {k: 1.15, r: 0.10, re: /טסלה|TESLA/i},
   {k: 1.19, r: 0.10, re: /צ.?רי|CHERY/i},
   {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
@@ -2392,7 +2392,7 @@ const IMPORTER_RECALL = [
   {re:/פיג'?ו/, name:"פיג'ו ישראל", url:"https://online.peugeot.co.il/recall/"},
   {re:/סיטרואן/, name:"סיטרואן ישראל", url:"https://online.citroen.co.il/recall/"},
   {re:/אופל/, name:"אופל ישראל", url:"https://online.opel.co.il/recall/"},
-  {re:/\bMG\b|\bMG ?\d|(?<![א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|אם\.? ?ג'?י|SAIC|סאיק|מוריס|MORRIS|MARVEL|CYBERSTER|\bEHS\b/i, name:"MG ישראל", url:"https://mg-israel.co.il/recall/"},
+  {re:/\bMG\b|\bMG ?\d|(?:^|[^א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|אם\.? ?ג'?י|SAIC|סאיק|מוריס|MORRIS|MARVEL|CYBERSTER|\bEHS\b/i, name:"MG ישראל", url:"https://mg-israel.co.il/recall/"},
   {re:/ניסאן|ניסן|רנו|דאצ'?יה|צ'?רי|אקספנג|XPENG/i, name:"פריסבי", url:"https://freesbe.com/recall"},
   {re:/פורד/, name:"פורד ישראל", url:"https://www.ford.co.il/" + encodeURI("קריאות-חוזרות/שירות")},
   {re:/מיני/, name:"מיני ישראל", url:"https://campaigns.mini.co.il/Service-forms_newDesign/recall-mini.html"},
@@ -2580,7 +2580,7 @@ const CAR_ALIASES = [[/\bRANG[\s-]+ROVER\b/, "RANGE ROVER"], [/^CRUISER$/, "LAND
   [/\bRANGE\s+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
   [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE)\s*(?=CHER|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
   [/^HASHTAG ONE$/, "SMART 1"], [/^HASHTAG THREE$/, "SMART 3"], [/^HASHTAG FIVE$/, "SMART 5"], [/^(\d{1,2})[\s-]*(CX|MX|BT)$/, "$2-$1"],
-  [/\bPLUG[\s-]*IN\b/g, "PLUGIN"], [/(?<=[A-Z])0(?=[A-Z]{2})|(?<=[A-Z]{3})0\b/g, "O"], [/\bQUADRIF\w*/, "QV"], [/\bTIGUAN\s+(?:AS|ALL[\s-]*SPA\w*)\b/, "TIGUAN ALLSPACE"],
+  [/\bPLUG[\s-]*IN\b/g, "PLUGIN"], [/([A-Z])0(?=[A-Z]{2})|([A-Z]{3})0\b/g, "$1$2O"], [/\bQUADRIF\w*/, "QV"], [/\bTIGUAN\s+(?:AS|ALL[\s-]*SPA\w*)\b/, "TIGUAN ALLSPACE"],
   [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
   [/\bATLAS\s+(?:CR\.?\s*SPORT|CROSS\s*SPO\w*|CROSSPORT|CROSS\s+SP|CROSS)$/, "ATLAS CROSS SPORT"], [/^RAPTOR\s+F-?\s*150$/, "F150 RAPTOR"], [/^(?:GMC\s+)?HUMMER\s*EV\s*/, "HUMMER EV "],
   [/^RI0\b/, "RIO"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "]];
@@ -4187,8 +4187,8 @@ document.addEventListener("change", async ev => {
 function docDates(text){
   const out = new Set(), t = String(text || "");
   const add = (y, m, d) => { y = +y < 100 ? 2000 + +y : +y; const dt = new Date(y, +m - 1, +d); if (dt.getFullYear() === y && dt.getMonth() === +m - 1 && dt.getDate() === +d) out.add(ymdOf(dt)); };
-  for (const x of t.matchAll(/(?<!\d)(\d{1,2}) ?[./-] ?(\d{1,2}) ?[./-] ?(\d{4}|\d{2})(?!\d)/g)) add(x[3], x[2], x[1]);
-  for (const x of t.matchAll(/(?<!\d)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/g)) add(x[1], x[2], x[3]);
+  for (const x of t.matchAll(/(?:^|\D)(\d{1,2}) ?[./-] ?(\d{1,2}) ?[./-] ?(\d{4}|\d{2})(?!\d)/g)) add(x[3], x[2], x[1]);
+  for (const x of t.matchAll(/(?:^|\D)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/g)) add(x[1], x[2], x[3]);
   return [...out];
 }
 // the expiry among them: the latest date from today up to 11 years ahead (a driving licence runs 10 years)
@@ -5726,18 +5726,18 @@ const cleanModelName = m => { const t = String(m).split(" "); if (t.length > 1 &
    The folding works on the joined key only, so two spellings that differ only in spaces can never end up in different families. */
 const FOLD_RULES = [
   [/(?:MX|XE|[XSE])?(?:DRIVE|DRVIE|DEIVE|DIRVE|DIVE)|XDRI$/g, ""],
-  [/(?<=\d)O(?=D$)/, "0"], [/(?<=M\d{2})I$/, ""],                         // X5 XDRIVE4OD = 40D; X5 M60I = X5 M60 XDRIVE                      // BMW xDrive / sDrive / eDrive in any spelling, glued or not
+  [/(\d)O(?=D$)/, (m, a) => a + "0"], [/(M\d{2})I$/, "$1"],                         // X5 XDRIVE4OD = 40D; X5 M60I = X5 M60 XDRIVE                      // BMW xDrive / sDrive / eDrive in any spelling, glued or not
   [/4MATIC|4MATI$|4MAT(?=[A-Z]|$)|4MAIC$|4MAI$|4MA$|4M(?=C)/g, ""],          // Mercedes 4MATIC and the register's 15-letter cuts
-  [/(?<=.)(?:QUATTRO|4MOTION|ALLGRIP)/g, ""],                                 // Audi / VW / Suzuki all-wheel drive (QUATTRO alone is the 1980s car)
+  [/(?!^)(?:QUATTRO|4MOTION|ALLGRIP)/g, ""],                                 // Audi / VW / Suzuki all-wheel drive (QUATTRO alone is the 1980s car)
   [/(?:AWD|4WD|4X4|2WD|FWD|RWD|4X2|2X4|ALL4)$/, ""],
   [/(?:E?H[YI]B[RIDYESAMB]{0,7}|EHY|HEV|HSD|PHEV|PLUGIN)$/, ""],                  // hybrid in every spelling the register cuts it to
   [/(?:CUOPE|CUPE|COUP|COU|CPE)$/, "COUPE"],                                // the register's cuts and typos of COUPE
   [/\d{2,3}KWH$/, ""],                                                        // MACH-E 70KWH / 91KWH: battery size
   [/^MUSTANG(?=MACHE)/, ""],                                                  // MUSTANG MACH E = MACH E
   [/TFSIE$/, "TFSI"],                                                          // Audi A3 40 TFSI e: the plug-in
-  [/(?<=[A-Z0-9]{3}[^CSTGPW])E?H$/, ""],                                       // COROLLA H, ASTRA-H, PANAMERA 4 E H (not MARCH, TOUCH)
+  [/([A-Z0-9]{3}[^CSTGPW])E?H$/, "$1"],                                       // COROLLA H, ASTRA-H, PANAMERA 4 E H (not MARCH, TOUCH)
   [/^([A-Z]{1,3}\d{2,4})E(?!TRON)/, "$1"],                                    // C300E, GLC 350E, S580E, P400E: the plug-in version (530E and 500E keep their E)
-  [/(?<=\d)E(?=[A-Z]*$)(?<!^\d+E)(?!TRON)/, ""],                             // E 300 E 4MATIC, GLE350 E COUPE: an E after the number
+  [/^(?!\d+E[A-Z]*$)(.*\d)E(?!TRON)(?=[A-Z]*$)/, "$1"],                             // E 300 E 4MATIC, GLE350 E COUPE: an E after the number
 ];
 const familyFold = k => { for (let i = 0; i < 3; i++) { const k0 = k; for (const [re, to] of FOLD_RULES) k = k.replace(re, to); if (k === k0) break; } return k; };
 const rawBase = m => String(m).toUpperCase().replace(/[\s\-_.]+/g, "");
@@ -6485,6 +6485,14 @@ async function snapFast(el, ratio, bg){
 }
 /* Paints the laid-out report straight onto a canvas. The browser has already worked out every position, so each box, border and line of text is only drawn,
    with no SVG photograph of the page: a phone needs tens of milliseconds where the snapshot needed seconds. */
+/* roundRect came to Safari in 16.0 and to Chrome's engine in 99: without it an iPhone on iOS 15 got no share picture, and a PDF with no cover page.
+   The radii are read as the standard reads them: one for all, or top left, top right, bottom right, bottom left, shrunk together when a side is too short */
+for (const P of [window.Path2D, window.CanvasRenderingContext2D]) if (P && !P.prototype.roundRect) P.prototype.roundRect = function(x, y, w, h, r){
+  const a = Array.isArray(r) ? r : [r], q = [a[0], a[1] ?? a[0], a[2] ?? a[0], a[3] ?? a[1] ?? a[0]].map(v => Math.max(0, +v || 0));
+  const k = Math.min(1, ...[[w, q[0] + q[1]], [h, q[1] + q[2]], [w, q[2] + q[3]], [h, q[3] + q[0]]].map(([side, sum]) => sum ? side / sum : 1)), [tl, tr, br, bl] = q.map(v => v * k);
+  this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.arcTo(x + w, y, x + w, y + tr, tr); this.lineTo(x + w, y + h - br); this.arcTo(x + w, y + h, x + w - br, y + h, br);
+  this.lineTo(x + bl, y + h); this.arcTo(x, y + h, x, y + h - bl, bl); this.lineTo(x, y + tl); this.arcTo(x, y, x + tl, y, tl); this.closePath(); this.moveTo(x, y);
+};
 /* simple line icons (paths, circles, rectangles) are drawn as vectors; anything more elaborate falls back to a decoded picture */
 function iconPainter(s, color){
   const vb = (s.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(isNaN) || !vb[2] || !vb[3]) return null;
