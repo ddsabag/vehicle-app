@@ -23,21 +23,29 @@ const ev = n => ({ funnelEventFilter: { eventName: n } }), orEv = ns => ({ orGro
 const only = (x, plat) => ({ andGroup: { expressions: [x, ff("platform", plat), ...(plat === "Android" ? [ff("countryId", "IL")] : [])] } });
 const fun = async (plat, steps, o = {}) => { const body = { dateRanges: [o.range || C], funnel: { isOpenFunnel: false, steps: steps.map((s, i) => ({ name: s[0], isDirectlyFollowedBy: false, filterExpression: only(s[1], plat), ...(i && s[2] ? { withinDurationFromPriorStep: s[2] + "s" } : {}) })) }, ...(o.by ? { funnelBreakdown: { breakdownDimension: { name: o.by }, limit: 15 } } : {}), limit: 1000 };
   const j = await call("v1alpha", "runFunnelReport", body), t = j.funnelTable || {}; return { dims: (t.dimensionHeaders || []).map(x => x.name), mets: (t.metricHeaders || []).map(x => x.name), rows: rows(t) }; };
-// 1. removals within a day and within 7 days, by the week of the install (whole ISO weeks since the launch)
-const ALL = { startDate: "2026-10-19", endDate: "2026-12-23" }, D = 864e2, OPEN = ["open", ev("first_open")], CHK = ["check", ev("car_lookup"), D];
-await part("gone7wk", () => fun("Android", [OPEN, ["removed", ev("app_remove"), 7 * D]], { range: ALL, by: "isoYearIsoWeek" }));
-await part("gone1wk", () => fun("Android", [OPEN, ["removed", ev("app_remove"), D]], { range: ALL, by: "isoYearIsoWeek" }));
-await part("chkwk", () => fun("Android", [OPEN, CHK], { range: ALL, by: "isoYearIsoWeek" }));
-await part("backwk", () => fun("Android", [OPEN, ["back", ev("app_return"), 8 * D]], { range: ALL, by: "isoYearIsoWeek" }));
-await part("gone7wkSrc", () => fun("Android", [OPEN, ["removed", ev("app_remove"), 7 * D]], { range: { startDate: "2026-10-19", endDate: "2026-11-15" }, by: "firstUserSource" }));
-// 2. new phones of an unknown source against the rest: do they check a car on day one, by make, system, version, day
-const src = (x, dir) => ({ andGroup: { expressions: [x, dir ? ff("firstUserSource", "(direct)") : { notExpression: ff("firstUserSource", "(direct)") }] } });
-for (const dir of [true, false]) for (const by of ["mobileDeviceBranding", "operatingSystemVersion", "appVersion", "date", "mobileDeviceModel"])
-  await part((dir ? "dir_" : "rest_") + by, () => fun("Android", [["open", src(ev("first_open"), dir)], CHK], { by }));
-// 3. what a new phone does at all, and for how long, by source
-await part("newEv", () => rep(["firstUserSource", "eventName"], null, and(APP, fld("newVsReturning", "new")), ["totalUsers", "eventCount"], [C]));
-await part("eng", () => rep(["firstUserSource", "newVsReturning"], null, APP, ["activeUsers", "sessions", "engagedSessions", "userEngagementDuration"], [C]));
-await part("engNew", () => rep(["firstUserSource"], ["first_open", "session_start", "screen_view", "user_engagement"], APP, ["totalUsers", "eventCount"], [C]));
+// second read (24.12.2026, 19:50 UTC): does a funnel broken by week put a step in the week of the install or in the week of its own date, and what are the
+// exact numbers of the install weeks: a total to the end of the window less the installs that came after them, both read as plain date ranges
+const D = 864e2, OPEN = ["open", ev("first_open")], GONE = ["removed", ev("app_remove"), 7 * D];
+const raw = async body => { const j = await call("v1alpha", "runFunnelReport", body), t = j.funnelTable || {}; return { dims: (t.dimensionHeaders || []).map(x => x.name), mets: (t.metricHeaders || []).map(x => x.name), rows: rows(t) }; };
+const steps = list => list.map((s, i) => ({ name: s[0], isDirectlyFollowedBy: false, filterExpression: only(s[1], "Android"), ...(i && s[2] ? { withinDurationFromPriorStep: s[2] + "s" } : {}) }));
+const R = (a, b) => ({ startDate: a, endDate: b }), four = [R("2026-11-16", "2026-12-20"), R("2026-12-14", "2026-12-20"), R("2026-10-19", "2026-11-22"), R("2026-11-16", "2026-11-22")];
+await part("gone4", () => raw({ dateRanges: four, funnel: { isOpenFunnel: false, steps: steps([OPEN, GONE]) }, limit: 1000 }));
+for (const [i, r] of four.entries()) await part("gone_" + i, () => raw({ dateRanges: [r], funnel: { isOpenFunnel: false, steps: steps([OPEN, GONE]) }, limit: 1000 }));
+await part("goneWk", () => raw({ dateRanges: [R("2026-10-19", "2026-12-23")], funnel: { isOpenFunnel: false, steps: steps([OPEN, GONE]) }, funnelBreakdown: { breakdownDimension: { name: "isoYearIsoWeek" }, limit: 15 }, limit: 1000 }));
+await part("goneDay", () => raw({ dateRanges: [R("2026-12-07", "2026-12-20")], funnel: { isOpenFunnel: false, steps: steps([OPEN, GONE]) }, funnelBreakdown: { breakdownDimension: { name: "date" }, limit: 15 }, limit: 1000 }));
+await part("goneFsd", () => raw({ dateRanges: [R("2026-12-07", "2026-12-20")], funnel: { isOpenFunnel: false, steps: steps([OPEN, GONE]) }, funnelBreakdown: { breakdownDimension: { name: "firstSessionDate" }, limit: 15 }, limit: 1000 }));
+// the return windows of /live (savers against the devices that never saved), as the Worker asks them today and as exact install weeks
+const fapp = [ff("platform", "Android"), ff("countryId", "IL")];
+const rs = (first, d) => [{ name: "start", filterExpression: { andGroup: { expressions: [ev(first), ...fapp] } } }, { name: "back", isDirectlyFollowedBy: false, withinDurationFromPriorStep: d * 864e2 + "s", filterExpression: ev("session_start") }];
+const se = n => ({ segmentEventFilter: { eventName: n } }), SC = x => ({ andConditionGroups: [{ conditionScoping: "USER_CRITERIA_ACROSS_ALL_SESSIONS", segmentFilterExpression: se(x) }] });
+const never = { name: "never_saved", userSegment: { userInclusionCriteria: SC("first_open"), exclusion: { userExclusionDuration: "USER_EXCLUSION_PERMANENT", userExclusionCriteria: SC("car_save") } } };
+for (const [d, tot, late] of [[7, R("2026-10-21", "2026-12-20"), R("2026-12-14", "2026-12-20")], [30, R("2026-10-21", "2026-12-22"), R("2026-11-23", "2026-12-22")]])
+  for (const [k, first, seg] of [["s", "first_save", {}], ["ns", "car_lookup", { segments: [never] }]]) {
+    await part(`rw${d}_${k}_wk`, () => raw({ dateRanges: [R("2026-10-21", "2026-12-23")], funnel: { isOpenFunnel: false, steps: rs(first, d) }, ...seg, funnelBreakdown: { breakdownDimension: { name: "isoYearIsoWeek" }, limit: 15 }, limit: 1000 }));
+    await part(`rw${d}_${k}_two`, () => raw({ dateRanges: [tot, late], funnel: { isOpenFunnel: false, steps: rs(first, d) }, ...seg, limit: 1000 }));
+    await part(`rw${d}_${k}_tot`, () => raw({ dateRanges: [tot], funnel: { isOpenFunnel: false, steps: rs(first, d) }, ...seg, limit: 1000 }));
+    await part(`rw${d}_${k}_late`, () => raw({ dateRanges: [late], funnel: { isOpenFunnel: false, steps: rs(first, d) }, ...seg, limit: 1000 }));
+  }
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/who.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: ci.getAuthTag().toString("base64"), data: enc.toString("base64") }));
