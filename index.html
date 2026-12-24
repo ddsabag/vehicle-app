@@ -4881,7 +4881,7 @@ function tabRecalls(D){
   else if (car && !stl.length) row(SETTLEMENTS.length, SETTLEMENTS.length ? "לא נמצא הסדר פשרה מוכר לדגם ולשנתון" : "רשימת הסדרי הפשרה לא נטענה כרגע");
   const above = D.recalls.length || stl.length || check;
   const src = [plateView && (perCarTo() ? `ריקולים פתוחים: רשימת משרד התחבורה לפי מספר רישוי מתעדכנת באיחור, וכוללת כרגע ריקולים שנפתחו עד ${esc(perCarTo())}. ריקולים חדשים יותר מופיעים כאן לפי הדגם.` : "ריקולים פתוחים: לפי רשימת משרד התחבורה."),
-    car && !D.importKind && !stl.length && stlActive() && `הסדרי פשרה: נבדקו מול ${stlActive()} הסדרים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה.`].filter(Boolean);
+    car && !D.importKind && !stl.length && stlActive() && `הסדרי פשרה: נבדקו מול ${stlActive()} הסדרים פעילים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()}). הרשימה אינה מקיפה.`].filter(Boolean);
   if (rows.length || src.length) html.push(card(above ? "בדקנו גם" : `מה נבדק (${rows.length === 1 ? "בדיקה אחת" : rows.length + " בדיקות"})`, "check", rows.some(r => r.includes("ins warn")) ? "amber" : "green",
     `${rows.length ? `<ul class="insights plain">${rows.join("")}</ul>` : ""}${src.length ? `<p class="note">${src.join("<br>")}</p>` : ""}${D.recalls.length || check ? "" : btn}`));
   // the model's recall history: on a model's page and model searches only (checkLine says why a car page has none)
