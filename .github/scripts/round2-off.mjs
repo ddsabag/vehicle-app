@@ -11,7 +11,7 @@ async function total(id, cd, name, year) {
   return null;
 }
 const pages = JSON.parse(fs.readFileSync(new URL("round2-off.json", import.meta.url), "utf8")), jobs = pages.flatMap(p => p.keys.flatMap(k => [...(p.on ? [[p, k, REG]] : []), ...GONE.map(id => [p, k, id])]));
-await Promise.all([0, 1, 2].map(async () => { for (let j; (j = jobs.shift());) { const [p, k, id] = j, i = k.indexOf("|"), n = await total(id, k.slice(0, i), k.slice(i + 1)), at = id === REG ? "act" : "gone"; p[at] = (p[at] || 0) + (n || 0); if (n === null) (p.none ||= []).push(k); } }));
+await Promise.all([0].map(async () => { for (let j; (j = jobs.shift());) { const [p, k, id] = j, i = k.indexOf("|"), n = await total(id, k.slice(0, i), k.slice(i + 1)), at = id === REG ? "act" : "gone"; p[at] = (p[at] || 0) + (n || 0); if (n === null) (p.none ||= []).push(k); } }));
 let ok = 0, all = 0;
 for (const p of pages) for (const [what, page, got] of [["off the road", p.off, p.gone], ...(p.on ? [["on the road", p.on, p.act]] : [])]) {
   const good = !p.none && Math.abs(got - page) <= Math.max(10, page * 0.02); all++; if (good) ok++;
