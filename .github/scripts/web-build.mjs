@@ -7,7 +7,7 @@ import {minify} from "terser";
 import {goPages} from "./go-pages.mjs";
 
 const OUT = path.resolve(process.argv[2] || "site");
-const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin", "docs", "selftest", "ui-flows", "ui-shots"]);   // docs: the magazine's writing rules; selftest, ui-flows, ui-shots: stray outputs of checks
+const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin", "docs", "selftest", "ui-flows", "ui-shots", "cat-data"]);   // docs: the magazine's writing rules; selftest, ui-flows, ui-shots: stray outputs of checks; cat-data: the catalogue that recall-lists.sh reads (70 MB)
 // the year beside © is the year of the build, on every page: the pages are typed or generated with the year they were written in
 const withYear = (t) => t.replace(/© 20\d\d(?= (?:לוחית|כל הזכויות|Dudu))/g, `© ${new Date().getFullYear()}`);
 fs.rmSync(OUT, {recursive: true, force: true});

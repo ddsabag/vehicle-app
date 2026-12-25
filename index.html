@@ -9600,7 +9600,18 @@ window.appUp = true;   // the last line: this script was read and ran to its end
 <script>
 /* What to say when the script above did not run: a browser too old to read it, or a file that never arrived. From 11.10 to 24.12.2026 such a visitor got a
    frame with nothing in it, and nobody was told, because the error counter lives in that same script. So this one stands alone, in words any browser knows.
-   It speaks only when nothing was drawn, a moment after the page has loaded: a file that did not arrive is first asked for once more (web-build.mjs) */
+   It speaks only when nothing was drawn, a moment after the page has loaded: a file that did not arrive is first asked for once more (web-build.mjs).
+   A line that goes silent in the middle neither brings the file nor refuses it, and the page's load never ends: after six seconds the page says that it is
+   still loading, with the same button, and the line leaves by itself when the script comes */
+if (!window.AndroidApp) setTimeout(function(){
+  var out = document.getElementById("out"), n, t;
+  if (window.appUp || !out || document.getElementById("notUp")) return;
+  n = document.createElement("div"); n.id = "notYet"; n.style.textAlign = "center";
+  n.innerHTML = '<p class="note" role="status">לוחית עדיין נטענת. נראה שהרשת איטית כרגע.</p><button type="button" class="link-btn">רענון הדף</button>';
+  n.lastChild.onclick = function(){ location.reload(); };
+  out.insertBefore(n, out.firstChild);
+  t = setInterval(function(){ if (!window.appUp && !document.getElementById("notUp")) return; clearInterval(t); if (n.parentNode) n.parentNode.removeChild(n); }, 300);
+}, 6000);
 window.addEventListener("load", function(){ setTimeout(function(){
   var out = document.getElementById("out"), faq = document.getElementById("faqSrc"), app = window.AndroidApp, ua = navigator.userAgent || "", box, off = false;
   if (window.appUp || !out || !faq || faq.parentNode !== out) return;
