@@ -14,6 +14,11 @@ export const SPELLED = {
   "טויוטה|D/F HILUX VIGO": "טויוטה|HILUX", "טויוטה|PROACE CITY": "טויוטה|TOYOTA CITY",
   "MG|EHS": "MG|EHS PHEV",   // since 2025 the plug-in EHS is filed without the word
   "סיטרואן|C4 GD PICASSO": "סיטרואן|C4 PICASSO",   // the long body, which the register mostly files as a C4 PICASSO
+  // the ones below were found by the type code and by reading every name that no page counts, 646 of them: none begins with the name of its model. The app's own
+  // table for the recalls (CAR_ALIASES in index.html) knows most of them too
+  "קיה|RI0": "קיה|RIO", "אופל|TRA BERLINA": "אופל|ASTRA", "אופל|BERLINA": "אופל|ASTRA", "סקודה|SPACEBACK": "סקודה|RAPID", "סקודה|S.BACK SCOUT": "סקודה|RAPID", "סוזוקי|איגניס": "סוזוקי|IGNIS",
+  "סיטרואן|GRAND BERLING0": "סיטרואן|BERLINGO", "אאודי|SPORTBACK A3": "אאודי|A3 SPORTBACK", "שברולט|TRALBLAZER EXT": "שברולט|TRAIL BLAZER", "פולקסווגן|CARAVEL": "פולקסווגן|CARAVELLE",
+  "טויוטה|CRUISER": "טויוטה|LAND CRUISER", "טויוטה|PRADO": "טויוטה|LAND CRUISER", "טויוטה|פראדו": "טויוטה|LAND CRUISER",   // the Prado is filed as a Land Cruiser since 2003
   "קרייזלר|GRAND CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRAND CHRROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRAND CHEROKE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|JEEP GRAND CHER": "ג'יפ|GRAND CHEROKEE",
   "קופרה|CUPRA": "סיאט|CUPRA",
 };
@@ -26,7 +31,7 @@ const VERSIONS = {
   "מזדה|MAZDA3": /^SPORT$/, "מיצובישי|LANCER": /^SPORTBACK?$/, "ניסאן|QASHQAI": /^(PLUS)?2$/,
   "סובארו|FORESTER": /^TURBO$/, "סובארו|IMPREZA": /^(TURBO|TURNEW)$/, "סיאט|ATECA": /^(STYLE|FR|XPERIENCE)$/, "סיאט|IBIZA": /^(FLOW|ST)$/, "סיאט|LEON": /^CUPRA$/, "סיטרואן|JUMPY": /^HDI$/,
   "סקודה|FABIA": /^(HATCH|SPACE)$/, "סקודה|OCTAVIA": /^(S|RS|SPACE)$/,
-  "פולקסווגן|GOLF": /^GTI$/, "פולקסווגן|POLO": /^GTI$/, "פולקסווגן|T-CROSS": /^LIFE$/, "פולקסווגן|TIGUAN": /^(ALLSPACE?|AS(15E)?|15L?)$/,
+  "פולקסווגן|GOLF": /^GTI$/, "פולקסווגן|POLO": /^(FL)?GTI$/, "פולקסווגן|T-CROSS": /^LIFE$/, "פולקסווגן|TIGUAN": /^(ALLSPACE?|AS(15E)?|15L?)$/,
   "רנו|CLIO": /^3$/, "רנו|KANGOO": /^2$/, "שברולט|CRUZE": /^[1I][468]L[ST]$/,
 };
 const letters = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -38,8 +43,11 @@ export function homeOf(label, name) {
   for (const [model, m, re] of byLabel[label] || []) if (n.length > m.length && n.startsWith(m) && re.test(n.slice(m.length))) return [label, model];
   return null;
 }
+/* names a reader may take for the page's model though they do not begin with it: a saloon with a name of its own, or a page whose own name is one version */
+const ALSO = {"רנו|MEGANE": ["GRAND COUPE"], "שברולט|MALIBU LT": ["MALIBU"], "פיאט|FIAT500 1.2": ["FIAT500", "FIAT500 1.4"]};
 /* does another model's name begin with this one's (C4 CACTUS and C4), so that a reader may think its cars are in the figure? Not C30 and C3, nor MG350 and MG3 */
 export function follows(label, name, model) {
+  if ((ALSO[label + "|" + model] || []).includes(name)) return true;
   const l = letters(label), forms = x => { const f = letters(x); return l && f.startsWith(l) && f.length > l.length + 1 ? [f, f.slice(l.length)] : [f]; };
   return forms(name).some(n => forms(model).some(m => m.length > 1 && n.length > m.length && n.startsWith(m) && !(/\d$/.test(m) && /^\d/.test(n.slice(m.length)))));
 }
@@ -59,12 +67,14 @@ function selftest() {
   for (const [label, name, want] of [["שברולט", "CRUZE1.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE I.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE", null], ["אופל", "MOKKA-X", "אופל|MOKKA"], ["אופל", "CORSA-D", "אופל|CORSA"],
     ["אאודי", "Q3 SB40", "אאודי|Q3"], ["אאודי", "Q3 SBACK ETRON", null], ["אאודי", "A3 SPORTBACK", null], ["אאודי", "A3 SPORTBACK40", "אאודי|A3 SPORTBACK"], ["סיטרואן", "C4 CACTUS", null], ["סיטרואן", "C4X", null], ["סיטרואן", "C4 GD PICASSO", "סיטרואן|C4 PICASSO"],
     ["קיה", "NIRO EV", null], ["קיה", "NIRO PLUS", null], ["פולקסווגן", "TIGUAN ALLSPACE", "פולקסווגן|TIGUAN"], ["פולקסווגן", "GOLF PLUS", null], ["מזדה", "MAZDA3 SPORT", "מזדה|MAZDA3"], ["ניסאן", "QASHQAI2", "ניסאן|QASHQAI"],
-    ["קרייזלר", "GRAND CHEROKEE", "ג'יפ|GRAND CHEROKEE"], ["ג'יפ", "GRAND CHEROKEE", null], ["יונדאי", "TOCSON", "יונדאי|TUCSON"], ["סקודה", "OCTAVIA S", "סקודה|OCTAVIA"], ["סקודה", "OCTAVIA", null], ["הונדה", "CIVIC5D1.5", "הונדה|CIVIC"]]) {
+    ["קרייזלר", "GRAND CHEROKEE", "ג'יפ|GRAND CHEROKEE"], ["ג'יפ", "GRAND CHEROKEE", null], ["יונדאי", "TOCSON", "יונדאי|TUCSON"], ["סקודה", "OCTAVIA S", "סקודה|OCTAVIA"], ["סקודה", "OCTAVIA", null], ["הונדה", "CIVIC5D1.5", "הונדה|CIVIC"],
+    ["קיה", "RI0", "קיה|RIO"], ["אופל", "TRA BERLINA", "אופל|ASTRA"], ["טויוטה", "PRADO", "טויוטה|LAND CRUISER"], ["סקודה", "SPACEBACK", "סקודה|RAPID"], ["פולקסווגן", "POLO FLGTI", "פולקסווגן|POLO"], ["רנו", "GRAND COUPE", null]]) {
     const got = homeOf(label, name); if ((got && got.join("|")) !== want) fail(`${label} ${name}: ${got}, not ${want}`);
   }
   for (const k of [...Object.values(SPELLED), ...Object.keys(VERSIONS)]) { const [l, m] = k.split("|"), h = homeOf(l, m); if (h) fail(`${k} is a page's name, and it is sent on to ${h.join("|")}`); }
   for (const [label, name, model, want] of [["סיטרואן", "C4 CACTUS", "C4", true], ["סיטרואן", "C4", "C4", false], ["סיטרואן", "C30", "C3", false], ["MG", "MG350", "MG3", false], ["MG", "MG4 URBAN", "MG4", true], ["BYD", "DOLPHIN SURF", "BYD DOLPHIN", true],
-    ["יונדאי", "IONIQ6", "IONIQ", true], ["קיה", "NIRO", "NIRO EV", false], ["פיג'ו", "2008", "208", false]]) if (follows(label, name, model) !== want) fail(`${name} after ${model}: ${!want}`);
+    ["יונדאי", "IONIQ6", "IONIQ", true], ["קיה", "NIRO", "NIRO EV", false], ["פיג'ו", "2008", "208", false],
+    ["רנו", "GRAND COUPE", "MEGANE", true], ["רנו", "MEGANE", "GRAND COUPE", false], ["שברולט", "MALIBU", "MALIBU LT", true], ["טויוטה", "COROLLA", "COROLLA CROSS", false]]) if (follows(label, name, model) !== want) fail(`${name} after ${model}: ${!want}`);
   const base = s => letters(s).replace(/HEV$/, ""), row = (id, maker, name, total) => ({id, maker, name, total});
   const kept = keptNames([row(1, "שברולט ארהב", "CRUZE", 4700), row(2, "שברולט קוריאה", "CRUZE I.6 LS", 370), row(3, "יונדאי קוריאה", "TOCSON", 380), row(4, "יונדאי קוריאה", "TUCSON", 70000), row(5, "יונדאי קוריאה", "TUCSON HEV", 60),
     row(6, "סיטרואן צרפת", "CRUZE LT", 90), row(7, "שברולט קוריאה", "CRUZE 1.4", 20), row(8, "שברולט קוריאה", "ALERO", 300)], base);
