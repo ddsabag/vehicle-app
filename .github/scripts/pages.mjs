@@ -11,7 +11,7 @@ import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
-import {homeOf, follows} from "./model-versions.mjs";
+import {homeOf, follows, OLDER} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 const DATES = datesBefore();   // before the first page is written
 // how many pages on disk have the recall section before the first one is written: the run ends red when more than a tenth of them lose it (CEO audit 24.12.2026)
@@ -111,7 +111,7 @@ const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).f
 // the model's other spellings, too rare for a page of their own (AUDI A3, NEW YETI, CLIO III), are counted on its page
 { const homes = new Map(); for (const m of models.slice().sort((a, b) => a.total - b.total)) for (const f of m.fams) homes.set(first(m.make) + "|" + f, m);
   for (const [k, e] of g) {
-    if (models.includes(e)) continue;
+    if (models.includes(e) || Object.values(OLDER).includes(k)) continue;
     const m = [...e.fams].map(f => homes.get(first(e.make) + "|" + f)).find(Boolean); if (!m) continue;
     for (const x of ["cds", "raws", "names"]) for (const v of e[x]) m[x].add(v);
     m.total += e.total; for (const [yr, t] of Object.entries(e.y)) { const o = m.y[yr] || (m.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0}); for (const x in o) o[x] += t[x]; }
@@ -177,10 +177,12 @@ const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "term
 if (MOD) lastmod[SITE + "model/"] = MOD;
 const actOf = m => Object.values(m.y).reduce((t, r) => t + r.act, 0);
 // models whose name begins with this page's name and are not in its figure (C4 CACTUS on the page of the C4), from 2% of its cars: people read the figure as all of
-// them, so the page names what it leaves out
-const apartOf = m => { const a = actOf(m); return [...g.values()].filter(e => e !== m && brandLabel(e.make) === m.label && follows(m.label, e.model, m.model) && actOf(e) >= 0.02 * a).sort((x, y) => actOf(y) - actOf(x)); };
-const apartText = m => { const L = apartOf(m).map(e => `<bdi>${esc(e.disp)}</bdi> (${fmt(actOf(e))})`); if (!L.length) return "";
-  return `הספירה לא כוללת את ${L.length > 1 ? L.slice(0, -1).join(", ") + " ו-" + L[L.length - 1] : L[0]}, ${L.length > 1 ? "שרשומים במשרד התחבורה כדגמים נפרדים" : "שרשום במשרד התחבורה כדגם נפרד"}. `; };
+// them, so the page names what it leaves out, and an earlier car of the same name with its years
+const apartOf = m => { const a = actOf(m); return [...g.values()].filter(e => e !== m && follows(m.label, e.model, m.model, brandLabel(e.make)) && actOf(e) >= 0.02 * a).sort((x, y) => actOf(y) - actOf(x)); };
+const olderText = m => { const e = g.get(OLDER[m.make + "|" + m.model]), ys = e ? Object.keys(e.y).filter(y => e.y[y].act).sort() : []; if (!e || actOf(e) < 0.02 * actOf(m)) return "";
+  return `הספירה לא כוללת ${fmt(actOf(e))} רכבים משנתוני ${ys[0]} עד ${ys[ys.length - 1]}: דגם אחר באותו שם. `; };
+const apartText = m => { const L = apartOf(m).map(e => `<bdi>${esc(e.raws.size === 1 ? [...e.raws][0].toUpperCase() : e.disp)}</bdi> (${fmt(actOf(e))})`); if (!L.length) return olderText(m);
+  return olderText(m) + `הספירה לא כוללת את ${L.length > 1 ? L.slice(0, -1).join(", ") + " ו-" + L[L.length - 1] : L[0]}, ${L.length > 1 ? "שרשומים במשרד התחבורה כדגמים נפרדים" : "שרשום במשרד התחבורה כדגם נפרד"}. `; };
 const bodyMemo = new Map();
 // the rows of the model list (models.json) that are this model. The list leaves PHEV out of a name and gives the plug-in's own price in r[6] ("h180|p169.9")
 const plugIn = m => [...m.names].every(n => / PHEV$/.test(n)), catNames = m => new Set([...m.names].flatMap(n => [n, n.replace(/ PHEV$/, "")]));
