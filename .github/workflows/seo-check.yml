@@ -19,6 +19,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      # a workflow file that GitHub cannot read runs nothing, and the pull request shows nothing about it: on 25.12.2026 a colon inside the name of one step
+      # switched off all the self-tests of alert-check.yml. So another workflow reads every file, on every pull request
+      - name: Every workflow file can be read
+        run: |
+          python3 - <<'PY'
+          import glob, sys, yaml
+          bad = 0
+          for f in sorted(glob.glob(".github/workflows/*.yml")):
+              try:
+                  assert (yaml.safe_load(open(f, encoding="utf-8")) or {}).get("jobs"), "there are no jobs in it"
+              except Exception as e:
+                  bad += 1
+                  print(f"::error file={f}::GitHub cannot read this file: " + " ".join(str(e).split())[:200])
+          print("workflow files that cannot be read:", bad)
+          sys.exit(bad > 0)
+          PY
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs
