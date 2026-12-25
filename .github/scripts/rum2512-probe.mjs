@@ -15,11 +15,11 @@ const out = { generated: new Date().toISOString(), parts: {} };
 const part = async (k, f) => { try { out.parts[k] = await f(); } catch (e) { out.parts[k] = { error: String(e.message || e).slice(0, 300) }; } console.log(k, Array.isArray(out.parts[k]) ? "ok" : "error"); };
 const M = "datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost";
 const site = { requestPath_notlike: "/live%" };
-// four weeks: every page load of a desktop Linux browser (a tablet asking for the desktop page, or a machine), with its page and its referring site,
-// and for comparison the count of each kind of device by day
-await part("linux", () => ask("datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost requestPath", "2026-11-24T22:00:00Z", "2026-12-25T22:00:00Z", { AND: [site, { userAgentOS: "Linux" }] }, 9000));
-await part("mix", () => ask("date countryName userAgentOS userAgentBrowser deviceType", "2026-11-24T22:00:00Z", "2026-12-25T22:00:00Z", site, 9000));
-for (const [k, a, b] of [["b1", "2026-11-28T22:00:00Z", "2026-12-05T22:00:00Z"], ["b2", "2026-12-05T22:00:00Z", "2026-12-12T22:00:00Z"], ["b3", "2026-12-12T22:00:00Z", "2026-12-16T22:00:00Z"], ["b4", "2026-12-16T22:00:00Z", "2026-12-19T22:00:00Z"]]) await part(k, () => ask(M, a, b, site, 9000));
+// five weeks, one question a day (a longer range is answered from a sample): every page load by minute and kind of device
+const D0 = Date.parse("2026-11-21T22:00:00Z");
+for (let i = 0; i < 34; i++) { const a = new Date(D0 + i * 864e5).toISOString().slice(0, 19) + "Z", b = new Date(D0 + (i + 1) * 864e5).toISOString().slice(0, 19) + "Z";
+  await part("d" + new Date(D0 + i * 864e5 + 2 * 36e5).toISOString().slice(0, 10), () => ask(M, a, b, site, 9000)); }
+await part("linuxPaths", () => ask("datetimeMinute countryName userAgentBrowser refererHost requestPath", "2026-12-19T22:00:00Z", "2026-12-25T22:00:00Z", { AND: [site, { userAgentOS: "Linux" }] }, 9000));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/rum.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: enc.toString("base64") }));
