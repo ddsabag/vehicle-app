@@ -87,6 +87,8 @@ const models = {}, makers = {};
 for (const c of cohorts) { const t = (makers[c.cd] ||= ["", 0, 0]); t[0] ||= c.name; t[1] += c.n; t[2] += c.c; }
 for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name, total: 0, y: {}}); m.total += c.n; if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
 const kept = keptNames(Object.entries(models).map(([k, m]) => { const i = k.indexOf("|"); return {id: k, maker: (makers[k.slice(0, i)] || [])[0] || k, name: k.slice(i + 1), total: m.total}; }), loadNames().base);
+// Side branch only: every name of 30 cars or more, kept or not, so that the names left out can be read one by one
+fs.mkdirSync("out", {recursive: true}); fs.writeFileSync("out/modelstats-all.json", JSON.stringify(Object.fromEntries(Object.entries(models).filter(([, m]) => m.total >= 30))));
 const keep = Object.fromEntries(Object.entries(models).filter(([k, m]) => kept.has(k) && Object.keys(m.y).length));
 const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, mk: makers};
 
