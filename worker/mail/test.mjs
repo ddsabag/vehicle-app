@@ -249,7 +249,7 @@ ok(draftCheck(GOOD).why === "" && draftCheck("x".repeat(700) + "\n" + SIGN).why 
   const K2 = kv("alive", { putThrows: true }), m4 = msg("שלום", "כתבתי", h); await run(m4, { ALERT_ROUTE: "all", ALERTS: K2 });
   ok(m4.forwards.length === 1, "KV down: the mail is still forwarded"); }
 // 22.12: a mail that did not reach the inbox: told quietly and once, with its end; the error always goes back to the sender's server
-const store = (o = {}) => { const m = new Map(), k = { m, down: false, async get(key, t) { if (o.getThrows) throw new Error("kv read"); if (key === "u") return { tick: new RealDate(clock - 6e4).toISOString(), tg: true }; const v = m.has(key) ? m.get(key) : null; return v !== null && t === "json" ? JSON.parse(v) : v; },
+const store = (o = {}) => { const m = new Map(), k = { m, down: false, async get(key, t) { if (o.getThrows) throw new Error("kv read"); if (key === "u") return { tick: new RealDate(clock - (o.dead ? 40 : 1) * 6e4).toISOString(), tg: true }; const v = m.has(key) ? m.get(key) : null; return v !== null && t === "json" ? JSON.parse(v) : v; },
   async put(key, v, opt) { if (o.putThrows) throw new Error("kv down"); m.set(key, v); k.ttl = opt?.expirationTtl; }, async delete(key) { m.delete(key); } }; return k; };
 const stuck = K => [...K.m.keys()].filter(k => k.startsWith("p:f:"));
 const FAILED = "<b>🔵 לידיעה · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\nמאת: dana.cohen@example.com\nנושא: בקשה\n👌 בינתיים לא צריך לעשות כלום: שרת הדואר של השולח אמור לנסות שוב לבד. אם הפנייה לא תעבור עד מחר, יגיע צלצול.";
@@ -272,9 +272,13 @@ for (const [name, m] of [["bulk", MAILS.bulk.m()], ["cold marketing", MAILS.prom
   ok(err?.message === "forward failed" && !tg.length && !stuck(K).length, name + ": Gmail only, so a refused one is not told");
 }
 { const fail = () => msg("בקשה", "תמחקו את הפרטים שלי", { "Message-ID": "<abc@sender.example>" }, { forwardThrows: true });
-  for (const [name, K] of [["no KV", undefined], ["KV.put fails", store({ putThrows: true })], ["KV is down", store({ putThrows: true, getThrows: true })]]) {
+  for (const [name, K] of [["no KV", undefined], ["KV.put fails", store({ putThrows: true })], ["KV is down", store({ putThrows: true, getThrows: true })], ["luchit-uptime is down", store({ dead: true })]]) {
     const err = await run(fail(), { ALERT_ROUTE: "all", ...(K ? { ALERTS: K } : {}) }), last = tg.at(-1);
     ok(err?.message === "forward failed" && last.text.startsWith("<b>🟠 לטיפול היום · מייל</b>\n<b>פנייה לתמיכה לא עברה לג'ימייל</b>\n") && last.text.includes("👉 מה לעשות: לבדוק בעוד כשעה") && last.disable_notification === false, name + ": nobody could ring tomorrow, so it rings now " + JSON.stringify(last)); }
+  { const K = store({ dead: true }), env = { ALERT_ROUTE: "all", ALERTS: K }; await run(fail(), env);
+    { const v = JSON.parse(K.m.get(stuck(K)[0])); ok(RealDate.parse(v.due) - RealDate.parse(v.at) > K.ttl * 1e3, "a mail that rang at once does not ring again tomorrow: its pointer expires before it is due " + JSON.stringify(v)); }
+    await run(fail(), env, { at: DAY + 6e5 }); ok(!tg.length, "a mail that rang at once is not told again on the next try " + JSON.stringify(tg));
+    await run(msg("בקשה", "תמחקו את הפרטים שלי", { "Message-ID": "<abc@sender.example>" }), env, { at: DAY + 12e5 }); ok(/^<b>✅ בוצע · מייל/.test(tg.at(-1).text) && !stuck(K).length, "and its end is told"); }
   let err = await run(fail(), { ALERT_ROUTE: "all", ALERTS: store() }, { plan: "throw" });
   ok(err?.message === "forward failed", "Telegram down too: the error still goes back");
   err = await run(fail(), { ALERT_ROUTE: "critical", ALERTS: store() });

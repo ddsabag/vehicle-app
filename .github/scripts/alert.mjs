@@ -65,14 +65,14 @@ export const WF_LEVELS = {
   "CEO notify": "day",   // started by the ops thread: a failed one means the message about the CEO's page did not go out
   "App guardian (real app)": "day", "UI guardian (browser)": "day",   // red = blocking findings on the real app / site (owner: product); at night: quiet, then the morning ring
   "Diff review": "summary",   // Claude Opus reads a change before release (owner: product, QA built it): suggestions only, so red is its own crash
-  "Exploratory walk": "summary",   // Claude Sonnet uses the page on next once a week (owner: product, QA built it): report only, so red is its own crash
+  "Exploratory walk": "summary",   // Claude Sonnet uses the page on main once a week (owner: product, QA built it): report only, so red is its own crash
   "Visual review": "summary",   // Claude's look at the guardians' screenshots (owner: product): report only, so red is its own crash, never a finding
   "Alert router check": "summary", "ASO check": "summary",   // checks of a push to main: whoever released it fixes it; quiet, then the ledger and the morning triage
   "Live watch": "summary",   // the /live dashboard's own watch (owner: measurement); its findings alert by themselves (live:*)
   "Kit draft": "summary", "Kit visual QA": "summary",   // Claude API packages A5 and B (owner: marketing): drafts and reports only, so red is their own crash
   "Competitor check": "summary",   // monthly, paid call: a crash is told quietly; the strategy thread checks by hand that month
   "Copy audit": "summary",   // weekly, paid call (product): a crash is told quietly; the product thread checks the wording by hand that week
-  "Release notes draft": "summary",   // on a release-* push, paid call (product): a crash is told quietly; the notes are written by hand as before
+  "Release notes draft": "summary",   // on a pull request that brings a new version, paid call (product): a crash is told quietly; the notes are written by hand as before
 };
 // a slot run's name ends with its cron line ("Weekly analytics report (20 6 * * 0)", the backup clock's slot check, 3.11.2026): without it
 export const noSlot = name => String(name ?? "").replace(/ \((?:[\d*,\/-]+ ){4}[\d*,\/-]+\)$/, "");
@@ -232,7 +232,7 @@ export const LABELS = {
   "ai:spend95":          { he: "הבוטים השתמשו ב-95% מקרדיט ה-Claude API של המחזור", sect: "fyi" },   // data's credit plan, Dudu 20.11.2026 "כן, שחרר"
   // diff review (Dudu 1.11, credit package A): a review of a branch found a high point; product reads the report and decides, nothing waits on it
   "code":                { he: "בדיקת הקוד לפני שחרור מצאה נקודות לבדוק: {id}", sect: "fyi" },
-  // exploratory walk (Dudu 1.11, credit package B): the week's walk on next noted something high; the QA thread checks it before anything changes
+  // exploratory walk (Dudu 1.11, credit package B): the week's walk noted something high; the QA thread checks it before anything changes
   "walk":                { he: "הסיור השבועי באפליקציה מצא דברים לבדוק ({id})", sect: "fyi" },
   // ceo-notify.yml (ops, Dudu 1.11.2026 22:38 UTC via the CEO thread): the CEO page has a new monthly report or weekly review; key ceo:<kind>:<date>
   "ceo:report":          { he: "הדוח החודשי של המנכ\"ל מוכן", sect: "fyi", ring: true },
