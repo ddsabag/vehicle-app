@@ -1,6 +1,7 @@
 name: App guardian (real app)
 # ON THIS BRANCH ONLY (product/inspect-phone, 25.12.2026, round 2 of the product audit): what two sentences about the app promise, in the store's version
-# and in the new one, on Android 12 and 15 (.github/scripts/phone-walk.cjs). Never merged. Main's nightly file of the same name is not touched.
+# and in the new one, on Android 12 and 15 (.github/scripts/phone-walk.cjs; from this commit on bg-check.cjs: the saved cars are asked about only
+# while the alerts are allowed). Never merged. Main's nightly file of the same name is not touched.
 # The registers are made up.
 on:
   workflow_dispatch:
@@ -10,7 +11,7 @@ on:
         type: string
         default: "c5a580883c061369e1790b439b2ae224047208ba"
 permissions:
-  contents: write   # the last job writes the results to branch product/inspect-phone-out
+  contents: write   # the last job writes the results to branch product/inspect-bg-out
 concurrency:
   group: phone-${{ github.ref }}
   cancel-in-progress: true
@@ -78,7 +79,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.api == 35 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot-save -timezone Asia/Jerusalem
-          script: node .github/scripts/phone-walk.cjs --apk apks/${{ matrix.app }}.apk --label api${{ matrix.api }}-${{ matrix.app }} --out phone/api${{ matrix.api }}-${{ matrix.app }}
+          script: node .github/scripts/bg-check.cjs --apk apks/${{ matrix.app }}.apk --label api${{ matrix.api }}-${{ matrix.app }} --out phone/api${{ matrix.api }}-${{ matrix.app }}
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with: { name: "phone-api${{ matrix.api }}-${{ matrix.app }}", path: phone, retention-days: 7 }
@@ -90,11 +91,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { pattern: "phone-api*", merge-multiple: true, path: phone }
-      - name: Results and screens to branch product/inspect-phone-out
+      - name: Results and screens to branch product/inspect-bg-out
         env:
           NEW_REF: ${{ inputs.new_ref }}
         run: |
           cd phone && ls -R . | head -80
           printf '{"new":"%s","run":"%s/%s/actions/runs/%s","at":"%s"}\n' "$NEW_REF" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > run.json
-          git init -q -b out && git add . && git -c user.name="app-guardian" -c user.email="app-guardian@users.noreply.github.com" commit -q -m "The phone walk: results and screens"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" out:product/inspect-phone-out
+          git init -q -b out && git add . && git -c user.name="app-guardian" -c user.email="app-guardian@users.noreply.github.com" commit -q -m "The background check: results and screens"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" out:product/inspect-bg-out
