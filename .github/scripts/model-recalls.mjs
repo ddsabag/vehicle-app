@@ -52,10 +52,11 @@ export function makerFiles(root = ROOT(), extra = false) {
 const campaign = (r, from, to) => [r.SHNAT_RECALL, clean(r.TEUR_TAKALA).replace(/[^\p{L}\p{N}]+/gu, ""), from, to].join("|");
 
 // every recall published for each maker, newest first: Map of the list's own maker name (TOYOTA, FIAT PROFESSIONAL) -> rows with from / to.
-// The register has several codes for one maker (one per production country) and every code's file repeats the same rows, so a number counts once
+// The register has several codes for one maker (one per production country) and every code's file repeats the same rows, so a number counts once.
+// The extra rows are read too: a maker with no name in the catalogue's table of brands (MG) has its rows of the ministry's list only there
 export function recallsByMaker(root = ROOT()) {
   const meta = catMeta(root), out = new Map(); if (!meta || !haveRecalls(root)) return out;
-  const read = makerFiles(root), ids = new Set(), keys = new Set();
+  const read = makerFiles(root, true), ids = new Set(), keys = new Set();
   for (const cd of Object.keys(meta.makers)) for (const r of read(cd) || []) {
     const mk = clean(r.TOZAR_TEUR), from = recallYear(r.BUILD_BEGIN_A), to = recallYear(r.BUILD_END_A), id = mk + "|" + r.RECALL_ID, k = mk + "|" + campaign(r, from, to);
     if (!mk || ids.has(id)) continue; ids.add(id);
@@ -173,9 +174,10 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   {
     const dir = fs.mkdtempSync("/tmp/mk-"); fs.mkdirSync(dir + "/r");
     fs.writeFileSync(dir + "/meta.json", JSON.stringify({makers: {1: {n: "טויוטה יפן"}, 2: {n: "טויוטה טורקיה"}}}));
-    for (const cd of [1, 2]) fs.writeFileSync(`${dir}/r/${cd}.json`, JSON.stringify({rows: twinRows}));
+    for (const cd of [1, 2]) fs.writeFileSync(`${dir}/r/${cd}.json`, JSON.stringify({rows: twinRows, x: [{...R(50, "MG3", 2025, 2024, 2025), TOZAR_TEUR: "MG"}, {...R(51, "MG3", 2025, 2024, 2025), TOZAR_TEUR: ""}]}));
     const mk = recallsByMaker(dir).get("TOYOTA") || [];
     ok(mk.length === 2, "a maker's list: the same rows under two codes, and one campaign under two numbers, count once: " + mk.map(r => r.RECALL_ID));
+    ok((recallsByMaker(dir).get("MG") || []).map(r => r.RECALL_ID).join() === "50" && recallsByMaker(dir).size === 2, "a maker whose rows are only among the extra ones is in the list, and a row with no maker's name is not");
     ok(recallsByMaker("/nonexistent-cat-data").size === 0, "no recall files: an empty list, never a throw");
     ok(cut("הבקרה עלולה להשחיר .") === "הבקרה עלולה להשחיר." && cut("סכנת התנגשות(FCM)המערכת") === "סכנת התנגשות (FCM) המערכת" && cut("א ".repeat(40) + "מילה , " + "ב".repeat(60)).endsWith("מילה…"), "spaces in a description, and a cut one still ends with …");
     ok(brackets("שיחות חירום ) E-CALL( אשר") === "שיחות חירום (E-CALL) אשר" && brackets("א (ב) ג") === "א (ב) ג" && brackets("1) א (ב) ג") === "1) א (ב) ג", "brackets typed the wrong way round");

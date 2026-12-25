@@ -19,7 +19,7 @@ const TEST_PRICE = {from: "מ-1 בדצמבר 2026", car: "131.38", ev: "110.69",
 // the makers of check/recall/ and of the brand pages: the name in the ministry's recall list, the name a reader knows, the brand page's label.
 // A maker with no list name has no recall in that list; its row leads to the importer's own check
 const MAKERS = [["AUDI", "אאודי", "אאודי"], ["OPEL", "אופל", "אופל"], ["ISUZU", "איסוזו", "איסוזו"], ["ALFA ROMEO", "אלפא רומיאו"], ["", "BYD", "BYD"], ["BMW", "BMW"], ["GEELY", "ג׳ילי", "ג'ילי"], ["JEEP", "ג׳יפ"], ["JAECOO", "JAECOO", "JAECOO"],
-  ["DACIA", "דאצ׳יה", "דאצ'יה"], ["HONDA", "הונדה", "הונדה"], ["VOLVO", "וולוו"], ["", "זיקר"], ["TOYOTA", "טויוטה", "טויוטה"], ["TESLA", "טסלה", "טסלה"], ["HYUNDAI", "יונדאי", "יונדאי"], ["LEXUS", "לקסוס"], ["MAZDA", "מאזדה", "מזדה"], ["", "MG", "MG"],
+  ["DACIA", "דאצ׳יה", "דאצ'יה"], ["HONDA", "הונדה", "הונדה"], ["VOLVO", "וולוו"], ["", "זיקר"], ["TOYOTA", "טויוטה", "טויוטה"], ["TESLA", "טסלה", "טסלה"], ["HYUNDAI", "יונדאי", "יונדאי"], ["LEXUS", "לקסוס"], ["MAZDA", "מאזדה", "מזדה"], ["MG", "MG", "MG"],
   ["MINI", "מיני"], ["MITSUBISHI", "מיצובישי", "מיצובישי"], ["MERCEDES BENZ", "מרצדס"], ["NISSAN", "ניסאן", "ניסאן"], ["SSANGYONG", "סאנגיונג ו-KGM"], ["SUBARU", "סובארו", "סובארו"], ["SUZUKI", "סוזוקי", "סוזוקי"], ["SEAT", "סיאט וקופרה", "סיאט"],
   ["CITROEN", "סיטרואן", "סיטרואן"], ["SMART", "סמארט"], ["SKODA", "סקודה", "סקודה"], ["VOLKSWAGEN", "פולקסווגן", "פולקסווגן"], ["FORD", "פורד", "פורד"], ["PORSCHE", "פורשה"], ["FIAT PROFESSIONAL", "פיאט"], ["PEUGEOT", "פיג׳ו", "פיג'ו"],
   ["", "צ׳אנגן ודיפאל"], ["", "צ׳רי", "צ'רי"], ["KIA", "קיה", "קיה"], ["RENAULT", "רנו", "רנו"], ["CHEVROLET", "שברולט", "שברולט"]];
