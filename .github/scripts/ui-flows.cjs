@@ -854,6 +854,30 @@ async function runDead(browser, dev) {
   await ctx.close();
 }
 
+// «בדיקה» pressed before the page's own script came (a slow line). The press waits for the script, and the number never goes into an address: our server would see it,
+// and the privacy page says that it does not. Until 25.12.2026 the browser sent the form by itself: /?plate=… and the whole page again
+const EARLY_ON = ["app-360", "web-390"];
+async function runEarly(browser, dev) {
+  const run = `early-press/empty/${dev.id}/light`, step = "check", { ctx } = await openCtx(browser, dev, "light", "empty", {}), P = "4444444", base = `http://127.0.0.1:${server.address().port}`, asked = []; let pages = 0;
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), big = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].sort((a, b) => b[1].length - a[1].length)[0];
+  let come; const held = new Promise((ok) => { come = ok; });
+  ctx.on("request", (r) => { if (!r.url().startsWith(base)) return; asked.push(r.url().slice(base.length)); try { if (r.isNavigationRequest()) pages++; } catch {} });   // the service worker asks for the page too, and that is no loading
+  await ctx.route((u) => u.origin === base && u.pathname === "/", (r) => r.fulfill({ status: 200, contentType: MIME[".html"], body: html.replace(big[0], () => '<script src="/late.js" defer></script>') }));
+  await ctx.route((u) => u.origin === base && u.pathname === "/late.js", async (r) => { await held; await r.fulfill({ status: 200, contentType: MIME[".js"], body: big[1] }).catch(() => {}); });
+  const page = await ctx.newPage(); await page.goto(base + "/", { waitUntil: "commit" });
+  await page.waitForSelector("#go"); await page.fill("#plate", P); await page.click("#go", { noWaitAfter: true }); await page.waitForTimeout(500);
+  const before = await page.evaluate(() => ({ up: !!window.appUp, msg: (document.getElementById("inMsg") || {}).textContent || "" })).catch(() => ({ up: false, msg: "" }));
+  come();
+  const car = await page.waitForFunction((n) => document.body.dataset.screen === "car" && String((current || {}).plate) === n, P, { timeout: 15000 }).then(() => true, () => false), at = await page.evaluate(() => location.pathname + location.search);
+  const leak = asked.filter((u) => u.includes(P));
+  if (before.up) add("block", "logic", run, step, "the page's script was not held back, so the test shows nothing");
+  if (!before.msg) add("block", "logic", run, step, "a press before the page's script came gets no word on the screen");
+  if (!car) add("block", "logic", run, step, "a press before the page's script came was lost: the car never opened");
+  if (leak.length || at !== "/") add("block", "logic", run, step, `a press before the page's script came put the number into an address (${leak[0] || at}), which passes our server`);
+  if (pages > 1) add("block", "logic", run, step, `a press before the page's script came loaded the whole page ${pages} times`);
+  await ctx.close();
+}
+
 // what one measured step must hold, wherever it ran (o.app: the Android app, which has no website frame)
 function judgeStep(run, step, m, o) {
   const app = o.app;
@@ -997,6 +1021,7 @@ if (require.main === module) (async () => {
     jobs.push(() => runJourney(browser, dev, th, st, J).catch((e) => add("block", "error", key, "-", "run crashed: " + e.message.slice(0, 160))));
   }
   for (const dev of DEVICES) if (DEAD_ON.includes(dev.id) && !(FILTER && !FILTER.test(`not-up/empty/${dev.id}/light`))) jobs.push(() => runDead(browser, dev).catch((e) => add("block", "error", `not-up/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
+  for (const dev of DEVICES) if (EARLY_ON.includes(dev.id) && !(FILTER && !FILTER.test(`early-press/empty/${dev.id}/light`))) jobs.push(() => runEarly(browser, dev).catch((e) => add("block", "error", `early-press/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
   const nJ = jobs.length;
   if (!NO_SWEEP) for (const [id, st] of SWEEP_RUNS) for (const S of SWEEP) {
     const dev = DEVICES.find((d) => d.id === id), key = `sweep:${S.name}/${st}/${id}`;

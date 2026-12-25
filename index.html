@@ -40,16 +40,20 @@
 <link rel="preconnect" href="https://data.gov.il" crossorigin>
 <link rel="dns-prefetch" href="https://data.gov.il">
 <script>
-/* a link with a plate asks the ministry from here, before the page's own script arrives (DS_EARLY; the nine registers are PLATE_SETS without the rare ones) */
+/* a link with a plate asks the ministry from here, before the page's own script arrives (DS_EARLY; the nine registers are PLATE_SETS without the rare ones).
+   So does «בדיקה» pressed before that script (askEarly, called under the footer's early script) */
 (function(){
-  var q = new URLSearchParams(location.search), d = function(s){ return String(s || "").replace(/\D/g, "") }, p = (d(location.hash) || d(q.get("plate"))).replace(/^0+(?=\d{5})/, ""), early = {};
-  if (window.AndroidApp || !window.AbortController || p.length < 5 || p.length > 8 || p === "7654321" || q.get("cmp") || q.get("compare")) return;
-  "053cea08-09bc-40ec-8f7a-156f0677aff3 cf29862d-ca25-4691-84f6-1be60dcb4a1e 03adc637-b6fe-402b-9937-7c3d3afc9140 0866573c-40cd-4ca8-91d2-9dd2d7a492e5 56063a99-8a3e-4ff4-912e-5966c0279bad bb2355dc-9ec7-4f06-9c3f-3344672171da 36bf1404-0be4-49d2-82dc-2f1ead4a8b93/MISPAR_RECHEV c8b9f9c8-4612-4068-934f-d4acd2e3c06e/MISPAR+RECHEV 7cb2bd95-bf2e-49b6-aea1-fcb5ff6f0473".split(" ").forEach(function(s){
-    var a = s.split("/"), f = {}, c = new AbortController(); f[(a[1] || "mispar_rechev").replace("+", " ")] = p;
-    var u = "https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams({resource_id: a[0], filters: JSON.stringify(f), limit: "100"});
-    early[u] = {c: c, r: fetch(u, {headers: {Accept: "application/json"}, signal: c.signal})}; early[u].r.catch(function(){});
-  });
-  window.__early = early;
+  var q = new URLSearchParams(location.search), d = function(s){ return String(s || "").replace(/\D/g, "") }, early = window.__early = {};
+  window.askEarly = function(n){
+    var p = d(n).replace(/^0+(?=\d{5})/, "");
+    if (window.AndroidApp || !window.AbortController || p.length < 5 || p.length > 8 || p === "7654321") return;
+    "053cea08-09bc-40ec-8f7a-156f0677aff3 cf29862d-ca25-4691-84f6-1be60dcb4a1e 03adc637-b6fe-402b-9937-7c3d3afc9140 0866573c-40cd-4ca8-91d2-9dd2d7a492e5 56063a99-8a3e-4ff4-912e-5966c0279bad bb2355dc-9ec7-4f06-9c3f-3344672171da 36bf1404-0be4-49d2-82dc-2f1ead4a8b93/MISPAR_RECHEV c8b9f9c8-4612-4068-934f-d4acd2e3c06e/MISPAR+RECHEV 7cb2bd95-bf2e-49b6-aea1-fcb5ff6f0473".split(" ").forEach(function(s){
+      var a = s.split("/"), f = {}, c = new AbortController(); f[(a[1] || "mispar_rechev").replace("+", " ")] = p;
+      var u = "https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams({resource_id: a[0], filters: JSON.stringify(f), limit: "100"});
+      if (early[u]) return; early[u] = {c: c, r: fetch(u, {headers: {Accept: "application/json"}, signal: c.signal})}; early[u].r.catch(function(){});
+    });
+  };
+  if (!q.get("cmp") && !q.get("compare")) askEarly(d(location.hash) || q.get("plate"));
 })();
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
@@ -1137,6 +1141,14 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <button type="button" class="savedbar" id="savedBar" hidden><svg class="i"><use href="#i-star"/></svg><span id="savedBarTxt"></span></button>
 <main id="out">
 <script>
+/* «בדיקה» pressed before the page's script: the press waits for it (earlyGo, at the script's start). Sent as a form the number went into the address, which passes our server
+   (the policy says that a typed number does not), and the whole page was loaded again, on the slow line where this happens (proof round, 25.12.2026) */
+document.getElementById("f").addEventListener("submit", function(e){
+  if (window.appUp) return;
+  e.preventDefault(); window.earlyGo = document.getElementById("plate").value; askEarly(earlyGo);
+  if (/\d/.test(earlyGo)) document.getElementById("inMsg").textContent = "הדף מסיים להיטען, והבדיקה תתחיל מיד.";
+});
+function goHash(){ return /\d/.test(window.earlyGo || "") ? "#" + earlyGo.replace(/\D/g, "") : location.hash; }   // the number that waits is kept when the page has to load again (loadAgain, web-build.mjs)
 /* a first visit to the website sees its first screen before the page's script arrives. renderHome() and homeRail() draw it again: change the words in both */
 (function(){
   var r = document.documentElement.classList, u = navigator.userAgent, s = false;
@@ -4367,6 +4379,10 @@ function svcCalendar(D, due){
   // the app calls calendarFallback when the phone has no calendar app: it must be this service's, not a test reminder left from another car
   window.calendarFallback = () => openExternal(web);
   if (b && b.addCalendar) { try { b.addCalendar(title, desc, ymd(due)); return; } catch {} }
+  // the same ways as the licence's reminder (testReminder), with one difference: the car file is kept in this browser only, so its link pasted in another one opens an
+  // empty file, and the words and the day themselves are copied
+  if (IN_APP_BROWSER && !window.AndroidApp) { copyText(`${title}, ${fmtDate(ymdOf(due))}`, "התזכורת", true, "היומן לא נפתח מתוך הדפדפן הזה. הכותרת והתאריך הועתקו, ואפשר להדביק אותם ביומן של הטלפון."); return; }
+  if (IS_IOS) { openIcs(calFile(`svc-${D.plate}`, due, title, desc, ["-P6DT15H", "PT9H"])); return; }   // 9:00 a week before, and 9:00 on the day
   openExternal(web);
 }
 const BRAND_MANUAL = [
@@ -7669,25 +7685,25 @@ function testReminder(D){
   // inside another app's browser there is no calendar file and no Google account: Google's sales page opened, and the list then said "opened in the calendar" (audit 24.12.2026)
   if (IN_APP_BROWSER && !window.AndroidApp) { copyText(`${SITE}#${D.plate}`, "הקישור", false, "הקישור לרכב הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari) ולחצו שם על ״תזכורת ביומן״."); return false; }
   // iPhone: the phone's own calendar opens a calendar file from a blob: link (WebKit refuses a data: link); Google Calendar's page would ask for a Google sign-in
-  if (IS_IOS && !IN_APP_BROWSER) {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testIcs(D)], {type: "text/calendar"}));
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); return;
-  }
+  if (IS_IOS && !IN_APP_BROWSER) { openIcs(testIcs(D)); return; }
   openExternal(`https://calendar.google.com/calendar/render?${new URLSearchParams({action: "TEMPLATE", text: title, details: desc, dates: `${ymd(d)}/${ymd(next)}`})}`);
 }
-/* calendar file: the same all-day event, alerts a month before the expiry and on the event's morning */
-function testIcs(D){
-  const d = calWhen(D);
-  const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
-  const next = new Date(d); next.setDate(next.getDate() + 1);
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const title = `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`;
-  const alarm = t => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, `TRIGGER:${t}`, "END:VALARM"];
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Luchit//HE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-    `UID:test-${D.plate}-${ymd(d)}@luchit`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(next)}`,
-    `SUMMARY:${title}`, `DESCRIPTION:${testCalDesc(D).replace(/[,;\\]/g, "\\$&")}`,
-    ...alarm("-P16D"), ...alarm("PT9H"), "END:VEVENT", "END:VCALENDAR"].join("\r\n");   // a month before the expiry, and 9:00 on the day of the event
+/* opens a calendar file the way a tap on a link does */
+function openIcs(text){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type: "text/calendar"}));
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
 }
+/* a calendar file with one all-day event. An alarm is counted from the midnight the event starts at: whole days would ring at midnight, so each says its hour */
+function calFile(id, day, title, desc, alarms){
+  const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`, txt = t => String(t).replace(/[,;\\]/g, "\\$&");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const alarm = t => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${txt(title)}`, `TRIGGER:${t}`, "END:VALARM"];
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Luchit//HE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    `UID:${id}-${ymd(day)}@luchit`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(addDays(day, 1))}`,
+    `SUMMARY:${txt(title)}`, `DESCRIPTION:${txt(desc)}`, ...alarms.flatMap(alarm), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+/* the licence's: 9:00 a month before the expiry (the event itself stands two weeks before it), and 9:00 on the day of the event */
+const testIcs = D => calFile(`test-${D.plate}`, calWhen(D), `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`, testCalDesc(D), ["-P15DT15H", "PT9H"]);
 function testReminderFile(D){
   if (!calDate(D)) return;
   shareFile(new Blob([testIcs(D)], {type: "text/calendar"}), `Luchit-test-${D.plate}.ics`, `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`);
@@ -9550,6 +9566,8 @@ if (cmpParam || start) arriveOn(!!cmpParam);
 if (cmpParam) loadCompareLink(cmpParam).then(ok => { if (!ok) renderHome(); }); else if (start) { lookupAgain = NAV_AGAIN; run(start); }
 else if (WEB_HIST && /^#(cars|alerts)$/.test(location.hash)) { if (location.hash === "#cars") renderCars(); else renderAlerts(); }   // a reload or a bookmark of "הרכבים שלי" / "התראות"
 else renderHome();
+// what was typed and pressed before this script came (earlyGo)
+if (!start && !cmpParam) { if (digits($("#plate").value)) plateTry("typed"); if (window.earlyGo !== undefined) { inMsg(""); run(window.earlyGo); } }
 requestAnimationFrame(() => document.body.classList.add("rdy"));
 /* the plates with a document on this phone; the car on screen is drawn again only if that changes whose it is */
 if (window.indexedDB) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => DocDB.plates().then(set => {
@@ -9606,12 +9624,13 @@ window.appUp = true;   // the last line: this script was read and ran to its end
    It speaks only when nothing was drawn, a moment after the page has loaded: a file that did not arrive is first asked for once more (web-build.mjs).
    A line that goes silent in the middle neither brings the file nor refuses it, and the page's load never ends: after six seconds the page says that it is
    still loading, with the same button, and the line leaves by itself when the script comes */
+function loadAgain(){ if (goHash() !== location.hash) location.hash = goHash(); location.reload(); }
 if (!window.AndroidApp) setTimeout(function(){
   var out = document.getElementById("out"), n, t;
   if (window.appUp || !out || document.getElementById("notUp")) return;
   n = document.createElement("div"); n.id = "notYet"; n.style.textAlign = "center";
   n.innerHTML = '<p class="note" role="status">לוחית עדיין נטענת. נראה שהרשת איטית כרגע.</p><button type="button" class="link-btn">רענון הדף</button>';
-  n.lastChild.onclick = function(){ location.reload(); };
+  n.lastChild.onclick = loadAgain;
   out.insertBefore(n, out.firstChild);
   t = setInterval(function(){ if (!window.appUp && !document.getElementById("notUp")) return; clearInterval(t); if (n.parentNode) n.parentNode.removeChild(n); }, 300);
 }, 6000);
@@ -9620,7 +9639,7 @@ window.addEventListener("load", function(){ setTimeout(function(){
   if (window.appUp || !out || !faq || faq.parentNode !== out) return;
   box = document.createElement("div");
   box.innerHTML = '<div class="msg err edge" role="alert" id="notUp"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div><b>לוחית לא נטענה עד הסוף.</b> ' + (app ? 'עדכנו בחנות Google Play את לוחית ואת "Android System WebView", ופתחו שוב.' : 'רעננו את הדף. אם זה חוזר, הדפדפן או מערכת ההפעלה במכשיר הזה ישנים מדי: עדכנו אותם, או פתחו את luchit.app במכשיר אחר.') + '</div><button type="button" class="link-btn">רענון הדף</button>';
-  box.lastChild.onclick = function(){ location.reload(); };
+  box.lastChild.onclick = loadAgain;
   ["first", "firstRail"].forEach(function(x){ var el = document.getElementById(x); if (el) el.parentNode.removeChild(el); });   // the static first screen answers no press without the script
   while (box.firstChild) out.insertBefore(box.firstChild, faq);
   faq.hidden = false;
