@@ -1,6 +1,6 @@
 {
- "_note": "questions only, no numbers: after a landing on a shared report, which steps follow (marked links and links with no mark)",
- "img_car_lookup": {
+ "_note": "questions only, no numbers: does whoever opens a shared report check another car, and when were the openings",
+ "img_second": {
   "ver": "v1alpha",
   "method": "runFunnelReport",
   "body": {
@@ -45,7 +45,22 @@
       }
      },
      {
-      "name": "then",
+      "name": "report",
+      "isDirectlyFollowedBy": false,
+      "filterExpression": {
+       "andGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_lookup"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "name": "another",
       "isDirectlyFollowedBy": false,
       "filterExpression": {
        "andGroup": {
@@ -64,7 +79,7 @@
    "limit": 50
   }
  },
- "img_tab_view": {
+ "img_failed": {
   "ver": "v1alpha",
   "method": "runFunnelReport",
   "body": {
@@ -109,14 +124,14 @@
       }
      },
      {
-      "name": "then",
+      "name": "failed",
       "isDirectlyFollowedBy": false,
       "filterExpression": {
        "andGroup": {
         "expressions": [
          {
           "funnelEventFilter": {
-           "eventName": "tab_view"
+           "eventName": "lookup_failed"
           }
          }
         ]
@@ -128,519 +143,7 @@
    "limit": 50
   }
  },
- "img_car_save": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_save"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_web_install_click": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_click"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_share_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "share_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_shared_next_check": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "shared_next_check"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_nav": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "nav"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_buy_card_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "buy_card_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_lookup_repeat": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "lookup_repeat"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "img_link_landing": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "img"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_car_lookup": {
+ "none_second": {
   "ver": "v1alpha",
   "method": "runFunnelReport",
   "body": {
@@ -685,7 +188,22 @@
       }
      },
      {
-      "name": "then",
+      "name": "report",
+      "isDirectlyFollowedBy": false,
+      "filterExpression": {
+       "andGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_lookup"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "name": "another",
       "isDirectlyFollowedBy": false,
       "filterExpression": {
        "andGroup": {
@@ -704,7 +222,7 @@
    "limit": 50
   }
  },
- "none_tab_view": {
+ "none_failed": {
   "ver": "v1alpha",
   "method": "runFunnelReport",
   "body": {
@@ -749,14 +267,14 @@
       }
      },
      {
-      "name": "then",
+      "name": "failed",
       "isDirectlyFollowedBy": false,
       "filterExpression": {
        "andGroup": {
         "expressions": [
          {
           "funnelEventFilter": {
-           "eventName": "tab_view"
+           "eventName": "lookup_failed"
           }
          }
         ]
@@ -768,1159 +286,7 @@
    "limit": 50
   }
  },
- "none_car_save": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_save"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_web_install_click": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_click"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_share_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "share_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_shared_next_check": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "shared_next_check"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_nav": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "nav"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_buy_card_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "buy_card_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_lookup_repeat": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "lookup_repeat"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "none_link_landing": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_car_lookup": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_tab_view": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "tab_view"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_car_save": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_save"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_web_install_click": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_click"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_share_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "share_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_shared_next_check": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "shared_next_check"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_nav": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "nav"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_buy_card_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "buy_card_open"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_lookup_repeat": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "lookup_repeat"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "cmp_link_landing": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "cmp"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:via",
-           "stringFilter": {
-            "value": "none"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "then",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_landing"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "app_car_lookup": {
+ "app_second": {
   "ver": "v1alpha",
   "method": "runFunnelReport",
   "body": {
@@ -1965,7 +331,30 @@
       }
      },
      {
-      "name": "car_lookup",
+      "name": "report",
+      "isDirectlyFollowedBy": false,
+      "filterExpression": {
+       "andGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_lookup"
+          }
+         },
+         {
+          "funnelFieldFilter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "Android"
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "name": "another",
       "isDirectlyFollowedBy": false,
       "filterExpression": {
        "andGroup": {
@@ -1992,9 +381,7 @@
    "limit": 50
   }
  },
- "app_car_save": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
+ "land_min": {
   "body": {
    "dateRanges": [
     {
@@ -2002,210 +389,63 @@
      "endDate": "2026-12-24"
     }
    ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "car_save",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_save"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "app_share_open": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
+   "dimensions": [
     {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
+     "name": "dateHourMinute"
+    },
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:kind"
+    },
+    {
+     "name": "customEvent:via"
+    },
+    {
+     "name": "countryId"
     }
    ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "share_open",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "share_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
-  }
- },
- "app_tab_view": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
+   "metrics": [
     {
-     "startDate": "2026-11-22",
-     "endDate": "2026-12-24"
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
     }
    ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "land",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "link_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "customEvent:kind",
-           "stringFilter": {
-            "value": "plate"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
+   "limit": 2000,
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "link_landing",
+          "link_open"
+         ]
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "customEvent:kind",
+        "inListFilter": {
+         "values": [
+          "plate",
+          "cmp"
+         ]
+        }
        }
       }
-     },
-     {
-      "name": "tab_view",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "tab_view"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "limit": 50
+     ]
+    }
+   }
   }
  }
 }
