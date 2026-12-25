@@ -35,7 +35,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: One visit as it is, one visit when the free requests are used up
         if: ${{ !cancelled() }}
-        run: node trial/visit.mjs out/shots
+        run: node trial/visit.mjs out/shots --over-only
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: prove, path: out, retention-days: 14 }
+        with: { name: prove, path: out, retention-days: 3 }

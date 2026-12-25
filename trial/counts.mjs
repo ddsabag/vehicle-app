@@ -1,6 +1,6 @@
 // How many requests really reached each Worker, by hour, against real page loads: Cloudflare's own counters, before and after the change of
 // 24.12.2026 12:59 UTC. The numbers leave the run sealed (.github/seo-data.pub.pem); the log says only what was read.
-import fs from "node:fs"; import crypto from "node:crypto";
+import fs from "node:fs"; import crypto from "node:crypto"; import zlib from "node:zlib";
 const E = process.env, clean = s => (/Bearer ([A-Za-z0-9_-]{30,})/.exec(s || "") || [, String(s || "").trim()])[1];
 const tok = { stats: clean(E.CF_API_TOKEN), zone: clean(E.CLOUDFLARE_API_TOKEN) };
 const gql = async (key, query, variables) => { const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { Authorization: "Bearer " + tok[key], "content-type": "application/json" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(60000) }); const j = await r.json().catch(() => null); return { ok: r.ok && !!j && !j.errors, status: r.status, err: j?.errors?.[0]?.message, data: j?.data }; };
@@ -30,7 +30,9 @@ for (const key of ["stats", "zone"]) {
   }
   if (any) break;
 }
-for (const n of [...new Set(out.notes.map(x => x.replace(/ 20\d\d-.*?Z/, "")))]) console.log("note:", n.slice(0, 200));
+for (const n of [...new Set(out.notes.map(x => x.replace(/ 20\d\d-.*?Z/, "")))]) console.log("note:", n.replace(/token\.[0-9a-f]{8,}/g, "token").slice(0, 200));
 console.log(`read: Workers ${out.workers.length} lines, page loads ${out.loads.length} lines, the zone's requests ${out.zone.length} lines`);
-const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), data = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
+const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), data = Buffer.concat([c.update(JSON.stringify({ gz: zlib.gzipSync(JSON.stringify(out)).toString("base64") })), c.final()]);
 fs.writeFileSync(process.argv[2], JSON.stringify({ ek: crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key).toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: data.toString("base64") }));
+
+console.log("SEALED " + Buffer.from(fs.readFileSync(process.argv[2])).toString("base64"));

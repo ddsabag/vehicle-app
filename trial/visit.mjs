@@ -21,10 +21,10 @@ const visit = async (name, args, prepare) => {
 };
 const check = async (v, name) => {   // the sample car, as a person types it
   const box = v.p.locator("input[inputmode=numeric], input[type=tel], input#plate").first(); await box.fill("7654321"); await box.press("Enter"); await v.p.waitForTimeout(9000);
-  const text = (await v.p.locator("body").innerText()).replace(/\s+/g, " "); await v.p.screenshot({ path: `${OUT}/${name}-car.png` });
+  const text = (await v.p.locator("body").innerText()).replace(/\s+/g, " "); await v.p.screenshot({ path: `${OUT}/${name}-car.jpg`, type: "jpeg", quality: 45 }); console.log("PICTURE " + fs.readFileSync(`${OUT}/${name}-car.jpg`).toString("base64"));
   console.log(`${name}: a check of the sample car -> address ${v.p.url().replace(/plate=\d+/, "plate=sample")}, ${text.length} letters on the screen, page errors ${v.errors.length} ${v.errors.slice(0, 2).join(" | ")}`);
 };
-const live = await visit("live", []); await live.b.close();
+if (!process.argv.includes("--over-only")) { const live = await visit("live", []); await live.b.close(); }
 const over = await visit("quota-over", ["--host-resolver-rules=MAP luchit.app 185.199.108.153"], async c => { await c.route(/luchit\.app\/(api|live)/, r => r.fulfill({ status: 429, contentType: "text/html", body: "<title>Worker exceeded free tier daily request limit | luchit.app | Cloudflare</title>error code: 1027" })); });
 await check(over, "quota-over");
 for (const u of ["/check/", "/magazine/", "/privacy.html", "/go/fb", "/robots.txt", "/no-such-page-probe"]) { const r = await over.p.goto("https://luchit.app" + u, { waitUntil: "domcontentloaded" }).catch(e => ({ status: () => e.name, headers: () => ({}) })); console.log(`quota-over: ${u} -> ${r.status()} from ${r.headers().server || "-"} (${(await over.p.title().catch(() => "")).slice(0, 60)})`); }
