@@ -1559,13 +1559,13 @@ function makeName(v){
   const c = String(v.tozeret_eretz_nm || "").trim();
   if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1);
   // older records have no country field, so the country stays glued to the maker ("סובארו יפן"); canonMake then joins the register's spellings of one maker
-  return canonMake(cutCountry(n).replace(/\s+ד\.?$/, ""));
+  return makeOf(n);
 }
 // the registry's model names for old cars are cut at 20 characters and carry codes ("טורבו איפרזה 0002הנע"); tidy them for display only, matching still uses the raw name
 // the codes stand in names written in Hebrew only: in ZEEKR 001 the number is the model (its 1,387 cars were titled "ZEEKR" until 24.12.2026)
 function niceModel(m, keepDrive) {
   const old = /[א-ת]/.test(String(m || ""));
-  return String(m || "")
+  return fixSlips(m)
     .replace(/(^|\s)0\d{2,}(?:\s*(?:הנעה?|X4|4X))?(?=\s|$)/g, (x, a) => old ? a : x)
     .replace(/\s+הנעה?$/, "")
     .replace(/([א-ת])(\d)/g, "$1 $2")
@@ -2559,30 +2559,47 @@ const RECALL_TYPOS = [[/\bTUSCON\b/g, "TUCSON"], [/\bHIBRID\b/g, "HYBRID"], [/\b
 /* one brand's own names: a model under another market's name or by its generation or chassis code (JEEP LIBERTY is the Cherokee, VW TERAMONT the Atlas and
    HIPOSHIT the Beetle, a VW "T6.1" every T6 van, Mazda's BM and BK the Mazda 3, smart's C453 the ForTwo, MINI's F60 the Countryman, HUMMER "EV" the Hummer EV,
    Nissan's B18 the Sentra, Jaguar's X250 the XF, Hyundai's "F L 5" the Ioniq 5, Citroen's CAX the C4 X, Land Rover's RRS the Range Rover Sport and
-   "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these) */
+   "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these).
+   Mitsubishi's ECLIPSE of 2017 on is the Eclipse Cross and AXS the ASX, Honda's CVR the CR-V, Citroen's CACTUS the C4 Cactus, Chrysler's "GRAND ,JEEP" the
+   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Jaecoo's "DB21,7" is
+   the 7 of type DB21, the petrol one: the maker says its plug-in is not in that recall */
 const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]\s*)AVENGER\b/g, "$1JEEP AVENGER"]]],
   [/^VOLKSWAGEN/, [[/\bTERAMONT\s*,\s*CROSS\s*SPORT\b/g, "ATLAS,ATLAS CROSS SPORT"], [/\bTERAMONT\b/g, "ATLAS"], [/\bATLS\b/g, "ATLAS"], [/\bHIPOSHIT\b/g, "BEETLE"],
-    [/^\s*T\s*([56])(?:\.1)?\s*$/, (m, g) => `T${g},TRANSPORTER T${g},CARAVELLE T${g},MULTIVAN T${g},CALIFORNIA T${g}`]]],
+    [/^\s*T\s*([56])(?:\.1)?\s*$/, (m, g) => `T${g},TRANSPORTER T${g},CARAVELLE T${g},MULTIVAN T${g},CALIFORNIA T${g}`], [/(^|[,\/+]\s*)T-?4(?=\s*(?:[,\/+]|$))/g, "$1TRANSPORTER T4"]]],
   [/^MAZDA/, [[/(^|[,\/+]\s*)(?:B[KLMNP](?:\s+3)?|3\s+B[KLMNP])(?=\s*(?:[,\/+]|$))/g, (m, a) => a + "3"]]],
   [/^RENAULT/, [[/\bCLIO\s*SPORT\b/g, "CLIO RS"], [/\bCLIORS\s*4\b/g, "CLIO RS 4"]]],
   [/^SMART/, [[/\bC453\b/g, "FORTWO"]]],
   [/^(BMW|MINI)/, [[/^\s*XI\s*$/, "IX"], [/\b(?:MINI\s+)?(?:F60|R60|U25)\b/g, "COUNTRYMAN"], [/\b(?:MINI\s+)?(?:F54|R55)\b/g, "CLUBMAN"], [/\b(?:MINI\s+)?R61\b/g, "PACEMAN"]]],
   [/^MERCEDES/, [[/\bS[\s-]*CO?UPE\b/g, "S COUPE"]]],
-  [/^HUMMER/, [[/^\s*EV\s*$/, "HUMMER EV"]]], [/^HYUNDAI/, [[/^\s*F\s*L\s*5\s*$/, "IONIQ 5"]]], [/^NISSAN/, [[/\bB1[78]\b/g, "SENTRA"]]], [/^CITROEN/, [[/\bCAX\b/g, "C4 X"]]],
+  [/^HUMMER/, [[/^\s*EV\s*$/, "HUMMER EV"]]], [/^HYUNDAI/, [[/^\s*F\s*L\s*5\s*$/, "IONIQ 5"]]], [/^NISSAN/, [[/\bB1[78]\b/g, "SENTRA"], [/\bQASHQAI\s*\+\s*2\b/g, "QASHQAI PLUS 2"], [/\bWINER\b/g, "WINNER"]]],
+  [/^CITROEN/, [[/\bCAX\b/g, "C4 X"], [/(^|[,\/+]\s*)CACTUS\b/g, "$1C4 CACTUS"]]],
+  [/^MITSUBISHI/, [[/\bAXS\b/g, "ASX"], [/\bECLIPSE\b(?!\s*CROSS)/g, "ECLIPSE,ECLIPSE CROSS"]]], [/^HONDA/, [[/\bCVR\b/g, "CR-V"]]], [/^CHRYSLER/, [[/^\s*GRAND\s*,\s*JEEP\s*$/, "GRAND CHEROKEE"]]],
+  [/^AUDI/, [[/\bQ([46])\b(?!\s*,?\s*E-?TRON)/g, "Q$1 E-TRON"]]], [/^(SEAT|CUPRA)/, [[/\bCOPRA\b/g, "CUPRA"]]], [/^JAECOO/, [[/^\s*DB21\s*,\s*7\s*$/, "DB21"]]],
+  [/^SKODA/, [[/^(?=.*\bFABIA\b)(?=.*\bRAPID\b)(?=.*\bYETI\b)/, "CITIGO,ROOMSTER,"]]],
   [/^JAGUAR/, [[/\b(X[EFJK]|F-?PACE|E-?PACE|F-?TYPE)\s+X\d{3}\b/g, "$1"]]],
   [/^LAND ROVER/, [[/\s*\bRRS\b/g, ",RANGE ROVER SPORT"], [/\bDISCOVERY\s+(\d)\s*\/\s*(\d)\b/g, "DISCOVERY $1,DISCOVERY $2"]]]];
 /* the register's own spellings of a model ("CRUISER" is the Land Cruiser, "R.ROVER SPORT", "GND CHEROKEE", "HASHTAG ONE" is the Smart #1, a zero for an O,
    "GIULIA QUADRIFO" is the Giulia QV, "TIGUAN AS" the Tiguan Allspace, "X6X DRIVE" an X6 xDrive, "MAZDA3" the Mazda 3 and "MAZDA3 SPORT" its hatchback,
    "ATLAS CR SPORT" the Atlas Cross Sport, "RAPTOR F150" an F-150 Raptor, "HUMMER EVSUV" the Hummer EV, Kia's "RI0" the Rio, "TOYOTA CITY" the Proace City,
-   "SPORTBACK A3" an A3 Sportback, "EDGE-SEL" and "EXPLORER-LIMITD" an Edge and an Explorer with a trim) */
-const CAR_ALIASES = [[/\bRANG[\s-]+ROVER\b/, "RANGE ROVER"], [/^CRUISER$/, "LAND CRUISER"], [/\bLAND[\s-]*CR(?:ISER|IUSER|UISR|USIER)\b/, "LAND CRUISER"], [/\bR\.?\s*ROVER\b/, "RANGE ROVER"],
-  [/\bRANGE\s+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
-  [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE)\s*(?=CHER|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
+   "SPORTBACK A3" an A3 Sportback, "EDGE-SEL" and "EXPLORER-LIMITD" an Edge and an Explorer with a trim, "TRA BERLINA" and "BERLINA" the Astra sedan, "S.BACK"
+   and SPACEBACK a Rapid, "D/F HILUX" a Hilux, "20I VALVETRONIC" a 320I) */
+const CAR_ALIASES = [[/\b(?:RANG|RENGE|RAN)[\s.-]+(?=R(?:OVER)?\b)/, "RANGE "], [/^CRUISER$/, "LAND CRUISER"], [/\bLAND[\s-]*CR(?:ISER|IUSER|UISR|USIER)\b/, "LAND CRUISER"], [/\bR\.?\s*ROVER\b[\s.]*/, "RANGE ROVER "],
+  [/\bRANGE[\s.]+R[\s.]+(?=[A-Z])/, "RANGE ROVER "], [/\bROVER EVO$/, "ROVER EVOQUE"], [/\bRANGE ROVER (?:S|SP|SPO|SPOR|SPRT|SPORD|SPOET|SPORS|SPROT)\b/, "RANGE ROVER SPORT"],
+  [/\b(?:G\.?|GD|GND|GR|GRND|GRANDE|GRANG|GRADN)\s*(?=CHE|HIGH|WAGON|VOYAG|VITAR|PICAS|SCEN)/, "GRAND "], [/^HIGHLANDER\s*GRAND$/, "GRAND HIGHLANDER"],
   [/^HASHTAG ONE$/, "SMART 1"], [/^HASHTAG THREE$/, "SMART 3"], [/^HASHTAG FIVE$/, "SMART 5"], [/^(\d{1,2})[\s-]*(CX|MX|BT)$/, "$2-$1"],
   [/\bPLUG[\s-]*IN\b/g, "PLUGIN"], [/([A-Z])0(?=[A-Z]{2})|([A-Z]{3})0\b/g, "$1$2O"], [/\bQUADRIF\w*/, "QV"], [/\bTIGUAN\s+(?:AS|ALL[\s-]*SPA\w*)\b/, "TIGUAN ALLSPACE"],
-  [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
+  [/\b(X[1-7])X\s*DRIVE/, "$1 XDRIVE"], [/^(MAZDA|ALFA|FIAT|TOYOTA|JAECOO|OMODA)-?(?=\d)/, "$1 "], [/^MAZDA\s*(\d)[\s-]*SPORT$/, "MAZDA $1 HATCHBACK"],
   [/\bATLAS\s+(?:CR\.?\s*SPORT|CROSS\s*SPO\w*|CROSSPORT|CROSS\s+SP|CROSS)$/, "ATLAS CROSS SPORT"], [/^RAPTOR\s+F-?\s*150$/, "F150 RAPTOR"], [/^(?:GMC\s+)?HUMMER\s*EV\s*/, "HUMMER EV "],
-  [/^RI0\b/, "RIO"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "]];
+  [/^RI0\b/, "RIO"], [/^([A-Z]{2,}\d*|[A-Z]\d+)-?(\d\.\d)/, "$1 $2"], [/^TOYOTA\s+CITY\b/, "PROACE CITY"], [/^SPORTBACK\s+(A\d)\b/, "$1 SPORTBACK"], [/^([A-Z]{3,})-(?=[A-Z]{3,}\b)/, "$1 "],
+  [/^(?:TRA )?BERLINA$/, "ASTRA BERLINA"], [/^(?:SPACEBACK|S\.BACK)\b/, "RAPID SPACEBACK"], [/^D\/F\s+/, ""], [/^LANTIS[\s-]*323\b/, "323 LANTIS"], [/^CURZE\b/, "CRUZE"], [/^CADDYMAXI\b/, "CADDY MAXI"],
+  [/^KADDY\b/, "CADDY"], [/^YARIS SPORT$/, "YARIS"], [/^20I\s+VALVETRONIC$/, "320I"], [/^32O(?=C?I)/, "320"], [/^PICK\W*UP\s+WINNER$/, "WINNER"], [/^CORSA-WR$/, "CORSA"], [/^TYPE\W*R$/, "CIVIC"]];
+/* a car of the 1990s registered in Hebrew letters, its name often typed backwards ("4-VAR", "1H") */
+const CAR_HEBREW = [[/4\W*VAR/, "RAV4"], [/טראק|מיניבוס/, "H1"], [/פראדו/, "LAND CRUISER PRADO"], [/ליאנה/, "LIANA"], [/איגניס/, "IGNIS"], [/לנסר/, "LANCER"], [/פגרו/, "PAJERO"], [/לנטיס/, "323 LANTIS"], [/מא?זדה\s*323/, "323"],
+  [/מא?זדה\s*121/, "121"], [/צרוקי/, "GRAND CHEROKEE"], [/סטארלט/, "STARLET"], [/טרופר/, "TROOPER"], [/לומינה/, "LUMINA"], [/קאווליר/, "CAVALIER"]];
+/* a car registered by a word that is no model: its type code says which one it is. A CUPRA of type KM is the Formentor, KL and KU the Leon and K11 the Born, Isuzu's
+   PICK-UP the D-Max, Nissan's D22 pickup the Winner, "319CDI" on a 906 chassis a Sprinter, Audi's SPORTBACK of type 8P an A3, INFINITI of type Y51 the Q70 */
+const CAR_BY_TYPE = [[/סיאט|קופרה/, /^CUPRA$/, /^KM/, "FORMENTOR"], [/סיאט|קופרה/, /^CUPRA$/, /^K[LU]/, "LEON"], [/סיאט|קופרה/, /^CUPRA$/, /^K11/, "BORN"], [/איסוזו/, /^PICK\W*UP$/, /^T[FR]/, "DMAX"],
+  [/ניסאן/, /^PICK\W*UP$/, /D22/, "WINNER"], [/מרצדס/, /^\d{3}\s*(?:CDI|BLUETEC)$/, /^90[1-7]/, "SPRINTER"], [/אאודי/, /^SPORTBACK$/, /^8P/, "A3"], [/ניסאן/, /^INFINIT[IY](?: M| HYBRID)?$/, /Y51/, "Q70"], [/ניסאן/, /^INFINIT[IY](?: M| HYBRID)?$/, /V37/, "Q50"]];
 /* powertrain and fuel words: the row is for that powertrain or fuel only (a KUGA PHEV recall is not a petrol Kuga's) */
 const RECALL_PT = {PHEV: "phev", PHV: "phev", PLUGIN: "phev", "4XE": "phev", HEV: "hybrid", HYBRID: "hybrid", HSD: "hybrid", MHEV: "mhev", BEV: "ev", EV: "ev", ELECTRIC: "ev"};
 const RECALL_FUEL = {DIESEL: "diesel", DIZEL: "diesel", DISEL: "diesel", PETROL: "petrol", BENZIN: "petrol", GASOLINE: "petrol"};
@@ -2597,13 +2614,16 @@ const RECALL_MARQUES = new Set("NEW JEEP CHRYSLER DODGE RAM FORD LINCOLN MITSUBI
 const RECALL_RIVAL = new Set("JEEP DODGE CHRYSLER RAM LEXUS TOYOTA LINCOLN FORD GMC CHEVROLET BUICK CADILLAC DACIA RENAULT MINI BMW".split(" "));
 /* a family name the register leaves out (TRANSIT CUSTOM is registered as CUSTOM, RANGE ROVER EVOQUE as EVOQUE, LAND CRUISER PRADO as PRADO) */
 const RECALL_FAMILY = new Set(["RANGEROVER", "TRANSIT", "TOURNEO", "LANDCRUISER", "IMPREZA", "MUSTANG"]);
-/* a car's model inside a family the list names by the shorter name (checked against the ministry's per-car list: its NIRO recalls hold NIRO PLUS cars) */
-const RECALL_FAMILY_OF = {NIROPLUS: "NIRO", C4X: "C4", PASSATCC: "PASSAT", GRANDSANTAFE: "SANTAFE"};
+/* a car's model inside a family the list names by the shorter name (checked against the ministry's per-car list: its NIRO recalls hold NIRO PLUS cars), or that the
+   list names otherwise: a Subaru B4 is in LEGACY recalls (369 unfixed cars of three of them), Suzuki's SX4 CROSSOVER and S-CROSS are the list's CROSSOVER */
+const RECALL_FAMILY_OF = {NIROPLUS: "NIRO", C4X: "C4", PASSATCC: "PASSAT", GRANDSANTAFE: "SANTAFE", B4: "LEGACY", SX4CROSSOVER: "CROSSOVER", SCROSS: "CROSSOVER"};
 /* a word after a model name that makes it another model (YARIS CROSS is not a Yaris, TRANSIT CUSTOM is not a Transit, C4 GRAND PICASSO is not a C4) */
 const RECALL_OTHER = new Set("CROSS CUSTOM CONNECT COURIER SPORT SPORTSVAN CC VERSO AIRCROSS PICASSO SPACETOURER CACTUS PLUS MACH SCENIC ETECH CMAX CROSSBACK IQ IQL GRAND PRADO".split(" "));
 /* words after a model name that keep it the same model: the body, a trim, an engine (LANCER SEDAN, GOLF GTI, MACAN S, A3 SPORTBACK) */
 const RECALL_BODY = new Set("SEDAN SDN SALOON HATCHBACK HB LIFTBACK SPORTBACK SB SBACK WAGON SW ESTATE TOURING TOURER SPORTSTOURER SPORTWAGON COMBI KOMBI VARIANT AVANT ALLROAD SCOUT COUPE CABRIO CABRIOLET CONVERTIBLE LIMOUSINE LIM VAN".split(" "));
 const RECALL_TRIM = new Set("TURBO GTS GTI GT RS ST S R N RAPTOR TFSI TSI TDI CDI DCI HDI CRDI VTEC BLUETEC BLUEHDI ECOBOOST".split(" "));
+/* sporty versions the register writes in the trim: a CLIO RS or an EXPLORER ST recall is not that of a CLIO whose trim is COLLECTION */
+const RECALL_SPORT = new Set("GTS GTI RS ST RAPTOR".split(" "));
 /* a variant after a model name: the row is for that variant only, while the car with it is still the model (GIULIA QV, IMPREZA WRX, TIGUAN LWB) */
 const RECALL_VARIANT = new Set("QV WRX STI LWB ALLSPACE".split(" "));
 /* a word that keeps the model, also cut short by the register (MUSTANG ECOBO, LANCER SPORTBAC) */
@@ -2738,10 +2758,11 @@ function recallParse(rows, models){
       // the name without its code, trim or body; not where a brand designation already reads it (BMW series, Mercedes class, Lexus family)
       if (kind !== "bmw" && kind !== "tesla" && !it.lex && !it.mb) {
         for (const g of recallGen(tk, opel)) { const into = g.sub ? it.sub : it.gen; into.add(norm(g.t.join(""))); recallFamily(g.t, into); }
-        if (tk.length > 1 && /^\d$/.test(tk[tk.length - 1]) && it.gen.has(norm(tk.slice(0, -1).join("")))) gens.add(base);   // DISCOVERY 4: a generation of the Discovery
+        if (tk.length > 1 && (/^\d$/.test(tk[tk.length - 1]) || tk[0] === "DEFENDER") && it.gen.has(norm(tk.slice(0, -1).join("")))) gens.add(base);   // DISCOVERY 4: a generation of the Discovery; DEFENDER 90: its length
         const gc = tk.slice(1).find(t => kind === "vw" ? /^T\d$/.test(t) : /^\d{3}$/.test(t)); if (gc && (kind === "mb" || kind === "lex" || kind === "vw")) { it.gc = gc; it.gk = kind; }   // SPRINTER 906, LAND CRUISER 250, CARAVELLE T6
         if (tk.length > 1 && tk[tk.length - 1] === "ETRON") it.ev.add(norm(tk.slice(0, -1).join("")));   // Q4 E-TRON registered as Q4 40: the electric one
         for (const n of it.names) { it.gen.delete(n); it.sub.delete(n); }
+        it.sport = tk.slice(1).find(t => RECALL_SPORT.has(t));
       }
       list.push(it);
     }
@@ -2774,20 +2795,33 @@ function recallFix(f, p){
   });
   return changed ? out : null;
 }
+/* a model with its engine or its trim typed against it (XC40P8, VITO119, PANAMERA4SE, F150HYBRID, 911CABRIO): the list's own name in front and the rest as
+   the next word, which recallLead then judges. Not a number of its own (TIGGO8PRO), nor one more letter (500L, C5X, AYGOX: other cars) */
+function recallGlued(t, p){
+  if (!t) return null;
+  const own = p.vocab.has(t);
+  for (let i = t.length - 1; i >= 2; i--) {
+    const a = t.slice(0, i), b = t.slice(i);
+    if (/\d$/.test(a) === /^\d/.test(b) || !p.vocab.has(a) || /^[A-Z]$/.test(b) || (own && !RECALL_BODY.has(b))) continue;   // 308SW is a 308, though the list has a "308 SW" of its own
+    if (/^(?:[A-Z]{1,3}\d{1,3}|[A-Z]{4,}|\d{3}|X[EFJ])$/.test(a) && !RECALL_NUMBERED.has(a) && !RECALL_MARQUES.has(a) && !RECALL_GENERIC.has(a)) return [a, b];
+  }
+  return null;
+}
 /* the car's names, read the same ways */
 function recallCar(v, w, p){
   const tech = String((w && w.technologiat_hanaa_nm) || v.technologiat_hanaa_nm || "").toUpperCase(), reg = String(v.sug_delek_nm || ""), fuelNm = String(reg || (w && w.delek_nm) || "").trim();
   const drive = /חשמלי/.test(tech) || fuelNm === "חשמל" ? "ev" : /PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && (/חשמל\//.test(reg) || /חשמל\//.test(fuelNm))) ? "phev" : /היברידי/.test(tech) ? "hybrid" : tech || fuelNm ? "ice" : null;
   const fuel = drive === "ev" ? "electric" : /דיזל/.test(fuelNm) ? "diesel" : /בנזין/.test(fuelNm) ? "petrol" : null;
   const kin = String(v.kinuy_mishari || "").trim().toUpperCase();
-  let s = kin; for (const [re, to] of CAR_ALIASES) s = s.replace(re, to);
+  const heb = /[א-ת]/.test(kin) ? (CAR_HEBREW.find(([re]) => re.test(kin)) || [])[1] : null;
+  let s = heb || kin; for (const [re, to] of CAR_ALIASES) s = s.replace(re, to);
   if (/פיג'ו|סיטרואן|אופל|די אס/.test(String(v.tozeret_nm || ""))) s = s.replace(/^E\s+(?=[A-Z]?\d)/, "E-");   // "E 208", "E C4 X": the electric one (not Mercedes' E 200)
   let raw = recSplit(s).split(/\s+/).filter(t => norm(t));
   const mq = raw.length > 1 && RECALL_RIVAL.has(norm(raw[0])) ? norm(raw[0]) : null, body = String((w && w.merkav) || "").trim();
   // the brand or a version word in front ("TOYOTA C-HR", "NEW TRANSPORTER", "T6 TRANSPORTER", "CUPRA FORMENTOR", "MODEL 3", "GENESIS GV80", "AMG G63")
   // (not a brand before a powertrain: HUMMER EV is the model)
   while (raw.length > 1 && !ptLike(norm(raw[1])) && (RECALL_MARQUES.has(norm(raw[0])) || p.bw.has(norm(raw[0])) || /^(T\d|GR|MODEL|AMG)$/.test(norm(raw[0])) || (norm(raw[0]) === "GENESIS" && /^GV?\d/.test(norm(raw[1]))))) raw = raw.slice(1);
-  if (raw[0] && /^E-[A-Z0-9]/.test(raw[0])) raw[0] = raw[0].slice(2);   // the electric E- ("E-2008", "E-C4")
+  if (raw[0] && /^E-(?!TRON)[A-Z0-9]/.test(raw[0])) raw[0] = raw[0].slice(2);   // the electric E- ("E-2008", "E-C4"), not Audi's E-TRON 55
   const bare = raw.map(norm).filter(Boolean);
   let core = bare.flatMap(t => { const q = ptSplit(t); return q ? [q[0]] : [t]; });
   if (core.length > 1) core = [core[0], ...core.slice(1).filter(t => !ptLike(t))];   // "C-HR HYBRID", "KONA EV", "CAMRY HYBRIDE"
@@ -2799,6 +2833,7 @@ function recallCar(v, w, p){
   let lead = core.slice();   // an engine code in front ("111CDI VITO", "112 CDI VITO", "323 LANTIS", "B9 TRIBECA")
   while (lead.length > 1 && (/^\d{2,3}(?:CDI|D|TD|TDI|CDTI|BLUETEC)?$/.test(lead[0]) || /^(CDI|BLUETEC|B9)$/.test(lead[0]))) lead = lead.slice(1);
   if (lead.length < core.length && /^[A-Z]{4,}$/.test(lead[0]) && !RECALL_TRIM.has(lead[0]) && !RECALL_BODY.has(lead[0])) forms.push(lead);
+  const glued = recallGlued(core[0], p); if (glued) forms.push([...glued, ...core.slice(1)]);
   for (let i = 0; i < forms.length; i++) forms[i] = recallFix(forms[i], p) || forms[i];
   const names = new Set([v.degem_nm, v.kinuy_mishari].map(norm).filter(n => n.length >= 2));
   if (bare.length) names.add(norm(bare.join("")));
@@ -2809,9 +2844,10 @@ function recallCar(v, w, p){
   if (drive === "ev" && /^S?Q[468]$/.test(core[0] || "")) names.add(core[0].replace(/^S/, "") + "ETRON");   // Q4 SPORTBACK 40, Q4 SBACK35 ETRO: the Q4 e-tron
   // a model the list names by its family: NIRO PLUS cars are in NIRO recalls, C4 X in C4's, PASSAT CC in PASSAT's, GRAND SANTA FE in SANTA FE's (the ministry's per-car list, 19.10.2026)
   for (const n of [...names]) if (RECALL_FAMILY_OF[n]) names.add(RECALL_FAMILY_OF[n]);
+  for (const [mk, nm, ty, to] of CAR_BY_TYPE) if (nm.test(kin) && mk.test(String(v.tozeret_nm || "")) && ty.test(String(v.degem_nm || "").toUpperCase())) names.add(to);
   if (/קופה/.test(body)) for (const f of forms) if (f.length) names.add(norm(f.join("")) + "COUPE");   // a GENESIS with a coupe body is the GENESIS COUPE
   // the register keeps 15 letters ("GRAND HIGHLANDE", "WRANGLER UNLIMI"): read the cut word as the start of a longer one, if it is the name's last word
-  const cutAt = kin.length >= 15 && core.length && core[core.length - 1] === norm(raw[raw.length - 1] || "") ? core.join(" ") : "";
+  const cutAt = !heb && kin.length >= 15 && core.length && core[core.length - 1] === norm(raw[raw.length - 1] || "") ? core.join(" ") : "";
   const t0 = (bare[0] || "").replace(/(CLASS|KLASSE)$/, "") || bare[0] || "";
   let m;
   const dg = String(v.degem_nm || "").toUpperCase();
@@ -2828,7 +2864,8 @@ function recallCar(v, w, p){
   const lex = (m = t0.match(LEX_NUM)) ? {fam: m[1], num: m[1] + m[2]} : LEX_FAM.test(t0) ? {fam: t0, num: /^\d{3}/.test(bare[1] || "") ? t0 + bare[1].slice(0, 3) : null} : null;
   // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
   const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
-  return {drive, fuel, plainEngine, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  const trims = new Set(recWords(String((w && w.ramat_gimur) || v.ramat_gimur || "").toUpperCase()));
+  return {drive, fuel, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -2865,7 +2902,7 @@ function recallItemFits(it, car, p){
   if (!ptOk(it.q, car.drive) || (it.fu && car.fuel && it.fu !== car.fuel) || (it.mq && car.mq && it.mq !== car.mq)) return false;
   for (const n of it.names) if (car.names.has(n)) return true;
   if (recallGenOk(it, car)) for (const n of it.gen) if (car.names.has(n)) return true;
-  for (const n of it.sub) if (car.names.has(n)) return true;
+  if (!it.sport || !car.trims.size || car.trims.has(it.sport)) for (const n of it.sub) if (car.names.has(n)) return true;
   if (car.drive === "ev") for (const n of it.ev) if (car.names.has(n)) return true;
   // a name the register cut at 15 letters is the start of the row's name, cut inside a word: JEEP GRAND CHER is a GRAND CHEROKEE, GRANDE CHEROKEE is not a GRAND CHEROKEE L
   if (car.cut) for (const t of it.txts) if (t.length > car.cut.length && t.startsWith(car.cut) && t[car.cut.length] !== " " && /^[A-Z]{1,8}$/.test(t.slice(car.cut.length).replace(/ /g, ""))) return true;
@@ -5381,8 +5418,8 @@ async function cachedJson(urls, onFresh, maxAge){
 let MODELIDX = null, modelIdxP = null;
 function buildModelIndex(j){
   if (!j || !j.rows || !j.rows.length) return null;
-  return j.rows.map(([mk0, md, y0, y1, pr, bd, fl]) => ({
-          mk: canonMake(mk0.replace(COUNTRY_SFX, "")), md, y0, y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(mk0.replace(COUNTRY_SFX, "")) ? mk0.replace(COUNTRY_SFX, "") : ""))(canonMake(mk0.replace(COUNTRY_SFX, ""))).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
+  return j.rows.map(([mk0, md, y0, y1, pr, bd, fl, , , , , , py]) => ({   // py: the model year of the price, written when it is not the last year
+          mk: makeOf(mk0), md, y0, y1, py: py || y1, pr: pr || 0, bd: bd || "", fp: Object.fromEntries((fl ? String(fl).split("|") : []).map(x => [x[0], parseFloat(x.slice(1))])), mkw: (ws => [...ws.map(w => skOf(w)), ws.length > 1 ? skOf(ws.join("")) : ""].filter(Boolean))((c => c + " " + (BRAND_SEARCH[c] || "") + " " + (brandKey(c) !== brandKey(cutCountry(mk0)) ? cutCountry(mk0) : ""))(makeOf(mk0)).split(/[\s.\-\/]+/).map(w => w.replace(/[^א-תA-Za-z0-9']/g, "")).filter(Boolean)),
           mtok: md.replace(/\./g, " ").replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[\s\-\/]+/).filter(Boolean)
         }));
 }
@@ -5585,7 +5622,7 @@ const BRAND_LABELS = [
   ["קייגימוביליט", 0, "KGM", "קיי גי אם קיי ג'י מוביליטי סאנגיונג ssangyong kgm"], ["במוו", 0, "BMW", "ב מ וו במוו ביימוו"], ["ביווידי", 0, "BYD", "בי ווי די"],
   ["מג", 1, "MG", "אם ג'י מ.ג"], ["אםגי", 1, "MG", "אם ג'י מ.ג"], ["מגי", 1, "MG", "אם ג'י מ.ג"], ["דיאס", 1, "DS", "די אס"], ["אסדאבליואמ", 0, "SWM", "אס דאבל יו אם"],
   ["אלאיויסי", 0, "LEVC", "אל אי וי סי"], ["אקסאיוי", 1, "XEV", "אקס אי וי"], ["אקספנג", 1, "XPeng", "אקספנג שיאופנג"],
-  ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
+  ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גיאםסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
   ["גאק", 1, "JAC", "ג'אק ג'יי איי סי"], ["גייאיסי", 1, "JAC", "ג'אק ג'יי איי סי"], ["גיאיסי", 1, "GAC", "ג'י איי סי"], ["גיאייסי", 1, "GAC", "ג'י איי סי"],
   ["גאקו", 1, "JAECOO", "ג'אקו"], ["דיאףאסקיי", 1, "DFSK", "די אף אס קיי"], ["מרצדסבנץ", 0, "מרצדס-בנץ", "מרצדס בנץ"], ["מרצדס", 1, "מרצדס-בנץ", "מרצדס בנץ"],
   ["קארמה", 0, "קארמה", ""], ["קואנגיאנג", 0, "KYMCO", "קימקו קואנג יאנג"], ["קימקו", 1, "KYMCO", "קימקו קואנג יאנג"]
@@ -5603,7 +5640,10 @@ const canonMake = raw => {
   for (const b of MAKE_BASES) if (n === b || (n.startsWith(b) && /[\s\-\/]/.test(n[b.length]))) return brandLabel(b);
   return brandLabel(n);
 };
-const rowMake = r => { let n = String(r.tozeret_nm || r.tozar || "").trim(); const c = String(r.tozeret_eretz_nm || "").trim(); if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1); return canonMake(n.replace(COUNTRY_SFX, "")); };
+/* one reading of a maker's name wherever it stands: a register, the catalogue's index or the model list. Until 12/2026 only the car page cut the short
+   country names, so the Lexus TX ("לקסוס ארהב"") stood under a maker of its own in the search and could not be opened from the catalogue */
+const makeOf = n => canonMake(cutCountry(String(n || "").trim()).replace(/\s+ד\.?$/, ""));
+const rowMake = r => { let n = String(r.tozeret_nm || r.tozar || "").trim(); const c = String(r.tozeret_eretz_nm || "").trim(); if (c && n.endsWith(" " + c)) n = n.slice(0, -c.length - 1); return makeOf(n); };
 const rowModel = r => String(r.kinuy_mishari || r.degem_nm || "").trim();
 const rowLabel = r => [rowMake(r), rowModel(r)].filter(Boolean).join(" ");
 const rowKey = r => [r.tozeret_cd, r.degem_cd, r.shnat_yitzur, r.ramat_gimur].map(x => String(x ?? "").trim()).join("|");
@@ -5662,32 +5702,44 @@ function addToCompare(D){
 let mGroups = [], mGroup = null, mYear = null, mShowAll = false, mNote = "", mPending = null;
 /* free text with a budget and/or a type ("משפחתי חשמלי עד 200 אלף") answered from the catalogue (price, body, fuel) */
 const BODY_WORDS = [[/^(משפחתי|משפחתית|משפחה)$/, ["סדאן", "הצ'בק", "קומבי", "סטיישן", "MPV", "פנאי-שטח"], "משפחתי"], [/^(ג'יפ|גיפ|ג׳יפ|סוv|suv|פנאי|שטח|ג'יפון|קרוסאובר)$/i, ["פנאי-שטח"], "SUV"], [/^(סדאן|סלון)$/, ["סדאן"], "סדאן"], [/^(האצ'בק|הצ'בק|האצבק|הצבק|האצ׳בק)$/, ["הצ'בק"], "הצ'בק"], [/^(סטיישן|קומבי|סטישן)$/, ["סטיישן", "קומבי"], "סטיישן"], [/^(מיניוואן|מיניוון|mpv|גדול)$/i, ["MPV"], "מיניוואן"], [/^(קופה|ספורט)$/, ["קופה"], "קופה"], [/^(קבריולט|קבריולט)$/, ["קבריולט"], "קבריולט"]];
-const FUEL_WORDS = [[/^(חשמלי|חשמלית|חשמל|ev)$/i, "ev", "חשמלי"], [/^(היברידי|היברידית|היבריד|הייבריד|פלאגין|פלאג-אין|phev)$/i, "hyb", "היברידי"], [/^(דיזל|סולר)$/, "diesel", "דיזל"], [/^(בנזין)$/, "petrol", "בנזין"]];
+const FUEL_WORDS = [[/^(חשמלי|חשמלית|חשמל|ev)$/i, "ev", "חשמלי"], [/^(היברידי|היברידית|היבריד|הייבריד|hybrid|hev)$/i, "hyb", "היברידי"], [/^(פלאגין|פלאג-אין|נטען|נטענת|phev)$/i, "phev", "פלאג-אין"], [/^(דיזל|סולר)$/, "diesel", "דיזל"], [/^(בנזין)$/, "petrol", "בנזין"]];
 function parseFilters(text){
   let t = String(text).replace(/[׳’`]/g, "'"), maxP = 0; const body = [], fuel = new Set(), labels = [];
   t = t.replace(/(?:עד|מתחת\s*ל|לא\s*יותר\s*מ|תקציב(?:\s*של)?)\s*([\d][\d.,]*)\s*(אלף|k|K|ש"ח|₪)?/, (m, n, u) => { let v = parseFloat(n.replace(/,/g, "")); if (!(v > 0)) return m; if (v >= 5000) v /= 1000; if (v >= 20 && v <= 3000) { maxP = v; labels.push(`עד ${fmtN(v)} אלף ₪`); return " "; } return m; });
+  t = t.replace(/פלאג\s+אין/g, "פלאג-אין");
   const rest = [];
   for (const w of t.split(/\s+/).filter(Boolean)) {
     const bw = BODY_WORDS.find(x => x[0].test(w)), fw = FUEL_WORDS.find(x => x[0].test(w));
     if (bw) { body.push(...bw[1]); labels.push(bw[2]); } else if (fw) { fuel.add(fw[1]); labels.push(fw[2]); } else rest.push(w);
   }
   if (!maxP && !body.length && !fuel.size) return null;
+  if (fuel.has("phev")) fuel.delete("hyb");   // "היברידי נטען" asks for the plug-ins alone
   return {maxP, body, fuel, rest, label: labels.join(" · ")};
 }
-const FUEL_CODE = {ev: "e", hyb: "h", diesel: "d", petrol: "p"};
+/* the fuels of models.json: h is a plug-in and y a hybrid that is not plugged in. The register writes the second one's fuel as petrol, so until the list had y
+   "היברידי" found the plug-ins alone and missed the 594,000 cars like the Corolla and the Niro (data thread, 12/2026) */
+const FUEL_CODE = {ev: "e", hyb: "hy", phev: "h", diesel: "d", petrol: "p"};
+/* one model is often several rows of the list (COOPER S, MINI COOPER S), and its price today is that of its newest year that has begun; until the end of
+   March the year before counts too. The same rule as inside a row (priceYears in price-guard.mjs): an older row had set the price of 16 models */
+function newestPrices(l){
+  const now = new Date(), Y = now.getFullYear(), begun = l.filter(e => e.py <= Y), y = Math.max(...(begun.length ? begun : l).map(e => e.py));
+  return l.filter(e => e.py === y || y === Y && now.getMonth() < 3 && e.py === y - 1);
+}
 function filterGroups(F){
   if (!MODELIDX) return [];
-  const minY = new Date().getFullYear() - 1, rt = F.rest.map(w => skOf(w)).filter(Boolean), fk = [...F.fuel].map(k => FUEL_CODE[k]);
+  const minY = new Date().getFullYear() - 1, rt = F.rest.map(w => skOf(w)).filter(Boolean), fk = [...F.fuel].flatMap(k => [...FUEL_CODE[k]]);
   const priceOf = e => fk.length ? Math.min(...fk.map(c => e.fp[c] || Infinity)) : e.pr;
-  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && isFinite(priceOf(e)) && priceOf(e) > 0 && (!F.maxP || priceOf(e) <= F.maxP)
+  const out = MODELIDX.filter(e => e.y1 >= minY && (!F.body.length || F.body.includes(e.bd)) && isFinite(priceOf(e)) && priceOf(e) > 0
     && rt.every(t => e.mkw.some(w => skScore(t, w) >= 2) || e.mtok.some(x => skScore(t, skOf(x)) >= 2)));
   const merged = new Map();
   for (const e of out) {
     const nm = cleanModelName(normModel(e.md)), k = e.mk + "|" + modelBase(nm), x = merged.get(k);
-    if (!x) merged.set(k, {make: e.mk, model: nm, names: new Set(), cds: new Set(), rows: [], from: e.y1, to: e.y1, price: priceOf(e), fromFilter: true});
-    else { x.model = familyName(x.model, nm); x.to = Math.max(x.to, e.y1); x.price = Math.min(x.price, priceOf(e)); }
+    if (!x) merged.set(k, {make: e.mk, model: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], list: [e], fromFilter: true});
+    else { x.model = familyName(x.model, nm); x.list.push(e); }
   }
   return [...merged.values()]
+    .map(({list, ...x}) => { const e = newestPrices(list).sort((a, b) => priceOf(a) - priceOf(b))[0]; return {...x, price: priceOf(e), from: e.py, to: e.py}; })
+    .filter(x => !F.maxP || x.price <= F.maxP)
     .sort((a, b) => a.make.localeCompare(b.make, "he") || a.price - b.price);
 }
 const MODEL_SHOWN = 8, CUR_Y = new Date().getFullYear();
@@ -5697,8 +5749,16 @@ const NOISE_TOKENS = new Set(["HB", "H/B", "HATCHBACK", "SEDAN", "SDN", "SD", "S
 // generation / facelift / body suffixes (OCTAVIA FL, OCTAVIA IV, NEW OCTAVIA; COMBI / SPACE stay separate) are the same family for the buyer
 const GEN_TOKENS = new Set(["FL", "FACELIFT", "II", "III", "IV", "V", "VI", "VII", "VIII", "NEW", "החדש", "חדש"]);
 const NOT_FAMILY = new Set(["MODEL", "CLASS", "SERIES", "TYPE", "PRIUS"]);   // PRIUS V is a different body from the Prius
+/* slips of the register's typing in a model's name: a sign in front (.SIRION), two hyphens (CX--5), spaces around one (PICK - UP), a zero for the letter O
+   (PICANT0, MONDE0, ACTY0N: 5,000 cars stood apart from their own model), and a number glued to the word before it (JAECOO8, TIGGO8PRO, RECHARGET8).
+   For the screen, and for telling which names are one model. The register itself is always asked by its own spelling */
+function fixSlips(m){
+  return String(m || "").replace(/^[^A-Za-z0-9א-ת(]+/, "").replace(/-{2,}/g, "-").replace(/([A-Z0-9])(?: +- *| *- +)(?=[A-Z])/gi, "$1-")
+    .replace(/(^|[^A-Z0-9])([A-Z]{3,})0(?![A-Z0-9.])/gi, "$1$2O").replace(/([A-Z]{2})0(?=[A-Z])/gi, "$1O")
+    .replace(/(^|[^A-Z0-9])(JAECOO|OMODA|TIGGO|POLESTAR|AVATR)(?=\d)/gi, "$1$2 ").replace(/(TIGGO \d)(?=PRO)/gi, "$1 ").replace(/(RECHARGE)(?=T\d)/gi, "$1 ") || String(m || "");
+}
 const normModel = m => {
-  const toks = String(m || "").trim().toUpperCase().replace(/\s+/g, " ").split(" ");
+  const toks = fixSlips(String(m || "").trim()).toUpperCase().replace(/\s+/g, " ").split(" ");
   let kept = toks.filter(t => !NOISE_TOKENS.has(t));
   if (!kept.length) kept = toks;
   if (kept.length > 1) kept = kept.filter(t => t !== "NEW" && t !== "החדש" && t !== "חדש");
@@ -5712,12 +5772,13 @@ const groupKey = r => [rowMake(r), normModel(rowModel(r))].join("|").toUpperCase
 const modelTitle = r => {
   const mk = rowMake(r), m = normModel(rowModel(r)), t = m.split(" "), rest = t.slice(1).join(" ");
   const own = rest.length > 1 && !/^\d+$/.test(rest) && !/\d/.test(t[0]) && canonMake(MAKE_ALIASES[t[0].toLowerCase()] || t[0]) === mk && !/^(AND|CO|&)$/.test(t[1]);
-  return [mk, niceModel(own ? rest : m, true)].filter(Boolean).join(" ") || "דגם";
+  const nm = niceModel(own ? rest : m, true);   // JAECOO 7: the number alone is no name, so there the model carries the maker and the maker goes
+  return [nm.toUpperCase().startsWith(mk.toUpperCase() + " ") ? "" : mk, nm].filter(Boolean).join(" ") || "דגם";
 };
 /* the catalogue sometimes repeats the maker inside the model ("TOYOTA COROLLA"); the list shows the model alone */
 const LATIN_MAKERS = new Set(Object.keys(MAKE_ALIASES).map(k => k.toUpperCase()).concat(["MERCEDES-BENZ", "LANDROVER", "ROVER", "LAND-ROVER"]));
 // "LAND" is a maker word only before "ROVER": Toyota's LAND CRUISER keeps its name (model search showed "CRUISER", data thread 23.12)
-const cleanModelName = m => { const t = String(m).split(" "); if (t.length > 1 && LATIN_MAKERS.has(t[0]) && (t[0] !== "LAND" || t[1] === "ROVER") && !/^\d+$/.test(t.slice(1).join(" ")) && t.slice(1).join(" ").length > 1) return t.slice(1).join(" "); return m; };
+const cleanModelName = m => { const t = String(m).split(" "), own = t[0] === "LAND" ? (t[1] === "ROVER" ? 2 : 0) : LATIN_MAKERS.has(t[0]) ? 1 : 0, rest = t.slice(own).join(" "); return own && rest.length > 1 && !/^\d+$/.test(rest) ? rest : m; };
 /* the register writes one model several ways ("TIGGO 7 PRO", "TIGGO7 PRO") and one model name covers petrol and plug-in versions:
    spelling variants are one entry, and drive versions of the same name are told apart by a suffix (PHEV / HEV / EV) */
 /* one family key whatever the register's spelling: the key is the name without spaces, hyphens and dots, then folded so the drive,
@@ -5791,7 +5852,7 @@ async function runModelSearch(){
     for (const r of rows) {
       if (empty(r.tozeret_cd) || !rowModel(r)) continue;
       const nm = cleanModelName(normModel(rowModel(r))), k = [rowMake(r), modelBase(nm)].join("|");
-      if (!g.has(k)) g.set(k, {make: rowMake(r), model: nm, base: nm, names: new Set(), cds: new Set(), rows: [], sc: 0});
+      if (!g.has(k)) g.set(k, {make: rowMake(r), model: nm, base: nm, key: modelBase(nm), names: new Set(), cds: new Set(), rows: [], sc: 0});
       const x = g.get(k); x.sc = Math.max(x.sc, r._sc || 0); x.model = x.base = familyName(x.model, nm); x.rows.push(r); x.names.add(rowModel(r)); x.cds.add(String(r.tozeret_cd));
     }
     await Promise.race([loadModelStats().catch(() => null), new Promise(r => setTimeout(r, 1200))]);
@@ -5826,8 +5887,8 @@ async function groupRows(x){
   // the registry's text search returns only the spellings that match the typed word ("CHR" but not "C-HR HEV"), so the catalogue's
   // index completes the family: every maker code of this make and every model name that normalises to the same family
   if (meta && meta.makers) {
-    const base = modelBase(cleanModelName(normModel(x.base || x.model))), fam = m => modelBase(cleanModelName(normModel(m))) === base;
-    for (const cd of Object.keys(meta.makers)) { const mk = meta.makers[cd]; if (canonMake(String(mk.n).replace(COUNTRY_SFX, "")) !== x.make) continue; const ms = mk.m.filter(fam); if (ms.length) { cds.add(String(cd)); for (const m of ms) names.add(String(m).trim().toUpperCase()); } }
+    const base = x.key || modelBase(cleanModelName(normModel(x.base || x.model))), fam = m => modelBase(cleanModelName(normModel(m))) === base;
+    for (const cd of Object.keys(meta.makers)) { const mk = meta.makers[cd]; if (makeOf(mk.n) !== x.make) continue; const ms = mk.m.filter(fam); if (ms.length) { cds.add(String(cd)); for (const m of ms) names.add(String(m).trim().toUpperCase()); } }
   }
   let answered = false;   // neither the catalogue nor the ministry answered for any maker code: the caller shows a retry, not "no versions"
   for (const cd of cds) {
@@ -5864,14 +5925,20 @@ async function pickFilterGroup(i){
   const g = mGroups[i]; if (!g) return;
   if (mCtrl) mCtrl.abort();
   $("#mres").innerHTML = ""; $("#compareMsg").textContent = "טוען…"; renderQuick();
-  const meta = await withTimeout(catMeta(), 2500), base = modelBase(cleanModelName(normModel(g.base || g.model)));
+  const meta = await withTimeout(catMeta(), 2500), base = g.key || modelBase(cleanModelName(normModel(g.base || g.model)));   // key: a name that was cleaned once is not cleaned again (SEAT CUPRA BORN)
   const fam = m => modelBase(cleanModelName(normModel(m))) === base;
-  const cds = meta ? Object.keys(meta.makers).filter(cd => canonMake(String(meta.makers[cd].n).replace(COUNTRY_SFX, "")) === g.make && meta.makers[cd].m.some(fam)) : [];
+  const cds = meta ? Object.keys(meta.makers).filter(cd => makeOf(meta.makers[cd].n) === g.make && meta.makers[cd].m.some(fam)) : [];
   if (mGroups[i] !== g) return;
   if (!cds.length) { mPending = {make: g.make, model: g.model}; $("#mq").value = g.make + " " + g.model; runModelSearch(); return; }
   const names = new Set(); for (const cd of cds) for (const m of meta.makers[cd].m) if (fam(m)) names.add(m);
   Object.assign(g, {cds: new Set(cds), names, rows: g.rows || [], base: g.base || g.model});
   pickGroup(i);
+}
+/* the cars on the road of one model year: the catalogue writes a code's count on each of its rows, so a code (and its type, private or commercial) counts once */
+function yearCars(rows, y){
+  const seen = new Set(); let n = 0;
+  for (const r of rows) { const c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, r.sug_degem].join("|"); if (num(r.shnat_yitzur) !== y || !(c > 0) || seen.has(k)) continue; seen.add(k); n += c; }
+  return n;
 }
 async function pickGroup(i){
   const g0 = mGroups[i]; mGroup = g0; mYear = null; if (!mGroup) return;
@@ -5886,7 +5953,12 @@ async function pickGroup(i){
   // the trim completions from the site, if they come within 0.8 s (cached after the first time); otherwise the in-app list alone
   const [imp] = await Promise.all([brandImporter(g0), Promise.race([loadTrimFix(), new Promise(r => setTimeout(r, 800))])]); if (mGroup !== g0) return;
   mGroup.imp = imp;
-  showModel(String(years[0] || ""));
+  // the picker opens on the newest year that has begun and that people bought: 20 cars on the road, or a twentieth of the year before. A year's first rows
+  // come months early, often one costly version of a small importer (a Golf of 2027 at 425,000 in 12/2026), and a model's last years can be rows with no
+  // car at all (MG5: 2026 and 2025, after 914 cars of 2024). The other years stay among the chips; rows without counts (the ministry's own) leave the
+  // newest year that has begun
+  const cars = years.map(y => yearCars(mGroup.all, y));
+  showModel(String(years.find((y, i) => y <= CUR_Y && cars[i] >= Math.max(1, Math.min(20, (cars[i + 1] || 0) / 20))) || years.find(y => y <= CUR_Y) || years[0] || ""));
   // one year and one version: nothing left to choose
   if (years.length === 1 && mResults.length === 1 && (mMode === "trim" || mResults[0].length === 1)) pickModel(0);
 }
@@ -5953,9 +6025,9 @@ function showModel(y){
   // The register lists every importer's type approval, so a Corolla 2026 shows the official importer's two versions next to fifteen
   // parallel-import ones. The importer with most cars of this model and year on the road is the official one: its versions come
   // first, the rest fold under one line (catalogue rows carry the importer and the counts; live ministry rows do not, and show as one list).
-  // the catalogue writes a code's count of cars (per maker + code + year) on each of its rows: each is counted once, not once per trim row
+  // the catalogue writes a code's count of cars (per maker + code + type + year) on each of its rows: each is counted once, not once per trim row
   const onRoad = new Map(), counted = new Set();
-  for (const r of inYear) { const n = impName(r.shem_yevuan), c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, num(r.shnat_yitzur)].join("|"); if (!n || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(n, (onRoad.get(n) || 0) + c); }
+  for (const r of inYear) { const n = impName(r.shem_yevuan), c = num(r.mispar_rechavim_pailim), k = [r.tozeret_cd, r.degem_cd, r.sug_degem].join("|"); if (!n || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(n, (onRoad.get(n) || 0) + c); }
   const total = [...onRoad.values()].reduce((a, b) => a + b, 0), main = [...onRoad.entries()].sort((a, b) => b[1] - a[1])[0];
   // the year's leading importer is "official" only when it is also the brand's importer over all years (mGroup.imp, from the catalogue index);
   // otherwise it leads the list under a neutral title, since the official importer may simply not have registered that year yet
