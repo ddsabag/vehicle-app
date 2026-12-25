@@ -2516,7 +2516,8 @@ function costs(D){
       if (rough && rough.k) f *= Math.pow(rough.k, Math.min(1, a1 / 5));   // over 5 years, so that no year is dearer than the one before it
       if (cab && /מיצובישי|MITSUBISHI/i.test(makerOnly(D))) f *= VAL.mitsuCab;
       if (tier.late && !work) f *= Math.pow(tier.late, yearsIn(a1, 8, 13));
-      f *= Math.pow(Math.min(list, VAL.priceTo) / VAL.priceMid, -(work && /קומבי|משלוח|משא|ואן/.test(body) ? VAL.vanFall : VAL.priceFall));
+      const van = work && /קומבי|משלוח|משא|ואן/.test(body) ? Math.min(1, yearsIn(a1, VAL.vanFrom, VAL.vanTo) / (VAL.vanTo - VAL.vanFrom)) : 0;
+      f *= Math.pow(Math.min(list, VAL.priceTo) / VAL.priceMid, -(VAL.priceFall + (VAL.vanFall - VAL.priceFall) * van));
     }
     const dm = modelDemand(D, year, ev ? 2 : elec ? 1 : 0);
     if (dm) f *= Math.pow((dm.cnt + 30) / VAL.cntMid, VAL.cntUp);
@@ -3749,7 +3750,8 @@ const VAL = {
   off: 1.05, mitsuCab: 0.75,                      // an off-roader (OFFROAD) and a pickup keep this much more every year; a Mitsubishi pickup against the other makers' pickups
   hyb1: 0.94, hybUp: 1.04, hybTo: 7.5,            // hybrids and plug-ins (not the Prius): against a petrol car after a year, and what they regain a year until 7.5
   ev1: 0.72,                                      // electric cars, against a petrol car of priceMid
-  priceMid: 130000, priceTo: 500000, priceFall: 0.2, vanFall: 0.6,   // twice the list price keeps 13% less of it (a commercial van 34% less), up to priceTo; not electric cars
+  priceMid: 130000, priceTo: 500000, priceFall: 0.2,   // twice the list price keeps 13% less of it, up to priceTo; not electric cars
+  vanFall: 0.6, vanFrom: 4, vanTo: 10,            // a commercial van: 34% less from 10 years on, and until 4 years like any car (with it at every age the dear ones of 3-6 years, a Vito, a Master, a Transporter, read 16-33% low)
   cntMid: 1097, cntUp: 0.05,                      // ten times the cars of the model year: 12% more (modelDemand cnt)
   recFull: 2000, recFall: 0.07, recFrom: 3, recTo: 8,   // a petrol or diesel line that sells a tenth of recFull a year: 14% less, from 3 years of age and in full from 8
   fleet: -17, fleetShort: -11,                    // a rental, lease or company first owner: kept over a year / a year or less
