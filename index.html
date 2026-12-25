@@ -1509,7 +1509,7 @@ const PLATE_SETS = [
    unless the same vehicle's import or public row lent them (D.datesFrom, lendsDates). A saved car keeps no dates from such a register
    (newSavedItem): its daily check reads that register only, so a lent date would go stale there */
 const NO_TEST = {moto: "לרכב דו-גלגלי", heavy: "לרכב כבד", inactive2: "לחלק מהרכבים הלא פעילים, וביניהם הרכב הזה"};
-const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] ? noCode(D) ? "לרכב הזה" : D.primary.key === "moto" && isMini(D) ? "לרכב זעיר" : NO_TEST[D.primary.key] : "";
+const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] ? noCode(D) ? "לרכב הזה" : isTrailer(D) ? "לגרורים" : D.primary.key === "moto" && isMini(D) ? "לרכב זעיר" : NO_TEST[D.primary.key] : "";
 /* a trailer: the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026), and a
    trailer has no engine or air conditioner and tows nothing */
 /* the heavy register is "vehicles over 3.5 tonnes and vehicles without a model code": old private cars and vans, and tractors, stand in it beside the trucks (24.12.2026: 128 of
@@ -3933,7 +3933,8 @@ async function loadStatus(){
     const el = $("#srcFoot"); if (el) el.outerHTML = srcFoot();
   } catch {}
 }
-const appBox = D => `<section class="appbox"><h3>באתר רואים את הרכב. באפליקציה הוא עובד בשבילכם</h3><p>אותה בדיקה, ועוד:</p><ul><li>התראה כשהטסט מתקרב, או אם נרשם לרכב ריקול שלא תוקן</li><li>הודעה אם הרכב עבר בעלות או ירד מהכביש</li><li>התראה על הסדר פשרה חדש שייתכן שחל על הרכב</li><li>תיק הרכב: מה הבא, טיפולים ומסמכים, בטלפון</li><li>צילום לוחית ואמירת מספר, במקום להקליד</li></ul><button type="button" class="btn" data-url="${playWeb("result_box")}" data-hint="side">להורדה ב-Google Play</button></section>`;
+// a two-wheeler, a truck or a trailer has no test date in the registers, so no alert about one is promised (25.12.2026)
+const appBox = D => `<section class="appbox"><h3>באתר רואים את הרכב. באפליקציה הוא עובד בשבילכם</h3><p>אותה בדיקה, ועוד:</p><ul><li>${noTestFor(D) ? "התראה" : "התראה כשהטסט מתקרב, או"} אם נרשם לרכב ריקול שלא תוקן</li><li>הודעה אם הרכב עבר בעלות או ירד מהכביש</li><li>התראה על הסדר פשרה חדש שייתכן שחל על הרכב</li><li>תיק הרכב: מה הבא, טיפולים ומסמכים, בטלפון</li><li>צילום לוחית ואמירת מספר, במקום להקליד</li></ul><button type="button" class="btn" data-url="${playWeb("result_box")}" data-hint="side">להורדה ב-Google Play</button></section>`;
 /* web visitors who arrive from a shared report (s= in the link): a bar that opens the app on this very car (Android), or a calendar reminder (everyone else) */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 /* where the owner's notes are kept: the app keeps them on the phone, the site in this browser only (a desktop has no phone, Safari and the home-screen icon keep separate copies) */
@@ -4311,7 +4312,7 @@ const intervalCard = (D, info, extra) => info ? card("מרווח טיפולים"
 /* the buyer's view of the model's service interval: where the next periodic service falls by the km at the last test, and what to ask the seller */
 function buyService(D){
   const info = serviceInfo(D);
-  if (!info) return !window.AndroidApp && !IS_IOS && !SERVICE && D.kind !== "model" && !isCommercial(D) ? card("מרווחי טיפול מלאים", "wrench", "teal", `<p style="margin:0">הטבלה המלאה של מרווחי הטיפול לפי דגם, גרסה ונפח מנוע זמינה באפליקציית לוחית באנדרואיד.</p><button type="button" class="link-btn" data-url="${playWeb("buy_service")}" data-hint="buy-service">${ico("share")}להורדה מ-Google Play</button>`) : "";
+  if (!info) return !window.AndroidApp && !IS_IOS && !SERVICE && D.kind !== "model" && !isCommercial(D) && !isMoto(D) && !isBig(D) ? card("מרווחי טיפול מלאים", "wrench", "teal", `<p style="margin:0">הטבלה המלאה של מרווחי הטיפול לפי דגם, גרסה ונפח מנוע זמינה באפליקציית לוחית באנדרואיד.</p><button type="button" class="link-btn" data-url="${playWeb("buy_service")}" data-hint="buy-service">${ico("share")}להורדה מ-Google Play</button>`) : "";
   if (!maintOk()) return info.none ? "" : card("מרווח טיפולים", "wrench", "amber", `<p style="margin:0 0 6px"><span class="blur" aria-hidden="true">כל ••,••• ק״מ או •••</span></p><p class="note" style="margin:0 0 8px">יש לדגם הזה מרווח טיפולים מוכר. ב-PRO תראו אותו, ומתי הטיפול הבא לפי הק״מ.</p><button type="button" class="link-btn" data-act="proInfo">${ico("star")}מה כולל PRO</button>`, PT("PRO"));
   const est = info.none ? null : svcEst(D, info);
   return intervalCard(D, info, info.none ? "" : `<p style="margin:10px 0 0">${est ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול התקופתי הבא הוא סביב <b>${fmtN(est)} ק״מ</b> (הערכה). ` : ""}כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן.</p>`);
