@@ -1,0 +1,227 @@
+[1s] active register: 4203252 rows, this part 0 to 1050813
+[95s] read 1050813 rows, 37 questions
+[190s] the other registers: moto 194679, heavy 426537, inactive 616427, inactive2 1442947, cancel 1247531, cancel2010 670293, cancel2000 499791, public 66454, import 27434, cont 4203252, tech 2525421, owners 5684195, recall 128048, tag 632205, dpf 6570; 136 questions
+[190s] chosen: 5000 cars (1200 blind)
+[226s] active: rows for 3875 of the cars; 161 questions
+[243s] moto: rows for 120 of the cars; 186 questions
+[283s] heavy: rows for 165 of the cars; 211 questions
+[303s] inactive: rows for 166 of the cars; 236 questions
+[341s] inactive2: rows for 132 of the cars; 261 questions
+[362s] cancel: rows for 137 of the cars; 286 questions
+[420s] cancel2010: rows for 110 of the cars; 337 questions
+[476s] cancel2000: rows for 110 of the cars; 388 questions
+[510s] public: rows for 183 of the cars; 413 questions
+[533s] import: rows for 174 of the cars; 438 questions
+[562s] cont: rows for 3875 of the cars; 463 questions
+[592s] tech: rows for 2214 of the cars; 488 questions
+[620s] owners: rows for 2214 of the cars; 513 questions
+[648s] recall: rows for 181 of the cars; 538 questions
+[675s] tag: rows for 561 of the cars; 563 questions
+[705s] dpf: rows for 36 of the cars; 588 questions
+[734s] model wltp: 104227 rows read, 3294 of 3306 codes; 599 questions
+[737s] model price: 104227 rows read, 3294 of 3306 codes; 603 questions
+[742s] model counts: 104227 rows read, 3294 of 3306 codes; 607 questions
+[744s] store: 34 MB, 3643 recalls, 611 questions in all
+[744s] opening the cars: 7 at a time, 78 minutes
+[3198s] job 5: exit 0
+[3199s] job 6: exit 0
+[3202s] job 0: exit 0
+[3206s] job 4: exit 0
+[3207s] job 2: exit 0
+[3208s] job 3: exit 0
+[3210s] job 1: exit 0
+
+===== part 0 of 4: 5000 real cars opened of 5000, 28 lines to look at, 53 minutes
+identity.colour                checked 4999   WRONG 19
+service.interval               checked 1088   WRONG 4
+settlements.expected           checked 4468   WRONG 2
+identity.make                  checked 4999   WRONG 1
+page.result                    checked 1   WRONG 1
+tag.date                       checked 150   WRONG 1
+test.one_word                  checked 4999   WRONG 1
+buy.checks_rows                checked 4999
+buyer.no_red_flags             checked 4642
+buyer.no_red_flags_tag         checked 1724
+buyer.partial_said             checked 4642
+buyer.sum_said                 checked 4642
+counts.model_year_active       checked 984
+dates.cancelled                checked 357
+dates.known                    checked 4999
+dates.last_test                checked 3376
+dates.licence                  checked 3841
+dates.settlements              checked 4468
+fee.borrowed_note              checked 3616
+fee.licence                    checked 4999
+identity.buy_steps             checked 4642
+identity.drive_pill            checked 4999
+identity.engine_cc             checked 4999
+identity.engine_number         checked 4999
+identity.fuel                  checked 4999
+identity.model                 checked 4999
+identity.plate_card            checked 4999
+identity.title_make            checked 4999
+identity.title_model           checked 4999
+identity.trim                  checked 4999
+identity.vin                   checked 4999
+identity.year                  checked 4999
+insight.age                    checked 4999
+insight.age_cancelled          checked 357
+insight.changes                checked 4999
+insight.first_use              checked 4999
+insight.km                     checked 4642
+insight.known                  checked 4999
+insight.new_owner              checked 4999
+insight.owners_pace            checked 4999
+insight.rental_advice          checked 145
+insight.safety_high            checked 4999
+insight.safety_low             checked 4999
+insight.was_public             checked 4999
+km.last_test                   checked 4999
+km.odd                         checked 4999
+km.per_year                    checked 4999
+message.partial_data           checked 4999
+mods.checks_line               checked 4999
+mods.gapam_ind                 checked 4999
+mods.shinui_mivne_ind          checked 4999
+mods.shinui_zmig_ind           checked 4999
+mods.shnui_zeva_ind            checked 4999
+owners.current_no_log          checked 2377
+owners.durations               checked 2214
+owners.first_owner             checked 4999
+owners.hands                   checked 4999
+owners.hands_pill              checked 4999
+owners.insight_company_now     checked 2214
+owners.insight_dealer_now      checked 4999
+owners.insight_lease           checked 2214
+owners.insight_new_dealer      checked 2214
+owners.insight_rental          checked 2214
+owners.insight_short_lease     checked 2214
+owners.insight_spans           checked 424
+owners.insight_was_dealer      checked 2214
+owners.now_line                checked 2214
+owners.past_note               checked 4999
+owners.timeline                checked 4999
+price.borrowed_note            checked 4018
+price.borrowed_row             checked 6
+price.list                     checked 4999
+recalls.also_checked           checked 722
+recalls.buyer_unlisted         checked 847
+recalls.check_line             checked 4999
+recalls.checked_unlisted       checked 3389
+recalls.checks_row             checked 4642
+recalls.checks_unlisted        checked 847
+recalls.hv_on_plain            checked 3221
+recalls.importer               checked 876
+recalls.line_honest            checked 3920
+recalls.line_rows              checked 3920
+recalls.model_count            checked 4238
+recalls.model_extra            checked 4238
+recalls.model_fits             checked 1634
+recalls.model_missing          checked 4129
+recalls.nolist_count           checked 1159
+recalls.nolist_said            checked 4046
+recalls.open                   checked 4999
+recalls.open_age               checked 181
+recalls.open_banner            checked 4999
+recalls.open_block             checked 181
+recalls.open_contact           checked 212
+recalls.open_date              checked 212
+recalls.open_text              checked 212
+recalls.pending_after_road     checked 1557
+recalls.pending_banner         checked 4238
+recalls.pending_count          checked 508
+recalls.pending_listed         checked 1634
+recalls.pending_new            checked 876
+recalls.row_year               checked 876
+recalls.tab_shown              checked 4999
+recalls.thin_check             checked 4818
+recalls.thin_line              checked 2760
+recalls.thin_rows              checked 3920
+recalls.transfer_possible      checked 1372
+recalls.unlisted_true          checked 441
+road.first_date                checked 4999
+road.first_registration        checked 4999
+settlements.consistent         checked 4999
+settlements.import_line        checked 174
+settlements.scope              checked 531
+settlements.text               checked 555
+specs.axles                    checked 4999
+specs.borrowed_note            checked 4999
+specs.borrowed_row             checked 7
+specs.co2                      checked 4999
+specs.consumption              checked 4999
+specs.consumption_note         checked 7960
+specs.dpf                      checked 4999
+specs.drive                    checked 4999
+specs.engine_model             checked 4999
+specs.equipment                checked 4999
+specs.gearbox                  checked 4999
+specs.green                    checked 4999
+specs.importer                 checked 4999
+specs.load                     checked 4999
+specs.merkav                   checked 4999
+specs.mispar_dlatot            checked 4999
+specs.mispar_kariot_avir       checked 4999
+specs.pollution_group          checked 4999
+specs.pollution_note           checked 3142
+specs.power                    checked 4999
+specs.power_unit               checked 4066
+specs.safety_head              checked 4999
+specs.safety_level             checked 4999
+specs.seats                    checked 4999
+specs.systems                  checked 4999
+specs.tyre_front               checked 4999
+specs.tyre_rear                checked 4999
+specs.vehicle_type             checked 4999
+specs.weight_own               checked 4999
+specs.weight_total             checked 4999
+specs.wltp_note                checked 2574
+stats.figures                  checked 4642
+stats.typical_km               checked 985
+stats.verdict                  checked 2482
+status.buy_checklist           checked 4999
+status.buy_plan                checked 4642
+status.cancel_date             checked 357
+status.cancel_pill             checked 4999
+status.cancel_reason           checked 357
+status.cancelled_buy           checked 357
+status.heavy_note              checked 165
+status.heavy_weight            checked 60
+status.hold_date               checked 22
+status.hold_insight            checked 4999
+status.hold_pill               checked 4999
+status.import_pill             checked 4999
+status.import_type             checked 174
+status.import_used             checked 174
+status.inactive_insight        checked 4999
+status.inactive_pill           checked 4999
+status.inactive_text           checked 297
+status.no_register             checked 4999
+status.public_now              checked 166
+status.public_use              checked 166
+status.public_wording          checked 166
+status.transfer_count          checked 4642
+status.transfer_inactive       checked 297
+tag.insight                    checked 2081
+test.days_left                 checked 759
+test.first                     checked 4999
+test.first_why                 checked 4999
+test.insight                   checked 4999
+test.last                      checked 4999
+test.no_dates_note             checked 4999
+test.no_tokef_note             checked 4999
+test.pill                      checked 4999
+test.valid_until               checked 4999
+tow.hook                       checked 3366
+tow.limits                     checked 4941
+tow.trailer                    checked 58
+tow.year_note                  checked 4941
+usage.benefit                  checked 4712
+value.fallback                 checked 981
+value.inactive_note            checked 166
+value.labelled_estimate        checked 4018
+value.past_off                 checked 4018
+value.public_note              checked 103
+value.was_public               checked 4018
+[3213s] 4999 cars kept, 17.7 MB
+[3213s] done
