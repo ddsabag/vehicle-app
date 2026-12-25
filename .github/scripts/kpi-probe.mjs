@@ -125,6 +125,25 @@ async function playSources(env, W2) {
   return out;
 }
 
+// Return of savers and of new phones that never saved, within 7, 30 and 60 days, by whole install weeks (Monday to Sunday) from 21.10.2026 to the last
+// week whose window is over by the day end. Each cohort is two plain ranges in one request: everyone who began from the first day to the end of the
+// last week's window, less those who began after that week. The same method as retWindows of live-79
+async function exactWindows(env, funnel, end) {
+  const FROM = "2026-10-21", mon = d => addD(d, -((new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7)), f = (k, v) => ({ funnelFieldFilter: { fieldName: k, stringFilter: { value: v } } }), out = { end, from: FROM };
+  const steps = (first, n) => [{ name: "start", filterExpression: { andGroup: { expressions: [{ funnelEventFilter: { eventName: first } }, f("platform", "Android"), f("countryId", "IL")] } } },
+    { name: "back", isDirectlyFollowedBy: false, withinDurationFromPriorStep: n * 86400 + "s", filterExpression: { funnelEventFilter: { eventName: "session_start" } } }];
+  const C = n => ({ andConditionGroups: [{ conditionScoping: "USER_CRITERIA_ACROSS_ALL_SESSIONS", segmentFilterExpression: { segmentEventFilter: { eventName: n } } }] });
+  const never = { name: "never_saved", userSegment: { userInclusionCriteria: C("first_open"), exclusion: { userExclusionDuration: "USER_EXCLUSION_PERMANENT", userExclusionCriteria: C("car_save") } } };
+  for (const n of [7, 30, 60]) {
+    const sun = addD(mon(addD(end, 1 - n)), -1); if (sun < FROM) { out[n] = { s: { n: 0, back: 0 }, ns: { n: 0, back: 0 } }; continue; }
+    const ask = async (first, more) => { const rows = await funnel(env, { dateRanges: [{ startDate: FROM, endDate: addD(sun, n) }, { startDate: addD(sun, 1), endDate: addD(sun, n) }], funnel: { isOpenFunnel: false, steps: steps(first, n) }, ...more });
+      const at = (k, i) => { const r = rows.find(x => { const v = x.dimensionValues.map(y => y.value); return v[0].startsWith(i + ".") && v[v.length - 1] === "date_range_" + k; }); return r ? +r.metricValues[0].value : 0; };
+      return { n: Math.max(0, at(0, 1) - at(1, 1)), back: Math.max(0, at(0, 2) - at(1, 2)) }; };
+    out[n] = { s: await ask("first_save"), ns: await ask("car_lookup", { segments: [never] }) };
+  }
+  return out;
+}
+
 async function runWorker() {
   // the worker as a module: its default export kept aside, collect() exported; the week's last day set to END instead of "yesterday after noon"
   // (until live-78 a line of collectWeekly; since live-79, 25.12.2026, a function of its own, which the week and the clock's jobs read)
@@ -132,7 +151,7 @@ async function runWorker() {
     ["const reportEnd = today => " + DAY, "const reportEnd = () => " + JSON.stringify(END) + ";"]].filter(([o]) => WJS.split(o).length === 2);
   if (LINE.length !== 1) throw new Error("the week line of collectWeekly changed: update kpi-probe.mjs");
   // helpers for the Play sources read, exported only when the worker still has them (a missing name would break the whole import)
-  const PLAY = ["googleToken", "csvText", "csvRows", "isoDay"], extra = [...PLAY, "goalsGet", "goalsRead", "retWindows", "JOBS_KEY"].filter(n => new RegExp("(?:const|let|function)\\s+" + n + "\\b").test(WJS));
+  const PLAY = ["googleToken", "csvText", "csvRows", "isoDay"], extra = [...PLAY, "goalsGet", "goalsRead", "retWindows", "funnel", "JOBS_KEY"].filter(n => new RegExp("(?:const|let|function)\\s+" + n + "\\b").test(WJS));
   const src = WJS.replace("export default", "const _d =").replace(LINE[0][0], () => LINE[0][1]) + "\nexport { collect, gView, GOALS_ERR, testsOf, report, cfQuery" + extra.map(n => ", " + n).join("") + " };";
   const tmp = E.W_TMP || "/tmp/kpi-worker.mjs";
   fs.writeFileSync(tmp, src);
@@ -157,6 +176,10 @@ async function runWorker() {
   const d = await collect(env);
   // since live-79 the return windows are asked by the Worker's own clock and kept for the board's last day, which on a Sunday morning is the
   // Friday: here they are asked for this week's Saturday, as the rest of the file. An answer kept for that very day is used as it is
+  // up to live-78 the dashboard put a return in the week it happened in, so returns went missing, more of them the longer the window: the file reads
+  // the install weeks as plain date ranges by itself then (25.12.2026, the release of live-79 is on hold)
+  if (!M.JOBS_KEY && M.funnel && d.weekly) try { d.weekly.retWin = await exactWindows(env, M.funnel, END); if (d.errors) delete d.errors["ga4 return windows"]; }
+    catch (e) { (d.errors ||= {})["ga4 return windows"] = String(e.message || e).slice(0, 160); d.weekly.retWin = null; }
   if (M.JOBS_KEY && M.retWindows && d.weekly && (d.weekly.retWin || {}).end !== END) try { d.weekly.retWin = await M.retWindows(env, END); if (d.errors) delete d.errors["ga4 return windows"]; }
     catch (e) { (d.errors ||= {})["ga4 return windows"] = String(e.message || e).slice(0, 160); }
   // Google Play's acquisition split by traffic source and search term (CEO 12.11), beside /live's own Play numbers
@@ -334,7 +357,7 @@ function kpis(d, S) {
       out.return_windows = Object.fromEntries([7, 30, 60].map(d => ["d" + d, R[d] ? { savers: R[d].s.n, savers_back: R[d].s.back, non_savers: R[d].ns.n, non_savers_back: R[d].ns.back, install_weeks: R[d].s.weeks ?? weeksOf(d), ratio_x: x(R[d]) } : null]));
       out.return_windows.reopen_line_x_30d = 1.5;
       notes.return_windows = "משפך: מ-first_save או מבדיקה של מכשיר חדש שלא שמר, אל ביקור חדש בתוך החלון; רק שבועות התקנה שעבר עליהם החלון כולו. השיטה שונה מ-return_7d (app_return), ולכן היחס ב-7 ימים כאן הוא ההשוואה הישירה ל-30 ול-60."
-        + (R.from ? " מ-live-79 (25.12) הספירה מדויקת: עד אז חזרה שנפלה בשבוע אחר משבוע ההתקנה לא נספרה, וככל שהחלון ארוך יותר חסרו יותר. עלייה מול הקבצים הקודמים היא בשיטה ולא באנשים." : ""); } }
+        + (R.from ? " מהקובץ של 27.12 הספירה מדויקת: עד אז חזרה שנפלה בשבוע אחר משבוע ההתקנה לא נספרה, וככל שהחלון ארוך יותר חסרו יותר. עלייה מול הקבצים הקודמים היא בשיטה ולא באנשים. בדשבורד עצמו זה יתוקן רק כשהגרסה החדשה שלו תעלה, ועד אז הוא מראה חזרה נמוכה מהאמת." : ""); } }
 
   // 11. Google Play's own acquisition split (CEO 12.11, Sunday step 2d)
   { const Q = d.playSrc;
@@ -373,7 +396,12 @@ try {
       else { o.status = "pending"; pending.push("weekly_checks"); }
       const h4 = (g && g.hist || []).slice(-4).map(x => x[1]).filter(v => typeof v === "number").sort((a, b) => a - b), m4 = h4.length >> 1;
       o.road = g && g.road ? { ...g.road, turn: gl ? gl.turn : null, cw: g.cw, now: g.now, anchor: g.a, anchor_week: g.aw, anchor_weeks: g.aws, med: g.med,
-        need_from: h4.length ? Math.round((h4.length % 2 ? h4[m4] : (h4[m4 - 1] + h4[m4]) / 2) * 10) / 10 : null, judged_week: g.wk || null, pending: !same(g), why: g.why || null, red: g.red || null } : null; } }
+        need_from: h4.length ? Math.round((h4.length % 2 ? h4[m4] : (h4[m4 - 1] + h4[m4]) / 2) * 10) / 10 : null, judged_week: g.wk || null, pending: !same(g), why: g.why || null, red: g.red || null } : null;
+      // the 31.3 decision reads the week 21-27.3.2027, the last that is over and counted by then; up to live-78 the dashboard aims one week later and so
+      // asks for a little less growth than is needed. The file always says the weeks and the growth to the week that is read
+      const DW = "2027-03-21"; if (o.road && o.road.need_from && o.road.go && g.wk && g.wk < DW) { const n = Math.round((Date.parse(DW) - Date.parse(g.wk)) / 6048e5);
+        Object.assign(o.road, { decision_week: DW, weeks_to_decision: n, need_to_decision: Math.max(0, Math.round(((o.road.go / o.road.need_from) ** (1 / n) - 1) * 1000) / 10), stay_to_decision: gl && gl.turn ? Math.max(0, Math.round(((gl.turn / o.road.need_from) ** (1 / n) - 1) * 1000) / 10) : null });
+        if (o.road.weeks !== n) (result.notes ||= {}).road = "הצמיחה שצריך היא need_to_decision, עד השבוע שההכרעה של 31.3 קוראת (21.3 עד 27.3). need ו-weeks הם מה שהדשבורד שבאוויר מראה, והוא מכוון לשבוע אחד אחריו, ולכן נמוך במעט ממה שצריך."; } } }
   for (const [gk, kk, tf] of [["installs", "installs", "target"], ["share", "share", "target_per_100"]]) {
     const g = GI[gk], o = KP[kk]; if (!o) continue;
     o.watch = true; o[tf] = null; for (const f of ["pct_of_target", "plan", "base_week", "calib_ratio"]) if (f in o) o[f] = null;
