@@ -66,8 +66,8 @@ final class AlertRules {
         return new Status(false, true, false);
     }
 
-    /** What a licence date asks of the car: a test, the fee alone, or (not known yet) the rule itself is told */
-    static final int TEST = 0, FEE = 1, RULE = 2;
+    /** What a licence date asks of the car: a test, the fee alone, (not known yet) the rule itself is told, or its first test */
+    static final int TEST = 0, FEE = 1, RULE = 2, FIRST = 3;
 
     /**
      * A private car pays only the fee until its first test: three years after it went on the road, two for a car that began as a lease or a rental
@@ -79,6 +79,15 @@ final class AlertRules {
     static int licence(String t1, int end, int road, boolean priv, boolean company) {
         if (t1 != null) return end < month(t1) ? FEE : TEST;
         return priv && !company && road >= 0 && end < road + 34 ? RULE : TEST;
+    }
+
+    /**
+     * The licence that is renewed with the car's first test: it follows the fee-only ones, and the register holds no test of its own yet (test: its month, -1 when
+     * none; the registration day stands there as the "last test" of a car that had none). Until then "the test" of this car cannot expire (licState in index.html).
+     */
+    static boolean firstTest(String t1, int end, int road, int test) {
+        int from = month(t1);
+        return from >= 0 && end >= from && end < from + 13 && (test < 0 || road >= 0 && Math.abs(test - road) < 2);
     }
 
     /** "2027-09" (or a full date) as year * 12 + month index; -1 when it is not a month */
