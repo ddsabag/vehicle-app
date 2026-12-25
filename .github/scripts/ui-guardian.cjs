@@ -43,7 +43,9 @@ const FIXTURES = [
   // an open recall: the recalls tab (a car without an open recall or a settlement shows the "checked" line instead)
   { name: "open-recall", rec: BASE, recall: [{ _id: 1, MISPAR_RECHEV: 12345678, RECALL_ID: 16100, SHNAT_RECALL: 2025, TEUR_TAKALA: "החלפת משאבת דלק", SUG_TAKALA: "מערכת דלק", TAARICH_PTICHA: "2025-06-10T00:00:00" }] },
   // the states where the "checked" line must not say "checked": each is drawn once, and the page must not throw on it
-  { name: "settlement-only", rec: { ...BASE, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", shnat_yitzur: 2019, tozeret_cd: 3 } },
+  // (the settlement is the fixture's own: the entries of settlements.json end by date and change every week, and this state must not end with them)
+  { name: "settlement-only", rec: { ...BASE, tozeret_nm: "קיה סלובקיה", kinuy_mishari: "SPORTAGE", degem_nm: "QL", shnat_yitzur: 2019, tozeret_cd: 3 },
+    stl: [{ id: "fixture", mk: "קיה", md: "SPORTAGE", y: [2019, 2019], t: "בטענה לסדקים בלוח המחוונים", b: "החלפת לוח מחוונים בהנחה.", cond: "לפי תנאי ההסדר.", st: "ok", until: iso(400).slice(0, 10), url: "https://example.org/" }] },
   { name: "checked", rec: BASE, model: { modelRecalls: [] } },
   { name: "maybe-recall", rec: BASE, model: { modelRecalls: [{ RECALL_ID: 16900, SHNAT_RECALL: 2026, TEUR_TAKALA: "עדכון תוכנה ליחידת הבלמים", SUG_RECALL: "ריקול בטיחות", fits: true, fresh: true }] } },
   { name: "recall-unknown", rec: BASE, recallStatus: 500 },
@@ -100,6 +102,7 @@ async function runPage(browser, fx, theme, width) {
     const recs = u.includes("053cea08") ? [fx.rec] : set ? fx.sets[set] : recList && fx.recall ? fx.recall : [];
     r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ success: true, result: { records: recs, total: recs.length } }) });
   });
+  if (fx.stl) await ctx.route(/\/settlements\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ updated: iso(0).slice(0, 10), checked: iso(0).slice(0, 10), items: fx.stl }) }));
   // model data the catalogue would give (the catalogue itself is not fetched in the run): fetchModelData is a page-level function
   if (fx.model) await ctx.addInitScript((m) => { addEventListener("DOMContentLoaded", () => { const f = window.fetchModelData; window.fetchModelData = async (...a) => ({ ...(await f(...a)), modelRecallsUnknown: false, ...m }); }); }, fx.model);
   // fx.app: the page as the Android app runs it, with the bridge methods buy version 1 calls (alerts, the share menu) and a record of what they got

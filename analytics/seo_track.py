@@ -56,7 +56,8 @@ def load_history(state):
     H = None
     if os.path.exists(enc):
         try: H = json.loads(unseal(open(enc).read()))
-        except Exception as e: print("saved state could not be opened (new service account key?), starting fresh:", type(e).__name__)
+        # a history that is there and cannot be opened is not a first run: starting fresh would replace it with one week (ops audit 24.12.2026)
+        except Exception as e: sys.exit(f"the saved history could not be opened ({type(e).__name__}): stopped, so it is not replaced. Was the service account key changed?")
     elif os.path.exists(old):
         H = json.load(open(old))
     if os.path.exists(old): os.remove(old)   # never travels on in plain text (artifact, branch)
@@ -132,7 +133,7 @@ def main():
     tot_c, tot_i = sum(v["c"] for v in cur.values()), sum(v["i"] for v in cur.values())
     head = f"🔍 מעקב SEO שבועי: {len(cur)} דפים בגוגל, {tot_i} חשיפות, {tot_c} קליקים (7 ימים)."
     msg = head + "\n" + ("\n".join(lines) if lines else "אין שינוי דירוג חריג.")
-    print(re.sub(r"\d", "#", msg))  # the Actions log is public: digits masked; the full text goes to --out and Telegram
+    print(re.sub(r"\d+(?:[.,]\d+)*", "#", msg))  # the Actions log is public: each number is one #, so not even its length shows; the full text goes to --out and Telegram
     if out:
         os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         with open(out, "w", encoding="utf-8") as f: f.write(seal(msg) if out.endswith(".enc") else msg)

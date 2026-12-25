@@ -192,7 +192,7 @@ async function businessKey(req, env, ctx) {
   if (env.GA_MEASUREMENT_ID && env.GA_API_SECRET) {
     try {
       await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA_API_SECRET)}`, { method: "POST",
-        body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "biz_key_issued", params: { business_type: type, size: size || "none" } }] }) });
+        body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "biz_key_issued", params: { business_type: type } }] }) });
     } catch (e) { console.log("ga failed", String(e).slice(0, 200)); }
   }
   return json({ ok: true });
@@ -204,16 +204,23 @@ const WEB_EVENTS = new Set(["storage_lost", "car_lookup", "search_no_result", "s
   "link_out", "checklist_pdf", "simple_view", "market_open", "demo_open", "lookup_failed", "lookup_timeout", "lookup_slow", "lookup_auto_retry", "settlement_shown", "buy_step_done", "calendar_reminder_shown", "calendar_reminder_click", "exp_expose",
   "upgrade_open", "buy_card_open", "camera_scan", "lookup_abort", "lookup_from_cache", "car_save", "car_unsave", "voice_search", "bulk_check", "zombie_shown", "simple_more", "alerts_toggle", "alert_kind", "doc_add", "doc_exp", "doc_scan", "trial_start", "trial_end_shown", "upgrade_purchase_start", "user_screenshot", "link_open", "lookup_repeat", "car_nick", "svc_add", "svc_cal", "svc_line_open", "check_open", "js_error",
   "mine_set", "mine_unset", "road_docs", "history_pdf", "nav", "cars_mode", "alert_item", "home_sheet", "home_open", "file_cta_shown", "buy_stage", "transfer_check", "transfer_link", "seller_msg", "km_check", "match_check", "ask_gauge", "cf_doc_tap", "cf_doc_cancel", "inspect_fake_door", "inspect_fake_door_view"]);
+/* automated browsers are not users. By name: the same list as BOT_UA in index.html (test.mjs checks that nothing there is missing here), with Meta's
+   link readers (externalhit, meta-external, facebookcatalog), which passed both lists until 24.12.2026: one that runs the page's scripts counted as
+   a visit. By network: AS32934 is Meta's servers, the one its own documentation names for these readers, so one that hides its name is not a
+   visit either. A person who taps the link inside Facebook, Instagram or WhatsApp comes from their own mobile or home network and is counted */
+const NOT_PEOPLE_UA = /(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer|externalhit|meta-external|facebookcatalog/i;
+const META_SERVERS = 32934;
+const MAX_PARAMS = 12;   // a car check carries nine of its own, and the page adds src and camp (it was 10: the last one of a campaign visit's check was lost)
 async function webEvent(req, env) {
   if (req.method !== "POST" || req.headers.get("origin") !== ORIGIN) return new Response(null, { status: 204 });
-  if (/(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer/i.test(req.headers.get("user-agent") || "")) return new Response(null, { status: 204 });   // automated browsers are not users (as BOT_UA in index.html)
+  if (NOT_PEOPLE_UA.test(req.headers.get("user-agent") || "") || Number(req.cf && req.cf.asn) === META_SERVERS) return new Response(null, { status: 204 });
   const sfs = req.headers.get("sec-fetch-site"); if (sfs && sfs !== "same-origin") return new Response(null, { status: 204 });   // browsers set it; a cross-site page cannot fake it
   if (!env.GA_MEASUREMENT_ID || !env.GA_API_SECRET) return new Response(null, { status: 204 });
   if (Number(req.headers.get("content-length") || 0) > 4096) return new Response(null, { status: 204 });
   let b; try { b = JSON.parse((await req.text()).slice(0, 2000)); } catch { return new Response(null, { status: 204 }); }
   if (!b || !WEB_EVENTS.has(b.n)) return new Response(null, { status: 204 });
   const params = { engagement_time_msec: 1 };
-  for (const [k, v] of Object.entries(b.p || {}).slice(0, 10)) {
+  for (const [k, v] of Object.entries(b.p || {}).slice(0, MAX_PARAMS)) {
     if (!/^[a-z_]{1,24}$/.test(k)) continue;
     if (typeof v === "number" && isFinite(v) && Math.abs(v) < 10000) params[k] = v;      // counts and flags only; a plate-sized number is dropped
     else if (typeof v === "boolean") params[k] = v ? 1 : 0;

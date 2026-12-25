@@ -111,7 +111,7 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
 { const ga = [], store3 = new Map(); let dup = false;
   globalThis.caches = { default: { match: async k => (store3.has(k.url) ? new Response(store3.get(k.url)) : undefined), put: async (k, r) => { store3.set(k.url, await r.text()); } } };
   globalThis.fetch = async (u, o = {}) => { u = String(u);
-    if (u.includes("google-analytics.com")) { ga.push(JSON.parse(o.body)); return new Response("", { status: 204 }); }
+    if (u.includes("google-analytics.com")) { ga.push(JSON.parse(o.body)); return new Response(null, { status: 204 }); }
     if (u.endsWith("/contacts") && dup) return new Response(JSON.stringify({ code: "duplicate_parameter" }), { status: 400 });
     return new Response("{}", { status: 201 }); };
   const genv = { ...env, GA_MEASUREMENT_ID: "G-X", GA_API_SECRET: "s" };
@@ -123,5 +123,22 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
     body: JSON.stringify({ n: "tab_view", p }) }), genv, {});
   ga.length = 0; await ev({ a: "７６５４３２１", b: "٧٦٥٤٣٢١", c: "७६५४३२१", d: "buy", e: "76-543-21", f: "1.39" });
   const pp = ga[0] && ga[0].events[0].params;
-  ok(pp && !("a" in pp) && !("b" in pp) && !("c" in pp) && !("e" in pp) && pp.d === "buy" && pp.f === "1.39", "/api/e: a plate in full-width, Arabic-Indic or Devanagari digits is dropped, short text kept"); }
+  ok(pp && !("a" in pp) && !("b" in pp) && !("c" in pp) && !("e" in pp) && pp.d === "buy" && pp.f === "1.39", "/api/e: a plate in full-width, Arabic-Indic or Devanagari digits is dropped, short text kept");
+  // 24.12.2026: link readers are not visits, a campaign visit's car check keeps every parameter, and the page that never started says so
+  const hit = (n, p, ua = "Mozilla/5.0", asn) => { const q = new Request("https://luchit.app/api/e", { method: "POST", headers: { origin: "https://luchit.app", "sec-fetch-site": "same-origin", "content-type": "text/plain", "user-agent": ua }, body: JSON.stringify({ n, p }) });
+    if (asn) Object.defineProperty(q, "cf", { value: { asn, country: "US" } }); ga.length = 0; return W.fetch(q, genv, {}).then(() => ga[0] && ga[0].events[0]); };
+  const FB = "Mozilla/5.0 (Linux; Android 14; SM-S911B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.51.108;IABMV/1;]";
+  const PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  ok(!(await hit("web_visit", { src: "facebook" }, "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")) && !(await hit("web_visit", {}, "meta-externalfetcher/1.1")) && !(await hit("web_visit", {}, "facebookcatalog/1.0")), "/api/e: Meta's link readers are not visits");
+  ok(!(await hit("web_visit", { src: "facebook" }, PC, 32934)), "/api/e: a reader with an ordinary browser's name on Meta's servers is not a visit");
+  ok((await hit("web_visit", { src: "facebook" }, FB, 1680)) && (await hit("web_visit", {}, PC, 12400)) && (await hit("web_visit", {}, "Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36", 8551)), "/api/e: Facebook's own browser on a phone, a desktop browser and a CUBOT phone are visits");
+  const page = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8").match(/const BOT_UA = \/(.+)\/i;/), words = page ? page[1].split("|").map(x => x.replace(/^\(\?:\^$/, "")).filter(Boolean) : [];
+  const mine = src.match(/const NOT_PEOPLE_UA = \/(.+)\/i;/)[1].split("|");
+  ok(words.length > 9 && words.every(w => mine.includes(w)), "every automated browser the page refuses (BOT_UA in index.html) is refused here too");
+  const full = { make: "kia", model: "sportage", fuel: "petrol", ms: 900, where: "search", own: 1, again: 0, up: "none", hedge: "x", src: "facebook", camp: "fbg_rc_kona" }, e12 = await hit("car_lookup", full);
+  ok(e12 && Object.keys(full).every(k => k in e12.params), "/api/e: a car check of a campaign visit keeps all eleven parameters");
+  const many = await hit("tab_view", Object.fromEntries([..."abcdefghijklmnop"].map(k => [k, "v"])));
+  ok(many && Object.keys(many.params).length === 13, "/api/e: no more than twelve parameters of the page pass (and the one the Worker adds)");
+  const dead = await hit("js_error", { kind: "dead", line: 0, efile: "own", uacl: "sf15" });
+  ok(dead && dead.name === "js_error" && dead.params.kind === "dead" && dead.params.line === 0 && dead.params.efile === "own" && dead.params.uacl === "sf15", "/api/e: js_error of a page whose main script never ran (kind dead) passes whole"); }
 console.log(bad ? `api test: ${bad} of ${n} checks FAILED` : `api test ok (${n} checks)`); process.exit(bad ? 1 : 0);

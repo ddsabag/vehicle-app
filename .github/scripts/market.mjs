@@ -72,6 +72,10 @@ await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({s
   return go;
 });
 out.months = months; out.makers = makers; out.bodies = bodies; out.bodyCover = bodyAll ? bodyHit / bodyAll : 0; console.log("body coverage", out.bodyCover);
+// every name's sales of the last 12 closed months and of the 12 before, for the model pages: the list below holds 150 names, and a model that stands under
+// several (a Duster, an Aygo X, a Corolla) was summed in part
+{ const ks = Object.keys(months).sort(), A = new Set(ks.slice(-12)), B = new Set(ks.slice(-24, -12)), s = (v, set) => Object.entries(v).reduce((a, [k, n]) => a + (set.has(k) ? n : 0), 0);
+  out.d12 = Object.fromEntries(Object.entries(models).map(([k, v]) => [k, [s(v, A), s(v, B)]]).filter(([, [a, b]]) => a + b > 0)); }
 // keep the 150 biggest models
 out.models = Object.fromEntries(Object.entries(models).sort((a, b) => Object.values(b[1]).reduce((s, x) => s + x, 0) - Object.values(a[1]).reduce((s, x) => s + x, 0)).slice(0, 150));
 console.log("months", Object.keys(months).length, "makers", Object.keys(makers).length, "models", Object.keys(models).length);

@@ -4,8 +4,10 @@
 //     its reach, the recalls it holds (recIn) and what it ties to models (l, and the recalls only it holds, in x) are taken from the files of the day
 //     before; a maker that had a recall file and has none today keeps the one of the day before. The app answers as the day before; a line comes only
 //     when that lasts MEND_DAYS builds.
-//  1. how far the ministry's per-car list of unfixed cars reaches (meta.recHz, recall-percar.mjs). In 10/2026 it stood at recalls opened up to 14.4.2026
-//     while the recall list went on; the app then says "not yet known" for the newer recalls. A line when it stalls or moves on.
+//  1. that the ministry's per-car list of unfixed cars still moves (meta.recHz, recall-percar.mjs). A car enters it only when more than half a year has passed
+//     since the importer's letter, so its newest recall is always about 190 days old (188, 188, 201 and 188 at four readings in 10-12/2026) and the recalls
+//     of the last half year are never in it: its rule, not a delay (until 24.12.2026 they were counted here as a list that had stopped, for good). A line
+//     when nothing new has joined it for long, again every 7 builds while that lasts, and one when it moves again.
 //  2. every recall row new since the last run, run through the app's own matcher (app-matcher.mjs, from index.html) against every catalogue model-year
 //     of the makers that read it: a row that matches no model at all is a recall the app shows to no car (a typo, a new model name, a code). Left out of
 //     the line: a row the per-car list ties to models (the app shows it through that link); a variant the catalogue does not hold, which matches once the
@@ -21,7 +23,7 @@ import {appMatcher} from "./app-matcher.mjs";
 import {msg, heError} from "./tg-text.mjs";
 const OUT = process.env.OUT || "out", PREV = process.env.PREV || "", PREV_CAT = process.env.PREV_CAT || "";
 const CAT = "https://raw.githubusercontent.com/ddsabag/vehicle-app/catalog-data/";
-const STALL = 20;   // recalls in the recall list newer than the per-car list's newest before the list counts as stalled
+const STOP_DAYS = 240;   // the per-car list has stopped when the newest recall in it was opened more days ago than this (about 190 is its rule)
 const MEND_DAYS = 3;   // builds in a row on the day before's copy before a line says so
 // the line again every 7 builds while it lasts, so a mend that never ends is not told once and then forgotten
 const due = n => n === MEND_DAYS || n > MEND_DAYS && (n - MEND_DAYS) % 7 === 0;
@@ -89,16 +91,18 @@ else {
 const hz = meta.recHz || null, ids = new Set();   // every recall id in the recall files
 for (const j of files.values()) for (const r of all(j)) ids.add(Number(r.RECALL_ID));
 const newer = hz ? [...ids].filter(id => id > hz.id).length : null;
-const status = !hzRead ? "unread" : newer >= STALL ? "stalled" : "ok";
-console.log(hzRead ? `per-car list: newest recall ${hz.id} opened ${hz.d}; ${newer} recalls of the recall list are newer (${status})` : "per-car list: not read in this build");
-const known = status === "unread" ? (prev && prev.known) || null : status;   // the last state that was read, so a day the list could not be read changes nothing
+const age = hz && hz.d ? Math.round((Date.parse(meta.u) - Date.parse(hz.d)) / 864e5) : 0;
+const status = !hzRead ? "unread" : age > STOP_DAYS ? "stopped" : "moves", was1 = prev && /^(moves|stopped)$/.test(prev.known || "") ? prev.known : null;
+console.log(hzRead ? `per-car list: newest recall ${hz.id} opened ${hz.d}, ${age} days ago; ${newer} recalls of the recall list are newer (${status})` : "per-car list: not read in this build");
+const known = status === "unread" ? was1 : status;   // the last state that was read, so a day the list could not be read changes nothing
+const stop = status === "stopped" ? ((prev && prev.stop) || 0) + 1 : status === "unread" ? (prev && prev.stop) || 0 : 0;   // builds in a row with a list that stands still
 if (!first) {
   if (status === "unread") {
     if (!hz) { if (prev.status !== "unread") lines.push("רשימת משרד התחבורה של רכבים שלא תוקנו לא נקראה בבנייה של היום, ואין עותק קודם שלה. האפליקציה ממשיכה עם הגבול האחרון שידוע לה."); }
     else if (due(carry.hz)) need(`רשימת משרד התחבורה של רכבים שלא תוקנו לא נקראה ${carry.hz} ימים ברצף. האפליקציה ממשיכה לשייך ריקולים לדגמים לפי העותק מ-${fmt(hz.u)}, וזה בסדר לכמה ימים. אם זה נמשך, צריך לבדוק למה הקריאה נכשלת.`);
   }
-  else if (prev.id && hz.id !== prev.id) lines.push(status === "ok" ? `רשימת משרד התחבורה של רכבים שלא תוקנו התעדכנה: היא כוללת עכשיו ריקולים עד ${fmt(hz.d)}, ואין פער מול רשימת הריקולים.` : `רשימת משרד התחבורה של רכבים שלא תוקנו התקדמה לריקולים שנפתחו עד ${fmt(hz.d)}, ועדיין יש ${newer} ריקולים חדשים יותר.`);
-  else if (prev.known && status !== prev.known) lines.push(status === "stalled" ? `רשימת משרד התחבורה של רכבים שלא תוקנו נעצרה בריקולים שנפתחו עד ${fmt(hz.d)}, וברשימת הריקולים יש ${newer} ריקולים חדשים יותר. האפליקציה מציגה אותם כ"עוד לא ידוע אם כולל את הרכב".` : `רשימת משרד התחבורה של רכבים שלא תוקנו השלימה את הפער: היא כוללת ריקולים עד ${fmt(hz.d)}.`);
+  else if (status === "stopped") { if (stop % 7 === 1) need(`רשימת משרד התחבורה של רכבים שלא תוקנו לא מתקדמת: הריקול האחרון שנכנס אליה נפתח ב-${fmt(hz.d)}, לפני ${age} ימים (בדרך כלל כ-190). באפליקציה ריקולים חדשים ממנו מוצגים בינתיים כ"ייתכן ריקול לדגם". צריך לבדוק מול המאגר.`); }
+  else if (was1 === "stopped") lines.push(`רשימת משרד התחבורה של רכבים שלא תוקנו שוב מתקדמת: הריקול האחרון שנכנס אליה נפתח ב-${fmt(hz.d)}.`);
 }
 
 // 2. new recall rows that match no model-year of any maker that reads them
@@ -144,7 +148,7 @@ for (const e of orphans) { const r = e.row; console.log(`  ${r.RECALL_ID} ${Stri
 if (gaps.length) { need(`${gaps.length === 1 ? "ריקול חדש שלא נמצא לו דגם" : `${gaps.length} ריקולים חדשים שלא נמצא להם דגם`} באפליקציה, אף שיש דגם בשם דומה. צריך להוסיף כלל התאמה, ועד אז האפליקציה לא מציגה אותם לאף רכב.`);
   raw.push(few(gaps, e => `${e.row.RECALL_ID} ${String(e.row.TOZAR_TEUR || "").trim()} "${String(e.row.DEGEM || "").trim()}" ~ ${[...e.near].slice(0, 2).join(", ")}`)); }
 
-fs.writeFileSync(`${OUT}/recall-state.json`, JSON.stringify({u: meta.u, status, known, id: hz ? hz.id : (prev && prev.id) || null, rec: meta.rec || [], carry, seen: [...new Set([...seen, ...fresh.keys()])]}));
+fs.writeFileSync(`${OUT}/recall-state.json`, JSON.stringify({u: meta.u, status, known, stop, id: hz ? hz.id : (prev && prev.id) || null, rec: meta.rec || [], carry, seen: [...new Set([...seen, ...fresh.keys()])]}));
 // every row that matches no model, new or old: what name-match.mjs asks Claude about (a vehicle the catalogue does not hold by design is marked, not left out)
 fs.writeFileSync(`${OUT}/recall-orphans.json`, JSON.stringify({u: meta.u, rows: [...every.values()].filter(e => !e.hit).map(e => ({id: Number(e.row.RECALL_ID), makers: e.makers,
   maker: String(e.row.TOZAR_TEUR || "").trim(), degem: String(e.row.DEGEM || "").trim(), b: e.row.BUILD_BEGIN_A || "", e: e.row.BUILD_END_A || "", variant: !!e.variant,
@@ -156,5 +160,5 @@ if (lines.length) {
   fs.writeFileSync(`${OUT}/recall-alert.txt`, text);
   console.log("\n" + text);
 }
-return act.length;
+return act.length + (stop ? 1 : 0);   // a list that stands still keeps its alert open between the lines
 }
