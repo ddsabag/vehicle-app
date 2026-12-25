@@ -13,6 +13,7 @@ permissions:
 concurrency:
   group: main-writer
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   rebuild:
     runs-on: ubuntu-24.04

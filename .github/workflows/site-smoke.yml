@@ -1,6 +1,6 @@
 name: Site smoke test
 # Daily at 05:30 UTC, and after every change to the site while WEB_DEPLOY is off (with it on, Site smoke test (after deploy) checks each deploy): opens the live site in a real browser, looks up a real plate, checks key pages, and watches the certificate and domain expiry. Alerts go to Telegram through the alert router (alert.mjs).
-# The daily run also does the infra part (formerly Infra watch, infra-watch.mjs): the sign-up Worker answers, free-quota headroom (Cloudflare Workers, Brevo),
+# The daily run also does the infra part (formerly Infra watch, infra-watch.mjs): the sign-up Worker answers and its mail key works, the app's page on Google Play is up, free-quota headroom (Cloudflare, Brevo),
 # the encryption mode at Cloudflare with GitHub's own certificate behind it, and on the 1st of the month a count of old branches. It never runs on a push (or after a deploy: that is deploy-smoke.yml, which runs site-smoke.mjs alone).
 # The infra job only collects; the smoke job sends what both found as ONE morning message (or nothing when all is well). If the smoke job dies before
 # sending, its last step sends the infra part on its own. Separate job names, so Failure alert never takes a failure of one for a repeat of the other.

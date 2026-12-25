@@ -54,7 +54,7 @@ jobs:
         run: npm install --no-save --no-audit --no-fund --loglevel=error "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)"
       - name: The last run's file
         if: steps.slot.outputs.done != '1'
-        run: mkdir -p prev && { git fetch -q --depth 1 origin copy-audit 2>/dev/null && git show FETCH_HEAD:copy-audit.json > prev/copy-audit.json || echo "no earlier run"; }
+        run: bash .github/scripts/last-state.sh copy-audit prev copy-audit.json   # a branch that cannot be read stops the run: without the last file every text is read, and paid for, again
       - name: Read the wording
         if: steps.slot.outputs.done != '1'
         run: node .github/scripts/copy-audit.mjs
