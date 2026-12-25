@@ -1,17 +1,17 @@
 {
  "v": 1,
- "ran": "2026-12-25",
- "checked": "2026-12-20",
- "model": "",
+ "ran": "2026-12-20",
+ "checked": "2026-12-13",
+ "model": "claude-sonnet-5-5",
  "ok": true,
- "why": "nothing new to read",
+ "why": "",
  "review": "full",
  "verdicts": [
   {
-   "k": "תביעהייצוגיתנגדלקסוסבישראלזההסכוםשדורשיםהנהגים",
-   "d": "2026-12-25",
-   "t": "תביעה ייצוגית נגד לקסוס בישראל: זה הסכום שדורשים הנהגים",
-   "u": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE94aEFSRWM5bVpkSDJmTlk4NXhCcTA3TC1VNUUtSHV6VFZyLXpucnBoYmRVZFNZWUNocW9GVC1GR3VueXdxN1ZsdHJ2MFpNNFVLN3E1bU96YWZvdw?oc=5",
+   "k": "תביעהייצוגיתנגדיבואניתפולקסווגןשיווקהמכוניותעםחישוקיםלאמקורי",
+   "d": "2026-12-20",
+   "t": "תביעה ייצוגית נגד יבואנית פולקסווגן: שיווקה מכוניות עם חישוקים לא מקוריים",
+   "u": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE9JMXVodTNqb3VBTlpqVWFTUS1VZFZYZFpkRk5KVWxiVGlnMXJvX0g1RUp1X2tNN3JhRHFTTjloLWFscXNuemdtdEFva0I5N3I4TUROQTg3dDg?oc=5",
    "read": true,
    "kind": "skip",
    "why": "old",
@@ -20,12 +20,42 @@
    "what": "",
    "sources": [],
    "dropped": 0,
-   "note": "published 2022-09-01"
+   "note": "published 2022-05-08"
+  },
+  {
+   "k": "אושרהייצוגיתנגדקיהבפרשתפנסיהספורטאז",
+   "d": "2026-12-20",
+   "t": "אושרה ייצוגית נגד קיה בפרשת פנסי הספורטאז'",
+   "u": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE5DcHpnRzVhS0JfS0Z5U2h5NldKRXQ5aElrelNlUnJrZVpPczluRzk4T2YzWkh0Mmt4MEtLV3hZa1N4T0F6OUFrbjJ2UUo2UXgyclppVU9zWGI?oc=5",
+   "read": true,
+   "kind": "skip",
+   "why": "old",
+   "id": "",
+   "case": "",
+   "what": "",
+   "sources": [],
+   "dropped": 0,
+   "note": "published 2023-09-07"
+  },
+  {
+   "k": "הושגהסדרפשרהבפרשתמנועיפיורטקהכושליםבכמהנפגעיםישראליםזהנוגעוב",
+   "d": "2026-12-20",
+   "t": "הושג הסדר פשרה בפרשת מנועי פיורטק הכושלים: בכמה נפגעים ישראלים זה נוגע ובכמה מכוניות?",
+   "u": "https://thecar.co.il/%d7%9c%d7%a7%d7%a8%d7%90%d7%aa-%d7%94%d7%a1%d7%93%d7%a8-%d7%a4%d7%a9%d7%a8%d7%94-%d7%91%d7%a4%d7%a8%d7%a9%d7%aa-%d7%a4%d7%99%d7%95%d7%a8%d7%98%d7%a7/",
+   "read": true,
+   "kind": "unclear",
+   "why": "",
+   "id": "",
+   "case": "",
+   "what": "לפי TheCar, הצדדים בייצוגית פיורטק (פיג'ו, סיטרואן, אופל) חתמו ב-10.12.2026 על הסדר פשרה, אך נוסח ההסדר טרם פורסם והוא טרם הוגש לשופט רמי חיימוביץ בבית המשפט המחוזי מרכז-לוד.",
+   "sources": [
+    "https://thecar.co.il/%d7%9c%d7%a7%d7%a8%d7%90%d7%aa-%d7%94%d7%a1%d7%93%d7%a8-%d7%a4%d7%a9%d7%a8%d7%94-%d7%91%d7%a4%d7%a8%d7%a9%d7%aa-%d7%a4%d7%99%d7%95%d7%a8%d7%98%d7%a7/"
+   ],
+   "dropped": 0,
+   "note": ""
   }
  ],
- "issues": [
-  "fresh vag-evap-goodwill: 12CILINDRI"
- ],
- "searches": 0,
- "fetches": 0
+ "issues": [],
+ "searches": 5,
+ "fetches": 5
 }
