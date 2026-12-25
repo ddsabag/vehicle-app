@@ -1,0 +1,25 @@
+04:13:30 active=4202935 moto=194765 heavy=426627 inactive=616480 inactive2=1442980 cancel=1247961 cancel2010=670293 cancel2000=499791 public=66427 import=27438 cont=4202935 tech=2525483 owners=5686465 recall=127894 tag=632205 dpf=6570 model.wltp=104565 model.counts=104565 model.price=104565 model.recalls=3643
+04:36:00 moto=TimeoutError inactive=TimeoutError
+04:37:13 moto=194765 inactive=616480
+
+===== 04:13:07 to 05:31:32 UTC, 103 rounds
+REG active         max=4202935 last=4202935 rounds=103 low=0 zero=0 failed=0 | median 725 ms, worst 6618 ms | low from-to (least): never | modified 2026-12-25T03:41:18.431623 -> 2026-12-25T03:41:18.431623
+REG moto           max=194765 last=194765 rounds=103 low=0 zero=0 failed=1 | median 327 ms, worst 20001 ms | low from-to (least): never | modified 2026-12-25T03:35:14.664933 -> 2026-12-25T03:35:14.664933
+REG heavy          max=426627 last=426627 rounds=103 low=0 zero=0 failed=0 | median 336 ms, worst 7557 ms | low from-to (least): never | modified 2026-12-25T03:35:10.763656 -> 2026-12-25T03:35:10.763656
+REG inactive       max=616480 last=616480 rounds=103 low=0 zero=0 failed=1 | median 350 ms, worst 20000 ms | low from-to (least): never | modified 2026-12-25T03:40:14.877746 -> 2026-12-25T03:40:14.877746
+REG inactive2      max=1442980 last=1442980 rounds=103 low=0 zero=0 failed=0 | median 361 ms, worst 1977 ms | low from-to (least): never | modified 2026-12-25T03:34:58.927130 -> 2026-12-25T03:34:58.927130
+REG cancel         max=1247961 last=1247961 rounds=103 low=0 zero=0 failed=0 | median 426 ms, worst 4380 ms | low from-to (least): never | modified 2026-12-25T03:40:07.897143 -> 2026-12-25T03:40:07.897143
+REG cancel2010     max=670293 last=670293 rounds=103 low=0 zero=0 failed=0 | median 305 ms, worst 7526 ms | low from-to (least): never | modified 2021-11-01T11:07:35.917770 -> 2021-11-01T11:07:35.917770
+REG cancel2000     max=499791 last=499791 rounds=103 low=0 zero=0 failed=0 | median 288 ms, worst 4325 ms | low from-to (least): never | modified 2023-05-02T04:26:32.042795 -> 2023-05-02T04:26:32.042795
+REG public         max=66427 last=66427 rounds=103 low=0 zero=0 failed=0 | median 351 ms, worst 6496 ms | low from-to (least): never | modified 2026-12-25T03:40:43.813135 -> 2026-12-25T03:40:43.813135
+REG import         max=27438 last=27438 rounds=103 low=0 zero=0 failed=0 | median 301 ms, worst 14142 ms | low from-to (least): never | modified 2026-12-25T03:35:17.172215 -> 2026-12-25T03:35:17.172215
+REG cont           max=4202935 last=4202935 rounds=103 low=0 zero=0 failed=0 | median 414 ms, worst 4612 ms | low from-to (least): never | modified 2026-12-25T03:40:40.601592 -> 2026-12-25T03:40:40.601592
+REG tech           max=2525483 last=2525483 rounds=103 low=0 zero=0 failed=0 | median 371 ms, worst 2840 ms | low from-to (least): never | modified 2026-12-25T03:39:53.025645 -> 2026-12-25T03:39:53.025645
+REG owners         max=5686465 last=5686465 rounds=103 low=0 zero=0 failed=0 | median 385 ms, worst 1658 ms | low from-to (least): never | modified 2026-12-25T03:40:27.404156 -> 2026-12-25T03:40:27.404156
+REG recall         max=127894 last=127894 rounds=103 low=0 zero=0 failed=0 | median 288 ms, worst 6852 ms | low from-to (least): never | modified 2026-12-25T03:40:18.091539 -> 2026-12-25T03:40:18.091539
+REG tag            max=632205 last=632205 rounds=103 low=0 zero=0 failed=0 | median 320 ms, worst 3580 ms | low from-to (least): never | modified 2026-12-24T22:39:47.205133 -> 2026-12-24T22:39:47.205133
+REG dpf            max=6570 last=6570 rounds=103 low=0 zero=0 failed=0 | median 314 ms, worst 8502 ms | low from-to (least): never | modified 2026-12-25T03:40:20.048626 -> 2026-12-25T03:40:20.048626
+REG model.wltp     max=104565 last=104565 rounds=103 low=0 zero=0 failed=0 | median 329 ms, worst 2628 ms | low from-to (least): never | modified 2026-12-25T03:35:29.252693 -> 2026-12-25T03:35:29.252693
+REG model.counts   max=104565 last=104565 rounds=103 low=0 zero=0 failed=0 | median 324 ms, worst 4176 ms | low from-to (least): never | modified 2026-12-25T03:35:16.093878 -> 2026-12-25T03:35:16.093878
+REG model.price    max=104565 last=104565 rounds=103 low=0 zero=0 failed=0 | median 306 ms, worst 3053 ms | low from-to (least): never | modified 2026-12-25T03:35:18.689642 -> 2026-12-25T03:35:18.689642
+REG model.recalls  max=3643 last=3643 rounds=103 low=0 zero=0 failed=0 | median 293 ms, worst 2481 ms | low from-to (least): never | modified 2026-12-25T03:40:19.540941 -> 2026-12-25T03:40:19.540941
