@@ -19,9 +19,11 @@ import { client, ask, answer, reason, keyTrouble } from "./claude.mjs";
 export const MODEL = "claude-sonnet-5-5";
 export const MAX_SEARCHES = 24;   // runs of 1.11.2026 used up 12, then 16, before Ototo and the ministry were done
 export const AREAS = ["price", "alerts", "recalls", "ownership", "free_check", "platform", "new_app", "gov", "other"];
-// what was known on the last change of this list (24.10.2026 review, strategy.md); the model reports only what differs from it
+// what was known on the last change of this list (24.12.2026, the strategy thread); the model reports only what differs from it
 export const KNOWN = [
-  "Ototo (iOS only, from June 2026): renewal reminders for test, insurance and licence fee, auto-fills the test date, free for one car with ads",
+  "Ototo (iOS from June 2026, Android since about 1.12.2026): renewal reminders for test, insurance and licence fee, auto-fills the test date by plate, free for one car with ads, a one-time purchase for more cars; no recalls or ownership history yet",
+  "Mispar Rechev (מספר רכב, open-source iOS app, App Store since about August 2026): plate check from data.gov.il, compare, PDF, a saved car with new-recall alerts and a test reminder",
+  "Bizportal (bizportal.co.il, a large news site, read 24.12.2026): free check by plate (make and model, km at the last test, licence validity, ownership history, open recall, marked changes, personal import, two-wheelers) and a recall check by model and year with a plate check; no settlements, value estimate, alerts or saved cars",
   "Autoboom: paid plate report (about 55 ₪), ownership history from 2017, buying help",
   "Carzone (קארזון): plate report before buying, car news",
   "Infocar / the clearing-house price (מחירון): paid price report (about 12 ₪)",
@@ -31,14 +33,14 @@ export const KNOWN = [
   "Balcar (99-149 ₪) and Find-Car (140-280 ₪): paid history reports",
   "Ministry of Transport: open data on data.gov.il; no official app or push for recalls",
 ];
-const OURS = "לוחית (luchit.app, Android + web): free full check by plate, alerts after purchase for recalls, ownership change and the yearly test, no ads.";
+const OURS = "לוחית (luchit.app, Android + web): free full check by plate, alerts after purchase for recalls, ownership change and the yearly test, settlements by model, a value estimate, no ads.";
 
 export function prompt(since) {
   return [
     `You check, once a month, what changed since ${since} in the Israeli apps and services that drivers use to check a car by its licence plate or to get reminders about their car.`,
     `For context, the app this report is for: ${OURS}`,
     "What was known last time:", ...KNOWN.map(k => "- " + k),
-    "Search in this order and finish each before the next: Ototo (two searches at most), the Ministry of Transport (two at most), a NEW Israeli plate-check or car-reminder app (three at most), then the rest. Search the web (Hebrew and English queries; Google Play and the App Store count) for: a new Android or iOS version of any of them, new or removed alerts or reminders, recall or ownership-change alerts, a free tier or a price change, a NEW Israeli plate-check or car-reminder app, and anything the Ministry of Transport launched (an app, recall notifications).",
+    "Search in this order and finish each before the next: Ototo (two searches at most), the Ministry of Transport (two at most), Bizportal's car tools (one at most), a NEW Israeli plate-check or car-reminder app (three at most), then the rest. Search the web (Hebrew and English queries; Google Play and the App Store count) for: a new Android or iOS version of any of them, new or removed alerts or reminders, recall or ownership-change alerts, a free tier or a price change, a NEW Israeli plate-check or car-reminder app, and anything the Ministry of Transport launched (an app, recall notifications).",
     "Report only real changes after " + since + " that you found on a page you searched. Nothing found means no change: never guess, never repeat what is already known above.",
     "Describe each competitor neutrally, as an alternative people choose between.",
     "Answer with JSON only, no other text:",

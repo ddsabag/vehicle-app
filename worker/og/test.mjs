@@ -35,4 +35,10 @@ for (const [mk, md, want] of [["ב מ וו גרמניה", "X3 XDRIVE 30E", "BMW 
 // "unknown" in a register is no colour and no fuel
 for (const [o, want] of [[{ tzeva_rechev: "לבן", sug_delek_nm: "בנזין" }, "בנזין · לבן"], [{ tzeva_rechev: "לא ידוע", sug_delek_nm: "בנזין" }, "בנזין"], [{ tzeva_rechev: " לא ידוע", sug_delek_nm: "לא ידוע קוד 0" }, "בעלויות, טסט, ריקולים, ק״מ ושווי משוער ממאגרי משרד התחבורה"]]) {
   desc = ""; await says({ tokef_dt: day(100), ...o }); ok(desc.split(". ")[0] === want, `preview line: ${JSON.stringify(o)} -> ${desc.split(". ")[0]}`); }
+r = await go("/embed/box/"); { const c = r.headers.get("content-security-policy-report-only"); ok(!/frame-ancestors/.test(c) && /form-action 'self'/.test(c) && /object-src 'none'/.test(c), "the box other sites embed: no rule about frames, the rest of the CSP stays"); }
+r = await go("/"); { const c = r.headers.get("content-security-policy-report-only"); ok(/frame-ancestors 'self';/.test(c) && /worker-src 'self' blob:;/.test(c), "any other page: the frame rule, and the document reader's worker is allowed"); }
+{ let armed = 0; await W.default.fetch(new Request("https://luchit.app/"), {}, { passThroughOnException() { armed++; } }); ok(armed === 1, "an error in the Worker lets the visitor through to the page"); }
+{ const x = await go("/go/fb?c=Kit_7!"); ok(x.status === 302 && x.headers.get("location") === "https://luchit.app/?utm_source=facebook&utm_medium=social&utm_campaign=kit_7", "a short link: the source, and the topic cleaned"); }
+for (const [q, ua] of [["/?plate=7654321&s=txt", "Googlebot/2.1"], ["/?s=txt&plate=7654321", "Mozilla/5.0"], ["/?cmp=W10", "Mozilla/5.0"], ["/?compare=7654321", "bingbot/2.0"], ["/?plate=7654321", "facebookexternalhit/1.1"]]) { r = await go(q, ua); ok(r.headers.get("x-robots-tag") === "noindex", "noindex on " + q + " for " + ua); }
+for (const q of ["/", "/?utm_source=facebook", "/model/camry-488/", "/fuel.json"]) { r = await go(q); ok(!r.headers.has("x-robots-tag"), "no robots header on " + q); }
 console.log(bad ? `og test: ${bad} of ${n} checks FAILED` : `og test ok (${n} checks)`); process.exit(bad ? 1 : 0);
