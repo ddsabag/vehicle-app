@@ -3176,8 +3176,15 @@ const recallPending = r => r.fits !== false && (!!r.fresh || r.reach === "absent
 /* a recall of the car's production year with which no car stands in the per-car list ("nolist"): the list cannot say whether this car was included or
    fixed, only the importer can. The checked line turns amber for it (checkLine), and the buy tab's checks, the buyer card and the
    transfer check say it too (deep audit 12/2026: a 2016 Corolla's airbag recall had a tick in the checks card under an amber line) */
-const unlistedRecalls = D => D.kind === "model" || D.recallUnknown || D.modelRecallsUnknown || D.isCancelled ? []
-  : modelRecallList(D).filter(r => r.fits === true && !recallPending(r) && r.reach === "nolist");
+const unlistedRecalls = D => D.isCancelled ? [] : noListRecalls(D).filter(r => r.fits === true);
+/* the older recalls behind the one calm row of the checked line and of the recalls tab: the ones above, and only when there is none, those that may be of the
+   production year (a neighbouring year, or no build range). So the row and the buy tab say one number: a 2020 Corolla read 3 at the top of its page and 2 in
+   the buy tab (CEO's check, 25.12.2026). A defect with a batch still on its way to the per-car list is said there (pendingRecalls), not here again */
+const noListRecalls = D => {
+  if (D.kind === "model" || D.recallUnknown || D.modelRecallsUnknown) return [];
+  const pend = new Set(pendingRecalls(D).map(recallKey)), may = modelRecallList(D).filter(r => r.fits !== false && !recallPending(r) && r.reach === "nolist" && !pend.has(recallKey(r))), own = may.filter(r => r.fits === true);
+  return own.length ? own : may;
+};
 const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל" : `${u.length} ריקולים לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל`;
 /* One defect is often filed as several recalls, a batch of cars each (the Corolla brake recall of 2026 is 14 RECALL_IDs with one text and one build range),
    so one entry per text and build range stands for all: the one that says the most about this car (the production year in range, a near year, no range,
@@ -3768,14 +3775,23 @@ function syncHist(){
   if (!WEB_HIST) return;
   const home = atHome(), root = home || atLanding(), ours = !!(history.state && history.state.lu); if (home) ARRIVED.on = false;
   try {
-    if (!root && !ours) history.pushState({lu: 1, ...(ARRIVED.on ? {lr: 1} : {})}, "", location.href);
+    if (!root && !ours) { if (!history.state) history.replaceState({lh: 1}, "", location.href); history.pushState({lu: 1, ...(ARRIVED.on ? {lr: 1} : {})}, "", location.href); }
     else if (root && ours) { if (!skipPop) { skipPop = true; history.back(); } }   // one on its way is enough: a second would leave the site
     else if (home) homeUrl();
     else if (root && !(history.state || {}).lr) history.replaceState({lr: 1}, "", location.href);
   } catch {}
 }
+/* an entry with a # and no state is not one of ours (syncHist gives each of them one): the browser made it when the number in the address was changed by
+   hand, or a link to luchit.app/#... was pressed while the page is open, and it loads nothing by itself. What the address names is loaded here; read as
+   Back, it opened nothing and sent a visitor who had come to the car from another page back to that page (25.12.2026) */
+function addrStep(){
+  const h = location.hash.slice(1), s = document.body.dataset.screen;
+  if (cmpOf(h) || /^(cars|alerts)$/.test(h) || digits(h).length > 4) { try { history.replaceState(null, "", location.pathname + location.hash); } catch {} location.reload(); return; }   // without a ?compare= or ?plate= of before
+  syncHist(); if (inCompare) cmpUrl(); else screenUrl(s === "car" && current && current.plate ? current.plate : /^(cars|alerts)$/.test(s) ? s : "");   // a word that is nothing of ours: the screen stays, with its own address
+}
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
+  if (!skipPop && !history.state && location.hash.length > 1) { addrStep(); return; }
   if (skipPop) { skipPop = false; syncHist(); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
   if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
   window.appBack();
@@ -5056,7 +5072,7 @@ function checkLine(D, fr){
   const stlOn = !D.importKind && SETTLEMENTS.length, pw = fr.length ? pendingWords(fr) : null;
   const saved = D.fromCache ? dmy(D.fromCache) : "";
   const thin = recallThin(D), state = pw ? "warn" : saved ? "cached" : D.modelRecallsUnknown ? "partial" : thin ? "thin" : "ok";
-  const noList = D.modelRecallsUnknown ? [] : modelRecallList(D).filter(r => r.fits !== false && !recallPending(r) && r.reach === "nolist");
+  const noList = noListRecalls(D);
   // a recall of the production year with no car list: the data cannot say "checked", only the importer can (data truth 11/2026: airbags, timing chain)
   const unl = !pw && !saved && noList.some(r => r.fits === true);
   const title = pw ? pw.title : unl ? "כדאי לבדוק מול היבואן" : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
@@ -5086,7 +5102,7 @@ function tabRecalls(D){
   const knownOpen = D.kind !== "model" && !D.recallUnknown;   // the ministry's list of unfixed cars answered for this plate
   const fresh = pendingRecalls(D), freshKeys = new Set(fresh.map(recallKey)), known = fits.filter(r => !fresh.includes(r) && !freshKeys.has(recallKey(r))), hz = recallHz(catMetaV);   // one entry per defect: a pending batch stands for it
   // a recall the per-car list does not hold at all says nothing about this plate: never "not open on this car" (recallReach)
-  const noList = knownOpen ? known.filter(r => r.reach === "nolist") : [];
+  const noList = noListRecalls(D);
   const plateView = D.kind !== "model", check = plateView && (fresh.length || D.recallUnknown || D.modelRecallsUnknown);
   // the importer button sits once: in the open-recall card when there is one (asking the importer is what it tells the owner to do), else in the first card that asks for an action
   const btn = importerBtn(D);
@@ -9544,6 +9560,7 @@ window.addEventListener("load", function(){ setTimeout(function(){
   box = document.createElement("div");
   box.innerHTML = '<div class="msg err edge" role="alert" id="notUp"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div><b>לוחית לא נטענה עד הסוף.</b> ' + (app ? 'עדכנו בחנות Google Play את לוחית ואת "Android System WebView", ופתחו שוב.' : 'רעננו את הדף. אם זה חוזר, הדפדפן או מערכת ההפעלה במכשיר הזה ישנים מדי: עדכנו אותם, או פתחו את luchit.app במכשיר אחר.') + '</div><button type="button" class="link-btn">רענון הדף</button>';
   box.lastChild.onclick = function(){ location.reload(); };
+  ["first", "firstRail"].forEach(function(x){ var el = document.getElementById(x); if (el) el.parentNode.removeChild(el); });   // the static first screen answers no press without the script
   while (box.firstChild) out.insertBefore(box.firstChild, faq);
   faq.hidden = false;
   try { off = localStorage.getItem("analyticsOff") === "1"; } catch (e) {}

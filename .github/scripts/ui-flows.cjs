@@ -243,6 +243,7 @@ const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) a
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
 const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
+const hand = (to) => async (p, c) => { await p.evaluate((h) => { location.hash = h; }, to(c)); await p.waitForTimeout(250); await p.waitForLoadState("load"); await p.waitForSelector("#chead .mini-plate, #out .msg:not([aria-busy]), #carsHead, #out .cmp-h", { timeout: 9000 }).catch(() => {}); };   // what the address bar does with a changed #
 const isCar = (plate) => (m, c) => m.screen === "car" && m.carPlate === (plate || c.plate) || `expected the car ${plate || c.plate}, got screen ${m.screen} ${m.carPlate} ${m.msg.slice(0, 50)}`;
 // the "keeps" journey: what is filled in, a page that tells what it did (the toast), and the page opened again
 const KEEP = { nick: "הרכב של אמא", svcKm: 70500, cost: 940, note: "רפידות קדמיות", km: 71200, ins: day(380), fuel: "7.45" };
@@ -578,6 +579,17 @@ const JOURNEYS = [
     ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
     ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
   ] },
+  // web: the address changed by hand while לוחית is open (another car's number, a screen of ours, a word that is nothing): what it names opens, and the address
+  // says what is on the screen. Until 25.12.2026 the first car stayed, or the home page came, under the other car's number
+  { name: "address-hand", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["other-car", hand((c) => other(c)), (m, c) => m.screen === "car" && m.carPlate === other(c) && m.url.endsWith("#" + other(c)) || `another car's number in the address should open it, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["other-tab", tap(".tabs [data-tab=specs]"), (m) => m.screen === "car" || "specs"],
+    ["first-again", hand((c) => c.plate), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `from a third tab the address should open the first car again, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["a-word", hand(() => "abc"), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `a word that is nothing of ours should leave the car and its address, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["my-cars", hand(() => "cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) || `#cars in the address should open הרכבים שלי, got ${m.screen} ${m.url}`],
+    ["compare", hand((c) => `compare=${c.plate},${other(c)}`), async (m, c) => { await c.page.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return n === 2 || `a comparison in the address should open both cars, got ${m.screen} with ${n}`; }],
+  ] },
   // a tablet turned on its side (and back) while on a car page
   { name: "rotate", when: (c) => c.dev.w >= 600 && c.dev.w < 1100, steps: [
     ["check", check(), isCar()],
@@ -834,8 +846,9 @@ async function runDead(browser, dev) {
   const page = await ctx.newPage(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
   if (!(await page.waitForSelector("#notUp", { timeout: 9000 }).catch(() => null))) add("block", "logic", run, step, "the page's script did not run, and the page says nothing about it");
   else {
-    const s = await page.evaluate(() => ({ words: document.getElementById("notUp").innerText, btn: [...document.querySelectorAll("#out .link-btn")].some((b) => b.getClientRects().length), faq: !!document.querySelector("#faqSrc:not([hidden])"), over: document.documentElement.scrollWidth - innerWidth, dead: (window.__calls || []).includes("logError"), box: document.getElementById("notUp").getBoundingClientRect().top < innerHeight }));
-    if (!s.btn || !s.faq || !s.box || (app && !s.dead) || !(app ? /Android System WebView/ : /luchit\.app/).test(s.words)) add("block", "logic", run, step, `the note of a page that did not load is not whole: ${JSON.stringify(s)}`);
+    const s = await page.evaluate(() => ({ words: document.getElementById("notUp").innerText, btn: [...document.querySelectorAll("#out .link-btn")].some((b) => b.getClientRects().length), faq: !!document.querySelector("#faqSrc:not([hidden])"), over: document.documentElement.scrollWidth - innerWidth, dead: (window.__calls || []).includes("logError"),
+      box: document.getElementById("notUp").getBoundingClientRect().bottom < innerHeight - 60, still: ["first", "firstRail"].filter((x) => { const e = document.getElementById(x); return e && [...e.querySelectorAll("*")].some((c) => c.getClientRects().length); }) }));   // 60: the bar at the bottom of the phone. still: the drawn first screen, whose box and rows answer no press here
+    if (!s.btn || !s.faq || !s.box || s.still.length || (app && !s.dead) || !(app ? /Android System WebView/ : /luchit\.app/).test(s.words)) add("block", "logic", run, step, `the note of a page that did not load is not whole: ${JSON.stringify(s)}`);
     if (s.over > 0) add("block", "overflow", run, step, `the note of a page that did not load makes it scroll sideways by ${s.over}px`);
   }
   await ctx.close();

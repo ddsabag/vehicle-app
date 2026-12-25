@@ -1368,7 +1368,11 @@ function compare(c, X, P) {
         // the page lists a recall whose name I could not read as this car's: there may be more of them, so the number has no ceiling here
         const blind = pool2.some(p => p.used && p.x.k === "catalogue"), top = f => blind ? Infinity : cnt(all, [], f) + more(f);
         if (said.some(([n, f]) => n > cnt(all, [], f)) && !blind && more(any)) AMBIG.push(`${c.id} ${sp(R.kinuy_mishari)} ${y}: counts ${odd.filter(x => reach(x.r) === "nolist").slice(0, 4).map(x => `#${x.r.RECALL_ID} DEGEM="${x.r.DEGEM}"`).join(", ")} that my name match does not take`);
-        if (hz && said.length) check(c, "recalls.nolist_count", said.every(([n, f]) => n >= cnt(sure, known, f) && n <= top(f)), said.map(([n]) => n).join(", "), said.map(([, f]) => `${cnt(sure, known, f)} ${blind ? "or more" : "to " + top(f)}`).join(", "), ""); }
+        // the calm row counts the recalls of the production year itself when there are any, else those that may be of it, so the page says one number everywhere
+        // (25.12.2026: a 2020 Corolla read 3 in the checked line and 2 in the buy tab)
+        const inR = (n, f) => n >= cnt(sure, known, f) && n <= top(f), fine = (n, f) => f === yr ? inR(n, yr) : (top(yr) > 0 && inR(n, yr)) || (!cnt(sure, known, yr) && inR(n, any));
+        if (hz && said.length) check(c, "recalls.nolist_count", said.every(([n, f]) => fine(n, f)), said.map(([n]) => n).join(", "), said.map(([, f]) => `${cnt(sure, known, yr) || f === yr ? cnt(sure, known, yr) : cnt(sure, known, any)} ${blind ? "or more" : "to " + top(f === yr || cnt(sure, known, yr) ? yr : any)}`).join(", "), "");
+        if (hz && said.length > 1) check(c, "recalls.nolist_one", new Set(said.map(([n]) => n)).size === 1, said.map(([n]) => n).join(", "), "one number in the checked line, the recalls tab, the buy tab and the transfer check", ""); }
       // 12.11 (full review F3; deep audit 2.11 c004 c016 c065, c031 c062, c003 c027 c063): recall lines that contradict the rows (SOFT until 22.11)
       { const ymN = x => { const m = String(x || "").match(/((?:19|20)\d{2})-(\d{1,2})/); return m ? +m[1] * 12 + +m[2] - 1 : null; };
         const road = ymN(R.moed_aliya_lakvish);
