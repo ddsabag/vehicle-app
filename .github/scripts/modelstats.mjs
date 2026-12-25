@@ -45,6 +45,9 @@ async function scan(id, fields, onRows) {
   return total;
 }
 const norm = s => String(s || "").trim().toUpperCase();
+// the maker's code as a plain number: the two old registers of cancelled cars write it as text with zeros in front ("0413"). Until 25.12.2026 those cars were
+// counted under 161 makers of their own, and a third of all cancelled cars (504,381 of 1,556,350) was in no model's figure: 270 Fabias of 2006 off the road, and there were 915
+const cdOf = x => String(Number(String(x ?? "").trim()) || "");
 const failed = [];   // stages that did not finish: the gate below refuses to publish
 const cohortIds = new Map(), cohorts = [];   // "cd|model|year" -> id
 const idOf = (cd, model, y) => { const k = cd + "|" + model + "|" + y; let i = cohortIds.get(k); if (i === undefined) { i = cohorts.length; cohortIds.set(k, i); cohorts.push({cd, model, y, n: 0, c: 0, kmSum: 0, kmN: 0, own: 0, ownN: 0, rec: 0, fleet: 0, name: ""}); } return i; };
@@ -53,18 +56,26 @@ const idOf = (cd, model, y) => { const k = cd + "|" + model + "|" + y; let i = c
 const plate = new Map();
 log("active: " + await scan(ID.active, "mispar_rechev,tozeret_cd,kinuy_mishari,shnat_yitzur,tozeret_nm,baalut", rows => {
   for (const r of rows) {
-    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari); if (!y || !m || !r.tozeret_cd) continue;
-    const i = idOf(r.tozeret_cd, m, y); cohorts[i].n++; if (/ליסינג|השכר/.test(r.baalut || "")) cohorts[i].fleet++; if (!cohorts[i].name) cohorts[i].name = String(r.tozeret_nm || "").trim();
+    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); if (!y || !m || !cd) continue;
+    const i = idOf(cd, m, y); cohorts[i].n++; if (/ליסינג|השכר/.test(r.baalut || "")) cohorts[i].fleet++; if (!cohorts[i].name) cohorts[i].name = String(r.tozeret_nm || "").trim();
     plate.set(Number(r.mispar_rechev), i);
   }
 }));
-// 2. cars taken off the road (final cancellation)
-for (const id of ID.cancel) try { log("cancel: " + await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur", rows => {
-  for (const r of rows) {
-    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari); if (!y || !m || !r.tozeret_cd) continue;
-    cohorts[idOf(r.tozeret_cd, m, y)].c++;
-  }
-})); } catch (e) { log("cancel FAILED " + e.message); failed.push("cancel " + id); }
+// 2. cars taken off the road (final cancellation). A register whose makers are mostly not those of the cars on the road is written in another way than the code
+// here reads it, and its cars would fall out of the count without a word: that is a failed stage
+const onRoad = new Set(cohorts.map(c => c.cd));
+for (const id of ID.cancel) try {
+  let rows0 = 0, known = 0;
+  const n = await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur", rows => {
+    for (const r of rows) {
+      const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); rows0++; if (onRoad.has(cd)) known++;
+      if (!y || !m || !cd) continue;
+      cohorts[idOf(cd, m, y)].c++;
+    }
+  });
+  log(`cancel: ${n}, ${(known / rows0 * 100).toFixed(1)}% of makers on the road today`);
+  if (known < .9 * rows0) throw new Error(`only ${known} of ${rows0} cars have a maker's code that the active cars have`);
+} catch (e) { log("cancel FAILED " + e.message); failed.push("cancel " + id); }
 // 3. km at the last test (active cars only)
 try { log("tech: " + await scan(ID.tech, "mispar_rechev,kilometer_test_aharon", rows => {
   for (const r of rows) {

@@ -339,6 +339,7 @@ public class SavedCheckWorker extends Worker {
         boolean fleet = own.contains("ליסינג") || own.contains("השכרה");
         int kind = days < 0 && near ? AlertRules.TEST : AlertRules.licence(t1, AlertRules.month(tokef), AlertRules.month(r.optString("moed_aliya_lakvish", "")),
                 "P".equalsIgnoreCase(r.optString("sug_degem", "").trim()), fleet);
+        if (kind == AlertRules.TEST && !near && AlertRules.firstTest(t1, AlertRules.month(tokef), AlertRules.month(r.optString("moed_aliya_lakvish", "")), test == null ? -1 : AlertRules.month(r.optString("mivchan_acharon_dt", "")))) kind = AlertRules.FIRST;
         String what = kind == AlertRules.TEST ? "הטסט לרכב " : "הרישיון של רכב ";   // before the first test only the licence ends, as on the car's page
         boolean shown;
         if (days < 0) {
@@ -357,19 +358,20 @@ public class SavedCheckWorker extends Worker {
 
     /**
      * What this car's renewal needs, by the transport ministry's rules (gov.il "חידוש רישיון רכב"): the fee and the test can be done up to
-     * 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence); a car of 15 years or more needs
+     * 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence, and firstTest for the one after them); a car of 15 years or more needs
      * a brake check at an authorised garage before the test; an open safety recall blocks the renewal. The register may still list a recall that
      * was fixed and not yet reported, so the text says how to settle that.
      */
     static String renewal(int kind, boolean fleet, boolean recall, boolean old, int stage) {
-        boolean feeOnly = kind != AlertRules.TEST;
+        boolean feeOnly = kind == AlertRules.FEE || kind == AlertRules.RULE, first = kind == AlertRules.FIRST;
         StringBuilder t = new StringBuilder();
         if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד לתיקון המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
         if (fleet) t.append("ברכב ליסינג או השכרה החידוש בדרך כלל באחריות החברה, כדאי לוודא מולה. ");
         else if (kind == AlertRules.FEE) t.append("השנה לא נדרש טסט, רק תשלום האגרה. ");
         else if (kind == AlertRules.RULE) t.append("ברכב פרטי חדש אין טסט בשלוש השנים הראשונות (בשנתיים, אם היה רכב ליסינג או השכרה), ומשלמים רק את האגרה. ");
         else if (old) t.append("לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה. ");
-        if (!fleet && !feeOnly && stage != 60) t.append("כדאי לחדש מראש: טסט ותשלום האגרה.");
+        if (!fleet && first && stage == 60) t.append("הפעם נדרש גם הטסט הראשון. ");
+        if (!fleet && !feeOnly && stage != 60) t.append(first ? "כדאי לחדש מראש: הטסט הראשון ותשלום האגרה." : "כדאי לחדש מראש: טסט ותשלום האגרה.");
         if (stage == 60) t.append(feeOnly ? "אפשר לשלם את האגרה כבר עכשיו, החל מ-60 יום לפני תום התוקף." : "אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.");
         return t.toString().trim();
     }

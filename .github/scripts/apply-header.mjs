@@ -5,7 +5,7 @@ import fs from "node:fs"; import path from "node:path";
 import {siteHeader, PF_INPUT} from "./site-footer.mjs";
 const CUR = /<style>header\.top\{[\s\S]*?<\/header>/;
 let h = 0, p = 0;
-for (const f of ["privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", "about/index.html"]) {
+for (const f of ["privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", "about/index.html", "sources/index.html"]) {
   let s = fs.readFileSync(f, "utf8");
   if (CUR.test(s)) s = s.replace(CUR, () => siteHeader({base: "/"}));
   else {

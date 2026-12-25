@@ -23,8 +23,8 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), ro
 const says = async o => { car = { mispar_rechev: 1, tozeret_nm: "קיה", kinuy_mishari: "PICANTO", sug_degem: "P", ...o }; title = ""; await go("/?plate=4444444", "WhatsApp/2.23"); return title.replace(/^.*? · /, ""); };
 for (const [o, want] of [
   [{ moed_aliya_lakvish: road(6), tokef_dt: day(180), mivchan_acharon_dt: day(-185) }, /^רישיון בתוקף עד \d\d\/\d\d$/], [{ moed_aliya_lakvish: road(14), tokef_dt: day(-60) }, /^הרישיון לא בתוקף$/],
-  [{ moed_aliya_lakvish: road(13), tokef_dt: day(-2) }, /^לא ברור אם הרישיון חודש$/], [{ moed_aliya_lakvish: road(30), tokef_dt: day(180) }, /^טסט בתוקף עד/], [{ moed_aliya_lakvish: road(80), tokef_dt: day(100) }, /^טסט בתוקף עד/],
-  [{ moed_aliya_lakvish: road(6), tokef_dt: day(180), sug_degem: "M" }, /^טסט בתוקף עד/], [{ tokef_dt: day(180) }, /^טסט בתוקף עד/], [{ moed_aliya_lakvish: road(40), tokef_dt: day(-90) }, /^הטסט לא בתוקף$/]]) {
+  [{ moed_aliya_lakvish: road(13), tokef_dt: day(-2) }, /^לא ברור אם הרישיון חודש$/], [{ moed_aliya_lakvish: road(30), tokef_dt: day(180) }, /^רישיון בתוקף עד/], [{ moed_aliya_lakvish: road(30), tokef_dt: day(180), mivchan_acharon_dt: day(-190) }, /^טסט בתוקף עד/], [{ moed_aliya_lakvish: road(50), tokef_dt: day(100) }, /^טסט בתוקף עד/], [{ moed_aliya_lakvish: road(80), tokef_dt: day(100) }, /^טסט בתוקף עד/],
+  [{ moed_aliya_lakvish: road(6), tokef_dt: day(180), sug_degem: "M" }, /^טסט בתוקף עד/], [{ tokef_dt: day(180) }, /^טסט בתוקף עד/], [{ moed_aliya_lakvish: road(40), tokef_dt: day(-90) }, /^הרישיון לא בתוקף$/], [{ moed_aliya_lakvish: road(40), tokef_dt: day(-90), mivchan_acharon_dt: day(-455) }, /^הטסט לא בתוקף$/]]) {
   const t = await says(o); ok(want.test(t), `preview: ${JSON.stringify(o)} -> ${t}`); }
 // the makers' names are the page's own: the same lines, and a few cars whose first word alone was nobody's name
 const { readFileSync } = await import("node:fs"), read = f => readFileSync(new URL(f, import.meta.url), "utf8"), page0 = read("../../index.html");

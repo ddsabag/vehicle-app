@@ -90,12 +90,14 @@ function licKind(tokef, test) {
   return ex >= today ? "ok" : t !== null && t >= ex - LIC_NEAR && t >= today - LIC_FRESH ? "renew" : ex >= today - LIC_LAG ? "lag" : "bad";
 }
 /* A private car's first test comes three years after it went on the road; until then only the fee is paid, so the day its licence ends is not a
-   test's (firstTest in index.html, which knows a lease, a rental or a taxi from registers a preview does not ask). "The licence" is true for those
-   too, so a preview says it for every such car: a licence that ends more than two months before the third anniversary, with no test close to its end */
+   test's (firstTest and licState in index.html, which also know a lease, a rental or a taxi from registers a preview does not ask). "The licence" is
+   true for those too, so a preview says it for every such car that had no test of its own so far: the register writes the registration day as the
+   "last test" of a car that had none, and a licence that ends 47 months or more after the on-road month means a test that the register does not hold */
 function licWord(v) {
   const r = String(v.moed_aliya_lakvish ?? "").match(/^(\d{4})-?(\d{1,2})/), ex = regDay(v.tokef_dt), t = regDay(v.mivchan_acharon_dt);
   if (!r || +r[1] < 1950 || +r[2] < 1 || +r[2] > 12 || ex === null || String(v.sug_degem ?? "").trim().toUpperCase() !== "P") return "טסט";
-  return ex < Date.UTC(+r[1] + 3, +r[2] - 3, 1) / 864e5 && !(t !== null && t >= ex - LIC_NEAR && ex < ilToday()) ? "רישיון" : "טסט";
+  const month = n => Date.UTC(+r[1], +r[2] - 1 + n, 1) / 864e5, tested = t !== null && Math.abs(t - month(0)) >= 60;
+  return !tested && ex < month(47) ? "רישיון" : "טסט";
 }
 
 /* the car and its most important finding: off the road, test expired or not yet seen renewed, open recall, or the test date. A preview stays in
