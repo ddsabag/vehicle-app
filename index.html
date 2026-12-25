@@ -4602,8 +4602,7 @@ function docDates(text){
 // the expiry among them: the latest date from today up to 11 years ahead (a driving licence runs 10 years)
 const expGuess = dates => { const t = today0(), a = ymdOf(t), b = ymdOf(new Date(t.getFullYear() + 11, t.getMonth(), t.getDate())); return dates.filter(s => s >= a && s <= b).sort().pop() || ""; };
 async function ocrDigits(canvas){
-  await loadScript(LIBS.ocr);
-  const w = await window.Tesseract.createWorker("eng", 1, OCR_PATHS);
+  const w = await ocrWorker();
   try { await w.setParameters({tessedit_char_whitelist: "0123456789/.-", tessedit_pageseg_mode: "11"}); return (await w.recognize(canvas)).data.text || ""; }
   finally { w.terminate().catch(() => {}); }
 }
@@ -4614,8 +4613,8 @@ async function docText(rec){
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return {kind: "photo", text: await ocrDigits(c)};
   }
-  await loadScript(LIBS.pdfjs);
-  const lib = window.pdfjsLib, port = pdfPort();
+  const [file] = await Promise.all([sealed(PDFJS_WORKER), loadScript(LIBS.pdfjs)]);
+  const lib = window.pdfjsLib, port = pdfPort(file);
   lib.GlobalWorkerOptions.workerPort = port.w;
   const task = lib.getDocument({data: new Uint8Array(await rec.blob.arrayBuffer()), isEvalSupported: false});
   const pdf = await Promise.race([task.promise, port.dead]).catch(e => { task.destroy().catch(() => {}); throw e; });
@@ -4629,12 +4628,12 @@ async function docText(rec){
     return {kind: "pdf_ocr", text: await ocrDigits(c)};
   } finally { pdf.destroy().catch(() => {}); }
 }
-// the PDF reader's worker, started once from a same-origin blob (a worker cannot start from another origin). When its file cannot load,
+// the PDF reader's worker, started once from the page's memory (a worker cannot start from another origin). When it cannot start,
 // pdf.js would wait for it forever: the reading ends at once instead, and the next one starts a new worker.
 let pdfW = null;
-function pdfPort(){
+function pdfPort(file){
   if (pdfW) return pdfW;
-  const w = new Worker(URL.createObjectURL(new Blob([`importScripts("${PDFJS_WORKER}");`], {type: "text/javascript"})));
+  const w = new Worker(file);
   const me = pdfW = {w, dead: new Promise((_, no) => w.addEventListener("error", e => { e.preventDefault(); if (pdfW === me) pdfW = null; w.terminate(); no(new Error("pdf worker")); }, {once: true}))};
   me.dead.catch(() => {});
   return me;
@@ -6973,12 +6972,27 @@ const LIBS = {
   ocr: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
   pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
 };
+/* The readers' own files run in a worker, where the fingerprint of a script tag does not reach. Each is asked for with its fingerprint (the browser refuses
+   a file that changed) and started from the page's memory, so nothing that came from outside runs unchecked beside the car's documents (25.12.2026) */
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-const OCR_PATHS = {
-  workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",
-  corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",
-  langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int",
+const OCR_WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js";
+const OCR_CORE = "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-lstm.wasm.js", OCR_CORE_SIMD = "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js";
+const SEALS = {
+  [PDFJS_WORKER]: "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2",
+  [OCR_WORKER]: "sha384-zxn+VqofFzXpH99dUb3fa4ywoSBQJPy6/6oEaJHPlblZXr53a0g1Jl6720vgSzB7",
+  [OCR_CORE]: "sha384-EKWY5JDwphQoyxhvYU7eaCcyQ0EdV6fZK3L2vzfZcv2ichRdNd6pSnyWPNv6fMuR",
+  [OCR_CORE_SIMD]: "sha384-YM1G+zaWYy9VSRP2C101LCgzh7n3Hqb6OEm9qDoZYgCADsni3nnECskC3WialQB7",
 };
+const sealedFiles = {};
+const sealed = u => sealedFiles[u] || (sealedFiles[u] = fetch(u, {integrity: SEALS[u]}).then(r => r.ok ? r.blob() : Promise.reject(new Error("load " + u)))
+  .then(b => URL.createObjectURL(new Blob([b], {type: "text/javascript"}))).catch(e => { delete sealedFiles[u]; reportErr("lib_load"); throw e; }));
+// the engine's file for this phone, picked the way tesseract.js picks it: with the fast instructions (SIMD) or without
+const simdOk = () => { try { return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); } catch { return false; } };
+async function ocrWorker(){
+  const [, workerPath, core] = await Promise.all([loadScript(LIBS.ocr), sealed(OCR_WORKER), sealed(simdOk() ? OCR_CORE_SIMD : OCR_CORE)]);
+  return window.Tesseract.createWorker("eng", 1, {workerPath, workerBlobURL: false, corePath: core + "#js",   // it takes a file, not a folder, only by an address that ends in js
+    langPath: "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int"});
+}
 const LIB_FALLBACK = {pdf: "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js", qr: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"};
 const LIB_SRI = {"qr": "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", "img": "sha384-Tha/42qsYmpYmQ07pX+nJzkKumO0BzKJxK/uzVc7xyBQxVCUgQBhQIG8L7vXK+9C", "pdf": "sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/", "ocr": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F", "pdfjs": "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e"};
 const scriptCache = {};
@@ -7821,7 +7835,7 @@ async function plateFromPhoto(file){
   try {
     const [img] = await Promise.all([loadImage(file), loadScript(LIBS.ocr)]);
     const {crops, whole} = plateCanvases(img);
-    worker = await window.Tesseract.createWorker("eng", 1, OCR_PATHS);
+    worker = await ocrWorker();
     await worker.setParameters({tessedit_char_whitelist: "0123456789-"});
     const read = async (c, mode) => { await worker.setParameters({tessedit_pageseg_mode: mode}); const {data} = await worker.recognize(c); return [pickPlate(data.text), !c.cut && PLATE_TEXT.test(data.text.trim()) && (data.confidence || 1)]; };
     // a car opens by itself only from a number read on the plate, surely or twice. Any other number waits in the field for a look: one wrong digit is another person's car
