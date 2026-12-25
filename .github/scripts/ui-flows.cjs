@@ -334,16 +334,26 @@ const JOURNEYS = [
   // a tab opens at its first line, also when it is pressed from the middle of another one: the row of tabs sticks to the top, so to the browser it is already in place (25.12.2026)
   { name: "tab-start", steps: [
     ["check", check(), isCar()],
-    ["from-below", async (p, c) => {
+    ...[["from-below", ["specs", "buy", "file"]], ["and-again", ["specs"]]].map(([step, list]) => [step, async (p, c) => {   // a tab once in a step: one press, one event (analytics-flows)
       c.bad = [];
-      for (const t of ["specs", "buy", "file", "specs"]) {
+      for (const t of list) {
         const b = p.locator(`.tabs [data-tab=${t}]`); if (!(await b.count())) continue;
         await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(150); await b.click(); await p.waitForTimeout(600);
-        const r = await p.evaluate(() => { const e = document.querySelector(".tabs"), bar = parseFloat(getComputedStyle(e).top) || 0, y = scrollY; e.style.position = "static"; const at = e.getBoundingClientRect().top + y - bar; e.style.position = ""; return { y: Math.round(y), at: Math.round(Math.max(0, Math.min(at, document.documentElement.scrollHeight - innerHeight))) }; });
-        if (Math.abs(r.y - r.at) > 3) c.bad.push(`the tab ${t}, pressed from below, should open at its first line (${r.at}), and the page stands at ${r.y}`);
+        const r = await p.evaluate(() => { const e = document.querySelector(".tabs"), bar = parseFloat(getComputedStyle(e).top) || 0, y = scrollY; e.style.position = "static"; const at = e.getBoundingClientRect().top + y - bar; e.style.position = ""; return { y: Math.round(y), at: Math.round(Math.max(0, Math.min(at, document.documentElement.scrollHeight - innerHeight))), old: !URL.canParse }; });
+        // Linux's build of the engine of iOS 15.4 loses count of its place when a long page becomes short, and every jump after that, also a plain scrollTo of the test, stops too high. There: not in the tab's middle
+        if (ENGINE === "webkit" && r.old ? r.y > r.at + 3 : Math.abs(r.y - r.at) > 3) c.bad.push(`the tab ${t}, pressed from below, should open at its first line (${r.at}), and the page stands at ${r.y}`);
       }
-    }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`],
+    }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`]),
   ] },
+  // the app: a car opened from the middle of a list, and Back: the list stands where it was left ("התראות" came back at its top until 25.12.2026)
+  { name: "list-place", app: true, only: "many", steps: ["cars", "alerts"].flatMap((n) => [
+    [n, nav(n), (m) => m.screen === n || n],
+    [`${n}-open`, async (p, c) => {
+      c.left = await p.evaluate(() => { scrollTo(0, 260); const b = [...document.querySelectorAll("#out [data-open]")].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 100 && r.bottom < innerHeight - 90; }), y = Math.round(scrollY); if (b) b.click(); return b ? y : -1; });
+      await settle(p);
+    }, (m, c) => c.left < 0 ? `no car to open in the middle of ${n}` : m.screen === "car" || `a car from the middle of ${n}: ${m.screen}`],
+    [`${n}-back`, back, (m, c) => m.screen === n && Math.abs(m.y - c.left) < 40 || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
+  ]) },
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
   { name: "plus", steps: [
     ["check", check(), isCar()],
@@ -564,7 +574,7 @@ const JOURNEYS = [
       await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
       // from the car to another page of ours and back. An older Safari then sends a popstate of its own, on the same entry: nobody stepped back, the car stays (25.12.2026)
       await arrive(); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/terms/"; document.body.append(a); a.click(); }); await p.waitForURL(/\/terms\//); await p.goBack(); await settle(p);
-      await p.evaluate(() => dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);
+      await p.evaluate(() => window.__pops || dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);   // the engine of iOS 15.4 has sent its own already
       const on = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (on !== "car overview") c.bad.push(`back from the terms page the car should stand, got ${on}`); else await leaves("after the terms page and back");
       await arrive();
     }, (m, c) => m.screen === "car" && m.carPlate === "4444444" ? noneBad(m, c) : `the link should open 4444444, got ${m.screen} ${m.carPlate}`],
@@ -789,6 +799,7 @@ async function openCtx(browser, dev, theme, stateName, J) {
     // every toast the page shows, for told(): the page clears each one after 2.2 s
     window.__toasts = [];
     document.addEventListener("DOMContentLoaded", () => { const t = document.getElementById("toast"); if (t) new MutationObserver(() => { const s = t.textContent.trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, characterData: true, subtree: true }); });
+    window.__pops = 0; addEventListener("popstate", () => { window.__pops++; });
     window.__fx = 0; const fx = () => { window.__fx++; };
     window.__calls = [];
     if (app) window.AndroidApp = Object.fromEntries(bridge.map((n) => [n, (...a) => { window.__calls.push(n); if (!quiet.includes(n)) fx(); return n === "alertsState" ? "on" : n === "readClipboard" ? "" : n === "systemDark" ? matchMedia("(prefers-color-scheme: dark)").matches : undefined; }]));
@@ -908,7 +919,7 @@ async function runPhoto(browser, dev) {
       x.fillStyle = of(15, 60, 160); x.fillRect(-260, -55, 42, 110); x.fillStyle = of(15, 15, 15); x.font = "bold 92px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("44-444-44", 22, 6); return c; };
     // the marks in a cut: runs of columns that hold ink. A sliver of the strip or of the frame touches the edge, a digit does not
     window.marks = (c) => { const pad = 24, w = c.width - pad * 2, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, runs = []; let from = -1; for (let x = 0; x <= c.width; x++) { let k = 0; if (x < c.width) for (let y = 0; y < c.height; y++) if (!d[(y * c.width + x) * 4]) k++; if (k > 1 && from < 0) from = x; if (k <= 1 && from >= 0) { runs.push([from - pad, x - pad]); from = -1; } } const edge = runs.filter(([a, b]) => a < 3 || b > w - 3).length; return { cut: c.cut, digits: runs.length - edge, edge }; };
-    scriptCache[LIBS.ocr] = Promise.resolve();
+    scriptCache[LIBS.ocr] = Promise.resolve(); for (const u of [OCR_WORKER, OCR_CORE, OCR_CORE_SIMD]) sealedFiles[u] = Promise.resolve("about:blank");   // the reader's own files come from the network too
     window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => ({ data: window.said.length > 1 ? window.said.shift() : window.said[0] }) }) };
   });
   // the cut of a plate holds its seven digits and two dashes, and nothing of the blue strip or the frame
@@ -980,7 +991,7 @@ function judgeRun(run, seen, w) {
   }
   // the screen titles of the tabs ("הרכבים שלי", "התראות"): same place and size on both, like the bar
   for (const vw of new Set(seen.map((s) => s.vw))) {
-    const ts = seen.filter((s) => s.vw === vw && s.title && s.title.kind === "vhead" && !s.sheet), ref = ts[0];
+    const ts = seen.filter((s) => s.vw === vw && s.title && s.title.kind === "vhead" && !s.sheet && s.y < 3), ref = ts[0];   // a list come back to in its middle has its title above the screen
     for (const s of ts.slice(1)) if (s.screen !== ref.screen && (Math.abs(s.title.r[1] - ref.title.r[1]) > 2 || s.title.fs !== ref.title.fs || (w < 700 && Math.abs((s.title.r[0] + s.title.r[2]) - (ref.title.r[0] + ref.title.r[2])) > 2)))
       add("warn", "title-moved", run, s.step, `the screen title moves between ${ref.screen} and ${s.screen}: ${JSON.stringify(ref.title.r)} ${ref.title.fs} → ${JSON.stringify(s.title.r)} ${s.title.fs}`);
   }

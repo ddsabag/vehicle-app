@@ -4941,14 +4941,15 @@ document.addEventListener("click", ev => {
   const el = $("#cfHist"); if (el) el.innerHTML = fileHist(current, cfDocs);
 });
 /* A tab opens at its first line. The row of tabs sticks to the top of the screen, so to the browser it is already in place and scrolling to it did nothing:
-   a press from the middle of one tab landed in the middle of the next (25.12.2026). From below its own place: at once. From above it: a soft scroll, as before */
-function toTabs(){
+   a press from the middle of one tab landed in the middle of the next (25.12.2026). From below its own place: at once. From above it: a soft scroll, as before.
+   from: where the reader stood at the press, for a short tab in the place of a long one has already moved the page */
+function toTabs(from){
   const t = $(".tabs"); if (!t) return;
-  const bar = parseFloat(getComputedStyle(t).top) || 0, y = window.scrollY;
+  const bar = parseFloat(getComputedStyle(t).top) || 0;
   t.style.position = "static";
-  const to = Math.max(0, y + t.getBoundingClientRect().top - bar);
+  const to = Math.max(0, window.scrollY + t.getBoundingClientRect().top - bar);
   t.style.position = "";
-  window.scrollTo({top: to, behavior: to < y ? "auto" : "smooth"});
+  window.scrollTo({top: to, behavior: from > to ? "auto" : "smooth"});
 }
 /* open the car's file: mark it as the owner's, save it when it is not saved yet, and go to the file tab. from: overview, menu or home */
 function openFile(D, from){
@@ -4962,7 +4963,7 @@ function openFile(D, from){
   }
   // bought: the car is the owner's now, no longer a candidate with an asking price
   if (from === "bought") { const list = store.get("savedVehicles"), it = list.find(x => x.plate === D.plate); if (it && it.ask) { delete it.ask; store.set("savedVehicles", list); } }
-  currentTab = "file"; renderResult(); focusResult(); toTabs();
+  const y = window.scrollY; currentTab = "file"; renderResult(); focusResult(); toTabs(y);
   toast("נפתח תיק לרכב. מה שתרשמו נשמר " + KEPT_FILE);
 }
 $("#out").addEventListener("click", ev => {
@@ -6890,7 +6891,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {} renderCompare(); return; }
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
-  if (b.dataset.tab) { const again = currentTab === b.dataset.tab; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(); return; }
+  if (b.dataset.tab) { const again = currentTab === b.dataset.tab, y = window.scrollY; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(y); return; }
   const act = b.dataset.act;
   if (act === "share") { shareOne(b.dataset.from || (b.closest(".ch-menu") ? "menu" : "head")); return; }
   if (act === "pdfReport" || act === "bizPdfReport") { closeCarMenu(); sharePdf(current, act === "bizPdfReport"); return; }
@@ -8156,7 +8157,7 @@ function leaveCar(){
   try { history.replaceState(history.state, "", location.pathname); } catch {}
   if (lb) { renderBulk(); window.scrollTo({top: lb.y}); }
   else if (view === "cars") { renderCars(); window.scrollTo({top: carsY}); }
-  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: 0}); }
+  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: carsY}); }
   else goHome();
 }
 document.getElementById("bnav").addEventListener("click", ev => { const b = ev.target.closest("[data-nav]"); if (b) navTo(b.dataset.nav); });
@@ -8433,7 +8434,6 @@ $("#out").addEventListener("click", ev => {
     const m = calSentGet(); m[s.plate] = {d: s.tokef, t: Date.now()}; try { localStorage.setItem("calSent", JSON.stringify(m)); } catch {}
     setTimeout(refreshView, 400); return; }
   if (b.dataset.alerts && document.body.dataset.screen === "alerts") { ev.stopImmediatePropagation(); try { alertsAsk(); } catch {} setTimeout(refreshView, 300); return; }
-  if (b.dataset.open && (document.body.dataset.screen === "cars")) carsY = window.scrollY;
   if (!a) return;
   if (a === "fileHome") { ev.stopImmediatePropagation(); fileIntent = true; addIntent = false; intentAt = Date.now(); window.scrollTo({top: 0, behavior: "smooth"}); $("#plate").focus(); toast("מקלידים את מספר הרישוי של הרכב שלכם, והתיק שלו ייפתח מיד אחרי הבדיקה"); return; }
   // "+" (and "בדיקת רכב" on an empty list) is a new car: an empty plate field with the cursor in it, never the car left on the search tab.
@@ -9118,7 +9118,8 @@ function loadMagazine(){
   }).catch(() => {});
 }
 
-function run(p){ lookup(p).catch(err => {
+function run(p){ if (/^(cars|alerts)$/.test(document.body.dataset.screen)) carsY = window.scrollY;   // the list is come back to where it was left
+  lookup(p).catch(err => {
   reportErr("lookup_failed");
   const net = /HTTP|timeout|Failed to fetch|NetworkError|Load failed|JSON|Unexpected token/i.test(String(err && err.message));
   // a lookup that throws (often while drawing the page) is otherwise missing from every count
