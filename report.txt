@@ -1,0 +1,294 @@
+[1s] active register: 4202935 rows, this part 1050733 to 2101467
+[82s] read 1050734 rows, 37 questions
+[91s] two-wheeler: 194765 in the register, 35 taken
+[95s] truck: 124939 in the register, 35 taken
+[101s] bus: 40674 in the register, 35 taken
+[120s] trailer: 148584 in the register, 35 taken
+[141s] tractor: 65595 in the register, 35 taken
+[145s] work vehicle: 4666 in the register, 35 taken
+[149s] heavy, commercial: 30767 in the register, 35 taken
+[153s] heavy, private: 11392 in the register, 35 taken
+[156s] inactive: 616480 in the register, 35 taken
+[161s] inactive, no model code: 1442980 in the register, 35 taken
+[178s] off the road, from 2017: 1247961 in the register, 35 taken
+[195s] off the road, 2010 to 2016: 670293 in the register, 35 taken
+[205s] off the road, 2000 to 2009: 499791 in the register, 35 taken
+[208s] taxi of today: 23026 in the register, 35 taken
+[211s] public bus of today: 24254 in the register, 35 taken
+[215s] licence deposited: 2876 in the register, 35 taken
+[224s] deposited by a dealer: 132 in the register, 34 taken
+[248s] police or safety patrol: 125 in the register, 35 taken
+[264s] public, off for good: 3352 in the register, 35 taken
+[267s] personal import: 27438 in the register, 35 taken
+[272s] first owner: rental: 97659 in the register, 35 taken
+[278s] first owner: lease: 699706 in the register, 35 taken
+[284s] first owner: lease and rental: 935 in the register, 35 taken
+[291s] first owner: driving school: 8297 in the register, 35 taken
+[311s] first owner: the state: 3629 in the register, 35 taken
+[326s] first owner: diplomat: 616 in the register, 35 taken
+[331s] first owner: tours: 655 in the register, 35 taken
+[336s] used personal import, in the tests register: 8078 in the register, 35 taken
+[343s] a company in the ownership log: 206779 in the register, 35 taken
+[355s] a dealer in the ownership log: 1210362 in the register, 28 taken
+[363s] changed structure: 25032 in the register, 35 taken
+[383s] changed colour: 5764 in the register, 35 taken
+[389s] changed tyres: 18211 in the register, 35 taken
+[396s] gas system added: 1748 in the register, 35 taken
+[400s] open recall: 127894 in the register, 35 taken
+[407s] disabled badge: 632205 in the register, 35 taken
+[416s] particle filter: 6570 in the register, 35 taken
+[416s] chosen: 2062 cars (250 blind)
+[416s]   private: 868726 in this part, 35 taken
+[416s]   plug-in: 43848 in this part, 35 taken
+[416s]   new, from 2024: 214741 in this part, 35 taken
+[416s]   electric: 63972 in this part, 35 taken
+[416s]   20 to 40 months on the road: 111749 in this part, 35 taken
+[416s]   commercial: 43894 in this part, 35 taken
+[416s]   owner now: ליסינג: 75217 in this part, 35 taken
+[416s]   old, before 2017: 368740 in this part, 35 taken
+[416s]   owner now: חברה: 45600 in this part, 35 taken
+[416s]   owner now: השכרה: 10536 in this part, 35 taken
+[416s]   white diesel with an instruction: 26299 in this part, 35 taken
+[416s]   owner now: סוחר: 18615 in this part, 35 taken
+[416s]   no instruction, on the road in 2012: 13090 in this part, 35 taken
+[416s]   no instruction, a former taxi by the rule: 3957 in this part, 35 taken
+[416s]   no instruction, not by the rule: 159 in this part, 35 taken
+[432s] active: rows for 1342 of the cars; 357 questions
+[448s] moto: rows for 36 of the cars; 368 questions
+[456s] heavy: rows for 344 of the cars; 379 questions
+[464s] inactive: rows for 57 of the cars; 390 questions
+[477s] inactive2: rows for 44 of the cars; 401 questions
+[494s] cancel: rows for 82 of the cars; 412 questions
+[517s] cancel2010: rows for 35 of the cars; 434 questions
+[537s] cancel2000: rows for 35 of the cars; 456 questions
+[556s] public: rows for 244 of the cars; 467 questions
+[570s] import: rows for 82 of the cars; 478 questions
+[586s] cont: rows for 1342 of the cars; 489 questions
+[596s] tech: rows for 973 of the cars; 500 questions
+[609s] owners: rows for 973 of the cars; 511 questions
+[619s] recall: rows for 44 of the cars; 522 questions
+[631s] tag: rows for 191 of the cars; 533 questions
+[646s] dpf: rows for 39 of the cars; 544 questions
+[675s] model wltp: 104565 rows read, 1082 of 1089 codes; 555 questions
+[679s] model price: 104565 rows read, 1082 of 1089 codes; 559 questions
+[684s] model counts: 104565 rows read, 1082 of 1089 codes; 563 questions
+[686s] store: 14 MB, 3643 recalls, 567 questions in all
+[686s] opening the cars: 7 at a time, 69 minutes
+[1925s] job 5: exit 0
+[1927s] job 4: exit 0
+[1930s] job 6: exit 0
+[1930s] job 2: exit 0
+[1931s] job 3: exit 0
+[1934s] job 0: exit 0
+[1935s] job 1: exit 0
+
+===== part 1 of 4: 2062 real cars opened of 2062, 0 lines to look at, 32 minutes
+buyer.checks_rows              checked 2062
+buyer.no_block                 checked 1910
+buyer.no_block_tag             checked 900
+buyer.no_red_flags             checked 1910
+buyer.no_red_flags_tag         checked 900
+buyer.partial_said             checked 1910
+buyer.sum_said                 checked 1910
+buyer.transfer_rows            checked 1910
+counts.model_year_active       checked 509
+dates.cancelled                checked 152
+dates.known                    checked 2062
+dates.last_test                checked 1181
+dates.licence                  checked 1478
+dates.settlements              checked 1828
+fee.borrowed_note              checked 1333
+fee.licence                    checked 2062
+identity.buy_steps             checked 1910
+identity.colour                checked 2062
+identity.drive_pill            checked 2062
+identity.engine_cc             checked 2062
+identity.engine_number         checked 2062
+identity.fuel                  checked 2062
+identity.make                  checked 2062
+identity.model                 checked 2062
+identity.plate_card            checked 2062
+identity.sub_line              checked 2062
+identity.title_make            checked 2062
+identity.title_model           checked 2062
+identity.trim                  checked 2062
+identity.tyre_life             checked 1910
+identity.vin                   checked 2062
+identity.vin_place             checked 1887
+identity.year                  checked 2062
+insight.age                    checked 2062
+insight.age_cancelled          checked 152
+insight.changes                checked 2062
+insight.first_use              checked 2062
+insight.import                 checked 2062
+insight.km                     checked 1910
+insight.known                  checked 2062
+insight.level                  checked 1761
+insight.new_owner              checked 2062
+insight.owners_pace            checked 2062
+insight.rental_advice          checked 133
+insight.safety_high            checked 2062
+insight.safety_low             checked 2062
+insight.was_public             checked 2062
+km.last_test                   checked 2062
+km.odd                         checked 2062
+km.per_year                    checked 2062
+message.partial_data           checked 2062
+mods.checks_line               checked 2062
+mods.gapam_ind                 checked 2062
+mods.sentence                  checked 973
+mods.shinui_mivne_ind          checked 2062
+mods.shinui_zmig_ind           checked 2062
+mods.shnui_zeva_ind            checked 2062
+owners.current_no_log          checked 674
+owners.durations               checked 973
+owners.first_owner             checked 2062
+owners.hands                   checked 2062
+owners.hands_pill              checked 2062
+owners.insight_company_now     checked 973
+owners.insight_dealer_now      checked 2062
+owners.insight_lease           checked 973
+owners.insight_new_dealer      checked 973
+owners.insight_rental          checked 973
+owners.insight_short_lease     checked 973
+owners.insight_spans           checked 239
+owners.insight_was_dealer      checked 973
+owners.now_line                checked 973
+owners.past_note               checked 2062
+owners.timeline                checked 2062
+price.borrowed_note            checked 1392
+price.list                     checked 2062
+recalls.also_checked           checked 328
+recalls.buyer_unlisted         checked 265
+recalls.check_line             checked 2062
+recalls.checked_unlisted       checked 1087
+recalls.checks_row             checked 1910
+recalls.checks_unlisted        checked 265
+recalls.hv_on_plain            checked 1048
+recalls.importer               checked 279
+recalls.line_honest            checked 1582
+recalls.line_rows              checked 1582
+recalls.model_count            checked 1472
+recalls.model_extra            checked 1472
+recalls.model_fits             checked 414
+recalls.model_missing          checked 1451
+recalls.nolist_count           checked 396
+recalls.nolist_said            checked 1399
+recalls.open                   checked 2062
+recalls.open_age               checked 44
+recalls.open_banner            checked 2062
+recalls.open_block             checked 44
+recalls.open_contact           checked 46
+recalls.open_date              checked 48
+recalls.open_text              checked 48
+recalls.pending_after_road     checked 400
+recalls.pending_banner         checked 1472
+recalls.pending_count          checked 279
+recalls.pending_listed         checked 414
+recalls.pending_new            checked 279
+recalls.row_year               checked 279
+recalls.tab_count              checked 2062
+recalls.tab_shown              checked 2062
+recalls.thin_check             checked 2018
+recalls.thin_line              checked 1219
+recalls.thin_rows              checked 1582
+recalls.transfer_possible      checked 466
+recalls.transfer_words         checked 1910
+recalls.unlisted_true          checked 152
+road.first_date                checked 2062
+road.first_registration        checked 2062
+service.interval               checked 822
+service.next                   checked 334
+settlements.consistent         checked 2062
+settlements.expected           checked 1828
+settlements.import_line        checked 82
+settlements.scope              checked 234
+settlements.text               checked 284
+specs.axles                    checked 2062
+specs.borrowed_note            checked 2062
+specs.borrowed_row             checked 2
+specs.co2                      checked 2062
+specs.consumption              checked 2062
+specs.consumption_note         checked 3232
+specs.dpf                      checked 2062
+specs.drive                    checked 2062
+specs.engine_model             checked 2062
+specs.equipment                checked 2062
+specs.gearbox                  checked 2062
+specs.green                    checked 2062
+specs.importer                 checked 2062
+specs.load                     checked 2062
+specs.merkav                   checked 2062
+specs.mispar_dlatot            checked 2062
+specs.mispar_kariot_avir       checked 2062
+specs.pollution_group          checked 2062
+specs.pollution_note           checked 1256
+specs.power                    checked 2062
+specs.power_unit               checked 1471
+specs.safety_head              checked 2062
+specs.safety_level             checked 2062
+specs.seats                    checked 2062
+specs.systems                  checked 2062
+specs.tyre_front               checked 2062
+specs.tyre_rear                checked 2062
+specs.vehicle_type             checked 2062
+specs.weight_own               checked 2062
+specs.weight_total             checked 2062
+specs.wltp_note                checked 1059
+stats.figures                  checked 1910
+stats.typical_km               checked 454
+stats.verdict                  checked 1277
+status.buy_checklist           checked 2062
+status.buy_plan                checked 1910
+status.cancel_date             checked 152
+status.cancel_pill             checked 2062
+status.cancel_reason           checked 152
+status.cancelled_buy           checked 152
+status.heavy_note              checked 344
+status.heavy_weight            checked 101
+status.hold_date               checked 103
+status.hold_insight            checked 2062
+status.hold_pill               checked 2062
+status.import_pill             checked 2062
+status.import_type             checked 82
+status.import_used             checked 82
+status.inactive_insight        checked 2062
+status.inactive_pill           checked 2062
+status.inactive_text           checked 101
+status.no_register             checked 2062
+status.off_road_lines          checked 152
+status.public_kind             checked 208
+status.public_now              checked 208
+status.public_use              checked 208
+status.public_wording          checked 208
+status.transfer_count          checked 1910
+status.transfer_inactive       checked 101
+tag.date                       checked 56
+tag.insight                    checked 1052
+test.days_left                 checked 296
+test.first                     checked 2062
+test.first_why                 checked 2062
+test.insight                   checked 2062
+test.last                      checked 2062
+test.no_dates_note             checked 2062
+test.no_dates_who              checked 35
+test.no_tokef_note             checked 2062
+test.one_word                  checked 2062
+test.pill                      checked 2062
+test.valid_until               checked 2062
+tow.cancelled                  checked 152
+tow.hook                       checked 1376
+tow.limits                     checked 1834
+tow.trailer                    checked 35
+tow.two_wheeler                checked 41
+tow.year_note                  checked 1834
+usage.benefit                  checked 1512
+usage.no_card                  checked 550
+value.fallback                 checked 670
+value.inactive_note            checked 57
+value.labelled_estimate        checked 1392
+value.past_off                 checked 1392
+value.public_note              checked 89
+value.was_public               checked 1392
+[1937s] 2062 cars kept, 7.1 MB
+[1937s] done
