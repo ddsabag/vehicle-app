@@ -3,6 +3,7 @@
 //   an article says it was corrected on a day on which its readers still saw the mistake;
 //   the 21 days without a change of titles and links are counted from a release that was not;
 //   the terms and the privacy page, and the settings that repeat them, say that they were updated on a day on which visitors still read the old ones.
+//   the notes that the weekly review reads (analytics/review-context.md) name the day from which a number is counted in another way: until it is known they say "{release day}".
 // The last step before the merge, after the pages were built, in the branch that goes up and against the version that is live:
 //   node .github/scripts/release-dates.mjs [live version, origin/main] [the day, YYYY-MM-DD, today]        (--selftest: no files, no git)
 // What differs from the live version gets the day, and the rest keeps the date it has there. Only dates are written. A second run on the same day changes nothing.
@@ -56,6 +57,10 @@ export function legalDates(now, live, day) {
   return {wrong, parts, files};
 }
 
+/* analytics/review-context.md: a line about something that waits says WAITS where its day will stand */
+const NOTES = "analytics/review-context.md", WAITS = "{release day}";
+export const notesDay = (text, day) => text.replaceAll(WAITS, inDots(day));
+
 const fileOf = u => { const p = u.slice(SITE.length); return p === "" || p.endsWith("/") ? p + "index.html" : p; };
 function main(ref, day, check) {
   if (!/^20\d\d-\d\d-\d\d$/.test(day)) throw new Error("the day is YYYY-MM-DD: " + day);
@@ -67,10 +72,12 @@ function main(ref, day, check) {
     const late = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]*)<\/lastmod>/g)].filter(([, u, d]) => { if (d === day) return false; const f = fileOf(u), was = old.has(u) ? show(f) : null; return was === null || core(was) !== core(read(f)); });
     for (const x of [...legal.wrong, ...legal.parts]) console.log(`::error::${x} (the day is ${day})`);
     if (rows || late.length) console.log(`::warning::${late.length} pages of the sitemap changed and ${rows} rows of the ledger are new, and they carry a day that is not ${day}${late.length ? `, e.g. ${late[0][1]} ${late[0][2]}` : ""}`);
+    if (read(NOTES).includes(WAITS)) console.log(`::warning::${NOTES} still says ${WAITS}`);
     if (legal.wrong.length || legal.parts.length) { console.log("run release-dates.mjs in the branch, on the day it goes up"); process.exit(1); }
     return console.log(`${day}, against ${ref}: the terms, the privacy page and the settings say the right day`);
   }
   for (const [f, s] of Object.entries(legal.files)) fs.writeFileSync(f, s);
+  const notes = read(NOTES), dayed = notesDay(notes, day); if (dayed !== notes) fs.writeFileSync(NOTES, dayed);
   const L = "analytics/seo-changes.json", ledger = JSON.parse(read(L)), rows = ledgerDates(ledger, JSON.parse(show(L) || "{}"), day);
   if (rows) fs.writeFileSync(L, JSON.stringify(ledger, null, 2) + "\n");
   // the two pages whose "updated" line is written in a script: the guide and the magazine's about page
@@ -85,7 +92,7 @@ function main(ref, day, check) {
   const [xml, n] = mapDates(read("sitemap.xml"), new Map([...liveMap.matchAll(/<loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?/g)].map(m => [m[1], m[2] || ""])),
     u => { const old = show(fileOf(u)); return old === null || core(old) !== core(read(fileOf(u))); }, day);
   fs.writeFileSync("sitemap.xml", xml);
-  console.log(`${day}, against ${ref}: ${n.day} pages in the sitemap changed and got the day, ${n.kept} kept the live date; ${rows} rows of the ledger; ${fixed.length} corrected articles; ${[guide && "the guide", about && "the magazine's about page", ...Object.keys(legal.files)].filter(Boolean).join(", ") || "no page with a date of its own"}`);
+  console.log(`${day}, against ${ref}: ${n.day} pages in the sitemap changed and got the day, ${n.kept} kept the live date; ${rows} rows of the ledger; ${fixed.length} corrected articles; ${[guide && "the guide", about && "the magazine's about page", dayed !== notes && "the notes of the weekly review", ...Object.keys(legal.files)].filter(Boolean).join(", ") || "no page with a date of its own"}`);
 }
 
 function selftest() {
@@ -98,6 +105,7 @@ function selftest() {
   const map = '<url><loc>h/a</loc><lastmod>2026-12-24</lastmod></url><url><loc>h/b</loc><lastmod>2026-12-25</lastmod></url><url><loc>h/c</loc></url><url><loc>h/new</loc><lastmod>2026-12-25</lastmod></url>';
   const [out, n] = mapDates(map, new Map([["h/a", "2026-12-06"], ["h/b", "2026-12-06"], ["h/c", ""]]), u => u === "h/a", "2027-01-08");
   if (out !== '<url><loc>h/a</loc><lastmod>2027-01-08</lastmod></url><url><loc>h/b</loc><lastmod>2026-12-06</lastmod></url><url><loc>h/c</loc></url><url><loc>h/new</loc><lastmod>2027-01-08</lastmod></url>' || n.day !== 2 || n.kept !== 1) fail("sitemap " + out);
+  if (notesDay(`- From ${WAITS} a (from ${WAITS}, b)\n- On 24.12 c\n`, "2027-01-08") !== "- From 8.1.2027 a (from 8.1.2027, b)\n- On 24.12 c\n" || notesDay("- On 24.12 c\n", "2027-01-08") !== "- On 24.12 c\n") fail("the notes of the weekly review");
   if (inWords("2027-01-08") !== "8 בינואר 2027") fail("the date in words: " + inWords("2027-01-08"));
   if (israelDay(new Date("2026-12-30T22:30:00Z")) !== "2026-12-31") fail("the day in Israel, after midnight there");
   // the terms and the privacy page

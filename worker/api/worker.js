@@ -208,9 +208,13 @@ const WEB_EVENTS = new Set(["storage_lost", "car_lookup", "search_no_result", "s
 /* automated browsers are not users. By name: the same list as BOT_UA in index.html (test.mjs checks that nothing there is missing here), with Meta's
    link readers (externalhit, meta-external, facebookcatalog), which passed both lists until 24.12.2026: one that runs the page's scripts counted as
    a visit. By network: AS32934 is Meta's servers, the one its own documentation names for these readers, so one that hides its name is not a
-   visit either. A person who taps the link inside Facebook, Instagram or WhatsApp comes from their own mobile or home network and is counted */
+   visit either. By place: every such reader found among a week of page loads (18-24.12.2026) came by a Facebook link and from outside Israel,
+   and next to no person does, so a visit from Facebook or Instagram counts only from here. A person who taps the link inside Facebook, Instagram
+   or WhatsApp comes from their own mobile or home network and is counted. The network and the country are read to decide this and go nowhere */
 const NOT_PEOPLE_UA = /(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer|externalhit|meta-external|facebookcatalog/i;
 const META_SERVERS = 32934;
+const FB_LINK = new Set(["facebook", "instagram"]);
+const abroad = cf => { const c = String((cf && cf.country) || ""); return /^[A-Z]{2}$/.test(c) && !["IL", "PS", "XX"].includes(c); };   // PS: some lines in and near Jerusalem; XX: Cloudflare does not know
 const MAX_PARAMS = 12;   // a car check carries nine of its own, and the page adds src and camp (it was 10: the last one of a campaign visit's check was lost)
 async function webEvent(req, env) {
   if (req.method !== "POST" || req.headers.get("origin") !== ORIGIN) return new Response(null, { status: 204 });
@@ -228,6 +232,7 @@ async function webEvent(req, env) {
     // digits of any script count (\p{Nd}: Arabic-Indic, full-width and the rest), so a plate typed in another digit set is dropped too
     else if (typeof v === "string" && !/@/.test(v) && v.replace(/\P{Nd}/gu, "").length < 5) params[k] = v.slice(0, 40);
   }
+  if (FB_LINK.has(params.src) && abroad(req.cf)) return new Response(null, { status: 204 });
   // the kind of phone in one word, android, ios or other: read here from the browser's own name, which itself is not passed on. The page's own
   // "ios" stays (an iPad calls itself a Mac)
   const ua = req.headers.get("user-agent") || "";
