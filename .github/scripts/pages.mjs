@@ -13,6 +13,7 @@ import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
 import {homeOf, follows, OLDER, NOISE, normModel} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
+import {fewPrices} from "./price-guard.mjs";
 const DATES = datesBefore();   // before the first page is written
 // how many pages on disk have the recall section before the first one is written: the run ends red when more than a tenth of them lose it (CEO audit 24.12.2026)
 const RECALL_H2 = "<h2>ריקולים שפורסמו ל", recallBefore = (() => { try { return fs.readdirSync("model").filter(d => { try { return fs.readFileSync(`model/${d}/index.html`, "utf8").includes(RECALL_H2); } catch { return false; } }).length; } catch { return 0; } })();
@@ -44,22 +45,29 @@ const stlCompile = new Function("num", fs.readFileSync("index.html", "utf8").mat
 const STL = JSON.parse(fs.readFileSync("settlements.json", "utf8")), SETTLEMENTS = STL.items.map(stlCompile).filter(Boolean);
 const STL_CHECKED = /^\d{4}-\d\d-\d\d$/.test(STL.checked || STL.updated || "") ? (STL.checked || STL.updated).split("-").reverse().map((x, i) => i < 2 ? String(+x) : x).join(".") : "";   // the last day the list was checked against the importers' notices
 const VARIANTS = [{}, {tzeva_rechev: "לבן"}, {sug_delek_nm: "בנזין", nefach_manoa: 1500}, {sug_delek_nm: "דיזל", nefach_manoa: 2000}, {sug_delek_nm: "היברידי", ramat_gimur: "HYBRID", nefach_manoa: 1500}, {sug_delek_nm: "חשמל"}];
-// the model's cars as the register has them, one of each kind (year, engine, fuel, trim, body): from the catalogue in CAT_DIR (catalog-data, folder c)
+// the rows of the ministry's catalogue (CAT_DIR, catalog-data, folder c) that are this model, under every name the page counts: x("mehir") is a column of the row
 const CAT_C = (process.env.CAT_DIR || "cat-data") + "/c", readC = f => { try { return JSON.parse(fs.readFileSync(`${CAT_C}/${f}.json`, "utf8")); } catch { return null; } }, idxMemo = new Map();
-const carsOf = m => m.cars || (m.cars = [...m.cds].flatMap(cd => {
+const typesOf = m => m.types || (m.types = [...m.cds].flatMap(cd => {
   if (!idxMemo.has(cd)) idxMemo.set(cd, readC(cd)); const i = idxMemo.get(cd); if (!i) return [];
-  const at = Object.fromEntries(i.cols.map((c, k) => [c, k])), out = new Map();
-  for (const [name, [file]] of Object.entries(i.models)) {
-    if (!m.raws.has(name.trim().toUpperCase())) continue;
-    for (const r of (readC(`${cd}/${file}`) || {rows: []}).rows) {
-      if (!(r[at.mispar_rechavim_pailim] > 0)) continue; const x = k => r[at[k]];
-      const w = {kinuy_mishari: name, degem_nm: x("degem_nm"), technologiat_hanaa_nm: x("technologiat_hanaa_nm"), delek_nm: x("delek_nm"), merkav: x("merkav"), ramat_gimur: x("ramat_gimur"), nefah_manoa: x("nefah_manoa"), shnat_yitzur: x("shnat_yitzur")};
-      const v = {kinuy_mishari: name, degem_nm: w.degem_nm, ramat_gimur: w.ramat_gimur, sug_delek_nm: w.delek_nm, nefach_manoa: w.nefah_manoa, tozeret_nm: i.n, shnat_yitzur: w.shnat_yitzur, tzeva_rechev: "לבן"};
-      out.set(Object.values(w).join("|"), {cd, v, w});
-    }
-  }
-  return [...out.values()];
+  const at = Object.fromEntries(i.cols.map((c, k) => [c, k]));
+  return Object.entries(i.models).filter(([name]) => m.raws.has(name.trim().toUpperCase())).flatMap(([name, [file]]) => (readC(`${cd}/${file}`) || {rows: []}).rows.map(r => ({name, cd, maker: i.n, x: k => r[at[k]]})));
 }));
+// the model's cars as the register has them, one of each kind (year, engine, fuel, trim, body)
+const carsOf = m => { if (m.cars) return m.cars; const out = new Map();
+  for (const {name, cd, maker, x} of typesOf(m)) {
+    if (!(x("mispar_rechavim_pailim") > 0)) continue;
+    const w = {kinuy_mishari: name, degem_nm: x("degem_nm"), technologiat_hanaa_nm: x("technologiat_hanaa_nm"), delek_nm: x("delek_nm"), merkav: x("merkav"), ramat_gimur: x("ramat_gimur"), nefah_manoa: x("nefah_manoa"), shnat_yitzur: x("shnat_yitzur")};
+    const v = {kinuy_mishari: name, degem_nm: w.degem_nm, ramat_gimur: w.ramat_gimur, sug_delek_nm: w.delek_nm, nefach_manoa: w.nefah_manoa, tozeret_nm: maker, shnat_yitzur: w.shnat_yitzur, tzeva_rechev: "לבן"};
+    out.set(cd + "|" + Object.values(w).join("|"), {cd, v, w});
+  }
+  return m.cars = [...out.values()]; };
+// a list price that hardly anybody paid does not open the page's "from". The model list asks that name by name (fewPrices in price-guard.mjs), and a version's name can
+// hold one car: a Q5 Sportback of a small importer made the Q5 "from 399,000" until 1/2027, and everybody else's start at 428,800. Here the same question is asked over
+// all the names of the page. (year, price in thousands) => true: nobody else's price, and next to no buyers. A price the catalogue does not hold stays
+const hardlyPaid = m => {
+  const rows = typesOf(m).filter(t => t.x("mehir") > 0).map(t => ({brand: m.label, name: m.model, imp: t.x("shem_yevuan"), fuel: "all", y: t.x("shnat_yitzur"), price: t.x("mehir"), act: t.x("mispar_rechavim_pailim") || 0})), few = fewPrices(rows, new Map(), true);
+  return (y, k) => { const here = rows.filter(r => r.y === y && Math.abs(r.price - k * 1000) < 100); return here.length > 0 && here.every(r => few.has(r)); };
+};
 const stlFor = (make, model, years, cars = []) => {
   if (cars.length) return stlUnique(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < new Date()) && cars.some(({v, w}) => { const y = Number(v.shnat_yitzur), x = {mk: normS(v.tozeret_nm), md: normS(v.kinuy_mishari)};
     try { return s.mk.test(x.mk) && (s.md ? s.md.test(x.md) : s.y || s.m) && (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || s.ok(v, y, x, w)); } catch { return false; } })));
@@ -81,6 +89,10 @@ const foldModel = (make, model) => { const label = brandLabel(make), home = home
   const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
   if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return [make, model];
   return [make, KEEP[slugBase(pre)] ? pre : bare]; };
+// the pages count from model year 2000 on. The registers of cancelled cars hold no model name for 60% of the cars of 1996 and 15% of those of 1998, and write many of the
+// others by hand in Hebrew, so for those years no page can say how many cars of a model are off the road. Of the cars on the road today 0.2% are older.
+// The recalls of the older cars stay on the page (the airbags of the Grand Vitara of 1998)
+const FIRST = 2000;
 const g = new Map(), base = loadNames().base;
 for (const [key, v] of Object.entries(ms.m)) {
   const [cd, raw] = key.split("|"), own = normModel(raw), [make, model] = foldModel(makerName(v.name), own);
@@ -89,6 +101,7 @@ for (const [key, v] of Object.entries(ms.m)) {
   if (v.total > e.big) { e.big = v.total; e.cd = cd; e.reg = v.name; e.disp = raw.toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)).join(" ") || raw; }
   e.total += v.total; (e.fams ||= new Set()).add(base(raw) + (/\bPHEV\b/i.test(raw) ? "|PHEV" : ""));   // the app's own name for the model; a plug-in keeps its own page
   for (const [yr, a] of Object.entries(v.y)) {
+    e.since = Math.min(e.since || yr, yr); if (Number(yr) < FIRST) continue;   // since: its first model year of all, for the recalls
     const t = e.y[yr] || (e.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0});
     t.act += a[0]; t.off += a[1];
     if (a[2]) { t.kmw += a[2] * a[0]; t.kmn += a[0]; }
@@ -111,7 +124,7 @@ const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).f
     if (models.includes(e) || Object.values(OLDER).includes(k)) continue;
     const m = [...e.fams].map(f => homes.get(first(e.make) + "|" + f)).find(Boolean); if (!m) continue;
     for (const x of ["cds", "raws", "names"]) for (const v of e[x]) m[x].add(v);
-    m.total += e.total; for (const [yr, t] of Object.entries(e.y)) { const o = m.y[yr] || (m.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0}); for (const x in o) o[x] += t[x]; }
+    m.total += e.total; m.since = Math.min(m.since || e.since, e.since); for (const [yr, t] of Object.entries(e.y)) { const o = m.y[yr] || (m.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0}); for (const x in o) o[x] += t[x]; }
     g.delete(k);
   } }
 for (const m of models) { m.label = brandLabel(m.make); m.brand = makeOf(makerName(m.reg) === m.make ? m.reg : m.make); }   // brand: whose brand page the model is on (a Baleno made by Maruti Suzuki is on Suzuki's; a Jeep filed under Chrysler is Jeep's)
@@ -219,7 +232,7 @@ for (const m of models) {
   // the list price as [model year, thousands]: the lowest one of the newest year. A row of the list is a name with its lowest price and not a version, so the
   // page says "from" and counts nothing (until 1/2027 it said "one version in the catalogue" of a model that is sold in seven)
   const top = Math.max(0, ...rows.filter(r => r.act >= 100).map(r => Number(r.yr)));   // the newest year that was really sold here
-  const listed = top >= 2023 && cr.filter(r => priceOf(m, r) > 0 && r[3] >= top - 1).map(r => [plugIn(m) ? r[3] : r[12] || r[3], priceOf(m, r)]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0];
+  const few = hardlyPaid(m), listed = top >= 2023 && cr.filter(r => priceOf(m, r) > 0 && r[3] >= top - 1).map(r => [plugIn(m) ? r[3] : r[12] || r[3], priceOf(m, r)]).filter(([y, k]) => !few(y, k)).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0];
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
   const hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
@@ -255,7 +268,7 @@ for (const m of models) {
     kmRef ? [`מה הק״מ הטיפוסי של ${name}?`, `בשנתון ${kmRef.yr} הק״מ הטיפוסי בטסט האחרון הוא כ-${fmt(Math.round(kmRef.km / 1000) * 1000)}.`] : null,
     [`כמה רכבים מדגם ${name} ירדו מהכביש?`, `${fmt(off)} רכבים בוטלו סופית במשרד התחבורה, שהם ${offPct.toFixed(1)}% מסך הפעילים והמבוטלים ${yrs}${offRel === null ? "" : `, ${relText(offRel, "בשנתונים המקבילים")}`}.`]
   ].filter(Boolean);
-  const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: Number(lo), hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
+  const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: m.since, hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
   if (recalls) recallPages++;
   const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : "";
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${stlHtml}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2><p>${sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`).join(" · ")}</p>` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;

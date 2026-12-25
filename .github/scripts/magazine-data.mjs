@@ -9,6 +9,7 @@ import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
 import {pretty, styleCheck} from "./magazine-style.mjs";
 import {REC_COUNT} from "./page-words.mjs";
+import {cut, toldCut} from "./model-recalls.mjs";
 const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
@@ -34,10 +35,8 @@ const MAKER_HE = {"ALFA ROMEO": "אלפא רומיאו", AUDI: "אאודי", BMW
   "FIAT PROFESSIONAL": "פיאט", FORD: "פורד", GEELY: "ג'ילי", HONDA: "הונדה", HYUNDAI: "יונדאי", IVECO: "איווקו", JAGUAR: "יגואר", JEEP: "ג'יפ", KIA: "קיה", "LAND ROVER": "לנד רובר", LEXUS: "לקסוס", MAZDA: "מאזדה",
   "MERCEDES BENZ": "מרצדס", MG: "MG", MINI: "מיני", MITSUBISHI: "מיצובישי", NISSAN: "ניסאן", OPEL: "אופל", PEUGEOT: "פיג'ו", PORSCHE: "פורשה", RAM: "ראם", RENAULT: "רנו", SEAT: "סיאט", SKODA: "סקודה", SUBARU: "סובארו",
   SUZUKI: "סוזוקי", TESLA: "טסלה", TOYOTA: "טויוטה", VOLKSWAGEN: "פולקסווגן", VOLVO: "וולוו"};
-// the register cuts a description at 120 characters: a cut one loses its broken last word and ends with "…", so it reads as a quote that goes on
-const tidy = t => { const raw = String(t || ""); let x = raw.replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").trim();
-  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[\s.,;:(-]+$/, "") + "…";
-  x = x.replace(/[.\s]+$/, ""); return x ? x + "." : ""; };
+// a recall in the words of the model pages (model-recalls.mjs): the register cuts a description at 120 characters, and a cut one ends at a whole word with "…"
+const tidy = t => { const x = cut(t); return x.endsWith("…") ? x : x.replace(/[.\s]+$/, "").replace(/(.)$/, "$1."); };
 const NUM_M = ["", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
 function newRecalls() {
   const dir = process.env.CAT_DIR || "cat-data", out = {list: [], total: 0, max: 0, first: true};
@@ -77,7 +76,7 @@ if (TYPE === "recalls") {
     lead = `${NEW.first ? `אלה ${NEW.total === 1 ? "הריקול האחרון שנוסף" : `${NEW.total} הריקולים האחרונים שנוספו`}` : `${cnt(NEW.total)} נוספו מאז הכתבה הקודמת`} לרשימת הריקולים של משרד התחבורה. הם נוגעים לרכבים של ${more > 0 ? shown.join(", ") + " ויצרנים נוספים" : andList(shown)}.${sysTop && sysTop[1] > 1 ? ` ${NUM_M[sysTop[1]] || sysTop[1]} מהם נוגעים ל${sysTop[0]}.` : ""} בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.`;
     tldr = [`ברשימת הריקולים של משרד התחבורה ${NEW.total === 1 ? "ריקול חדש אחד" : `${NEW.total} ריקולים חדשים`}, ברכבים של ${more > 0 ? shown.join(", ") + " ועוד" : andList(shown)}.`, "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום.", "כדי לדעת אם ריקול נוגע לרכב מסוים, בודקים לפי מספר הרישוי."];
     intro = "";
-    const item = r => `<h3>${esc(r.maker)} ${esc(r.models)}${r.years ? `, ${esc(r.years)}` : ""}</h3><p>${esc(r.defect)}</p><p class="muted">התיקון: ${esc(r.fix)}.${r.importer ? ` היבואנית: ${esc(r.importer)}.` : ""}${r.system && r.system !== "אחר" ? ` מערכת: ${esc(r.system)}.` : ""}</p>`;
+    const item = r => `<h3>${esc(r.maker)} ${esc(r.models)}${r.years ? `, ${esc(r.years)}` : ""}</h3><p>${esc(r.defect)}</p><p class="muted">התיקון: ${esc(r.fix)}.${r.importer ? ` היבואנית: ${esc(r.importer)}.` : ""}${r.system && r.system !== "אחר" ? ` מערכת: ${esc(r.system)}.` : ""}${toldCut(r.defect) ? " ההנחיה לנהג נקטעה במאגר, שואלים את היבואנית." : ""}</p>`;
     listTitle = "הריקולים החדשים";
     listHtml = `<h2>הריקולים החדשים</h2><p>תיאור הליקוי מובא כלשון רשימת הריקולים של משרד התחבורה, שמקצרת תיאורים ארוכים.</p>${NEW.list.map(item).join("")}${NEW.total > NEW.list.length ? `<p>ברשימה ${NEW.total - NEW.list.length} ריקולים חדשים נוספים. ${recallCheck}.</p>` : ""}`
       + `<h2>מה עושים כשיש ריקול</h2><p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`
