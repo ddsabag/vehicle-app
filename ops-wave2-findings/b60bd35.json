@@ -1,0 +1,197 @@
+{
+ "v": 1,
+ "at": "2026-12-22T14:52:28.671Z",
+ "branch": "ops/wave2-findings",
+ "kind": "release",
+ "pr": "146",
+ "since": "",
+ "earlier": [],
+ "base": "1bd73866720f8c0421c8e11a8ef977b4d8d4efb7",
+ "head": "b60bd35afc68d3f72b0ef53ae2bcdf26f8e42a16",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51087727989",
+ "files": 17,
+ "notRead": [
+  {
+   "file": ".github/scripts/findings.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/seo-daily.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/settlements.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/slot-done.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/tg-text.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/triage-prep.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/visual-review.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/waiting.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/alert-check.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/alert-daily.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/app-guardian.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/catalog.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/ceo-notify.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/copy-audit.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/data-truth.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/diff-review.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/experiments.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/explore.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/failure-alert.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/kit-draft.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/kit-qa.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/magazine-launch.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/magazine-unpublish.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/magazine.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/market.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/models.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/modelstats.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/notes-draft.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/pages-rebuild.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/reviews-monitor.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/seo-check.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/seo-daily.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/seo-data.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/seo-publish.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/settlements.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/store-listing.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/ui-guardian.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/visual-review.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/dependabot.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/SHIP-TAIL.md",
+   "why": "over the size of one review"
+  }
+ ],
+ "note": "A broad ops change (ring rules, inbox-failure pointers, the slot-checked backup clock, pull-request diff reviews) that is mostly consistent and well tested; two places need a check: a possibly invalid workflow key and a ring promised in a mail without confirming the worker that sends it is alive.",
+ "points": [
+  {
+   "file": ".github/workflows/fuel.yml",
+   "line": 11,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "`queue: max` under `concurrency` is not a documented GitHub Actions key (only `group` and `cancel-in-progress` are). If GitHub rejects it, fuel.yml and every other main-writer workflow edited the same way fail to load and stop running.",
+   "fix": "Confirm GitHub accepts `concurrency.queue` (for example with actionlint or one test run) before merging; if it does not, remove the line."
+  },
+  {
+   "file": "worker/mail/worker.js",
+   "line": 281,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "inboxFailed sends the quiet 'a ring will come tomorrow' message whenever the KV write works. It does not check that luchit-uptime is alive, which the night-pointer path checks before it defers. If the uptime worker is down, the stuck mail is never rung.",
+   "fix": "Before choosing the quiet path, apply the same uptime-alive check the night pointers use (KV 'u' tick and tg); if the worker is not alive, send the loud 'day' message."
+  }
+ ],
+ "dropped": []
+}

@@ -1,0 +1,38 @@
+{
+ "v": 1,
+ "at": "2026-12-22T15:14:00.831Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "53e5bd564dba3a16dded928af1c2e18d12f88af0",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  }
+ ],
+ "base": "53e5bd564dba3a16dded928af1c2e18d12f88af0",
+ "head": "2dbfe7235e5adad4356ab67ddeec23f86abf9313",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51092623896",
+ "files": 2,
+ "notRead": [],
+ "note": "Moving the luchit-uptime check before the KV write is the right idea, but without a KV store a mail can now be told quietly while nothing will ring the next day.",
+ "points": [
+  {
+   "file": "worker/mail/worker.js",
+   "line": 269,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "`kept` now starts as `canDefer(env)` and is only reset when `env.ALERTS` exists. With no KV bound but luchit-uptime reachable, the failure is sent as the quiet 'לידיעה … יגיע צלצול' message, yet no pointer was written, so nothing will ring tomorrow. Before this change `kept` was false whenever there was no KV, so it rang at once.",
+   "fix": "Start with `let kept = false` and set the deferral flag only inside the `if (env.ALERTS)` block, for example `const defer = await canDefer(env)` there, then `kept = put ok ? defer : false`."
+  }
+ ],
+ "dropped": []
+}

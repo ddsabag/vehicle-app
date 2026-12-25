@@ -1,0 +1,33 @@
+{
+ "v": 1,
+ "at": "2026-12-22T15:11:36.787Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "b60bd35afc68d3f72b0ef53ae2bcdf26f8e42a16",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  }
+ ],
+ "base": "b60bd35afc68d3f72b0ef53ae2bcdf26f8e42a16",
+ "head": "53e5bd564dba3a16dded928af1c2e18d12f88af0",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51092071043",
+ "files": 6,
+ "notRead": [],
+ "note": "These are ops-tooling changes: the visual and diff reviews reuse earlier verdicts, the UI guardian cancels runs for superseded pull-request pushes, and a failed inbox forward now rings at once when luchit-uptime is down; the logic and its selftests look consistent, with one possible double alert in…",
+ "points": [
+  {
+   "file": "worker/mail/worker.js",
+   "line": 278,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "When canDefer is false, the alert rings at once, but the p:f: pointer written just before stays in KV with its due time. If luchit-uptime comes back within the day, the same failed mail could ring a second time at due.",
+   "fix": "Check canDefer before the put (or delete or mark the pointer when kept turns false) so a mail that already rang is not rung again by uptime."
+  }
+ ],
+ "dropped": []
+}

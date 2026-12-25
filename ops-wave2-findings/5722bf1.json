@@ -1,0 +1,87 @@
+{
+ "v": 1,
+ "at": "2026-12-25T06:24:21.575Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "16339b18638c6714e54e097f57a4338b7c54226b",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "2d6c445",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "c04a1de",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "e8f59f7",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "e63fe6d",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "16339b1",
+   "n": 0,
+   "high": 0
+  }
+ ],
+ "base": "16339b18638c6714e54e097f57a4338b7c54226b",
+ "head": "5722bf1502d012840a2ceaff498f07b840ff6c70",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51739110670",
+ "files": 7,
+ "parts": 1,
+ "notRead": [],
+ "note": [
+  "The change splits long diff reviews into parts, quiets night alerts for the backup clock and tells when it recovers, gives repository size its own weekly key, and adds AI-label and cover refusals to the social 'went up' message; there are two small gaps in what gets told."
+ ],
+ "points": [
+  {
+   "file": ".github/scripts/infra-watch.mjs",
+   "line": 280,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "sure",
+   "what": "The report holds only one thing. On a Sunday with any other infra problem, the repository-size notice is dropped for that whole week. When the 1st of the month is a Sunday and the repository is big, the monthly old-branches notice is dropped too.",
+   "fix": "Send the infra-repo notice on its own (its own route call, or a second entry in the report) instead of as an alternative to the alert and the branches notice."
+  }
+ ],
+ "dropped": [
+  {
+   "file": ".github/social-publish.mjs",
+   "line": 667,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "When Meta refuses the AI label, the 'went up' message now carries a manual to-do (add the label by hand). It is still sent silently and closed at once with closeAlerts, so the to-do never stays open in the ledger or reaches the morning triage.",
+   "fix": "When ai is set, keep the done key open or raise a separate open item (for example social:fail:ai-…), so the manual labelling is tracked until someone does it.",
+   "why": "a file the diff does not show"
+  }
+ ]
+}

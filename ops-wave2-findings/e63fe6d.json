@@ -1,0 +1,53 @@
+{
+ "v": 1,
+ "at": "2026-12-24T18:13:43.866Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "e8f59f7b975e9484d7b730db44dc20d9f246a074",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "2d6c445",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "c04a1de",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "e8f59f7",
+   "n": 1,
+   "high": 0
+  }
+ ],
+ "base": "e8f59f7b975e9484d7b730db44dc20d9f246a074",
+ "head": "e63fe6df217e9fe85e74a2c4cb34fff0cd0c9ce7",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51641552975",
+ "files": 3,
+ "notRead": [],
+ "note": "The backup clock now also watches the magazine launch bot's 04:00 line, but only in summer when that line falls at 07:00 in Israel, and the tests cover both summer and winter; the failure-alert edit only changes a comment, and no problems were found.",
+ "points": [],
+ "dropped": []
+}

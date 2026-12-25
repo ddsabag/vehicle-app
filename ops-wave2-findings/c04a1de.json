@@ -1,0 +1,43 @@
+{
+ "v": 1,
+ "at": "2026-12-22T19:55:19.341Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "2d6c4455408828c4b9717da0b2dca464864e5687",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "2d6c445",
+   "n": 0,
+   "high": 0
+  }
+ ],
+ "base": "2d6c4455408828c4b9717da0b2dca464864e5687",
+ "head": "c04a1de8fb617c153d0ca345c7040e49c14a92a0",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51154803129",
+ "files": 1,
+ "notRead": [],
+ "note": "The change caps stuck-run reporting at 8 days so that runs GitHub can no longer cancel stop repeating, and it updates the selftest to match; the new expected date of 11.10 and the count of 3 check out against NOW, and nothing in the shown diff breaks.",
+ "points": [],
+ "dropped": []
+}

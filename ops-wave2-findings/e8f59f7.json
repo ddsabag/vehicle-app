@@ -1,0 +1,507 @@
+{
+ "v": 1,
+ "at": "2026-12-24T18:08:22.402Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "c04a1de8fb617c153d0ca345c7040e49c14a92a0",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "2d6c445",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "c04a1de",
+   "n": 0,
+   "high": 0
+  }
+ ],
+ "base": "c04a1de8fb617c153d0ca345c7040e49c14a92a0",
+ "head": "e8f59f7b975e9484d7b730db44dc20d9f246a074",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51640250199",
+ "files": 13,
+ "notRead": [
+  {
+   "file": ".github/scripts/ai-usage.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/alert.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/app-real.cjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/claude.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/competitor-check.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/data-invariants.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/datasets.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/edge-settings.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/go-pages.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/infra-watch.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/inspect.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/landing.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/last-state.sh",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/models.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/modelstats.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/newsletter.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/price-guard.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/review-digest.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/review-themes.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/reviews-monitor.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/secrets-check.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/site-data-audit.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/site-data-truth.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/social-publish.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/ui-flows.cjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/value-table.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/waiting.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/scripts/web-build.mjs",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/alert-check.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/alert-daily.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/ceo-notify.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/competitor-check.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/copy-audit.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/data-guard.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/data-truth.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/explore.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/inspect.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/magazine-launch.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/modelstats.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/reviews-monitor.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/seo-daily.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/site-smoke.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/social-publish.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/ui-guardian.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/web-watch.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/workflows/workers-deploy.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/edge.json",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "analytics/ga4-admin.json",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "check/value/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "email/build.py",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "email/confirm.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "email/newsletter.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "magazine/launch-seen.json",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "magazine/launches.json",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/208-237/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/accent-845/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/asx-590/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/aygo-x-490/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/c-hr-839/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/c3-516/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/c4-picasso-496/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/c4-spacetourer-496/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/camry-488/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/captur-940/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/caravelle-724/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/carnival-885/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/corolla-413/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/corolla-cross-413/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/corsa-103/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/cr-v-346/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/crosstrek-650/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/cruze-751/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/cupra-778/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/d-max-973/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/fabia-676/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/getz-481/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/golf-724/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/grandis-590/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/hilux-187/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/hr-v-312/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/ioniq5-481/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/jimny-683/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/kadjar-940/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/kangoo-928/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/l200-603/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/land-cruiser-413/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/mazda5-588/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/mg3-443/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/niro-885/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/pajero-590/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/pick-up-973/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/polo-727/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/prius-plus-413/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/rav4-413/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/s9-443/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/sandero-351/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/santa-fe-481/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/splash-299/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/sportage-416/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/starray-em-i-1321/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/superb-676/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/tiggo7-pro-1450/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/tiguan-724/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/toyota-city-1242/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/trafic-928/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/traverse-961/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/verso-839/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/yaris-672/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "model/yaris-cross-672/index.html",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "models.json",
+   "why": "too big to read"
+  },
+  {
+   "file": "modelstats.json",
+   "why": "too big to read"
+  },
+  {
+   "file": "README.md",
+   "why": "over the size of one review"
+  }
+ ],
+ "note": "A broad hardening pass: register reads hedged, lookbehind removed for old iPhones, a comparison PDF with every section open, km and service-log sanity checks, mail and review wording, and backup-clock fixes. It reads as sound; one doubt remains about the summer-time slot of the magazine launch back…",
+ "points": [
+  {
+   "file": "worker/uptime/worker.js",
+   "line": 260,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The backup clock watches only the 05:00 UTC line of magazine-launch, and only a run titled '(0 5 * * *)' counts for it. In summer the workflow's 04:00 UTC line is the 07:00 Israel slot. If GitHub skips that run, the clock starts the 05:00 line, which the workflow probably gates out in summer, so no launch piece goes out. The added test also shows the 05:00 line being started even after the 04:00 line ran.",
+   "fix": "Add a matching '(0 4 * * *)' entry and give both an Israel-hour guard (il: 7, as weekly-analytics does), so the line that holds the slot in each season is the one that is watched and started."
+  }
+ ],
+ "dropped": []
+}

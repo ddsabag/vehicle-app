@@ -1,0 +1,38 @@
+{
+ "v": 1,
+ "at": "2026-12-22T16:00:19.497Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "7facb9964eaf63e20d2707e1551925d7ed529d24",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  }
+ ],
+ "base": "7facb9964eaf63e20d2707e1551925d7ed529d24",
+ "head": "2d6c4455408828c4b9717da0b2dca464864e5687",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51103155632",
+ "files": 2,
+ "notRead": [],
+ "note": "The change lets a phone screenshot on new app code keep its verdict when only the status bar and up to 32 stray pixels differ. It is a bot-only change to visual-review.mjs and its workflow comment, the new still() check and its selftests agree with each other, and I found no problem it brings.",
+ "points": [],
+ "dropped": []
+}

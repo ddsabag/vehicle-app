@@ -1,0 +1,33 @@
+{
+ "v": 1,
+ "at": "2026-12-22T15:18:20.192Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "2dbfe7235e5adad4356ab67ddeec23f86abf9313",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  }
+ ],
+ "base": "2dbfe7235e5adad4356ab67ddeec23f86abf9313",
+ "head": "7facb9964eaf63e20d2707e1551925d7ed529d24",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51093601484",
+ "files": 1,
+ "notRead": [],
+ "note": "The change gives the reviewer the functions and constants the new lines call. It is bounded by per-definition, per-file and total budgets and covered by its selftest; no problems introduced by the change were found.",
+ "points": [],
+ "dropped": []
+}

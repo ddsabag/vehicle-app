@@ -1,0 +1,339 @@
+{
+ "v": 1,
+ "at": "2026-12-25T06:25:33.317Z",
+ "branch": "probe-join-2512",
+ "kind": "release",
+ "base": "010e44f1270a3896858e26505aaf55cfaaf1dc38",
+ "head": "d531f24201f145267f796def73231e481868f8c2",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51739218388",
+ "files": 147,
+ "parts": 20,
+ "notRead": [
+  {
+   "file": ".github/workflows/visual-review.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/dependabot.yml",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/edge.json",
+   "why": "over the size of one review"
+  },
+  {
+   "file": ".github/SHIP-TAIL.md",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "analytics/seo_track.py",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "docs/magazine-writing-rules.md",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "email/build.py",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "lib/cfb.js",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "llms.txt",
+   "why": "over the size of one review"
+  },
+  {
+   "file": "analytics/seo-changes.json",
+   "why": "not code"
+  },
+  {
+   "file": "favicon.ico",
+   "why": "not code"
+  },
+  {
+   "file": "magazine/feed.json",
+   "why": "not code"
+  },
+  {
+   "file": "magazine/images-ledger.json",
+   "why": "not code"
+  },
+  {
+   "file": "magazine/launches.json",
+   "why": "not code"
+  },
+  {
+   "file": "magazine/posts.json",
+   "why": "not code"
+  },
+  {
+   "file": "market.json",
+   "why": "not code"
+  },
+  {
+   "file": "model-answers.json",
+   "why": "not code"
+  },
+  {
+   "file": "model/moved.json",
+   "why": "not code"
+  },
+  {
+   "file": "model/slugs.json",
+   "why": "not code"
+  },
+  {
+   "file": "model/stats.json",
+   "why": "not code"
+  },
+  {
+   "file": "models.json",
+   "why": "not code"
+  },
+  {
+   "file": "modelstats.json",
+   "why": "not code"
+  },
+  {
+   "file": "settlements.json",
+   "why": "not code"
+  },
+  {
+   "file": "sitemap.xml",
+   "why": "not code"
+  },
+  {
+   "file": "brand/*/index.html, 27 more",
+   "why": "written by the generator that wrote brand/audi/index.html, which stands for them"
+  },
+  {
+   "file": "check/*/index.html, 7 more",
+   "why": "written by the generator that wrote check/plate/index.html, which stands for them"
+  },
+  {
+   "file": "magazine/*/index.html, 13 more",
+   "why": "written by the generator that wrote magazine/fuel-2026/index.html, which stands for them"
+  },
+  {
+   "file": "model/*/index.html, 205 more",
+   "why": "written by the generator that wrote model/corolla-413/index.html, which stands for them"
+  }
+ ],
+ "note": [
+  "A wide change that moves the first screen and the first register calls ahead of the main script, and refines how many data fields are read; in this part only the new reading of a register's power field looks wrong.",
+  "This part of index.html makes several changes: recall matching, the reading of the per-car recall list, mending of register values, odd km readings, the former-taxi signal and history root handling. None of the new lines shows a definite bug, wording breach or plate exposure, so no points are raise…",
+  "Index.html piece 3 reworks model search, the comparison, share rows and saved-car checks; four likely issues: the power cell can print 'undefined', the ownership-transfer list states hedged requirements as definite, step-1 links are now counted as importer clicks, and merged trim versions open a ro…",
+  "This part of the change (alert-screen states, list-check parsing and table, model-stats folding, paste handling, focus restore, the no-script fallback, and the Android permission/channel logic) reads as coherent; the one doubt is the relabelled recall-rate row in the model-stats card.",
+  "This part moves the /live Worker's slow Google reads into a scheduled KV-backed job, adds /api/health and a Meta-server filter to web events, and makes the embed box send the plate after a # instead of a query; the logic reads consistently, and the one doubt is a plate in the og test.",
+  "This part (the live worker's collect/liveData rework, the old /live/v1 page removed, and dashboard CSS and labels) reads as consistent; only a small text-size point stands out.",
+  "In this part, the /live dashboard rework, the link-preview changes and the review-reply wording look consistent with the helpers they use; the one problem found is that the newsletter footer drops the advertising notice.",
+  "A large rework of the /live dashboard: missing data is now named, today's cut-off and the weekly goals are read more carefully, the date-range view is extended and POST requests are origin-checked; one likely regression stands out in the week's headline.",
+  "This part (uptime backup-clock refusal and rate-limit handling, magazine-launch and January rebuild clock entries, shared header and plate-form updates on the static pages, new about page, business form notice, confirm e-mail, and the fail-closed recall-lists script) holds together, and I found no …",
+  "Part 10 is mostly site content: the new plate page, the buyer's guide, the corrected fuel article, privacy wording, the shared header and plate form, and alert-rule tests, and I found nothing here that breaks a rule or is clearly wrong.",
+  "This part brings regenerated model and magazine pages with a reflowing header and plate form, clearer terms wording, new alert labels, and alert and permission tests for the app; the only point found is a low-severity ambiguity in one terms sentence.",
+  "This part mostly re-keys the catalogue counts by private/commercial type, replaces the hard-coded sample plate with register-read cars, and adds weekly word, fill and first-test checks; the main risk is a double count in the new count fallback.",
+  "This part extends the bots' tooling: diff review in parts with PR checks, the findings list, infra checks for the mail key, Play, KV and repo size, safer inspect masking, and content-based IndexNow and sitemap dates. I found two low-severity points.",
+  "Mostly content and tooling changes that look sound; this part has one possible plate-rule breach in a selftest and two small slips on the magazine pages.",
+  "This part rebuilds the model pages, the recall and catalogue generators, the recall watchdog and a secrets check; the logic holds together, and the only flaw found is one unclosed paragraph in the buying guide.",
+  "This part of the change looks clean. It covers the release guard's compare and silent-event rules, the SEO checks, the settlement-date handling with `est`, the URL guard, the data-truth AGAIN lines and the ASO trigger, and it ships matching selftests; nothing here is clearly wrong.",
+  "A large widening of the daily data audit to the page's newer layouts, plus header, plate-form and build changes; one crash path stands out in this part.",
+  "This part adds many new audit checks, plus AI labels and covers for social posting, a recovery path for the vanished-cars list, and a secrets presence check; the only problem found is that one audit field is defined twice with conflicting rules.",
+  "This part adds test journeys and the pull-request mode of the visual review, and they look sound apart from one new fixture that types the forbidden real plate 1234567 in another layout.",
+  "This part covers the bots' workflows, the Sunday block in waiting.mjs and the new dated-facts file; I found no real problem in the lines it touches, since the new branch reads, the slot checks, the masked link, the private copy of the vanished list and the queue settings all hold together as writte…"
+ ],
+ "points": [
+  {
+   "file": ".github/scripts/ui-flows.cjs",
+   "line": 652,
+   "rule": "plates",
+   "severity": "high",
+   "confidence": "likely",
+   "what": "The new 'typed-whole' paste step types 'רכב 123-45-67'. That is the forbidden real plate 1234567, only grouped differently, now committed to a public script.",
+   "fix": "Use an example plate in that step, such as 'רכב 765-43-21' (7654321) or a fixture number like 111-22-233, and update the expected field value to match."
+  },
+  {
+   "file": ".github/scripts/site-data-audit.mjs",
+   "line": 1135,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "sure",
+   "what": "The new version-B recall-title check calls RECALL_LIST.find(...) without a guard. RECALL_LIST stays null when the recall list failed to load, a case the code handles elsewhere (the '!RECALL_LIST' NOTE, '(RECALL_LIST || [])' a few lines below). On such a run, any car with exactly one open recall throws a TypeError inside compare().",
+   "fix": "Read it as (RECALL_LIST || []).find(...), as the open_text check does."
+  },
+  {
+   "file": ".github/scripts/catalog-build.mjs",
+   "line": 125,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "The fallback gives a catalogue row the count of a code-year that was counted under only one type. If that code-year also has catalogue rows of the counted type, both the P rows and the M rows carry the same count. The importer tally (keyed by code|type|year) then adds those cars twice, which can inflate the leading importer and its share.",
+   "fix": "Use the single-type fallback only when no catalogue row of that code-year has the counted type, for example by checking that no wKey4 of the same code-year exists in cnt."
+  },
+  {
+   "file": ".github/scripts/ministry-pulse.mjs",
+   "line": 65,
+   "rule": "plates",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "The new selftest adds the 7-digit plate numbers 5555501 and 5555502. They are neither the example plate nor an existing fixture plate, and they could belong to real cars.",
+   "fix": "Use the app's example plate (7654321) or the fixtures' own plates in the fake register rows."
+  },
+  {
+   "file": "email/newsletter.html",
+   "line": 31,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "The footer no longer marks the mail as 'פרסומת' and no longer says the reader agreed to receive ads under חוק התקשורת (בזק ושידורים). Israeli anti-spam law (section 30A) requires a commercial mailing to be marked as an ad, so unless the subject line carries that mark elsewhere, this is a regression of a legally required notice.",
+   "fix": "Put back the '<b>פרסומת.</b>' notice and the consent sentence in the footer, or confirm that the subject line or build script adds 'פרסומת' to every send."
+  },
+  {
+   "file": "index.html",
+   "line": 2152,
+   "rule": "data",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "specPower now labels the register's hespek as horsepower (כ״ס) for every vehicle whose model row has no koah_sus. The comment's evidence covers only motorcycles; before this change the figure was shown bare because its unit is not stated. Heavy, public or imported vehicles may now show a figure in the wrong unit.",
+   "fix": "Apply the כ״ס reading of hespek only when isMoto(D), and keep the bare value (or omit it) for the other registers."
+  },
+  {
+   "file": "index.html",
+   "line": 5476,
+   "rule": "golden",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "The model-level day-of-transfer list dropped 'ייתכן שלא ניתן יהיה להעביר בעלות' and now states flatly that a valid test, a handled open recall, a removed lien and so on are needed to transfer ownership. Not all of these always block a transfer, so a hedged statement became a definite one.",
+   "fix": "Keep the hedged wording ('ייתכן שלא ניתן יהיה להעביר בעלות, ולכן הסדירו מראש:') or hedge each item that does not always block a transfer."
+  },
+  {
+   "file": "index.html",
+   "line": 5640,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "The power row now always calls unit(pw.v, pw.u). The old code guarded against a missing unit, and shareSpecs still does. When specPower returns no unit, the cell reads '150 undefined' (or the number with a trailing space) instead of the bare value.",
+   "fix": "Restore the guard: pw ? (pw.u ? unit(pw.v, pw.u) : e(pw.v)) : \"\"."
+  },
+  {
+   "file": "worker/live/worker.js",
+   "line": 2620,
+   "rule": "bug",
+   "severity": "medium",
+   "confidence": "likely",
+   "what": "`lead()` now always calls `C.ge(C.E0,\"car_lookup\",1)` and `C.ge(C.E1,…)`, even when `C.ev` is missing (the GA4 events report failed). The same function guards `q0`/`q1` with `C.ev?`, and every other caller guards `ge` the same way. When the weekly history still exists, `w5` returns data and this unguarded call runs. If `ge` throws on undefined input, the whole home screen falls into \"המסך לא הצליח להיבנות\" instead of showing the week.",
+   "fix": "Compute `p0`/`p1` only when `C.ev` is set, for example `p0=C.ev?C.ge(C.E0,\"car_lookup\",1):null`, and do the same for `p1`."
+  },
+  {
+   "file": ".github/scripts/magazine-page.mjs",
+   "line": 226,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "sure",
+   "what": "The rewritten sponsored-content line still calls the off-road section 'שטח'. This change renamed that section to 'ירדו מהכביש' on the home page and in the article tag.",
+   "fix": "Replace 'שטח' with 'ירדו מהכביש' in the list of data articles on the about page."
+  },
+  {
+   "file": ".github/scripts/pages.mjs",
+   "line": 358,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "sure",
+   "what": "The buying guide's 'not-in-registry' section adds a second paragraph ('<p>גם ריקול חדש לא מופיע לפי מספר הרכב. ' + REC_RULE + ' ריקול חדש יותר בודקים באתר היבואן.') but never closes it with '</p>'. The page's HTML is left malformed, and the browser has to close it implicitly at the next <h2>.",
+   "fix": "Append '</p>' after 'ריקול חדש יותר בודקים באתר היבואן.' in that string."
+  },
+  {
+   "file": ".github/scripts/infra-watch.mjs",
+   "line": 276,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "When the 1st of the month is a Sunday and the repository is over 700 MB, the report becomes only the repo notice. The monthly stale-branch notice (stale.old) is then dropped for that month.",
+   "fix": "When both apply, send noticeText() (it already carries repoMb) under the infra-repo key, or send both notices."
+  },
+  {
+   "file": ".github/scripts/magazine-page.mjs",
+   "line": 203,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The new aria-label puts st.n, st.l and st.m into an attribute without escaping. These values are raw HTML read from an article's hero (for example <bdi> tags or quotes), so a screen reader may read out markup, or a quote may break the attribute.",
+   "fix": "Strip the tags and pass st.n, st.l and st.m through esc() before building the aria-label."
+  },
+  {
+   "file": ".github/scripts/market.mjs",
+   "line": 75,
+   "rule": "data",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The comment promises the last 12 closed months, but ks.slice(-12) takes the newest 12 keys of months. That likely includes the current, still-filling sgira_month, so the model pages' 12-month figures would undercount it and compare a partial year with a full one.",
+   "fix": "Drop the current UTC month (or any month not yet closed) from ks before taking slice(-12) and slice(-24, -12)."
+  },
+  {
+   "file": ".github/scripts/site-data-audit.mjs",
+   "line": 1534,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "`specs.consumption_note` is now checked twice per car, with different rules. The SAID block at 1518-1519 requires the note to start with 'לפי משקל הרכב' or 'לפי נתון הפליטה', with no 'הערכה ' prefix and no 'נתוני הדגם'. This new block also accepts both of those. A page that one rule passes can be counted as a mismatch by the other, and the field's totals are counted twice.",
+   "fix": "Keep one `specs.consumption_note` check (the new one, which covers every wording), or rename one of the two fields."
+  },
+  {
+   "file": "index.html",
+   "line": 6453,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "When a typo trim is merged into the common spelling, l[0] keeps another row's codes and counts but takes r.ramat_gimur. The row the version opens (pickModel, and rowKey for the trim selector) then pairs the common trim name with codes it was not registered under.",
+   "fix": "Put the row that carries the common spelling first, or keep the row intact and show the common name only through a display field such as _alias."
+  },
+  {
+   "file": "index.html",
+   "line": 6758,
+   "rule": "events",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "Every button with data-copyfirst is now tracked as link_out kind 'importer'. That includes the step-1 pawn-registry (lien) and police stolen-car links, which also copy the plate first, so those clicks are reported as importer clicks.",
+   "fix": "Track the kind from the button, e.g. b.dataset.tl ? \"other\" : \"importer\", or pass a dedicated data attribute for importer links."
+  },
+  {
+   "file": "index.html",
+   "line": 8394,
+   "rule": "data",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The model-stats row changed from 'open recalls per 1,000 cars' to 'cars with an open recall, per 1,000'. If modelstats.json's r[4] counts recall rows rather than distinct cars, a car with two recalls counts twice and the new label overstates what the figure is. The diff does not show which one it counts.",
+   "fix": "Confirm that r[4] in modelstats.json counts distinct cars (and that pages.mjs or modelstats.mjs use the same label); if it counts recall rows, keep the old label."
+  },
+  {
+   "file": "terms/index.html",
+   "line": 44,
+   "rule": "bug",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The link to data.gov.il's terms was replaced by 'לפי תנאי השימוש של האתר הזה'. On luchit.app's own terms page, 'this site' reads as Luchit rather than data.gov.il, so the licence attribution for the ministry's data becomes ambiguous.",
+   "fix": "Name the site again, e.g. 'לפי תנאי השימוש של data.gov.il', and keep or restore the link if it still works."
+  },
+  {
+   "file": "worker/live/worker.js",
+   "line": 1814,
+   "rule": "zoom",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The new phone rule sets the in-bar week values to .72rem, about 11.5px at the default root size. That is new text under 12px.",
+   "fix": "Use at least .75rem (12px) and keep the tighter letter-spacing so the number still fits its bar."
+  },
+  {
+   "file": "worker/og/test.mjs",
+   "line": 24,
+   "rule": "plates",
+   "severity": "low",
+   "confidence": "likely",
+   "what": "The new preview tests request /?plate=1111111. That is not one of the allowed example plates (7654321 or the fixtures' own) and may belong to a real car.",
+   "fix": "Use the example plate 7654321 in these test URLs; the mocked register row does not depend on the plate."
+  }
+ ],
+ "dropped": []
+}

@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "at": "2026-12-24T18:58:12.653Z",
+ "branch": "ops/wave2-findings",
+ "kind": "push",
+ "pr": "146",
+ "since": "e63fe6df217e9fe85e74a2c4cb34fff0cd0c9ce7",
+ "earlier": [
+  {
+   "sha": "b60bd35",
+   "n": 2,
+   "high": 0
+  },
+  {
+   "sha": "53e5bd5",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "2dbfe72",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "7facb99",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "2d6c445",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "c04a1de",
+   "n": 0,
+   "high": 0
+  },
+  {
+   "sha": "e8f59f7",
+   "n": 1,
+   "high": 0
+  },
+  {
+   "sha": "e63fe6d",
+   "n": 0,
+   "high": 0
+  }
+ ],
+ "base": "e63fe6df217e9fe85e74a2c4cb34fff0cd0c9ce7",
+ "head": "16339b18638c6714e54e097f57a4338b7c54226b",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51648211156",
+ "files": 2,
+ "notRead": [],
+ "note": "Clean change: the Facebook reel cover is sent after the reel is up, and a refusal only logs a warning. The covers mode checks every path before sending, and the selftest and workflow wiring match the new behaviour.",
+ "points": [],
+ "dropped": []
+}
