@@ -1,0 +1,31 @@
+{
+ "v": 1,
+ "ran": "2026-12-25",
+ "checked": "2026-12-20",
+ "model": "",
+ "ok": true,
+ "why": "nothing new to read",
+ "review": "full",
+ "verdicts": [
+  {
+   "k": "תביעהייצוגיתנגדלקסוסבישראלזההסכוםשדורשיםהנהגים",
+   "d": "2026-12-25",
+   "t": "תביעה ייצוגית נגד לקסוס בישראל: זה הסכום שדורשים הנהגים",
+   "u": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE94aEFSRWM5bVpkSDJmTlk4NXhCcTA3TC1VNUUtSHV6VFZyLXpucnBoYmRVZFNZWUNocW9GVC1GR3VueXdxN1ZsdHJ2MFpNNFVLN3E1bU96YWZvdw?oc=5",
+   "read": true,
+   "kind": "skip",
+   "why": "old",
+   "id": "",
+   "case": "",
+   "what": "",
+   "sources": [],
+   "dropped": 0,
+   "note": "published 2022-09-01"
+  }
+ ],
+ "issues": [
+  "fresh vag-evap-goodwill: 12CILINDRI"
+ ],
+ "searches": 0,
+ "fetches": 0
+}
