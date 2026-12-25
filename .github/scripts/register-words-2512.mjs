@@ -13,7 +13,7 @@ const NOT = /rechev$|^mispar|^MISPAR|misgeret|shilda|_dt$|TAARICH|^tozeret|^dege
 const LIKE = /^(tzeva_rechev|sug_|SUG|kvu|kvutz|ramat_|merkav|baalut$|bitul_(cd|nm)|hanaa|technolog|delek|automatic|grira|horaat|mkoriut|OFEN|galgaley)|(_ind|_nm|_cd|_EU|hatkana)$/;
 const S = v => String(v ?? "").replace(/\d{5,}/g, "<n>"), out = {}, want = (process.env.QUERIES || "all").split(","), CAP = 300;
 for (const [k, id] of Object.entries(ID)) { if (!want.includes("all") && !want.includes(k)) continue;
-  try { const head = await call({resource_id: id, limit: "1"}), cols = head.fields.map(f => f.id).filter(c => LIKE.test(c) && (c === "tzeva_rechev" || c === "SUG TAV" || !NOT.test(c))), M = Object.fromEntries(cols.map(c => [c, new Map()])), over = []; let n = 0;
+  try { const head = await call({resource_id: id, limit: "1"}), cols = head.fields.map(f => f.id).filter(c => LIKE.test(c) && (c === "tzeva_rechev" || c === "SUG TAV" || c === "kvutzat_sug_rechev" || c === "shinui_zmig_ind" || !NOT.test(c))), M = Object.fromEntries(cols.map(c => [c, new Map()])), over = []; let n = 0;
     if (!cols.length) { out[k] = {rows: head.total, all: head.fields.map(f => f.id)}; continue; }
     for (let off = 0; ; off += PAGE) { const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields: cols.join(",")});
       for (const x of r.records) { n++; for (const c in M) { const w = x[c] === null || x[c] === undefined ? "(null)" : S(x[c]), m = M[c]; m.set(w, (m.get(w) || 0) + 1); } }
