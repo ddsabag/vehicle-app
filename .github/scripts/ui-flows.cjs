@@ -76,8 +76,8 @@ const govRoute = (r, gov) => {
   if (gov === "slow") return new Promise((ok) => setTimeout(ok, 25000)).then(() => r.abort()).catch(() => {});
   if (/[?&]limit=0\b/.test(u)) return json({ success: true, result: { records: [], total: 120000 } });
   if (gov === "models" && u.includes("142afde2")) { const q = decodeURIComponent(u), got = VERSIONS.filter((v) => q.includes(v.kinuy_mishari)); return json({ success: true, result: { records: got, total: got.length } }); }
-  const m = decodeURIComponent(u).match(/(\d{7,8})/), rec = u.includes("053cea08") && m && RECS[+m[1]];
-  const recs = rec ? [rec] : u.includes("36bf1404") && m && OPEN_RECALLS[+m[1]] || [];
+  const asked = [...new Set((decodeURIComponent(u).match(/\d{7,8}/g) || []).map(Number))];   // one car, or a whole list of them (the list check)
+  const recs = u.includes("053cea08") ? asked.map((p) => RECS[p]).filter(Boolean) : u.includes("36bf1404") ? asked.flatMap((p) => OPEN_RECALLS[p] || []) : [];
   return json({ success: true, result: { records: recs, total: recs.length } });
 };
 const STATES = {
@@ -345,14 +345,20 @@ const JOURNEYS = [
       }
     }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`]),
   ] },
-  // the app: a car opened from the middle of a list, and Back: the list stands where it was left ("התראות" came back at its top until 25.12.2026)
-  { name: "list-place", app: true, only: "many", steps: ["cars", "alerts"].flatMap((n) => [
-    [n, nav(n), (m) => m.screen === n || n],
+  // a car opened from the middle of a list, and Back: the list stands where it was left. In the app "התראות" came back at its top, and on the website
+  // every list did, also a checked list of 50 cars, after each car that was opened from it (25.12.2026)
+  { name: "list-place", only: "many", steps: ["cars", "alerts", "checked"].flatMap((n) => [
+    n === "checked" ? [n, async (p) => {
+      await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
+      await p.waitForFunction((k) => document.querySelectorAll("#bulkOut [data-open]").length === k && !document.querySelector("#bulkOut [role=status]"), MANY.length, { timeout: 20000 }).catch(() => {});
+    }, async (m, c) => m.screen === "sub" && (await c.page.locator("#bulkOut [data-open]").count()) === MANY.length || `the list of ${MANY.length} cars should be checked, got ${m.screen} with ${await c.page.locator("#bulkOut [data-open]").count()} rows`]
+      : [n, nav(n), (m) => m.screen === n || n],
     [`${n}-open`, async (p, c) => {
       c.left = await p.evaluate(() => { scrollTo(0, 260); const b = [...document.querySelectorAll("#out [data-open]")].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 100 && r.bottom < innerHeight - 90; }), y = Math.round(scrollY); if (b) b.click(); return b ? y : -1; });
+      c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse);   // Linux's build of that engine stops too high (see tab-start)
       await settle(p);
     }, (m, c) => c.left < 0 ? `no car to open in the middle of ${n}` : m.screen === "car" || `a car from the middle of ${n}: ${m.screen}`],
-    [`${n}-back`, back, (m, c) => m.screen === n && Math.abs(m.y - c.left) < 40 || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
+    [`${n}-back`, back, (m, c) => m.screen === (n === "checked" ? "sub" : n) && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left) || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
   ]) },
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
   { name: "plus", steps: [

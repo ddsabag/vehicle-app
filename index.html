@@ -3811,15 +3811,24 @@ function addrStep(){
   if (cmpOf(h) || /^(cars|alerts)$/.test(h) || digits(h).length > 4) { try { history.replaceState(null, "", location.pathname + location.hash); } catch {} location.reload(); return; }   // without a ?compare= or ?plate= of before
   syncHist(); if (inCompare) cmpUrl(); else screenUrl(s === "car" && current && current.plate ? current.plate : /^(cars|alerts)$/.test(s) ? s : "");   // a word that is nothing of ours: the screen stays, with its own address
 }
+/* Back finds each screen where it was left. The place is kept at the press that leaves the screen, by the screen's name. The browser keeps one place
+   only, the home page's (all that is not the home page is one entry), and put it on whatever was come back to: a checked list of 50 cars stood at its
+   top after every car, and a car's overview in its middle. So on the website the place is said once more after the browser said its own (25.12.2026) */
+const PLACE = {};
+const placeKey = () => { const s = document.body.dataset.screen || ""; return inCompare ? "cmp" : s === "car" && current ? `${current.plate || current.title}|${currentTab}` : s === "sub" ? "sub|" + (($("#out h2") || {}).textContent || "") : s; };
+const placeKeep = () => { const h = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead"}[document.body.dataset.screen]; if (!h || $(h)) PLACE[placeKey()] = window.scrollY; };   // not of a check on its way, which stands in the screen's place
+for (const t of ["click", "submit"]) document.addEventListener(t, placeKeep, true);
+const placeAgain = (y, n = 3) => { window.scrollTo(0, y); if (n) requestAnimationFrame(() => placeAgain(y, n - 1)); };   // three frames: an older Chrome says its own only while it draws the first
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
+  const y = window.scrollY;
   const shown = ARRIVED.at === entryNow(); ARRIVED.at = "";
   if (shown && !(skipPop && !(history.state || {}).lu)) return;   // the page was only shown again; a step of our own that has already arrived is read below
   if (!skipPop && !history.state && location.hash.length > 1) { addrStep(); return; }
-  if (skipPop) { skipPop = false; syncHist(); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
+  if (skipPop) { skipPop = false; syncHist(); placeAgain(y); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
   if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
   window.appBack();
-  syncHist();
+  syncHist(); placeAgain(window.scrollY);
 });
 // the recalls tab is there only when there is something to act on (recTab); otherwise the "checked" line above the tabs says so (checkLine)
 // a car marked as the owner's ("הרכב שלי", isMine) shows "תיק הרכב" where any other car shows "קנייה"
@@ -8109,7 +8118,7 @@ for (const nm of ["renderResult", "renderCompare", "renderHome"]) {
 /* ---------- screens: the bottom navigation (חיפוש, הרכבים שלי, התראות), the car page's header, "הרכבים שלי" and "התראות" ----------
    view: the tab the user is in; a car opened from "הרכבים שלי" or "התראות" goes back there. body[data-screen] says which screen is
    drawn (home, car, cars, alerts, sub for the tools), and the search band shows only on home and the tools */
-let view = "search", carsFilter = "all", carsSel = null, carsY = 0;
+let view = "search", carsFilter = "all", carsSel = null;
 let openTab = null;   // {p: plate, t: tab}: the tab that car opens on next (an open recall from "התראות" lands on the recalls tab); another car ignores it
 function setScreen(s){ document.body.dataset.screen = s; syncNav(); syncHist(); syncTitle(); }
 function syncNav(){
@@ -8156,9 +8165,9 @@ function leaveCar(){
   current = null; currentTab = "overview"; fileIntent = false; addIntent = false; parked = null;
   try { history.replaceState(history.state, "", location.pathname); } catch {}
   if (lb) { renderBulk(); window.scrollTo({top: lb.y}); }
-  else if (view === "cars") { renderCars(); window.scrollTo({top: carsY}); }
-  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: carsY}); }
-  else goHome();
+  else if (view === "cars") { renderCars(); window.scrollTo({top: PLACE.cars || 0}); }
+  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: PLACE.alerts || 0}); }
+  else { goHome(); window.scrollTo({top: PLACE.home || 0}); }
 }
 document.getElementById("bnav").addEventListener("click", ev => { const b = ev.target.closest("[data-nav]"); if (b) navTo(b.dataset.nav); });
 document.querySelector("#bnav .bn-brand").addEventListener("click", ev => { ev.preventDefault(); goHome(); });
@@ -9118,8 +9127,7 @@ function loadMagazine(){
   }).catch(() => {});
 }
 
-function run(p){ if (/^(cars|alerts)$/.test(document.body.dataset.screen)) carsY = window.scrollY;   // the list is come back to where it was left
-  lookup(p).catch(err => {
+function run(p){ placeKeep(); lookup(p).catch(err => {
   reportErr("lookup_failed");
   const net = /HTTP|timeout|Failed to fetch|NetworkError|Load failed|JSON|Unexpected token/i.test(String(err && err.message));
   // a lookup that throws (often while drawing the page) is otherwise missing from every count
@@ -9418,7 +9426,8 @@ $(".brand h1").addEventListener("click", ev => { ev.preventDefault(); goHome(); 
 $("#homeBtn").addEventListener("click", goHome);
 // the checked line above the tabs: opened, calm or amber (checkLine)
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); if (d.dataset && d.dataset.svc && d.open) track("svc_line_open", {role: roleOf(current)}); }, true);
-window.appBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
+window.appBack = () => { const k = placeKey(), r = oneBack(), to = placeKey(); if (r && to !== k) window.scrollTo(0, PLACE[to] || 0); return r; };
+const oneBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
 
 window.onSharedText = text => {
   dropIntents();
