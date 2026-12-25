@@ -95,3 +95,18 @@ jobs:
           git -c user.name="diff-review" -c user.email="diff-review@users.noreply.github.com" commit -q -m "Diff review: ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
           for i in 1 2 3 4; do git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" diff-review-out && exit 0; sleep $((2 ** i)); done
           exit 1
+      # Failure alert listens to main alone, and this one runs on next: until 25.12.2026 a crash was told to nobody. One quiet line, once a day at most; on main Failure alert tells it
+      - name: Tell a crash of this run
+        if: ${{ failure() && github.ref_name != 'main' && !startsWith(github.ref_name, 'diff-review') }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          text=$(node .github/scripts/tg-text.mjs wf failed "Diff review" "Diff review" "$RUN_URL" | tail -n +2)
+          r=$(timeout 45 node .github/scripts/alert.mjs wf "Diff review" --html --today silent --text "$text" --link "$RUN_URL") || r=""
+          case "$r" in *ALERT_DONE*) echo "router: ${r##*$'\n'}"; exit 0;; esac   # the router took it; else the message goes out from here, as in Failure alert
+          curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text" \
+            --data-urlencode "parse_mode=HTML" --data-urlencode "disable_web_page_preview=true" --data-urlencode "disable_notification=true"

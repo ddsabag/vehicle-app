@@ -90,6 +90,10 @@ jobs:
         run: node .github/scripts/recall-explain.mjs --selftest
       - name: Name match self-test (a suggestion holds only with the maker's models, the recall's years and the app's matcher; the second look; ai:names / ai:key)
         run: node .github/scripts/name-match.mjs --selftest
+      - name: Model versions self-test (which names of the registry are one model, and which rare names the monthly count keeps)
+        run: node .github/scripts/model-versions.mjs --selftest
+      - name: Release dates self-test (a branch that waited gets the day on which it goes up: sitemap, corrected articles, the ledger of titles)
+        run: node .github/scripts/release-dates.mjs --selftest
       - name: Deep audit self-test (the plate scrub, quotes that must be on the page and in the rows, the encryption, truth:deep / ai:audit / ai:key)
         run: node .github/scripts/deep-audit.mjs --selftest
       - name: Diff review self-test (only lines the change touched, the month's cap, no key or an API error skips, the usage sealed)
