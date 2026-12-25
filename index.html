@@ -4613,6 +4613,7 @@ async function docText(rec){
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return {kind: "photo", text: await ocrDigits(c)};
   }
+  listAt();
   const [file] = await Promise.all([sealed(PDFJS_WORKER), loadScript(LIBS.pdfjs)]);
   const lib = window.pdfjsLib, port = pdfPort(file);
   lib.GlobalWorkerOptions.workerPort = port.w;
@@ -6984,8 +6985,14 @@ const SEALS = {
   [OCR_CORE_SIMD]: "sha384-YM1G+zaWYy9VSRP2C101LCgzh7n3Hqb6OEm9qDoZYgCADsni3nnECskC3WialQB7",
 };
 const sealedFiles = {};
+/* The PDF reader asks a list for its last item with .at(-1), which browsers from before March 2022 do not know (an Android 12 whose browser was never
+   updated, iOS 15.0 to 15.3): it stopped before the first page and the paper's date was never read. Given to the page and to the reader's worker */
+function listAt(){
+  for (const C of [Array, String, Object.getPrototypeOf(Int8Array)])
+    if (!C.prototype.at) Object.defineProperty(C.prototype, "at", {value: function(n){ n = Math.trunc(n) || 0; return this[n < 0 ? n + this.length : n]; }, configurable: true, writable: true});
+}
 const sealed = u => sealedFiles[u] || (sealedFiles[u] = fetch(u, {integrity: SEALS[u]}).then(r => r.ok ? r.blob() : Promise.reject(new Error("load " + u)))
-  .then(b => URL.createObjectURL(new Blob([b], {type: "text/javascript"}))).catch(e => { delete sealedFiles[u]; reportErr("lib_load"); throw e; }));
+  .then(b => URL.createObjectURL(new Blob([u === PDFJS_WORKER ? `(${listAt})();\n` : "", b], {type: "text/javascript"}))).catch(e => { delete sealedFiles[u]; reportErr("lib_load"); throw e; }));
 // the engine's file for this phone, picked the way tesseract.js picks it: with the fast instructions (SIMD) or without
 const simdOk = () => { try { return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); } catch { return false; } };
 async function ocrWorker(){
