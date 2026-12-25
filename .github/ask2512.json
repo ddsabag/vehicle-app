@@ -1,15 +1,2178 @@
 {
- "fo": {
+ "p_c_act": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
     }
    ],
    "dimensions": [
     {
-     "name": "date"
+     "name": "customEvent:act"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:act",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_business_type": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:business_type"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:business_type",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_camp": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:camp"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:camp",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_cat": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:cat"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:cat",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_col": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:col"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:col",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_colk": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:colk"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:colk",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_cost": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:cost"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:cost",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_dur": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:dur"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:dur",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_efile": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:efile"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:efile",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_exp": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:exp"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:exp",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_exp_v": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:exp_v"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:exp_v",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_from": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:from"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:from",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_fuel": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:fuel"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:fuel",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_hedge": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:hedge"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:hedge",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_infocar": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:infocar"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:infocar",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_interest": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:interest"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:interest",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_kind": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:kind"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:kind",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_km": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:km"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:km",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_line": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:line"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:line",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_locked": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:locked"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:locked",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_make": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:make"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:make",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_mismatch": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:mismatch"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:mismatch",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_mode": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:mode"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:mode",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_model": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:model"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:model",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_n": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:n"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:n",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_on": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:on"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:on",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_os": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:os"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:os",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_own": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:own"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:own",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_partial": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:partial"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:partial",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_place": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:place"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:place",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_plan": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:plan"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:plan",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_pos": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:pos"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:pos",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_q": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:q"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:q",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_recalls": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:recalls"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:recalls",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_red": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:red"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:red",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_res": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:res"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:res",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_role": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:role"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:role",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_saved": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:saved"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:saved",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_src": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:src"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:src",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_stage": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:stage"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:stage",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_tab": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:tab"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:tab",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_term": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:term"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:term",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_to": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:to"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:to",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_uacl": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:uacl"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:uacl",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_unk": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:unk"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:unk",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_via": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:via"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:via",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_where": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:where"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:where",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_c_why": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "customEvent:why"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "customEvent:why",
+     "stringFilter": {
+      "value": "[0-9٠-٩]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_pagePath": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "pagePath"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "pagePath",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_pagePathPlusQueryString": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "pagePathPlusQueryString"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "pagePathPlusQueryString",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_fullPageUrl": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "fullPageUrl"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "fullPageUrl",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_pageReferrer": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "pageReferrer"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "pageReferrer",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_landingPagePlusQueryString": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "landingPagePlusQueryString"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "landingPagePlusQueryString",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_pageTitle": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "pageTitle"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "pageTitle",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_unifiedScreenName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "unifiedScreenName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "unifiedScreenName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_unifiedPagePathScreen": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "unifiedPagePathScreen"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "unifiedPagePathScreen",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_searchTerm": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "searchTerm"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "searchTerm",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_linkUrl": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "linkUrl"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "linkUrl",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_linkText": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "linkText"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "linkText",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_linkId": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "linkId"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "linkId",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_fileName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "fileName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "fileName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_contentId": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "contentId"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "contentId",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_eventName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_firstUserCampaignName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "firstUserCampaignName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "firstUserCampaignName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_sessionCampaignName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "sessionCampaignName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "sessionCampaignName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_firstUserSource": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "firstUserSource"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "firstUserSource",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_sessionSource": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "sessionSource"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "sessionSource",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_sessionManualAdContent": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "sessionManualAdContent"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "sessionManualAdContent",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_sessionManualTerm": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "sessionManualTerm"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "sessionManualTerm",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_firstUserManualAdContent": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "firstUserManualAdContent"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "firstUserManualAdContent",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_hostName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "hostName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "hostName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "p_s_audienceName": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-02",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "audienceName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "audienceName",
+     "stringFilter": {
+      "value": "[0-9]{5,}",
+      "matchType": "PARTIAL_REGEXP"
+     }
+    }
+   },
+   "limit": 200
+  }
+ },
+ "slow_a": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-09",
+     "endDate": "2026-12-15"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:dur"
     }
    ],
    "metrics": [
@@ -24,32 +2187,10 @@
     "andGroup": {
      "expressions": [
       {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
        "filter": {
         "fieldName": "eventName",
         "stringFilter": {
-         "value": "first_open"
+         "value": "lookup_slow"
         }
        }
       }
@@ -59,20 +2200,20 @@
    "limit": 100000
   }
  },
- "rm": {
+ "slow_b": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
+     "startDate": "2026-12-17",
+     "endDate": "2026-12-23"
     }
    ],
    "dimensions": [
     {
-     "name": "firstSessionDate"
+     "name": "platform"
     },
     {
-     "name": "date"
+     "name": "customEvent:dur"
     }
    ],
    "metrics": [
@@ -87,32 +2228,10 @@
     "andGroup": {
      "expressions": [
       {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
        "filter": {
         "fieldName": "eventName",
         "stringFilter": {
-         "value": "app_remove"
+         "value": "lookup_slow"
         }
        }
       }
@@ -122,12 +2241,132 @@
    "limit": 100000
   }
  },
- "ck": {
+ "slow_c": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
+     "startDate": "2026-12-13",
+     "endDate": "2026-12-19"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:dur"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "stringFilter": {
+         "value": "lookup_slow"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 100000
+  }
+ },
+ "slow_d": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-10",
+     "endDate": "2026-12-16"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:dur"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "stringFilter": {
+         "value": "lookup_slow"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 100000
+  }
+ },
+ "slow_ck": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-09",
+     "endDate": "2026-12-23"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:dur"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "stringFilter": {
+      "value": "car_lookup"
+     }
+    }
+   },
+   "limit": 100000
+  }
+ },
+ "src1": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23"
     }
    ],
    "dimensions": [
@@ -136,6 +2375,9 @@
     },
     {
      "name": "date"
+    },
+    {
+     "name": "firstUserSource"
     }
    ],
    "metrics": [
@@ -185,17 +2427,20 @@
    "limit": 100000
   }
  },
- "fs": {
+ "src0": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23"
     }
    ],
    "dimensions": [
     {
      "name": "firstSessionDate"
+    },
+    {
+     "name": "firstUserSource"
     }
    ],
    "metrics": [
@@ -245,791 +2490,5 @@
    "limit": 100000
   }
  },
- "ret": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "customEvent:kind"
-    },
-    {
-     "name": "customEvent:n"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "stringFilter": {
-         "value": "app_return"
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "retd": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "date"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "stringFilter": {
-         "value": "app_return"
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "act3_now": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-26",
-     "endDate": "2026-12-23"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "web_visit",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_visit"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "car_lookup",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "any",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "orGroup": {
-           "expressions": [
-            {
-             "funnelEventFilter": {
-              "eventName": "car_save"
-             }
-            },
-            {
-             "funnelEventFilter": {
-              "eventName": "web_install_click"
-             }
-            },
-            {
-             "funnelEventFilter": {
-              "eventName": "calendar_reminder_click"
-             }
-            }
-           ]
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- "act3_before": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-29",
-     "endDate": "2026-11-25"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "web_visit",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_visit"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "car_lookup",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "any",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "orGroup": {
-           "expressions": [
-            {
-             "funnelEventFilter": {
-              "eventName": "car_save"
-             }
-            },
-            {
-             "funnelEventFilter": {
-              "eventName": "web_install_click"
-             }
-            },
-            {
-             "funnelEventFilter": {
-              "eventName": "calendar_reminder_click"
-             }
-            }
-           ]
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- "each_now": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-26",
-     "endDate": "2026-12-23"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_save",
-          "web_install_click",
-          "calendar_reminder_click"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "wk_web": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "date"
-    },
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "web_visit",
-          "car_lookup",
-          "car_save",
-          "lookup_slow",
-          "lookup_failed",
-          "web_install_click"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "wk_app": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-18",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "date"
-    },
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_lookup",
-          "car_save",
-          "lookup_slow",
-          "lookup_failed",
-          "notif_sent",
-          "share",
-          "share_open",
-          "app_remove"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "grp": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-20"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "customEvent:camp"
-    },
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "web_visit",
-          "car_lookup",
-          "web_install_click",
-          "link_landing"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "src_first": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-26",
-     "endDate": "2026-12-23"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "firstUserSource"
-    },
-    {
-     "name": "firstUserMedium"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "andGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "stringFilter": {
-         "value": "first_open"
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 100000
-  }
- },
- "f_src": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-26",
-     "endDate": "2026-12-23"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "first_open",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "first_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "car_lookup",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "funnelBreakdown": {
-    "breakdownDimension": {
-     "name": "firstUserSource"
-    },
-    "limit": 15
-   }
-  }
- },
- "f_day1": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-26",
-     "endDate": "2026-12-23"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "first_open",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "first_open"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "car_lookup",
-      "isDirectlyFollowedBy": false,
-      "filterExpression": {
-       "andGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "Android"
-           }
-          }
-         },
-         {
-          "funnelFieldFilter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- "_asked": "2026-12-25T06:43:47+00:00"
+ "_asked": "2026-12-25T08:56:13+00:00"
 }
