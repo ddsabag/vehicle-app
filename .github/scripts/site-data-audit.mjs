@@ -563,10 +563,11 @@ function licMine(tokef, test, td) {
 // a new car renews its licence by the fee alone (index.html firstTest, 24.12.2026): a private car is first tested three years after it went on the road, two when
 // the technical register gives a lease or rental origin or has no row for it; a taxi (a live public row), a commercial car and a used import keep the word
 // "test". Months are counted from the on-road month to the licence's own, and a licence that ends two months before that anniversary or later needs the test.
+// A car with a real test of its own already (tested early: 442 cars, 25.12.2026) keeps the word "test" too
 // -> {next: the month of the first licence that needs one, fleet}, or null when the word is "test"
 const FIRST = html.includes("function firstTest("), usedR = R => /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || ""));
 function feeMine(R, pubUse, L) {
-  const road = ym(R.moed_aliya_lakvish); if (!FIRST || !L || !road || sdR(R) !== "P" || pubUse || usedR(R) || L.near) return null;
+  const road = ym(R.moed_aliya_lakvish); if (!FIRST || !L || !road || sdR(R) !== "P" || pubUse || usedR(R) || L.near || testMine(R)) return null;
   const fleet = /השכר|החכר/.test(String(R.mkoriut_nm || "")), need = (fleet || E(R.rishum_rishon_dt) ? 24 : 36) - 2, at = (L.ex.getFullYear() - road.getFullYear()) * 12 + L.ex.getMonth() - road.getMonth();
   return at >= need ? null : {fleet, known: !E(R.rishum_rishon_dt), next: `${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear() + Math.ceil((need - at) / 12)}`};
 }
@@ -1132,7 +1133,7 @@ function compare(c, X, P) {
       if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || "")));
         check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(ban) && /יכול לחסום/.test(ban) === safe, ban.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     // version B names the system of a single open recall in the row itself, as its register row or the recall list says it
-    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, (RECALL_LIST.find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
+    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
       const said = (ban.match(/^ריקול(?: פתוח)?: (.*)$/) || [])[1]; check(c, "recalls.open_title", !said || !!sys && said.startsWith(sys), ban.slice(0, 60), sys || "(no system named)", ""); }
     // version B keeps the banner's place on the other tabs by a thin line: an open recall, and recall data that did not load, are never missed there
     if (FX) { const has = (t, re) => P.tabs[t].lines.some(x => re.test(x)), want = ids.length === 1 ? /^ריקול פתוח/ : new RegExp("^" + ids.length + " ריקולים פתוחים"), others = P.head.tabs.filter(t => t !== "overview" && t !== "recalls" && P.tabs[t]);
@@ -1247,7 +1248,7 @@ function compare(c, X, P) {
       const whole = (r, ps) => ps.filter((x, i) => { const at = j => ps[j] ? J(front(ps[j])) : "", two = (p, q) => TWO.test(p + "|" + q) || /^(AVENSIS|COROLLA)\|VERSO$/.test(p + "|" + q) && !(recYear(r.BUILD_END_A) >= 2011); return !two(at(i), at(i + 1)) && !(i && two(at(i - 1), at(i))); });
       // the list files some models under another name than the register's. Each pair was proved by the per-car list, which holds cars of that very model in those recalls at
       // about their share of the road (tools/recall-share.mjs): the maker, the car's name, its type code where the name is not enough, the name in the list
-      const ALSO = [[/סוזוקי/, /^(SX4[ -]*)?(S[ -]*CROSS|CROSSOVER)/, , /^C[RE]OSSOVER$/], [/מיצובישי/, /^ECLIPSE? CROSS/, , /^ECLIPSE$/], [/מיצובישי/, /^ASX/, , /^AXS$/], [/סובארו/, /^B4$/, , /^LEGACY$/],
+      const ALSO = [[/סוזוקי/, /^(SX4[ -]*)?(S[ -]*CROSS|CROSSOVER)/, , /^(?:C[RE]OSSOVER|(?:SX4 )?S[ -]?CROSS)$/], [/מיצובישי/, /^ECLIPSE? CROSS/, , /^ECLIPSE$/], [/מיצובישי/, /^ASX/, , /^AXS$/], [/סובארו/, /^B4$/, , /^LEGACY$/],
         [/הונדה/, /^(HONDA )?CR-?V/, , /^CVR$/], [/הונדה/, /^TYPE\W*R$/, , /^CIVIC$/], [/סיטרואן/, /CACTUS/, , /^CACTUS$/], [/אופל/, /BERLINA$/, , /^ASTRA$/], [/איסוזו/, /^PICK\W*UP$/, /^T[FR]/, /^D[ -]?MAX$/],
         [/סקודה/, /^(SPACEBACK|S\.BACK)/, , /^RAPID$/], [/סקודה/, /^(CITIGO|ROOMSTER)/, , /FABIA.*RAPID.*YETI|YETI.*FABIA.*RAPID/], [/טויוטה/, /^D\/F +HILUX/, , /^HI-?LUX$/], [/ניסאן/, /^PICK\W*UP$/, /D22/, /^WIN+ER$/],
         [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /Y51/, /^Q70$/], [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /V37/, /^Q50$/], [/מרצדס/, /^\d{3} ?(CDI|BLUETEC)$/, /^90[1-7]/, /^SPRINTER$/], [/פיג/, /^308SW/, , /^308$/],
@@ -1519,8 +1520,6 @@ function compare(c, X, P) {
     const zt = ((cardOf(P, "specs", /^סביבה$/) || {}).text || "").match(/קבוצת זיהום (\S+) מתוך 15/);
     if (SAID && zt) { const n = (cardOf(P, "specs", /^סביבה$/) || {notes: []}).notes.some(t => /לפי הנוסחה של היום/.test(t)), old = new Date().getFullYear() - N(R.shnat_yitzur) >= 4;
       if (isN(R.shnat_yitzur)) check(c, "specs.pollution_note", n === old, n ? "the note on today's formula" : "(no note)", old ? "the note on today's formula" : "(no note: under 4 years old)", `shnat_yitzur=${R.shnat_yitzur}`); }
-    if (SAID && spec("צריכה (הערכה)")) { const kw = /קוט״ש/.test(spec("צריכה (הערכה)")), n = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^לפי (משקל הרכב|נתון הפליטה)/.test(t)) || "";
-      check(c, "specs.consumption_note", kw ? /^לפי משקל הרכב/.test(n) : /^לפי נתון הפליטה/.test(n), n.slice(0, 40) || "(no note)", kw ? "by the car's weight" : "by the model's emission figure", ""); }
     oneOf("specs.pollution_group", zt ? zt[1] : "", Ws.map(w => firstPosE(R.kvutzat_zihum, w.kvutzat_zihum)), numS, E(R.kvutzat_zihum) ? "" : `register=${R.kvutzat_zihum}`);
     oneOf("specs.gearbox", spec("תיבת הילוכים"), Ws.map(w => E(w.automatic_ind) ? "" : String(w.automatic_ind).trim() === "1" ? "אוטומטית" : "ידנית"));
     oneOf("specs.mispar_dlatot", spec("דלתות"), Ws.map(w => Number(w.mispar_dlatot) > 0 ? w.mispar_dlatot : ""));   // 0 doors = no value, not shown

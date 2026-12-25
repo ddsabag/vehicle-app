@@ -63,7 +63,7 @@ if (process.argv[1] && process.argv[1].endsWith("ministry-pulse.mjs")) {
     ok(await main({ get: resp(0, 500), wait: async () => {}, router: R, log: () => {} }) === "down" && calls[0][0] === "alert" && calls[0][2] === KEY && calls[0][1] === "day", "two bad rounds: one day item ministry:pulse");
     ok(!/\d{7,8}/.test(text([{ key: "active", ok: false, ms: 15000, why: "x" }])), "the message has no plate");
     const asked = []; const one = p => async u => { asked.push(new URL(u).searchParams.get("filters")); return { ok: true, status: 200, json: async () => ({ result: { records: p.map(x => ({ mispar_rechev: x })) } }) }; };
-    await round(one([5555501, 5555502])); ok(asked[0].includes("2018") && asked.slice(1).every(f => f === '{"mispar_rechev":["5555501","5555502"]}'), "the register's own cars are looked up by plate");
+    await round(one([7654321, 4444444])); ok(asked[0].includes("2018") && asked.slice(1).every(f => f === '{"mispar_rechev":["7654321","4444444"]}'), "the register's own cars are looked up by plate");
     asked.length = 0; await round(one([])); ok(asked.slice(1).every(f => f === "{}"), "no car could be read: any row is asked for");
     console.log(fails ? `${fails} failed` : "selftest ok"); process.exit(fails ? 1 : 0);
   } else await main();

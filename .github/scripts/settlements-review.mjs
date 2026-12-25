@@ -5,6 +5,8 @@
 //   1. By rule, no model: an entry whose `until` passed is removed, and `checked` becomes today. A deal that waits for the court has no last date to
 //      claim yet, so ours only says when to look again: it moves on and the entry stays (24.12.2026: 11 such entries would have left the list on one
 //      day). An approved deal whose date is our estimate (est) is verified in the weeks before it ends (DATE_DAYS), a few a week.
+//      The deals that wait for the court are also opened again in turn, a few pages a week (AGAIN_PAGES), each at the entry's own address: the watch reads
+//      the news and the court notices, and an approval that only the importer's page tells went unseen for five weeks (25.12.2026, the Kia clock spring).
 //   2. Opus 5.5 (effort high, adaptive thinking) with the basic web search and fetch tools, on the same court, press and importer sites
 //      as the reading, verifies every story the reading did not skip, every item held from earlier weeks, and every coverage issue that needs
 //      judgement; in the first week of January, April, July and October it also reads the importers' settlement pages. It answers one
@@ -26,7 +28,7 @@ import { client, ask, answer, keyTrouble } from "./claude.mjs";
 import { DOMAINS, judged } from "./settlements-ai.mjs";
 
 export const MODEL = "claude-opus-5-5";
-export const SEARCH_CAP = 10, FETCH_CAP = 16, FETCH_CAP_DEEP = 28, ITEM_CAP = 14, DATE_DAYS = 45, DATE_CAP = 4;
+export const SEARCH_CAP = 10, FETCH_CAP = 16, FETCH_CAP_DEEP = 28, ITEM_CAP = 14, DATE_DAYS = 45, DATE_CAP = 4, AGAIN_PAGES = 3, AGAIN_SHUT = 3;
 const plus = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 // the sources that are not the press: courts and notices, then the importers (DOMAINS from colmobil.co.il on)
@@ -45,6 +47,11 @@ export const squash = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/
 const clean = (s, n) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 // the list as the repository keeps it: one entry a line, so a week's diff shows only the entries that changed
 export const fmt = j => { const { items, ...rest } = j; return JSON.stringify(rest).slice(0, -1) + ',"items":[\n' + items.map(e => JSON.stringify(e)).join(",\n") + "\n]}\n"; };
+// the deals that wait for the court whose turn it is: whole pages (an importer keeps its deals on one), first the pages with a deal held last week, then the
+// ones not opened for the longest time. read = { page: [last asked, times in a row it did not open] }, kept in review.json
+export const waiting = (items, skip = []) => { const m = new Map(); for (const e of items) if (e.st === "wait" && !skip.includes(e.id)) { const u = norm(e.url); m.set(u, [...(m.get(u) || []), e]); } return m; };
+export const again = (items, { skip = [], read = {}, held = [], n = AGAIN_PAGES } = {}) => [...waiting(items, skip)]
+  .map(([u, es]) => ({ u, es, k: (es.some(e => held.includes(e.id)) ? "0 " : "1 ") + ((read[u] || [])[0] || "") })).sort((a, b) => a.k.localeCompare(b.k) || a.u.localeCompare(b.u)).slice(0, n);
 export const quarterly = today => [1, 4, 7, 10].includes(+today.slice(5, 7)) && +today.slice(8, 10) <= 7;
 
 // what the conversation fetched: url -> squashed page text ("" for a PDF), and every passage the API cited
@@ -74,7 +81,7 @@ export function quoted(quotes, seen) {
   return { ok: true, primary: q.some(x => onSite(x.url, PRIMARY)), urls: q.map(x => x.url) };
 }
 
-export function prompt({ today, items, stories, issues, dates = [], deep, models, notices }) {
+export function prompt({ today, items, stories, issues, dates = [], waits = [], deep, models, notices }) {
   const L = [
     `Today is ${today}. You keep a list of Israeli class-action settlements that give car owners something (a free repair, a refund, a longer warranty). An app shows each entry to owners of matching cars, worded as "ייתכן" (may apply).`,
     "Verify every item below at a primary source: the court notice (yitzugit.co.il posts the published notices), the importer's settlement page, or two independent press reports. Search in Hebrew. Fetch each page you rely on: only what you fetched in this conversation counts.",
@@ -95,6 +102,8 @@ export function prompt({ today, items, stories, issues, dates = [], deep, models
     ...issues.map(i => `${i.ref} | ${i.issue} | ${(models[i.id] || []).join(", ")}`));
   if (dates.length) L.push(`Dates to verify: entries whose last date is our own estimate and is near. Look at the importer's settlement page and the court's notices for each. A source states the last date: update until, with est = false. A source shows the deal is still open (or, for one that waits, that the court has not decided) and states no date: for an approved deal update until to about ${plus(today, 270)} with est = true, for one that waits answer none. The court approved it: update st too. It ended: remove. You could not tell: person. (ref | id | title | status)`,
     ...dates.map(d => `${d.ref} | ${d.id} | ${d.t} | ${d.st}`));
+  if (waits.length) L.push("Deals that wait for the court, opened again in turn. Open each one's own page (from an importer's home page go to its page of settlements and notices) and see whether the court has approved the deal since. The page says it was approved: update st to ok, and b, cond and until to what the notice says now (est = true when it states no last date to claim). It was cancelled: remove. It still waits, or the page does not say: none. Person only when you saw that it was approved or changed and cannot copy the words, for example from a PDF: write what you saw in why. (ref | id | title | page)",
+    ...waits.map(w => `${w.ref} | ${w.id} | ${w.t} | ${w.u}`));
   for (const [u, t] of notices || []) L.push(`The notice image on ${u} reads (a machine transcription of the picture; quote it with that url, it counts as that page's text):`, t.slice(0, 12000));
   if (deep) L.push("This week also read the importers' settlement pages below (one decision per settlement you find there that is missing from the list or differs from it, ref \"deep\"):", ...DEEP_PAGES);
   L.push("Answer with JSON only, no other text:",
@@ -123,7 +132,7 @@ export function apply(decisions, ctx) {
     const act = ["add", "update", "remove", "none", "person"].includes(d.action) ? d.action : "person";
     if (act === "none") { done.push({ ref: d.ref, action: "none", why: clean(d.why, 200) }); continue; }
     // a date item answers about its own entry; one that waits for the court and was not verified stays as it is, with nobody called
-    if (r && r.kind === "date" && act !== "person" && String(d.id || "") !== r.id) { hold(d, "the answer is about another entry"); continue; }
+    if (r && (r.kind === "date" || r.kind === "again") && act !== "person" && String(d.id || "") !== r.id) { hold(d, "the answer is about another entry"); continue; }
     if (r && r.kind === "date" && act === "person" && r.st === "wait") { done.push({ ref: d.ref, action: "none", id: r.id, why: "not verified, still waiting for the court" }); continue; }
     if (act === "person") { hold(d, clean(d.why, 400) || "a person must decide"); continue; }
     const cov = r && r.kind === "issue";
@@ -238,8 +247,11 @@ export async function run({ env = process.env, api, router, log = console.log, t
   }
   const dates = near.map((e, i) => ({ ref: "d" + (i + 1), id: e.id, t: e.t, st: e.st }));
   for (const d of dates) refs.set(d.ref, { kind: "date", id: d.id, t: d.t, st: d.st, since: ((prev && prev.held) || []).find(h => h.kind === "date" && h.id === d.id)?.since || today });
+  const read = { ...((prev && prev.read) || {}) }, turn = again(base.items, { skip: near.map(e => e.id), read, held: ((prev && prev.held) || []).filter(h => h.kind === "again").map(h => h.id) });
+  const waits = turn.flatMap(p => p.es).map((e, i) => ({ ref: "w" + (i + 1), id: e.id, t: e.t, u: e.url }));
+  for (const w of waits) refs.set(w.ref, { kind: "again", id: w.id, t: w.t, since: ((prev && prev.held) || []).find(h => h.kind === "again" && h.id === w.id)?.since || today });
   const deep = quarterly(today);
-  const rep = { v: 1, ran: today, model: "", ok: false, why: "", removed: gone, moved, done: [], held: [], searches: 0, fetches: 0 };
+  const rep = { v: 1, ran: today, model: "", ok: false, why: "", removed: gone, moved, done: [], held: [], read, searches: 0, fetches: 0 };
   const finish = (items, extraHeld = []) => {
     rep.held = [...rep.held, ...extraHeld];
     const changed = JSON.stringify(items) !== JSON.stringify(base.items);
@@ -253,7 +265,7 @@ export async function run({ env = process.env, api, router, log = console.log, t
     log(`settlements review: ${gone.length} ended removed, ${rep.done.filter(d => d.action !== "none").length} changes, ${rep.held.length} held${rep.ok ? "" : " (no model: " + rep.why + ")"}`);
     return rep;
   };
-  const holdAll = why => [...refs.values()].map(r => ({ ...r, why }));
+  const holdAll = why => [...refs.values()].filter(r => r.kind !== "again").map(r => ({ ...r, why }));   // a waiting deal nobody could open this week has its turn again the next
   const held = async () => {
     if (rep.held.length) {
       let t = { msg: o => o.title }; try { t = await import("./tg-text.mjs"); } catch {}
@@ -280,9 +292,9 @@ export async function run({ env = process.env, api, router, log = console.log, t
   const models = typeof ctxModels === "function" ? ctxModels(issues.map(i => i.id), base.items) : {};
   const notices = stories.length ? (await transcribeNotices(api, stories, env.NOTICE_GET || fetch).catch(() => ({ pages: new Map() }))).pages : new Map();
   const tools = [{ type: "web_search_20250305", name: "web_search", max_uses: SEARCH_CAP, allowed_domains: DOMAINS },
-    { type: "web_fetch_20250910", name: "web_fetch", max_uses: deep ? FETCH_CAP_DEEP : FETCH_CAP, allowed_domains: DOMAINS, citations: { enabled: true }, max_content_tokens: 12000 }];
+    { type: "web_fetch_20250910", name: "web_fetch", max_uses: (deep ? FETCH_CAP_DEEP : FETCH_CAP) + turn.length, allowed_domains: DOMAINS, citations: { enabled: true }, max_content_tokens: 12000 }];
   const params = { model: MODEL, max_tokens: 16000, thinking: { type: "adaptive" }, output_config: { effort: "high" }, tools,
-    messages: [{ role: "user", content: prompt({ today, items: base.items, stories, issues, dates, deep, models, notices }) }] }, contents = [];
+    messages: [{ role: "user", content: prompt({ today, items: base.items, stories, issues, dates, waits, deep, models, notices }) }] }, contents = [];
   let msg = null;
   for (let turn = 0; turn < 6; turn++) {   // a long server-tool turn stops at pause_turn: send it back as it is and the server goes on
     const r = await ask(api, params);
@@ -296,10 +308,15 @@ export async function run({ env = process.env, api, router, log = console.log, t
   rep.model = MODEL; rep.ok = true;
   rep.searches = contents.flat().filter(b => b && b.type === "server_tool_use" && b.name === "web_search").length;
   rep.fetches = contents.flat().filter(b => b && b.type === "server_tool_use" && b.name === "web_fetch").length;
-  const res = apply(o.decisions.filter(d => d && typeof d === "object").slice(0, 40), { list: base, refs, seen: withNotices(fetched(contents), notices), validate, coverage, today });
+  const seen = withNotices(fetched(contents), notices), res = apply(o.decisions.filter(d => d && typeof d === "object").slice(0, 40), { list: base, refs, seen, validate, coverage, today });
+  // a page counts as opened when anything of its site was: from an importer's home page the reading goes on to its page of settlements
+  for (const p of turn) read[p.u] = [today, [...seen.pages.keys()].some(x => x.split("/")[0] === p.u.split("/")[0]) ? 0 : ((read[p.u] || [])[1] || 0) + 1];
+  const still = waiting(res.items);
+  for (const u of Object.keys(read)) if (!still.has(u)) delete read[u];
   const answered = new Set(o.decisions.map(d => d && d.ref));
   rep.done = res.done;
-  rep.held = [...res.held, ...[...refs.entries()].filter(([ref, r]) => !answered.has(ref) && !(r.kind === "date" && r.st === "wait")).map(([ref, r]) => ({ ref, ...r, why: "no decision" }))];
+  rep.held = [...res.held, ...[...refs.entries()].filter(([ref, r]) => !answered.has(ref) && r.kind !== "again" && !(r.kind === "date" && r.st === "wait")).map(([ref, r]) => ({ ref, ...r, why: "no decision" })),
+    ...Object.entries(read).filter(([, v]) => v[1] >= AGAIN_SHUT).map(([u, v]) => ({ ref: "page", kind: "again", id: still.get(u)[0].id, t: still.get(u).map(e => e.t).join(", ").slice(0, 200), since: v[0], why: `the page did not open ${v[1]} times in a row (${u.split("/")[0]})` }))];
   finish(res.items);
   await closeKeys(router, ["ai:stlrev", "ai:key"]); await held();
   return rep;
@@ -404,15 +421,35 @@ if (process.argv[1] && process.argv[1].endsWith("settlements-review.mjs")) {
       ok(/נשאר ברשימה, מחכה לבית המשפט: w-late/.test(fs.readFileSync(path.join(env.OUT, "inbox.md"), "utf8")), "the inbox says which ones moved on");
       sent = []; r = await run({ env: { ...env, ANTHROPIC_API_KEY: "" }, router, log: quiet, today: "2028-09-30", validate, coverage });
       ok(!r.ok && JSON.parse(fs.readFileSync(env.LIST, "utf8")).items.some(e => e.id === "w-late"), "with no key too, a waiting deal does not leave by its date"); }
-    sent = [];
-    r = await run({ env: dir(8, { verdicts: [V("c", "skip")] }), router, log: quiet, today, validate, coverage, api: fake([], sent) });
+    // the deals that wait for the court are opened again in turn (25.12.2026)
+    { const E = (id, url, st = "wait") => ({ id, mk: "קיה", md: "CEED", y: [2013, 2018], t: "בטענה " + id, b: "הטבה", cond: "תנאים", st, until: "2028-12-31", url });
+      const its = [E("k-1", "https://kia-israel.co.il/notice"), E("s-1", "https://suzuki.co.il/pshara"), E("s-2", "https://www.suzuki.co.il/pshara/"), E("h-1", "https://www.hyundaimotors.co.il/"), E("d-1", "https://www.delek-motors.co.il/"), E("ok-1", "https://subaru.co.il/x", "ok")];
+      const week = async (n, T, decisions, content, before) => { const env = dir(n); fs.writeFileSync(env.LIST, JSON.stringify({ updated: T, checked: T, items: before ? JSON.parse(fs.readFileSync(path.join(tmp, before, "list.json"), "utf8")).items : its }));
+        sent = []; const rep = await run({ env: { ...env, PREV_REVIEW: before ? path.join(tmp, before, "review.json") : "" }, router, log: quiet, today: T, validate, coverage, api: fake([{ stop_reason: "end_turn", content: [...content, json({ decisions })] }], sent) });
+        return { rep, asked: [...sent[0].messages[0].content.matchAll(/^w\d \| ([a-z0-9-]+) \|/gm)].map(m => m[1]), items: JSON.parse(fs.readFileSync(env.LIST, "utf8")).items, uses: sent[0].tools[1].max_uses }; };
+      const kia = page("https://kia-israel.co.il/notice", "ביום 17.11.2027 אישר בית המשפט את הסדר הפשרה. ניתן לבקש שובר במשך 60 יום"), suz = page("https://suzuki.co.il/pshara", "ההסדר ממתין לאישור בית המשפט");
+      const a = await week("w1", "2027-11-28", [{ ref: "w1", action: "none" }, { ref: "w2", action: "none" }, { ref: "w3", action: "update", id: "k-1", fields: { st: "ok", b: "שובר" }, quotes: [{ url: "https://kia-israel.co.il/notice", text: "ביום 17.11.2027 אישר בית המשפט את הסדר הפשרה" }] }], [kia]);
+      ok(a.asked.join() === "d-1,h-1,k-1" && a.uses === FETCH_CAP + 3 && !/suzuki/.test(sent[0].messages[0].content.split("Deals that wait for the court")[1]), "three pages of waiting deals a week, each at its own address: " + a.asked);
+      ok(a.items.find(e => e.id === "k-1").st === "ok" && a.items.find(e => e.id === "k-1").est === true && a.items.find(e => e.id === "k-1").until === "2028-12-31", "an approval the importer's page tells moves the deal on, and a date nobody stated stays ours");
+      ok(JSON.stringify(a.rep.read) === JSON.stringify({ "delek-motors.co.il": ["2027-11-28", 1], "hyundaimotors.co.il": ["2027-11-28", 1] }) && !a.rep.held.length, "the pages asked are remembered, one that is no longer waiting is not: " + JSON.stringify(a.rep.read));
+      const b = await week("w2", "2027-12-05", [{ ref: "w1", action: "person", why: "ההודעה בקובץ, נראה שאושר" }, { ref: "w2", action: "none" }, { ref: "w3", action: "update", id: "h-1", fields: { st: "ok" } }], [suz, page("https://www.hyundaimotors.co.il/settlements", "אין הודעות חדשות")], "w1");
+      ok(b.asked.join() === "s-1,s-2,d-1,h-1" && b.uses === FETCH_CAP + 3, "the page not read yet comes first, with both of its deals: " + b.asked);
+      ok(b.rep.held.map(h => h.id + ": " + h.why).join(" | ") === "s-1: ההודעה בקובץ, נראה שאושר | d-1: the answer is about another entry", "seen and not copied is held for a person: " + b.rep.held.map(h => h.id + ": " + h.why).join(" | "));
+      ok(b.rep.read["delek-motors.co.il"][1] === 2 && b.rep.read["hyundaimotors.co.il"][1] === 0 && b.rep.read["suzuki.co.il/pshara"][0] === "2027-12-05", "a page that did not open is counted, another page of the same site is enough");
+      const c = await week("w3", "2027-12-12", [], [], "w2");
+      ok(c.asked.join() === "d-1,s-1,s-2,h-1" && c.rep.held.length === 1 && /did not open 3 times/.test(c.rep.held[0].why) && c.rep.held[0].id === "d-1", "the held ones come first, no answer calls nobody, and a page shut three times does: " + c.asked + " · " + c.rep.held.map(h => h.why).join());
+      const env = dir("w4"); fs.copyFileSync(path.join(tmp, "w3", "list.json"), env.LIST);
+      const d = await run({ env: { ...env, ANTHROPIC_API_KEY: "", PREV_REVIEW: path.join(tmp, "w3", "review.json") }, router, log: quiet, today: "2027-12-19", validate, coverage });
+      ok(!d.held.length && JSON.stringify(d.read) === JSON.stringify(c.rep.read), "a week with no key calls nobody for them and keeps the turns"); }
+    { const env = dir(8, { verdicts: [V("c", "skip")] }); fs.writeFileSync(env.LIST, JSON.stringify({ updated: "2026-11-01", checked: "2026-11-01", items: items.map(e => ({ ...e, st: "ok" })) }));
+      sent = []; r = await run({ env, router, log: quiet, today, validate, coverage, api: fake([], sent) }); }
     ok(r.ok && sent.length === 0 && r.why === "nothing to verify", "nothing to verify: no call");
     sent = [];
     r = await run({ env: dir(9), router, log: quiet, today: "2027-01-03", validate, coverage, api: fake([{ stop_reason: "end_turn", content: [json({ decisions: [] })] }], sent) });
-    ok(sent.length === 1 && /importers' settlement pages/.test(sent[0].messages[0].content) && sent[0].tools[1].max_uses === FETCH_CAP_DEEP && quarterly("2026-10-05") && !quarterly("2026-11-02"), "the first week of a quarter reads the importers' pages");
+    ok(sent.length === 1 && /importers' settlement pages/.test(sent[0].messages[0].content) && sent[0].tools[1].max_uses === FETCH_CAP_DEEP + 1 && quarterly("2026-10-05") && !quarterly("2026-11-02"), "the first week of a quarter reads the importers' pages");
     r = await run({ env: { ...dir(10, { verdicts: [], inbox: [{ k: "z", d: "2026-11-08", t: "לא נקרא", u: "https://ynet.co.il/z" }], aiOk: false }), DRY: "1" }, router, log: quiet, today, validate, coverage });
     ok(r.held.length === 1 && r.held[0].k === "z", "a reading that failed: the open stories are verified (dry run: held)");
-    const lines = []; await run({ env: dir(11, { verdicts: [V("c", "skip")] }), router, log: m => lines.push(m), today, validate, coverage, api: fake([]) });
+    const lines = []; await run({ env: dir(11, { verdicts: [V("c", "skip")] }), router, log: m => lines.push(m), today, validate, coverage, api: fake([{ stop_reason: "end_turn", content: [json({ decisions: [] })] }]) });
     ok(lines.length === 1 && !/\$|token|usd|cost/i.test(lines[0]), "one log line, no cost or token count");
     { const html = '<img src="https://yitzugit.co.il/wp-content/uploads/2026/11/notice-1024x768.jpg"><img src="https://yitzugit.co.il/wp-content/uploads/logo.png"><a href="https://yitzugit.co.il/wp-content/uploads/2026/11/notice.jpg">';
       ok(JSON.stringify(noticeImages(html)) === JSON.stringify(["https://yitzugit.co.il/wp-content/uploads/2026/11/notice.jpg"]), "a notice post's image: the full size once, no logo");

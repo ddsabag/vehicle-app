@@ -151,9 +151,9 @@ async function tell(kind) {
 function selftest() {
   let bad = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
   // vanished's active records: plate @0, last test day @14
-  const act = Buffer.alloc(4 * AREC); [[1000001, 12000], [2000002, 12500], [3000003, 0], [4000004, 13000]].forEach(([p, d], i) => { act.writeUInt32LE(p, i * AREC); act.writeUInt16LE(d, i * AREC + 14); });
-  const cur = join(new Map([[1000001, 50000], [3000003, 120000], [9000009, 7]]), act);
-  ok(cur.size === 2 && cur.get(1000001)[1] === 12000 && cur.get(3000003)[0] === 120000 && !cur.has(9000009) && !cur.has(2000002), "only cars on both registers with km, with the active register's test day");
+  const act = Buffer.alloc(4 * AREC); [[99000001, 12000], [99000002, 12500], [99000003, 0], [99000004, 13000]].forEach(([p, d], i) => { act.writeUInt32LE(p, i * AREC); act.writeUInt16LE(d, i * AREC + 14); });
+  const cur = join(new Map([[99000001, 50000], [99000003, 120000], [99000009, 7]]), act);
+  ok(cur.size === 2 && cur.get(99000001)[1] === 12000 && cur.get(99000003)[0] === 120000 && !cur.has(99000009) && !cur.has(99000002), "only cars on both registers with km, with the active register's test day");
   const b = encode(new Map([[3, [30, 3]], [1, [10, 1]], [2, [20, 2]]]));
   ok(b.length === 3 * REC && b.readUInt32LE(0) === 1 && b.readUInt32LE(2 * REC) === 3 && decode(b).get(2)[0] === 20, "records sorted by plate and read back");
   const latest = decode(b), ch = diff(latest, new Map([[1, [10, 1]], [2, [25, 9]], [4, [40, 4]]]));
