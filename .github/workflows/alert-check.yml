@@ -92,7 +92,7 @@ jobs:
         run: node .github/scripts/name-match.mjs --selftest
       - name: Model versions self-test (which names of the registry are one model, and which rare names the monthly count keeps)
         run: node .github/scripts/model-versions.mjs --selftest
-      - name: Release dates self-test (a branch that waited gets the day on which it goes up: sitemap, corrected articles, the ledger of titles)
+      - name: Release dates self-test (a branch that waited gets the day on which it goes up, in the sitemap, the corrected articles and the ledger of titles)
         run: node .github/scripts/release-dates.mjs --selftest
       - name: Deep audit self-test (the plate scrub, quotes that must be on the page and in the rows, the encryption, truth:deep / ai:audit / ai:key)
         run: node .github/scripts/deep-audit.mjs --selftest
