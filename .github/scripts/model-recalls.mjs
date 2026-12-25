@@ -118,7 +118,10 @@ export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); ret
 const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
 // a letter the register could not read is the control character U+001A ("ML34-18504-" and two of them), and a browser draws it as a box: left out, with brackets that held nothing else
 const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim();
-const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
+// three abbreviations lost their sign on the way to the list ("עי בדיקה", "עג המנוע"): 18 of 3,549 descriptions. The same words as the car page's (index.html recAbbr)
+const WORDS = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"};
+export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]);
+const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return words(s); const sp = s.lastIndexOf(" "); return words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…"; };
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
 
