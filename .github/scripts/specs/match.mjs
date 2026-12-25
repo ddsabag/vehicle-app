@@ -43,7 +43,7 @@ const engine = r => { const cc = elec(r) ? 0 : r.cc; return x => cc ? Math.abs(x
 const narrow = (r, H) => { const B = H.filter(x => bodyOk(r.body, x)); if (B.length) H = B; for (const f of ["q", "s"]) if (r[f]) { const S = H.filter(x => x[f] === r[f]); if (S.length) H = S; } return H; };
 // 1. the same version, first on the road at about the same time
 let LIM = null; export const limit = (f, lim) => { LIM = lim; try { return f(); } finally { LIM = null; } };
-const rowsOf = r => { const H = byName(r.mk, r.name); return LIM ? H.filter(x => x.y >= LIM[0] && x.y <= LIM[1]) : H; };
+const rowsOf = r => { const H = byName(r.mk, r.name); return LIM ? H.filter(x => x.y >= LIM[0] && x.y <= LIM[1] && !(LIM[2] && LIM[2](x))) : H; };
 export function near(r, tol = 15) { const N = rowsOf(r).filter(engine(r)); if (!N.length || !r.t) return [];
   let W = N.filter(x => x.t === r.t); if (!W.some(x => Math.abs(x.y - r.y) <= 1)) W = N.filter(x => Math.abs(x.t - r.t) <= tol);
   let H = W.filter(x => x.y >= r.y && x.y <= r.y + 1); if (sum(H) < 3) H = W.filter(x => x.y >= r.y - 1 && x.y <= r.y + 2); return H.length ? narrow(r, H) : []; }

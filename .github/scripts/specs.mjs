@@ -101,13 +101,19 @@ export const lookup = (file, type, code, y) => { const m = file && file.m[type +
 /* how many of the private cars on the road have each figure, in percent; the range out of the cars that have a plug, the consumption out of the electric ones */
 export function cover(C, get) { const n = {}, t = {}; for (const r of C) if (r.type === "P" && r.n) { const v = get(r) || {}; for (const f of FIELDS) { if (f === "am") continue; if (f === "r" ? !plugged(r) : f === "k" && !elec(r)) continue; if (f === "z" && elec(r)) continue; t[f] = (t[f] || 0) + r.n; if (v[f]) n[f] = (n[f] || 0) + r.n; } } return Object.fromEntries(Object.keys(t).map(f => [f, Math.round(1000 * (n[f] || 0) / t[f]) / 10])); }
 
+/* one version's code (B351A, 1Z32DD) is one generation, so its wheelbase stays the same over its years. Where it jumps, a car has the size of the generation before or after: the share of the cars on the smaller side, in percent */
+export function jumps(C, get) { const by = new Map(); let all = 0, bad = 0; for (const r of C) if (r.type === "P" && r.n) { all += r.n; const v = r.nm && get(r); if (v && v.b) { const k = [r.cd, r.name, r.nm, r.body].join("|"), m = by.get(k) || by.set(k, new Map()).get(k); m.set(v.b, (m.get(v.b) || 0) + r.n); } }
+  for (const m of by.values()) { const K = []; for (const [b, n] of [...m].sort((p, q) => p[0] - q[0])) { const c = K.at(-1); if (c && b - c.hi <= 1) { c.hi = b; c.n += n; } else K.push({lo: b, hi: b, n}); } if (K.length > 1 && K.at(-1).lo - K[0].hi > 2) bad += K.reduce((s, c) => s + c.n, 0) - Math.max(...K.map(c => c.n)); }
+  return Math.round(10000 * bad / (all || 1)) / 100; }
+
 /* against the published files: no figure may lose much of its cover, and few cars may change theirs. The first time, the cover has to be what was found when this was written */
-const FIRST = {l: 95, w: 95, h: 92, b: 95, e: 65, v: 55, z: 75, r: 55, k: 60, a: 92}, SAME = {l: 2, w: 2, h: 3, b: 2, e: 30, v: 5, z: 0, r: 25, k: 1.5, a: .6};
+const FIRST = {l: 95, w: 95, h: 92, b: 95, e: 65, v: 55, z: 75, r: 55, k: 60, a: 92}, SAME = {l: 2, w: 2, h: 3, b: 2, e: 30, v: 5, z: 0, r: 25, k: 1.5, a: .6}, JUMP = .15;   // it was .28 before the generations were told apart by their codes, and .03 after
 export function gate(C, now, old) {
-  const c = cover(C, now), bad = []; if (!old) { for (const f in FIRST) if (c[f] < FIRST[f]) bad.push(`${f}: ${c[f]}% of the cars, at least ${FIRST[f]}% expected`); return {cover: c, bad}; }
+  const c = cover(C, now), bad = [], jump = jumps(C, now); if (jump > JUMP) bad.push(`b: ${jump}% of the cars have a code whose wheelbase jumps between its years, at most ${JUMP}% expected: a new generation is mixed with the old one`);
+  if (!old) { for (const f in FIRST) if (c[f] < FIRST[f]) bad.push(`${f}: ${c[f]}% of the cars, at least ${FIRST[f]}% expected`); return {cover: c, jump, bad}; }
   const was = cover(C, old), moved = {}, both = {}; for (const r of C) if (r.type === "P" && r.n) { const a = now(r), b = old(r); if (!a || !b) continue; for (const f in SAME) if (a[f] && b[f]) { both[f] = (both[f] || 0) + r.n; if (Math.abs(a[f] - b[f]) > SAME[f] + 1e-9) moved[f] = (moved[f] || 0) + r.n; } }
   for (const f in SAME) { if (c[f] < was[f] - 3) bad.push(`${f}: ${was[f]}% of the cars fell to ${c[f]}%`); const p = 100 * (moved[f] || 0) / (both[f] || 1); if (p > 3) bad.push(`${f}: changed for ${p.toFixed(1)}% of the cars`); }
-  return {cover: c, was, moved, bad};
+  return {cover: c, jump, was, moved, bad};
 }
 
 const readDir = dir => { const F = {}; if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (/^\d+\.json$/.test(f)) F[f.slice(0, -5)] = JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")); return F; };
@@ -122,7 +128,7 @@ async function main(dir) {
   const src = sources(); fs.writeFileSync(`${OUT}/sources.json`, JSON.stringify(src, null, 0).replace(/","/g, '",\n"') + "\n"); fs.mkdirSync("out/sources", {recursive: true}); fs.writeFileSync("out/sources/index.html", page(fs.readFileSync("terms/index.html", "utf8"), src));
   console.log(`sources: ${src.de.length} German and ${src.en.length} English articles for the sizes, ${src.accel.length} for 0-100`);
   console.log(`${Object.keys(files).length} files (${same} unchanged), ${Math.round(bytes / 1024)} KB, ${R.length} versions, ${rdw.asked.requests} requests, ${Math.round((Date.now() - t0) / 1000)}s`);
-  console.log("cover, % of the private cars:", Object.entries(g.cover).map(x => x.join(" ")).join(", ")); if (g.moved) console.log("cars whose figure changed:", Object.entries(g.moved).map(x => x.join(" ")).join(", ") || "none");
+  console.log("cover, % of the private cars:", Object.entries(g.cover).map(x => x.join(" ")).join(", ")); console.log(`a code whose wheelbase jumps: ${g.jump}% of the cars`); if (g.moved) console.log("cars whose figure changed:", Object.entries(g.moved).map(x => x.join(" ")).join(", ") || "none");
   if (g.bad.length) { console.log("CHECK:\n  " + g.bad.join("\n  ")); if (process.env.SKIP_GATE !== "1") { console.log("nothing is published. Read the lines above; SKIP_GATE=1 publishes anyway"); process.exitCode = 1; } }
 }
 if (process.argv[1] && import.meta.url === new URL("file://" + path.resolve(process.argv[1])).href) { const a = process.argv[2]; if (!a) { console.log("usage: specs.mjs <catalogue dir> | --selftest"); process.exit(2); } (a === "--selftest" ? import("./specs/selftest.mjs") : main(a)).catch(e => { console.error(e); process.exit(1); }); }   // not awaited: the test imports this file
