@@ -184,7 +184,8 @@ export const LABELS = {
                            ids: { fresh: "תאריכי הטסט לא מתעדכנים", tests: "מעט טסטים חדשים", renewal: "טסטים בלי חידוש רישיון", dates: "תאריכי רישיון לא תקינים",
                                   reuse: "מספרים במאגר הפעיל ובמאגר שירד מהכביש", owners: "סוג הבעלות הנוכחי", km: "ק״מ בטסט", hook: "וו גרירה מול נתוני הדגם",
                                   price: "מחירון", wltp: "נתוני דגם", recalls: "רשימת הריקולים לפי רכב", pubcancel: "רכב ציבורי שבוטל לצמיתות",
-                                  lend: "מאגרים שמשלימים תאריכים זה לזה" } },
+                                  lend: "מאגרים שמשלימים תאריכים זה לזה", instr: "רכבים בלי הוראת רישום", first: "מועד הטסט הראשון",
+                                  words: "מילה או קוד חדשים", filled: "עמודה שהתרוקנה" } },
   "live:stuck":          { he: "הדשבורד /live לא ענה בזמן", sect: "fail" },   // live-watch.mjs (Live watch)
   "live:error":          { he: "הדשבורד /live החזיר שגיאות", sect: "fail" },
   "social:fail":         { he: "פרסום אוטומטי בפייסבוק או באינסטגרם נכשל", sect: "fail", ring: ["token", "notoken"] },   // social-publish.mjs (Social publish)
@@ -1249,7 +1250,7 @@ async function selftest() {
     for (const [f, ids] of [["smoke", "home lookup magazine applinks privacy model sitemap cert domain certcheck"], ["expiry", "cert domain certcheck"],
       ["infra", "site api sitemap quota-cf quota-brevo ssl edge read"], ["vitals", "crash anr"], ["listing:fail", "access files play"], ["prod:fail", "access promote auto"], ["safety:fail", "access files play"],
       ["truth", "page identity status test road owners km recalls settlements tow specs mods fee price value tag insight counts message buyer stats"],
-      ["truth:inv", "fresh tests renewal dates reuse owners km hook price wltp recalls pubcancel lend"], ["pipe", "web app errors ga"],
+      ["truth:inv", "fresh tests renewal dates reuse owners km hook price wltp recalls pubcancel lend instr first words filled"], ["pipe", "web app errors ga"],
       ["truth:deep", "identity status test road owners km recalls settlements tow specs mods fee price value insight message other"],
       ["ai", "themes triage advisor recalls shots names mag comp anomalies stlnews stl stlrev audit cause mail noise ceo-read guard kitdraft kitqa diff walk"]]) {   // every id a call site can put in the key (spec 10.1) has Hebrew
       const he = label(f + ":" + ids.split(" ").join("+")).he.split(/[\s,:]+/);

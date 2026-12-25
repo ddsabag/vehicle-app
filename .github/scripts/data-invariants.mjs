@@ -21,6 +21,10 @@
 //   first    a private car is first tested after three years, one that started in a leasing or rental fleet after two (regulation 273): of the
 //            others at most 1% have a test at 14 to 33 months on the road (0.05%), at least 70% at 38 to 47 (88%), and of the fleet ones at
 //            least 80% at 26 to 35 (98%)                                                    (the page and the phone's alerts say "licence", not "test")
+//   words    a word or a code in a column that holds a short list of them, and is not on that list (register-words.json beside this file, read whole on
+//            25.12.2026): none. A rule of the app may read such a vehicle wrongly: "M", a police order to destroy a vehicle, came in 10/2026 and
+//            the page would have called it a stop for a while. What to do with one: see what the page says of such a vehicle, mend it, add the word
+//   filled   such a column that the ministry stops filling: at least half of its usual share   (a rule that rests on an empty field, "former taxi")
 //   lend     a plate in two registers where one lends the other its dates (moto + import, heavy + public) with another maker,
 //            or (import) another model year: at most 50 (0 of 1,808 and 0 of 36,422)  (dates come from the same vehicle)
 // Totals only, never a plate. out/invariants.json = this week's values, limits and verdicts; out/inv-history.json = the last 60 weeks
@@ -57,7 +61,12 @@ export const CHECKS = {
   instr:   ["רכבים פרטיים מ-2013 בלי הוראת רישום, הסימן של מונית לשעבר", v => v <= 30000, "עד 30,000"],
   first:   ["מועד הטסט הראשון של רכב חדש", v => v.early <= 0.01 && v.late >= 0.7 && v.fleet >= 0.8, "טסט ראשון אחרי שלוש שנים, ובליסינג והשכרה אחרי שנתיים"],
   lend:    ["אותו מספר בשני מאגרים עם יצרן או שנת ייצור שונים", v => v <= 50, "עד 50"],
+  words:   ["מילה או קוד חדשים במאגרים, שהאפליקציה עוד לא מכירה", v => !v.length, "אין"],
+  filled:  ["עמודה שמשרד התחבורה הפסיק למלא", v => !v.length, "לפחות מחצית מהרגיל"],
 };
+// {register: {column: {filled: its share of rows with a value, words: [every one it held], or the name of a list several registers share ("kinds")}}}; few = fewer rows than
+// this are not told: none is set, because the registers write these words from code tables and hold no slip of the pen in them (18 registers read whole, 25.12.2026)
+const WORDS = JSON.parse(fs.readFileSync(new URL("./register-words.json", import.meta.url), "utf8")), listOf = (o, words) => typeof o.words === "string" ? words[o.words] : o.words;
 // public register cancellation codes that end the vehicle's registration (the others, C/S deposit and A/B/Z/R police or safety patrol, are temporary)
 export const PUB_FOR_GOOD = r => /^[23568M]$/.test(String(r.bitul_cd ?? "").trim()) || /בטול|אובדן|פרוק|העברה ל|השמדת/.test(String(r.bitul_nm || ""));
 
@@ -104,8 +113,21 @@ const roadM = s => { const m = /^(\d{4})-(\d{1,2})/.exec(String(s ?? "")); retur
 const hookOf = v => { const t = String(v || "").trim(); return t !== "" && !/^אין/.test(t); };
 const ilToday = d => { const s = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(d); return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5; };
 
-export async function measure(scan, today) {
-  const v = {}, info = {};
+// scan, with the short-list columns of that register read on the way: every word that is not on the list, and the share of rows that hold one
+export function wordScan(scan, words = WORDS) {
+  const found = { words: [], filled: [], read: 0 };
+  return { found, async scan(id, fields, onRows) {
+    const key = Object.keys(ID).find(k => ID[k] === id), cols = Object.entries(words[key] || {}).map(([c, o]) => ({ c, o, known: new Set(listOf(o, words)), n: 0, odd: new Map() })); let rows = 0;
+    await scan(id, [...new Set([...fields.split(","), ...cols.map(x => x.c)])].join(","), list => { rows += list.length;
+      for (const x of cols) for (const r of list) { if (E(r[x.c])) continue; x.n++; const w = String(r[x.c]).trim(); if (!x.known.has(w)) x.odd.set(w, (x.odd.get(w) || 0) + 1); }
+      onRows(list); });
+    for (const x of cols) { found.read++; const at = `${key}.${x.c}`, few = x.o.few || words.few || 1;
+      for (const [w, n] of x.odd) if (n >= few) found.words.push({ at, w: w.slice(0, 40), n });
+      if (rows && x.n / rows < x.o.filled / 2) found.filled.push({ at, now: Math.round(x.n / rows * 1000) / 1000, was: x.o.filled }); } } };
+}
+
+export async function measure(live, today, words = WORDS) {
+  const v = {}, info = {}, W = wordScan(live, words), scan = W.scan;
   // model rows: towing per maker|code|type|year, the largest maker+code group
   const tow = new Map(), groups = new Map();
   await scan(ID.wltp, "tozeret_cd,degem_cd,sug_degem,shnat_yitzur,kosher_grira_im_blamim,kosher_grira_bli_blamim", rows => { for (const r of rows) {
@@ -178,6 +200,7 @@ export async function measure(scan, today) {
   const share = (g, none) => g[1] ? Math.round(g[0] / g[1] * 1e4) / 1e4 : none;   // an empty group breaks nothing: "km" tells of a register without rows
   v.first = { early: share(G.early, 0), late: share(G.late, 1), fleet: share(G.fleet, 1) }; info.firstTestCars = { early: G.early[1], late: G.late[1], fleet: G.fleet[1] }; young.clear();
   v.km = { rows: techRows, share: techRows ? Math.round(withKm / techRows * 1000) / 1000 : 0 };
+  v.words = W.found.words.sort((a, b) => b.n - a.n); v.filled = W.found.filled; info.wordColumns = W.found.read;
   return { v, info };
 }
 
@@ -186,7 +209,8 @@ export function message(res, day) {
   const bad = res.filter(r => r.ok === false);
   if (!bad.length) return null;
   const pc = x => `${Math.round(x * 1000) / 10}%`;
-  const val = r => r.id === "first" ? `${pc(r.value.early)} כבר נבדקו לפני הזמן, ${pc(r.value.late)} נבדקו אחרי שלוש שנים, ${pc(r.value.fleet)} בליסינג ובהשכרה אחרי שנתיים` : typeof r.value === "object" ? `${r.value.rows.toLocaleString("en-US")} שורות, ${Math.round(r.value.share * 100)}% עם ק״מ` : r.id === "owners" ? `${(r.value * 100).toFixed(2)}%` : r.id === "tests" ? `${Math.round(r.value * 100)}% מהקצב הרגיל` : Number(r.value).toLocaleString("en-US");
+  const some = (list, f) => list.slice(0, 4).map(f).join(", ") + (list.length > 4 ? ` ועוד ${list.length - 4}` : "");
+  const val = r => r.id === "words" ? some(r.value, x => `«${x.w}» ${x.n === 1 ? "בשורה אחת" : `ב-${x.n.toLocaleString("en-US")} שורות`} (${x.at})`) : r.id === "filled" ? some(r.value, x => `${x.at}: ${pc(x.now)} במקום ${pc(x.was)}`) : r.id === "first" ? `${pc(r.value.early)} כבר נבדקו לפני הזמן, ${pc(r.value.late)} נבדקו אחרי שלוש שנים, ${pc(r.value.fleet)} בליסינג ובהשכרה אחרי שנתיים` : typeof r.value === "object" ? `${r.value.rows.toLocaleString("en-US")} שורות, ${Math.round(r.value.share * 100)}% עם ק״מ` : r.id === "owners" ? `${(r.value * 100).toFixed(2)}%` : r.id === "tests" ? `${Math.round(r.value * 100)}% מהקצב הרגיל` : Number(r.value).toLocaleString("en-US");
   return { key: "truth:inv:" + bad.map(r => r.id).join("+"),
     text: msg({ kind: "today", area: "data", title: "הבדיקה השבועית מצאה שינוי במאגרי משרד התחבורה",
       text: `בבדיקה של ${day} נמצא שינוי שיכול להטעות את האפליקציה:\n${bad.map(r => `• ${r.he}: ${val(r)} (הגבול: ${r.limit})`).join("\n")}\nהאפליקציה ממשיכה לעבוד.`,
@@ -264,7 +288,22 @@ async function selftest() {
     [ID.moto]: [{ mispar_rechev: 9101, tozeret_cd: 3, shnat_yitzur: 2018 }, { mispar_rechev: 9102, tozeret_cd: 3, shnat_yitzur: 2019 }, { mispar_rechev: 9200, tozeret_cd: 3, shnat_yitzur: 2019 }],
     [ID.heavy]: [{ mispar_rechev: 9004, tozeret_cd: 8 }, { mispar_rechev: 9001, tozeret_cd: 9 }] };
   const fake = async (id, fields, onRows) => { onRows(D[id] || []); return (D[id] || []).length; };
-  const { v, info } = await measure(fake, today);
+  // the short lists of this small world: a code nobody saw (9002's "8") and a leasing owner the register spells another way are new; the instruction column was full once
+  const { v, info } = await measure(fake, today, { public: { bitul_cd: { filled: 1, words: ["0", "3", "8", "C"] } }, active: { baalut: { filled: 1, words: ["פרטי", "ליסינג"] } } });
+  { const odd = await measure(fake, today, { few: 2, public: { bitul_cd: { filled: 1, few: 1, words: ["0", "3", "C"] } }, active: { baalut: { filled: 1, words: ["פרטי"] }, sug_degem: { filled: 1, words: ["P"] }, horaat_rishum: { filled: 0.9, words: ["1"] } }, tech: { mkoriut_nm: { filled: 0.07, words: ["החכר"] } } });
+    ok(v.words.length === 0 && v.filled.length === 0 && info.wordColumns === 2, "words: nothing new when every word is on the list");
+    ok(JSON.stringify(odd.v.words) === JSON.stringify([{ at: "public.bitul_cd", w: "8", n: 1 }]), "words: a new code rings, a single slip of the pen in a register of words does not (" + JSON.stringify(odd.v.words) + ")");
+    ok(odd.v.filled.length === 1 && odd.v.filled[0].at === "active.horaat_rishum" && odd.info.wordColumns === 5, "filled: a column the ministry stopped filling rings, one that was always nearly empty does not (" + JSON.stringify(odd.v.filled) + ")");
+    const m = message(judge({ ...v, words: odd.v.words, filled: odd.v.filled }), "x");
+    ok(/words\+filled$/.test(m.key) && m.text.includes("«8» בשורה אחת (public.bitul_cd)") && m.text.includes("active.horaat_rishum: ") && m.text.includes("במקום 90%"), "words and filled: the message names the word, its rows and its column"); }
+  { const real = Object.keys(WORDS).filter(k => ID[k]), cols = real.flatMap(k => Object.values(WORDS[k])), clean = l => Array.isArray(l) && l.length > 1 && l.every(w => w && w === w.trim()) && new Set(l).size === l.length;
+    ok(real.length > 3 && cols.every(c => clean(listOf(c, WORDS)) && c.filled > 0 && c.filled <= 1), "register-words.json: " + cols.length + " columns of " + real.length + " registers, each with its words, once each, and its share");
+    const kin = await measure(fake, today, { kinds: ["0", "3", "8"], public: { bitul_cd: { filled: 1, words: "kinds" } } }); ok(JSON.stringify(kin.v.words) === JSON.stringify([{ at: "public.bitul_cd", w: "C", n: 1 }]), "words: a list that several registers share is read by its name (" + JSON.stringify(kin.v.words) + ")");
+    // the codes that end a vehicle's registration are written here, on the page and in the reader: a code that is on the list and in none of the two groups is a rule that was forgotten
+    const codes = WORDS.public.bitul_cd.words.filter(c => c !== "0"), good = codes.filter(c => PUB_FOR_GOOD({ bitul_cd: c })), page = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    ok(good.sort().join("") === "23568M" && codes.length === 12 && page.includes('/^[23568]$/.test(cd)') && page.includes('cd === "M"'), "the final cancellation codes: " + good.join(",") + " of " + codes.length); }
+  try { const { label } = await import("./alert.mjs"); const he = label("truth:inv:" + Object.keys(CHECKS).join("+")).he; ok(!Object.keys(CHECKS).some(id => he.split(/[\s,:]+/).includes(id)), "every check has its Hebrew name in alert.mjs: " + he.slice(0, 60)); }
+  catch (e) { ok(false, "alert.mjs labels: " + e.message); }
   ok(v.fresh === 1, "fresh: newest test yesterday -> 1 day (" + v.fresh + ")");
   ok(v.tests === 1, "tests: the same rate as usual (" + v.tests + ")");
   ok(v.renewal === 3, "renewal: 3 cars tested after their licence end (" + v.renewal + ")");
