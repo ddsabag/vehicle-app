@@ -18,7 +18,9 @@ name: Magazine launch
 #   out/launch-<slug>.html and out/launch-<slug>-gates.json, uploaded as the run's artifact "launch-dry", and no site file.
 # Switches: the repository variable MAGAZINE_LAUNCH=0 turns the whole workflow off (detection and launches); AI=off blanks the key for
 # every Claude bot; the autopilot kill switch ("עצור אוטומציה") holds every piece through the kill-switch gate.
-run-name: Magazine launch (${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'detect+launch' || 'launch') || inputs.part }}${{ inputs.slug && format(' {0}', inputs.slug) || '' }})
+# The backup clock (luchit-uptime) starts a slot GitHub is late with (input "schedule" = its cron line), and the later run of that slot does nothing
+# (job "slot"; ops with SEO, 24.12.2026: GitHub's own runs came 4 to 16 hours late, so a piece planned for 07:00 went up in the evening).
+run-name: Magazine launch (${{ (github.event.schedule || inputs.schedule) && ((github.event.schedule || inputs.schedule) == '0 5 * * *' && 'detect+launch' || 'launch') || inputs.part }}${{ inputs.slug && format(' {0}', inputs.slug) || '' }})${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
 on:
   schedule:
     - cron: "0 5 * * *"    # detection; and 07:00 Israel in winter
@@ -35,20 +37,48 @@ on:
         description: "launch and dry: the row's slug in magazine/launches.json, e.g. mazda-cx-6e"
         type: string
         default: ""
+      schedule:
+        description: "Only for the backup clock (luchit-uptime): the cron line this run stands in for, e.g. 0 5 * * *. Leave empty by hand."
+        type: string
+        default: ""
 permissions:
   contents: write
   pages: write
 concurrency:
-  group: ${{ inputs.part == 'dry' && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
+  group: ${{ inputs.part == 'dry' && !inputs.schedule && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
+  # did an earlier run of the same slot already do it (GitHub's late one, or the backup clock's)? A run by hand skips this job
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.slot.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
   launch:
+    needs: slot
     # format() keeps an unset variable a string: GitHub compares null and '0' as numbers (both 0), so a bare vars.X != '0' skipped every run
-    if: ${{ format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PART: ${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'both' || 'launch') || inputs.part }}
+      SLOT: ${{ github.event.schedule || inputs.schedule }}
+      PART: ${{ (github.event.schedule || inputs.schedule) && ((github.event.schedule || inputs.schedule) == '0 5 * * *' && 'both' || 'launch') || inputs.part }}
       SLUG_IN: ${{ inputs.slug }}
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +90,7 @@ jobs:
         with:
           # a dry run reads the branch it was started from, so a change to the writing can be read as a draft before it reaches main;
           # every other part runs main only
-          ref: ${{ inputs.part == 'dry' && github.ref_name || 'main' }}
+          ref: ${{ inputs.part == 'dry' && !inputs.schedule && github.ref_name || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -71,7 +101,8 @@ jobs:
         id: detect
         run: |
           node .github/scripts/launch-detect.mjs
-          for s in $(node .github/scripts/launch-detect.mjs --t7); do
+          t7="$(node .github/scripts/launch-detect.mjs --t7)"   # on its own line, so a crash stops the run
+          for s in $t7; do
             node .github/scripts/launch-piece.mjs "$s" --data >/dev/null && echo "T-7 data part ok: $s" || echo "::warning::T-7 data part failed for $s"
           done
           git config user.name "github-actions[bot]"
@@ -92,12 +123,13 @@ jobs:
         id: due
         if: env.PART != 'detect'
         run: |
-          # a slug is needed only for a run started by hand; a scheduled launch slot takes the rows that are due
-          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ "$GITHUB_EVENT_NAME" != schedule ]; }; then
+          # a slug is needed only for a run started by hand; a scheduled launch slot (GitHub's or the backup clock's) takes the rows that are due
+          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ -z "$SLOT" ]; }; then
             [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
             echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
           else
-            echo "slugs=$(node .github/scripts/launch-detect.mjs --due | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+            due="$(node .github/scripts/launch-detect.mjs --due)"   # on its own line: inside echo a crash of the script looked like "nothing is due"
+            echo "slugs=$(echo $due)" >> "$GITHUB_OUTPUT"
           fi
       - name: Claude SDK and Chromium (for the share card)
         if: steps.due.outputs.slugs != '' && steps.due.outputs.slugs != ' '
@@ -122,9 +154,9 @@ jobs:
           AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
           AI_GRANTS: ${{ secrets.AI_GRANTS }}
         run: |
-          # tg <text> <silent true|false> <level> <router key>: through the alert router (alert.mjs); when it hands back, the direct send
+          # tg <text> <silent true|false> <level> <router key> [link] [link]: through the alert router (alert.mjs); when it hands back, the direct send
           tg() {
-            out=$(timeout 45 node .github/scripts/alert.mjs send "$3" "$4" --today "$([ "$2" = true ] && echo silent || echo loud)" --plain --link "${5:-https://luchit.app/magazine/}" --text "$1" 2>/dev/null || true)
+            out=$(timeout 45 node .github/scripts/alert.mjs send "$3" "$4" --today "$([ "$2" = true ] && echo silent || echo loud)" --plain --link "${5:-https://luchit.app/magazine/}" ${6:+--link "$6"} ${7:+--title "$7"} --text "$1" 2>/dev/null || true)
             case "$out" in *ALERT_DONE*) return 0 ;; esac
             [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$1" --data-urlencode "disable_notification=$2" || true
           }
@@ -154,7 +186,7 @@ jobs:
               git commit -m "Magazine: launch piece $slug (automatic publish after every gate passed)"
               git push origin HEAD:main || { git pull --rebase --autostash -q origin main && git push origin HEAD:main; }
               gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
-              tg "$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"כתבת השקה עלתה למגזין"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"כל הבדיקות עברו, כולל קריאה שנייה מול ההודעה של היבואן."$'\n'"להסרה: $unpub (Run workflow, slug: $slug)"$'\n'"👌 לא צריך לעשות כלום." true summary "mag:pub:$slug" "https://luchit.app/magazine/$slug/"
+              tg "$(node .github/scripts/tg-text.mjs tag done seo)"$'\n'"כתבת השקה עלתה למגזין"$'\n'"$title"$'\n'"https://luchit.app/magazine/$slug/"$'\n'"כל הבדיקות עברו, כולל קריאה שנייה מול ההודעה של היבואן."$'\n'"להסרה: $unpub (Run workflow, slug: $slug)"$'\n'"👌 לא צריך לעשות כלום." true summary "mag:pub:$slug" "https://luchit.app/magazine/$slug/" "$unpub" "$title"
               # a piece held before and now out (a hand run after a held one): its mag:fail item closes quietly, the publish notice above says it
               SLUG="$slug" timeout 30 node --input-type=module -e 'const r = await import(process.cwd() + "/.github/scripts/alert.mjs"); await r.resolve(["mag:fail:" + process.env.SLUG, "mag:img:" + process.env.SLUG], { tell: false });' >/dev/null 2>&1 || true
               node .github/scripts/flash.mjs content info "המגזין פורסם: $title" "https://luchit.app/magazine/$slug/" || true

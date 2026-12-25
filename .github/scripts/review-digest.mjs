@@ -2,8 +2,8 @@
 // Claude Code task to a bot on the monthly API credit). Once a week reviews-monitor.mjs hands it the week's reviews (all stars, no author
 // names) and one claude-sonnet-5-5 call tags every review with one to three themes from THEMES (fixed keys, so the counts compare week to
 // week) and writes one short Hebrew line per theme. The counts, the versions and the text are put together here, not by Claude.
-// The digest goes to Dudu on Telegram (quiet) and, encrypted, to branch feedback-data (digest.enc.json, beside the snapshot); its one public
-// field, flag, tells the morning triage that product should see it this week (the triage then forwards it to the product thread).
+// The digest goes, encrypted, to branch feedback-data (digest.enc.json, beside the snapshot); its one public field, flag, tells the morning
+// triage that product should see it this week (the triage then forwards it to the product thread). Until 25.12.2026 it also went to Telegram.
 // Through claude.mjs: no key, no SDK or an API error gives no digest and the week's snapshot goes out as before (the triage reads the texts
 // itself), never a failed run. Nothing here prints a review, a theme, a line or a count.
 //   digest(reviews, {api, env})   reviews [{stars, text, version}] -> {tags, gists, flag, flagWhy, called: true, why: ""} |
@@ -16,7 +16,7 @@ import { THEMES, ABOUT } from "./review-themes.mjs";
 export const MODEL = "claude-sonnet-5-5";
 export { THEMES };   // the theme list and its explanations live in review-themes.mjs (one list for every week's counts)
 const SYSTEM = [
-  "You write the weekly review digest for the product team of לוחית, an Israeli Android app that shows a car's details by its licence plate from the Ministry of Transport's open databases (owners, tests, recalls, mileage), with a paid PRO tier.",
+  "You write the weekly review digest for the product team of לוחית, an Israeli Android app that shows a car's details by its licence plate from the Ministry of Transport's open databases (owners, tests, recalls, mileage). The app is free, with no payment or subscription in it.",
   "1. tags: for every review, one to three themes from the list below, the most important first. Tag what the reviewer says, not what you guess.",
   "2. gists: for every theme you used, one line in plain Hebrew (at most 120 characters) that says what the reviewers of that theme say, as a paraphrase. No quotes, no names, no licence plates, no numbers, no links. Use neutral forms (no gendered address).",
   "3. flag: true when the product team should look at something this week: a problem that more than one reviewer raises, any crash or wrong data in a review of 1 or 2 stars, or something that hurts many users. flag_why: one Hebrew line (at most 120 characters) that says what, or an empty string.",

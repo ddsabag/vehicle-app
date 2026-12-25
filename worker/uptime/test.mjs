@@ -22,6 +22,7 @@ const HB = "https://raw.githubusercontent.com/ddsabag/vehicle-app/alert-state/he
 const OKPAGE = ["<!doctype html><html><head>", '<input id="pl', 'ate" type="text">', "</body></html>"];   // the marker split across chunks
 let gh = { runs: {}, calls: [], sent: [], status: 0 };
 // the daily bots whose run name carries the cron line (22.12.2026): a run given here by its time only is a run of that line
+const LAUNCH = ["0 4 * * *", "0 5 * * *", "30 11 * * *"];   // the magazine's launch bot ran on time unless a test sets its runs, like the ministry pulse
 const LINE = { "app-guardian.yml": "37 1 * * *", "ui-guardian.yml": "17 2 * * *", "seo-data.yml": "30 3 * * *", "data-truth.yml": "47 4 * * *", "catalog.yml": "20 9 * * *" };
 let site, tg, chk, mails, brevo, hb, hbReads, tgDown, tgCode, chkCodes, homeHits, pulled, cancels, logs;
 const reset = () => { site = { home: { status: 200, chunks: OKPAGE }, api: { status: 302, loc: "https://luchit.app/magazine/?subscribed=expired" } }; hb = undefined; tgDown = false; tgCode = 0; chkCodes = []; };
@@ -35,12 +36,13 @@ globalThis.fetch = async (u, o = {}) => {
     ok(o.headers?.authorization === "Bearer GHTOKEN" && /luchit-uptime/.test(o.headers?.["user-agent"] || ""), "clock calls carry the token and a user-agent");
     const m = u.match(/workflows\/([a-z-]+\.yml)\/(runs|dispatches)/);
     gh.calls.push(m ? m[1] + " " + m[2] : u);
-    if (gh.status) return new Response("{}", { status: gh.status });
+    if (gh.status) return new Response(gh.body || "{}", { status: gh.status, headers: gh.headers || {} });
+    if (m && m[1] === gh.gone) return new Response("{}", { status: 404 });
     if (m && m[2] === "dispatches") { gh.sent.push([m[1], JSON.parse(o.body)]); return new Response(null, { status: gh.dispatchStatus || 204 }); }
     // gh.runs[wf] = a created_at (one scheduled run) or a list of runs; the created>= filter as GitHub applies it, newest first
     const since = Date.parse(decodeURIComponent((u.match(/[?&]created=([^&]+)/) || [])[1] || "").replace(/^>=/, "")) || 0;
     // ministry pulse (in the clock since 27.11) ran on time unless a test sets its runs: the older checks keep their lists
-    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...(LINE[m[1]] ? { display_title: `Bot (${LINE[m[1]]})` } : {}), ...r }));
+    const t = m && (m[1] === "ministry-pulse.yml" && !(m[1] in gh.runs) ? new Date(since).toISOString() : m[1] === "magazine-launch.yml" && !(m[1] in gh.runs) ? LAUNCH.map(l => ({ created_at: new Date(since).toISOString(), display_title: `Magazine launch (${l})` })) : gh.runs[m[1]]), list = (Array.isArray(t) ? t : t ? [{ created_at: t }] : []).map(r => ({ event: "schedule", conclusion: "success", ...(LINE[m[1]] ? { display_title: `Bot (${LINE[m[1]]})` } : {}), ...r }));
     ok(!m || /[?&]branch=main&/.test(u) && since > 0, "a runs read is on main, since a cut-off " + u);
     return new Response(JSON.stringify({ workflow_runs: list.filter(r => Date.parse(r.created_at) >= since).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) }));
   }
@@ -370,7 +372,8 @@ ok(h.status === 200 && h.j.tick === null && h.j.armed.home === false, "/health w
   ok(names("2026-11-02T06:50:00Z", "2026-11-02T06:10:00Z").includes("alert-daily") === false, "today's heartbeat: the morning is done");
   ok(names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z") === "live-watch.yml,ministry-pulse.yml", "00:30 local: no morning at night, no posts or daily bots after 22 UTC " + names("2026-11-02T22:30:00Z", "2026-11-01T06:52:00Z"));
   ok(names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z") === "social-publish.yml,live-watch.yml,ministry-pulse.yml", "22:30 local: posts until 22 UTC, no morning or daily bots " + names("2026-11-02T20:30:00Z", "2026-11-01T06:52:00Z"));
-  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 4 + 13 + 4, "Monday midday after the morning: four frequent, thirteen daily by the hours and the four Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
+  ok(names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z").split(",").length === 4 + 14 + 4, "Monday midday after the morning: four frequent, fourteen daily by the hours and the four Monday ones " + names("2026-11-02T12:00:00Z", "2026-11-02T06:10:00Z"));
+  ok(!names("2026-11-02T06:29:00Z", null).includes("site-smoke") && names("2026-11-02T06:31:00Z", null).includes("site-smoke") && !names("2026-11-02T06:31:00Z", null).includes("reviews-monitor"), "the site check starts at 06:31 UTC, an hour before the morning message " + names("2026-11-02T06:31:00Z", null));
   ok(!names("2026-11-02T08:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch") && names("2026-11-02T09:30:00Z", "2026-11-02T06:10:00Z").includes("web-watch"), "a daily bot waits about an hour after its slot");
 }
 reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
@@ -388,8 +391,7 @@ gh.runs = { ...ranToday(), "social-publish.yml": "2026-11-02T12:18:00Z", "live-w
   "copy-audit.yml": [{ created_at: "2026-11-02T09:50:00Z", display_title: "Copy audit (41 5 * * 1)" }], "seo-daily.yml": [{ created_at: "2026-11-02T05:31:00Z", display_title: "SEO daily digest (37 3 * * 1)" }], "seo-check.yml": "2026-11-02T06:23:00Z", "explore.yml": [{ created_at: "2026-11-02T10:52:00Z", display_title: "Exploratory walk (7 3 * * 1)" }] };   // Monday 2.11: the Monday bots ran late
 x = await tick(env, NOON + 20 * M);
 ok(JSON.stringify(gh.sent) === JSON.stringify([["live-watch.yml", { ref: "main", inputs: { dry_run: "false" } }], ["release-watch.yml", { ref: "main", inputs: { mode: "on" } }]]), "starts only what is late, on main, with its inputs " + JSON.stringify(gh.sent));
-ok(x.tg.length === 1 && x.tg[0].disable_notification === true && /^<b>🔵 לידיעה · בוטים<\/b>\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: מעקב הדשבורד, מעקב הגרסה בחנות\.\n👌/.test(x.tg[0].text), "one quiet line names them " + JSON.stringify(x.tg.map(m => m.text)));
-ok(U(env).clock.n === 2 && U(env).clock.told === "2026-11-02", "counted for /health");
+ok(x.tg.length === 0 && U(env).clock.n === 2, "a late GitHub is counted for /health and told nowhere: there is nothing to do about it " + JSON.stringify(x.tg.map(m => m.text)));
 gh.calls = []; gh.sent = [];
 x = await tick(env, NOON + 30 * M);
 ok(gh.calls.length === 0, "once an hour: the next ticks do not call (social publish, read on every tick, ran 12 min ago and was seen)");
@@ -400,8 +402,13 @@ h = await health(env);
 ok(h.j.clock.on === true && h.j.clock.today === 5 && h.j.clock.ok === true, "/health shows the clock " + JSON.stringify(h.j.clock));
 gh.calls = []; gh.sent = []; gh.status = 401;
 x = await tick(env, NOON + 150 * M);
-ok(gh.calls.length === 1 && gh.sent.length === 0 && x.tg.length === 1 && /שעון הגיבוי של הבוטים לא עובד/.test(x.tg[0].text) && x.tg[0].disable_notification === false, "refused token: one loud day alert by day, no more calls " + JSON.stringify(x.tg.map(m => m.text)));
+h = await health(env);
+ok(gh.calls.length === 1 && gh.sent.length === 0 && x.tg.length === 0 && h.j.clock.ok === true, "a token refused in one hourly pass: no more calls in it, and nothing told yet (24.12.2026: a sound token was refused for ten minutes) " + JSON.stringify(x.tg.map(m => m.text)));
+x = await tick(env, NOON + 160 * M);
+ok(x.tg.length === 0 && U(env).clock.no === 1, "refused again on a tick between the hourly passes: still not told");
 x = await tick(env, NOON + 210 * M);
+ok(x.tg.length === 1 && /שעון הגיבוי של הבוטים לא עובד/.test(x.tg[0].text) && x.tg[0].disable_notification === false && U(env).clock.err === "refused 401", "refused in the next hourly pass too: one loud day alert by day " + JSON.stringify(x.tg.map(m => m.text)));
+x = await tick(env, NOON + 270 * M);
 ok(x.tg.length === 0 && U(env).clock.err === "refused 401", "refused again within 22.5 h: no second alert");
 h = await health(env);
 ok(h.j.clock.ok === false, "/health: clock not ok");
@@ -483,7 +490,7 @@ ok(!gh.sent.some(a => a[0] === "camp-data.yml") && gh.calls.includes("camp-data.
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T08:20:00Z"), "market.yml": "2026-11-05T06:30:00Z" };
 x = await tick(env, T("2026-11-05T08:30:00Z"));
 ok(JSON.stringify(gh.sent) === JSON.stringify([["models.yml", { ref: "main", inputs: { skip_gate: "false" } }], ["magazine.yml", { ref: "main", inputs: { part: "data", schedule: "30 5 * * 4" } }]]), "Thursday the 5th: the model names and the data article, with their inputs " + JSON.stringify(gh.sent));
-ok(x.tg.length === 0 && U(env).clock.told === "2026-11-01", "told on Sunday the 1st: no second line on the 4th or the 5th " + U(env).clock.told);
+ok(x.tg.length === 0, "and nothing is told");
 
 // Sunday 8.11, 07:30 UTC (winter): GitHub ran only the gated-out 05:20 line of the weekly report, and settlements only on a push
 gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-08T07:20:00Z"), "weekly-analytics.yml": [{ created_at: "2026-11-08T05:25:00Z", display_title: "Weekly analytics report (20 5 * * 0)" }],
@@ -491,7 +498,7 @@ gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-08T07:20:00Z"), "wee
   "data-truth.yml": ["47 4 * * *", "17 1 * * 0"].map((l, i) => ({ created_at: `2026-11-08T0${6 - 3 * i}:40:00Z`, display_title: `Data truth (${l})` })) };
 x = await tick(env, T("2026-11-08T07:30:00Z"));
 ok(JSON.stringify(gh.sent) === JSON.stringify([["weekly-analytics.yml", { ref: "main", inputs: { schedule: "20 6 * * 0" } }], ["settlements.yml", { ref: "main", inputs: { schedule: "43 4 * * 0", dry: "false" } }]]), "Sunday: the 08:20 line of the weekly report and the settlements watch, each with its line " + JSON.stringify(gh.sent));
-ok(x.tg.length === 1 && x.tg[0].disable_notification === true && /שעון הגיבוי הפעיל אותם: הדוח השבועי, הסדרי פשרה\./.test(x.tg[0].text), "a week after the last line: told again, named once each " + JSON.stringify(x.tg.map(m => m.text)));
+ok(x.tg.length === 0, "a week with late bots: still nothing to tell " + JSON.stringify(x.tg.map(m => m.text)));
 gh.calls = []; gh.sent = []; gh.runs["weekly-analytics.yml"].unshift({ created_at: "2026-11-08T07:31:00Z", event: "workflow_dispatch", display_title: "Weekly analytics report (20 6 * * 0)" });
 x = await tick(env, T("2026-11-08T08:30:00Z"));
 ok(!gh.sent.some(a => a[0] === "weekly-analytics.yml"), "the next hour finds the clock's run of the line: not again");
@@ -513,7 +520,7 @@ gh.calls = []; gh.sent = [];
 x = await tick(env, T("2026-11-04T08:30:00Z"));
 ok(!gh.calls.includes("ministry-watch.yml runs"), "seen done since today's slot: not read again today");
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
-gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-04T05:20:00Z"), "camp-data.yml": "2026-11-04T05:29:00Z", "data-truth.yml": "2026-11-04T04:40:00Z" };
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-04T05:20:00Z"), "camp-data.yml": "2026-11-04T05:29:00Z", "site-smoke.yml": "2026-11-04T05:45:00Z", "data-truth.yml": "2026-11-04T04:40:00Z" };
 x = await tick(env, T("2026-11-04T06:30:00Z"));
 ok(JSON.stringify(gh.sent.filter(a => DAILY.includes(a[0]))) === JSON.stringify([["data-truth.yml", { ref: "main", inputs: { job: "audit", schedule: "47 4 * * *" } }]]), "runs since each slot count; a run at 04:40, before the audit's 04:47 slot, does not " + JSON.stringify(gh.sent));
 // 5.11.2026: live watch is started every hour while GitHub skips it (gap 50, not 75)
@@ -547,6 +554,45 @@ ok(!gh.calls.some(c => !/social-publish/.test(c)), "and only its runs are read "
 gh.calls = []; gh.sent = []; gh.runs["social-publish.yml"] = "2026-11-08T22:00:00Z";
 x = await tick(env, T("2026-11-08T22:31:00Z"));
 ok(!gh.sent.some(a => a[0] === "social-publish.yml"), "outside its hours (05-22 UTC): not started");
+// 24.12.2026: the magazine's launch bot, two lines a day: each is started when no run of that line came, and a run of the other line does not count
+{
+  const L = (l, t) => ({ created_at: t, display_title: `Magazine launch (launch) (${l})` }), inp = l => ["magazine-launch.yml", { ref: "main", inputs: { part: "launch", schedule: l } }];
+  env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
+  gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-10T05:20:00Z"), "magazine-launch.yml": [L("0 5 * * *", "2026-11-09T12:00:00Z"), L("0 4 * * *", "2026-11-10T05:10:00Z")] };
+  x = await tick(env, T("2026-11-10T05:30:00Z"));
+  ok(!gh.sent.some(a => a[0] === "magazine-launch.yml"), "the launch bot: not before an hour after its 05:00 line");
+  gh.runs = { ...ranAll("2026-11-10T06:29:00Z"), "magazine-launch.yml": gh.runs["magazine-launch.yml"] }; gh.sent = [];
+  x = await tick(env, T("2026-11-10T06:31:00Z"));
+  ok(JSON.stringify(gh.sent) === JSON.stringify([inp("0 5 * * *")]), "at 06:31 it is started as the 05:00 line; yesterday's run and the 04:00 line's do not count " + JSON.stringify(gh.sent));
+  gh.runs["magazine-launch.yml"].push(L("0 5 * * *", "2026-11-10T06:31:30Z")); gh.sent = [];
+  gh.runs = { ...ranAll("2026-11-10T12:29:00Z"), "magazine-launch.yml": gh.runs["magazine-launch.yml"] };
+  x = await tick(env, T("2026-11-10T12:31:00Z"));
+  ok(JSON.stringify(gh.sent) === JSON.stringify([inp("30 11 * * *")]), "at 12:31 only the 11:30 line is started " + JSON.stringify(gh.sent));
+  // 07:00 in Israel is the 04:00 line in summer: it is watched then, and in winter (06:00 in Israel) it is not
+  const { clockDue: cd } = await import("data:text/javascript," + encodeURIComponent(src)), lines = t => cd(T(t), null).filter(c => c.wf === "magazine-launch.yml").map(c => c.slot).join(" | ");
+  ok(lines("2027-07-06T05:31:00Z") === "0 4 * * *" && lines("2027-07-06T06:31:00Z") === "0 4 * * * | 0 5 * * *", "the launch bot in summer: the 04:00 line from 05:00, then both " + lines("2027-07-06T05:31:00Z"));
+  ok(lines("2026-12-24T05:31:00Z") === "" && lines("2026-12-24T06:31:00Z") === "0 5 * * *", "in winter: only the 05:00 line, from 06:00 " + lines("2026-12-24T06:31:00Z"));
+}
+// 24.12.2026: a run GitHub lost (queued for good, as five on 7.12) does not count for its slot: one more is started, and only one
+{
+  const { lost } = await import("data:text/javascript," + encodeURIComponent(src)), at = T("2026-12-07T10:00:00Z"), Q = (min, status) => ({ status, created_at: new Date(at - min * M).toISOString() });
+  ok(lost(Q(91, "queued"), at) && !lost(Q(89, "queued"), at) && !lost(Q(600, "in_progress"), at) && !lost(Q(600, "completed"), at) && !lost(Q(600), at), "lost: over 90 minutes in the queue; a run that works or ended is not");
+}
+env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN"; hb = "2026-11-05T06:10:00Z";
+gh.calls = []; gh.sent = []; gh.runs = { ...ranAll("2026-11-05T12:20:00Z"), "ministry-watch.yml": [{ created_at: "2026-11-05T05:31:00Z", event: "workflow_dispatch", status: "queued", conclusion: null }] };
+x = await tick(env, T("2026-11-05T06:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && !U(env).clock.seen["ministry-watch.yml"], "an hour in the queue: not started again, and not remembered as done " + JSON.stringify(U(env).clock.seen));
+gh.calls = []; gh.sent = [];
+x = await tick(env, T("2026-11-05T07:31:00Z"));
+ok(gh.sent.filter(a => a[0] === "ministry-watch.yml").length === 1, "two hours in the queue: GitHub lost it, one more is started " + JSON.stringify(gh.sent.map(a => a[0])));
+gh.calls = []; gh.sent = []; gh.runs["ministry-watch.yml"].unshift({ created_at: "2026-11-05T07:32:00Z", event: "workflow_dispatch", status: "queued", conclusion: null });
+x = await tick(env, T("2026-11-05T09:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && x.logs.some(l => /ministry-watch\.yml: 2 runs lost/.test(l)), "the second was lost too: no pile of runs " + JSON.stringify(gh.sent.map(a => a[0])));
+Object.assign(gh.runs["ministry-watch.yml"][0], { status: "completed", conclusion: "success" });
+x = await tick(env, T("2026-11-05T10:31:00Z"));
+gh.calls = []; gh.sent = [];
+x = await tick(env, T("2026-11-05T11:31:00Z"));
+ok(!gh.sent.some(a => a[0] === "ministry-watch.yml") && !gh.calls.some(c => c.startsWith("ministry-watch")), "the second one ran: remembered, not read again today");
 // audit 6.12 W1-03: an error other than a refused token (here GitHub answers a start with 422, as when a workflow loses the clock's
 // input) marks the clock not ok after three hourly passes in a row, for Alert daily to raise; one or two passes heal by themselves
 env = PAGE(); env.ALERT_ROUTE = "all"; env.GH_DISPATCH_TOKEN = "GHTOKEN";
@@ -568,13 +614,58 @@ h = await health(env);
 ok(U(env).clock.fails === 0 && U(env).clock.err === null && h.j.clock.ok === true && h.j.clock.err === null && h.j.clock.last === null, "a clean hourly pass clears it " + JSON.stringify(h.j.clock));
 gh.status = 401;
 x = await tick(env, T("2026-11-05T17:21:00Z"));
+gh.status = 0;
+x = await tick(env, T("2026-11-05T18:21:00Z"));
+ok(U(env).clock.no === 0, "accepted again in the next pass: the count starts over");
+// GitHub's hourly limit answers 403 (or 429) as well: a wait, never "make a new token"; it counts as an error, told quietly after three passes
+gh.status = 403; gh.headers = { "x-ratelimit-remaining": "0" };
+x = await tick(env, T("2026-11-05T19:21:00Z"));
+gh.headers = {}; gh.body = '{"message":"You have exceeded a secondary rate limit"}';
+x = await tick(env, T("2026-11-05T20:21:00Z"));
+h = await health(env);
+ok(x.tg.length === 0 && U(env).clock.no === 0 && U(env).clock.fails === 2 && h.j.clock.ok === true, "GitHub's limit twice: not a refused token, nothing told " + JSON.stringify(U(env).clock));
+gh.calls = []; gh.status = 429; gh.body = "";
+x = await tick(env, T("2026-11-05T21:21:00Z"));
+ok(gh.calls.length === 1 && U(env).clock.err === "errors GitHub limit", "at the limit one call and no more in that pass; the third pass in a row marks the clock " + gh.calls.join());
+gh.status = 401;
+x = await tick(env, T("2026-11-05T22:21:00Z"));
+x = await tick(env, T("2026-11-05T23:21:00Z"));
 h = await health(env);
 ok(h.j.clock.ok === false && h.j.clock.err === "refused", "/health: a refused token reads err refused (the Worker tells it itself) " + JSON.stringify(h.j.clock));
-gh.status = 0;
+gh.status = 0; gh.dispatchStatus = 429; gh.runs = {}; gh.sent = [];   // the morning after, everything late: the first start meets the limit
+x = await tick(env, T("2026-11-06T09:21:00Z"));
+ok(gh.sent.length === 1 && U(env).clock.last === "GitHub limit", "the limit reached on a start: the other starts wait for the next pass " + gh.sent.map(a => a[0]).join());
+gh.dispatchStatus = 0; gh.sent = []; gh.gone = "release-watch.yml";   // one workflow renamed on main, and the Worker still has the old list
+x = await tick(env, T("2026-11-06T10:21:00Z"));
+ok(gh.sent.length > 3 && !gh.sent.some(a => a[0] === gh.gone) && U(env).clock.no === 0 && /release-watch.yml 404/.test(U(env).clock.last), "a workflow that is gone: only its own entry fails, the others are started, and it is not a refused token " + gh.sent.map(a => a[0]).join() + " | " + U(env).clock.last);
+gh.gone = "";
+// 11c. the clock with the levels the live Worker really routes (wrangler.toml: "critical" only). Every clock test above routes them all, and so nobody
+// saw until 25.12.2026 that on the live one the weekly quiet line rang, and that a refused token rang in the middle of the night
+{
+  const live = /^ALERT_ROUTE = "([^"]*)"/m.exec(fs.readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8"))[1], about = re => x.tg.filter(m => re.test(m.text)), KEY = /GH_DISPATCH_TOKEN/, BACK = /עובד שוב: GitHub קיבל את המפתח/;
+  reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
+  env = PAGE(); env.ALERT_ROUTE = live; env.GH_DISPATCH_TOKEN = "GHTOKEN"; hb = "2026-11-02T06:10:00Z";
+  x = await tick(env, T("2026-11-02T12:00:00Z"));
+  ok(about(/שעון הגיבוי|באיחור/).length === 0 && gh.sent.length > 3, "live levels: what the clock started for GitHub is told nowhere " + JSON.stringify(x.tg));
+  ok(about(BACK).length === 0, "no refusal was told, so no end is told");
+  gh.status = 401;
+  x = await tick(env, T("2026-11-02T21:00:00Z")); const n1 = about(KEY).length;
+  x = await tick(env, T("2026-11-02T22:00:00Z"));   // midnight in Israel
+  ok(n1 === 0 && about(KEY).length === 0 && U(env).clock.err === "refused 401", "refused twice in the night: /health says so, and nothing rings");
+  x = await tick(env, T("2026-11-03T06:00:00Z"));
+  ok(about(KEY).length === 1 && about(KEY)[0].disable_notification === false, "at 08:00 it rings once");
+  gh.status = 0;
+  x = await tick(env, T("2026-11-03T07:00:00Z"));
+  ok(about(BACK).length === 1 && about(BACK)[0].disable_notification === true && U(env).clock.err === null && U(env).clock.errAt === null, "a new token is taken: its end is told once, quietly " + JSON.stringify(x.tg));
+  x = await tick(env, T("2026-11-03T08:00:00Z"));
+  ok(about(BACK).length === 0, "and only once");
+  env.ALERTS.put && await env.ALERTS.put("u", JSON.stringify({ ...U(env), clock: { ...U(env).clock, errAt: "2026-10-30T08:20:00Z", at: null } }));
+  x = await tick(env, T("2026-11-03T12:00:00Z"));
+  ok(about(BACK).length === 0 && U(env).clock.errAt === null, "a refusal told days ago is forgotten, not announced as repaired now");
+}
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {
-    "magazine-launch.yml": "publishes content: a second start could publish twice; it already runs at several slots a day (05:00 and 11:30 UTC), its owner (SEO) decides",
     "vanished.yml": "data's twice-weekly detector; owner to decide",
     "web-deploy.yml": "a scheduled rebuild; every push deploys anyway",
   };

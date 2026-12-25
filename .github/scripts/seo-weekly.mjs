@@ -20,10 +20,17 @@ function totals(rows) {
   for (const r of rows) { t.clicks += r.clicks || 0; t.impressions += r.impressions || 0; t.pw += (r.position || 0) * (r.impressions || 0); }
   return { clicks: t.clicks, impressions: t.impressions, ctr_percent: t.impressions ? r1(t.clicks / t.impressions * 100) : 0, position: t.impressions ? r1(t.pw / t.impressions) : null };
 }
+// one page has several addresses in Search Console (http and https, with and without www): their rows add up, the position by impressions.
+// Until 24.12.2026 the last row won, and the home page showed as a page without clicks.
+const byKey = (rows, key) => {
+  const m = new Map();
+  for (const r of rows) { const k = key(r), o = m.get(k) || { c: 0, i: 0, p: 0 }, i = r.impressions || 0; o.c += r.clicks || 0; o.i += i; o.p += (r.position || 0) * i; m.set(k, o); }
+  return [...m].map(([k, o]) => [k, { clicks: o.c, impressions: o.i, position: r1(o.i ? o.p / o.i : 0) }]);
+};
 function movers(cur, prev, key, n = 8) {
   const m = new Map();
-  for (const r of prev) m.set(key(r), { prev_clicks: r.clicks || 0, prev_impressions: r.impressions || 0, prev_position: r1(r.position || 0) });
-  for (const r of cur) m.set(key(r), { ...(m.get(key(r)) || { prev_clicks: 0, prev_impressions: 0, prev_position: null }), clicks: r.clicks || 0, impressions: r.impressions || 0, position: r1(r.position || 0) });
+  for (const [k, r] of byKey(prev, key)) m.set(k, { prev_clicks: r.clicks, prev_impressions: r.impressions, prev_position: r.position });
+  for (const [k, r] of byKey(cur, key)) m.set(k, { ...(m.get(k) || { prev_clicks: 0, prev_impressions: 0, prev_position: null }), ...r });
   const all = [...m].map(([k, v]) => ({ key: k, clicks: v.clicks || 0, impressions: v.impressions || 0, position: v.position ?? null, ...v, d: (v.clicks || 0) - v.prev_clicks, di: (v.impressions || 0) - v.prev_impressions }));
   const strip = ({ d, di, ...x }) => x;
   return {
@@ -136,6 +143,8 @@ async function selftest() {
   ok(f.totals.this_week.clicks === 6 && f.totals.previous_week.clicks === 10 && f.totals.change_percent.clicks === -40, "week totals and change from the daily rows");
   ok(f.queries.down[0].key === "טסט לרכב" && f.queries.down.some(x => x.key === "אוקטביה") && f.queries.up.length === 0, "query movers, a vanished query counts as down");
   ok(f.pages.new_queries_or_pages === 1, "a page new this week is counted");
+  { const one = byKey([{ keys: ["https://luchit.app/"], clicks: 5, impressions: 30, position: 10 }, { keys: ["http://luchit.app/"], clicks: 0, impressions: 10, position: 20 }], r => path(r.keys[0]));
+    ok(one.length === 1 && one[0][0] === "/" && one[0][1].clicks === 5 && one[0][1].impressions === 40 && one[0][1].position === 12.5, "http and https rows of one page add up"); }
   ok(f.index_by_section.model.crawled_not_indexed === 1 && f.index_by_section.model.indexed === 1 && f.index_by_section.home.indexed === 1 && f.index_by_section.guide.error === 1, "coverage by section");
   ok(f.summary_test.pilot.crawled_not_indexed === 1 && f.summary_test.control.indexed === 1, "the pilot against its control group");
   ok(f.recent_changes.length === 1 && f.recent_changes[0].url === "/model/*" && f.recent_changes[0].locked_until === "2026-11-10", "the ledger: recent changes only, with the date they unlock");

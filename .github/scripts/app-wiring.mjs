@@ -14,7 +14,8 @@
 //      styles.xml's page_light/page_dark) differ from the page's tokens (--bg, --band-tint, the bottom bar), or the accent of Android's
 //      own pickers (styles.xml accent_light/accent_dark) from the page's --accent
 //  10. the WebViews and browsers people still have: :has() in a selector list with other selectors, color-mix() with a token outside
-//      @supports, and JavaScript an older engine lacks (each one breaks the page there without an error)
+//      @supports, and JavaScript an older engine lacks (each one breaks the page there without an error); and a font size the page sets
+//      itself in px, which the app multiplies by the phone's text size
 //  11. the rules MainActivity.logEvent applies to the page's events (8 parameters, names, numbers under 10000, no 5 digits or @ in a
 //      text, 60 characters) are the ones analytics-flows.cjs walks the journeys with (its viaApp): a change in one is made in both
 // Warning: an AndroidApp method the page never calls.
@@ -207,11 +208,19 @@ const NEW_JS = [
   [/\b(?:Object|Map)\.groupBy\(/g, "groupBy() (WebView 117, Safari 17.4)"],
   [/\bPromise\.withResolvers\(/g, "Promise.withResolvers() (WebView 119, Safari 17.4)"],
   [/[\w\])]\.at\(-?\d/g, "Array.at() (WebView 92, Safari 15.4)"],
+  [/\.roundRect\(/g, "roundRect() (WebView 99, Safari 16): the page's own fallback for it is gone, and it", () => /&& !P\.prototype\.roundRect\) P\.prototype\.roundRect = function/.test(js)],
+  // not a call that throws but a pattern the engine cannot read at all: one of these and the WHOLE script never runs. From 11.10 to 24.12.2026 every
+  // iPhone before iOS 16.4 got the page's frame and nothing in it, and the error counter lives in the same script, so nobody was told
+  [/\(\?<[=!]/g, "lookbehind in a regular expression, (?<= or (?<! (Safari 16.4; take the character before in a group and put it back),"],
 ];
 for (const [re, what, ok] of NEW_JS) for (const m of js.matchAll(re)) {
   const l = js.slice(js.lastIndexOf("\n", m.index) + 1, js.indexOf("\n", m.index));
   if (!ok || !ok(l)) block(`index.html: ${what} is missing in older engines and throws there: "${l.trim().slice(0, 90)}"`);
 }
+
+// a font size the page sets itself in px: an Android WebView multiplies it by the phone's text size once more, and a browser does not, so only the real app
+// shows it (24.12.2026, App guardian, text at 200%: the plate's digits came back doubled over the back arrow, and a tap on the arrow did nothing)
+for (const m of js.matchAll(/\.style\.(?:fontSize\s*=(?!=)|setProperty\(\s*["']font-size["']\s*,)[^;\n]*px/g)) block(`index.html: a font size set from the script in px is multiplied by the phone's text size in the app; set it in em of its parent: "${m[0].slice(0, 90)}"`);
 
 // the consumer offer was retired (decision a, 21.11.2026): its code stays dormant behind PRO_LOCK, so turning it on, or an ad script in the page,
 // is a product decision for Dudu and never a side effect of a merge

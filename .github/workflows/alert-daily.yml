@@ -1,17 +1,18 @@
 name: Alert daily
-# The alert router's daily job (router spec 8.1): claim the day, Telegram self-test (getMe + getChat, sends nothing), the morning ring of night items,
-# the luchit-uptime check (only when the repo variable ALERT_UPTIME_URL is set), the Monday "Sunday summary went out" check, then the heartbeat and the prune.
-# State lives on branch alert-state (keys, levels and times only, never message text).
+# The alert router's daily job (router spec 8.1): claim the day, Telegram self-test (getMe + getChat, sends nothing), the luchit-uptime check (only when
+# the repo variable ALERT_UPTIME_URL is set), the Monday "Sunday message went out" check, the one morning message, then the heartbeat and the prune.
+# State lives on branch alert-state (keys, levels and times only, never message text). Then: is every key the bots need still set (secrets-check.mjs).
 # Two lines a day so exactly one lands at 08:xx in Jerusalem in summer and winter; the engine's gate makes the other one a no-op. A run GitHub starts
 # hours late still acts until 22:00 local when the day is not done (2.11.2026: the morning ran at 17:34 and, with a 14:00 cap, never went out).
-# A red run means Telegram failed its self-test or the morning ring did not go out (an email is sent when a Brevo key exists); failure-alert reports
+# A red run means Telegram failed its self-test or the morning message did not go out (an email is sent when a Brevo key exists); failure-alert reports
 # the red run too (with its own Brevo email when Telegram is down), and GitHub's own email while that is switched on.
-# The morning ledger (quiet, only when there was a problem): every problem of the last 24 h and what happened to it.
+# The morning message (alert.mjs morning(), Dudu 25.12.2026): every problem since the last one and how it ended, and what is new. Quiet; it rings only
+# for what still waits for him from the night and for a fault open more than a day. Nothing new, no message.
 # Manual runs skip the hour check and are dry by default (nothing sent, nothing written).
 # Job "prep" (Dudu 1.11, the monthly API credit): the facts of the morning triage (triage-prep.mjs) on branch triage-out, so the Claude Code
 # triage that follows reads one file and stops early on a clean morning; Haiku only writes a cause line when something is not clean.
 # Since 22.12.2026 it also looks every morning for what says nothing: a bot that did not run, ran without writing its output, or is stuck in
-# the queue (waiting.mjs, the same checks as the Sunday summary).
+# the queue (waiting.mjs), and what the bots left for their threads to read ("notes"): none of it is on Telegram any more.
 # It never turns the run red (a failed prep leaves the triage to its full steps).
 on:
   schedule:
@@ -60,6 +61,7 @@ jobs:
           sparse-checkout: |
             .github/scripts/alert.mjs
             .github/scripts/bot-names.json
+            .github/scripts/secrets-check.mjs
           sparse-checkout-cone-mode: false
       - name: Daily
         run: node .github/scripts/alert.mjs daily
@@ -70,6 +72,43 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+      # a bot whose key is missing says so in its log and ends green. Only whether each one is set gets here, never the value
+      - name: Every key the bots need is set
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/secrets-check.mjs
+        env:
+          SECRETS_SET: |
+            TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID != '' }}
+            BREVO_KEY=${{ secrets.BREVO_KEY != '' }}
+            BREVO_API_KEY=${{ secrets.BREVO_API_KEY != '' }}
+            ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY != '' }}
+            AI_CAP_USD=${{ secrets.AI_CAP_USD != '' }}
+            AI_GRANTS=${{ secrets.AI_GRANTS != '' }}
+            GA_SERVICE_ACCOUNT_JSON=${{ secrets.GA_SERVICE_ACCOUNT_JSON != '' }}
+            GA_PROPERTY_ID=${{ secrets.GA_PROPERTY_ID != '' }}
+            PSI_API_KEY=${{ secrets.PSI_API_KEY != '' }}
+            SHIP_SA_JSON=${{ secrets.SHIP_SA_JSON != '' }}
+            REVIEWS_SA_JSON=${{ secrets.REVIEWS_SA_JSON != '' }}
+            KEYSTORE_B64=${{ secrets.KEYSTORE_B64 != '' }}
+            KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD != '' }}
+            KEY_ALIAS=${{ secrets.KEY_ALIAS != '' }}
+            GOOGLE_SERVICES_JSON_B64=${{ secrets.GOOGLE_SERVICES_JSON_B64 != '' }}
+            SERVICE_JSON_B64=${{ secrets.SERVICE_JSON_B64 != '' }}
+            CF_ACCOUNT_ID=${{ secrets.CF_ACCOUNT_ID != '' }}
+            CF_API_TOKEN=${{ secrets.CF_API_TOKEN != '' }}
+            CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+            HISTORY_TOKEN=${{ secrets.HISTORY_TOKEN != '' }}
+            PAGES_ADMIN_TOKEN=${{ secrets.PAGES_ADMIN_TOKEN != '' }}
+            GH_DISPATCH_TOKEN=${{ secrets.GH_DISPATCH_TOKEN != '' }}
+            IG_PUBLISH_TOKEN=${{ secrets.IG_PUBLISH_TOKEN != '' }}
+            META_PUBLISH_TOKEN=${{ secrets.META_PUBLISH_TOKEN != '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
   prep:
     needs: daily

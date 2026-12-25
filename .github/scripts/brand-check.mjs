@@ -71,7 +71,7 @@ for (const [v, n] of offScale(css + "\n" + inlineOf(html), comp)) fail(`text siz
 
 // --- 5. the pages kept by hand (the generated pages come from SEO's generators, which take brand.mjs directly): the brand colours they
 // declare, only brand.mjs's font files, every weight they ask for declared on the page, and the six sizes
-const HAND_KEPT = ["privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html"];
+const HAND_KEPT = ["privacy.html", "terms/index.html", "accessibility/index.html", "business/index.html", "about/index.html", "sources/index.html"];
 for (const p of HAND_KEPT) {
   const page = fs.readFileSync(p, "utf8"), pageCss = styleOf(page);
   const pfail = (msg) => { errors.push(`${p}: ${msg}`); console.log(`::error file=${p}::${msg}`); };

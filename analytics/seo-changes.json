@@ -1,24 +1,24 @@
 {
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
-    "date": "2026-11-29",
-    "what": "titles over 65 chars shortened to fit 60 (PR 86); Mazda CX-5/CX-30 merged into cx5-588/cx30-588, CX-3 and C-HR folded in (old URLs redirect); rebuild c647248"
+    "date": "2026-12-24",
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
     "what": "brand headings link to the brand pages"
   },
   "https://luchit.app/": {
-    "date": "2026-11-05",
-    "what": "web-only footer: 'דגמים נפוצים' line with 20 links to the top model pages by active vehicles"
+    "date": "2026-12-25",
+    "what": "the shared footer, the same on every page, links to about/ as well; title and description unchanged. Its line of 20 links to the top model pages is from 2026-11-05"
   },
   "https://luchit.app/check/*": {
     "date": "2026-10-15",
     "what": "new: 7 search-intent pages + hub"
   },
   "https://luchit.app/brand/*": {
-    "date": "2026-10-15",
-    "what": "new: 28 brand pages"
+    "date": "2026-12-25",
+    "what": "new body section \"ריקולים של <יצרן>\" with a link to check/recall/; the meta description says \"הריקולים האחרונים\" instead of \"ריקולים לכל 1,000 רכבים\", and only where the ministry has some; Suzuki's list has the Alto and the Baleno made by Maruti Suzuki; titles unchanged since 2026-10-15"
   },
   "https://luchit.app/magazine/": {
     "date": "2026-11-29",
@@ -45,6 +45,16 @@
       "date": "2026-10-19",
       "urls": "https://luchit.app/model/*",
       "what": "133 model pages: new body section 'ריקולים שפורסמו ל<model>' (the ministry's recall list matched by the app's matcher, text only, no links), inserted after the facts list; titles, descriptions and internal links unchanged. pages.mjs builds it from the catalog-data branch (model-recalls.mjs). Measure: crawled-not-indexed model pages (141 on 2026-10-19) and model-page impressions over 3-4 weeks."
+    },
+    {
+      "date": "2026-12-24",
+      "urls": "check/test, check/license-fee, check/settlements, check/recall, check/value, check/owners, guide, brand/*, model/*, ten magazine articles",
+      "what": "factual fixes after the full check of 24.12: current test price and who needs a test when; the licence fee's year columns by age (they move every 1 January); models and years on every settlement, an end date only where one was published; typical km only for years that had a regular test; ownership records only for cars of 2017 and later; 'cars with an open recall' instead of 'recalls'; corrected articles carry a visible note. Titles and links unchanged except as listed above."
+    },
+    {
+      "date": "2026-12-25",
+      "urls": "https://luchit.app/check/*, https://luchit.app/brand/*, https://luchit.app/guide/buy-used-car/",
+      "what": "new body sections for questions people search: recalls by maker with the importers' own checks, who can see an owner's name, first tests in 2027, the driving licence, price groups and the reservist discount of the licence fee, weighted price and old cars in the value page, taken off the road against cancelled for good; the settlements page gets its link to check/plate/ after 27.12.2026, when its description's 21 days end"
     }
   ],
   "_legal": [
@@ -55,24 +65,24 @@
     }
   ],
   "https://luchit.app/check/": {
-    "date": "2026-11-05",
-    "what": "title, meta and H1 retitled toward 'היסטוריית רכב לפי מספר רישוי' (the home keeps 'בדיקת רכב לפי מספר רישוי', cannibalization fix); intro links to the home with that anchor"
+    "date": "2026-12-25",
+    "what": "new internal links: one line for each check, the new plate page, the model pages and the guide; title and description unchanged since 2026-11-05"
   },
   "https://luchit.app/check/value/": {
-    "date": "2026-11-05",
-    "what": "title, meta, H1 and crumb toward 'מחירון רכב לפי מספר רישוי: כמה שווה הרכב (הערכה)'; first FAQ question 'כמה שווה הרכב שלי?'"
+    "date": "2026-12-25",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; title, description and H1 last changed 2026-11-05"
   },
   "https://luchit.app/check/license-fee/": {
-    "date": "2026-11-29",
-    "what": "new title and meta description (PR 86)"
+    "date": "2026-12-25",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; title and description last changed 2026-11-29 (PR 86)"
   },
   "https://luchit.app/magazine/*": {
     "date": "2026-11-29",
     "what": "all articles moved to the new template (byline, summary box, source line, share row, models from the article); URLs unchanged (PR 81/85)"
   },
   "https://luchit.app/magazine/about/": {
-    "date": "2026-11-29",
-    "what": "brand-new page: about the magazine (PR 81/85)"
+    "date": "2026-12-25",
+    "what": "a link to the new page about/; title and description unchanged since 2026-11-29 (PR 81/85)"
   },
   "https://luchit.app/magazine/car-magnetic-fields/": {
     "date": "2026-12-03",
@@ -83,7 +93,39 @@
     "what": "buying guide rework (PR 110): 4 Canva images (guide/images-ledger.json), facts re-checked, TOC anchors, internal links to check/recall, check/test, check/owners, check/value; title and description unchanged"
   },
   "https://luchit.app/check/settlements/": {
-    "date": "2026-12-06",
-    "what": "meta description: counts approved settlements and the pending ones separately (factual fix, PR 118)"
+    "date": "2026-12-25",
+    "what": "factual fix: the description counts the settlements and follows the list (29 approved, 10 pending); title and links unchanged"
+  },
+  "https://luchit.app/magazine/fuel-2026/": {
+    "date": "2026-12-24",
+    "what": "factual fix: title, description and text now say plug-in; the first version called these cars hybrids"
+  },
+  "https://luchit.app/check/plate/": {
+    "date": "2026-12-25",
+    "what": "brand-new page: what the colour, the digits and the ending of a plate say, and what to do when one is lost or worn"
+  },
+  "https://luchit.app/check/recall/": {
+    "date": "2026-12-25",
+    "what": "new internal links: the table of recalls by maker leads to the brand pages; title and description unchanged since 2026-10-15"
+  },
+  "https://luchit.app/check/test/": {
+    "date": "2026-12-25",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; title and description unchanged since 2026-10-15"
+  },
+  "https://luchit.app/check/owners/": {
+    "date": "2026-12-25",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; title and description unchanged since 2026-10-15"
+  },
+  "https://luchit.app/check/off-road/": {
+    "date": "2026-12-25",
+    "what": "new internal links (check/test/, check/license-fee/, check/plate/); title and description unchanged since 2026-10-15"
+  },
+  "https://luchit.app/about/": {
+    "date": "2026-12-25",
+    "what": "brand-new page: what לוחית is, who runs it, the official addresses and how to cite"
+  },
+  "https://luchit.app/model/grand-cherokee-869/": {
+    "date": "2026-12-25",
+    "what": "factual fix (exempt): title, description and heading say ג'יפ and not קרייזלר: the register files the same Jeep under both makers, and the page now counts both"
   }
 }

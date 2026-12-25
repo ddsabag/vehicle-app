@@ -1,5 +1,5 @@
-// Weekly, in the Monday run of SEO daily digest: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one item
-// for the Sunday summary. Nothing when there is no new mention. A mention is "new" when Google published it in the last 8 days (the job runs weekly).
+// Weekly, in the Monday run of SEO daily digest: new mentions of "luchit.app" on the web, from the Google Alerts RSS (Atom) feed, as one line
+// of the morning message, with up to three links. Nothing when there is no new mention. A mention is "new" when Google published it in the last 8 days (the job runs weekly).
 // DRY_RUN=1 prints instead of sending. MENTIONS_FEED overrides the feed address.
 const FEED = process.env.MENTIONS_FEED || "https://www.google.com/alerts/feeds/14590558401768836826/8440425513311009327";
 const DRY = process.env.DRY_RUN === "1";
@@ -17,12 +17,12 @@ function realUrl(href) {
   try { const u = new URL(decode(href)); return u.searchParams.get("url") || u.href; } catch { return decode(href); }
 }
 
-// through the alert router (alert.mjs, Dudu 25.10): "summary", so mentions reach the Sunday summary ("fyi") instead of a message of their own
-async function telegram(msg, key) {
+// through the alert router (alert.mjs, Dudu 25.10): news, so it waits for the morning message instead of being one of its own
+async function telegram(msg, key, links) {
   const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   if (DRY || !tok || !chat) { console.log("--- Telegram (" + (DRY ? "dry run" : "no credentials") + ") ---\n" + msg); return; }
   let router = null; try { router = await import("./alert.mjs"); } catch {}
-  if (router) { await router.alert("summary", key, msg, "", { today: "silent", legacy: () => direct(msg) }); return; }
+  if (router) { await router.alert("summary", key, msg, links, { today: "silent", legacy: () => direct(msg) }); return; }
   await direct(msg);
 }
 async function direct(msg) {
@@ -54,4 +54,4 @@ for (const i of items.slice(0, 10)) {
 if (items.length > 10) lines.push(`ועוד ${items.length - 10}.`);
 lines.push("", todo());
 const { createHash } = await import("node:crypto");
-await telegram(lines.join("\n"), "mention:" + "a" + createHash("sha1").update(items.map(i => i.url).sort().join(" ")).digest("hex").slice(0, 11));
+await telegram(lines.join("\n"), "mention:" + "a" + createHash("sha1").update(items.map(i => i.url).sort().join(" ")).digest("hex").slice(0, 11), items.map(i => i.url));

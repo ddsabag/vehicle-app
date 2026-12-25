@@ -45,6 +45,11 @@ jobs:
         run: for f in .github/scripts/alert.mjs .github/scripts/waiting.mjs .github/scripts/live-watch.mjs worker/lib/alert-lib.js worker/mail/worker.js worker/uptime/worker.js worker/reviews/worker.js worker/live/worker.js; do [ ! -f "$f" ] || node --check "$f"; done
       - name: Jobs pinned to ubuntu-24.04
         run: "! grep -rnE '^[[:space:]]*runs-on:[[:space:]]*ubuntu-latest' .github/workflows/"
+      - name: No writer of main pushes another out of the queue (every workflow in group main-writer says "queue max")
+        run: |
+          bad=0
+          for f in $(grep -lE '^ *group: .*main-writer' .github/workflows/*.yml); do grep -qE '^ *queue: max( |$)' "$f" || { echo "$f joins main-writer without queue: max"; bad=1; }; done
+          exit $bad
       - name: No dispatcher or event text pasted into a run line (audit 6.12 W2-03)
         run: node .github/scripts/run-expr-check.mjs selftest && node .github/scripts/run-expr-check.mjs
       - name: Engine self-test
@@ -75,14 +80,24 @@ jobs:
         run: node .github/scripts/site-data-truth.mjs --selftest && node .github/scripts/data-invariants.mjs --selftest
       - name: Catalogue rules self-test (a whole word that ends at 12 characters is not a cut; a flagged cut stays open until handled)
         run: node .github/scripts/catalog-rules.mjs --selftest
+      - name: "Sizes job self-test (specs.mjs, models.yml: matching with the Dutch register, the published sizes, the check before anything is published, no licence plate leaves it, the sources page)"
+        run: node .github/scripts/specs.mjs --selftest
       - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
         run: node .github/scripts/trim-fix.mjs --selftest
+      - name: Model price check self-test (a price at a fraction of everybody's goes, a cheap new car and a right price beside a wrong one stay)
+        run: node .github/scripts/price-guard.mjs --selftest
       - name: Claude API helper self-test (no key, no SDK or an API error leaves a bot as it was; a reason never carries the key)
         run: node .github/scripts/claude.mjs --selftest
       - name: Recall explanations self-test (the wording rules, urgency, retries with the broken rule, a batch left running, no key, ai:recalls / ai:key)
         run: node .github/scripts/recall-explain.mjs --selftest
       - name: Name match self-test (a suggestion holds only with the maker's models, the recall's years and the app's matcher; the second look; ai:names / ai:key)
         run: node .github/scripts/name-match.mjs --selftest
+      - name: Model versions self-test (which names of the registry are one model, and which rare names the monthly count keeps)
+        run: node .github/scripts/model-versions.mjs --selftest
+      - name: Release dates self-test (a branch that waited gets the day on which it goes up, in the sitemap, the corrected articles and the ledger of titles)
+        run: node .github/scripts/release-dates.mjs --selftest
+      - name: Outside code has a fingerprint (every jsDelivr file that index.html runs, also in a worker)
+        run: node .github/scripts/sri.mjs --offline
       - name: Deep audit self-test (the plate scrub, quotes that must be on the page and in the rows, the encryption, truth:deep / ai:audit / ai:key)
         run: node .github/scripts/deep-audit.mjs --selftest
       - name: Diff review self-test (only lines the change touched, the month's cap, no key or an API error skips, the usage sealed)
@@ -139,8 +154,18 @@ jobs:
         run: node worker/api/test.mjs
       - name: og Worker test (security headers on every answer, the CSP only reported, the page unchanged)
         run: node worker/og/test.mjs
+      - name: Short links self-test (the pages that stand in for the og Worker send every code and topic where it would)
+        run: node .github/scripts/go-pages.mjs --selftest
       - name: Forms check self-test (each page's address check, the API refusals; Site smoke test runs it live)
         run: node .github/scripts/form-check.mjs --selftest
+      - name: Infra watch self-test (the encryption mode and the settings behind Cloudflare, a reading that failed, no counts in the public log)
+        run: node .github/scripts/infra-watch.mjs --selftest
+      - name: Cloudflare settings self-test (edge.json names no page; what is put back, and what is taken off again when the site does not answer)
+        run: node .github/scripts/edge-settings.mjs --selftest
+      - name: Keys check self-test (every key a workflow uses is known and handed over, names only)
+        run: node .github/scripts/secrets-check.mjs --selftest
+      - name: State loader self-test (a branch that cannot be read is not a first run)
+        run: bash .github/scripts/last-state.sh --selftest
       - name: Flags check self-test (the flags.json judge that Site smoke test runs live)
         run: node .github/scripts/flags-check.mjs selftest
       - name: Reviews Worker test

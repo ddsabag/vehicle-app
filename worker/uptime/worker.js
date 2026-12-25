@@ -144,7 +144,7 @@ const PROBES = {
   api: { name: "שירות ההרשמה (/api)", url: () => `${SITE}/api/confirm?e=x&x=1&t=x`, manual: true,
     check: async r => (r.status !== 302 ? String(r.status) : /subscribed=expired/.test(r.headers.get("location") || "") ? "" : "redirect") },
 };
-const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
+const C0 = () => ({ at: null, day: null, n: 0, err: null, errAt: null, no: 0, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date), no = hourly passes in a row whose token was refused
 const P0 = () => ({ fails: 0, armed: false, since: null, pagedAt: null, remAt: null, last: null, back: null });   // back = ms down, recovery line not yet out
 const U0 = () => ({ v: 1, tick: null, mode: "observe", probes: { home: P0(), api: P0() }, gh: { seenAt: null, t: null, at: null, staleAt: null }, clock: C0(), morning: null, hello: false, tg: false });
 const iso = t => new Date(t).toISOString();
@@ -234,7 +234,7 @@ const CLOCK = [
   // ministry pulse (data's watch on the ministry's answers, :11 and :41): GitHub started 14 of its 240 runs 21-26.11 (data thread 27.11),
   // so the hourly pass starts it when no run of its own began in the last 50 min, as live watch: at least once an hour
   { wf: "ministry-pulse.yml", he: "דופק משרד התחבורה", utc: [0, 24], gap: 50, inputs: {} },
-  { wf: "release-watch.yml", he: "מעקב הגרסה בחנות", utc: [8, 20], gap: 330, inputs: { mode: "on" } },            // 06:40, 11:40, 17:40
+  { wf: "release-watch.yml", he: "מעקב הגרסה בחנות", utc: [8, 20], gap: 290, inputs: { mode: "on" } },            // 06:40, 11:40, 17:40 (with 330 the evening look never came: 25.12.2026)
   { wf: "alert-daily.yml", he: "סיכום הבוקר", morning: [845, 2200], gap: 60, inputs: { dry_run: "false" } },      // 05:05 / 06:05 (08:05 local)
   // the daily bots (3.11.2026: GitHub started none of the morning's data checks): due from an hour after today's slot ("slot", the
   // workflow's own daily line, UTC) inside the utc hours, while no run of its own started since that slot. Until 4.11 the cut-off was
@@ -251,10 +251,15 @@ const CLOCK = [
   { wf: "release-guard.yml", he: "שומר הגרסה", utc: [5, 20], gap: 1200, slot: "23 4 * * *", inputs: { mode: "on" } },                       // 04:23
   { wf: "data-truth.yml", he: "אמת הנתונים", utc: [6, 20], gap: 1200, slot: "47 4 * * *", title: "(47 4 * * *)", inputs: { job: "audit", schedule: "47 4 * * *" } },   // 04:47 (the daily audit only)
   { wf: "fuel.yml", he: "מחירי הדלק", utc: [6, 20], gap: 1200, slot: "17 5 * * *", inputs: {} },                                           // 05:17
-  { wf: "site-smoke.yml", he: "בדיקת האתר", utc: [7, 20], gap: 1200, slot: "30 5 * * *", inputs: { dry_run: "false", infra: "true" } },     // 05:30
+  { wf: "site-smoke.yml", he: "בדיקת האתר", utc: [6, 20], gap: 1200, slot: "30 5 * * *", inputs: { dry_run: "false", infra: "true" } },     // 05:30 (from 06:31, so what it finds is in the same day's morning message, which starts at 07:31; until 25.12.2026 both started together)
   { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 1200, slot: "15 6 * * *", inputs: { dry_run: "false" } },            // 06:15 (once a day since 22.12.2026)
   { wf: "web-watch.yml", he: "מעקב האתר", utc: [9, 20], gap: 1200, slot: "25 7 * * *", inputs: { dry_run: "false" } },                     // 07:25
   { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", title: "(20 9 * * *)", inputs: { schedule: "20 9 * * *" } },          // 09:20
+  // the magazine's launch pieces (24.12.2026, SEO's word): a piece goes up at 07:00 in Israel, which is the 05:00 line in winter and the 04:00 one in
+  // summer ("il": watched only then). The 05:00 line also looks for new launches, all year
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [5, 20], gap: 1200, slot: "0 4 * * *", il: 7, title: "(0 4 * * *)", inputs: { part: "launch", schedule: "0 4 * * *" } },   // 04:00, summer time
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [6, 20], gap: 1200, slot: "0 5 * * *", title: "(0 5 * * *)", inputs: { part: "launch", schedule: "0 5 * * *" } },      // 05:00
+  { wf: "magazine-launch.yml", he: "כתבות ההשקה", utc: [12, 20], gap: 1200, slot: "30 11 * * *", title: "(30 11 * * *)", inputs: { part: "launch", schedule: "30 11 * * *" } },   // 11:30
   // the weekly and monthly bots (3.11.2026): "cron" is the workflow's own line (UTC); due from an hour after its last slot, for 14 hours,
   // while no run of its own started since that slot. Only bots for which a start by hand is their schedule and a late GitHub run after
   // it changes nothing: the same snapshot or data again (no diff, no commit), the same text (no call), a check. Not the magazine: a second
@@ -265,6 +270,7 @@ const CLOCK = [
   { wf: "models.yml", he: "שמות הדגמים", cron: "10 7 5 * *", inputs: { skip_gate: "false" } },                           // the 5th
   { wf: "modelstats.yml", he: "סטטיסטיקת הדגמים", cron: "20 5 6 * *", inputs: { skip_gate: "false" } },                  // the 6th
   { wf: "zombie.yml", he: "גלאי רכבים שחזרו לכביש", cron: "7 7 3 * *", inputs: {} },                                     // the 3rd
+  { wf: "pages-rebuild.yml", he: "עמודי הדגמים לשנה החדשה", cron: "20 0 1 1 *", inputs: {} },                            // 1 January (24.12.2026, SEO): the licence-fee table takes the new year
   // the slot-checked bots (3.11.2026, with their owner threads): each takes the input "schedule" = the cron line and holds it in its run name,
   // so only a run of that line counts (title), and slot-done.mjs makes the later run of one slot do nothing: GitHub's late run after the
   // clock's start sends no second brief, Claude call or commit. "il": only the line whose slot is that hour in Israel (the other is gated out)
@@ -305,22 +311,28 @@ export function clockSlot(cron, now) {
 const clockSince = (x, now) => x.cron ? clockSlot(x.cron, now) : x.slot ? clockSlot(x.slot, now) : now - (x.every || x.gap) * 6e4;
 // the entries due now (pure, for the test): utc hours, the morning window, or from an hour after a cron slot for 14 hours ("il": a slot
 // at that hour in Israel only)
+const inIL = (c, s) => !c.il || Math.floor(ilHM(new Date(s)) / 100) === c.il;
 export function clockDue(now, hbT) {
   const d = new Date(now), h = d.getUTCHours(), hm = ilHM(d), today = ilDate(d);
-  return CLOCK.filter(c => c.cron ? (s => s > 0 && now - s >= 36e5 && now - s < 14 * 36e5 && (!c.il || Math.floor(ilHM(new Date(s)) / 100) === c.il))(clockSlot(c.cron, now))
+  return CLOCK.filter(c => c.cron ? (s => s > 0 && now - s >= 36e5 && now - s < 14 * 36e5 && inIL(c, s))(clockSlot(c.cron, now))
     : c.morning ? hm >= c.morning[0] && hm < c.morning[1] && !(hbT > 0 && ilDate(new Date(hbT)) === today)
-    : h >= c.utc[0] && h < c.utc[1] && (!c.slot || (s => s > 0 && now - s >= 36e5)(clockSlot(c.slot, now))));
+    : h >= c.utc[0] && h < c.utc[1] && (!c.slot || (s => s > 0 && now - s >= 36e5 && inIL(c, s))(clockSlot(c.slot, now))));
 }
 // a run of the entry's own: started by GitHub's schedule or by hand (site smoke and the two guardians also run on pushes and pull requests,
 // which are other checks; 3.11.2026), not skipped, and with the entry's title when it has one (for a workflow with parts by run name)
 export const counts = (x, r) => ["schedule", "workflow_dispatch"].includes(r?.event) && r.conclusion !== "skipped" && (!x.title || String(r.display_title || "").includes(x.title));
+// a run GitHub lost: it stays "queued" for days and no job of it ever starts (five on 7.12.2026, still queued on 24.12). A runner is there within
+// minutes, so 90 minutes in the queue is lost, and it does not count for its slot
+export const lost = (r, now) => r?.status === "queued" && now - ms(r.created_at) > 90 * 6e4;
 async function gh(env, path, body) {
   const r = await fetch(GH_API + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
     headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": UA, ...(body ? { "content-type": "application/json" } : {}) } });
   const j = r.status === 204 ? null : await r.json().catch(() => null);
-  return { status: r.status, j };
+  // GitHub's hourly limit (one for all of the owner's keys) also answers 403: a wait, not a refused key
+  const busy = r.status === 429 || (r.status === 403 && (r.headers.get("x-ratelimit-remaining") === "0" || !!r.headers.get("retry-after") || /rate limit/i.test(j?.message || "")));
+  return { status: r.status, j, busy };
 }
-async function backupClock(env, u, now, fire) {
+async function backupClock(env, u, now, fire, day, send) {
   const c = u.clock;
   if (!env.GH_DISPATCH_TOKEN || String(env.CLOCK || "").toLowerCase() === "off") return;
   // the hourly pass reads every entry; the ticks between passes read only the "every" ones
@@ -335,7 +347,7 @@ async function backupClock(env, u, now, fire) {
   // read order: the frequent ones and the morning, then the weekly and monthly (one slot, so not left behind on a heavy pass), then the daily
   const rank = x => x.cron ? 1 : x.gap >= 1200 ? 2 : 0;
   const due = clockDue(now, hourly && morningOpen ? await heartbeat() : null).filter(x => hourly || x.every).sort((a, b) => rank(a) - rank(b)), started = [];
-  let refused = 0, reads = 0;
+  let refused = 0, reads = 0, taken = false;   // taken = GitHub accepted the token in this pass
   const errs = [];   // other errors this pass: a runs read that is not 200, a start that is not 204, a call that threw (audit 6.12 W1-03)
   for (const x of due) {
     if (started.length >= CLOCK_MAX || reads >= CLOCK_READS) break;
@@ -344,33 +356,44 @@ async function backupClock(env, u, now, fire) {
     try {
       reads++;
       const r = await gh(env, `workflows/${x.wf}/runs?branch=main&per_page=30&created=${encodeURIComponent(">=" + iso(since))}`);
-      if ([401, 403, 404].includes(r.status)) { refused = r.status; break; }
+      if (r.busy) { errs.push("GitHub limit"); break; }
+      if ([401, 403].includes(r.status)) { refused = r.status; break; }   // a 404 is this workflow alone (renamed or deleted on main): an error below, and the others go on
       if (r.status !== 200) { console.log(`clock ${x.wf}: runs read ${r.status}`); errs.push(`${x.wf} ${r.status}`); continue; }
-      const own = (r.j?.workflow_runs || []).find(run => counts(x, run) && ms(run.created_at) >= since);
-      if (own) { c.seen[key] = own.created_at; continue; }   // remembered, so the next passes need no read until the next cut-off
+      taken = true;
+      const mine = (r.j?.workflow_runs || []).filter(run => counts(x, run) && ms(run.created_at) >= since), own = mine.find(run => !lost(run, now));
+      // remembered, so the next passes need no read until the next cut-off; a run still in the queue is read again, since GitHub may lose it
+      if (own) { if (own.status !== "queued") c.seen[key] = own.created_at; continue; }
+      if (mine.length > 1) { console.log(`clock ${key}: ${mine.length} runs lost in GitHub's queue, no more starts`); continue; }   // one more for a lost run, not one an hour
       const d = await gh(env, `workflows/${x.wf}/dispatches`, { ref: "main", inputs: x.inputs });
-      if ([401, 403, 404].includes(d.status)) { refused = d.status; break; }
+      if (d.busy) { errs.push("GitHub limit"); break; }
+      if ([401, 403].includes(d.status)) { refused = d.status; break; }
       console.log(`clock ${key}: no run of its own since ${iso(since)}, started: ${d.status}`);
       if (d.status === 204) { if (!started.includes(x.he)) started.push(x.he); c.n++; } else errs.push(`${x.wf} ${d.status}`);
     } catch (e) { console.log(`clock ${x.wf}: ${String(e?.name || e).slice(0, 60)}`); errs.push(`${x.wf} ${String(e?.name || e).slice(0, 30)}`); }
   }
+  // a refused token is told, and /health says so, when two hourly passes in a row were refused: on 24.12.2026 GitHub refused a sound token for ten
+  // minutes, and the message asks Dudu to make a new one. A tick between the hourly passes does not count. At night it waits for 08:00: nothing
+  // here is lost by then (GitHub still starts the bots, late)
+  if (refused && hourly) c.no = (c.no || 0) + 1;
   if (refused) {
+    console.log(`clock: GitHub refused the token, ${refused}${c.no > 1 ? "" : " (told if the next hourly pass is refused too)"}`);
+    if (!(c.no > 1)) return;
     c.err = "refused " + refused;
-    console.log("clock: GitHub refused the token, " + refused);
-    if (!(now - ms(c.errAt) < UP.remind) && await fire("day", "up:clock-token", `${TAG.gh}\n<b>שעון הגיבוי של הבוטים לא עובד</b>\nGitHub דחה את הטוקן שלו (GH_DISPATCH_TOKEN), כנראה כי פג תוקפו או שבוטל. בינתיים בוטים ש-GitHub מאחר להפעיל לא יופעלו מכאן.\n👉 מה לעשות: ליצור טוקן חדש באותן הגדרות (Actions: Read and write, רק vehicle-app) ולהדביק אותו בסוד GH_DISPATCH_TOKEN, ואז לכתוב בשרשור "תפעול, בוטים ומייל".`))
+    if (day && !(now - ms(c.errAt) < UP.remind) && await fire("day", "up:clock-token", `${TAG.gh}\n<b>שעון הגיבוי של הבוטים לא עובד</b>\nGitHub דחה את הטוקן שלו (GH_DISPATCH_TOKEN), כנראה כי פג תוקפו או שבוטל. בינתיים בוטים ש-GitHub מאחר להפעיל לא יופעלו מכאן.\n👉 מה לעשות: ליצור טוקן חדש באותן הגדרות (Actions: Read and write, רק vehicle-app) ולהדביק אותו בסוד GH_DISPATCH_TOKEN, ואז לכתוב בשרשור "תפעול, בוטים ומייל".`))
       c.errAt = iso(now);
     return;
   }
+  if (hourly) c.no = 0;
+  // the end of a told refusal is told too, once GitHub takes a token again (whoever pasted a new one hears that it works); an old one is only forgotten
+  if (taken && c.errAt && (now - ms(c.errAt) > 72 * 36e5 || await send(`<b>✅ בוצע · בוטים</b>\nשעון הגיבוי של הבוטים עובד שוב: GitHub קיבל את המפתח שלו.\n👌 לא צריך לעשות כלום.`, { silent: true }))) c.errAt = null;
   // an error other than a refused token heals on the next hourly pass when it is a 5xx, a 429 or a timeout. Three hourly passes in a row
   // with errors (about 2 h) mark the clock not ok: /health shows ok false and err "errors", and every Alert daily run raises it through the
   // router (meta:clock), which the morning triage routes to ops. A pass with no error clears it. (Before 6.12 only a refused token was told.)
   if (errs.length) { if (hourly) c.fails = (c.fails || 0) + 1; c.last = errs.slice(0, 4).join(", "); }
   else if (hourly) { c.fails = 0; c.last = null; }
   c.err = c.fails >= 3 ? "errors " + c.last : null;
-  // one quiet line a week, on the first start: what GitHub was late with (every start is counted in /health). Until 22.12.2026 it came every
-  // day, under "to handle today", with nothing to do: GitHub is late every day, and the clock is what makes it not matter
-  if (started.length && !(now - ms(c.told) < 7 * 864e5) && await fire("summary", "up:clock", `${TAG.info}\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: ${started.join(", ")}.\n👌 לא צריך לעשות כלום.`))
-    c.told = today;
+  // what GitHub was late with is counted in /health and told nowhere: it is late every day, and the clock is what makes it not matter. A line said so
+  // every day until 22.12.2026 and once a week until 25.12.2026, always with nothing to do. A clock that does not work is told (up:clock-token, meta:clock)
 }
 
 async function tick(env) {
@@ -385,9 +408,10 @@ async function tick(env) {
   u.mode = page ? "page" : "observe";
   if (!keys) u.tg = false;
   const send = async (text, o) => (u.tg = await tgSend(env, text, o));
-  // observe: silent and marked as a trial, no email; page: the block's legacy is a loud resend as a last try
-  const legacy = text => () => (page ? send(text) : send(TRIAL + text, { silent: true }));
-  const fire = async (level, key, text) => { const r = await alert(env, level, key, text, "", { legacy: legacy(text) }); if (r.action !== "legacy") u.tg = r.delivered; return r.delivered; };
+  // observe: silent and marked as a trial, no email; page: the block's legacy is a loud resend as a last try. ALERT_ROUTE lists "critical" only
+  // (wrangler.toml), so every other level is sent by this line, and a "summary" one keeps its silence (until 25.12.2026 the weekly clock line rang)
+  const legacy = (level, text) => () => (page ? send(text, { silent: level === "summary" }) : send(TRIAL + text, { silent: true }));
+  const fire = async (level, key, text) => { const r = await alert(env, level, key, text, "", { legacy: legacy(level, text) }); if (r.action !== "legacy") u.tg = r.delivered; return r.delivered; };
 
   const h = new Date(now).getUTCHours(), ghDue = UP.ghHours.includes(h) && !(now - ms(u.gh.at) < 36e5);
   const ids = Object.keys(PROBES);
@@ -455,7 +479,7 @@ async function tick(env) {
     }
   }
 
-  try { await backupClock(env, u, now, fire); } catch (e) { console.log("clock failed:", String(e).slice(0, 120)); }
+  try { await backupClock(env, u, now, fire, day, send); } catch (e) { console.log("clock failed:", String(e).slice(0, 120)); }
 
   u.tick = iso(now);
   try { await within(env.ALERTS.put("u", JSON.stringify(u))); } catch (e) { console.log("KV write failed:", String(e).slice(0, 120)); }   // the only write of the tick

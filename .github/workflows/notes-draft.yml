@@ -63,3 +63,27 @@ jobs:
           cp "$RUNNER_TEMP"/notes-*.txt . && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Release notes draft from ${GITHUB_REF_NAME}" || { echo "nothing new"; exit 0; }
           git push -q origin release-drafts
+      # Failure alert listens to main alone, and this one runs on release-*: until 25.12.2026 a crash was told to nobody. It is a line of the quiet morning message, and so is its end (the next step); on main Failure alert tells both
+      - name: Tell a crash of this run
+        if: ${{ failure() && github.ref_name != 'main' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}   # the alert router (alert.mjs): its state lives on the branch alert-state
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          text=$(node .github/scripts/tg-text.mjs wf failed "Release notes draft" "Release notes draft" "$RUN_URL" | tail -n +2)
+          r=$(timeout 45 node .github/scripts/alert.mjs wf "Release notes draft" --html --today silent --text "$text" --link "$RUN_URL") || r=""
+          case "$r" in *ALERT_DONE*) echo "router: ${r##*$'\n'}"; exit 0;; esac   # the router took it; else the message goes out from here, as in Failure alert
+          curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text" \
+            --data-urlencode "parse_mode=HTML" --data-urlencode "disable_web_page_preview=true" --data-urlencode "disable_notification=true"
+      - name: Close a crash told before
+        if: ${{ success() && github.ref_name != 'main' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: timeout 45 node .github/scripts/alert.mjs recovered "Release notes draft" --link "$RUN_URL" || true

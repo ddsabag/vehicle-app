@@ -66,8 +66,8 @@ async function scan(id, fields, onRows) {
 const val = v => v === null || v === undefined ? "" : typeof v === "string" ? v.trim() : v;
 const key3 = r => `${r.tozeret_cd}|${r.degem_cd}|${r.shnat_yitzur}`;
 // the ministry numbers private (P) and commercial (M) models apart, so one maker + code + year can be two models, each with its own price
-// (957 code-years in 10/2026, 893 with two prices); the WLTP catalogue and the price list hold one row per maker, code, type and year. The
-// counts stay per maker|code|year: the picker, catalog-rules.mjs and the importer share below count a code-year once
+// (957 code-years in 10/2026, 893 with two prices); the WLTP catalogue, the price list and the counts hold one row per maker, code, type and year.
+// The picker, catalog-rules.mjs and the importer share below count such a row's cars once
 const typeOf = v => String(v ?? "").trim().toUpperCase();
 const key4 = r => `${r.tozeret_cd}|${r.degem_cd}|${typeOf(r.sug_degem)}|${r.shnat_yitzur}`;
 const wKey4 = w => `${w[I.tozeret_cd]}|${w[I.degem_cd]}|${typeOf(w[I.sug_degem])}|${w[I.shnat_yitzur]}`;
@@ -109,15 +109,26 @@ if (byId) { for (const x of priceRows) { const w = ids.get(Number(x._id)); if (w
 }
 log("price join: " + (byId ? `by _id (${joined.size} rows), the rest by maker|model|type|year` : "by maker|model|type|year"));
 
-// 3. counts: cars on the road / taken off, per maker|model|year (summed over the dataset's duplicates)
-const cnt = new Map();
-let cntN = 0;
+// 3. counts: cars on the road / taken off, per maker|model|type|year (summed over the dataset's duplicates). Until 12/2026 a private and a commercial
+// model of one code were added together (962 code-years, 59,000 cars), so the vans of a code could choose the leading importer of a car's year list
+const cnt = new Map(), byCode = new Map();   // byCode: a code-year's counts, one [key4, counts] entry per type
+const rowKeys = new Set(); for (const rows of byMaker.values()) for (const w of rows) rowKeys.add(wKey4(w));
+let cntN = 0, otherType = 0, notCounted = 0;
 try {
-  cntN = await scan(ID.counts, "tozeret_cd,degem_cd,shnat_yitzur,mispar_rechavim_pailim,mispar_rechavim_le_pailim", rows => {
-    for (const x of rows) { const k = key3(x), e = cnt.get(k) || [0, 0]; e[0] += Number(x.mispar_rechavim_pailim) || 0; e[1] += Number(x.mispar_rechavim_le_pailim) || 0; cnt.set(k, e); }
+  cntN = await scan(ID.counts, "tozeret_cd,degem_cd,sug_degem,shnat_yitzur,mispar_rechavim_pailim,mispar_rechavim_le_pailim", rows => {
+    for (const x of rows) {
+      const k = key4(x), c = key3(x); let e = cnt.get(k); if (!e) { cnt.set(k, e = [0, 0]); byCode.set(c, [...(byCode.get(c) || []), [k, e]]); }
+      e[0] += Number(x.mispar_rechavim_pailim) || 0; e[1] += Number(x.mispar_rechavim_le_pailim) || 0;
+    }
   });
-  log("counts: " + cntN + " rows");
-  for (const rows of byMaker.values()) for (const w of rows) { const e = cnt.get(`${w[I.tozeret_cd]}|${w[I.degem_cd]}|${w[I.shnat_yitzur]}`); if (e) { w[ACT] = e[0]; w[INACT] = e[1]; } }
+  for (const rows of byMaker.values()) for (const w of rows) {
+    let e = cnt.get(wKey4(w));
+    // counted under one type only, and not this row's: the count is this row's only when no row of the counted type stands here. With one it would be
+    // given twice, to the private model and to the commercial one, and weigh double in the leading importer below (code review, 25.12.2026)
+    if (!e) { const l = byCode.get(`${w[I.tozeret_cd]}|${w[I.degem_cd]}|${w[I.shnat_yitzur]}`); if (l && l.length === 1) { if (rowKeys.has(l[0][0])) notCounted++; else { e = l[0][1]; otherType++; } } }
+    if (e) { w[ACT] = e[0]; w[INACT] = e[1]; }
+  }
+  log(`counts: ${cntN} rows, ${[...byCode.values()].filter(l => l.length > 1).length} code-years with two types, ${otherType} catalogue rows counted under another type, ${notCounted} rows left without a count because the other type has a row of its own`);
 } catch (e) { log("counts FAILED: " + e.message); }
 // a catalogue without car counts is not published (deep audit 22.11 B3: it went out with none and the run stayed green); the day before's stays
 // on catalog-data. The register holds about 100,000 rows, so a read far below that is a failed one
@@ -201,9 +212,9 @@ for (const [cd, rows] of byMaker) {
   fs.mkdirSync(`${OUT}/c/${cd}`, {recursive: true});
   const models = {}, degems = {};
   const impName = x => String(x || "").replace(/\s*בע['"׳״]{0,2}מ\.?\s*$|\s*בעמ\s*$/, "").replace(/\s+/g, " ").trim();
-  // a code's count of cars (per maker|code|year, step 3) sits on each of its rows: counted once, not once per trim row
+  // a code's count of cars (per maker|code|type|year, step 3) sits on each of its rows: counted once, not once per trim row
   const onRoad = new Map(), counted = new Set();
-  for (const w of rows) { const nm = impName(w[YEVUAN]), c = Number(w[ACT]) || 0, k = `${w[I.degem_cd]}|${w[I.shnat_yitzur]}`; if (!nm || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(nm, (onRoad.get(nm) || 0) + c); }
+  for (const w of rows) { const nm = impName(w[YEVUAN]), c = Number(w[ACT]) || 0, k = `${w[I.degem_cd]}|${typeOf(w[I.sug_degem])}|${w[I.shnat_yitzur]}`; if (!nm || !(c > 0) || counted.has(k)) continue; counted.add(k); onRoad.set(nm, (onRoad.get(nm) || 0) + c); }
   const roadTotal = [...onRoad.values()].reduce((a, b) => a + b, 0), topImp = [...onRoad.entries()].sort((a, b) => b[1] - a[1])[0];
   const imp = topImp && topImp[1] >= 50 ? {n: topImp[0], c: topImp[1], share: Math.round(topImp[1] / roadTotal * 100)} : null;
   for (const [m, list] of [...byModel.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {

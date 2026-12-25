@@ -39,6 +39,17 @@ public class AlertRulesRun {
     ok(AlertRules.modsSig(miss, new String[]{"0", "", "0", "0"}) == null, "mods: a missing field is unknown (no alert, state unchanged)");
     ok(AlertRules.modsAlert(sig0, AlertRules.modsSig(all, new String[]{"0", "0", "1", "0"})), "mods: a real change: alert");
     ok(!AlertRules.modsAlert(null, sig0), "mods: first check: no alert");
+    // the licence of a car before its first test (firstTest in index.html): months are year * 12 + month index
+    int road = AlertRules.month("2026-03");
+    ok(road == 2026 * 12 + 2 && AlertRules.month("2026-3") == road && AlertRules.month("2026-03-15") == road && AlertRules.month("") == -1 && AlertRules.month("2026-13") == -1 && AlertRules.month(null) == -1, "month: read from a month and from a date, -1 otherwise");
+    ok(AlertRules.licence("2029-01", road + 24, road, true, false) == AlertRules.FEE && AlertRules.licence("2029-01", AlertRules.month("2028-12"), road, true, false) == AlertRules.FEE, "licence: ends before the first test's month: the fee alone");
+    ok(AlertRules.licence("2029-01", AlertRules.month("2029-01"), road, true, false) == AlertRules.TEST && AlertRules.licence("2029-01", AlertRules.month("2029-03"), road, true, false) == AlertRules.TEST, "licence: ends in the first test's month or later: a test");
+    ok(AlertRules.licence("", road + 12, road, true, false) == AlertRules.TEST, "licence: the page says there is no fee-only year (a taxi, a commercial car): a test");
+    ok(AlertRules.licence(null, road + 12, road, true, false) == AlertRules.RULE && AlertRules.licence(null, road + 34, road, true, false) == AlertRules.TEST && AlertRules.licence(null, road + 12, road, true, true) == AlertRules.TEST && AlertRules.licence(null, road + 12, road, false, false) == AlertRules.TEST && AlertRules.licence(null, road + 12, -1, true, false) == AlertRules.TEST, "licence: not handed over yet: the rule, for a private car no company owns, up to two months before the third year ends");
+    ok(AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, -1) && AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, road) && AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, road + 1), "first test: the licence after the fee-only ones, no test yet, or the registration day written as one");
+    ok(!AlertRules.firstTest("2029-01", AlertRules.month("2028-12"), road, -1) && !AlertRules.firstTest("2029-01", AlertRules.month("2030-02"), road, -1) && AlertRules.firstTest("2029-01", AlertRules.month("2030-01"), road, -1), "first test: not before its month, and not a year after it");
+    ok(!AlertRules.firstTest("2029-01", AlertRules.month("2030-01"), road, AlertRules.month("2029-01")) && !AlertRules.firstTest("", road + 40, road, -1) && !AlertRules.firstTest(null, road + 40, road, -1), "first test: a car that has been tested, or whose first test is not known, is told of a test");
+    ok(AlertRules.inDays(0).equals("היום") && AlertRules.inDays(1).equals("מחר") && AlertRules.inDays(5).equals("בעוד 5 ימים"), "inDays: today, tomorrow, in 5 days");
     System.exit(fails == 0 ? 0 : 1);
   }
 }

@@ -81,6 +81,10 @@ jobs:
       # and every event the dashboard and the reports read is still sent, also by the app's own code (analytics-flows.cjs --static, 1 s)
       - name: Dashboard reads still sent
         run: node .github/scripts/analytics-flows.cjs --static
+      # the two rules the app keeps in Java, through the real code: the alerts of a saved car and what a pasted text gives the page (4 s).
+      # The release build runs them as well (android.yml): here a pull request says it first
+      - name: The app's own rules (alerts, a pasted text)
+        run: node .github/scripts/alert-rules-test.mjs && node .github/scripts/clip-text-test.mjs
       - name: Minify the page as the release build does
         run: |
           mkdir -p /tmp/minify && cd /tmp/minify && npm init -y >/dev/null && npm i --ignore-scripts --no-audit --no-fund terser@5.51.2 >/dev/null

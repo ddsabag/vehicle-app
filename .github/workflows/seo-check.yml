@@ -19,9 +19,43 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 20 }
+      # a workflow file that GitHub cannot read runs nothing, and the pull request shows nothing about it: on 25.12.2026 a colon inside the name of one step
+      # switched off all the self-tests of alert-check.yml. So another workflow reads every file, on every pull request
+      - name: Every workflow file can be read
+        run: |
+          python3 - <<'PY'
+          import glob, sys, yaml
+          bad = 0
+          for f in sorted(glob.glob(".github/workflows/*.yml")):
+              try:
+                  assert (yaml.safe_load(open(f, encoding="utf-8")) or {}).get("jobs"), "there are no jobs in it"
+              except Exception as e:
+                  bad += 1
+                  print(f"::error file={f}::GitHub cannot read this file: " + " ".join(str(e).split())[:200])
+          print("workflow files that cannot be read:", bad)
+          sys.exit(bad > 0)
+          PY
+      # one table says which names are one model (model-versions.mjs). The model pages read it, and the car page reads its copy in modelstats.json, which goes stale when the
+      # table or the app's folding of names changes between two monthly counts, or when a merge takes the file of an older build
+      - name: The car page and the model pages count by the same names
+        run: node .github/scripts/model-versions.mjs --same --check
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs
+      # the header of the pages kept by hand (privacy, terms, accessibility, business) is written by apply-header.mjs from site-footer.mjs: a change
+      # there that was not applied left them with yesterday's header (24.12.2026)
+      - name: The pages kept by hand carry the shared header
+        run: |
+          node .github/scripts/apply-header.mjs
+          if ! git diff --exit-code --stat; then echo "::error::the shared header changed: run apply-header.mjs and commit the pages"; exit 1; fi
+      # the terms and the privacy page say the day their words changed, and the settings repeat it. A version waits days for its «שחרר», so on main, right after a
+      # merge, the day has to be the day itself (release-dates.mjs, the last step in the branch before the merge)
+      - name: The day of the terms and the privacy page
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
+        run: |
+          node .github/scripts/release-dates.mjs --same
+          if [[ $BEFORE =~ ^[0-9a-f]{40}$ && ! $BEFORE =~ ^0+$ ]]; then git fetch -q --no-tags --depth=1 origin "$BEFORE" && node .github/scripts/release-dates.mjs --check "$BEFORE"; fi
       # the home FAQ: the static section crawlers read and the FAQPage JSON-LD must say the same
       - name: FAQ parity
         run: node .github/scripts/faq-parity.mjs
@@ -37,11 +71,9 @@ jobs:
       - name: Weekly SEO analysis self-test
         run: node .github/scripts/seo-weekly.mjs --selftest
       # the ministry's recall lists per maker (catalog-data branch, catalog.yml) for the model pages' recall section (model-recalls.mjs);
-      # without them pages.mjs builds the pages without that section and prints a warning
+      # three tries, then the run stops: the pages never go out without their recall sections
       - name: Recall lists for the model pages
-        run: |
-          git fetch -q --depth 1 origin catalog-data && mkdir -p cat-data && git archive FETCH_HEAD r meta.json | tar -x -C cat-data \
-            || echo "::warning::catalog-data could not be read: the model pages are built without their recall section"
+        run: bash .github/scripts/recall-lists.sh
       # smoke run of the page generators (pages.mjs + landing.mjs + brands.mjs) followed by the same lint, the pair magazine.yml runs before it
       # publishes on the 6th: a crash or a lint error fails here first. Output stays in this checkout (the committed pages drift from it by design).
       - name: Page generators run
@@ -66,3 +98,12 @@ jobs:
             [ "$code" = 200 ] || { echo "::error::$code $u"; bad=1; }
           done < urls.txt
           echo "probed $(wc -l < urls.txt) urls"; exit $bad
+      # the importers' recall pages that every recall card and the table in check/recall/ link to (their sites, not ours)
+      - uses: actions/checkout@v7
+        if: always()
+      - uses: actions/setup-node@v7
+        if: always()
+        with: { node-version: 20 }
+      - name: Importers' recall pages are still there
+        if: always()
+        run: node .github/scripts/importer-links.mjs --check

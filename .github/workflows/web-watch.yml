@@ -24,9 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Load saved state
-        run: |
-          mkdir -p state
-          git fetch -q origin web-watch 2>/dev/null && git --work-tree=state checkout FETCH_HEAD -- history.json || true
+        run: bash .github/scripts/last-state.sh web-watch state history.json   # a branch that cannot be read stops the run: it is not a first run
       - name: Measure
         id: measure
         env:

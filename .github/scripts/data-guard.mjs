@@ -17,7 +17,7 @@ const BASELINE_URL = "https://raw.githubusercontent.com/ddsabag/vehicle-app/guar
 
 // Columns the code reads, per dataset (index.html lookups plus market.mjs, modelstats.mjs, own-build.mjs). Extra datasets the monthly builders use are listed with their own columns.
 const USED = {
-  "053cea08-09bc-40ec-8f7a-156f0677aff3": ["mispar_rechev", "tozeret_cd", "tozeret_nm", "kinuy_mishari", "degem_cd", "shnat_yitzur", "baalut", "moed_aliya_lakvish", "tokef_dt", "sug_delek_nm", "mivchan_acharon_dt", "sug_degem", "ramat_gimur", "tzeva_rechev", "misgeret"],   // 22.11 audit: + the columns the car page reads
+  "053cea08-09bc-40ec-8f7a-156f0677aff3": ["mispar_rechev", "tozeret_cd", "tozeret_nm", "kinuy_mishari", "degem_cd", "shnat_yitzur", "baalut", "moed_aliya_lakvish", "tokef_dt", "sug_delek_nm", "mivchan_acharon_dt", "sug_degem", "ramat_gimur", "tzeva_rechev", "misgeret", "horaat_rishum"],   // 22.11 audit: + the columns the car page reads; 24.12: + the sign of a former taxi
   "56063a99-8a3e-4ff4-912e-5966c0279bad": ["mispar_rechev", "kilometer_test_aharon", "mkoriut_nm", "rishum_rishon_dt"],
   "bb2355dc-9ec7-4f06-9c3f-3344672171da": ["mispar_rechev", "baalut_dt", "baalut"],
   "36bf1404-0be4-49d2-82dc-2f1ead4a8b93": ["MISPAR_RECHEV"],
@@ -99,7 +99,8 @@ function selftest() {
 }
 
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-// through the alert router (alert.mjs): a breaking change rings today, a harmless one waits for the Sunday summary; the direct send stays the fallback
+// through the alert router (alert.mjs): a breaking change of a column the check reads rings (guard:core), another breaking one is in the
+// morning message (guard:break), a harmless one goes to the data thread only (guard:warn); the direct send stays the fallback
 async function telegram(text, silent = false, key = silent ? "guard:warn" : "guard:break") {
   let router = null; try { router = await import("./alert.mjs"); } catch { /* direct below */ }
   if (router) return !!(await router.alert(silent ? "summary" : "day", key, text, process.env.RUN_URL || "", { today: silent ? "silent" : "loud", legacy: () => direct(text, silent) })).delivered;

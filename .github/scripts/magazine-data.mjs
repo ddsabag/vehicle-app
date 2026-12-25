@@ -8,6 +8,7 @@ import fs from "node:fs";
 import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
 import {pretty, styleCheck} from "./magazine-style.mjs";
+import {REC_COUNT} from "./page-words.mjs";
 const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
@@ -35,7 +36,7 @@ const MAKER_HE = {"ALFA ROMEO": "אלפא רומיאו", AUDI: "אאודי", BMW
   SUZUKI: "סוזוקי", TESLA: "טסלה", TOYOTA: "טויוטה", VOLKSWAGEN: "פולקסווגן", VOLVO: "וולוו"};
 // the register cuts a description at 120 characters: a cut one loses its broken last word and ends with "…", so it reads as a quote that goes on
 const tidy = t => { const raw = String(t || ""); let x = raw.replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").trim();
-  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[,\s]+$/, "") + "…";
+  if (raw.length >= 119 && !/[.!?]$/.test(x)) return x.replace(/\s+\S*$/, "").replace(/[\s.,;:(-]+$/, "") + "…";
   x = x.replace(/[.\s]+$/, ""); return x ? x + "." : ""; };
 const NUM_M = ["", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
 function newRecalls() {
@@ -80,14 +81,14 @@ if (TYPE === "recalls") {
     listTitle = "הריקולים החדשים";
     listHtml = `<h2>הריקולים החדשים</h2><p>תיאור הליקוי מובא כלשון רשימת הריקולים של משרד התחבורה, שמקצרת תיאורים ארוכים.</p>${NEW.list.map(item).join("")}${NEW.total > NEW.list.length ? `<p>ברשימה ${NEW.total - NEW.list.length} ריקולים חדשים נוספים. ${recallCheck}.</p>` : ""}`
       + `<h2>מה עושים כשיש ריקול</h2><p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`
-      + `<h2>רכבים שעוד ממתינים לתיקון</h2><p>הרשימה הבאה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. מספר גבוה אומר לרוב שנפתח לדגם ריקול חדש והתיקונים עוד נמשכים. הוא אינו מדד לאמינות. ברשימה ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם אין רכבים עם ריקול פתוח.</p>`;
+      + `<h2>רכבים שעוד ממתינים לתיקון</h2><p>הרשימה הבאה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. מספר גבוה אומר שברכבים רבים מהדגם התיקון עדיין לא נעשה, או נעשה ולא דווח. הוא אינו מדד לאמינות. ברשימה ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם לא רשומים רכבים עם ריקול פתוח. ${REC_COUNT} לכן הריקולים החדשים שבכתבה הזאת עוד לא נספרו.</p>`;
     sections = [];
     faq = [[`אילו ריקולים חדשים נרשמו ב${label}?`, `ברשימת הריקולים של משרד התחבורה נוספו ריקולים לרכבים של ${makers.length > 6 ? makers.slice(0, 6).join(", ") + " ויצרנים נוספים" : andList(makers)}. הפירוט המלא בכתבה.`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
   } else {
     title = `ריקולים פתוחים: ${nameOf(rows[0])} בראש הרשימה ב${label}`;
-    lead = `לפי מאגרי משרד התחבורה, ב${nameOf(rows[0])} ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים עדיין עם ריקול פתוח, השיעור הגבוה ברשימה. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם אין רכבים עם ריקול פתוח.`;
-    tldr = [`${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבי ${nameOf(rows[0])} פעילים רשומים עם ריקול שעוד לא תוקן.`, "מספר גבוה אומר לרוב שנפתח ריקול חדש והתיקונים עוד נמשכים. הוא אינו מדד לאמינות.", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."];
-    intro = "הרשימה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. היא כוללת רק דגמים עם לפחות 3,000 רכבים על הכביש.";
+    lead = `לפי מאגרי משרד התחבורה, ב${nameOf(rows[0])} ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים עדיין עם ריקול פתוח, השיעור הגבוה ברשימה. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם לא רשומים רכבים עם ריקול פתוח.`;
+    tldr = [`${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבי ${nameOf(rows[0])} פעילים רשומים עם ריקול שעוד לא תוקן.`, `ב-${none} מתוך ${tot} הדגמים הנפוצים לא רשומים רכבים עם ריקול פתוח.`, "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."];
+    intro = `הרשימה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. ${REC_COUNT} מספר גבוה אומר שברכבים רבים מהדגם התיקון עדיין לא נעשה, או נעשה ולא דווח. הוא אינו מדד לאמינות.`;
     sections = [["מה עושים כשיש ריקול", `<p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`]];
     faq = [[`באיזה דגם הכי הרבה רכבים עם ריקול פתוח?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, עם ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים (דגמים עם לפחות 3,000 רכבים).`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
   }
@@ -97,7 +98,8 @@ if (TYPE === "recalls") {
   if (!fresh.length && !vers.length) { console.error("no new models in the quarter"); process.exit(2); }
   const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => `${m.brand} ${m.name}`;
   const price = t => t.lo === Infinity ? "טרם פורסם במחירון" : t.lo === t.hi ? `${fmt(t.lo)} ש"ח` : `${fmt(t.lo)} עד ${fmt(t.hi)} ש"ח`;
-  const eng = t => [t.drive, t.hp ? `${t.hp} כ"ס` : ""].filter(Boolean).join(", ") || "-";
+  // the register's power of a plug-in is its petrol engine alone, without the electric motor
+  const eng = t => /פלאג-אין/.test(t.drive || "") && t.hp ? `פלאג-אין: מנוע בנזין של ${t.hp} כ"ס, ובנוסף מנוע חשמלי` : [t.drive, t.hp ? `${t.hp} כ"ס` : ""].filter(Boolean).join(", ") || "-";
   const nTr = n => n === 1 ? "ברמת גימור אחת" : n === 2 ? "בשתי רמות גימור" : `ב-${n} רמות גימור`;
   const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${m.versionOf ? ` גרסה חדשה של ${esc(m.brand + " " + m.versionOf)}.` : ""}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
   rows = []; tag = "דגמים חדשים"; unit = "";
@@ -127,10 +129,10 @@ if (TYPE === "recalls") {
   const lastOff = posts.filter(p => /^offroad-/.test(p.slug)).sort(byNewest)[0];
   if (!process.env.PREVIEW && lastOff && JSON.stringify(lastOff.models || []) === JSON.stringify(rows.map(m => m.slug).sort())) { console.error("offroad: the same ten models as the last article, nothing new to publish"); process.exit(2); }
   lead = `ב${nameOf(rows[0])} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה. בקצה השני נמצא ${nameOf(low)}, עם פי ${low.offRel.toFixed(1)}.`;
-  tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שדגם ותיק לא נראה גרוע רק בגלל גילו.", "היחס אינו מסביר למה רכבים ירדו מהכביש, ואינו מדד לאמינות."];
-  intro = "רכב שירד מהכביש הוא רכב שרישומו בוטל סופית. היחס משווה כמה רכבים מהדגם ירדו מהכביש לכמה היו יורדים אילו הדגם התנהג כמו הממוצע של הרכבים הפרטיים מאותם שנתונים. יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מסביר למה הרכבים ירדו, והוא משקף גם החלטות של בעלים, של חברות ביטוח ושל משווקים. ברשימה רק דגמים עם לפחות 3,000 רכבים פעילים.";
+  tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שדגם ותיק לא נראה גרוע רק בגלל גילו.", "ברשימה דגמים עם לפחות 3,000 רכבים פעילים."];
+  intro = "רכב שירד מהכביש הוא רכב שרישומו בוטל סופית. היחס משווה כמה רכבים מהדגם ירדו מהכביש לכמה היו יורדים אילו הדגם התנהג כמו הממוצע של הרכבים הפרטיים מאותם שנתונים. יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מדד לאמינות: הוא לא מסביר למה הרכבים ירדו, ומשקף גם החלטות של בעלים, של חברות ביטוח ושל משווקים.";
   sections = [["לפני קנייה", `<p>גם כשדגם נראה טוב ברשימה, כדאי לבדוק את הרכב עצמו לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
-  faq = [[`איזה דגם יורד מהכביש הכי הרבה?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים (דגמים עם לפחות 3,000 רכבים פעילים).`], [`מה זה רכב שירד מהכביש?`, "רכב שרישומו בוטל סופית. אי אפשר להחזיר אותו לתנועה."], [`איך בודקים אם רכב ירד מהכביש?`, "מקלידים את מספר הרישוי בלוחית, והתוצאה מסמנת רכב לא פעיל בראש הדף."]];
+  faq = [[`איזה דגם יורד מהכביש הכי הרבה?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים (דגמים עם לפחות 3,000 רכבים פעילים).`], [`מה זה רכב שירד מהכביש?`, "רכב שרישומו בוטל ואינו יכול לנסוע. בדרך כלל זה סופי, ורק במקרים מסוימים משרד התחבורה מאפשר להחזיר אותו לכביש אחרי בדיקת כשירות."], [`איך בודקים אם רכב ירד מהכביש?`, "מקלידים את מספר הרישוי בלוחית, והתוצאה מסמנת רכב לא פעיל בראש הדף."]];
 }
 const fmtVal = m => TYPE === "recalls" ? m.rcPer.toFixed(0) : "פי " + m.offRel.toFixed(1);
 const max = !rows.length ? 1 : TYPE === "recalls" ? rows[0].rcPer : rows[0].offRel;

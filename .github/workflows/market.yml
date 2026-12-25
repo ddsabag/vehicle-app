@@ -13,6 +13,7 @@ permissions:
 concurrency:
   group: main-writer
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   update:
     runs-on: ubuntu-24.04
@@ -31,5 +32,5 @@ jobs:
           if [ -n "$(git status --porcelain market.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add market.json && git commit -m "Update market data" && { git push || { git pull --rebase -q origin main && git push; }; }
+            git add market.json && git commit -m "Update market data" && { git push || { git pull --rebase -q origin "$GITHUB_REF_NAME" && git push; }; }
           fi
