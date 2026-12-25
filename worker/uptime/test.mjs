@@ -639,6 +639,30 @@ gh.dispatchStatus = 0; gh.sent = []; gh.gone = "release-watch.yml";   // one wor
 x = await tick(env, T("2026-11-06T10:21:00Z"));
 ok(gh.sent.length > 3 && !gh.sent.some(a => a[0] === gh.gone) && U(env).clock.no === 0 && /release-watch.yml 404/.test(U(env).clock.last), "a workflow that is gone: only its own entry fails, the others are started, and it is not a refused token " + gh.sent.map(a => a[0]).join() + " | " + U(env).clock.last);
 gh.gone = "";
+// 11c. the clock with the levels the live Worker really routes (wrangler.toml: "critical" only). Every clock test above routes them all, and so nobody
+// saw until 25.12.2026 that on the live one the weekly quiet line rang, and that a refused token rang in the middle of the night
+{
+  const live = /^ALERT_ROUTE = "([^"]*)"/m.exec(fs.readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8"))[1], about = re => x.tg.filter(m => re.test(m.text)), KEY = /GH_DISPATCH_TOKEN/, BACK = /עובד שוב: GitHub קיבל את המפתח/;
+  reset(); gh = { runs: {}, calls: [], sent: [], status: 0 };
+  env = PAGE(); env.ALERT_ROUTE = live; env.GH_DISPATCH_TOKEN = "GHTOKEN"; hb = "2026-11-02T06:10:00Z";
+  x = await tick(env, T("2026-11-02T12:00:00Z"));
+  ok(about(/ושעון הגיבוי הפעיל אותם/).length === 1 && about(/ושעון הגיבוי הפעיל אותם/)[0].disable_notification === true, "live levels: the weekly line of the clock is quiet " + JSON.stringify(x.tg));
+  ok(about(BACK).length === 0, "no refusal was told, so no end is told");
+  gh.status = 401;
+  x = await tick(env, T("2026-11-02T21:00:00Z")); const n1 = about(KEY).length;
+  x = await tick(env, T("2026-11-02T22:00:00Z"));   // midnight in Israel
+  ok(n1 === 0 && about(KEY).length === 0 && U(env).clock.err === "refused 401", "refused twice in the night: /health says so, and nothing rings");
+  x = await tick(env, T("2026-11-03T06:00:00Z"));
+  ok(about(KEY).length === 1 && about(KEY)[0].disable_notification === false, "at 08:00 it rings once");
+  gh.status = 0;
+  x = await tick(env, T("2026-11-03T07:00:00Z"));
+  ok(about(BACK).length === 1 && about(BACK)[0].disable_notification === true && U(env).clock.err === null && U(env).clock.errAt === null, "a new token is taken: its end is told once, quietly " + JSON.stringify(x.tg));
+  x = await tick(env, T("2026-11-03T08:00:00Z"));
+  ok(about(BACK).length === 0, "and only once");
+  env.ALERTS.put && await env.ALERTS.put("u", JSON.stringify({ ...U(env), clock: { ...U(env).clock, errAt: "2026-10-30T08:20:00Z", at: null } }));
+  x = await tick(env, T("2026-11-03T12:00:00Z"));
+  ok(about(BACK).length === 0 && U(env).clock.errAt === null, "a refusal told days ago is forgotten, not announced as repaired now");
+}
 // every scheduled workflow has a backup-clock entry or a reason it has none (ops deep-audit verification 22.11.2026): a new scheduled bot
 // must be a choice here, not forgotten
 { const { clockSlot } = await import("data:text/javascript," + encodeURIComponent(src)), NO_BACKUP = {
