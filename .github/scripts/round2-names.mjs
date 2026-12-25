@@ -13,7 +13,7 @@ async function total(cd, name) {
 }
 const pages = JSON.parse(fs.readFileSync(new URL("round2-names.json", import.meta.url), "utf8")), jobs = pages.flatMap(p => p.keys.map(k => ({p, k})));
 let asked = 0; const t0 = Date.now();
-await Promise.all([0, 1, 2].map(async () => { for (let j; (j = jobs.shift());) { const i = j.k.indexOf("|"); (j.p.got ||= {})[j.k] = await total(j.k.slice(0, i), j.k.slice(i + 1)); if (++asked % 100 === 0) console.log(`${asked} asked, ${Math.round((Date.now() - t0) / 1000)} s`); } }));
+await Promise.all([0].map(async () => { for (let j; (j = jobs.shift());) { const i = j.k.indexOf("|"); (j.p.got ||= {})[j.k] = await total(j.k.slice(0, i), j.k.slice(i + 1)); if (++asked % 100 === 0) console.log(`${asked} asked, ${Math.round((Date.now() - t0) / 1000)} s`); } }));
 let ok = 0; const bad = [];
 for (const p of pages) {
   const none = Object.entries(p.got).filter(([, v]) => v === null).map(([k]) => k), sum = Object.values(p.got).reduce((s, v) => s + (v || 0), 0);
