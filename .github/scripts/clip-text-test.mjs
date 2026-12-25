@@ -15,7 +15,7 @@ const plateInText = new Function(`const digits = s => String(s || "").replace(/\
 
 // sample numbers only: 7654321 and 4444444 are in no register
 const P = "7654321", CASES = [
-  ["the number alone", "76-543-21", P], ["digits only", "7654321", P], ["with spaces", "76 543 21", P], ["with dots", "רכב 76.543.21", P], ["an invisible mark before it", "\u200f76-543-21", P],
+  ["the number alone", "76-543-21", P], ["digits only", "7654321", P], ["with spaces", "76 543 21", P], ["with spaces that do not break the line", "רכב 76\u00a0543\u00a021", P], ["with thin spaces", "76\u202f543\u202f21", P], ["with dots", "רכב 76.543.21", P], ["an invisible mark before it", "\u200f76-543-21", P],
   ["a long dash", "76–543–21", P], ["in a sentence", "מספר הרכב 76-543-21 תודה", P], ["a letter before it", "הרכב ב-7654321", P],
   ["model and year first", "פיג'ו 208 2020, מספר 76-543-21", P], ["model with a digit, year", "מאזדה 3 2018 לוחית 76-543-21", P], ["i20 and year", "יונדאי i20 2019, מספר רישוי 76-543-21", P], ["year right before", "מאזדה 2019 76-543-21", P],
   ["phone first", "050-4444444 הרכב 76-543-21", P], ["phone after", "רכב 76-543-21 טלפון 050-4444444", P], ["phone from abroad first", "+972 50-444-4444 מאזדה 76-543-21", P], ["a bare phone after its word", "טלפון 4444444, רכב 7654321", P],

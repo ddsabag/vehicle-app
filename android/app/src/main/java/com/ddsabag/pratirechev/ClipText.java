@@ -16,6 +16,7 @@ final class ClipText {
     private static final int MAX = 4000;   // a plate stands in a message or an ad, not in a book
     private static final Pattern MARKS = Pattern.compile("[\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]");
     private static final Pattern HYPHENS = Pattern.compile("[\\u2010-\\u2015\\u2212\\u05be]");
+    private static final Pattern SPACES = Pattern.compile("[\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]");   // a space that does not break the line (copied from a page, a sheet or a document): the page's \\s holds these, Java's does not
     private static final Pattern LINK = Pattern.compile("(?:https?://|www\\.)\\S+", Pattern.CASE_INSENSITIVE);
     private static final Pattern PLATE = Pattern.compile("(?:[?&]plate=|//(?:www\\.)?luchit\\.app/[^#]*#)([0-9]{5,8})(?![0-9])", Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD = Pattern.compile("[^0-9\\s.,:/\\u20aa-]+");
@@ -25,7 +26,7 @@ final class ClipText {
     static String mask(CharSequence text) {
         if (text == null || text.length() == 0) return "";
         String t = text.subSequence(0, Math.min(text.length(), MAX)).toString();
-        t = HYPHENS.matcher(MARKS.matcher(t).replaceAll("")).replaceAll("-");
+        t = SPACES.matcher(HYPHENS.matcher(MARKS.matcher(t).replaceAll("")).replaceAll("-")).replaceAll(" ");
         StringBuilder out = new StringBuilder();
         Matcher link = LINK.matcher(t);
         int at = 0;
