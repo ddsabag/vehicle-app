@@ -1,4 +1,4 @@
-// Alerts (Telegram) on new 1-3 star Google Play reviews from the last 7 days, and when Play vitals cross Google's "bad behavior" thresholds.
+// Alerts on new 1-3 star Google Play reviews from the last 7 days, and when Play vitals cross Google's "bad behavior" thresholds.
 import { ilTime } from "./notify.mjs";
 import { flash } from "./flash.mjs";
 import { tag, todo, folded, heErrors, msg } from "./tg-text.mjs";
@@ -39,8 +39,8 @@ const errText = (errors, since) => `${tag(since ? "today" : "info", "reviews")}\
 // state key is tried again on the next run, and its /live flash ("f:" + key) goes out once, not on every retry.
 // The flash branch and the job log are public: flashText is the alert without business numbers (default: the text itself), and a dry
 // run prints the text with every digit masked.
-// route = [level, router key]: the alert router (alert.mjs) decides when it reaches Telegram (night items wait for the morning, summary items
-// go to the Sunday summary, a repeat within 24 h is deduped); without the router, or when it hands back, the direct send below runs as before.
+// route = [level, router key]: the alert router (alert.mjs, where()) decides when it reaches Telegram (a low review rings, a problem waits for the
+// morning message, a repeat within 24 h is deduped); without the router, or when it hands back, the direct send below runs as before.
 async function telegram(text, silent = false, key = "", flashText = text, route = null) {
   if (!key || !seen["f:" + key]) { await flash("reviews", silent ? "info" : "alert", flashText); if (key) seen["f:" + key] = Date.now(); }
   const tok = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
@@ -65,6 +65,7 @@ let seen = {}; try { seen = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch 
 if (process.env.PREVIEW === "1") { await telegram("🧪 <b>הודעת בדיקה, אין תקלה אמיתית</b>\n\n" + errText(["vitals: vitals crashRateMetricSet 400 (דוגמה)"])); process.exit(0); }
 const save = () => fs.writeFileSync(STATE, JSON.stringify(seen));
 const errors = [];
+const fine = [];   // router keys that ended (an answered review, a rate back under the threshold), closed below
 
 // ---- reviews ----
 let dg = null;   // this week's digest call (review-digest.mjs), told and closed at the end
@@ -94,6 +95,7 @@ try {
   console.log(by ? `reviews: alerts sent here (luchit-reviews: ${by})` : "reviews: luchit-reviews announces them with a reply draft, no alert here");
   let sent = 0, failed = 0, left = 0;
   for (const rv of list) {
+    if ((rv.comments || []).some(x => x.developerComment)) fine.push("review:" + rv.reviewId, "review3:" + rv.reviewId);   // answered: it no longer waits (the Sunday message)
     const c = (rv.comments || []).find(x => x.userComment)?.userComment; if (!c) continue;
     const ts = +(c.lastModified?.seconds || 0), key = `${rv.reviewId}:${ts}`;
     if (ts < since || c.starRating > MAX_STARS || seen[key]) continue;
@@ -103,13 +105,14 @@ try {
     if (await telegram(`${tag(low ? "today" : "info", "reviews")}\n${"⭐".repeat(c.starRating)}${"☆".repeat(5 - c.starRating)} <b>ביקורת חדשה בגוגל פליי, ${c.starRating} מתוך 5</b>${replied ? " (כבר נענתה)" : ""}\n` +
       `מה נכתב: ${esc((c.text || "(בלי טקסט)").trim().slice(0, 900))}\n` +
       `${replied ? todo() : todo(low ? `לענות בקצרה ובנימוס ב-<a href="${base}">Play Console</a>. תשובה עניינית מרככת את הרושם אצל מי שקורא את הביקורות.` : `אפשר לענות ב-<a href="${base}">Play Console</a>, לא חובה.`)}` +
-      folded(`גרסה ${c.appVersionName || "?"} (${c.appVersionCode || "?"}) · ${[dm.manufacturer, dm.productName].filter(Boolean).join(" ") || c.device || "?"} · אנדרואיד ${c.androidOsVersion ?? "?"} · מזהה ${rv.reviewId}`, "פרטי המכשיר"), c.starRating >= 3, key, undefined, low ? ["day", "review:" + rv.reviewId] : ["summary", "review3:" + rv.reviewId])) { seen[key] = Date.now(); sent++; } else failed++;
+      folded(`גרסה ${c.appVersionName || "?"} (${c.appVersionCode || "?"}) · ${[dm.manufacturer, dm.productName].filter(Boolean).join(" ") || c.device || "?"} · אנדרואיד ${c.androidOsVersion ?? "?"} · מזהה ${rv.reviewId}`, "פרטי המכשיר"), !low || replied, key, undefined, low && !replied ? ["day", "review:" + rv.reviewId] : ["summary", "review3:" + rv.reviewId])) { seen[key] = Date.now(); sent++; } else failed++;
   }
   // weekly feedback digest (ops thread task, Dudu "כולם" 25.10): every review of the week, all stars, without author names, encrypted with
   // the seo-data public key and published by the workflow on the branch feedback-data (the repo is public; only the private key reads it).
   // Once a week (Saturday's evening run, else the next run until Sunday ends; DIGEST=1 by hand) review-digest.mjs writes the digest with
   // Claude (Dudu 1.11, the monthly API credit; the same call tags each review with its themes, which until then a Haiku call did on every
-  // run): to Telegram, quietly, and to digest.enc.json, whose public `flag` tells the morning triage to forward it to the product thread.
+  // run): to digest.enc.json, whose public `flag` tells the morning triage to forward it to the product thread. Not to Telegram since
+  // 25.12.2026: every review already reaches Dudu when it is written, with a reply draft (luchit-reviews).
   // Without it (no key, an API error) the snapshot goes out as before and the triage reads the texts.
   if (!DRY) try {
     const week = list.map(rv => { const c = (rv.comments || []).find(x => x.userComment)?.userComment; return c && +(c.lastModified?.seconds || 0) >= since ?
@@ -134,7 +137,6 @@ try {
         const flag = !!(week.length && (dg.flag || D.ruleFlag(week, dg.tags))), text = week.length ? D.text(week, dg, { from, to }) : "";
         seal("digest.enc.json", { at: now.toISOString(), from, to, by: D.MODEL, text, flag, flagWhy: dg.flagWhy || "", gists: dg.gists, reviews: week, names: D.THEMES },
           { at: now.toISOString(), flag });
-        if (text) await telegram(text, true, "", "📝 סיכום הביקורות השבועי נשלח");
         seen.digest = Date.now();
       }
     }
@@ -144,7 +146,6 @@ try {
 } catch (e) { errors.push("reviews: " + e.message); console.log("reviews failed:", e.message); }
 
 // ---- Play vitals (crash / ANR rate), Google's "bad behavior" thresholds: 1.09% crashes, 0.47% ANR (user-perceived) ----
-const fine = [];   // router keys of the checks that came back under the threshold, closed below
 try {
   const t = await token("https://www.googleapis.com/auth/playdeveloperreporting");
   const day = x => ({ year: x.getUTCFullYear(), month: x.getUTCMonth() + 1, day: x.getUTCDate() });
@@ -167,9 +168,9 @@ try {
     console.log(`${kind}: ${pct >= limit ? "over" : "under"} Google's limit`);   // no number: a public log with the share of a day's users tells how many there were
     if (pct < limit) fine.push("vitals:" + (kind.startsWith("crash") ? "crash" : "anr"));
     if (pct >= limit && users >= 20 && !seen[k]) {
-      const head = `${tag("urgent", "app")}\n<b>שיעור ${label} גבוה בגוגל פליי</b>\n${pct.toFixed(2)}% מהמשתמשים חוו את זה ביום ${d.toISOString().slice(0, 10)}, מעל הסף של גוגל (${limit}%). מעל הסף גוגל מציגה את האפליקציה פחות בחנות.\n`;
-      const what = todo("לכתוב בשרשור \"מוצר ושחרורים\" כדי לבדוק איזו גרסה ואיזה מכשיר. הפירוט ב-Play Console ← Android vitals.");
-      if (await telegram(head + `(מתוך ${users} משתמשים)\n` + what, false, k, head + what, ["critical", "vitals:" + (kind.startsWith("crash") ? "crash" : "anr")])) seen[k] = Date.now();
+      const head = `${tag("today", "app")}\n<b>שיעור ${label} גבוה בגוגל פליי</b>\n${pct.toFixed(2)}% מהמשתמשים חוו את זה ביום ${d.toISOString().slice(0, 10)}, מעל הסף של גוגל (${limit}%). מעל הסף גוגל מציגה את האפליקציה פחות בחנות.\n`;
+      const what = todo() + " השרשור \"מוצר ושחרורים\" מקבל את זה בבדיקת הבוקר, ובודק באיזו גרסה ובאיזה מכשיר.";
+      if (await telegram(head + `(מתוך ${users} משתמשים)\n` + what, false, k, head + what, ["day", "vitals:" + (kind.startsWith("crash") ? "crash" : "anr")])) seen[k] = Date.now();
     }
   }
 } catch (e) { errors.push("vitals: " + e.message); console.log("vitals failed:", e.message); }

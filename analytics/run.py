@@ -25,13 +25,22 @@ def periods(today):
     return {"start": end - timedelta(days=6), "end": end, "prev_start": end - timedelta(days=13), "prev_end": end - timedelta(days=7)}
 
 
-def tag_line(status):
-    """The Telegram standard (24.10): the message's first line, above the Sunday block too. Always 🔵 and silent since 25.10 (Dudu: a bot fixes
-    what it can and reports; only what needs him asks him): each anomaly names the thread that handles it, and the weekly review task takes it there."""
-    return "🔵 לידיעה · מדידה"
+def tag_line(waits=False):
+    """The Telegram standard (24.10): the message's first line, above the Sunday block too. Always silent since 25.10 (Dudu: a bot fixes what it
+    can and reports; only what needs him asks him): each anomaly names the thread that handles it, and the weekly review task takes it there.
+    waits: the block lists something that waits for him, so the first line says so (each was asked for on its own, this is the weekly list)."""
+    return ("🟠 לטיפול, כשנוח" if waits else "🔵 לידיעה") + " · סיכום השבוע"
 
 
-def brief(d, a, link, ins=None):
+def closing(flags, waits=False, complete=True):
+    """The brief's last line. It speaks for the whole message, so it never says "nothing to do" under a list of what waits for him, nor when
+    that list could not be read (complete False)."""
+    rest = " החריגות נבדקות ומטופלות בשרשורים, ומה שיצטרך אותך יגיע בנפרד." if flags else ""
+    if waits: return "👉 מה לעשות: מה שברשימה «מחכה לך» למעלה, כשנוח." + (rest or " במספרים אין מה לעשות.")
+    return ("👌 לא צריך לעשות כלום." if complete else "👌 במספרים אין מה לעשות.") + rest
+
+
+def brief(d, a, link, ins=None, waits=False, complete=True):
     k = {x["key"]: x for g in a["kpis"].values() for x in g}
     def c(x):
         if x["cur"] is None or not x["prev"]: return ""
@@ -57,41 +66,40 @@ def brief(d, a, link, ins=None):
     if ins and ins["lines"]:
         lines += ["", "תובנות:"] + ins["lines"]
     if a["recommendations"]: lines += ["", "המלצות:"] + [f"{i}. {r}" for i, r in enumerate(a["recommendations"], 1)]
-    lines += ["", "👌 לא צריך לעשות כלום. החריגות נבדקות ומטופלות בשרשורים, ומה שיצטרך אותך יגיע בנפרד." if flags else "👌 לא צריך לעשות כלום."]
+    lines += ["", closing(flags, waits, complete)]
     if link: lines += ["", link]
     return "\n".join(lines)
 
 
 def sunday_block(out):
-    """The "מחכה לך" block for the top of the brief, from .github/scripts/waiting.mjs (alert router, plain text, at most 1,800 characters).
-    Returns (block, complete). Any failure gives one line and complete=False; the brief itself is never touched.
-    waiting.mjs exits 3 when it wrote the block without the router state while summary/silent are routed: complete=False too."""
+    """The "מחכה לך" block for the top of the brief, from .github/scripts/waiting.mjs (plain text, at most 1,800 characters): what waits for
+    Dudu and one line on the week's problems. Returns (block, waits, complete): waits = something is on the list, complete = every source of
+    the list was read (a source that was not has a ⚠️ line). Any failure gives one line; the numbers are never touched."""
     path = os.path.join(out, "waiting.txt")
     try:
         if os.path.exists(path): os.remove(path)   # never a stale block from an earlier run
         p = subprocess.run(["node", os.path.join(os.path.dirname(HERE), ".github", "scripts", "waiting.mjs"), path], timeout=120, capture_output=True)
-        if p.returncode not in (0, 3): raise RuntimeError("exit code")
+        if p.returncode: raise RuntimeError("exit code")
         head = open(path, encoding="utf-8").read().strip()
         if not head: raise ValueError("empty")
-        return head, p.returncode == 0
+        return head, head.startswith("⏳ מחכה לך ("), not any(ln.startswith("⚠️") for ln in head.split("\n"))
     except Exception as e:
         print("waiting block skipped:", type(e).__name__)   # the public log gets no text and no numbers
-        return "⚠️ רשימת 'מחכה לך' לא נבנתה השבוע (הדוח עצמו תקין).", False
+        return "⚠️ הרשימה «מחכה לך» לא נבנתה השבוע (הדוח עצמו תקין).", False, False
 
 
 def u16(s): return len(s.encode("utf-16-le")) // 2   # Telegram counts a message's length in UTF-16 units
 
 
 def with_block(head, text, limit=4000):
-    """head + blank line + text, the head cut at a line end so the whole stays under Telegram's 4096; the brief is never cut.
-    Returns (text, whole) where whole = the head went in uncut."""
+    """head + blank line + text, the head cut at a line end so the whole stays under Telegram's 4096; the brief is never cut."""
     room = limit - u16(text) - 2
-    if u16(head) <= room: return head + "\n\n" + text, True
+    if u16(head) <= room: return head + "\n\n" + text
     keep = []
     for ln in head.split("\n"):
         if u16("\n".join(keep + [ln, "…"])) > room: break
         keep.append(ln)
-    return ("\n".join(keep + ["…"]) + "\n\n" + text if keep else text), False
+    return "\n".join(keep + ["…"]) + "\n\n" + text if keep else text
 
 
 def main():
@@ -123,21 +131,19 @@ def main():
     open(html_path, "w", encoding="utf-8").write(render.page(data, res))
     json.dump({"insights": ins, "data": data, "analysis": {k: v for k, v in res.items() if k != "daily"}}, open(os.path.join(a_.out, name + ".json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
     link = (f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}" if os.environ.get("GITHUB_RUN_ID") else "")
-    text = brief(data, res, ("הדשבורד המלא בקובץ המצורף, ובהרצה: " + link) if link else "")
+    link = ("הדשבורד המלא בקובץ המצורף, ובהרצה: " + link) if link else ""
+    text = brief(data, res, link)
     if os.environ.get("GITHUB_RUN_ID"): print("report built:", html_path, "| status:", res["status"])   # the public job log gets no numbers
     else: print(text); print("\nreport:", html_path, "| status:", res["status"])
     if a_.send and not a_.sample:
-        head, complete = sunday_block(a_.out)
-        try: text, whole = with_block(head, text)
-        except Exception: whole = False   # never let the block cost the brief
-        text = tag_line(res["status"]) + "\n" + text
+        head, waits, complete = sunday_block(a_.out)
+        try: text = tag_line(waits) + "\n" + with_block(head, brief(data, res, link, waits=waits, complete=complete))
+        except Exception: text = tag_line() + "\n" + brief(data, res, link, complete=False)   # never let the block cost the brief
         sent, errs = notify.send_all(f"לוחית, דוח שבועי {per['end']}", text, html_path, silent=True)
         print("sent via:", sent or "nothing (no channel configured)")
         for e in errs: print("delivery error:", e)
-        # the "mark" job then sets the router's hb.summaryAt. While summary/silent items are held for Sunday (ALERT_ROUTE), only a whole block
-        # counts: otherwise no mark, alert-daily asks for a re-run on Monday and after 8 days those items go back to today's sends.
-        held = {"all", "summary", "silent"} & {x.strip().lower() for x in os.environ.get("ALERT_ROUTE", "").split(",")}
-        if sent and (not held or complete and whole) and os.environ.get("GITHUB_OUTPUT"):
+        # the "mark" job then sets the router's hb.summaryAt, which alert-daily looks for on Monday (nothing is held for Sunday since 25.12.2026)
+        if sent and os.environ.get("GITHUB_OUTPUT"):
             try:
                 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("sent=1\n")
             except OSError as e: print("summary mark output not written:", type(e).__name__)

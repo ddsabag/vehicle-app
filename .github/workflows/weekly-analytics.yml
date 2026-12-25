@@ -6,9 +6,9 @@ run-name: Weekly analytics report${{ (github.event.schedule || inputs.schedule) 
 # The dashboard holds business numbers, so it is kept as a private run artifact and sent to you, never published on the public site.
 # Needs these repository secrets (see analytics/SETUP.md): GA_PROPERTY_ID, GA_SERVICE_ACCOUNT_JSON, and at least one of
 # TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID, SLACK_WEBHOOK_URL, or SMTP_HOST + EMAIL_TO (+ SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_PORT).
-# Alert router: the brief opens with the "מחכה לך" block (.github/scripts/waiting.mjs reads the router state, open PRs and scheduled runs,
-# so the report job gets read scopes only). When the brief went out, the separate "mark" job (no pip, no third-party code) records it
-# on the alert-state branch; it can never turn the run red.
+# The brief opens with the "מחכה לך" block (.github/scripts/waiting.mjs: the open items of the /live board and of the alert router, and one line
+# on the week's problems). When the brief went out, the separate "mark" job (no pip, no third-party code) records it on the alert-state
+# branch; it can never turn the run red.
 # Since 1.11.2026 GitHub starts scheduled runs hours late or not at all: the backup clock in luchit-uptime starts this workflow by hand with
 # the input "schedule" = the cron line, and the run acts as that line. The first step (slot-done.mjs) finds an earlier run of the same line
 # (the clock's or GitHub's late one) and then this run does nothing, so the brief and the Claude review never go out twice.
@@ -42,8 +42,7 @@ jobs:
     timeout-minutes: 30
     permissions:   # read only: this job runs pip packages; the one write (the summary mark) is in "mark" below
       contents: read
-      actions: read
-      pull-requests: read
+      actions: read   # slot-done.mjs
     outputs:
       sent: ${{ steps.build.outputs.sent }}
       done: ${{ steps.slot.outputs.done }}
@@ -83,8 +82,6 @@ jobs:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
-          ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
           # Inputs reach the shell only as environment values, never pasted into the script (audit 6.12, W2-03):
           # a run by hand may stand only for one of the two cron lines above.
           EVENT_NAME: ${{ github.event_name }}
@@ -138,8 +135,8 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
   mark:
-    # hb.summaryAt on alert-state: the router keeps summary/silent items for Sunday only while this is under 8 days old,
-    # and alert-daily asks for a re-run on Monday when it is missing. A failure here changes nothing else.
+    # hb.summaryAt on alert-state: alert-daily tells on Monday that Sunday's message is missing, and the next one counts the week's problems
+    # from there. A failure here changes nothing else.
     needs: report
     if: needs.report.outputs.sent == '1'
     runs-on: ubuntu-24.04

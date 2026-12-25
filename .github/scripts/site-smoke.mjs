@@ -28,7 +28,7 @@ async function telegram(text, silent = false) {
   if (!r.ok) console.log("telegram failed", r.status);
   return r.ok;
 }
-// through the alert router (alert.mjs): this check's findings as smoke:<ids> (expiry:<ids> when only renewals are due), the infra part under its
+// through the alert router (alert.mjs): this check's findings as smoke:<ids>, the domain's renewal as expiry:domain, the infra part under its
 // own key; the router dedupes repeats and rings by level. The direct send stays the fallback (legacy). /live gets one line per finding as before.
 let router = null;
 async function route(level, key, text, silent) {
@@ -36,8 +36,8 @@ async function route(level, key, text, silent) {
   if (!router) return telegram(text, silent);
   return !!(await router.alert(level, key, text, RUN_URL, { today: silent ? "silent" : "loud", legacy: () => telegram(text, silent) })).delivered;
 }
-// a check that passed closes what it had raised (the router tells each announced problem "חזר לתקין" once): every page and the car lookup
-// passed -> smoke:*; renewals (expiry:*) only once the certificate and the domain were both read and neither is due
+// a check that passed closes what it had raised (the router tells how each one ended): every page, the car lookup and the certificate passed
+// -> smoke:*; the renewal (expiry:*) only once the domain's date was read and is not near
 async function closeOpen(pages, renewals) {
   if (!router) try { router = await import("./alert.mjs"); } catch { router = false; }
   if (!router?.resolve) return;
@@ -47,15 +47,19 @@ async function closeOpen(pages, renewals) {
   } catch { /* the morning ledger still shows them open */ }
 }
 const RUN_URL = process.env.GITHUB_SERVER_URL && process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : "";
-const RENEW = ["cert", "domain", "certcheck"];
+// what waits for Dudu's own hand: only he can pay for the domain (expiry:domain rings). The certificate renews by itself at Cloudflare, so one
+// that did not, or that could not be read, is ops' problem (smoke:cert, smoke:certcheck: the morning message; under 7 days it rings as critical)
+const RENEW = ["domain"], CERT = ["cert", "certcheck"], isPage = i => ![...RENEW, ...CERT].includes(i.id);
 async function send(items, infra, quiet = false) {
-  const own = items.length ? alertText(items) : "", infraText = infra.alert || infra.notice || "";
-  if (own) await flash("infra", "alert", own);
+  const infraText = infra.alert || infra.notice || "";
   if (infraText && await flash("infra", infra.alert ? "alert" : "info", infraText)) markOutput("infra_flashed=1");   // the fallback step must not add it to /live again
   let ok = true;
-  if (own) {
-    const ids = [...new Set(items.map(i => i.id || "page"))].sort(), fam = ids.every(i => RENEW.includes(i)) ? "expiry" : "smoke";
-    ok = await route(items.some(i => i.urgent) ? "critical" : "day", `${fam}:${ids.join("+")}`, own, quiet);
+  // the domain's renewal in its own message, so a page that fails on the same day does not take it into the morning message
+  for (const [fam, list] of [["smoke", items.filter(i => !RENEW.includes(i.id))], ["expiry", items.filter(i => RENEW.includes(i.id))]]) {
+    if (!list.length) continue;
+    const ids = [...new Set(list.map(i => i.id || "page"))].sort(), text = alertText(list);
+    await flash("infra", "alert", text);
+    ok = await route(list.some(i => i.urgent) ? "critical" : "day", `${fam}:${ids.join("+")}`, text, quiet) && ok;
   }
   if (infraText) {
     const silent = !infra.alert, sent = await route(infra.level || (silent ? "summary" : "day"), infra.key || (silent ? "infra-branches" : "infra:site"), infraText, silent);
@@ -71,8 +75,8 @@ if (infra.alert || infra.notice) console.log("infra part handed over:", infra.al
 // one message for all findings: 🔴 when users feel it now (the home page, a car lookup, a domain or certificate about to lapse), else 🟠
 const alertText = items => msg({ kind: items.some(i => i.urgent) ? "urgent" : "today", area: "site",
   title: items.length === 1 ? "בדיקת האתר החי מצאה בעיה" : `בדיקת האתר החי מצאה ${items.length} בעיות`,
-  text: items.map(i => `• <b>${esc(i.title)}</b>: ${esc(i.detail)} ${esc(i.impact)}`).join("\n") + "\nבעיה בדף או בבדיקת הרכב נבדקה פעמיים, דקה בהפרש, ולכן היא לא תקלה של רגע.",
-  what: (items.some(i => i.renew) ? "לחדש את הדומיין אצל החברה שבה נרכש. " : "") + 'אם זו בעיה בדף או בבדיקת הרכב, לכתוב בשרשור "מוצר ושחרורים".',
+  text: items.map(i => `• <b>${esc(i.title)}</b>: ${esc(i.detail)} ${esc(i.impact)}`).join("\n") + (items.some(isPage) ? "\nבעיה בדף או בבדיקת הרכב נבדקה פעמיים, דקה בהפרש, ולכן היא לא תקלה של רגע." : ""),
+  what: [items.some(i => RENEW.includes(i.id)) && "לחדש את הדומיין אצל החברה שבה נרכש.", items.some(i => CERT.includes(i.id)) && 'לכתוב בשרשור "תפעול, בוטים ומייל".', items.some(isPage) && 'לכתוב בשרשור "מוצר ושחרורים".'].filter(Boolean).join(" "),
   raw: items.map(i => i.raw).filter(Boolean).join(" · ") })
 
 if (process.env.PREVIEW === "1") {
@@ -202,7 +206,8 @@ for (let attempt = 1; attempt <= 2; attempt++) {
 }
 const pagesOk = !problems.length, renewals = await expiryCheck();
 problems.push(...renewals);
-await closeOpen(pagesOk, !renewals.length && expiryRead.cert && expiryRead.domain);
+const dueNow = renewals.some(p => p.id === "domain");
+await closeOpen(pagesOk && expiryRead.cert && !renewals.some(p => p.id === "cert"), expiryRead.domain && !dueNow);
 // a car lookup or car-link preview that failed while Ministry watch found the active register down this morning: the same outage it already
 // rang for. Each such finding says so, and when they are all there is, the daily run sends silently (after a deploy it still rings: the new
 // page may be the cause)

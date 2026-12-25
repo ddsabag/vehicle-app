@@ -92,12 +92,13 @@ def main():
     print(m)
     why = verdict(H["days"])
     if why and H.get("alerted") != m["date"]:
-        # the shared message shape of .github/scripts/tg-text.mjs: classification line, short text, what to do (English detail last)
+        # the shared message shape of .github/scripts/tg-text.mjs: classification line, short text, what to do (English detail last). The router
+        # holds it for the morning message, which shows its fixed headline, and the triage hands it to ops: a slow site is up, nothing waits for Dudu
         rb = "DRY" if dry else rollback()
-        msg = ("🟠 לטיפול היום · אתר\nהאתר נהיה איטי מעבר לסף\n" + "; ".join(why) + ".\n" +
+        msg = ("🔵 לידיעה · אתר\nהאתר נהיה איטי מעבר לסף\n" + "; ".join(why) + ".\n" +
                {"DRY": "(הרצת ניסיון, לא הוחזר כלום.)\n👌 לא צריך לעשות כלום.",
-                "DONE": "האתר הוחזר אוטומטית לגרסה הפשוטה (בלי הבנייה המפוצלת), והוא יתעדכן תוך כמה דקות.\n👉 מה לעשות: לכתוב לי בשרשור \"תפעול, בוטים ומייל\" כדי שאבדוק מה האט את האתר."}.get(rb,
-               "החזרה האוטומטית לגרסה הפשוטה לא בוצעה.\n👉 מה לעשות: לכתוב לי בשרשור \"תפעול, בוטים ומייל\", ואחזיר אותה." +
+                "DONE": "האתר הוחזר אוטומטית לגרסה הפשוטה (בלי הבנייה המפוצלת), והוא יתעדכן תוך כמה דקות.\n👌 לא צריך לעשות כלום: השרשור \"תפעול, בוטים ומייל\" בודק מה האט את האתר."}.get(rb,
+               "החזרה האוטומטית לגרסה הפשוטה לא בוצעה.\n👌 לא צריך לעשות כלום: השרשור \"תפעול, בוטים ומייל\" מחזיר אותה." +
                (f"\nפרטים טכניים: {rb[7:]}" if rb.startswith("MANUAL:") else "")))
         print(msg)
         if not dry:
@@ -107,7 +108,7 @@ def main():
             except Exception:
                 router = None
             key = "webwatch:rollback" if rb == "DONE" else "webwatch:rollback-failed"
-            sent = router.alert("day", key, msg, today="loud", legacy=lambda: telegram(msg)) if router else telegram(msg)
+            sent = router.alert("day", key, msg, today="silent", legacy=lambda: telegram(msg)) if router else telegram(msg)
             if not sent and os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write("telegram_failed=1\n")
             H["alerted"] = m["date"]
     elif not why: H["alerted"] = None

@@ -214,9 +214,9 @@ const alertText = () => msg({ kind: problems.some(p => p.urgent) ? "urgent" : "t
 const noticeText = () => msg({ kind: "info", area: "bots", title: "🧹 תחזוקה חודשית: ענפים ישנים במאגר הקוד",
   text: `${stale.old} מתוך ${stale.all} ענפים בלי שינוי יותר מ-30 יום. הם לא מפריעים לכלום. ניקוי נעשה בשרשור התפעול, ורק אחרי אישור.${repoMb ? ` גודל המאגר: ${repoMb} מגה מתוך 1,000 ש-GitHub ממליץ עליהם.` : ""}` });
 
-// send what was found, through the alert router (alert.mjs) with the direct send as its fallback: the alert (infra:<ids>, critical when a
-// service is down, else day) rings; the monthly branch list (infra-branches) is a silent notice for the Sunday summary, and a repository that grew
-// too big (infra-repo) a quiet message on Sundays
+// send what was found, through the alert router (alert.mjs) with the direct send as its fallback: the alert is infra:<ids>, critical when a
+// service is down (it rings), else day (the morning message); the monthly branch list (infra-branches) and a repository that grew too big
+// (infra-repo, on Sundays) go to the ops thread only
 async function route(level, key, text, silent) {
   await toLive(text, silent);
   let router = null; try { router = await import("./alert.mjs"); } catch { /* direct below */ }
