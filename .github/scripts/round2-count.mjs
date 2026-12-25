@@ -4,7 +4,7 @@ import fs from "node:fs";
 const U = "https://data.gov.il/api/3/action/datastore_search", REG = "053cea08-09bc-40ec-8f7a-156f0677aff3", TEST = "56063a99-8a3e-4ff4-912e-5966c0279bad",
   HANDS = "bb2355dc-9ec7-4f06-9c3f-3344672171da", OPEN = "36bf1404-0be4-49d2-82dc-2f1ead4a8b93", GONE = ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"];
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function ask(p) { for (let i = 1; i <= 6; i++) { try { const j = await (await fetch(U + "?" + new URLSearchParams(p), {signal: AbortSignal.timeout(90000)})).json(); if (j.success) return j.result; } catch {} await wait(2500 * i); } throw new Error("no answer: " + p.resource_id); }
+async function ask(p) { for (let i = 1; i <= 10; i++) { try { const j = await (await fetch(U + "?" + new URLSearchParams(p), {signal: AbortSignal.timeout(90000)})).json(); if (j.success) return j.result; } catch {} await wait(2500 * i); } throw new Error("no answer: " + p.resource_id); }
 async function all(id, fields, filters, extra = {}) { const rows = []; for (;;) { const r = await ask({resource_id: id, fields, sort: "_id", limit: "5000", offset: String(rows.length), filters: JSON.stringify(filters), ...extra}); rows.push(...r.records); if (r.records.length < 5000) return rows; } }
 async function byPlate(id, col, fields, plates) { const out = []; for (let i = 0; i < plates.length; i += 250) out.push(...await all(id, fields, {[col]: plates.slice(i, i + 250)})); return out; }
 const pages = JSON.parse(fs.readFileSync(new URL("round2-sample.json", import.meta.url), "utf8"));
@@ -31,6 +31,6 @@ async function one(p) {
   } catch (e) { console.log(`FAILED ${p.slug}: ${e.message}`); }
 }
 const queue = pages.map(p => (p.log = [], p));
-await Promise.all([0, 1, 2, 3].map(async () => { for (let p; (p = queue.shift());) await one(p); }));   // four pages at a time
+await Promise.all([0].map(async () => { for (let p; (p = queue.shift());) await one(p); }));   // the ones the ministry did not answer the first time, one by one
 for (const p of pages) console.log(p.log.join("\n"));
 console.log(`${ok} of ${n} agree`);
