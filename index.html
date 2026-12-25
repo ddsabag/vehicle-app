@@ -8389,7 +8389,7 @@ function msCohort(D){
   if (!MSTATS || D.kind === "model") return null;
   const t = msFold(D), y = num(D.v.shnat_yitzur);
   // the folded count covers every version of the base model (CIVIC HYBRID counts all CIVIC): fam names that group when it is wider than the car's own name
-  const fam = cleanModelName(normModel(D.v.kinuy_mishari)), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
+  const fam = msSame(D.v.kinuy_mishari) || cleanModelName(normModel(D.v.kinuy_mishari)), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
   if (t && t.n + t.c >= POP_MIN) return {n: t.n, c: t.c, km: t.kW && y <= kmMaxYear() ? Math.round(t.kS / t.kW) : null, own: t.oW ? t.oS / t.oW : null, rec: t.n ? t.rS / t.n : 0, year: y, fam: fam !== own ? fam : ""};
   const k = msKey(D), m = k && MSTATS.m[k], row = m && y && m.y[y];
   return row && row[0] + row[1] >= POP_MIN ? {n: row[0], c: row[1], km: y <= kmMaxYear() ? row[2] : null, own: row[3], rec: row[4], year: y} : null;
@@ -8405,8 +8405,11 @@ function msYearAvg(y){
 /* Cars of one model and production year across every factory country and technical variant (the ministry's count
    dataset is split per variant, so one trim of a new model can show a handful of cars; model names are folded with normModel). Maker = first word of the
    name, because the registry appends the factory country ("טויוטה יפן", "קיה ד. קוריאה"). */
-// one model by the picker's own family name: RAV 4, RAV4 and TOYOTA RAV4 gave three counts of one model and year (5,354, 1,513 and none, of 7,044)
-const msName = m => modelBase(cleanModelName(normModel(m)));
+// one model by the picker's own family name: RAV 4, RAV4 and TOYOTA RAV4 gave three counts of one model and year (5,354, 1,513 and none, of 7,044).
+// MSTATS.same is the site pages' table of names (model-versions.mjs): the registers move a car from FABIA SPACE to FABIA and keep the old name for one that
+// was scrapped, so that name alone said 70% of the year was off the road (24% of all Fabias of 2012)
+const msSame = m => { const b = modelBase(cleanModelName(normModel(m))); return MSTATS && MSTATS.same && MSTATS.same[b] || ""; };
+const msName = m => modelBase(cleanModelName(normModel(msSame(m) || m)));
 function msFold(D){
   if (!MSTATS || !D || !D.v) return null;
   const mk = String(D.v.tozeret_nm || D.make || "").trim().split(/\s+/)[0], md = msName(D.v.kinuy_mishari), y = num(D.v.shnat_yitzur);
