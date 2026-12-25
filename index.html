@@ -916,7 +916,7 @@ body[data-screen=car] main,body[data-screen=sub] main,body[data-screen=cars] mai
 .ch-b.star[aria-pressed=true] svg.i{fill:currentColor}
 .ch-l{display:none}   /* the words beside share and save, on the website's wide header (a site names its buttons; a phone has the icons) */
 /* a word shows only through a rule that names :has(.ch-l), as the pill that holds it does: an engine without :has() (WebView before 105, Safari before 15.4) kept the word and dropped the pill, so the words stood under the 44px icons and ran into each other (visual review, API 31 at 130% and 200%); there the header keeps the icons alone, as at 320px */
-/* share keeps its word on phones too: with the icon alone (1.38) the share sheet opened in 0.7% of checks against 2.0% with the word (1.37); a 320px header keeps the icon so the plate has its room */
+/* share keeps its word on phones too: with the icon alone (1.38) far fewer reports were shared than with the word (1.37); a 320px header keeps the icon so the plate has its room */
 .chead .ch-b[data-act=share]:has(.ch-l){width:auto;padding:0 10px 0 8px;gap:4px;display:inline-flex;align-items:center;font-weight:700;font-size:.875rem}.chead .ch-b[data-act=share]:has(.ch-l) .ch-l{display:inline}
 @media (max-width:359px){.chead .ch-b[data-act=share]:has(.ch-l){width:44px;padding:0;justify-content:center}.chead .ch-b[data-act=share]:has(.ch-l) .ch-l{display:none}}
 /* save keeps its word on the website's phone header too (CEO plan 24.11: the word brought share back in 1.38.4); the app's bundled page keeps the star alone until its next version */
