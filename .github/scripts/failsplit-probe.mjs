@@ -2,6 +2,7 @@
 // Rerun 29.11.2026 for measurement's weekly review: 15.11 to 28.11, failures, durations and partial results by hour, platform and version.
 // Rerun 13.12.2026: the after-read of the site's retry and hedge (15.11 to 12.12), with the hedge param.
 // Rerun 23.12.2026: how often a check comes out partial (a register that did not answer), by day, version and duration.
+// Rerun 25.12.2026: checks and "not found" by hour, for the ministry's nightly rebuild.
 // Read only; the output is encrypted with .github/seo-data.pub.pem (business numbers), never printed in the clear.
 import crypto from "node:crypto"; import fs from "node:fs";
 const PROP = "557990379", sa = JSON.parse(process.env.GA_SERVICE_ACCOUNT_JSON);
@@ -20,13 +21,12 @@ const evs = v => ({ filter: { fieldName: "eventName", inListFilter: { values: v 
 const REAL = { orGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "web" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
 const f = v => ({ andGroup: { expressions: [evs(v), REAL] } });
 const out = {};
-// 23.12: the daily audit saw the page's "part of the data is missing" message on 3 of 40 cars (23.12 06:31-07:00 UTC). How often do people get it,
-// and how long did such a check take: checks by day, platform, version, partial and duration, and by hour for the last three days
-out.day = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "appVersion", "customEvent:partial", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
-out.hour = await ga({ dateRanges: [{ startDate: "2026-12-20", endDate: "today" }], dimensions: dims(["dateHour", "platform", "eventName", "customEvent:partial", "customEvent:dur"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
-out.hedge = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "customEvent:partial", "customEvent:hedge"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
-// what people who got a partial answer did next: the same car asked again (lookup_repeat) by day, partial or whole
-out.rep = await ga({ dateRanges: D, dimensions: dims(["date", "platform", "eventName", "customEvent:partial"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_repeat"]) });
+// 25.12.2026: the ministry rebuilds its registers at night (about 03:20-05:30 UTC) and one of them can be empty or half full then. How many people check a car in those
+// hours, and are more of them told that the car was not found (or that the ministry does not answer) than in the rest of the day? By hour of the day and by single hour
+const all = [{ startDate: "2026-10-18", endDate: "2026-12-24" }];
+out.fail = await ga({ dateRanges: all, dimensions: dims(["hour", "platform", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["lookup_failed"]) });
+out.look = await ga({ dateRanges: all, dimensions: dims(["hour", "platform", "customEvent:kind", "customEvent:partial"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
+out.nights = await ga({ dateRanges: all, dimensions: dims(["dateHour", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
 for (const [k, v] of Object.entries(out)) console.log(`${k}: rows ${v.rows.length}${v.err ? " error " + v.err.replace(/\d{3,}/g, "#") : ""}`);
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
