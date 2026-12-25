@@ -2,7 +2,7 @@
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import {readCatalogue, build, pack, store, lookup, cover, gate, jumps, FIELDS, sources} from "../specs.mjs";
 import {width} from "./published.mjs"; import * as rdw from "./rdw.mjs";
-import {page, wiki} from "./sources.mjs";
+import {page, wiki} from "./sources.mjs"; import {fit, facts, weigh, bare, emptied, FEW} from "./weight.mjs";
 let bad = 0, done = 0; const eq = (what, a, b) => { done++; const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { bad++; console.log(`WRONG ${what}: ${x}, expected ${y}`); } }, ok = (what, x) => eq(what, !!x, true);
 const T = fs.mkdtempSync(path.join(os.tmpdir(), "specs-")), cat = T + "/cat", COLS = ["sug_degem", "degem_cd", "shnat_yitzur", "kinuy_mishari", "degem_nm", "ramat_gimur", "nefah_manoa", "delek_nm", "technologiat_hanaa_nm", "mishkal_kolel", "merkav", "koah_sus", "kosher_grira_im_blamim", "kosher_grira_bli_blamim", "mispar_moshavim", "mispar_dlatot", "hanaa_nm", "automatic_ind", "mispar_rechavim_pailim"];
 
@@ -85,6 +85,21 @@ ok("a code that has the wheelbase of two generations stops the build", jumps(yea
 eq("small moves are no change", gate(plenty, r => ({...one(r), l: 451, e: 1310}), one).bad, []);
 eq("cover counts cars and not versions", cover([{type: "P", n: 90, fuel: "בנזין", i: 0}, {type: "P", n: 10, fuel: "בנזין", i: 1}], r => r.i ? {l: 0} : {l: 400}).l, 90);
 eq("a range is asked of cars with a plug only", cover(plenty, r => r.i % 5 ? {} : {r: 400}).r, 100);
+
+/* total weights that are empty ones. Made-up versions whose weight follows a known law of size and engine: the fit has to find the law, and with it the ones that lie */
+const V = Array.from({length: 3 * FEW}, (_, i) => { const r = {type: "P", n: 1 + i % 8, y: 2002 + i % 24, cc: i % 7 ? 1000 + i * 37 % 1900 : 0, fuel: i % 7 ? i % 5 ? "בנזין" : "דיזל" : "חשמל", drive: i % 4 ? "4X2" : "4X4", hp: 60 + i * 53 % 240}, v = {l: 360 + i * 7 % 140, w: 160 + i * 11 % 32, h: 140 + i * 13 % 45, b: 235 + i * 17 % 60, a: 10, am: 0};
+  const kg = Math.exp(-9 + 1.3 * Math.log(v.l) + .9 * Math.log(v.w) + .55 * Math.log(v.h) + .12 * Math.log(Math.max(r.hp, 40)) + (r.fuel === "חשמל" ? .22 : 0) + (r.drive === "4X4" ? .06 : 0)); return [{...r, t: Math.round(1.4 * kg)}, {...v, e: Math.round(kg)}, kg]; });
+{ const g = fit(V.map(([r, v]) => [facts(r, v), Math.log(v.e), r.n])); ok("the fit finds the law behind the weights", V.every(([r, v, kg]) => Math.abs(g(facts(r, v)) / kg - 1) < .004));
+  // two of three have a weight of their own, and one of twenty-five holds it in the total's place
+  const has = i => i % 3 > 0, lies = i => i % 25 === 4, L = V.map(([r, v, kg], i) => [{...r, t: lies(i) ? Math.round(1.02 * kg) : r.t}, {...v, e: has(i) ? v.e : 0}]), S = weigh(L, (r, t) => t / 100), n = f => L.filter((_, i) => f(i)).reduce((s, [r]) => s + r.n, 0);
+  ok("a version whose own weight is known gets no estimate, and one without it gets the least its total can be", L.every(([r, v], i) => has(i) ? v.u === 0 : Math.abs(v.u - V[i][2] - 150) <= 12));
+  eq("the empty ones are found, known and estimated, and nothing else", [S.known, S.found, S.wrong, S.more, S.again], [n(i => lies(i) && has(i)), n(i => lies(i) && has(i)), 0, n(i => lies(i) && !has(i)), n(lies)]);
+  ok("their 0-100 is reckoned again from the weight ready to drive", L.every(([r, v], i) => lies(i) ? Math.abs(v.a - 1.28 * V[i][2] / 100) < .1 : v.a === 10));
+  // a two-seater has less to carry: a sound total is taken from 110 kg over the car's own weight, an empty one leaves no 0-100, and nothing is estimated
+  const two = (t, e) => [{...V[0][0], s: 2, t}, {...V[0][1], e}], T2 = [two(2110, 1885), two(985, 1000), two(1840, 0)]; weigh([...L, ...T2], (r, t) => t / 100);
+  eq("a two-seater's own line", T2.map(([r, v]) => [v.u, bare(r, v), v.a]), [[1995, false, 10], [1110, true, 0], [0, false, 10]]);
+  const few = V.slice(0, 40).map(([r, v]) => [{...r}, {...v, e: 0}]); weigh(few, () => 0); ok("a few versions make no estimate", few.every(([, v]) => v.u === 0 && v.a === 10));
+  const C1 = L.map(([r], i) => ({...r, i})), G1 = r => L[r.i][1]; eq("their share of the cars is counted", emptied(C1, G1), Math.round(1000 * n(lies) / n(() => true)) / 10); ok("and too many of them stop the build", gate(C1, G1, null).bad.some(x => /^u: /.test(x))); }
 
 /* files: one that did not change keeps its day, so nothing is written over and over */
 const old = T + "/specs", out = T + "/out"; store(pack(R, "2026-01-05", C), old, old); store(pack(R.map(([r, v]) => [r, r.cd === 904 ? {...v, v: v.v + 9} : v]), "2026-02-05", C), old, out);

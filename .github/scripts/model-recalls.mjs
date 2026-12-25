@@ -122,6 +122,9 @@ const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "
 const WORDS = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"};
 export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]);
 const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return words(s); const sp = s.lastIndexOf(" "); return words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…"; };
+// where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", six of 3,549), the line says that the words go on. The same rule as the car page's (index.html recSay)
+const TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$/;
+export const toldCut = t => t.endsWith("…") && TOLD.test(t.slice(t.lastIndexOf(". ") + 1));
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
 
@@ -129,12 +132,12 @@ export const SHOW = 10;
 export const recallItem = (r, models = "") => {
   const s = sys(r), what = cut(r.TEUR_TAKALA) || "ללא תיאור", how = clean(r.OFEN_TIKUN).replace(/^טיפול$/, "");   // "טיפול: טיפול" says nothing: 78 lines on 57 of the 210 model pages (25.12.2026)
   const built = r.from && r.to ? (r.from === r.to ? `יוצרו ב-${r.from}` : `יוצרו ${r.from} עד ${r.to}`) : "";
-  const meta = [models, built, how ? `טיפול: ${how}` : ""].filter(Boolean).join(" · ");
+  const meta = [models, built, how ? `טיפול: ${how}` : "", toldCut(what) ? "ההנחיה לנהג נקטעה במאגר, שואלים את היבואן" : ""].filter(Boolean).join(" · ");
   return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
 };
 // the model names of one row (COROLLA,AVENSIS) as a reader sees them: the first four, then a count
 export const recallModels = r => {
-  const a = [...new Set(clean(r.DEGEM).split(",").map(x => x.trim().replace(/^(\d{1,2}) CX$/, "CX-$1")).filter(Boolean))];
+  const a = [...new Set(clean(r.DEGEM).split(",").map(x => x.trim().replace(/^(\d{1,2}) CX$/, "CX-$1").replace(/^HIPOSHIT$/, "BEETLE")).filter(Boolean))];   // "חיפושית", as the list spells it
   return a.slice(0, 4).join(", ") + (a.length > 4 ? ` ועוד ${a.length - 4}` : "");
 };
 
@@ -191,6 +194,9 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   ok(html.includes("<h2>ריקולים שפורסמו לטויוטה קורולה (COROLLA)</h2>") && html.includes("3 ריקולים") && html.includes("2018 עד 2022"), "heading and summary");
   ok(!html.includes("<a ") && !/href=/.test(html), "no links (21-day rule)");
   ok(html.includes("…") && !html.includes("x".repeat(200)), "long descriptions are cut");
+  { const T = "תקלה במצבר. מומלץ לא להחנות את הרכב בחניה סגורה", line = t => recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: (t + " ").padEnd(130, "אבגד הוזח ").slice(0, 120)}), says = /ההנחיה לנהג נקטעה במאגר/;
+    ok(says.test(line(T)) && !says.test(line("מומלץ לבדוק. נזילה איטית של נוזל קירור במנוע")) && !says.test(recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: T})), "an instruction that the list cut short is told to go on, and only that");
+    ok(recallModels({DEGEM: "PASSAT,GOLF,HIPOSHIT"}) === "PASSAT, GOLF, BEETLE", "the Beetle by its name"); }
   const capped = recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", ("קיים חשש שלחץ נוזל הבלם לא יפוקח כפי שתוכנן על ידי מחשב בקרת ההחלקה עקב ליקוי בתוכנה. המשתמש ברכב עלול לחוות דוושת בלם " + "קשה").slice(0, CAP + 1)), from: 2019, to: 2019}], "x");
   ok(capped.includes("דוושת בלם…") && !capped.includes("ק…"), "a description cut by the ministry ends at a whole word");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר."), from: 2019, to: 2019}], "x").includes("קצר. <span"), "short text unchanged");

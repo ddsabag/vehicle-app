@@ -4,7 +4,7 @@ What the ministry's registers do not say about a car: length, width, height, whe
 
 - `../specs.mjs` builds `specs/<maker code>.json`, one file a maker, monthly (`.github/workflows/models.yml`, job `specs`; by hand with `specs_only`). The car page reads the file of the car's maker (`specFile`, `specRead`, `specOf` in `index.html`), and the daily check (`site-data-audit.mjs`) reads it a second time.
 - A figure on which the sources do not agree is 0, and the page has no line for it.
-- Before anything is published the build is checked against the files of the month before: no field may lose more than 3 points of its cover, few cars may change a figure, and a model code may not jump between two wheelbases (`jumps`: 0.03% of the cars now, 0.28% before the generations were told apart by their codes; it stops at 0.15%). `SKIP_GATE=1` publishes anyway; read the log first.
+- Before anything is published the build is checked against the files of the month before: no field may lose more than 3 points of its cover, few cars may change a figure, no more than 3% of the cars may have a total weight that is an empty one, and a model code may not jump between two wheelbases (`jumps`: 0.03% of the cars now, 0.28% before the generations were told apart by their codes; it stops at 0.15%). `SKIP_GATE=1` publishes anyway; read the log first.
 
 ## Sources and licences
 
@@ -31,7 +31,20 @@ A Dutch licence plate is only ever held in memory (`rdw.mjs`): never in a file, 
 5. `range.mjs`: electric range and consumption (WLTP) of cars of the same version. Two batteries under one version give none. A plug-in hybrid gets a range and no consumption, because its figure there is a weighted average with the petrol engine.
 6. `accel.mjs`: 0-100 is the maker's figure where an article has it (`am` 1), else it is reckoned from power, weight, fuel, drive and gearbox (`am` 0), and the page calls it an estimate.
 
-The weight is the Dutch weight ready to drive less the driver's 75 kg, and the middle of a band of 50 kg that holds at least 80% of those cars. The gross weight of about 42,000 cars in the Israeli register is really their empty one; the page finds that out with this weight and does not show it.
+The weight is the Dutch weight ready to drive less the driver's 75 kg, and the middle of a band of 50 kg that holds at least 80% of those cars.
+
+## Total weights that are empty ones (`weight.mjs`)
+
+For about 71,000 private cars the Israeli register holds the empty weight in the place of the total one (a Mazda 3 of 2011: 1,277 kg). Told as "total weight allowed" it is wrong, and a 0-100 reckoned from it came out about a second too quick.
+
+- Where the car's own weight `e` is known, a total has to leave room for the people: no sound one of a car with four seats or more is under `e` + 300, and the empty ones end at `e` + 252. The line is `e` + 280.
+- A two-seater carries less: its sound totals begin at `e` + 190 (Corvette, MG Cyberster), its empty ones end at `e` + 75. Its line stands in the field `u`, `e` + 110.
+- Where `e` is not known, the own weight is estimated from the size, engine, power, drive and year (least squares over 39,477 versions of 3.02 million cars, spread 5.3%), and `u` is that estimate and 150 kg. Tried on the cars whose own weight is known: it finds 99.2% of the empty totals and takes 24 cars of 3 million for empty that are not. Two-seaters get no estimate.
+- The page (`specWeight` in `index.html`) does not show a total under `u`, or under `e` + 280 where there is no `u`.
+- The 0-100 of such a car is reckoned from 1.28 times its own weight: all 12,079 cars with a maker's figure to compare come out within a second of it. An empty two-seater (520 cars) gets none.
+- The build stops when more than 3% of the cars are held to have an empty total (1.8% now).
+
+## Against a third source
 
 A third source, 1,457 tables of 730 English articles, was laid beside the result on 25.12.2026: the wheelbase agrees for 98.7% of the cars, the height for 98.5%, the width for 97.9% and the length for 95.1% (most of the rest are the lengths of another market).
 
