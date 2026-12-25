@@ -1,0 +1,121 @@
+{
+ "label": "api35-new",
+ "steps": [
+  [
+   "installed",
+   "Performing Streamed Install Success"
+  ],
+  [
+   "Android",
+   "35"
+  ],
+  [
+   "version",
+   "1.42.0"
+  ],
+  [
+   "after the first save",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says",
+   "ההתראות בטלפון כבויות המתגים של הרכבים לא יפעלו עד שמפעילים אותן. להפעלה"
+  ],
+  [
+   "press 1",
+   "the phone asked, and was told no (Don’t allow)"
+  ],
+  [
+   "the alerts screen says now",
+   "ההתראות בטלפון כבויות המתגים של הרכבים לא יפעלו עד שמפעילים אותן. להפעלה"
+  ],
+  [
+   "press 2",
+   "the phone asked, and was told no (Don’t allow)"
+  ],
+  [
+   "the alerts screen says now",
+   "הטלפון חוסם התראות מלוחית אפשר לשנות את זה בהגדרות הטלפון, בעמוד של לוחית. להגדרות"
+  ],
+  [
+   "the phone asked",
+   "2 times, then no more"
+  ],
+  [
+   "PRESS ON A PHONE THAT BLOCKS",
+   "com.ddsabag.pratirechev/.MainActivity -> com.android.settings/.Settings$AppNotificationSettingsActivity: the phone's settings opened"
+  ],
+  [
+   "the page that opened",
+   "לוחית | All לוחית notifications | You haven't allowed notifications from this app"
+  ],
+  [
+   "back in the app",
+   "com.ddsabag.pratirechev/.MainActivity"
+  ],
+  [
+   "the alerts screen says at the end",
+   "no note: להתריע על 44-444-44 טויוטה COROLLA סוגי ההתראות"
+  ],
+  [
+   "ok shared «מאזדה 3 שנת 2019 יד שנייה 78,000 ק״מ. לפרטים 050-1234567. מס…»",
+   "opened 4444444, expected 4444444"
+  ],
+  [
+   "ok shared «למכירה מאזדה CX-5 2020, מחיר 115,000 ש״ח, מס׳ רישוי: 111-22-…»",
+   "opened 11122233, expected 11122233"
+  ],
+  [
+   "ok shared «https://www.example.co.il/item/7777777 סקודה אוקטביה 3334445…»",
+   "opened 33344455, expected 33344455"
+  ],
+  [
+   "ok shared «שלום, זה הרכב שדיברנו עליו: 44 444 44. נסעתי איתו 68000 קילו…»",
+   "opened 4444444, expected 4444444"
+  ],
+  [
+   "ok shared «מאזדה 3 במצב מצוין, 052-1234567, 89,000 שקלים…»",
+   "opened no car, expected no car; the screen says: דילוג לתוכן הראשי לוחית בדיקת רכב לפי מספר רישוי IL ישראל צילום לוחית אמירת המספר התראה אחת ברכב שלכם טסט בעוד 26 ימים: טויוטה COROLLA יש לכם כבר רכב? פתחו לו ת"
+  ],
+  [
+   "ok copied and pasted «מספר רכב 44-444-44, טלפון 050-1234567, מחיר 45,000»",
+   "the field holds 4444444, expected 4444444"
+  ],
+  [
+   "ok copied and pasted «מספר רכב 111 22 233»",
+   "the field holds 11122233, expected 11122233"
+  ],
+  [
+   "ok copied and pasted «333–44–455»",
+   "the field holds 33344455, expected 33344455"
+  ],
+  [
+   "ok copied and pasted «https://luchit.app/#4444444»",
+   "the field holds 4444444, expected 4444444"
+  ],
+  [
+   "ok copied and pasted «‏33344455‏ תודה»",
+   "the field holds 33344455, expected 33344455"
+  ],
+  [
+   "ok copied and pasted «קוד האימות שלך הוא 482913»",
+   "the field holds nothing, expected nothing"
+  ],
+  [
+   "ok copied and pasted «מאזדה 3 2018, 62,000 ₪, 050-1234567»",
+   "the field holds nothing, expected nothing"
+  ],
+  [
+   "pasted texts read right",
+   "7 of 7"
+  ],
+  [
+   "ads read right",
+   "5 of 5"
+  ]
+ ],
+ "opened": true,
+ "back": true,
+ "ads": 5,
+ "clips": 7
+}

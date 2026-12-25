@@ -1,0 +1,124 @@
+{
+ "label": "api35-v141",
+ "steps": [
+  [
+   "installed",
+   "Performing Streamed Install Success"
+  ],
+  [
+   "Android",
+   "35"
+  ],
+  [
+   "version",
+   "1.41.0"
+  ],
+  [
+   "after the first save",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says",
+   "הטלפון חוסם התראות מלוחית כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון. להפעלה"
+  ],
+  [
+   "press 1",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says now",
+   "הטלפון חוסם התראות מלוחית כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון. להפעלה"
+  ],
+  [
+   "press 2",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says now",
+   "הטלפון חוסם התראות מלוחית כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון. להפעלה"
+  ],
+  [
+   "press 3",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says now",
+   "הטלפון חוסם התראות מלוחית כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון. להפעלה"
+  ],
+  [
+   "press 4",
+   "the phone did not ask"
+  ],
+  [
+   "the alerts screen says now",
+   "הטלפון חוסם התראות מלוחית כדי לקבל אותן, אפשרו התראות ללוחית בהגדרות האפליקציה בטלפון. להפעלה"
+  ],
+  [
+   "the phone asked",
+   "4 times, then no more"
+  ],
+  [
+   "PRESS ON A PHONE THAT BLOCKS",
+   "com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity -> com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity: nothing opened"
+  ],
+  [
+   "ok shared «מאזדה 3 שנת 2019 יד שנייה 78,000 ק״מ. לפרטים 050-1234567. מס…»",
+   "opened 4444444, expected 4444444"
+  ],
+  [
+   "WRONG shared «למכירה מאזדה CX-5 2020, מחיר 115,000 ש״ח, מס׳ רישוי: 111-22-…»",
+   "opened 4444444, expected 11122233"
+  ],
+  [
+   "WRONG shared «https://www.example.co.il/item/7777777 סקודה אוקטביה 3334445…»",
+   "opened 4444444, expected 33344455"
+  ],
+  [
+   "ok shared «שלום, זה הרכב שדיברנו עליו: 44 444 44. נסעתי איתו 68000 קילו…»",
+   "opened 4444444, expected 4444444"
+  ],
+  [
+   "WRONG shared «מאזדה 3 במצב מצוין, 052-1234567, 89,000 שקלים…»",
+   "opened 4444444, expected no car"
+  ],
+  [
+   "WRONG copied and pasted «מספר רכב 44-444-44, טלפון 050-1234567, מחיר 45,000»",
+   "the field holds nothing, expected 4444444"
+  ],
+  [
+   "WRONG copied and pasted «מספר רכב 111 22 233»",
+   "the field holds nothing, expected 11122233"
+  ],
+  [
+   "WRONG copied and pasted «333–44–455»",
+   "the field holds nothing, expected 33344455"
+  ],
+  [
+   "WRONG copied and pasted «https://luchit.app/#4444444»",
+   "the field holds nothing, expected 4444444"
+  ],
+  [
+   "WRONG copied and pasted «‏33344455‏ תודה»",
+   "the field holds nothing, expected 33344455"
+  ],
+  [
+   "ok copied and pasted «קוד האימות שלך הוא 482913»",
+   "the field holds nothing, expected nothing"
+  ],
+  [
+   "ok copied and pasted «מאזדה 3 2018, 62,000 ₪, 050-1234567»",
+   "the field holds nothing, expected nothing"
+  ],
+  [
+   "pasted texts read right",
+   "2 of 7"
+  ],
+  [
+   "ads read right",
+   "2 of 5"
+  ]
+ ],
+ "opened": false,
+ "ads": 2,
+ "clips": 2
+}
