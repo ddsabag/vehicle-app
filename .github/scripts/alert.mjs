@@ -92,6 +92,7 @@ export const wfLevel = name => (n => WF_LEVELS[n] ?? WF_LEVELS[n.replace(/ \([^)
 //   family starts with one of these
 // now: true = goes out at once, quietly, whatever its level: he asked to get it when it happens
 // news: a line under "מה חדש" in the morning message (true = the headline itself, text = these words instead, for a headline that says less or more)
+// done: a to-do of his whose end is told like a problem's, in these words, so whoever renewed or pasted something hears that it is in place
 // none of these, and no problem = the owner thread's own (where() says it in one place)
 const AUTO_ZONES = { a: "לוח ההחלטות", b: "שיווק ותוכן", c: "ניסויי ניסוח", d: "הערות באפליקציה", seo: "SEO" };
 export const LABELS = {
@@ -100,7 +101,7 @@ export const LABELS = {
                            ids: { home: "דף הבית", lookup: "בדיקת רכב", magazine: "דף המגזין", applinks: "קישורי האפליקציה",
                                   privacy: "מדיניות הפרטיות", access: "הצהרת הנגישות", model: "דף דגם", sitemap: "מפת האתר", og: "תצוגה מקדימה של קישור השוואה", go: "קישורי הקמפיין (/go/)", carlink: "תצוגה מקדימה של קישור לרכב", forms: "טופסי האתר",
                                   cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },   // mixed smoke keys carry expiry ids
-  "expiry":              { he: "צריך לחדש בקרוב: {ids}", sect: "wait", ring: true, ids: { cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },
+  "expiry":              { he: "צריך לחדש בקרוב: {ids}", sect: "wait", ring: true, done: "החידוש נקלט: {ids}", ids: { cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },
   "infra":               { he: "שירותי האתר או המכסה: {ids}", sect: "fail",
                            ids: { site: "האתר", api: "שירות ההרשמה (/api)", sitemap: "מפת האתר", "quota-cf": "מכסת Cloudflare מעל 80%", "quota-brevo": "מכסת Brevo מעל 80%",
                                   ssl: "ההצפנה שמאחורי Cloudflare", edge: "הגדרות ב-Cloudflare שהשתנו", read: "בדיקה שלא הצליחה לקרוא את הנתון שלה" } },   // ssl, edge, read: infra-watch.mjs, 24.12.2026
@@ -244,7 +245,7 @@ export const LABELS = {
   "ceo:report":          { he: "הדוח החודשי של המנכ\"ל מוכן", sect: "fyi", now: true },
   "ceo:weekly":          { he: "הסקירה השבועית של המנכ\"ל מוכנה", sect: "fyi", now: true },
   // km-history.mjs (data, 24.11.2026): the private odometer archive, a step of vanished.yml
-  "km:token":            { he: "ארכיון הק\"מ: אין גישה למאגר הפרטי (הטוקן חסר או פג)", sect: "wait", ring: true },
+  "km:token":            { he: "ארכיון הק\"מ: אין גישה למאגר הפרטי (הטוקן חסר או פג)", sect: "wait", ring: true, done: "ארכיון הק\"מ: הגישה למאגר הפרטי חזרה" },
   "km:fail":             { he: "ארכיון הק\"מ לא נשמר בריצה הזאת", sect: "fail" },
   "km:done":             { he: "✅ בוצע · ארכיון הק\"מ התחיל", sect: "fyi" },
 };
@@ -325,8 +326,9 @@ export function label(key) {
   if (!f) return { he: "התראה: " + key, sect: "fyi" };
   const L = LABELS[f], id0 = String(key).split(":").slice(f.split(":").length).join(":"), id = f === "wf" ? botHe(id0) : id0;
   const say = t => (id ? t : t.replace(/: \{ids?\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id);
-  return { he: say(L.he), sect: L.sect, ...(L.now ? { now: true } : {}), ...(L.news ? { news: say(L.news === true ? L.he : L.news) } : {}) };
+  return { he: say(L.he), sect: L.sect, ...(L.now ? { now: true } : {}), ...(L.news ? { news: say(L.news === true ? L.he : L.news) } : {}), ...(L.done ? { done: L.done === true ? "טופל: " + say(L.he) : say(L.done) } : {}) };
 }
+const ends = key => { const L = label(key); return L.sect === "fail" || !!L.done; };   // is its end told?
 // does a "day" item of this key ring at once? A key without a label does: better a ring too many than a new alert nobody hears
 export function rings(key) {
   const f = family(key), r = f && LABELS[f].ring;
@@ -340,6 +342,8 @@ export function where(key, lv) {
   const L = label(key);
   return L.now ? "now" : L.sect === "fail" || L.news ? "morning" : "thread";
 }
+// what only he can do: a to-do that rings, or a problem whose cure is a key, a token or a permission of his (waiting.mjs, "מחכה לך" on Sunday)
+export const his = (key, lv) => where(key, lv) === "ring" && (label(key).sect === "wait" || /^ai:key$|:(access|token|notoken)(-|$)/.test(key));
 // one log entry; he/sc = the key's fixed headline and section (never the caller's text), so /live can list what reached Telegram
 const logEntry = (t, k, lv, a, td, sh) => { const L = label(k); return { t, k, lv, a, td, sh, he: L.he, sc: L.sect }; };
 export function routed(level, env = process.env) {
@@ -583,26 +587,27 @@ function outcomeText(rows, wf, link) {
   const at = it => ilTime(new Date(t0(it.sent) || t0(it.first))), head = `✅ בוצע · ${areaOf(rows[0][0])}`, none = "👌 לא צריך לעשות כלום.";
   if (wf) return [head, `הבוט "${botHe(wf)}" רץ שוב בהצלחה`, `ההתראה עליו נשלחה ב-${at(rows[0][1])}, וההרצה הזו עברה.`, none,
     ...cleanLinks(link).slice(0, 1).map(u => "🔗 " + u)].join("\n");
-  if (rows.length === 1) return [head, `חזר לתקין: ${label(rows[0][0]).he}`, `הבדיקה הבאה עברה. ההתראה על זה נשלחה ב-${at(rows[0][1])}.`, none].join("\n");
-  return [head, `חזרו לתקינות (${rows.length}):`, ...rows.map(([k, it]) => `• ${label(k).he} (התראה מ-${at(it)})`), none].join("\n");
+  const L = rows.map(([k]) => label(k));
+  if (rows.length === 1) return [head, L[0].done || `חזר לתקין: ${L[0].he}`, `הבדיקה הבאה עברה. ההתראה על זה נשלחה ב-${at(rows[0][1])}.`, none].join("\n");
+  return [head, `${L.some(x => x.done) ? "טופלו" : "חזרו לתקינות"} (${rows.length}):`, ...rows.map(([, it], i) => `• ${L[i].done || L[i].he} (התראה מ-${at(it)})`), none].join("\n");
 }
 // close the open items that match, outcome "fixed": one read, at most one write, 8 s, never throws. The end of a problem is in the next morning
 // message. One that was told at once (it rang, or `now`) or rang in a morning message, and was seen in the last 72 h, has its end told at once too,
-// in ONE quiet message after the write. tell "morning": only in the morning message;  tell false: nowhere, the caller says it in its own words. A to-do closes untold: whoever
-// acts on it already knows.
+// in ONE quiet message after the write. tell "morning": only in the morning message;  tell false: nowhere, the caller says it in its own words.
+// A to-do closes untold, whoever did it knows; only one whose label has `done` ends like a problem.
 async function closeItems(match, { wf = "", link = "", tell = true } = {}) {
   const env = IO.env, can = tell === true && !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
   if (isDry(env) || !env.GITHUB_TOKEN) return 0;
-  const c = new AbortController(), timer = setTimeout(() => c.abort(), ms(8000)), now = IO.now(), bad = k => label(k).sect === "fail";
-  const once = (k, it) => can && bad(k) && !!it.sent && (where(k, it.lv) !== "morning" || !!it.rang) && now - t0(it.last) <= TELL_MS;
+  const c = new AbortController(), timer = setTimeout(() => c.abort(), ms(8000)), now = IO.now();
+  const once = (k, it) => can && ends(k) && !!it.sent && (where(k, it.lv) !== "morning" || !!it.rang) && now - t0(it.last) <= TELL_MS;
   let closed = [];
   try {
     const s = await readState(c.signal);
     if (!s || !Object.entries(s.items).some(([k, it]) => it.open && match(k))) return 0;
     const w = await cas(STATE.file, x => {
       closed = Object.entries(x.items).filter(([k, it]) => it.open && match(k)).map(([k, it]) => [k, { ...it }]);   // as they were: the message says when each was told
-      for (const [k, it] of closed) Object.assign(x.items[k], { open: false, out: "fixed", outAt: iso(now), pend: null, ...(bad(k) && (!tell || once(k, it)) ? { sent: iso(now) } : {}) });
-      x.log = [...x.log, ...closed.filter(([k]) => tell && bad(k)).map(([k, it]) => logEntry(iso(now), k, it.lv, "fixed", "none", 0))].slice(-600);
+      for (const [k, it] of closed) Object.assign(x.items[k], { open: false, out: "fixed", outAt: iso(now), pend: null, ...(ends(k) && (!tell || once(k, it)) ? { sent: iso(now) } : {}) });
+      x.log = [...x.log, ...closed.filter(([k]) => tell && ends(k)).map(([k, it]) => logEntry(iso(now), k, it.lv, "fixed", "none", 0))].slice(-600);
       return closed.length ? x : null;
     }, { dl: c.signal });
     if (!w?.wrote) return 0;
@@ -661,9 +666,9 @@ export function morning(s, now) {
   const from = t0(s.hb?.toldAt) ? 0 : now - LEDGER_MS, rows = Object.entries(s.items || {}), last = t0(s.hb?.toldAt) || now - LEDGER_MS;
   const night = rows.filter(([, it]) => it.pend && it.open !== false).sort((a, b) => t0(a[1].pend) - t0(b[1].pend)), old = overdue(s, now);
   const top = new Set([...night, ...old].map(([k]) => k)), rest = rows.filter(([k, it]) => !top.has(k) && changed(it) >= from).sort((a, b) => changed(b[1]) - changed(a[1]));
-  const bad = rest.filter(([k]) => label(k).sect === "fail"), open = bad.filter(([, it]) => it.open !== false);
+  const open = rest.filter(([k, it]) => label(k).sect === "fail" && it.open !== false);
   const began = open.filter(([, it]) => !it.sent), still = open.filter(([, it]) => it.sent && now - t0(it.last) <= TELL_MS);
-  const ended = bad.filter(([, it]) => it.open === false && it.outAt && !(t0(it.sent) >= t0(it.outAt))), fresh = rest.filter(([k, it]) => label(k).news && !it.sent && !(label(k).sect === "wait" && it.open === false)).reverse();   // not a to-do that is already done
+  const ended = rest.filter(([k, it]) => ends(k) && it.open === false && it.outAt && !(t0(it.sent) >= t0(it.outAt))), fresh = rest.filter(([k, it]) => label(k).news && !it.sent && !(label(k).sect === "wait" && it.open === false)).reverse();   // not a to-do that is already done
   if (!(night.length || old.length || began.length || ended.length || fresh.length)) return null;
   const he = k => esc(label(k).he), when = v => ilTime(new Date(t0(v)));
   const seen = k => (Array.isArray(s.log) ? s.log : []).filter(e => e.k === k && !["fixed", "ring"].includes(e.a) && t0(e.t) >= last).length, times = k => (n => (n > 1 ? ` (${n} פעמים)` : ""))(seen(k));
@@ -671,9 +676,9 @@ export function morning(s, now) {
   const news = new Map();   // the same words once, with every link
   for (const [k, it] of fresh) { const t = label(k).news, x = news.get(t) || news.set(t, { n: 0, u: [] }).get(t); x.n++; x.u.push(...(it.u || []).map(u => [LINK_HE.find(([re]) => re.test(u))[1], u]).filter(([h]) => h)); }
   const faults = [...began.map(([k]) => `⏳ ${he(k)}${times(k)} · אצל השרשור האחראי`), ...still.map(([k, it]) => `⏳ ${he(k)} · עדיין פתוח, מאז ${when(it.first)}`),
-    ...ended.map(([k, it]) => `✅ ${he(k)}${times(k)} · ${it.out === "self" ? "תוקן לבד" : "נפתר"}`)], ring = night.length + old.length > 0;
+    ...ended.map(([k, it]) => (label(k).done ? `✅ ${esc(label(k).done)}` : `✅ ${he(k)}${times(k)} · ${it.out === "self" ? "תוקן לבד" : "נפתר"}`))], ring = night.length + old.length > 0;
   const text = [`<b>${ring ? "🟠 לטיפול היום" : "🔵 לידיעה"} · סיכום הבוקר</b>`,
-    night.length && part(`🔔 מחכה לך מהלילה (${night.length})`, night.map(([k, it]) => `• ${he(k)} (${hhmm(new Date(t0(it.pend)))})`), "👉 מה לעשות: בהודעה השקטה מהלילה כתוב מה צריך."),
+    night.length && part(`🔔 הגיע בלילה ועדיין פתוח (${night.length})`, night.map(([k, it]) => `• ${he(k)} (${hhmm(new Date(t0(it.pend)))})`), "👉 מה לעשות: בהודעה השקטה מהלילה כתוב מה צריך."),
     old.length && part(`⏳ פתוח כבר יותר מיממה (${old.length})`, old.map(([k, it]) => `• ${he(k)} (מאז ${when(it.first)})`), "👉 מה לעשות: לשאול בצ'אט הפרויקט מה מעכב. השרשור האחראי כבר קיבל את זה."),
     faults.length && part(`🔧 תקלות ואיך הסתיימו (${faults.length})`, faults),
     news.size && part("🆕 מה חדש", [...news].map(([t, x]) => `• ${esc(t)}${x.n > 1 ? ` (${x.n})` : ""}${x.u.map(([h, u]) => ` · <a href="${esc(u)}">${h}</a>`).join("")}`)),
@@ -1144,17 +1149,24 @@ async function selftest() {
       const st = base(), rows = m => m.state().items;
       st.items["smoke:home"] = item(DAY - 2 * H, { lv: "critical" }); st.items["infra:site"] = item(DAY - H, { lv: "critical" });   // they rang
       st.items["truth:km"] = item(DAY - 5 * H, { rang: iso(DAY - 5 * H) });   // it rang in the morning, open for more than a day
-      st.items["expiry:cert"] = item(DAY - H);   // a renewal (sect wait): closed, told to nobody
+      st.items["expiry:cert"] = item(DAY - H);   // a renewal of his: a to-do whose end is told
+      st.items["ship:notes:1.60"] = item(DAY - H); st.items["review:0a1b2c3d4e5f"] = item(DAY - H);   // other to-dos: closed, told to nobody
       st.items["pipe:web"] = item(DAY - H);   // told in the morning message
       st.items["infra:api"] = item(DAY - H, { sent: null });   // not told yet
       st.items["guard:core:a1b2c3d4"] = item(DAY - 96 * H);   // it rang four days ago
       const m = on(st);
-      ok(await resolve(["smoke:", "infra:", "truth:", "expiry:", "pipe:", "guard:"]) === 7 && Object.values(rows(m)).every(it => !it.open && it.out === "fixed" && it.outAt === iso(DAY)), "resolve closes all seven, each with its outcome");
-      ok(m.tg.length === 1 && m.tg[0].text.startsWith(`✅ בוצע · אתר\nחזרו לתקינות (3):\n• בדיקת האתר החי מצאה בעיה: דף הבית (התראה מ-${ilTime(new Date(DAY - 2 * H))})\n• `)
-        && /האתר \(התראה/.test(m.tg[0].text) && /ק״מ \(התראה/.test(m.tg[0].text), "three that rang, one message: " + m.tg[0]?.text);
+      ok(await resolve(["smoke:", "infra:", "truth:", "expiry:", "pipe:", "guard:", "ship:", "review:"]) === 9 && Object.values(rows(m)).every(it => !it.open && it.out === "fixed" && it.outAt === iso(DAY)), "resolve closes all nine, each with its outcome");
+      ok(m.tg.length === 1 && m.tg[0].text.startsWith(`✅ בוצע · אתר\nטופלו (4):\n• בדיקת האתר החי מצאה בעיה: דף הבית (התראה מ-${ilTime(new Date(DAY - 2 * H))})\n• `)
+        && /האתר \(התראה/.test(m.tg[0].text) && /ק״מ \(התראה/.test(m.tg[0].text) && /\n• החידוש נקלט: אישור האבטחה \(SSL\) \(התראה/.test(m.tg[0].text), "four that rang, one message: " + m.tg[0]?.text);
       const t = morning(m.state(), DAY + 20 * H);
       ok(t.told.map(([k]) => k).sort().join() === "guard:core:a1b2c3d4,infra:api,pipe:web" && (t.text.match(/✅/g) || []).length === 3 && !t.ring, "the other three problems end in the next morning message:\n" + t.text);
-      ok(m.state().log.filter(e => e.a === "fixed").length === 6 && schema(m.state()) === "", "one outcome entry per problem");
+      ok(m.state().log.filter(e => e.a === "fixed").length === 7 && schema(m.state()) === "", "one outcome entry for each end that is told");
+      const m1 = on({ ...base(), items: { "km:token": item(DAY - 2 * H) } });
+      ok(await resolve(["km:token", "km:fail"]) === 1 && m1.tg.length === 1 && m1.tg[0].text === `✅ בוצע · נתונים\nארכיון הק"מ: הגישה למאגר הפרטי חזרה\nהבדיקה הבאה עברה. ההתראה על זה נשלחה ב-${ilTime(new Date(DAY - 2 * H))}.\n👌 לא צריך לעשות כלום.`,
+        "whoever pasted a token hears that it is in place: " + m1.tg[0]?.text);
+      const mb = on({ ...base(), items: { "expiry:domain": item(DAY - 2 * H), "truth:km": item(DAY - 3 * H) } });
+      ok(await closeByHand(["expiry:domain", "truth:km"]) === 2 && mb.tg.length === 0 && morning(mb.state(), DAY + 20 * H).text.includes("<b>🔧 תקלות ואיך הסתיימו (2)</b>\n✅")
+        && morning(mb.state(), DAY + 20 * H).text.includes("✅ החידוש נקלט: הדומיין luchit.app\n"), "closed by hand: its end is in the morning message, in its own words");
       const m2 = on(st);
       ok(await resolve(["smoke:", "pipe:"], { tell: false }) === 2 && m2.tg.length === 0 && rows(m2)["smoke:home"].out === "fixed" && !m2.state().log.length
         && !morning(m2.state(), DAY + 20 * H).told.some(([k]) => /^(smoke|pipe):/.test(k)), "tell false: closed with the outcome, told nowhere: the caller says it");
@@ -1215,12 +1227,12 @@ async function selftest() {
       const tm = morning(many, now).text.split("\n");
       ok(tm[2].includes("(14)") && tm[3].includes("Bot 0") && tm.filter(l => l.startsWith("⏳")).length === 12 && tm.includes("ועוד 2"), "morning: at most 12 lines a part, newest first, then the rest counted");
       // the ringing parts: what waits for him from the night, and a problem open for more than a day; a problem is in one part only
-      st.items["ship:fail:access"] = item(now - 6 * H, { pend: iso(now - 6 * H) }); st.items["expiry:domain"] = item(now - 7 * H, { pend: iso(now - 7 * H), open: false, out: "fixed", outAt: iso(now - H) });
+      st.items["ship:fail:access"] = item(now - 6 * H, { pend: iso(now - 6 * H) }); st.items["review:0a1b2c3d4e5f"] = item(now - 7 * H, { pend: iso(now - 7 * H), open: false, out: "fixed", outAt: iso(now - H) });
       st.items["truth:km"] = item(now - 30 * H, { last: iso(now - 4 * H) });
       t = morning(st, now);
-      ok(t.ring === true && t.text.startsWith(["<b>🟠 לטיפול היום · סיכום הבוקר</b>", `<b>🔔 מחכה לך מהלילה (1)</b>\n• העלאה ל-Alpha נכשלה: אין גישה ל-Google Play (${hhmm(new Date(now - 6 * H))})\n👉 מה לעשות: בהודעה השקטה מהלילה כתוב מה צריך.`,
+      ok(t.ring === true && t.text.startsWith(["<b>🟠 לטיפול היום · סיכום הבוקר</b>", `<b>🔔 הגיע בלילה ועדיין פתוח (1)</b>\n• העלאה ל-Alpha נכשלה: אין גישה ל-Google Play (${hhmm(new Date(now - 6 * H))})\n👉 מה לעשות: בהודעה השקטה מהלילה כתוב מה צריך.`,
         `<b>⏳ פתוח כבר יותר מיממה (1)</b>\n• בדיקת הנתונים היומית מצאה פער מול משרד התחבורה: ק״מ (מאז ${ilTime(new Date(now - 30 * H))})\n👉 מה לעשות: לשאול בצ'אט הפרויקט מה מעכב. השרשור האחראי כבר קיבל את זה.`,
-        "<b>🔧 תקלות ואיך הסתיימו (4)</b>\n"].join("\n\n")) && !t.text.includes("👌") && !t.text.includes("הדומיין"), "morning: it rings, the ringing parts first:\n" + t.text);
+        "<b>🔧 תקלות ואיך הסתיימו (4)</b>\n"].join("\n\n")) && !t.text.includes("👌") && !t.text.includes("ביקורת"), "morning: it rings, the ringing parts first:\n" + t.text);
       // the first message ever looks one day back: what came before was told in the old way
       const st1 = base(); delete st1.hb.toldAt; st1.items["pipe:web"] = item(now - 3 * H, { sent: null }); st1.items["mention:old"] = item(now - 50 * H, { lv: "summary", sent: null });
       ok(morning(st1, now).told.map(([k]) => k).join() === "pipe:web", "morning: the first one takes only the last day");
@@ -1376,6 +1388,9 @@ async function selftest() {
     ok(c.code === 0 && c.last === "ALERT_DONE held 1" && c.out[0] === "alert guard:break:a1b2c3d4 day -> held" && c.m.tg.length === 0, "cli: held for the morning message " + c.out);
     c = await runCli(["send", "day", "guard:break:a1b2c3d4", "--today", "loud", "--text", "x"], { put: [403] });
     ok(c.code === 0 && c.last === "ALERT_LEGACY" && c.m.tg.length === 0, "cli: a held one that was not written down -> ALERT_LEGACY");
+    ok(["expiry:cert", "review:0a1b2c3d4e5f", "seo-auto:blocked:a1b2c3d", "nl:draft:x", "prod:wait:130", "social:remind:x", "km:token", "ai:key", "ship:fail:access", "listing:fail:access", "safety:fail:access", "prod:fail:access",
+      "social:fail:token-instagram", "social:fail:notoken-facebook"].every(k => his(k, "day")) && !["prod:halt:130", "prod:fail:promote", "wf:Production", "wf:Alert daily", "guard:core:a", "auto:revert:b", "catalog", "ship:done:1.60", "stl:review", "truth:km", "no-label"].some(k => his(k, "day"))
+      && !his("prod:wait:130", "summary") && !his("smoke:home", "critical"), "what waits for his own hand");
     for (const [argv, want] of [[["day", "expiry:domain"], "ring"], [["critical", "catalog"], "ring"], [["day", "ceo:weekly:2026-12-20"], "now"], [["summary", "mag:pub:x"], "morning"], [["day", "catalog"], "thread"],
       [["wf", "Production"], "ring"], [["wf", "Magazine (data)", "--of", "Magazine"], "morning"], [["wf", "Competitor check (23 4 1 * *)"], "morning"]]) {
       c = await runCli(["where", ...argv]);
@@ -1497,13 +1512,13 @@ async function selftest() {
       const st = { ...base(), hb: hb() };
       st.items["ship:fail:access"] = item(T0 - 4 * H, { pend: iso(T0 - 4 * H) });   // rang quietly in the night, and still waits
       st.items["old:x"] = { ...item(T0 - 22 * 864e5), open: false };
-      st.items["expiry:domain"] = item(T0 - 5 * H, { pend: iso(T0 - 5 * H), open: false, out: "fixed", outAt: iso(T0 - 5 * H + 12e4) });   // closed two minutes later: nothing to ring for
+      st.items["review:0a1b2c3d4e5f"] = item(T0 - 5 * H, { pend: iso(T0 - 5 * H), open: false, out: "fixed", outAt: iso(T0 - 5 * H + 12e4) });   // closed two minutes later: nothing to ring for
       st.items["truth:specs"] = item(T0 - 30 * H, { last: iso(T0 - 3 * H) });   // open for more than a day
       const m = net({ state: st });
       let d = await runCli(["daily"], { m, env: SCHED, now: T0 });
       const s1 = m.state();
-      ok(d.code === 0 && m.tg.length === 1 && m.tg[0].disable_notification === false && m.tg[0].parse_mode === "HTML" && m.tg[0].text.includes("מחכה לך מהלילה (1)</b>\n• העלאה ל-Alpha נכשלה: אין גישה ל-Google Play (04:20)")
-        && m.tg[0].text.includes("⏳ פתוח כבר יותר מיממה (1)") && !m.tg[0].text.includes("הדומיין") && d.out.includes("morning message sent, ringing: 1 from the night, 1 open for more than a day, 0 more, 0 news"), "daily: one ringing morning message, without what closed in the night " + d.out);
+      ok(d.code === 0 && m.tg.length === 1 && m.tg[0].disable_notification === false && m.tg[0].parse_mode === "HTML" && m.tg[0].text.includes("הגיע בלילה ועדיין פתוח (1)</b>\n• העלאה ל-Alpha נכשלה: אין גישה ל-Google Play (04:20)")
+        && m.tg[0].text.includes("⏳ פתוח כבר יותר מיממה (1)") && !m.tg[0].text.includes("ביקורת") && d.out.includes("morning message sent, ringing: 1 from the night, 1 open for more than a day, 0 more, 0 news"), "daily: one ringing morning message, without what closed in the night " + d.out);
       ok(s1.items["ship:fail:access"].pend === null && s1.items["truth:specs"].rang === iso(T0) && s1.log.filter(e => e.a === "ring").length === 2 && !s1.items["old:x"] && s1.hb.daily === "2026-10-20" && s1.hb.tgOkAt
         && s1.hb.toldAt === iso(T0) && schema(s1) === "", "daily: the pointer cleared, the ring written down, pruned, claimed");
       ok(!!m.files["heartbeat.json"] && J(m.files["heartbeat.json"].text).t, "daily: heartbeat written");
