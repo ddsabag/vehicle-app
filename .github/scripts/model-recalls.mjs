@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
+import {REC_RULE} from "./page-words.mjs";
 
 const num = v => Number(String(v).replace(/,/g, ""));
 const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9\u0590-\u05FF]/g, "");
@@ -19,7 +20,7 @@ export async function loadMatcher(dir = ".github/scripts", html = "index.html") 
   try {
     if (fs.existsSync(`${dir}/app-matcher.mjs`)) {
       const a = (await import(pathToFileURL(path.resolve(dir, "app-matcher.mjs")).href)).appMatcher(html);
-      return {kind: "app-matcher.mjs", extra: true, match: (rows, v, models) => a.matchModelRecalls(rows, v, models, null), brandModels: a.brandModels};
+      return {kind: "app-matcher.mjs", extra: true, match: (rows, v, models, w = null) => a.matchModelRecalls(rows, v, models, w), brandModels: a.brandModels};
     }
     const src = fs.readFileSync(html, "utf8"), part = k => {
       const i = src.indexOf(k); if (i < 0) throw new Error("not in index.html: " + k);
@@ -47,22 +48,47 @@ export function makerFiles(root = ROOT(), extra = false) {
   };
 }
 
+// the same campaign under two recall numbers has the same key: the year, the text (letters and digits only) and the build years
+const campaign = (r, from, to) => [r.SHNAT_RECALL, clean(r.TEUR_TAKALA).replace(/[^\p{L}\p{N}]+/gu, ""), from, to].join("|");
+
+// every recall published for each maker, newest first: Map of the list's own maker name (TOYOTA, FIAT PROFESSIONAL) -> rows with from / to.
+// The register has several codes for one maker (one per production country) and every code's file repeats the same rows, so a number counts once
+export function recallsByMaker(root = ROOT()) {
+  const meta = catMeta(root), out = new Map(); if (!meta || !haveRecalls(root)) return out;
+  const read = makerFiles(root), ids = new Set(), keys = new Set();
+  for (const cd of Object.keys(meta.makers)) for (const r of read(cd) || []) {
+    const mk = clean(r.TOZAR_TEUR), from = recallYear(r.BUILD_BEGIN_A), to = recallYear(r.BUILD_END_A), id = mk + "|" + r.RECALL_ID, k = mk + "|" + campaign(r, from, to);
+    if (!mk || ids.has(id)) continue; ids.add(id);
+    if (keys.has(k)) continue; keys.add(k);
+    (out.get(mk) || out.set(mk, []).get(mk)).push({...r, from, to});
+  }
+  for (const a of out.values()) a.sort(newestFirst);
+  return out;
+}
+const newestFirst = (a, b) => (num(b.SHNAT_RECALL) || 0) - (num(a.SHNAT_RECALL) || 0) || (num(b.RECALL_ID) || 0) - (num(a.RECALL_ID) || 0);
+
 // cds: the maker codes of the model's rows; names: its commercial names as registered (COROLLA, COROLLA HSD SDN); lo/hi: the page's vintages;
 // make: the registry maker name (טויוטה יפן); models: every model name of the brand, normalised (the matcher keeps a short name only when the
 // brand has no model of exactly that name); M: loadMatcher(); read: cd -> rows
-export function recallsFor({cds, names, lo, hi, make = "", models = null}, M, read) {
+// cars: the model's real cars ({cd, v, w}, pages.mjs carsOf). With them (and the full matcher) a recall counts when it fits one of them: without the engine
+// and the drive the list took recalls of another version (the Outlander PHEV's on the Outlander), and missed ones written by the model code
+export function recallsFor({cds, names, lo, hi, make = "", models = null, cars = null}, M, read) {
   const seen = new Map(), ids = new Set();
   for (const cd of cds) {
     const rows = read(cd); if (!rows) continue;
-    for (const n of names) for (const r of M.match(rows, {kinuy_mishari: n, degem_nm: "", shnat_yitzur: "", tozeret_nm: make}, models)) {
+    const own = M.extra && cars ? cars.filter(c => String(c.cd) === String(cd)) : [], hits = new Set();
+    if (own.length) { for (const c of own) for (const r of M.match(rows, c.v, models, c.w)) if (r.fits !== false) hits.add(r); }
+    else for (const n of names) for (const r of M.match(rows, {kinuy_mishari: n, degem_nm: "", shnat_yitzur: "", tozeret_nm: make}, models)) hits.add(r);
+    for (const r of hits) {
       const from = recallYear(r.BUILD_BEGIN_A), to = recallYear(r.BUILD_END_A);
       if (from && to && (to < lo || from > hi)) continue;   // built outside the vintages on the page
-      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once
-      const k = [r.SHNAT_RECALL, clean(r.TEUR_TAKALA), from, to].join("|");
+      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once,
+      // also when the two texts differ only in a full stop or a space
+      const k = campaign(r, from, to);
       if (!seen.has(k) && !ids.has(r.RECALL_ID)) { seen.set(k, {...r, from, to}); ids.add(r.RECALL_ID); }
     }
   }
-  return [...seen.values()].sort((a, b) => (num(b.SHNAT_RECALL) || 0) - (num(a.SHNAT_RECALL) || 0) || (num(b.RECALL_ID) || 0) - (num(a.RECALL_ID) || 0));
+  return [...seen.values()].sort(newestFirst);
 }
 
 // what pages.mjs calls: {build({cds, names, lo, hi, make, label, name}) -> html, kind} or {why}. brandOf maps a registry maker name to the page's
@@ -78,16 +104,33 @@ export async function recallBuilder({root = ROOT(), brandOf = n => n, fallbackMa
     for (const x of meta ? Object.values(meta.makers) : fallbackMakers) { const l = brandOf(x.n), set = by.get(l) || by.set(l, new Set()).get(l); for (const n of x.m || []) set.add(norm(n)); }
     modelsOf = (make, label) => by.get(label) || null;
   }
-  return {kind: M.kind, build: ({cds, names, lo, hi, make, label, name}) => recallSection(recallsFor({cds, names, lo, hi, make, models: modelsOf(make, label)}, M, read), name)};
+  return {kind: M.kind, build: ({cds, names, lo, hi, make, label, name, cars}) => recallSection(recallsFor({cds, names, lo, hi, make, models: modelsOf(make, label), cars}, M, read), name)};
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const clean = s => String(s || "").replace(/\s+/g, " ").trim();
 // the ministry's field holds 120 characters, so a long description arrives cut mid-word: end it at the last whole word with "…"
 export const CAP = 119;
-const cut = s => { s = clean(s).slice(0, CAP + 1); if (s.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
+// a few descriptions were typed with the brackets the wrong way round ("שיחות חירום ) E-CALL( אשר"): turned back, only when every bracket has its pair
+export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); return b >= 0 && a > b && s.split("(").length === s.split(")").length ? s.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : s; };
+// spaces the way they are written: none before a full stop or a comma, one on the outer side of a bracket ("התנגשות(FCM)המערכת")
+const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
+const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(raw)); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
+
+// one recall as a list line; models: its model names in front of the build years, for a list that covers a whole maker
+export const recallItem = (r, models = "") => {
+  const s = sys(r), what = cut(r.TEUR_TAKALA) || "ללא תיאור", how = clean(r.OFEN_TIKUN);
+  const built = r.from && r.to ? (r.from === r.to ? `יוצרו ב-${r.from}` : `יוצרו ${r.from} עד ${r.to}`) : "";
+  const meta = [models, built, how ? `טיפול: ${how}` : ""].filter(Boolean).join(" · ");
+  return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
+};
+// the model names of one row (COROLLA,AVENSIS) as a reader sees them: the first four, then a count
+export const recallModels = r => {
+  const a = [...new Set(clean(r.DEGEM).split(",").map(x => x.trim().replace(/^(\d{1,2}) CX$/, "CX-$1")).filter(Boolean))];
+  return a.slice(0, 4).join(", ") + (a.length > 4 ? ` ועוד ${a.length - 4}` : "");
+};
 
 export function recallSection(rows, name) {
   if (!rows.length) return "";
@@ -95,18 +138,13 @@ export function recallSection(rows, name) {
   const by = new Map(); for (const r of rows) { const s = sys(r); if (s) by.set(s, (by.get(s) || 0) + 1); }
   const top = [...by.entries()].sort((a, b) => b[1] - a[1]).filter(([, n]) => n >= 2).slice(0, 2).map(([s]) => s);
   const n = rows.length, first = Math.min(...rows.map(r => Number(r.SHNAT_RECALL)).filter(Boolean));
-  const intro = `${n === 1 ? "משרד התחבורה פרסם ריקול אחד" : `משרד התחבורה פרסם ${n} ריקולים`} שמתאימים לשם הדגם ${esc(name)}` +
+  const intro = `${n === 1 ? "משרד התחבורה פרסם ריקול אחד" : `משרד התחבורה פרסם ${n} ריקולים`} ${n === 1 ? "שמתאים" : "שמתאימים"} לשם הדגם ${esc(name)}` +
     (yrs.length ? (lo === hi ? `, לרכבים שיוצרו ב-${lo}` : `, לרכבים שיוצרו בשנים ${lo} עד ${hi}`) : "") + (first ? ` (הראשון פורסם ב-${first})` : "") + "." +
     (top.length ? ` ${top.length === 1 ? `התחום שחוזר הכי הרבה: ${esc(top[0])}.` : `התחומים שחוזרים הכי הרבה: ${esc(top[0])} ו${esc(top[1])}.`}` : "");
-  const li = rows.slice(0, SHOW).map(r => {
-    const s = sys(r), what = cut(r.TEUR_TAKALA) || "ללא תיאור", how = clean(r.OFEN_TIKUN);
-    const built = r.from && r.to ? (r.from === r.to ? `יוצרו ב-${r.from}` : `יוצרו ${r.from} עד ${r.to}`) : "";
-    const meta = [built, how ? `טיפול: ${how}` : ""].filter(Boolean).join(" · ");
-    return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
-  }).join("");
-  return `<h2>ריקולים שפורסמו ל${esc(name)}</h2><p>${intro}</p><ul class="g">${li}</ul>` +
-    (n > SHOW ? `<p class="muted">ועוד ${n - SHOW} ריקולים מוקדמים יותר.</p>` : "") +
-    `<p class="muted">לפי רשימת הריקולים של משרד התחבורה, לפי שם הדגם ושנות הייצור. ריקול הוא תיקון שהיבואן מבצע בדרך כלל ללא עלות. ריקול לדגם לא אומר שרכב מסוים כלול בו: זה תלוי בתאריך הייצור ולפעמים במספר השלדה. בבדיקה לפי מספר רישוי רואים אם נשאר לרכב עצמו ריקול פתוח.</p>`;
+  const li = rows.slice(0, SHOW).map(r => recallItem(r)).join("");
+  return `<h2>ריקולים שפורסמו ל${/^[A-Za-z0-9]/.test(name) ? "-" : ""}${esc(name)}</h2><p>${intro}</p><ul class="g">${li}</ul>` +
+    (n > SHOW ? `<p class="muted">${n - SHOW === 1 ? "ועוד ריקול אחד מוקדם יותר" : `ועוד ${n - SHOW} ריקולים מוקדמים יותר`}.</p>` : "") +
+    `<p class="muted">לפי רשימת הריקולים של משרד התחבורה, לפי שם הדגם ושנות הייצור. ריקול לדגם לא אומר שרכב מסוים כלול בו: זה תלוי בתאריך הייצור ולפעמים במספר השלדה. בבדיקה לפי מספר רישוי רואים אם נשאר לרכב עצמו ריקול פתוח. ${REC_RULE} ריקול חדש יותר בודקים באתר היבואן, והתיקון בדרך כלל ללא עלות.</p>`;
 }
 
 if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.argv[2] === "selftest") {
@@ -130,6 +168,18 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   const twin = recallsFor({cds: [1], names: ["COROLLA"], lo: 2015, hi: 2026, make: "טויוטה יפן", models: brand}, M, () => twinRows);
   ok(twin.length === 2, "one campaign under two numbers counts once, other build years stay: " + twin.map(r => r.RECALL_ID));
   ok(ids[0] === 6 && ids.at(-1) === 2, "newest first");
+  {
+    const dir = fs.mkdtempSync("/tmp/mk-"); fs.mkdirSync(dir + "/r");
+    fs.writeFileSync(dir + "/meta.json", JSON.stringify({makers: {1: {n: "טויוטה יפן"}, 2: {n: "טויוטה טורקיה"}}}));
+    for (const cd of [1, 2]) fs.writeFileSync(`${dir}/r/${cd}.json`, JSON.stringify({rows: twinRows}));
+    const mk = recallsByMaker(dir).get("TOYOTA") || [];
+    ok(mk.length === 2, "a maker's list: the same rows under two codes, and one campaign under two numbers, count once: " + mk.map(r => r.RECALL_ID));
+    ok(recallsByMaker("/nonexistent-cat-data").size === 0, "no recall files: an empty list, never a throw");
+    ok(cut("הבקרה עלולה להשחיר .") === "הבקרה עלולה להשחיר." && cut("סכנת התנגשות(FCM)המערכת") === "סכנת התנגשות (FCM) המערכת" && cut("א ".repeat(40) + "מילה , " + "ב".repeat(60)).endsWith("מילה…"), "spaces in a description, and a cut one still ends with …");
+    ok(brackets("שיחות חירום ) E-CALL( אשר") === "שיחות חירום (E-CALL) אשר" && brackets("א (ב) ג") === "א (ב) ג" && brackets("1) א (ב) ג") === "1) א (ב) ג", "brackets typed the wrong way round");
+    ok(recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}) === "CX-3, COROLLA, A, B ועוד 1", "model names: " + recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}));
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
   const html = recallSection(rows, "טויוטה קורולה (COROLLA)");
   ok(html.includes("<h2>ריקולים שפורסמו לטויוטה קורולה (COROLLA)</h2>") && html.includes("3 ריקולים") && html.includes("2018 עד 2022"), "heading and summary");
   ok(!html.includes("<a ") && !/href=/.test(html), "no links (21-day rule)");
