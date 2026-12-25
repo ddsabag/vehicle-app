@@ -1,0 +1,306 @@
+{
+ "label": "api31-v141",
+ "runs": [
+  {
+   "name": "1-old-day1",
+   "day": "2026-12-28_10:30_1_IST",
+   "job": "/9",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [
+    [
+     "טיפול לרכב 44-444-44 בעוד כחודש",
+     "הרכב של אמא: מועד הטיפול הבא לפי תיק הרכב: 20.1.2027. כדאי לתאם מראש."
+    ],
+    [
+     "הטסט לרכב 44-444-44 פג בעוד 25 ימים",
+     "הרכב של אמא: תוקף הרישיון עד 22.1.2027. כדאי לחדש מראש: טסט ותשלום האגרה."
+    ]
+   ],
+   "posted": 2,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444"
+   ],
+   "wrote": [
+    "svc_4444444: undefined -> [\"2027-01-20|30\"]",
+    "test_4444444: undefined -> \"2027-01-22|30\"",
+    "next_car: undefined -> \"0\""
+   ]
+  },
+  {
+   "name": "2-old-day2",
+   "day": "2026-12-29_10:30_2_IST",
+   "job": "/9",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [
+    [
+     "ביטוח לרכב 44-444-44 פג בעוד 23 ימים",
+     "הרכב של אמא: התוקף שרשמתם בתיק הרכב: 21.1.2027. כדאי לחדש מראש."
+    ]
+   ],
+   "posted": 1,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444"
+   ],
+   "wrote": [
+    "docs_4444444: undefined -> [\"ביטוח|2027-01-21|30\"]",
+    "mods_4444444: undefined -> \"0|0|0|0\"",
+    "active_4444444: undefined -> \"true\"",
+    "owners_4444444: undefined -> \"2\""
+   ]
+  },
+  {
+   "name": "3-new-not-opened",
+   "day": "2026-12-30_10:30_3_IST",
+   "job": "/9",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [],
+   "posted": 0,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444"
+   ],
+   "wrote": []
+  },
+  {
+   "name": "6-new-opened",
+   "day": "2026-12-31_10:30_4_IST",
+   "job": "/16",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [],
+   "posted": 0,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444"
+   ],
+   "wrote": []
+  },
+  {
+   "name": "7-new-news",
+   "day": "2027-01-07_10:30_4_IST",
+   "job": "/16",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [
+    [
+     "בעלות חדשה לרכב 44-444-44",
+     "הרכב של אמא: נרשמה בעלות חדשה ברכב."
+    ],
+    [
+     "ריקול שלא תוקן ברכב 44-444-44",
+     "הרכב של אמא: עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות. כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות."
+    ]
+   ],
+   "posted": 2,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444"
+   ],
+   "wrote": [
+    "recalls_seen_4444444: undefined -> [\"99901\"]",
+    "recalls_4444444: undefined -> [\"99901\"]",
+    "owners_4444444: \"2\" -> \"3\""
+   ]
+  },
+  {
+   "name": "8-new-after-news",
+   "day": "2027-01-08_10:30_5_IST",
+   "job": "/16",
+   "force0": "Running job [FORCED]",
+   "ran": true,
+   "told": [],
+   "posted": 0,
+   "bySystem": [],
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444"
+   ],
+   "wrote": []
+  }
+ ],
+ "bad": [],
+ "notes": [
+  "com.google.android.gms.measurement.prefs.xml: <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <boolean name=\"measurement_enabled_from_api\" value=\"false\" /> <long name=\"first_open_time\" value=\"1798360205856\" /> <long name=\"session_id\" value=\"1798360206\" /> <boolean name=\"app_backgrounded\" value=\"false\" /> <long name=\"health_monito -> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <boolean name=\"measurement_enabled_from_api\" value=\"false\" /> <long name=\"first_open_time\" value=\"1798360205856\" /> <long name=\"session_id\" value=\"1798360206\" /> <boolean name=\"app_backgrounded\" value=\"false\" /> <long name=\"health_monito"
+ ],
+ "sdk": 31,
+ "webview": "Current WebView package (name, version): (com.google.android.webview, 91.0.4472.114)",
+ "zone": "2026-12-25_11:03_5_IST",
+ "from": "1.41.0",
+ "statsOld": {
+  "app": "false",
+  "counter": "false",
+  "crashes": "none"
+ },
+ "installed": "versionCode=201 minSdk=26 targetSdk=36 versionName=1.41.0-d0ac939",
+ "jobAfterUpgrade": "{\"ns\":\"\",\"id\":\"9\"}",
+ "marksAfterUpgrade": "the same",
+ "to": "1.42.0",
+ "found": [
+  [
+   "no broken word on the first screen",
+   true,
+   ""
+  ],
+  [
+   "the first screen knows the person: a car checked before is on it",
+   true,
+   ""
+  ],
+  [
+   "dark, as chosen",
+   true,
+   ""
+  ],
+  [
+   "no broken word on my cars",
+   true,
+   ""
+  ],
+  [
+   "the nickname is in my cars",
+   true,
+   ""
+  ],
+  [
+   "both saved cars are there, and the one only checked is not among them",
+   true,
+   ""
+  ],
+  [
+   "the licence that is about to end is told in my cars",
+   true,
+   ""
+  ],
+  [
+   "no broken word on the car's page",
+   true,
+   ""
+  ],
+  [
+   "the nickname is on the car's page",
+   true,
+   ""
+  ],
+  [
+   "no broken word on the car's file",
+   true,
+   ""
+  ],
+  [
+   "the service is in the file",
+   true,
+   ""
+  ],
+  [
+   "its note too",
+   true,
+   ""
+  ],
+  [
+   "the reading is in the file",
+   true,
+   ""
+  ],
+  [
+   "the policy and its date are in the file",
+   true,
+   ""
+  ],
+  [
+   "the papers are listed",
+   true,
+   ""
+  ],
+  [
+   "no broken word on the purchase tab",
+   true,
+   ""
+  ],
+  [
+   "the purchase list keeps the step that was marked",
+   true,
+   ""
+  ],
+  [
+   "no broken word on the settings",
+   true,
+   ""
+  ],
+  [
+   "the settings are the person's own",
+   true,
+   ""
+  ],
+  [
+   "no broken word on the alerts",
+   true,
+   ""
+  ],
+  [
+   "the alerts are as the person set them",
+   true,
+   ""
+  ]
+ ],
+ "firstStart": {
+  "gone": [],
+  "changed": [
+   "ls.savedVehicles.0.checked: 1798360252650 -> 1798626606912",
+   "ls.savedVehicles.1.checked: 1798360226787 -> 1798626606863",
+   "idb.luchitKeep.kv.\"savedVehicles\": \"[{\\\"plate\\\":\\\"11122233\\\",\\\"title\\\":\\\"מאזדה CX-5\\\",\\\"sub\\\":\\\"2020 · SUN · אדום\\\",\\\"at\\\":1798360252650,\\\"reg\\\":\\\"active\\\",\\\"tokef\\\":\\\"2027-07-15\\\",\\\"mivchan\\\":\\\"2026-07-20\\\",\\\"recalls\\\":0,\\\"recIds\\\":[],\\\"checked\\\":179836025265"
+  ],
+  "added": [
+   "ls.savedVehicles.0.t1 = \"\"",
+   "ls.savedVehicles.0.next = 0",
+   "ls.savedVehicles.1.t1 = \"\"",
+   "ls.savedVehicles.1.next = 0",
+   "ls.coh.r = 1"
+  ]
+ },
+ "afterWalk": {
+  "gone": [],
+  "changed": [
+   "ls.carSnaps.4444444.t: 1798360226799 -> 1798626620284",
+   "ls.lookups: 3 -> 5",
+   "ls.savedVehicles.0.checked: 1798360252650 -> 1798626606912",
+   "ls.savedVehicles.1.checked: 1798360226787 -> 1798626606863",
+   "ls.recentPlates.1: \"11122233\" -> \"4444444\"",
+   "ls.recentPlates.2: \"4444444\" -> \"11122233\"",
+   "idb.luchitKeep.kv.\"savedVehicles\": \"[{\\\"plate\\\":\\\"11122233\\\",\\\"title\\\":\\\"מאזדה CX-5\\\",\\\"sub\\\":\\\"2020 · SUN · אדום\\\",\\\"at\\\":1798360252650,\\\"reg\\\":\\\"active\\\",\\\"tokef\\\":\\\"2027-07-15\\\",\\\"mivchan\\\":\\\"2026-07-20\\\",\\\"recalls\\\":0,\\\"recIds\\\":[],\\\"checked\\\":179836025265"
+  ],
+  "added": [
+   "ls.carSnaps.4444444.D.kmOdd = null",
+   "ls.carSnaps.4444444.D.noInstr = false",
+   "ls.carSnaps.4444444.D.noPast = false",
+   "ls.savedVehicles.0.t1 = \"\"",
+   "ls.savedVehicles.0.next = 0",
+   "ls.savedVehicles.1.stlCar.on = \"2019-5\"",
+   "ls.savedVehicles.1.t1 = \"2022-03\"",
+   "ls.savedVehicles.1.next = 0",
+   "ls.savedVehicles.1.hold = \"\"",
+   "ls.coh.r = 1"
+  ]
+ },
+ "statsNew": {
+  "app": "false",
+  "counter": "false",
+  "crashes": "none"
+ },
+ "crashes": 0,
+ "verdict": "CLEAN"
+}
