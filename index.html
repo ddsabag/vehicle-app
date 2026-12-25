@@ -5054,7 +5054,7 @@ function tabOverview(D){
     D.isCancelled && ["סיבה", e(GONE_WHY.get(String(v.bitul_nm || "").trim()) || v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
-  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי לשנת 2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
+  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי שבתוקף מ-1.4.2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
     + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : "")));
 
   html.push(fileCta(D));
