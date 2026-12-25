@@ -10,7 +10,7 @@
 //   - an event or a parameter lost on the way without a word: an event worker/api does not forward, a name GA4 and Firebase keep for
 //     themselves, a parameter past the app's 8th or the website's 10th entry (src and camp count), a name outside the rules, a number
 //     from 10000, a text over 40 characters (the website cuts it at 40 and the app at 60: one value would reach GA4 as two)
-//   - the same event with the same parameters twice in one step
+//   - the same event with the same parameters twice in one step (a step that opens the page again is judged load by load: each opening is a visit)
 //   - anything sent while analytics is off, or after the switch in settings is turned off
 //   - an event the dashboard or a report reads that nothing sends any more (the reverse of ga4-admin.mjs's contract)
 // Warnings: an event one platform sends for the same steps and the other does not (unless it belongs to one platform by nature), an
@@ -109,14 +109,14 @@ const APP_URL = "https://appassets.androidplatform.net/assets/index.html", WEB_U
 async function walk(browser, dev, st, J, o = {}) {
   const run = `${J.name}/${st}/${dev.id}${o.off ? "/analytics-off" : ""}`, app = dev.ua === "app";
   const ctx = await browser.newContext({ viewport: { width: dev.w, height: dev.h }, deviceScaleFactor: 1, isMobile: dev.w < 900, hasTouch: dev.w < 900, locale: "he-IL", userAgent: UA[dev.ua], serviceWorkers: "block" });
-  const cur = { step: "load" }, steps = [], net = { offline: false }, pending = new Set(), beacons = [], hosts = new Set();
+  const cur = { step: "load" }, steps = [], net = { offline: false }, pending = new Set(), beacons = [], hosts = new Set(); let load = 0;
   await ctx.route(/^https?:\/\//, (r) => {
     const u = new URL(r.request().url());
     if (net.offline) { if (u.pathname === "/api/e") beacons.push({ step: cur.step, body: r.request().postData() || "", out: { offline: true } }); return r.abort("internetdisconnected"); }
     if (/(^|\.)data\.gov\.il$/.test(u.hostname)) return govRoute(r, J.gov);
     if (u.hostname === "luchit.app" && u.pathname === "/api/e") {
-      const req = r.request(), step = cur.step;
-      const p = (async () => { const body = req.postData() || "", headers = await req.allHeaders(); beacons.push({ step, body, out: await viaWeb(body, headers) }); await r.fulfill({ status: 204, body: "" }); })().catch((e) => add("block", "error", run, step, "a beacon could not be followed: " + e.message.slice(0, 120)));
+      const req = r.request(), step = cur.step, at = load;
+      const p = (async () => { const body = req.postData() || "", headers = await req.allHeaders(); beacons.push({ step, load: at, body, out: await viaWeb(body, headers) }); await r.fulfill({ status: 204, body: "" }); })().catch((e) => add("block", "error", run, step, "a beacon could not be followed: " + e.message.slice(0, 120)));
       pending.add(p); p.finally(() => pending.delete(p));
       return p;
     }
@@ -136,12 +136,13 @@ async function walk(browser, dev, st, J, o = {}) {
   }, { ls: { homeSheet: "1", ...(STATES[st] || {}), ...(J.ls || {}) }, app, bridge: BRIDGE, off: !!o.off });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => add("block", "error", run, cur.step, "page error: " + e.message.slice(0, 160)));
+  page.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) load++; });
   const flush = async () => {
     await page.waitForTimeout(350);
     for (let i = 0; i < 20 && pending.size; i++) await Promise.race([Promise.allSettled([...pending]), page.waitForTimeout(500)]);
     const raw = app ? await page.evaluate(() => window.__ev.splice(0)).catch(() => []) : [];
     const ev = app ? raw.map(([name, json]) => ({ name, raw: (() => { try { return JSON.parse(json || "{}"); } catch { return {}; } })(), json, ...viaApp(name, json) }))
-      : beacons.splice(0).map((b) => { let j = {}; try { j = JSON.parse(b.body); } catch {} return { name: j.n, raw: j.p || {}, json: JSON.stringify(j.p || {}), step: b.step, web: b.out }; });
+      : beacons.splice(0).map((b) => { let j = {}; try { j = JSON.parse(b.body); } catch {} return { name: j.n, raw: j.p || {}, json: JSON.stringify(j.p || {}), step: b.step, load: b.load, web: b.out }; });
     return ev;
   };
   let off = false;
@@ -190,7 +191,7 @@ function judge(R) {
           Object.entries(e.raw).forEach(([k, v], i) => { if (!(k in fwd) && !personal(v)) add("block", "lost", R.run, step, `the website drops ${e.name}.${k}: ${webReason(k, v, i)}`); });
         }
       }
-      const key = e.name + " " + e.json;
+      const key = (e.load || 0) + " " + e.name + " " + e.json;
       if (seen.has(key)) add("block", "twice", R.run, step, `${e.name} twice in one step with the same parameters (${e.json.slice(0, 120)}): one action, one event`);
       seen.set(key, 1);
     }
@@ -200,7 +201,8 @@ function judge(R) {
 }
 
 // ---- events that belong to one platform by nature, so the other does not send them for the same steps
-const ONLY_WEB = { web_visit: "a visit to the website (the app counts first_open and app_return)", link_landing: "a visit that came by a link (the app: link_open from MainActivity)", home_open: "the website opened from the home screen", web_hint_click: "the website's hint to install the app", web_install_prompt: "the website's install prompt", web_install_click: "the website's install button" };
+const ONLY_WEB = { web_visit: "a visit to the website (the app counts first_open and app_return)", link_landing: "a visit that came by a link (the app: link_open from MainActivity)", home_open: "the website opened from the home screen", web_hint_click: "the website's hint to install the app", web_install_prompt: "the website's install prompt", web_install_click: "the website's install button",
+  plate_try: "a number that somebody began to type, or an empty or short one that was pressed (worker/api adds the kind of phone)" };
 const ONLY_APP = { app_return: "the app opened again after a day", first_save: "the install cohort's first saved car", update_prompt: "the in-app update", update_start: "the in-app update", update_done: "the in-app update",
   alert_kind: "a kind of phone alert switched on or off (phone alerts are the app's)", alerts_toggle: "a car's phone alerts switched on or off (phone alerts are the app's)" };
 ONLY_WEB.home_sheet = "on an iPhone, once after a car is saved: how to put the website on the home screen (no app for iPhone)";
