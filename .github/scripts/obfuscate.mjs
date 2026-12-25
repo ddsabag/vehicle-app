@@ -3,7 +3,8 @@
 import fs from "node:fs";
 import {minify} from "terser";
 
-const src = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+// the year beside © is the year of the build, as web-build.mjs writes it for the site
+const src = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8").replace(/© 20\d\d(?= (?:לוחית|כל הזכויות|Dudu))/g, `© ${new Date().getFullYear()}`);
 const parts = src.split(/(<script>[\s\S]*?<\/script>)/g);
 let before = 0, after = 0;
 const out = [];

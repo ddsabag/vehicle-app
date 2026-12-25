@@ -4,7 +4,8 @@ name: Magazine unpublish
 # Worker changes). magazine-unpublish.mjs takes the article out of posts.json, the home, magazine/feed.json and sitemap.xml, keeps its URL as a
 # short noindex "הכתבה הוסרה" page, and holds its launches.json row. Nothing is deleted. Then seo-check, a push to main, a Pages build and a
 # quiet Telegram line through the alert router (alert.mjs). A correction is not this: set "updated" on the post instead (see the script).
-run-name: Magazine unpublish (${{ inputs.slug }})
+# dry = a practice run: the same steps and the site check, then what would change, with no push and no message (CEO audit 24.12.2026, F-B-9).
+run-name: Magazine unpublish (${{ inputs.slug }}${{ inputs.dry && ', practice' || '' }})
 on:
   workflow_dispatch:
     inputs:
@@ -12,11 +13,15 @@ on:
         description: "The article to take off, e.g. mazda-cx-6e"
         type: string
         required: true
+      dry:
+        description: "Practice run: everything is done and checked here, nothing is pushed and no message goes out"
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
 concurrency:
-  group: main-writer   # writes main, like the magazine's own runs
+  group: ${{ inputs.dry && 'magazine-unpublish-practice' || 'main-writer' }}   # writes main, like the magazine's own runs; a practice run writes nothing
   cancel-in-progress: false
 jobs:
   unpublish:
@@ -25,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ inputs.dry && github.ref_name || 'main' }}   # a practice run reads the branch it was started from
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -34,7 +39,18 @@ jobs:
         env:
           SLUG: ${{ inputs.slug }}
         run: node .github/scripts/magazine-unpublish.mjs "$SLUG"
+      - name: Practice run, what would change
+        if: inputs.dry
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: |
+          node .github/scripts/seo-check.mjs
+          git status --short magazine sitemap.xml | head -40
+          grep -q 'name="robots" content="noindex' "magazine/$SLUG/index.html" || { echo "::error::the article's page is still open to search engines"; exit 1; }
+          if grep -l "magazine/$SLUG/" sitemap.xml magazine/feed.json magazine/index.html; then echo "::error::the article is still listed in the files above"; exit 1; fi
+          echo "practice run ok: nothing was pushed"
       - name: Check and push
+        if: ${{ !inputs.dry }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

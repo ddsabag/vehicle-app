@@ -66,7 +66,7 @@ export const WF_LEVELS = {
   "Ship tail": "day", "Store listing": "day", "Release watch": "day", "Production": "day",
   "Settlements": "day", "Data truth": "day", "Social publish": "day",
   "Magazine launch": "day",   // launch pieces (magazine-launch.yml): a crash is told today; a held piece has its own mag:fail message
-  "Model pages rebuild": "day",   // by hand only (pages-rebuild.yml): whoever ran it is waiting for the pages, so a failure is told today
+  "Model pages rebuild": "day",   // by hand, and by itself on 1 January (pages-rebuild.yml): the pages are waited for, so a failure is told today
   "Magazine unpublish": "day",   // by hand only: a failed one leaves an article up that someone asked to take off
   "CEO notify": "day",   // started by the ops thread: a failed one means the message about the CEO's page did not go out
   "App guardian (real app)": "day", "UI guardian (browser)": "day",   // red = blocking findings on the real app / site (owner: product)

@@ -96,7 +96,9 @@ jobs:
           node-version: 22
       - name: Last week's state and the list on next (its review date counts too)
         run: |
-          git fetch -q --depth=1 origin settlements-watch 2>/dev/null && git show origin/settlements-watch:state.json > "$RUNNER_TEMP/prev.json" || echo "first run: no earlier state"
+          # every branch is already here (checkout, fetch-depth 0). A branch that is here and cannot be read stops the run: read as "first run", the
+          # week's inbox started from nothing and the push below replaced the stored one with it (ops audit 24.12.2026)
+          if git rev-parse -q --verify refs/remotes/origin/settlements-watch > /dev/null; then git show origin/settlements-watch:state.json > "$RUNNER_TEMP/prev.json"; else echo "first run: no earlier state"; fi
           git show origin/settlements-watch:ai.json > "$RUNNER_TEMP/prev-ai.json" 2>/dev/null || echo "no earlier reading by Claude"
           git show origin/settlements-watch:review.json > "$RUNNER_TEMP/prev-review.json" 2>/dev/null || echo "no earlier review"
           # next is already here in full (checkout, fetch-depth 0). A --depth=1 fetch of it cut its history, so the merge below failed every Sunday

@@ -265,6 +265,7 @@ const CLOCK = [
   { wf: "models.yml", he: "שמות הדגמים", cron: "10 7 5 * *", inputs: { skip_gate: "false" } },                           // the 5th
   { wf: "modelstats.yml", he: "סטטיסטיקת הדגמים", cron: "20 5 6 * *", inputs: { skip_gate: "false" } },                  // the 6th
   { wf: "zombie.yml", he: "גלאי רכבים שחזרו לכביש", cron: "7 7 3 * *", inputs: {} },                                     // the 3rd
+  { wf: "pages-rebuild.yml", he: "עמודי הדגמים לשנה החדשה", cron: "20 0 1 1 *", inputs: {} },                            // 1 January (24.12.2026, SEO): the licence-fee table takes the new year
   // the slot-checked bots (3.11.2026, with their owner threads): each takes the input "schedule" = the cron line and holds it in its run name,
   // so only a run of that line counts (title), and slot-done.mjs makes the later run of one slot do nothing: GitHub's late run after the
   // clock's start sends no second brief, Claude call or commit. "il": only the line whose slot is that hour in Israel (the other is gated out)

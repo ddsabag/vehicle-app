@@ -6,14 +6,16 @@ import fs from "node:fs"; import path from "node:path"; import crypto from "node
 import {minify} from "terser";
 
 const OUT = path.resolve(process.argv[2] || "site");
-const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin"]);
+const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin", "docs", "selftest", "ui-flows", "ui-shots"]);   // docs: the magazine's writing rules; selftest, ui-flows, ui-shots: stray outputs of checks
+// the year beside © is the year of the build, on every page: the pages are typed or generated with the year they were written in
+const withYear = (t) => t.replace(/© 20\d\d(?= (?:לוחית|כל הזכויות|Dudu))/g, `© ${new Date().getFullYear()}`);
 fs.rmSync(OUT, {recursive: true, force: true});
 (function copy(src, dst) {
   fs.mkdirSync(dst, {recursive: true});
   for (const e of fs.readdirSync(src, {withFileTypes: true})) {
     if (src === "." && SKIP.has(e.name)) continue;
     const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) copy(s, d); else fs.copyFileSync(s, d);
+    if (e.isDirectory()) copy(s, d); else if (/\.html$/.test(e.name)) fs.writeFileSync(d, withYear(fs.readFileSync(s, "utf8"))); else if (!/\.(?:py|md)$/.test(e.name)) fs.copyFileSync(s, d);
   }
 })(".", OUT);
 
@@ -29,5 +31,7 @@ if (r.error || !r.code) throw new Error("minify failed");
 const hash = crypto.createHash("sha256").update(r.code).digest("hex").slice(0, 10);
 const name = `app.${hash}.js`;
 fs.writeFileSync(path.join(OUT, name), r.code);
-fs.writeFileSync(file, html.replace(big[0], `<script src="/${name}" defer onerror="if(!/[?&]r=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+'&':'?')+'r=1'+location.hash)"></script>`));
+// a file that did not arrive is asked for once more past every cache, and only then the page is loaded again: a page kept from before a release names a file that is gone
+const again = "var s=document.createElement('script');s.src=this.src+'?r='+Date.now();s.onerror=function(){if(!/[?&]r=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+'&':'?')+'r=1'+location.hash)};document.head.appendChild(s)";
+fs.writeFileSync(file, html.replace(big[0], () => `<script src="/${name}" defer onerror="${again}"></script>`));
 console.log(`index.html ${html.length} -> ${fs.statSync(file).size} bytes; ${name} ${big[1].length} -> ${r.code.length} bytes`);
