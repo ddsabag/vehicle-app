@@ -3314,6 +3314,10 @@ async function fetchModelData(v, signal, useCat, lists = {}){
       read(MODEL_SETS.price),
       recallsByMaker.catch(() => { modelRecallsUnknown = true; return []; }),
     ]);
+    // a list that did not answer, or answered "no rows": every active or inactive car with a model code has rows in both lists (48,723 of 48,723 real cars, 24-25.12.2026), so an empty
+    // answer is the ministry filling the list again at night, or a slip of its server. Our daily copy of the same lists is read before the page says that the model has no list price
+    // or that a register did not answer
+    if (modelErr || !a.length || !c.length) { const own = await withTimeout(catModelData(v), 4000).catch(() => null); if (own) return own; }
     const ranked = rankRows(ofType(a, v), v);
     if (ranked.length) w = ranked[0];
     ({towRow, zeroTow} = towOf(ranked, v));
