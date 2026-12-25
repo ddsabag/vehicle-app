@@ -36,11 +36,11 @@ const loads = async (from, to) => { const query = `query($acc:String!,$f:Account
   return j.data.viewer.accounts[0].rumPageloadEventsAdaptiveGroups.map(x => [...D.split(" ").map(k => x.dimensions[k]), x.count, x.avg?.sampleInterval]); };
 // a day of Israel, as two moments of UTC (winter +2, summer +3, taken from the clock itself)
 const off = d => { const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", hour12: false }).format(new Date(d + "T00:00:00Z")); return +p; };
-// the counter sometimes answers a day with nothing, or from a sample, and gives the exact answer a moment later: ask again, then in quarters of a day
-const good = r => r.length > 0 && r.every(x => x[7] === 1);
-const exact = async (a, b) => { let r = []; for (let i = 0; i < 4; i++) { r = await loads(a, b); if (good(r)) return r; await sleep(4000); }
-  const q = [], A = Date.parse(a), s = (Date.parse(b) - A) / 4, iso = x => new Date(x).toISOString().slice(0, 19) + "Z"; for (let i = 0; i < 4; i++) for (let j = 0; ; j++) { const y = await loads(iso(A + i * s), iso(A + (i + 1) * s)); if (good(y) || j > 2) { q.push(...y); break; } await sleep(4000); }
-  return q.length ? q : r; };
+// the counter sometimes answers a day with nothing, or from a sample, and gives the exact answer a moment later: ask again, then once in quarters of a
+// day. Exact rows are kept for about a week only, so a week is read on the Sunday right after it; an older day stays a sample and the answer says so
+const good = r => r.length > 0 && r.every(x => x[7] === 1), iso = x => new Date(x).toISOString().slice(0, 19) + "Z";
+const exact = async (a, b) => { let r = []; for (let i = 0; i < 3; i++) { r = await loads(a, b); if (good(r)) return r; await sleep(3000); }
+  const q = [], A = Date.parse(a), s = (Date.parse(b) - A) / 4; for (let i = 0; i < 4; i++) q.push(...await loads(iso(A + i * s), iso(A + (i + 1) * s))); return good(q) || !r.length ? q : r; };
 for (let t = Date.parse(W.from + "T00:00:00Z"); t <= Date.parse(W.to + "T00:00:00Z"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), h = off(d), z = x => new Date(x - h * 36e5).toISOString().slice(0, 19) + "Z"; await part("day" + d, () => exact(z(t), z(t + 864e5))); }
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);

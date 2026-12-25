@@ -30,3 +30,4 @@ run 2026-12-13 note fix (no reader)
 run 2026-12-20 sunday review ceo-read
 run 2026-12-20 note play scope (no reader)
 run 2026-12-25 dry run for Sunday with the dashboard on the air, exact return windows (no reader)
+run 2026-12-25 return windows by the install day, with the range of the ratio (no reader)
