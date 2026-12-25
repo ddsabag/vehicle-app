@@ -565,7 +565,7 @@ const EYE2 = html.includes("const svcTime = (D, info) =>");
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
 // CHK4: "מה נבדק" has a row for every other warning of the page too, and so have the shared picture and the PDF's cover for a km figure typed wrong (the same evening)
-const CHK4 = html.includes("const LIC_ROW = /^(?!הק״מ)"), HAS_ROW = t => !(CHK4 && /^הק״מ/.test(t)) && /טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(t);
+const CHK4 = html.includes('of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_'), HAS_ROW = t => !(CHK4 && /^הק״מ/.test(t)) && /טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(t);
 const kindOf = t => { t = String(t || ""); return /השכר/.test(t) && !(EYE && t.includes("החכר")) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
 function pool(rows, R, opt = {}) {
   let rs = rows || [];

@@ -241,6 +241,10 @@ const check = (which) => async (p, c) => {
 // Back: the app's own handler in the browser, the browser's Back on the web, the phone's Back key on the emulator (c.back)
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
+// the presses that open a car from a list, in this look and in the next one: a car, a row of a checked list, an alert that is a button as a whole; and the check of a list of cars
+const CARS_IN = "#out [data-open], #out [data-bulkcar], #out .ccard[data-aitem]", LISTED = "#bulkOut [data-open], #out [data-bulkcar]";
+const checkList = async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
+  await p.waitForFunction(([sel, k]) => document.querySelectorAll(sel).length === k && !document.querySelector("#bulkOut [role=status]"), [LISTED, MANY.length], { timeout: 20000 }).catch(() => {}); };
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
 const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
 const hand = (to) => async (p, c) => { await p.evaluate((h) => { location.hash = h; }, to(c)); await p.waitForTimeout(250); await p.waitForLoadState("load"); await p.waitForSelector("#chead .mini-plate, #out .msg:not([aria-busy]), #carsHead, #out .cmp-h", { timeout: 9000 }).catch(() => {}); };   // what the address bar does with a changed #
@@ -346,20 +350,18 @@ const JOURNEYS = [
     }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`]),
   ] },
   // a car opened from the middle of a list, and Back: the list stands where it was left. In the app "התראות" came back at its top, and on the website
-  // every list did, also a checked list of 50 cars, after each car that was opened from it (25.12.2026)
-  { name: "list-place", only: "many", steps: ["cars", "alerts", "checked"].flatMap((n) => [
-    n === "checked" ? [n, async (p) => {
-      await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
-      await p.waitForFunction((k) => document.querySelectorAll("#bulkOut [data-open]").length === k && !document.querySelector("#bulkOut [role=status]"), MANY.length, { timeout: 20000 }).catch(() => {});
-    }, async (m, c) => m.screen === "sub" && (await c.page.locator("#bulkOut [data-open]").count()) === MANY.length || `the list of ${MANY.length} cars should be checked, got ${m.screen} with ${await c.page.locator("#bulkOut [data-open]").count()} rows`]
+  // every list did, also a checked list of 50 cars, after each car that was opened from it (25.12.2026). A visit for each list: a list that is checked right after
+  // other cars were opened waits for the minute's room at the ministry
+  ...["cars", "alerts", "checked"].map((n) => ({ name: `list-place-${n}`, only: "many", steps: [
+    n === "checked" ? [n, checkList, async (m, c) => { const k = await c.page.locator(LISTED).count(); return m.screen === "sub" && k === MANY.length || `the list of ${MANY.length} cars should be checked, got ${m.screen} with ${k} rows`; }]
       : [n, nav(n), (m) => m.screen === n || n],
     [`${n}-open`, async (p, c) => {
-      c.left = await p.evaluate(() => { scrollTo(0, 260); const b = [...document.querySelectorAll("#out [data-open]")].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 100 && r.bottom < innerHeight - 90; }), y = Math.round(scrollY); if (b) b.click(); return b ? y : -1; });
+      c.left = await p.evaluate((sel) => { scrollTo(0, 260); const b = [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 100 && r.bottom < innerHeight - 90; }), y = Math.round(scrollY); if (b) b.click(); return b ? y : -1; }, CARS_IN);
       c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse);   // Linux's build of that engine stops too high (see tab-start)
       await settle(p);
     }, (m, c) => c.left < 0 ? `no car to open in the middle of ${n}` : m.screen === "car" || `a car from the middle of ${n}: ${m.screen}`],
     [`${n}-back`, back, (m, c) => m.screen === (n === "checked" ? "sub" : n) && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left) || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
-  ]) },
+  ] })),
   // Back from a check that is still on its way, or from the message that it failed: the screen it was started from comes back, where it was left, and the late
   // answer opens nothing over it. Until 25.12.2026 Back led home from every list, out of the website from the home page, and a car that was pressed in a checked
   // list opened by itself seconds
@@ -367,17 +369,16 @@ const JOURNEYS = [
   ...["search", "cars", "alerts", "checked"].map((n) => {
     const scr = { search: "home", checked: "sub" }[n] || n, stands = (m, c) => m.screen === scr && !m.loading && !m.msg && !m.carOn && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left);
     // each press takes a car that was not pressed yet: the page keeps the answers it already has
-    const press = async (p, c) => { const [y, got] = await p.evaluate((used) => { scrollTo(0, 160); const b = [...document.querySelectorAll("#out [data-open]")].find((e) => e.getClientRects().length && !used.includes(e.dataset.open)), y = Math.round(scrollY), got = b && b.dataset.open; if (b) b.click(); return [b ? y : -1, got]; }, c.used || []);
+    const press = async (p, c) => { const [y, got] = await p.evaluate(([sel, used]) => { const id = (e) => e.dataset.open || e.dataset.bulkcar || "a" + e.dataset.aitem; scrollTo(0, 160); const b = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && !used.includes(id(e))), y = Math.round(scrollY), got = b && id(b); if (b) b.click(); return [b ? y : -1, got]; }, [CARS_IN, c.used || []]);
       c.left = y; c.used = [...(c.used || []), got];
       c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse); };   // as in list-place
     return { name: `slow-back-${n}`, only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
-      n === "checked" ? [n, async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
-        await p.waitForFunction((k) => document.querySelectorAll("#bulkOut [data-open]").length === k && !document.querySelector("#bulkOut [role=status]"), MANY.length, { timeout: 20000 }).catch(() => {}); }, (m) => m.screen === "sub" || n]
+      n === "checked" ? [n, checkList, (m) => m.screen === "sub" || n]
         : [n, nav(n), (m) => m.screen === scr || n],
-      [`${n}-slow`, async (p, c) => { c.net.hold = 1800; await press(p, c); c.mid = await p.waitForSelector("#out .msg[aria-busy]", { timeout: 1500 }).then(() => p.waitForTimeout(500)).then(() => p.evaluate(() => !!document.querySelector("#out .msg[aria-busy]")), () => false); await back(p, c); },
+      [`${n}-slow`, async (p, c) => { c.net.hold = 1800; await press(p, c); c.mid = await p.waitForSelector("#skl", { state: "attached", timeout: 1500 }).then(() => p.waitForTimeout(500)).then(() => p.evaluate(() => !!document.querySelector("#skl")), () => false); await back(p, c); },
         (m, c) => c.left >= 0 && c.mid && stands(m, c) || `Back while a car pressed in ${n} is on its way (${c.mid}) should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y}${m.loading ? ", still loading" : ""}`],
       [`${n}-late`, async (p, c) => { await p.waitForTimeout(3200); c.net.hold = 0; }, (m, c) => stands(m, c) || `the late answer should open nothing over ${n}, got ${m.screen} ${m.carPlate || ""} at ${m.y}`],
-      [`${n}-failed`, async (p, c) => { c.net.gov = "500"; await press(p, c); c.mid = await p.waitForSelector("#out .msg.err", { timeout: 20000 }).then((e) => e.innerText(), () => ""); c.net.gov = ""; await back(p, c); },
+      [`${n}-failed`, async (p, c) => { c.net.gov = "500"; await press(p, c); c.mid = await p.waitForSelector("#out .msg.edge", { timeout: 20000 }).then((e) => e.innerText(), () => ""); c.net.gov = ""; await back(p, c); },
         (m, c) => /לא עונים כרגע/.test(c.mid) && stands(m, c) || `Back from the message that a check failed ("${String(c.mid).slice(0, 40)}") should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y} "${m.msg.slice(0, 40)}"`],
     ] }; }),
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
@@ -545,6 +546,14 @@ const JOURNEYS = [
     ["undo", tap("#snack [data-s=go]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) && !m.snack || `ביטול should put the car back with its nickname (star ${m.starOn}, nickname "${n}", snack "${m.snack}")`; }],
     ["star-off", tap("#chead [data-act=save]"), (m) => !m.starOn && /הוסר/.test(m.snack) || `the star should take the car out and offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
     ["star-on", tap("#chead [data-act=save]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) || `saved again, the car should get its nickname back (star ${m.starOn}, nickname "${n}")`; }],
+  ] },
+  // an alert opens the car it shows, also while the daily check of the saved cars changes their list behind it: the press read the list anew by the alert's number,
+  // and opened another car, or nothing (25.12.2026)
+  { name: "alert-press", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), steps: [
+    ["alerts", nav("alerts"), (m) => m.screen === "alerts" || "alerts"],
+    ["press", async (p, c) => { c.want = await p.evaluate(() => { const plate = (e) => e.querySelector(".mini-plate").textContent.replace(/\D/g, ""), L = [...document.querySelectorAll("#out .aitem")].filter((e) => !/יומן/.test(e.querySelector("[data-aitem]").textContent)), last = L[L.length - 1], want = plate(last), first = plate(L[0]);
+        localStorage.setItem("savedVehicles", JSON.stringify(JSON.parse(localStorage.getItem("savedVehicles")).filter((s) => s.plate !== first || first === want))); last.querySelector("[data-aitem]").click(); return want; }); await settle(p); },
+      (m, c) => m.screen === "car" && m.carPlate === c.want || `the alert of ${c.want} should open that car, got ${m.screen} ${m.carPlate || ""}`],
   ] },
   // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
   // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)

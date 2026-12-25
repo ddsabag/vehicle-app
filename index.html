@@ -8512,7 +8512,7 @@ const savedCalD = s => ({plate: s.plate, title: s.title, kind: "car", v: {tokef_
 function renderAlerts(){
   if (land) setLand(false, false);
   current = null; inCompare = false; view = "alerts"; setScreen("alerts"); screenUrl("alerts");
-  const all = store.get("savedVehicles"), items = alertItems(), html = [];
+  const all = store.get("savedVehicles"), items = renderAlerts.items = alertItems(), html = [];   // kept for the press: the daily check changes the saved cars one by one behind this screen, and a number into a list that is made anew opened another car, or nothing (25.12.2026)
   askHz(all);
   html.push(`<header class="vhead"><h2 class="vh-t" id="alertsHead" tabindex="-1">התראות</h2><p class="vh-s">${!all.length ? "ריקולים וטסט של הרכבים ששמרתם" : alertsSupported() ? "מה דורש פעולה, ועל מה תקבלו התראה לטלפון" : "מה דורש פעולה ברכבים ששמרתם"}</p></header>`);
   if (!all.length) html.push(emptyCard("אין עדיין רכבים לעקוב אחריהם", "bell", "blue", `<p style="margin:0 0 10px">מוסיפים רכב לפי מספר הרישוי שלו, או בכוכב שבראש הדוח של רכב שבודקים, ומכאן רואים ריקול פתוח וטסט שמתקרב${alertsSupported() ? ", ומקבלים התראה לטלפון" : ""}.</p><button type="button" class="link-btn" data-act="addCar">${ico("plus")}הוספת רכב</button>`));
@@ -8559,7 +8559,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.pick) { ev.stopImmediatePropagation(); const p = b.dataset.pick, y = window.scrollY;
     if (!carsSel.includes(p) && carsSel.length >= cmpMax()) { toast(`עד ${cmpMax()} רכבים בהשוואה`); return; }
     carsSel = carsSel.includes(p) ? carsSel.filter(x => x !== p) : [...carsSel, p]; renderCars(); window.scrollTo({top: y}); return; }
-  if (b.dataset.aitem) { ev.stopImmediatePropagation(); const x = alertItems()[+b.dataset.aitem]; if (!x) return;
+  if (b.dataset.aitem) { ev.stopImmediatePropagation(); const x = (renderAlerts.items || [])[+b.dataset.aitem]; if (!x) return;
     track("alert_item", {kind: x.go});
     if (x.go === "cal") { track("calendar_reminder_click", {where: "alerts"}); testReminder(savedCalD(x.s)); }
     else { openTab = x.go === "recalls" ? {p: x.s.plate, t: "recalls"} : null; run(x.s.plate); } return; }
