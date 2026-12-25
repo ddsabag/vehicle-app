@@ -1,30 +1,91 @@
 [
 {
-"slug": "fabia-676",
-"off": 6484,
+"slug": "rio-885",
+"on": 25893,
+"off": 7871,
 "keys": [
-"676|FABIA",
-"676|FABIA FL",
-"676|FABIA HATCH",
-"676|FABIA SPACE"
+"305|RIO",
+"885|RI0",
+"885|RIO"
 ]
 },
 {
-"slug": "civic-155",
-"off": 23658,
+"slug": "astra-188",
+"on": 8094,
+"off": 8111,
 "keys": [
-"155|CIVIC",
-"155|CIVIC 4D",
-"312|CIVIC",
-"312|CIVIC HYBRID",
-"341|CIVIC",
-"341|HONDA CIVIC",
-"346|CIVIC",
-"346|CIVIC  5D",
-"346|CIVIC 5D",
-"346|CIVIC 5D 1.0",
-"346|CIVIC 5D 1.5",
-"346|CIVIC TOURER"
+"104|ASTRA",
+"188|ASTRA",
+"188|ASTRA BERLINA",
+"188|ASTRA GTC",
+"188|ASTRA SEDAN",
+"188|BERLINA",
+"188|TRA BERLINA",
+"33|ASTRA",
+"76|ASTRA",
+"76|ASTRA ST"
+]
+},
+{
+"slug": "land-cruiser-413",
+"on": 31608,
+"off": 719,
+"keys": [
+"413|LAND CRISER",
+"413|LAND CRIUSER",
+"413|LAND CRUISER",
+"413|PRADO",
+"413|פראדו"
+]
+},
+{
+"slug": "rapid-676",
+"on": 17346,
+"off": 3655,
+"keys": [
+"676|RAPID",
+"676|S.BACK SCOUT",
+"676|SPACEBACK"
+]
+},
+{
+"slug": "ignis-683",
+"on": 13743,
+"off": 3348,
+"keys": [
+"683|IGNIS",
+"683|איגניס"
+]
+},
+{
+"slug": "trail-blazer-751",
+"on": 5185,
+"off": 337,
+"keys": [
+"751|TRAIL BLAZER",
+"961|TRAIBLAZER",
+"961|TRAILBLAZER",
+"961|TRALBLAZER EXT"
+]
+},
+{
+"slug": "a3-sportback-19",
+"on": 3097,
+"off": 241,
+"keys": [
+"19|A3 SPORTBACK",
+"19|A3 SPORTBACK 40",
+"19|SPORTBACK A3"
+]
+},
+{
+"slug": "caravelle-724",
+"on": 4498,
+"off": 385,
+"keys": [
+"301|CARAVELLE",
+"724|CARAVEL",
+"724|CARAVELLE"
 ]
 }
 ]
