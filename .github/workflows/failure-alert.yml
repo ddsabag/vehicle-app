@@ -2,11 +2,12 @@ name: Failure alert
 # One Telegram message (loud) when a scheduled, push-triggered or hand-started production workflow crashes on main without having sent its own alert.
 # Scripts that already alert on their own finish green on purpose, so this only fires for the failures nobody else reported (e.g. a build or a job that died).
 # Runs by hand (workflow_dispatch) on main count too since 5.11.2026: the backup clock (luchit-uptime, 2.11) starts the daily and weekly bots by hand
-# when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The next-branch UI checks
-# are left out: the person who started them sees the result.
+# when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The checks of a
+# branch are left out: the person who started them sees the result.
 # Pull-request runs and runs from a fork are left out too: a fork's branch may be named main (24.10 ops review).
-# A run cancelled before any job started is not a failure when a newer run of the same workflow took its place (that run redoes the work); one pushed out of the shared
-# main-writer queue by another workflow lost its work and is reported loudly, as is one cancelled mid-job (e.g. a timeout).
+# A run cancelled before any job started is not a failure when a newer run of the same workflow took its place (that run redoes the work); one that another workflow
+# pushed out of a shared queue lost its work and is reported loudly, as is one cancelled mid-job (e.g. a timeout). In main-writer, the queue of the workflows that
+# write main, nothing is pushed out since "queue: max" (22.12.2026): every waiting run gets its turn.
 # A run whose only cancelled jobs never started (e.g. SEO auto-publish's publish job pushed out of the queue after its check job ran) counts as cancelled before it started.
 # A repeat failure (the previous run of the same workflow on main also failed, in one of the same jobs, at most 26 h earlier, with no manual run that succeeded in between
 # and no run in between in which one of those jobs ran and passed; in Site smoke test, SEO daily digest, Magazine and Data truth, whose jobs are skipped by the kind of run, a green
@@ -66,14 +67,14 @@ on:
       - "Data truth"
       - "App guardian (real app)"   # owner: product (QA); nightly on main. Re-run once only when it failed on the emulator alone (tg-text.mjs RETRY_INFRA, product 8.11.2026); a finding is never re-run
       - "UI guardian (browser)"
-      - "Diff review"   # owner: product (QA); Claude Opus reads a change before release, suggestions only: red = its own crash, never a point
-      - "Exploratory walk"   # owner: product (QA); Claude Sonnet walks next weekly, report only: red = its own crash, never a note
+      - "Diff review"   # owner: product (QA); Claude Opus reads a pull request, suggestions only: red = its own crash, never a point. Seen on the pull request; told from here only for a run by hand on main
+      - "Exploratory walk"   # owner: product (QA); Claude Sonnet walks the page weekly, report only: red = its own crash, never a note
       - "Visual review"   # owner: product (QA); Claude's look at the guardians' screenshots, report only: red = its own crash, never a finding
       - "Kit draft"   # owner: marketing; Claude drafts the weekly kit's texts the night before, red = its own crash
       - "Kit visual QA"   # owner: marketing; Claude's look at the queued kit's images, report only: red = its own crash
       - "Competitor check"   # owner: strategy; monthly, paid: never re-run by this job
       - "Copy audit"   # owner: product; weekly, paid: never re-run by this job
-      - "Release notes draft"   # owner: product; on a release-* push, paid: never re-run by this job
+      - "Release notes draft"   # owner: product; on a pull request that brings a new version, paid: never re-run by this job
       - "Alert router check"   # the checks of a push to main: red = something released broken (alert.mjs selftest: no workflow on main goes unwatched)
       - "ASO check"
       - "Live watch"
@@ -280,7 +281,7 @@ jobs:
   recovered:
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 10   # three were not enough for one hung download (24.11 and 18.12.2026: the fault stayed open until the bot's next green run)
     steps:
       - uses: actions/checkout@v7
         with:

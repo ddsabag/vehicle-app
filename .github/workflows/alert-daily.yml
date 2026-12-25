@@ -1,7 +1,7 @@
 name: Alert daily
 # The alert router's daily job (router spec 8.1): claim the day, Telegram self-test (getMe + getChat, sends nothing), the morning ring of night items,
 # the luchit-uptime check (only when the repo variable ALERT_UPTIME_URL is set), the Monday "Sunday summary went out" check, then the heartbeat and the prune.
-# State lives on branch alert-state (keys, levels and times only, never message text).
+# State lives on branch alert-state (keys, levels and times only, never message text). Then: is every key the bots need still set (secrets-check.mjs).
 # Two lines a day so exactly one lands at 08:xx in Jerusalem in summer and winter; the engine's gate makes the other one a no-op. A run GitHub starts
 # hours late still acts until 22:00 local when the day is not done (2.11.2026: the morning ran at 17:34 and, with a 14:00 cap, never went out).
 # A red run means Telegram failed its self-test or the morning ring did not go out (an email is sent when a Brevo key exists); failure-alert reports
@@ -12,6 +12,8 @@ name: Alert daily
 # triage that follows reads one file and stops early on a clean morning; Haiku only writes a cause line when something is not clean.
 # Since 22.12.2026 it also looks every morning for what says nothing: a bot that did not run, ran without writing its output, or is stuck in
 # the queue (waiting.mjs, the same checks as the Sunday summary).
+# And it keeps ONE list of what the report-only bots found (the weekly walk, the look at the screens, the copy audit): branch findings, which the
+# product thread answers once a week (findings.mjs; the operations review, item 6).
 # It never turns the run red (a failed prep leaves the triage to its full steps).
 on:
   schedule:
@@ -28,7 +30,7 @@ on:
         type: string
         default: ""
 permissions:
-  contents: write   # branches alert-state and triage-out
+  contents: write   # branches alert-state, triage-out and findings
   actions: read     # prep: the runs on main and the failed jobs' logs
 jobs:
   # A by-hand close (ops 10.12.2026): items an owner thread says are done but no bot path closes (a weekly review, a last day-7 guard run).
@@ -60,6 +62,7 @@ jobs:
           sparse-checkout: |
             .github/scripts/alert.mjs
             .github/scripts/bot-names.json
+            .github/scripts/secrets-check.mjs
           sparse-checkout-cone-mode: false
       - name: Daily
         run: node .github/scripts/alert.mjs daily
@@ -71,11 +74,48 @@ jobs:
           ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
           ALERT_UPTIME_URL: ${{ vars.ALERT_UPTIME_URL }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+      # a bot whose key is missing says so in its log and ends green. Only whether each one is set gets here, never the value
+      - name: Every key the bots need is set
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/secrets-check.mjs
+        env:
+          SECRETS_SET: |
+            TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID != '' }}
+            BREVO_KEY=${{ secrets.BREVO_KEY != '' }}
+            BREVO_API_KEY=${{ secrets.BREVO_API_KEY != '' }}
+            ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY != '' }}
+            AI_CAP_USD=${{ secrets.AI_CAP_USD != '' }}
+            AI_GRANTS=${{ secrets.AI_GRANTS != '' }}
+            GA_SERVICE_ACCOUNT_JSON=${{ secrets.GA_SERVICE_ACCOUNT_JSON != '' }}
+            GA_PROPERTY_ID=${{ secrets.GA_PROPERTY_ID != '' }}
+            PSI_API_KEY=${{ secrets.PSI_API_KEY != '' }}
+            SHIP_SA_JSON=${{ secrets.SHIP_SA_JSON != '' }}
+            REVIEWS_SA_JSON=${{ secrets.REVIEWS_SA_JSON != '' }}
+            KEYSTORE_B64=${{ secrets.KEYSTORE_B64 != '' }}
+            KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD != '' }}
+            KEY_ALIAS=${{ secrets.KEY_ALIAS != '' }}
+            GOOGLE_SERVICES_JSON_B64=${{ secrets.GOOGLE_SERVICES_JSON_B64 != '' }}
+            SERVICE_JSON_B64=${{ secrets.SERVICE_JSON_B64 != '' }}
+            CF_ACCOUNT_ID=${{ secrets.CF_ACCOUNT_ID != '' }}
+            CF_API_TOKEN=${{ secrets.CF_API_TOKEN != '' }}
+            CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+            HISTORY_TOKEN=${{ secrets.HISTORY_TOKEN != '' }}
+            PAGES_ADMIN_TOKEN=${{ secrets.PAGES_ADMIN_TOKEN != '' }}
+            GH_DISPATCH_TOKEN=${{ secrets.GH_DISPATCH_TOKEN != '' }}
+            IG_PUBLISH_TOKEN=${{ secrets.IG_PUBLISH_TOKEN != '' }}
+            META_PUBLISH_TOKEN=${{ secrets.META_PUBLISH_TOKEN != '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY || secrets.BREVO_KEY }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
   prep:
     needs: daily
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.close == '') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,6 +127,7 @@ jobs:
             .github/scripts/ai-usage.mjs
             .github/scripts/alert-noise.mjs
             .github/scripts/waiting.mjs
+            .github/scripts/findings.mjs
             .github/scripts/datasets.mjs
             .github/scripts/slot-done.mjs
             .github/scripts/tg-text.mjs
@@ -96,6 +137,17 @@ jobs:
       - name: Install the Claude SDK (the cause lines only; a failed install leaves them out)
         continue-on-error: true
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @anthropic-ai/sdk@0.133.0   # = SDK in claude.mjs
+      # only when one of the reports is newer than the last read; a list that was not written for four days is told by waiting.mjs
+      - name: The findings list (branch findings)
+        continue-on-error: true
+        run: node .github/scripts/findings.mjs collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}   # one Sonnet call when a report has a point in new words
+          AI: ${{ vars.AI }}
+          AI_CAP_USD: ${{ secrets.AI_CAP_USD }}   # a secret, so the amount never shows in the public log (rule 11)
+          AI_GRANTS: ${{ secrets.AI_GRANTS }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
       - name: Gather the morning triage's facts
         run: node .github/scripts/triage-prep.mjs
         env:
