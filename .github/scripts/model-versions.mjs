@@ -1,0 +1,74 @@
+// One model that the registry writes under many names. It puts an engine, a trim, a generation or a body into the name of the model (CRUZE 1.6 LS, CORSA-D,
+// ASTRA ST, Q3 SPORTBACK), and until 1/2027 those cars were on no model page: the page of the Cruze said 4,736 cars, and there were more than 7,000.
+//   SPELLED    whole names: a typing slip, the maker's other name for the car, or the same car filed under another maker (a Jeep under Chrysler)
+//   VERSIONS   what may follow the name of the model and still be that model. Checked on 25.12.2026 against the registry's type codes, trims and bodies.
+//              A long body is the same model (TIGUAN ALLSPACE, QASHQAI+2); a car of its own is not (C4 CACTUS), nor a plug-in or an electric version (NIRO EV).
+//              The I20N stays apart: it goes on after the I20 left the price list, and the page would say that an I20 starts at the price of an N
+// Both are keyed by "maker's label|model", the names as pages.mjs folds them (normModel). A name in neither keeps its own count, and the page of the model
+// whose name it begins with says that it is not in the figure (follows, below).
+//   node .github/scripts/model-versions.mjs --selftest
+export const SPELLED = {
+  "קיה|PICANT0": "קיה|PICANTO", "טויוטה|LAND CRISER": "טויוטה|LAND CRUISER", "טויוטה|LAND CRIUSER": "טויוטה|LAND CRUISER", "סקודה|NEW OCTAVIA": "סקודה|OCTAVIA", "סקודה|OCTAVIYA": "סקודה|OCTAVIA",
+  "סקודה|NEW SUPERB": "סקודה|SUPERB", "סקודה|NEW YETI": "סקודה|YETI", "שברולט|SPARK LS": "שברולט|SPARK", "שברולט|TRAIBLAZER": "שברולט|TRAIL BLAZER", "סובארו|IMPREZA NEW": "סובארו|IMPREZA",
+  "סובארו|F0RESTER": "סובארו|FORESTER", "BYD|BYD SEAL U": "BYD|SEAL U", "סוזוקי|CROSSOVER": "סוזוקי|SX4 CROSSOVER", "סוזוקי|LX-GRAND VITARA": "סוזוקי|GRAND VITARA", "יונדאי|TOCSON": "יונדאי|TUCSON",
+  "טויוטה|D/F HILUX VIGO": "טויוטה|HILUX", "טויוטה|PROACE CITY": "טויוטה|TOYOTA CITY",
+  "MG|EHS": "MG|EHS PHEV",   // since 2025 the plug-in EHS is filed without the word
+  "סיטרואן|C4 GD PICASSO": "סיטרואן|C4 PICASSO",   // the long body, which the register mostly files as a C4 PICASSO
+  "קרייזלר|GRAND CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRAND CHRROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRAND CHEROKE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|JEEP GRAND CHER": "ג'יפ|GRAND CHEROKEE",
+  "קופרה|CUPRA": "סיאט|CUPRA",
+};
+const VERSIONS = {
+  "אאודי|A3": /^(DESIGN|CABRIOLET)$/, "אאודי|A3 SPORTBACK": /^40$/, "אאודי|Q2": /^DESIGN$/, "אאודי|Q3": /^(SPORTBACK|SB)?([34][05])?(TFSI)?$/, "אאודי|Q5": /^(DESIGN|(SPORTBACK)?(40)?(TFSI)?)$/,
+  "אופל|ASTRA": /^(ST|BERLINA|GTC)$/, "אופל|CORSA": /^(D|WR)$/, "אופל|MOKKA": /^X$/,
+  "BYD|ATTO3": /^EVO$/, "MG|MG4": /^ELECTRIC$/, "דאצ'יה|SANDERO": /^STEPWAY$/,
+  "הונדה|CIVIC": /^(TOURER|(5D)?(10|15|20))$/, "הונדה|CR-V": /^(15|20)$/, "הונדה|JAZZ": /^(15|CROSS?TAR)$/,
+  "טויוטה|HILUX": /^VIGOS?$/, "טויוטה|TOYOTA CITY": /^VAN$/, "טויוטה|YARIS": /^(STYLE|SPORT)$/,
+  "מזדה|MAZDA3": /^SPORT$/, "מיצובישי|LANCER": /^SPORTBACK?$/, "ניסאן|QASHQAI": /^(PLUS)?2$/,
+  "סובארו|FORESTER": /^TURBO$/, "סובארו|IMPREZA": /^(TURBO|TURNEW)$/, "סיאט|ATECA": /^(STYLE|FR|XPERIENCE)$/, "סיאט|IBIZA": /^(FLOW|ST)$/, "סיאט|LEON": /^CUPRA$/, "סיטרואן|JUMPY": /^HDI$/,
+  "סקודה|FABIA": /^(HATCH|SPACE)$/, "סקודה|OCTAVIA": /^(S|RS|SPACE)$/,
+  "פולקסווגן|GOLF": /^GTI$/, "פולקסווגן|POLO": /^GTI$/, "פולקסווגן|T-CROSS": /^LIFE$/, "פולקסווגן|TIGUAN": /^(ALLSPACE?|AS(15E)?|15L?)$/,
+  "רנו|CLIO": /^3$/, "רנו|KANGOO": /^2$/, "שברולט|CRUZE": /^[1I][468]L[ST]$/,
+};
+const letters = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const byLabel = {}; for (const [k, re] of Object.entries(VERSIONS)) { const [l, m] = k.split("|"); (byLabel[l] ||= []).push([m, letters(m), re]); }
+/* the maker and the model whose page counts this name, or null when the name stands for itself */
+export function homeOf(label, name) {
+  const s = SPELLED[label + "|" + name]; if (s) return s.split("|");
+  const n = letters(name);
+  for (const [model, m, re] of byLabel[label] || []) if (n.length > m.length && n.startsWith(m) && re.test(n.slice(m.length))) return [label, model];
+  return null;
+}
+/* does another model's name begin with this one's (C4 CACTUS and C4), so that a reader may think its cars are in the figure? Not C30 and C3, nor MG350 and MG3 */
+export function follows(label, name, model) {
+  const l = letters(label), forms = x => { const f = letters(x); return l && f.startsWith(l) && f.length > l.length + 1 ? [f, f.slice(l.length)] : [f]; };
+  return forms(name).some(n => forms(model).some(m => m.length > 1 && n.length > m.length && n.startsWith(m) && !(/\d$/.test(m) && /^\d/.test(n.slice(m.length)))));
+}
+/* the names the monthly count keeps (modelstats.mjs): 500 cars of its own, or 50 of a model that has 500: by the app's folding of names, as a name that
+   begins with a common one, or as one of the whole names above. rows: [{id, maker, name, total}]; base: the app's folding */
+const WHOLE = new Set(Object.keys(SPELLED).map(k => k.split("|")[1]));
+export function keptNames(rows, base) {
+  const first = s => String(s).split(/[\s-]/)[0], fam = new Map(), famOf = r => first(r.maker) + "|" + base(r.name);
+  for (const r of rows) fam.set(famOf(r), (fam.get(famOf(r)) || 0) + r.total);
+  const common = new Map(); for (const r of rows) if (fam.get(famOf(r)) >= 500) { const k = first(r.maker); (common.get(k) || common.set(k, new Set()).get(k)).add(letters(r.name)); }
+  const begins = r => [...common.get(first(r.maker)) || []].some(c => c.length > 1 && letters(r.name).startsWith(c));
+  return new Set(rows.filter(r => r.total >= 500 || r.total >= 50 && (fam.get(famOf(r)) >= 500 || WHOLE.has(r.name) || begins(r))).map(r => r.id));
+}
+
+function selftest() {
+  const fail = m => { console.log("selftest FAILED " + m); process.exit(1); };
+  for (const [label, name, want] of [["שברולט", "CRUZE1.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE I.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE", null], ["אופל", "MOKKA-X", "אופל|MOKKA"], ["אופל", "CORSA-D", "אופל|CORSA"],
+    ["אאודי", "Q3 SB40", "אאודי|Q3"], ["אאודי", "Q3 SBACK ETRON", null], ["אאודי", "A3 SPORTBACK", null], ["אאודי", "A3 SPORTBACK40", "אאודי|A3 SPORTBACK"], ["סיטרואן", "C4 CACTUS", null], ["סיטרואן", "C4X", null], ["סיטרואן", "C4 GD PICASSO", "סיטרואן|C4 PICASSO"],
+    ["קיה", "NIRO EV", null], ["קיה", "NIRO PLUS", null], ["פולקסווגן", "TIGUAN ALLSPACE", "פולקסווגן|TIGUAN"], ["פולקסווגן", "GOLF PLUS", null], ["מזדה", "MAZDA3 SPORT", "מזדה|MAZDA3"], ["ניסאן", "QASHQAI2", "ניסאן|QASHQAI"],
+    ["קרייזלר", "GRAND CHEROKEE", "ג'יפ|GRAND CHEROKEE"], ["ג'יפ", "GRAND CHEROKEE", null], ["יונדאי", "TOCSON", "יונדאי|TUCSON"], ["סקודה", "OCTAVIA S", "סקודה|OCTAVIA"], ["סקודה", "OCTAVIA", null], ["הונדה", "CIVIC5D1.5", "הונדה|CIVIC"]]) {
+    const got = homeOf(label, name); if ((got && got.join("|")) !== want) fail(`${label} ${name}: ${got}, not ${want}`);
+  }
+  for (const k of [...Object.values(SPELLED), ...Object.keys(VERSIONS)]) { const [l, m] = k.split("|"), h = homeOf(l, m); if (h) fail(`${k} is a page's name, and it is sent on to ${h.join("|")}`); }
+  for (const [label, name, model, want] of [["סיטרואן", "C4 CACTUS", "C4", true], ["סיטרואן", "C4", "C4", false], ["סיטרואן", "C30", "C3", false], ["MG", "MG350", "MG3", false], ["MG", "MG4 URBAN", "MG4", true], ["BYD", "DOLPHIN SURF", "BYD DOLPHIN", true],
+    ["יונדאי", "IONIQ6", "IONIQ", true], ["קיה", "NIRO", "NIRO EV", false], ["פיג'ו", "2008", "208", false]]) if (follows(label, name, model) !== want) fail(`${name} after ${model}: ${!want}`);
+  const base = s => letters(s).replace(/HEV$/, ""), row = (id, maker, name, total) => ({id, maker, name, total});
+  const kept = keptNames([row(1, "שברולט ארהב", "CRUZE", 4700), row(2, "שברולט קוריאה", "CRUZE I.6 LS", 370), row(3, "יונדאי קוריאה", "TOCSON", 380), row(4, "יונדאי קוריאה", "TUCSON", 70000), row(5, "יונדאי קוריאה", "TUCSON HEV", 60),
+    row(6, "סיטרואן צרפת", "CRUZE LT", 90), row(7, "שברולט קוריאה", "CRUZE 1.4", 20), row(8, "שברולט קוריאה", "ALERO", 300)], base);
+  if ([...kept].sort().join() !== "1,2,3,4,5") fail("kept names " + [...kept].sort().join());   // 6: another maker's; 7: under 50 cars; 8: a rare model of its own
+  console.log("selftest ok");
+}
+if (process.argv[1] && process.argv[1].endsWith("model-versions.mjs") && process.argv.includes("--selftest")) selftest();
