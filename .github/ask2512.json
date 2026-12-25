@@ -1,10 +1,27 @@
 {
- "all_dev_1.38.4_d7": {
+ "_note": "questions only, no numbers: what people who open a shared report do (promised to the CEO's interim state of 27.12)",
+ "recv_site": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-21",
-     "endDate": "2026-11-03"
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
     }
    ],
    "dimensions": [
@@ -14,10 +31,13 @@
    ],
    "metrics": [
     {
+     "name": "eventCount"
+    },
+    {
      "name": "totalUsers"
     }
    ],
-   "limit": 500,
+   "limit": 2000,
    "dimensionFilter": {
     "andGroup": {
      "expressions": [
@@ -25,15 +45,15 @@
        "filter": {
         "fieldName": "platform",
         "stringFilter": {
-         "value": "Android"
+         "value": "web"
         }
        }
       },
       {
        "filter": {
-        "fieldName": "appVersion",
+        "fieldName": "customEvent:src",
         "stringFilter": {
-         "value": "1.38.3"
+         "value": "share"
         }
        }
       }
@@ -42,25 +62,167 @@
    }
   }
  },
- "all_dev_1.40.0_d7": {
+ "recv_land": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-11-17",
-     "endDate": "2026-11-30"
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
     }
    ],
    "dimensions": [
     {
      "name": "eventName"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:kind"
+    },
+    {
+     "name": "customEvent:via"
     }
    ],
    "metrics": [
     {
+     "name": "eventCount"
+    },
+    {
      "name": "totalUsers"
     }
    ],
-   "limit": 500,
+   "limit": 2000,
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "link_landing",
+       "link_open"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "recv_save": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:from"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "car_save",
+       "first_save"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "recv_click": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "customEvent:via"
+    },
+    {
+     "name": "customEvent:src"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
    "dimensionFilter": {
     "andGroup": {
      "expressions": [
@@ -68,15 +230,19 @@
        "filter": {
         "fieldName": "platform",
         "stringFilter": {
-         "value": "Android"
+         "value": "web"
         }
        }
       },
       {
        "filter": {
-        "fieldName": "appVersion",
-        "stringFilter": {
-         "value": "1.39.0"
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "web_install_click",
+          "web_install_prompt",
+          "shared_next_check"
+         ]
         }
        }
       }
@@ -85,25 +251,44 @@
    }
   }
  },
- "all_dev_1.41.0_d3": {
+ "recv_inst": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-12-06",
-     "endDate": "2026-12-19"
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
     }
    ],
    "dimensions": [
     {
-     "name": "eventName"
+     "name": "firstUserSource"
+    },
+    {
+     "name": "firstUserMedium"
     }
    ],
    "metrics": [
     {
-     "name": "totalUsers"
+     "name": "newUsers"
     }
    ],
-   "limit": 500,
+   "limit": 2000,
    "dimensionFilter": {
     "andGroup": {
      "expressions": [
@@ -117,13 +302,247 @@
       },
       {
        "filter": {
-        "fieldName": "appVersion",
+        "fieldName": "countryId",
         "stringFilter": {
-         "value": "1.40.0"
+         "value": "IL"
         }
        }
       }
      ]
+    }
+   }
+  }
+ },
+ "recv_ref": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "referral_open",
+       "shared_next_check"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "recv_min": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "all"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "dateHourMinute"
+    },
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "platform",
+        "stringFilter": {
+         "value": "web"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "customEvent:src",
+        "stringFilter": {
+         "value": "share"
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "all_site": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "platform",
+        "stringFilter": {
+         "value": "web"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "web_visit",
+          "car_lookup",
+          "car_save",
+          "web_install_click",
+          "share_sent",
+          "share_open",
+          "lookup_failed"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "all_share": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-05",
+     "name": "check612"
+    },
+    {
+     "startDate": "2026-11-26",
+     "endDate": "2026-12-23",
+     "name": "d28"
+    },
+    {
+     "startDate": "2026-11-22",
+     "endDate": "2026-12-24",
+     "name": "since139"
+    },
+    {
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-24",
+     "name": "week"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:via"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 2000,
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "share",
+       "share_open",
+       "share_done",
+       "share_sent",
+       "share_tap"
+      ]
+     }
     }
    }
   }
