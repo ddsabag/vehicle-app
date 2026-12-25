@@ -2643,7 +2643,9 @@ const dated=C=>(C.d.cal&&C.d.cal.items||[]).filter(o=>o.d>=(o.me?addD(C.td,-14):
 function qmine(C){const Cl=C.d.cal,td=C.td;if(!Cl)return null;
  const gp=(C.LG&&C.LG.props||[]).filter(p=>!C.acts[p.id]).map(p=>({id:p.id,d:"",what:"להחליט על היעד של «"+p.name+"»"}));
  return gp.concat([...(Cl.open||[]),...dated(C)].filter(o=>o.me&&o.id&&!C.done[o.id]&&!C.acts[o.id]).sort((x,y)=>(x.d||"0")+(x.t||"")<(y.d||"0")+(y.t||"")?-1:1))}
-function whenL(C,o){if(!o.d)return "עכשיו";const k=between(C.td,o.d);if(k<0)return "מ-"+dm(o.d);return (k===0?"היום":k===1?"מחר":dm(o.d))+(o.t?" "+o.t:"")}
+// a board date: with its year when it is ten months ahead or more ("7.1" of 2029 would be read as next month)
+const dmB=(k,d)=>k>300?dmy(d):dm(d);
+function whenL(C,o){if(!o.d)return "עכשיו";const k=between(C.td,o.d);if(k<0)return "מ-"+dm(o.d);return (k===0?"היום":k===1?"מחר":dmB(k,o.d))+(o.t?" "+o.t:"")}
 const TD=()=>S.w==="today",MO=()=>S.w==="m28";
 function qseg(){return '<div class="qseg" role="group" aria-label="איזו תקופה להציג">'+[["today","היום"],["week","השבוע"],["m28","חודש"],["rng","טווח"]].map(x=>'<a href="'+href({w:x[0]})+'" data-w="'+x[0]+'"'+(S.w===x[0]?' aria-current="true"':"")+">"+x[1]+"</a>").join("")+"</div>"}
 const asOf=C=>C.d&&C.d.at?hm(C.d.at):"";
@@ -3020,7 +3022,7 @@ function renderTasks(C){const Cl=C.d.cal,td=C.td,sy=Cl&&Cl.sync?hm(Cl.sync):"",d
   if(/T/.test(sv)&&isFinite(Date.parse(sv))){const t=hm(sv),p=t.split(" ");return "מחכה מ"+(p.length>1?"-"+p[0]:"היום, "+t)}
   const m=/-(\d\d)(\d\d)$/.exec(o.id||""),y=+td.slice(0,4),day=/^\d{4}-\d\d-\d\d$/.test(sv)&&okD(sv)?sv:m&&wait(o)?[y,y-1].map(k=>k+"-"+m[2]+"-"+m[1]).find(x=>okD(x)&&x<=td)||"":"";
   return !day||day>td?"":"מחכה מ"+(day===td?"היום":"-"+dm(day))};
- const lbl=o=>{if(!o.d)return "עכשיו";const x=new Date(o.d+"T12:00:00Z"),k=days(o.d);if(k<0)return "היה ל-"+dm(o.d);return (k===0?"היום":k===1?"מחר":"יום "+DAYN[x.getUTCDay()]+" "+dm(o.d))+(o.t?" "+o.t:"")};
+ const lbl=o=>{if(!o.d)return "עכשיו";const x=new Date(o.d+"T12:00:00Z"),k=days(o.d);if(k<0)return "היה ל-"+dm(o.d);return (k===0?"היום":k===1?"מחר":"יום "+DAYN[x.getUTCDay()]+" "+dmB(k,o.d))+(o.t?" "+o.t:"")};
  const perr=o=>PERR.has(o.id)?'<span class="er">לא נשמר. אפשר ללחוץ שוב</span>':"",shut=o=>C.done[o.id]||C.acts[o.id];
  const dn=o=>{const a=C.acts[o.id];return '<div class="tk done"><span class="w"><b>'+esc(o.what)+"</b><small>"+(a?"ענית: "+esc(a.c)+" · נרשם "+hm(a.at):"סימנת שבוצע")+'</small></span><span class="bt"><button type="button" class="btn sec" '+(a?"data-unact":"data-undo")+'="'+o.id+'">ביטול</button>'+perr(o)+"</span></div>"};
  const btns=(o,nw)=>{const opts=Array.isArray(o.opts)?o.opts:[],dec=o.gp||opts.length>0;
