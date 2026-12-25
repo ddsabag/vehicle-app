@@ -144,7 +144,7 @@ const PROBES = {
   api: { name: "שירות ההרשמה (/api)", url: () => `${SITE}/api/confirm?e=x&x=1&t=x`, manual: true,
     check: async r => (r.status !== 302 ? String(r.status) : /subscribed=expired/.test(r.headers.get("location") || "") ? "" : "redirect") },
 };
-const C0 = () => ({ at: null, day: null, n: 0, told: null, err: null, errAt: null, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
+const C0 = () => ({ at: null, day: null, n: 0, err: null, errAt: null, fails: 0, last: null, seen: {} });   // n = runs the clock started on "day" (Israel date)
 const P0 = () => ({ fails: 0, armed: false, since: null, pagedAt: null, remAt: null, last: null, back: null });   // back = ms down, recovery line not yet out
 const U0 = () => ({ v: 1, tick: null, mode: "observe", probes: { home: P0(), api: P0() }, gh: { seenAt: null, t: null, at: null, staleAt: null }, clock: C0(), morning: null, hello: false, tg: false });
 const iso = t => new Date(t).toISOString();
@@ -251,7 +251,7 @@ const CLOCK = [
   { wf: "release-guard.yml", he: "שומר הגרסה", utc: [5, 20], gap: 1200, slot: "23 4 * * *", inputs: { mode: "on" } },                       // 04:23
   { wf: "data-truth.yml", he: "אמת הנתונים", utc: [6, 20], gap: 1200, slot: "47 4 * * *", title: "(47 4 * * *)", inputs: { job: "audit", schedule: "47 4 * * *" } },   // 04:47 (the daily audit only)
   { wf: "fuel.yml", he: "מחירי הדלק", utc: [6, 20], gap: 1200, slot: "17 5 * * *", inputs: {} },                                           // 05:17
-  { wf: "site-smoke.yml", he: "בדיקת האתר", utc: [7, 20], gap: 1200, slot: "30 5 * * *", inputs: { dry_run: "false", infra: "true" } },     // 05:30
+  { wf: "site-smoke.yml", he: "בדיקת האתר", utc: [6, 20], gap: 1200, slot: "30 5 * * *", inputs: { dry_run: "false", infra: "true" } },     // 05:30 (from 06:31, so what it finds is in the same day's morning message, which starts at 07:31; until 25.12.2026 both started together)
   { wf: "reviews-monitor.yml", he: "ביקורות בחנות", utc: [7, 20], gap: 1200, slot: "15 6 * * *", inputs: { dry_run: "false" } },            // 06:15 (once a day since 22.12.2026)
   { wf: "web-watch.yml", he: "מעקב האתר", utc: [9, 20], gap: 1200, slot: "25 7 * * *", inputs: { dry_run: "false" } },                     // 07:25
   { wf: "catalog.yml", he: "מאגר הדגמים", utc: [11, 20], gap: 1200, slot: "20 9 * * *", title: "(20 9 * * *)", inputs: { schedule: "20 9 * * *" } },          // 09:20
@@ -372,10 +372,8 @@ async function backupClock(env, u, now, fire) {
   if (errs.length) { if (hourly) c.fails = (c.fails || 0) + 1; c.last = errs.slice(0, 4).join(", "); }
   else if (hourly) { c.fails = 0; c.last = null; }
   c.err = c.fails >= 3 ? "errors " + c.last : null;
-  // one quiet line a week, on the first start: what GitHub was late with (every start is counted in /health). Until 22.12.2026 it came every
-  // day, under "to handle today", with nothing to do: GitHub is late every day, and the clock is what makes it not matter
-  if (started.length && !(now - ms(c.told) < 7 * 864e5) && await fire("summary", "up:clock", `${TAG.info}\n🕐 GitHub איחר בהפעלת בוטים, ושעון הגיבוי הפעיל אותם: ${started.join(", ")}.\n👌 לא צריך לעשות כלום.`))
-    c.told = today;
+  // what GitHub was late with is counted in /health and told nowhere: it is late every day, and the clock is what makes it not matter. A line said so
+  // every day until 22.12.2026 and once a week until 25.12.2026, always with nothing to do. A clock that does not work is told (up:clock-token, meta:clock)
 }
 
 async function tick(env) {
