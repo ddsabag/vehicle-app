@@ -1,0 +1,81 @@
+[3s] public: 66427 of 66427 rows, 4 questions
+[4s] import: 27438 of 27438 rows, 6 questions
+[76s] tech: 2525483 of 2525483 rows, 86 questions
+[255s] active: 4202935 of 4202935 rows, 219 questions
+
+===== the office's series: 45 thousands of numbers; cars that went on the road before 2017 with eight digits: 6666, of them in the series 6666
+   by the first digits and the last two: 90x-..-.01 10, 92x-..-.01 10, 93x-..-.01 10, 91x-..-.01 10, 94x-..-.01 5
+
+===== by group: cars | eight digits | in the office's series | a model that is a taxi somewhere (3 or more)
+taxi of today: 22978 | 0 | 0 (- of them) | 22140 (96.4%) | both 0
+taxi struck off: 2506 | 0 | 0 (- of them) | 2390 (95.4%) | both 0
+other public vehicle: 0 | 0 | 0 (- of them) | 0 (-) | both 0
+called: trim TAXI: 3744 | 3534 | 3512 (99.4% of them) | 3137 (83.8%) | both 2979
+     2010: 1/0/0/1  2011: 172/100/100/132  2012: 284/217/217/143  2013: 315/283/283/216  2014: 340/327/327/280  2015: 423/413/413/394  2016: 470/464/464/442  2017: 534/525/525/423  2018: 428/428/417/354  2019: 308/308/303/293  2020: 188/188/187/186  2021: 175/175/173/169  2022: 85/85/85/83  2023: 13/13/13/13  2024: 8/8/5/8
+called: white diesel 2017 on: 5954 | 5953 | 5953 (100.0% of them) | 5255 (88.3%) | both 5255
+     2017: 1641/1641/1641/1259  2018: 1360/1360/1360/1195  2019: 1301/1300/1300/1226  2020: 636/636/636/599  2021: 679/679/679/652  2022: 262/262/262/253  2023: 68/68/68/65  2024: 7/7/7/6
+called: white diesel 2013-2016: 3726 | 3638 | 3638 (100.0% of them) | 2323 (62.3%) | both 2306
+     2013: 336/290/290/20  2014: 552/528/528/173  2015: 1196/1182/1182/797  2016: 1642/1638/1638/1333
+called: white, other fuel, 2017 on: 2423 | 2397 | 2397 (100.0% of them) | 2150 (88.7%) | both 2149
+     2017: 282/278/278/226  2018: 226/220/220/175  2019: 573/570/570/545  2020: 165/165/165/145  2021: 616/615/615/569  2022: 322/319/319/287  2023: 152/146/146/129  2024: 70/67/67/59  2025: 17/17/17/15
+called: other colour, diesel: 314 | 307 | 307 (100.0% of them) | 223 (71.0%) | both 222
+     2013: 10/7/7/2  2014: 23/21/21/9  2015: 38/37/37/23  2016: 54/54/54/41  2017: 57/57/57/47  2018: 44/44/44/37  2019: 46/46/46/41  2020: 13/13/13/8  2021: 20/19/19/11  2022: 8/8/8/3  2023: 1/1/1/1
+left out: white, other fuel, 2013-2016: 205 | 169 | 169 (100.0% of them) | 28 (13.7%) | both 28
+     2013: 43/31/31/0  2014: 62/51/51/0  2015: 48/39/39/4  2016: 52/48/48/24
+left out: other colour, other fuel: 412 | 283 | 283 (100.0% of them) | 34 (8.3%) | both 30
+     2013: 48/19/19/0  2014: 53/34/34/0  2015: 34/21/21/0  2016: 53/40/40/0  2017: 52/42/42/2  2018: 32/28/28/0  2019: 24/20/20/1  2020: 18/12/12/0  2021: 36/31/31/14  2022: 38/25/25/13  2023: 18/9/9/4  2024: 3/2/2/0  2025: 3/0/0/0
+left out: no instruction, with a history or an import: 117 | 37 | 37 (100.0% of them) | 3 (2.6%) | both 3
+     2013: 38/0/0/0  2014: 22/0/0/0  2015: 13/1/1/0  2016: 10/4/4/0  2017: 5/4/4/0  2018: 23/23/23/3  2019: 4/4/4/0  2020: 1/1/1/0  2026: 1/0/0/0
+instruction: white diesel: 97479 | 72472 | 21 (0.0% of them) | 17115 (17.6%) | both 16
+     2013: 2894/0/0/4  2014: 3382/0/0/242  2015: 4879/1/1/676  2016: 7627/2/2/714  2017: 9462/3366/1/1050  2018: 12572/12516/1/2457  2019: 11709/11689/6/2619  2020: 9024/9003/0/3117  2021: 8806/8800/4/2339  2022: 6952/6951/5/1165  2023: 6322/6318/0/1144  2024: 4437/4426/1/857  2025: 5084/5074/0/384  2026: 4329/4326/0/347
+instruction: other: 3186234 | 2271596 | 181 (0.0% of them) | 264852 (8.3%) | both 14
+     2013: 144730/0/0/14  2014: 178879/0/0/344  2015: 197557/0/0/625  2016: 228133/3/3/458  2017: 230550/66697/6/4304  2018: 222561/221978/32/6308  2019: 216191/215949/116/11293  2020: 188387/188276/0/14653  2021: 258449/258388/5/22489  2022: 240377/240306/6/17164  2023: 247988/247865/1/26282  2024: 256128/256021/1/38140  2025: 280526/280442/5/55641  2026: 295778/295671/6/67137
+before 2013: 700498 | 1567 | 939 (59.9% of them) | 148 (0.0%) | both 9
+     2008: 50200/67/67/0  2009: 82999/110/110/0  2010: 119064/227/227/0  2011: 130556/189/189/4  2012: 130290/218/218/7
+
+===== called, and the model is no taxi anywhere
+called: trim TAXI: 607: מרצדס בנץ גרמנ E200CDI 165, מרצדס בנץ גרמנ C200 CDI 74, מרצדס בנץ גרמנ C220 D 68, מרצדס בנץ גרמנ E220D 46, מרצדס בנץ גרמנ E200D 40, מרצדס בנץ גרמנ E250 CDI 37, מרצדס בנץ גרמנ C200CDI 36, מרצדס בנץ גרמנ C200 D 26, מרצדס בנץ גרמנ E350D 23, מרצדס בנץ גרמנ E250CDI 19, מרצדס בנץ הונג B200 CDI 16, מרצדס בנץ הונג B200 D 12, מרצדס בנץ גרמנ E300 BLUETEC 12, מרצדס בנץ גרמנ C220D 9, מרצדס בנץ גרמנ E220 D 5, מרצדס בנץ גרמנ E200 CDI 4, מרצדס בנץ גרמנ S350 BLUETEC 3, מרצדס בנץ גרמנ B200 D 3
+called: white diesel 2017 on: 699: דאצ'יה רומניה DUSTER 100, רנו טורקיה GRAND COUPE 98, פיג'ו צרפת 2008 80, דאצ'יה רומניה LOGAN 51, פיג'ו ספרד 301 46, רנו ספרד KADJAR 34, מרצדס בנץ גרמנ E220 D 31, סיטרואן ספרד C4 PICASSO 20, סיטרואן ספרד BERLINGO 18, קיה סלובקיה CEED 16, סיטרואן סלובק C3 PICASSO 15, אופל גרמניה INSIGNIA 14, קיה ד. קוריאה SOUL 14, סקודה צ'כיה SUPERB 14, רנו ספרד CAPTUR 11, דאצ'יה רומניה NEW DUSTER 9, סאנגיונג ד.קור RODIUS 9, רנו טורקיה FLUENCE 7, דאצ'יה רומניה SANDERO 7, פולקסווגן גרמנ PASSAT 6, אופל פולין BERLINA 6, קיה ד. קוריאה OPTIMA 6, מרצדס בנץ ספרד V CLASS 6, רנו טורקיה CLIO 5, טויוטה יפן LAND CRUISER 5
+called: white diesel 2013-2016: 1403: קיה ד. קוריאה OPTIMA 233, קיה סלובקיה CEED 183, רנו טורקיה FLUENCE 178, סקודה צ'כיה OCTAVIA 110, קיה ד. קוריאה SOUL 75, סיטרואן ספרד C4 PICASSO 67, פולקסווגן מקסי JETTA 50, פולקסווגן גרמנ PASSAT 47, דאצ'יה רומניה DUSTER 43, סקודה צ'כיה FABIA SPACE 41, סקודה צ'כיה RAPID 41, קיה ד. קוריאה RIO 37, פיג'ו ספרד 301 34, רנו ספרד MEGANE 31, אופל גרמניה INSIGNIA 21, אופל פולין ASTRA BERLINA 20, מרצדס בנץ גרמנ E220 CDI 19, אופל פולין ASTRA 18, קיה ד. קוריאה FORTE 15, סיטרואן סלובק C3 PICASSO 14, פיג'ו צרפת 2008 12, פולקסווגן גרמנ TOURAN 12, מרצדס בנץ גרמנ E200CDI 10, פולקסווגן פולי CADDY KOMBI 7, מרצדס בנץ ספרד VIANO 2.2 CDI 6
+called: white, other fuel, 2017 on: 273: טויוטה צרפת YARIS HYBRID 42, מזדה יפן CX-5 16, סובארו יפן OUTBACK 15, טויוטה ארהב" CAMRY HYBRID 13, קיה ד. קוריאה OPTIMA HEV 10, טויוטה אנגליה AURIS HYBRID 10, טויוטה יפן PRIUS 9, ג'יי איי סי E-S2 7, סובארו יפן XV 6, סובארו יפן FORESTER 6, מרצדס בנץ גרמנ E300 DE 5, קיה סלובקיה SPORTAGE 4, טויוטה טורקיה C-HR HYBRID 4, טויוטה יפן PRIUS PLUS 4, ניסאן אנגליה LEAF 3, טויוטה צרפת YARIS CROSS HYB 3, סובארו יפן IMPREZA 3, הונדה יפן CR-V 3, קיה ד. קוריאה FORTE 3, יונדאי צ'כיה TUCSON 3, טויוטה טורקיה COROLLA 3, טויוטה טורקיה COROLLA HSD SDN 3, מיצובישי יפן OUTLANDER 3, מזדה יפן MAZDA CX-5 3
+called: other colour, diesel: 91: מרצדס בנץ גרמנ E220 D 8, טויוטה יפן LAND CRUISER 6, מרצדס בנץ ספרד V CLASS 6, קיה ד. קוריאה OPTIMA 5, ניסאן יפן X-TRAIL 5, מרצדס בנץ ספרד V220 CDI 5, מרצדס בנץ גרמנ S350 D 4MATIC 4, מרצדס בנץ גרמנ E220 CDI 4, סקודה צ'כיה OCTAVIA 4, קיה סלובקיה CEED 4, סיטרואן ספרד C4 PICASSO 3, דאצ'יה רומניה DUSTER 3, מרצדס בנץ ספרד V250 BLUETEC 3
+
+===== called: all the models
+called: white diesel 2017 on: 5954: סקודה צ'כיה OCTAVIA 1977, רנו טורקיה MEGANE 619, רנו טורקיה GRAND COUPE 381, דאצ'יה רומניה DUSTER 308, רנו טורקיה FLUENCE 273, סיטרואן צרפת C5 AIRCROSS 201, קיה ד. קוריאה OPTIMA 199, סיטרואן ספרד C4 SPACETOURER 188, סקודה צ'כיה SUPERB FL 156, סקודה צ'כיה SUPERB 140, קיה סלובקיה CEED 138, סיטרואן ספרד C4 PICASSO 136, דאצ'יה רומניה LOGAN 120, פיג'ו צרפת 2008 105, רנו ספרד KADJAR 80, מרצדס בנץ ספרד V CLASS 80, סאנגיונג ד.קור TIVOLI XLV 80, קיה ד. קוריאה FORTE 75, סיטרואן ספרד BERLINGO 68, מרצדס בנץ גרמנ E220 D 54, פיג'ו ספרד 301 46, פולקסווגן גרמנ PASSAT 43, סקודה צ'כיה SCALA 41, סקודה צ'כיה OCTAVIA SPACE 39, דאצ'יה רומניה SANDERO 32, סאנגיונג ד.קור RODIUS 28, סיטרואן צרפת JUMPY 23, סקודה צ'כיה RAPID 21, סיטרואן ספרד C4 18, רנו ד. קוריאה KOLEOS 18, רנו ספרד MEGANE 16, קיה ד. קוריאה RIO 16, סיטרואן סלובק C3 PICASSO 15, סאנגיונג ד.קור KORANDO 14, אופל גרמניה INSIGNIA 14, קיה ד. קוריאה SOUL 14, מרצדס בנץ גרמנ B200D 13, מרצדס בנץ גרמנ E220D 13, אופל פולין BERLINA 12, ניסאן אנגליה QASHQAI 12
+called: white diesel 2013-2016: 3726: סקודה צ'כיה OCTAVIA 1095, רנו טורקיה FLUENCE 615, קיה סלובקיה CEED 435, קיה ד. קוריאה OPTIMA 387, סקודה צ'כיה RAPID 158, פולקסווגן גרמנ PASSAT 101, סיטרואן ספרד C4 PICASSO 89, קיה ד. קוריאה SOUL 75, קיה ד. קוריאה RIO 73, סיטרואן סלובק C3 PICASSO 71, מרצדס בנץ ספרד VIANO 2.2 CDI 52, פולקסווגן מקסי JETTA 50, דאצ'יה רומניה DUSTER 43, סקודה צ'כיה FABIA SPACE 41, סיטרואן ספרד BERLINGO 39, פיג'ו ספרד 301 34, רנו ספרד MEGANE 31, סאנגיונג ד.קור RODIUS 30, מרצדס בנץ ספרד V220 CDI 29, אופל גרמניה INSIGNIA 21, אופל פולין ASTRA BERLINA 20, מרצדס בנץ גרמנ E220 CDI 19, פולקסווגן פולי CADDY KOMBI MAX 19, אופל פולין ASTRA 18, רנו צרפת KANGOO 18, קיה ד. קוריאה FORTE 16, מרצדס בנץ צרפת CITAN 15, פיג'ו צרפת 2008 12, פולקסווגן גרמנ TOURAN 12, מרצדס בנץ גרמנ E200CDI 10, פולקסווגן גרמנ CARAVELLE 7, פולקסווגן פולי CADDY KOMBI 7, אופל פולין BERLINA 6, פולקסווגן גרמנ T5 CARAVELLE 6, מרצדס בנץ גרמנ E300 BLUE TE 6, דאצ'יה רומניה LOGAN 5, אופל אנגליה ASTRA 5, פולקסווגן פולי CADDY GP 5, דאצ'יה רומניה SANDERO 5, סיטרואן צרפת C4 4
+called: white, other fuel, 2017 on: 2423: טויוטה אנגליה COROLLA TS HSD 419, טויוטה טורקיה COROLLA HSD SDN 280, טויוטה אנגליה AURIS HYBRID 257, טויוטה ארהב" CAMRY HYBRID 180, טויוטה טורקיה COROLLA 139, טויוטה יפן PRIUS 115, קיה ד. קוריאה NIRO 105, טויוטה יפן PRIUS PLUS 95, יונדאי ד. קורי ELANTRA HEV 86, קיה ד. קוריאה OPTIMA HEV 75, טויוטה צרפת YARIS HYBRID 63, יונדאי ד. קורי ELANTRA HYBRID 39, טויוטה טורקיה C-HR HYBRID 34, טויוטה יפן RAV 4 HYBRID 33, קיה ד. קוריאה STONIC 32, טויוטה יפן CAMRY HYBRID 32, טויוטה טורקיה TOYOTA COROLLA 27, טויוטה טורקיה TOYOTA C-HR 20, טויוטה טורקיה CHR 19, קיה ד. קוריאה NIRO PLUS 18, מזדה יפן CX-5 16, סובארו יפן OUTBACK 15, סקודה צ'כיה OCTAVIA 14, סקודה צ'כיה SUPERB 13, יונדאי ד. קורי SONATA HYBRID 13, רנו ד. קוריאה ARKANA HYBRID 11, טויוטה טורקיה COROLLA SDN HSD 9, ג'יי איי סי E-JS4 9, טויוטה צרפת YARIS CROSS 9, קיה סלובקיה SPORTAGE 8, קיה ד. קוריאה NIRO HEV 8, טויוטה קנדה RAV4 HYBRID 7, ג'יי איי סי E-S2 7, סובארו יפן XV 6, טויוטה טורקיה COROLLA HYBRID 6, סובארו יפן FORESTER 6, טויוטה יפן COROLLA CROSS 6, טויוטה צרפת YARIS CROSS HYB 5, מרצדס בנץ גרמנ E300 DE 5, סקודה צ'כיה SCALA 5
+called: other colour, diesel: 314: סקודה צ'כיה OCTAVIA 122, מרצדס בנץ ספרד V CLASS 34, מרצדס בנץ ספרד V220 CDI 26, קיה ד. קוריאה OPTIMA 15, מרצדס בנץ גרמנ E220 D 15, סקודה צ'כיה SUPERB 8, מרצדס בנץ ספרד VIANO 2.2 CDI 8, טויוטה יפן LAND CRUISER 6, דאצ'יה רומניה DUSTER 5, פולקסווגן גרמנ PASSAT 5, קיה סלובקיה CEED 5, ניסאן יפן X-TRAIL 5, מרצדס בנץ גרמנ S350 D 4MATIC 4, מרצדס בנץ גרמנ E220 CDI 4, סקודה צ'כיה SUPERB FL 4, סיטרואן ספרד C4 PICASSO 3, מרצדס בנץ ספרד V220 BLUETEC 3, רנו טורקיה MEGANE 3, מרצדס בנץ ספרד V250 BLUETEC 3, מרצדס בנץ גרמנ E220D 3, רנו טורקיה GRAND COUPE 3
+
+===== left out: the models
+left out: white, other fuel, 2013-2016: 205: טויוטה יפן PRIUS HYBRID 47, קיה ד. קוריאה FORTE 25, טויוטה ארהב" CAMRY HYBRID 19, קיה ד. קוריאה RIO 13, טויוטה אנגליה AURIS 7, טויוטה יפן PRIUS PLUS 7, סובארו יפן FORESTER 6, טויוטה טורקיה COROLLA 5, טויוטה יפן PRIUS 5, טויוטה יפן RAV 4 5, סובארו יפן OUTBACK 5, מזדה יפן CX-5 4, יונדאי צ'כיה TUCSON 4, קיה סלובקיה SPORTAGE 4, סובארו יפן XV 4, הונדה אנגליה CR-V 3
+left out: other colour, other fuel: 412: קיה סלובקיה SPORTAGE 18, מזדה יפן CX-5 10, קיה ד. קוריאה PICANTO 9, סובארו יפן XV 9, יונדאי טורקיה I10 9, קיה ד. קוריאה STONIC 8, טויוטה טורקיה C-HR 8, טויוטה יפן RAV 4 8, יונדאי צ'כיה TUCSON 7, יונדאי ד. קורי VENUE 7, טויוטה טורקיה COROLLA 7, קרייזלר ארהב" GRAND CHEROKEE 7, יונדאי ד. קורי SANTA FE 6, טויוטה ארהב" CAMRY HYBRID 6, מזדה יפן MAZDA 3 6, מיצובישי יפן OUTLANDER 6, פולקסווגן גרמנ GOLF 5, מזדה תאילנד MAZDA 2 5, ניסאן הודו MICRA 5, שברולט ארהב" TRAVERSE 4, קיה ד. קוריאה CARNIVAL 4, הונדה יפן JAZZ 4, טויוטה קנדה RAV4 HYBRID 4, יונדאי צ'כיה I30 4, ניסאן אנגליה QASHQAI 4, מזדה יפן CX5 4, מרצדס בנץ גרמנ E250 4, מזדה יפן CX-3 4, פורד גרמניה FIESTA 4, טויוטה צרפת YARIS 4, פורד קנדה EDGE-SEL 3, פיג'ו צרפת 3008 3, פולקסווגן גרמנ PASSAT 3, מרצדס בנץ גרמנ A180 3, קיה ד. קוריאה SORENTO 3, מיצובישי תאילנ SPACE STAR 3, פולקסווגן-ספרד POLO 3, פורד ארהב" EXPLORER 3, פורד ספרד KUGA 3, אאודי גרמניה Q5 3
+left out: no instruction, with a history or an import: 117: טויוטה ארהב" CAMRY HYBRID 21, ב מ וו גרמניה 530E IPERFORMAN 8, מרצדס בנץ גרמנ E350 E 4, מרצדס בנץ גרמנ S350 BLUETEC 4, מרצדס בנץ גרמנ S400L HYBRID 3
+
+===== with an instruction, on the road from 2013, and a number of the office's series
+103  other petrol etc, with a history, 2017 on, model no taxi
+59  white petrol etc, with a history, 2017 on, model no taxi
+14  white diesel, no history, 2017 on, model also a taxi
+12  white petrol etc, no history, 2017 on, model also a taxi
+3  white diesel, with a history, 2017 on, model no taxi
+2  white diesel, no history, 2013-2016, model no taxi
+2  other petrol etc, no history, 2013-2016, model no taxi
+2  other diesel, with a history, 2017 on, model no taxi
+1  other diesel, no history, 2013-2016, model also a taxi
+1  white petrol etc, no history, 2017 on, model no taxi
+1  other diesel, no history, 2017 on, model also a taxi
+1  white diesel, no history, 2013-2016, model also a taxi
+1  white diesel, with a history, 2017 on, model also a taxi
+models, no history, white diesel: 17: סקודה צ'כיה OCTAVIA 5, רנו טורקיה MEGANE 3
+models, no history, the rest: 17: טויוטה טורקיה COROLLA HSD SDN 5
+
+===== before 2013 with a new number (eight digits): by colour, fuel and model
+647  white diesel, model no taxi today
+410  other petrol etc, model no taxi today
+234  white petrol etc, model no taxi today
+109  other diesel, model no taxi today
+88  other petrol etc, model also a taxi today
+37  white petrol etc, model also a taxi today
+34  white diesel, model also a taxi today
+8  other diesel, model also a taxi today
+models: 1567: סקודה צ'כיה OCTAVIA 207, מרצדס בנץ גרמנ E200 CDI 74, דיימלר קרייזלר E200 CDI 56, טויוטה יפן LAND CRUISER 51, קיה ד. קוריאה NIRO HEV 45, טויוטה יפן COROLLA CROSS 42, דיימלר קרייזלר C200 CDI 38, מרצדס בנץ גרמנ C200CDI 31, מזדה יפן MAZDA 3 28, קיה ד. קוריאה CARNIVAL 27, יונדאי ד. קורי ELANTRA HEV 26, מרצדס בנץ גרמנ C200 CDI 26, פולקסווגן גרמנ PASSAT 25, מרצדס בנץ גרמנ E250 CDI 22, קיה ד. קוריאה SORENTO 21, יונדאי ד. קורי SANTA FE 21, טויוטה יפן PRIUS HYBRID 20, פולקסווגן גרמנ GOLF 20, מיצובישי יפן OUTLANDER 20, קיה סלובקיה CEED 17, יונדאי ד. קורי KONA HYBRID 16, טויוטה ארהב" SIENNA 16, פולקסווגן מקסי JETTA 14, קיה ד. קוריאה OPTIMA 13, קיה ד. קוריאה RIO 13, קיה ד. קוריאה FORTE 13, סקודה צ'כיה FABIA SPACE 12, טויוטה צרפת YARIS CROSS HSD 12, דיימלר קרייזלר E220 CDI 12, דיימלר קרייזלר C200CDI 12
+[256s] done
