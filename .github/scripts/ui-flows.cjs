@@ -895,7 +895,7 @@ async function runPhoto(browser, dev) {
       x.fillStyle = of(15, 60, 160); x.fillRect(-260, -55, 42, 110); x.fillStyle = of(15, 15, 15); x.font = "bold 92px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("44-444-44", 22, 6); return c; };
     // the marks in a cut: runs of columns that hold ink. A sliver of the strip or of the frame touches the edge, a digit does not
     window.marks = (c) => { const pad = 24, w = c.width - pad * 2, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, runs = []; let from = -1; for (let x = 0; x <= c.width; x++) { let k = 0; if (x < c.width) for (let y = 0; y < c.height; y++) if (!d[(y * c.width + x) * 4]) k++; if (k > 1 && from < 0) from = x; if (k <= 1 && from >= 0) { runs.push([from - pad, x - pad]); from = -1; } } const edge = runs.filter(([a, b]) => a < 3 || b > w - 3).length; return { cut: c.cut, digits: runs.length - edge, edge }; };
-    scriptCache[LIBS.ocr] = Promise.resolve();
+    scriptCache[LIBS.ocr] = Promise.resolve(); for (const u of [OCR_WORKER, OCR_CORE, OCR_CORE_SIMD]) sealedFiles[u] = Promise.resolve("blob:none");   // the reader is a stand-in, and so are the files it brings
     window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => ({ data: window.said.length > 1 ? window.said.shift() : window.said[0] }) }) };
   });
   // the cut of a plate holds its seven digits and two dashes, and nothing of the blue strip or the frame
