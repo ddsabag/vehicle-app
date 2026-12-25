@@ -117,7 +117,7 @@ function tyreR(x) { const t = sp(sp(x).replace(/^[-\s]+/, "").split("\\").join("
   return m ? m[1] + "/" + m[2] + m[3] + m[4] + m[5] : q && N(q[1]) >= 100 && N(q[1]) < 400 && N(q[1]) % 5 === 0 && N(q[2]) >= 20 && N(q[2]) % 5 === 0 && N(q[3]) >= 10 && N(q[3]) < 30 ? `${q[1]}/${q[2]}R${q[3]}${q[4] || ""}` : t; }
 // a figure that is none: 1 cc (an electric scooter), 2 or 99,999 kg, a drive "חסר הנעה", a code "0", and in a tyre's place a load index ("91H") or an engine code
 const JUNK_KG = new Set(["nefach_manoa", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama"]), JUNK_0 = new Set(["hanaa_nm", "degem_manoa", "degem_nm", "kinuy_mishari", "ramat_gimur"]);
-const junkR = (k, x) => { const t = String(x).trim(), n = N(t); return JUNK_KG.has(k) ? n === 99999 || n > 0 && n < 10 : JUNK_0.has(k) ? t === "חסר הנעה" || t !== "" && [...t].every(c => c === "0") : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) && dig(t).length < 4 && !/[0-9] ?[RX-] ?[0-9]{2}/i.test(t); };
+const junkR = (k, x) => { const t = String(x).trim(), n = N(t); return JUNK_KG.has(k) ? n === 99999 || n > 0 && n < 10 : JUNK_0.has(k) ? t === "חסר הנעה" || t !== "" && [...t].every(c => c === "0") : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) && dig(t).length < 4 && !/[0-9] ?[RX-] ?[0-9]{2}/i.test(t) && !/^[0-9]\.[0-9] ?- ?[0-9]$/.test(t); };   // "3.5-8" is a scooter's
 
 // the price register keeps a company's name in screen order, the digits and the brackets reversed ("4002" for 2004), and cuts it at 30 letters inside בע"מ
 const nameR = x => [...sp(x)].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").split(/([0-9]+)/).map((p, i) => i % 2 ? [...p].reverse().join("") : p).join("").replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
@@ -272,9 +272,11 @@ const ID_F = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "tozar", "
 const LEND = {import: new Set(["tokef_dt", "mivchan_acharon_dt", "moed_aliya_lakvish"]), public: new Set(["tokef_dt"])};
 // the lending row also names the type and colour the moto and heavy registers lack (index.html LENT_ID, 28.10)
 const LENT_I = new Set(["sug_rechev_cd", "sug_rechev_nm", "tzeva_cd", "tzeva_rechev"]);
+const WHYS = html.includes("const GONE_WHY ="), WHY_R = {2: "ביטול רישום לפני מכירה", 3: "פירוק", 5: "העברה לחו״ל", 6: "העברה לרשות הפלסטינית", 8: "אובדן גמור", M: "צו משטרתי להשמדת הרכב"}, ORDER = html.includes('cd === "M"');
 function pubSt(r) {
   const cd = String(r.bitul_cd ?? "").trim().toUpperCase(), nm = String(r.bitul_nm || "").trim();
   if (cd === "0" || /לא מבוטל/.test(nm) || !cd && !nm) return null;
+  if (ORDER && (cd === "M" || nm.includes("השמד"))) return {gone: true};   // a police order to destroy it: for good, though its words name the police
   const dep = /^[CS]$/.test(cd) || /הפקד/.test(nm), patrol = cd === "B" || /ניידת/.test(nm), cop = /^[AZR]$/.test(cd) || /משטרה/.test(nm);
   if (!dep && !patrol && !cop && (/^[23568]$/.test(cd) || /בטול|ביטול|אובדן|פרוק|העברה/.test(nm))) return {gone: true};
   return {status: dep ? "הרישיון מופקד" : patrol ? "הורד מהכביש בידי ניידת בטיחות" : cop ? "הורד מהכביש בידי המשטרה" : nm || "לא פעיל", nm, dt: r.bitul_dt, temp: dep || patrol || cop};
@@ -897,7 +899,8 @@ function compare(c, X, P) {
     check(c, "status.inactive_text", t && (days === null || days > 395), t ? "13 months said" : "(not said)", days === null ? "13 months said" : `the licence ended ${days} days ago: more than 13 months`, `tokef_dt=${R.tokef_dt || ""}`); }
   if (cancelled) { const sh = factOf(P, "overview", /^רישוי וטסט$/, "ירד מהכביש"), ex = E(R.bitul_dt) ? "" : fd(R.bitul_dt);
     check(c, "status.cancel_date", sp(sh) === sp(ex), sh, ex, "");
-    const why = factOf(P, "overview", /^רישוי וטסט$/, "סיבה"); check(c, "status.cancel_reason", sp(why) === sp(R.bitul_nm || ""), why, R.bitul_nm || "(none)", regs); }
+    const why = factOf(P, "overview", /^רישוי וטסט$/, "סיבה"); const code = String(((X.sets.public || [])[0] || {}).bitul_cd ?? ""), says = WHYS && R.bitul_nm && WHY_R[code] || sp(R.bitul_nm || "");   // by the register's code, not by its shorthand
+    check(c, "status.cancel_reason", sp(why) === says, why, says || "(none)", regs + ` code ${code}`); }
   // test: the dates as the register writes them (none from a register that publishes none), the licence state from them
   { const top = X.primary && X.sets[X.primary][0];
     if (X.noTest && top && (toD(top.tokef_dt) || toD(top.mivchan_acharon_dt))) check(c, "test.no_dates_register", false, "(dates hidden)", `the ${X.primary} register has dates for this car`, `tokef_dt=${top.tokef_dt || ""} mivchan=${top.mivchan_acharon_dt || ""}`);
@@ -1434,14 +1437,17 @@ function compare(c, X, P) {
     if (imp && !cancelled) { const said = ((P.tabs.recalls || {}).text || "").includes("הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה") || !!(P.head.line && P.head.line.text.includes("לא נבדק מול הסדרי פשרה"));
       check(c, "settlements.import_line", said, said ? "line shown" : "(none)", "הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה", ""); }
     if (list.length) STLS.push(`${c.id} ${sp(R.tozeret_nm)} | ${sp(R.kinuy_mishari)} ${R.degem_nm || ""} | ${y} | ${R.tzeva_rechev || ""} | ${R.sug_delek_nm || ""} | cc=${R.nefach_manoa || ""} => ${list.join(" ; ")}`); }
+  // a car off the road for good drives nowhere: no service to plan, no buying steps to point to, no papers to ask a seller for
+  if (KINDS && cancelled) { const t = sp([FC.text, ...["overview", "buy"].flatMap(k => (P.tabs[k] || {cards: []}).cards).map(x => x.text)].join(" ")), off = [["טיפול תקופתי", "a service interval"], ["בשלב הראשון ברשימה", "the buying steps"], ["מבקשים אותו מהמוכר", "a paper to ask for"]].filter(([w]) => t.includes(w)).map(x => x[1]);
+    check(c, "status.off_road_lines", !off.length, off.join(", ") || "(none)", "(no line for a car that drives)", regs); }
   // towing: the car's own model row decides, then a row of its year, then the same model name in another year; 0/0 from 2008 is "no towing
   // approved" unless the registration has a hook fitted; the registration's own limits when no model row has any
   // a trailer tows nothing: no towing card at all (deep audit 12/2026: "no hook fitted" read as a missing part on a trailer)
   if (isTrailerR(R)) { const tc = cardOf(P, "overview", /^כמה מותר לגרור$/); check(c, "tow.trailer", !tc, tc ? "(towing card shown)" : "(none)", "(no towing card for a trailer)", `kvutzat_sug_rechev=${R.kvutzat_sug_rechev || ""} tkina_EU=${R.tkina_EU || ""}`); }
   // nor is there anything on towing for a two-wheeler
   else if (KINDS && kindR(X, R) === "two-wheeler") { const tc = cardOf(P, "overview", /^כמה מותר לגרור$/); check(c, "tow.two_wheeler", !tc, tc ? "(towing card shown)" : "(none)", "(no towing card for a two-wheeler)", regs); }
-  // so does a car off the road: the new look leaves the row out
-  else if (LOOK && cancelled) { const tc = cardOf(P, "overview", /^כמה מותר לגרור$/); check(c, "tow.cancelled", !tc, tc ? "(towing card shown)" : "(none)", "(no towing card for a car off the road)", regs); }
+  // so does a car off the road
+  else if ((LOOK || KINDS) && cancelled) { const tc = cardOf(P, "overview", /^כמה מותר לגרור$/); check(c, "tow.cancelled", !tc, tc ? "(towing card shown)" : "(none)", "(no towing card for a car off the road)", regs); }
   else { const card = cardOf(P, "overview", /^כמה מותר לגרור$/) || {grid: [], notes: [], text: "", hook: "", ban: ""}, hk = hookOf(R), hooked = !!hk && !hk.none;
     const outcome = ranked => { const {towRow, zeroTow} = towOfR(ranked, R), tSrc = towRow || (hasTowR(R) ? R : null), ban = !tSrc && zeroTow && !hooked;
       const kg = k => tSrc && posV(tSrc[k]) ? N(tSrc[k]) : "—", year = tSrc && tSrc !== R && !E(tSrc.shnat_yitzur) && N(tSrc.shnat_yitzur) !== y ? String(tSrc.shnat_yitzur).trim() : "";
@@ -1656,7 +1662,8 @@ function compare(c, X, P) {
     const mo = !on ? [] : [...new Set(cand.map(x => { let i = 1; for (let k = road; k < USAGE_R.year; k++) i *= 1 + (CPI_R[k] || 0) / 100; return Math.max(0, Math.round((Math.min(N(x.r.mehir) * i, USAGE_R.cap) * USAGE_R.rate - g) / 10) * 10); }))];
     const v = k => (u && (u.grid.find(x => x.k === k) || {}).v || "").replace(/[^\d,]/g, ""), less = u && u.text.match(/כולל הפחתה של ([\d,]+) ₪ לרכב (\S+?)[.,]?(?= |$)/), sh = v("לחודש") ? `${v("לחודש")} a month, ${v("לשנה")} a year, closed: ${u.count}${less ? `, less ${less[1]} (${less[2]})` : ""}` : "(no sum)";
     const ex = mo.map(m => `${fmt(m)} a month, ${fmt(m * 12)} a year, closed: ${fmt(m)} ₪ לחודש${g ? `, less ${fmt(g)} (${kind})` : ""}`);
-    if (!cancelled || u) check(c, "usage.benefit", ex.length ? ex.includes(sh) : sh === "(no sum)" && !!u, u ? sh : "(no card)", ex.join(" or ") || "(no sum, and why)", `list price ${[...new Set(cand.map(x => x.r.mehir))].join("/")}, on the road ${road}, ${kind || "no drive"}`);
+    if (KINDS && (cancelled || kindR(X, R) !== "car")) check(c, "usage.no_card", !u, u ? "(card shown)" : "(no card)", `(no company-car card: ${cancelled ? "off the road" : kindR(X, R)})`, regs);
+    else if (!cancelled || u) check(c, "usage.benefit", ex.length ? ex.includes(sh) : sh === "(no sum)" && !!u, u ? sh : "(no card)", ex.join(" or ") || "(no sum, and why)", `list price ${[...new Set(cand.map(x => x.r.mehir))].join("/")}, on the road ${road}, ${kind || "no drive"}`);
     // whose a borrowed price or model row is: each note names the very row its figures come from
     const notes = cardsAll.flatMap(x => x.notes), named = re => notes.map(t => (t.match(re) || [])[1]).filter(Boolean).map(sp), pr = named(/מחיר המחירון (?:לפי|הוא של) (.+?)(?:, כי | הקרוב|\.$)/), md = named(/נתוני הדגם (?:במפרט|כאן) לפי (.+?)(?:, כי |, ולכן |\.$)/);
     const nP = [...new Set(cand.filter(x => !x.own).map(x => sp(rowAtR(x.r))))], nW = [...new Set(Ws.filter(w => Object.keys(w).length).map(w => sp(rowAtR(w))))];

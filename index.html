@@ -3365,12 +3365,14 @@ function snapGet(plate){
 }
 /* ---------- which register is the car ---------- */
 /* The public register writes each vehicle's cancellation (bitul_cd / bitul_nm, 0 "לא מבוטל"). The permanent ones (2 cancelled before a sale,
-   3 dismantled, 5 abroad, 6 to the Palestinian Authority, 8 total loss) are all in the cancel register too, with the same date (3,298 in 10/2026),
-   and that ranks above public. The others are temporary, never in a cancel register: a deposited licence (C, S) or a removal from the road
-   by the police or the safety patrol (A, B, Z, R). They are a warning beside the car, never "ירד מהכביש". */
+   3 dismantled, 5 abroad, 6 to the Palestinian Authority, 8 total loss, and since 10/2026 M, a police order to destroy it) are all in the cancel
+   register too, with the same date (3,364 of 3,364 on 25.12.2026), and that ranks above public. The others are temporary, never in a cancel
+   register (0 of 3,123): a deposited licence (C, S) or a removal from the road by the police or the safety patrol (A, B, Z, R). They are a warning
+   beside the car, never "ירד מהכביש". */
 function pubState(r){
   const cd = String(r.bitul_cd ?? "").trim().toUpperCase(), nm = String(r.bitul_nm || "").trim();
   if (cd === "0" || /לא מבוטל/.test(nm) || !cd && !nm) return null;
+  if (cd === "M" || /השמדת/.test(nm)) return {gone: true};
   const dep = /^[CS]$/.test(cd) || /הפקד/.test(nm), patrol = cd === "B" || /ניידת/.test(nm), cop = /^[AZR]$/.test(cd) || /משטרה/.test(nm);
   if (!dep && !patrol && !cop && (/^[23568]$/.test(cd) || /בטול|ביטול|אובדן|פרוק|העברה/.test(nm))) return {gone: true};
   // an unknown code is not in the cancel register either: the ministry's own words
@@ -3388,7 +3390,7 @@ const ID_FIELDS = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "toza
    index ("91H"), a lone digit, an engine code */
 const tyreSize = x => { const t = String(x).replace(/[\\\x1a]/g, "/").replace(/\/\/+/g, "/").replace(/\s+/g, " ").replace(/^[ /-]+|[ /]+$/g, "")
   .replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase()).replace(/^([123]\d[05])([2-9][05])([12]\d)(?!\d)/, "$1/$2R$3");
-  return /\d(?:\D*\d){3}|\d ?[RX-] ?\d\d/i.test(t) ? t : ""; };
+  return /\d(?:\D*\d){3}|\d ?[RX-] ?\d\d|\d\.\d ?- ?\d/i.test(t) ? t : ""; };
 /* the register inactive2, 1.44 million cars off the licence with no model code, cuts every maker's name after five letters: "מיצוב", "סובאר", "שברול" (25.12.2026).
    The whole names of those that make most of it, each read by the maker's code in the other registers; no other register holds one of these cuts as a name */
 const MAKE_CUT = new Map([...("סובארו,פולקסווגן,פיאג'ו,סאן יאנג,מיצובישי,סיטרואן,אוטוקרס,קואנג יאנג,שברולט,סוזוקי,דייהטסו,דימלר בנץ,ג'י.אמ.סי,וויליס,פרגוסון,טויוטה,ב מ וו,פולריס,אינוצנטי,אן.אס.יו,אוטוביאנקי,ג'ון דיר,אוסטין,איסוזו,יונדאי,אלפא רומיאו,קוואסאקי,ווקסהול,פונטיאק,דיילים,סטודבייקר,קרייזלר,טריאומף,איווקו,אינטרנשיונל,בומברדיה,קי.טי.אמ,דיימלר קרייזלר,פלימוט,לנצ'יה,ג'אווה,אולדסמוביל,אפריליה,ביואיק,בדפורד,פורדסון,ארקטיק קאט,פולאריס,סי.אף.מוטו,אם.בי.קיי,טי.ג'י.בי.,לנדיני,הארלי דיוידסון,לנדרובר,קיוואי,קנוורט,סטנדרד,דה סוטו,פי.ג'י.או.,קובוטה,נורטון,קאדילאק,סאגווי,דוקאטי,יוטונג,מוטוגוצי,הוסקוורנה,סאנגיונג").split(",").map(n => [n.slice(0, 5).trim(), n]),
@@ -3410,6 +3412,8 @@ const LENT_ID = new Set(["sug_rechev_cd", "sug_rechev_nm", "tzeva_cd", "tzeva_re
 const lendsDates = (p, s, a, b) => !!(p.nodates && LEND_DATES[s.key]) && !(s.key === "public" && (pubState(b) || {}).gone) && sameNum(a, b, "tozeret_cd") && sameNum(a, b, "shnat_yitzur");
 /* a cancel row has no reason: the public row of the same cancellation (permanent, same date: all 3,298 public plates in a cancel register) gives it */
 const sameDay = (x, y) => { const a = toDate(x), b = toDate(y); return !!a && !!b && +a === +b; };
+/* why a car left the road, in the register's own shorthand ('העברה לרשפ"', "פרוק"), as people write it (25.12.2026) */
+const GONE_WHY = new Map([["בטול רשום לפני מכירה", "ביטול רישום לפני מכירה"], ["פרוק", "פירוק"], ['העברה לחול"', "העברה לחו״ל"], ['העברה לרשפ"', "העברה לרשות הפלסטינית"], ["משטרה-השמדת רכב-צו", "צו משטרתי להשמדת הרכב"]]);
 const lendsReason = (p, s, a, b) => /^cancel/.test(p.key) && s.key === "public" && !!(pubState(b) || {}).gone && sameDay(a.bitul_dt, b.bitul_dt);
 /* ---------- the km at the last test ---------- */
 /* The km is the technical register's (56063a99), which has no date of its own: it is the reading of the car's last test (mivchan_acharon_dt).
@@ -4931,7 +4935,7 @@ function tabOverview(D){
   const ins = buildInsights(D).filter(i => i.title !== "ייתכן שמגיעה לכם הטבה מהסדר פשרה");
   // the model's service interval as one closed line at the top (Dudu 7.12): the interval is the title; the next-service estimate stays inside,
   // marked as an estimate, because the km at the last test can be a year old. The full card stays in the buy tab and the file.
-  { const si = serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), e = n ? null : svcEst(D, si);
+  { const si = D.isCancelled ? null : serviceInfo(D); if (si && !si.none && maintOk()) { const o = si.opts, n = svcNext(svcOf(D.plate)), e = n ? null : svcEst(D, si);
     ins.push({level: "info", svc: 1, title: o.length === 1 ? `טיפול תקופתי: כל ${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "טיפול תקופתי: המרווח תלוי בגרסה",
       text: `${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${o.map(svWhen).join(" · ")}. `}${e ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול הבא סביב ${fmtN(e)} ק״מ (הערכה). ` : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`}); } }
   if (ins.length) {
@@ -4954,8 +4958,9 @@ function tabOverview(D){
   const towHtml = [];   // towing is a niche question, so it comes after the test, mileage and ownership cards
   // a 0/0 is said as what the model data writes, not as a ruling on this car
   const zeroTxt = "בנתוני הדגם במשרד התחבורה כושר הגרירה המותר רשום כ-0 ק״ג, עם בלמים ובלי בלמים.";
-  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026). No register holds towing limits of a two-wheeler either
-  if (!isTrailer(D) && !isMoto(D)) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
+  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026). No register holds towing limits of a two-wheeler either,
+  // and a car off the road for good tows nothing
+  if (!isTrailer(D) && !isMoto(D) && !D.isCancelled) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
       <div><div class="k">עם בלמים</div><div class="v">${tv(tw.b)}<span class="u">ק״ג</span></div></div>
       <div><div class="k">בלי בלמים</div><div class="v">${tv(tw.u)}<span class="u">ק״ג</span></div></div>
     </div>` : tw.zeroHook ? `<p style="margin:0">${zeroTxt} ברישום של הרכב מותקן וו גרירה, והמאגר לא מראה כמה מותר לגרור איתו. בררו מול היבואן.</p>` : `<p style="margin:0">אין במאגר של משרד התחבורה נתוני גרירה לדגם הזה.</p>`}
@@ -4981,7 +4986,7 @@ function tabOverview(D){
     ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
     ["רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
     D.isCancelled && ["ירד מהכביש", e(v.bitul_dt && fmtDate(v.bitul_dt))],
-    D.isCancelled && ["סיבה", e(v.bitul_nm)],
+    D.isCancelled && ["סיבה", e(GONE_WHY.get(String(v.bitul_nm || "").trim()) || v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
   ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי לשנת 2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
@@ -5137,8 +5142,9 @@ const consumption = D => { const c = D.cost || {}; return c.kind === "ev" && c.k
 /* company-car taxable benefit (שווי שימוש): the Tax Authority's formula on the list price, indexed approximately, so it is an estimate; the payslip
    holds the binding figure (data thread's wording, deep audit D8, 22.11.2026) */
 function usageCard(D){
+  if (D.isCancelled || isMoto(D) || isBig(D)) return "";   // off the road for good 1 in 6 read a sum, and a two-wheeler, a truck or a trailer read only "not enough data" (25.12.2026). The comparison leaves them out too
   const u = D.cost && D.cost.usage;
-  if (!u) return D.kind === "model" || D.isCancelled ? "" : card("שווי שימוש (רכב צמוד)", "users", "teal",
+  if (!u) return D.kind === "model" ? "" : card("שווי שימוש (רכב צמוד)", "users", "teal",
     `<p style="margin:0">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן חישוב של שווי השימוש." : "אין מספיק נתונים לחישוב שווי השימוש של הרכב הזה (החישוב כאן לרכב פרטי שעלה לכביש מ-2010)."}</p>`);
   const pp = D.price, near = pp && pp.own === false && posN(pp.mehir) ? ` מחיר המחירון הוא של ${esc(rowAt(pp))} הקרוב, ולכן ייתכן פער.` : "";
   return card("שווי שימוש (רכב צמוד, הערכה)", "users", "teal",
@@ -5165,7 +5171,7 @@ function checksCard(D){
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
   if (D.kind !== "model" && !D.isCancelled && !D.importKind) { const stl = settlementsFor(D).length; row(!stl && !!SETTLEMENTS.length, !SETTLEMENTS.length ? "הסדרי פשרה: מידע לא זמין כרגע" : stl ? "ייתכן שהרכב נכלל בהסדר פשרה מול היבואן" : "לא נמצא הסדר פשרה מוכר לדגם ולשנתון"); }
   return card(`מה נבדק (${rows.length} בדיקות)`, "check", "green", `<ul class="insights plain">${rows.join("")}</ul>
-    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה. שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים". דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.</p>`);
+    <p class="note" style="margin:0"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות, אובדן גמור וירידת ערך מביטוח, וגניבה.${D.isCancelled ? "" : ` שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים". דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.`}</p>`);   // a car off the road for good has no such list
 }
 /* ---------- the price (spec 3.5 ו) ----------
    Where the asking price falls against the estimate, at a glance and without judging the deal: a range on a line with the asking price on it,

@@ -14,7 +14,7 @@
 //            maker|code|type|year; by maker+code+year alone 893 groups have two prices, a private and a commercial model under one code)
 //   wltp     the largest maker+code group of model rows: at most 250 (16)                 (the app's live query reads 300 rows)
 //   recalls  (plate, recall) pairs on several rows of the per-car recall list: at most 100 (0)
-//   pubcancel public vehicles cancelled for good (bitul 2/3/5/6/8) that no cancel register lists: at most 50 (0 of 3,298)
+//   pubcancel public vehicles cancelled for good (bitul 2/3/5/6/8/M) that no cancel register lists: at most 50 (0 of 3,364)
 //            (a cancel register outranks the public register, so such a vehicle reads as off the road)
 //   instr    active private cars first on the road from 2013 on with an empty registration instruction: at most 30,000 (about 17,000, nearly all
 //            former taxis and transport cars; the page calls such a car "may have been a taxi", index.html wasPublic)
@@ -59,7 +59,7 @@ export const CHECKS = {
   lend:    ["אותו מספר בשני מאגרים עם יצרן או שנת ייצור שונים", v => v <= 50, "עד 50"],
 };
 // public register cancellation codes that end the vehicle's registration (the others, C/S deposit and A/B/Z/R police or safety patrol, are temporary)
-export const PUB_FOR_GOOD = r => /^[23568]$/.test(String(r.bitul_cd ?? "").trim()) || /בטול|אובדן|פרוק|העברה ל/.test(String(r.bitul_nm || ""));
+export const PUB_FOR_GOOD = r => /^[23568M]$/.test(String(r.bitul_cd ?? "").trim()) || /בטול|אובדן|פרוק|העברה ל|השמדת/.test(String(r.bitul_nm || ""));
 
 const T0 = Date.now(), log = m => console.log(`[${Math.round((Date.now() - T0) / 1000)}s] ${m}`);
 const IO = { env: process.env, out: s => console.log(s), fetch: (u, o) => fetch(u, o), now: () => new Date() };
