@@ -4,6 +4,7 @@
 // Usage: node .github/scripts/web-build.mjs [outDir=site]   (needs terser: npm i terser@5 next to this script or in a parent folder)
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto";
 import {minify} from "terser";
+import {goPages} from "./go-pages.mjs";
 
 const OUT = path.resolve(process.argv[2] || "site");
 const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin"]);
@@ -16,6 +17,7 @@ fs.rmSync(OUT, {recursive: true, force: true});
     if (e.isDirectory()) copy(s, d); else fs.copyFileSync(s, d);
   }
 })(".", OUT);
+goPages(OUT);   // go/<code>.html: the short source links on a day when the site's Worker does not run (ops, go-pages.mjs)
 
 const file = path.join(OUT, "index.html");
 const html = fs.readFileSync(file, "utf8");

@@ -18,7 +18,9 @@ name: Magazine launch
 #   out/launch-<slug>.html and out/launch-<slug>-gates.json, uploaded as the run's artifact "launch-dry", and no site file.
 # Switches: the repository variable MAGAZINE_LAUNCH=0 turns the whole workflow off (detection and launches); AI=off blanks the key for
 # every Claude bot; the autopilot kill switch ("עצור אוטומציה") holds every piece through the kill-switch gate.
-run-name: Magazine launch (${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'detect+launch' || 'launch') || inputs.part }}${{ inputs.slug && format(' {0}', inputs.slug) || '' }})
+# The backup clock (luchit-uptime) starts a slot GitHub is late with (input "schedule" = its cron line), and the later run of that slot does nothing
+# (job "slot"; ops with SEO, 24.12.2026: GitHub's own runs came 4 to 16 hours late, so a piece planned for 07:00 went up in the evening).
+run-name: Magazine launch (${{ (github.event.schedule || inputs.schedule) && ((github.event.schedule || inputs.schedule) == '0 5 * * *' && 'detect+launch' || 'launch') || inputs.part }}${{ inputs.slug && format(' {0}', inputs.slug) || '' }})${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
 on:
   schedule:
     - cron: "0 5 * * *"    # detection; and 07:00 Israel in winter
@@ -35,20 +37,48 @@ on:
         description: "launch and dry: the row's slug in magazine/launches.json, e.g. mazda-cx-6e"
         type: string
         default: ""
+      schedule:
+        description: "Only for the backup clock (luchit-uptime): the cron line this run stands in for, e.g. 0 5 * * *. Leave empty by hand."
+        type: string
+        default: ""
 permissions:
   contents: write
   pages: write
 concurrency:
-  group: ${{ inputs.part == 'dry' && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
+  group: ${{ inputs.part == 'dry' && !inputs.schedule && 'magazine-launch-dry' || 'main-writer' }}   # writes main like the Magazine workflow; the dry run writes nothing
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
+  # did an earlier run of the same slot already do it (GitHub's late one, or the backup clock's)? A run by hand skips this job
+  slot:
+    if: ${{ github.event.schedule || inputs.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      done: ${{ steps.slot.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/slot-done.mjs
+          sparse-checkout-cone-mode: false
+      - id: slot
+        run: node .github/scripts/slot-done.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ github.event.schedule || inputs.schedule }}
   launch:
+    needs: slot
     # format() keeps an unset variable a string: GitHub compares null and '0' as numbers (both 0), so a bare vars.X != '0' skipped every run
-    if: ${{ format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
+    if: ${{ !cancelled() && needs.slot.outputs.done != '1' && format('{0}', vars.MAGAZINE_LAUNCH) != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PART: ${{ github.event_name == 'schedule' && (github.event.schedule == '0 5 * * *' && 'both' || 'launch') || inputs.part }}
+      SLOT: ${{ github.event.schedule || inputs.schedule }}
+      PART: ${{ (github.event.schedule || inputs.schedule) && ((github.event.schedule || inputs.schedule) == '0 5 * * *' && 'both' || 'launch') || inputs.part }}
       SLUG_IN: ${{ inputs.slug }}
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +90,7 @@ jobs:
         with:
           # a dry run reads the branch it was started from, so a change to the writing can be read as a draft before it reaches main;
           # every other part runs main only
-          ref: ${{ inputs.part == 'dry' && github.ref_name || 'main' }}
+          ref: ${{ inputs.part == 'dry' && !inputs.schedule && github.ref_name || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 20
@@ -92,8 +122,8 @@ jobs:
         id: due
         if: env.PART != 'detect'
         run: |
-          # a slug is needed only for a run started by hand; a scheduled launch slot takes the rows that are due
-          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ "$GITHUB_EVENT_NAME" != schedule ]; }; then
+          # a slug is needed only for a run started by hand; a scheduled launch slot (GitHub's or the backup clock's) takes the rows that are due
+          if [ "$PART" = dry ] || { [ "$PART" = launch ] && [ -z "$SLOT" ]; }; then
             [ -n "$SLUG_IN" ] || { echo "::error::slug is needed for $PART"; exit 1; }
             echo "slugs=$SLUG_IN" >> "$GITHUB_OUTPUT"
           else
