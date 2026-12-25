@@ -26,7 +26,7 @@ const out = {};
 const all = [{ startDate: "2026-10-18", endDate: "2026-12-24" }];
 // second question: on one night (18.11) a third of the checks of one hour were "not found". Were they in one stretch of minutes, as a half-full register would give?
 const only = h => ({ andGroup: { expressions: [f(["car_lookup", "lookup_failed"]), { orGroup: { expressions: h.map(value => ({ filter: { fieldName: "hour", stringFilter: { value } } })) } }] } });
-out.minutes = await ga({ dateRanges: all, dimensions: dims(["dateHourMinute", "eventName", "customEvent:kind", "platform", "customEvent:partial"]), metrics: [{ name: "eventCount" }], dimensionFilter: only(["03", "04", "05", "06", "07"]) });
+out.minutes = await ga({ dateRanges: all, dimensions: dims(["dateHourMinute", "eventName", "customEvent:kind", "platform", "customEvent:partial"]), metrics: [{ name: "eventCount" }], dimensionFilter: only(["3", "4", "5", "6", "7"]) });
 for (const [k, v] of Object.entries(out)) console.log(`${k}: rows ${v.rows.length}${v.err ? " error " + v.err.replace(/\d{3,}/g, "#") : ""}`);
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
