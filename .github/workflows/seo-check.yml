@@ -35,6 +35,10 @@ jobs:
           print("workflow files that cannot be read:", bad)
           sys.exit(bad > 0)
           PY
+      # one table says which names are one model (model-versions.mjs). The model pages read it, and the car page reads its copy in modelstats.json, which goes stale when the
+      # table or the app's folding of names changes between two monthly counts, or when a merge takes the file of an older build
+      - name: The car page and the model pages count by the same names
+        run: node .github/scripts/model-versions.mjs --same --check
       # titles, descriptions, h1, canonical, alt, OG, JSON-LD, internal links, orphans, sitemap, robots
       - name: SEO lint
         run: node .github/scripts/seo-check.mjs

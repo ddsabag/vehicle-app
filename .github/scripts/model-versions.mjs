@@ -5,9 +5,14 @@
 //              A long body is the same model (TIGUAN ALLSPACE, QASHQAI+2); a car of its own is not (C4 CACTUS), nor a plug-in or an electric version (NIRO EV).
 //              Only where the registry itself files most plug-ins under the plain name (SUPERB, RAV4) do the few it calls PLUG IN or IV stay with them, by the app's folding
 //              The I20N stays apart: it goes on after the I20 left the price list, and the page would say that an I20 starts at the price of an N
-// Both are keyed by "maker's label|model", the names as pages.mjs folds them (normModel). A name in neither keeps its own count, and the page of the model
+// Both are keyed by "maker's label|model", the names as the pages fold them (normModel, below). A name in neither keeps its own count, and the page of the model
 // whose name it begins with says that it is not in the figure (follows, below). OLDER: an earlier car with the name of today's model.
+// The car page counts by the same table: modelstats.json carries it under "same" (sameNames, below). modelstats.mjs writes it every month; after a change here:
+//   node .github/scripts/model-versions.mjs --same       writes the key again into modelstats.json, from the names the file holds (--same --check only compares)
 //   node .github/scripts/model-versions.mjs --selftest
+// body-style and drive words split one model into several entries (COROLLA, COROLLA HSD SDN); merge them
+export const NOISE = new Set(["HSD", "HEV", "HYBRID", "SDN", "SEDAN", "TS", "FL", "HB", "HATCHBACK", "SW"]);
+export const normModel = m => { const t = m.replace(/^\.+/, "").replace(/^([A-Z]{3,})0$/i, "$1O").replace(/\s+-\s+/g, "-").toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)); return (t.length ? t : [m]).join(" ").replace(/([A-Z]) (\d)/g, "$1$2").replace(/([A-Z])-(\d)/g, "$1$2"); };
 export const SPELLED = {
   "קיה|PICANT0": "קיה|PICANTO", "טויוטה|LAND CRISER": "טויוטה|LAND CRUISER", "טויוטה|LAND CRIUSER": "טויוטה|LAND CRUISER", "סקודה|NEW OCTAVIA": "סקודה|OCTAVIA", "סקודה|OCTAVIYA": "סקודה|OCTAVIA",
   "סקודה|NEW SUPERB": "סקודה|SUPERB", "סקודה|NEW YETI": "סקודה|YETI", "שברולט|SPARK LS": "שברולט|SPARK", "סובארו|IMPREZA NEW": "סובארו|IMPREZA",
@@ -28,7 +33,7 @@ export const SPELLED = {
   "BMW|116": "BMW|116I", "BMW|120": "BMW|120I",   // since 2025 the registry leaves out the I
   "אאודי|SQ5 SPORTBACK": "אאודי|SQ5", "סיאט|FORMENTOR": "קופרה|FORMENTOR",
   // names of 10 to 49 cars, by the same two ways
-  "אאודי|SPORTBACK": "אאודי|A3 SPORTBACK", "אופל|ASTRA H": "אופל|ASTRA", "ג'יפ|G CHEROKEE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRADN CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|גרנד צרוקי 5 דלת'": "ג'יפ|GRAND CHEROKEE",
+  "אאודי|SPORTBACK": "אאודי|A3 SPORTBACK", "אופל|ASTRA H": "אופל|ASTRA", "ג'יפ|G CHEROKEE L": "ג'יפ|GRAND CHEROKEE", "ג'יפ|GRAND CHEROKE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRADN CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|גרנד צרוקי 5 דלת'": "ג'יפ|GRAND CHEROKEE",
   "טויוטה|לנד קרוזר_קצר": "טויוטה|LAND CRUISER", "סובארו|EMPREZA B3": "סובארו|IMPREZA B3", "סובארו|FORESTER TORB0": "סובארו|FORESTER", "סובארו|אימפרזה 0061 TA": "סובארו|IMPREZA", "סוזוקי|SUPER BALENO": "סוזוקי|BALENO",
   "סיאט|IBIZAA": "סיאט|IBIZA", "קיה|TORENTO": "קיה|SORENTO", "שברולט|CURZE": "שברולט|CRUZE",
 };
@@ -87,6 +92,19 @@ export function keptNames(rows, base) {
   return new Set(rows.filter(r => r.total >= 500 || r.total >= 50 && (fam.get(famOf(r)) >= 500 || SAID.has(flat(r.name)) || begins(r)) || r.total >= 10 && WHOLE.has(flat(r.name))).map(r => r.id));
 }
 
+/* the table as the car page needs it («איך הדגם הזה מחזיק», msSame in index.html): the app's folded name of a car -> the model whose page counts it. A register moves a car from
+   FABIA SPACE to FABIA and keeps the old name for one that was scrapped, so that name alone said 70% of the year was off the road, and all Fabias of 2012 are at 24%.
+   The page asks by the name alone, without the maker, so a name goes in only when all the names of the file that fold to it, of every maker, are sent to one model.
+   A name sent to another maker (a Jeep filed under Chrysler) goes in too: the page keeps the car's own maker, and counts that maker's cars of the model.
+   rows: [{label, name}], the names of modelstats.json with their maker's label; base: the app's folding */
+export function sameNames(rows, base) {
+  const to = new Map();
+  for (const {label, name} of rows) { const b = base(name), h = homeOf(label, normModel(name)); (to.get(b) || to.set(b, new Set()).get(b)).add(h ? h[1] : ""); }
+  return Object.fromEntries([...to].filter(([b, t]) => t.size === 1 && !t.has("") && base([...t][0]) !== b).map(([b, t]) => [b, [...t][0]]).sort((x, y) => x[0] < y[0] ? -1 : 1));
+}
+/* the same for a whole modelstats.json; labelOf: the maker's label by the name the register writes */
+export const sameOf = (m, base, labelOf) => sameNames(Object.entries(m).map(([k, v]) => ({label: labelOf(v.name), name: k.slice(k.indexOf("|") + 1)})), base);
+
 function selftest() {
   const fail = m => { console.log("selftest FAILED " + m); process.exit(1); };
   for (const [label, name, want] of [["שברולט", "CRUZE1.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE I.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE", null], ["אופל", "MOKKA-X", "אופל|MOKKA"], ["אופל", "CORSA-D", "אופל|CORSA"],
@@ -109,6 +127,21 @@ function selftest() {
     row(9, "סוזוקי יפן", "BALENO", 370), row(10, "טויוטה יפן", "היילקס C\\D 2X4", 33), row(11, "ב מ וו גרמניה", "X1 XDRIVE25E", 40)], base);
   // 6: another maker's; 7 and 11: under 50 cars; 8: a rare model of its own; 9: a page says that it leaves it out; 10: a name of the table
   if ([...kept].sort((a, b) => a - b).join() !== "1,2,3,4,5,9,10") fail("kept names " + [...kept].join());
+  // the car page's table: a version and a slip go to their model; the model's own name, a car of its own and a name the app folds by itself do not; a name that two makers
+  // use goes in only when both send it to one model (GRAND CHEROKE L, not SPACE)
+  const L = (label, ...names) => names.map(name => ({label, name})), same = sameNames([...L("סקודה", "FABIA", "FABIA SPACE", "ROOMSTER", "SPACEBACK"), ...L("סיטרואן", "C4", "C4 CACTUS"), ...L("יונדאי", "TUCSON HEV", "TOCSON"),
+    ...L("ג'יפ", "GRAND CHEROKEE", "GRAND CHEROKE L"), ...L("קרייזלר", "GRAND CHEROKE L", "JEEP GRAND CHER"), ...L("אופל", "ASTRA", "BERLINA"), ...L("פיאט", "BERLINA")], base);
+  if (JSON.stringify(same) !== '{"FABIASPACE":"FABIA","GRANDCHEROKEL":"GRAND CHEROKEE","JEEPGRANDCHER":"GRAND CHEROKEE","SPACEBACK":"RAPID","TOCSON":"TUCSON"}') fail("the car page's table: " + JSON.stringify(same));
   console.log("selftest ok");
 }
-if (process.argv[1] && process.argv[1].endsWith("model-versions.mjs") && process.argv.includes("--selftest")) selftest();
+const has = x => process.argv.includes(x);
+if (process.argv[1] && process.argv[1].endsWith("model-versions.mjs")) {
+  if (has("--selftest")) selftest();
+  if (has("--same")) {
+    const fs = await import("node:fs"), {loadNames} = await import("./value-table.mjs"), {brandLabel, makeOf} = await import("./brands.mjs");
+    const {val, same: was, ...ms} = JSON.parse(fs.readFileSync("modelstats.json", "utf8")), same = sameOf(ms.m, loadNames().base, n => brandLabel(makeOf(n))), equal = JSON.stringify(was) === JSON.stringify(same);
+    console.log(`${Object.keys(same).length} names, ${equal ? "as in the file" : was ? "not as in the file" : "the file has none"}`);
+    if (!equal && has("--check")) { console.log("::error file=modelstats.json::the car page's names are not the table's: node .github/scripts/model-versions.mjs --same writes them again" + (was ? "" : ". A file with no names was built by an older code: count again")); process.exit(1); }
+    if (!equal) fs.writeFileSync("modelstats.json", JSON.stringify({...ms, same, ...(val ? {val} : {})}));
+  }
+}
