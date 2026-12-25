@@ -268,7 +268,7 @@ const sameCarR = (a, b) => sameN(a, b, "tozeret_cd") && sameN(a, b, "degem_cd") 
 const sameDay = (x, y) => { const a = toD(x), b = toD(y); return !!a && !!b && +a === +b; };
 const ID_F = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "tozar", "degem_cd", "degem_nm", "kinuy_mishari", "sug_degem", "ramat_gimur",
   "shnat_yitzur", "tzeva_cd", "tzeva_rechev", "sug_delek_nm", "misgeret", "mispar_shilda", "shilda", "sug_rechev_cd", "sug_rechev_nm", "degem_manoa",
-  "tozar_manoa", "mispar_manoa", "nefach_manoa", "hespek", "hanaa_nm", "mispar_mekomot", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama",
+  "tozar_manoa", "mispar_manoa", "nefach_manoa", "hespek", "hanaa_nm", "mispar_mekomot", "mispar_mekomot_leyd_nahag", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama",
   "sranim", "zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"]);
 const LEND = {import: new Set(["tokef_dt", "mivchan_acharon_dt", "moed_aliya_lakvish"]), public: new Set(["tokef_dt"])};
 // the lending row also names the type and colour the moto and heavy registers lack (index.html LENT_ID, 28.10)
@@ -278,9 +278,9 @@ function pubSt(r) {
   const cd = String(r.bitul_cd ?? "").trim().toUpperCase(), nm = String(r.bitul_nm || "").trim();
   if (cd === "0" || /לא מבוטל/.test(nm) || !cd && !nm) return null;
   if (ORDER && (cd === "M" || nm.includes("השמד"))) return {gone: true};   // a police order to destroy it: for good, though its words name the police
-  const dep = /^[CS]$/.test(cd) || /הפקד/.test(nm), patrol = cd === "B" || /ניידת/.test(nm), cop = /^[AZR]$/.test(cd) || /משטרה/.test(nm);
+  const dep = /^[CS]$/.test(cd) || /הפקד/.test(nm), patrol = cd === "B" || /ניידת/.test(nm), cop = /^[AZR]$/.test(cd) || /משטרה/.test(nm), crash = EYE && !dep && !patrol && cop && (cd === "Z" || nm.includes("תאונה"));
   if (!dep && !patrol && !cop && (/^[23568]$/.test(cd) || /בטול|ביטול|אובדן|פרוק|העברה/.test(nm))) return {gone: true};
-  return {status: dep ? "הרישיון מופקד" : patrol ? "הורד מהכביש בידי ניידת בטיחות" : cop ? "הורד מהכביש בידי המשטרה" : nm || "לא פעיל", nm, dt: r.bitul_dt, temp: dep || patrol || cop};
+  return {status: dep ? "הרישיון מופקד" : patrol ? "הורד מהכביש בידי ניידת בטיחות" : cop ? "הורד מהכביש בידי המשטרה" + (crash ? " אחרי תאונה" : "") : nm || "לא פעיל", nm, dt: r.bitul_dt, temp: dep || patrol || cop, crash};
 }
 // the catalogue the app reads model recalls from (catalog-data branch): how far the per-car list reaches (meta.recHz, meta.recIn) and, per maker,
 // the models and years that list holds for each recall (r/<cd>.json "l") and the rows it adds (x: sister brands, recalls only the list names)
@@ -414,7 +414,7 @@ function collect(deep) {
     timeline: all(".timeline > li").map(li => ({time: T(li.querySelector("time")), text: T(li.querySelectorAll(":scope > span")[1]), dur: T(li.querySelector(".dur"))})), ownNow: T(one(".own-now b")),
     // version B's value card writes its range under its title and the list price as a line
     grid: [...all(".tow-grid > *").map(d => ({k: T(d.querySelector(".k")), v: T(d.querySelector(".v"))})), ...all(".bv-n").map(e => ({k: T(one(".head h2")), v: T(e)})), ...all(".bv-new").map(e => ({k: T(e).split(":")[0], v: T(e.querySelector("bdi"))}))],
-    hook: T(one(".hook-box")), ban: T(one(".tow-ban")), firstOwn: T(one(".first-own b")),
+    hook: T(one(".hook-box")), ban: T(one(".tow-ban")), firstOwn: T(one(".first-own b")), firstSay: T(one(".first-own span")),
     items: [...all(".insights > li").map(li => T(li.querySelector("b"))), ...all("details.fnd").filter(d => !folds(d)).map(d => T(d.querySelector("summary .t b")))],
     marks: all(".insights > li").map(li => li.classList.contains("ok") ? "ok" : "warn"), lv: all(".insights > li").map(li => ["bad", "warn", "ok", "info"].find(k => li.classList.contains(k)) || ""),
     finds: all("details.fnd").filter(d => !folds(d)).map(d => ({t: T(d.querySelector("summary .t b")), p: T(d.querySelector(".fnd-body")), s: T(d.querySelector("summary .t small"))})),   // s: what the closed line says under the title
@@ -545,7 +545,10 @@ function spanText(mo) {
   const y = Math.floor(mo / 12), r = mo % 12, ms = ["", "חודש", "חודשיים"][r] || `${r} חודשים`, ys = ["", "שנה", "שנתיים"][y] || `${y} שנים`;
   return !y ? ms : !r ? ys : r <= 2 ? `${ys} ו${ms}` : `${ys} ו-${ms}`;
 }
-const kindOf = t => { t = String(t || ""); return /השכר/.test(t) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
+// EYE: what sixty pages read by eye brought (25.12.2026): a rental company that the log writes "החכר" once it has sold the car, the value's sentence by what the registers hold, what they lack
+// beside "no red flags", the faults of the older recalls, the driver's own seat, an EU class said in words, the one written accident
+const EYE = html.includes("const rentAsLease = D =>");
+const kindOf = t => { t = String(t || ""); return /השכר/.test(t) && !(EYE && t.includes("החכר")) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
 function pool(rows, R, opt = {}) {
   let rs = rows || [];
   const sd = String(R.sug_degem || "").trim().toUpperCase();
@@ -785,7 +788,9 @@ function compare(c, X, P) {
     check(c, "status.hold_insight", hold ? ins.includes(hold.status) : !ins.some(t => /^הרישיון מופקד$|^הורד מהכביש/.test(t)), ins.join(" | ").slice(0, 120), hold ? hold.status : "(none)", st);
     // and under it the register's own words with the day they hold from
     if (hold) { const t = sp((cardOf(P, "overview", /^מידע חשוב/) || {}).text), ex = `רשום "${sp(pub.bitul_nm || hold.status)}"${E(pub.bitul_dt) ? "" : " מ-" + fd(pub.bitul_dt)}`;
-      check(c, "status.hold_date", t.includes(ex + "."), (t.match(/רשום "[^"]*"[^.]{0,20}/) || ["(not said)"])[0], ex, st); } }
+      check(c, "status.hold_date", t.includes(ex + "."), (t.match(/רשום "[^"]*"[^.]{0,20}/) || ["(not said)"])[0], ex, st);
+      if (EYE && !cancelled) { const af = t.slice(t.indexOf(ex) + ex.length, t.indexOf(ex) + ex.length + 200), say = af.startsWith(". הרכב לא בוטל.") ? "not cancelled" : af.startsWith(". זה מצב זמני, ולא ביטול של הרכב.") ? "for a while" : "(neither)", ask = af.includes("דוח השמאי"), b = (P.tabs.buy || {}).text || "";
+        check(c, "status.hold_say", say === (hold.crash ? "not cancelled" : hold.temp ? "for a while" : "(neither)") && ask === !!hold.crash && b.includes("מה נפגע בתאונה") === !!hold.crash && b.includes("תאונות אחרות") === !!hold.crash, `${say}${ask ? ", the assessor's report" : ""}`, hold.crash ? "not cancelled, the assessor's report, and the accident among the questions" : hold.temp ? "for a while" : "(neither)", st); } } }
   { const want = imp ? String(X.sets.import[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : "", got = P.head.pills.filter(p => /יבוא/.test(p));
     if (SAID && imp) { const t = ((cardOf(P, "overview", /^מידע חשוב/) || {}).text || ""), said = /יובא ביבוא אישי כרכב משומש/.test(t); if (/יובא ביבוא אישי/.test(t)) check(c, "status.import_used", said === usedR(R), said ? "imported used" : "imported new", usedR(R) ? "imported used" : "imported new", `sug_yevu=${R.sug_yevu || ""} mkoriut_nm=${R.mkoriut_nm || ""}`); }
     if (FX) check(c, "status.import_pill", imp === ins.includes("יבוא אישי"), ins.join(" | ").slice(0, 120), imp ? "יבוא אישי" : "(none)", `in import dataset: ${imp}; ${regs}`);   // its kind is checked in "סוג יבוא"
@@ -838,6 +843,11 @@ function compare(c, X, P) {
     if (!cancelled && buyT && (none || !FX)) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
     // a disabled parking tag is personal: counted quietly, never printed
     if (!cancelled && buyT && (none || !FX) && X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
+  if (EYE && !cancelled && !recUnknown && /לא עלו דגלים אדומים/.test((P.tabs.buy || {}).text || "") && !P.head.ownMirror && ![X.errs.owners, X.errs.tech].some(Boolean)) {
+    const t = sp(P.tabs.buy.text), sh = (t.match(/לא עלו דגלים אדומים בנתונים(?:, אבל (.+?) לא (מופיעים?) במאגר ל(רכב|גרור) הזה)?\. זה לא מחליף בדיקה במכון\./) || ["?"]), km = kmMine(R), m = ym(R.moed_aliya_lakvish), tr = isTrailerR(R), L = X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
+    const young = !!m && (today.getFullYear() - m.getFullYear()) * 12 + today.getMonth() - m.getMonth() + (today.getDate() - m.getDate()) / 30 < 3, before1 = !!feeMine(R, pubUse, L);
+    const ex = [X.noTest && "תאריכי טסט", !young && !tr && !before1 && !km.km && !km.odd && "ק״מ", !young && !(X.sets.owners || []).some(r => !E(r.baalut)) && "בעלים קודמים"].filter(Boolean), got = sh[0] === "?" ? "?" : (sh[1] || "").replace(/ ו(?=\S+(?: \S+)?$)/, ", ");
+    check(c, "buyer.lacks", got === ex.join(", ") && (!ex.length || sh[2] === (ex.join() === "ק״מ" ? "מופיע" : "מופיעים") && sh[3] === (tr ? "גרור" : "רכב")), got || "(nothing missing)", ex.join(", ") || "(nothing missing)", `km=${R.kilometer_test_aharon ?? ""} owners=${(X.sets.owners || []).length} ${regs}`); }
   // "אפשר להעביר בעלות?" (deep audit 12/2026): what the registers show that stops a transfer is a row to settle (bad or warn: an inactive car, a live
   // public registration), a model recall the per-car list cannot answer is a question (unk), and the summary counts the rows to settle. Every block
   // is read: the buyer card's summary and the fourth stage's full list
@@ -846,6 +856,9 @@ function compare(c, X, P) {
       const cnt = b => { const m = b.sum.match(/^יש (דבר אחד|(\d+) דברים) להסדיר/); return m ? (m[2] ? N(m[2]) : 1) : 0; }, fix = b => b.rows.filter(r => r.k === "bad" || r.k === "warn").length;
       check(c, "status.transfer_count", xs.every(b => cnt(b) === fix(b)), xs.map(b => `${cnt(b)} in the summary`).join(", "), xs.map(b => `${fix(b)} rows to settle`).join(", "), rowsT);
       check(c, "buyer.sum_said", xs.every(b => fix(b) ? cnt(b) > 0 : /הבדיקה חלקית\.|לא מצאנו (?:בהם )?חסם/.test(b.sum)), xs.map(b => b.sum.slice(0, 60) || "(empty)").join(" / "), xs.map(b => fix(b) ? "how many things to settle" : "nothing found, or a check in part").join(" / "), "");
+      // no test date: "of its kind" only of a register that keeps none, and an inactive car is told of the test once
+      if (EYE) { const tt = xs.flatMap(b => b.rows).map(r => r.t).filter(t => t.startsWith("תוקף הטסט לא מופיע במאגר")), kind = X.noTest && !noCodeR(X, R), w = `תוקף הטסט לא מופיע במאגר ל${kind ? "סוג הרכב" : "רכב"} הזה.${inactive ? "" : " בודקים ברישיון הרכב שהטסט בתוקף: בלי טסט בתוקף אין העברה באינטרנט."}`;
+        if (tt.length) check(c, "buyer.transfer_test", tt.every(t => t === w), tt.find(t => t !== w) || tt[0], w, regs); }
       if (inactive) check(c, "status.transfer_inactive", xs.every(b => b.rows.some(r => r.k === "bad" && /לא פעיל/.test(r.t))), rowsT, "a row to settle: the car is registered as inactive", regs);
       if (pubUse) check(c, "status.public_now", xs.every(b => b.rows.some(r => r.k === "warn" && /רכב ציבורי/.test(r.t))), rowsT, `a row to settle: still registered as public (${pubType})`,
         `public bitul_cd=${pubRow.bitul_cd ?? ""} tokef_dt=${pubRow.tokef_dt || ""}; ${regs}`);
@@ -904,6 +917,7 @@ function compare(c, X, P) {
       const exps = isTrailerR(R) ? ["trailer"] : [...new Set(Ws.map(w => { const f = String(pickE(R.sug_delek_nm, w.delek_nm) || ""), ev = f.includes("חשמל") && !f.includes("בנזין") && !f.includes("דיזל");
         const tech = String(w.technologiat_hanaa_nm || R.technologiat_hanaa_nm || "").toUpperCase(), plug = !ev && !tech.includes("חשמלי") && (/PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && /חשמל\//.test(String(R.sug_delek_nm || ""))));   // a regular hybrid's חשמל/בנזין is not a plug-in (22.11)
         return `${ev ? "electric" : plug ? "plug-in" : "engine"}${/^(two-wheeler|quad)$/.test(kindR(X, R)) ? ", no air conditioner" : ""}${ev ? ", battery at the inspection" : ""}`; }))];
+      if (EYE && st.length) { const t = (P.tabs.buy || {}).text || "", a = t.includes("ורק אז התחילו לנהוג ברכב") ? "drive" : t.includes("ורק אז התחילו לגרור אותו") ? "tow" : "(neither)"; check(c, "identity.after_deal", a === (isTrailerR(R) ? "tow" : "drive"), a, isTrailerR(R) ? "tow" : "drive", regs); }
       if (st.length) check(c, "identity.buy_steps", exps.includes(shown), shown, exps.join(" or "), `fuel=${R.sug_delek_nm || ""} model fuel=${vals(Ws, "delek_nm").join("|")} tech=${vals(Ws, "technologiat_hanaa_nm").join("|") || R.technologiat_hanaa_nm || ""} ${regs}`);
       // where the last four of the chassis number are found, and how long tyres last: a scooter has no windscreen and a trailer no door pillar
       if (KINDS && st.length) { const kd = kindR(X, R), at = t => /ראש ההיגוי/.test(t) ? "steering head" : /לוחית היצרן/.test(t) ? "frame" : /השמשה/.test(t) ? "windscreen" : "", b = (P.tabs.buy || {cards: []}).cards.map(x => x.text).join(" "), v4 = (b.match(/4 התווים האחרונים של מספר השלדה[^✓]*/) || [""])[0], ty = b.includes("הם מחזיקים כ-40 עד 50 אלף");
@@ -1005,7 +1019,7 @@ function compare(c, X, P) {
     check(c, "road.first_date", E(a) ? E(sh) : sh === fd(a) || left === "a" && E(sh) && rr === fd(b), sh, E(a) ? "" : fd(a) + (left === "a" ? ` (or left out beside ${fd(b)})` : ""), "");
     check(c, "road.first_registration", E(b) ? E(rr) : rr === fd(b) || left === "b" && E(rr) && sh === fd(a), rr, E(b) ? "" : fd(b) + (left === "b" ? ` (or left out beside ${fd(a)})` : ""), ""); }
   // ownership
-  let pubSaw = null, pastX = null;   // what the page says of a former public vehicle, and what the value should take off for the car's past: for the value card below
+  let pubSaw = null, pastX = null, handsX = 0;   // what the page says of a former public vehicle, and what the value should take off for the car's past: for the value card below
   { const own = ordOwn((X.sets.owners || []).filter(r => !E(r.baalut)), R.baalut);
     // the current owner: the register's type when it names one; "נוכחי" goes on the log's last record only when it is that owner
     const regK = ownK(R.baalut), last = own[own.length - 1], inLog = !!last && (regK === "other" || sameOwnK(regK, ownK(last.baalut)));
@@ -1015,11 +1029,17 @@ function compare(c, X, P) {
     // 22.11 (index.html handExtra, product ce2109e1; deep audit 19.11 c035): a current owner the log does not hold yet is one more hand, "at least"
     const extra = own.length > 0 && !cancelled && !inLog && !E(R.baalut) && regK !== "dealer";
     const hands = own.filter(r => !DEALER.test(r.baalut)), n = hands.length + (extra ? 1 : 0), fo = firstR(R);
+    // one rental company and not a rental and then a lease: the log writes it "החכר" once it has sold the car. fast: the months a fleet's first owner held a car it sold on within three
+    const rent0 = EYE && !floor && own.length > 0 && kindOf(fo) === "rental" && kindOf(own[0].baalut) === "lease";
+    handsX = n;
+    const spanO = i => { const f = d => d.getFullYear() * 12 + d.getMonth(), a = ym(own[i].baalut_dt), b = i < own.length - 1 ? ym(own[i + 1].baalut_dt) : inLog ? (cancelled ? ym(R.bitul_dt) : new Date()) : null; return a && b ? Math.max(0, f(b) - f(a)) : null; };
+    const fast = EYE && !floor && own.length > 1 && FLEET.includes(kindOf(own[0].baalut)) && (!fo || kindOf(fo) === kindOf(own[0].baalut) || rent0) && spanO(0) !== null && spanO(0) <= 3 ? spanO(0) : null;
+    const forO = m => (m < 1 ? "לכמה ימים" : (/^\d/.test(spanText(m)) ? "ל-" : "ל") + spanText(m)), CO = {rental: ["חברת השכרה", "רכב השכרה"], lease: ["חברת ליסינג", "רכב ליסינג"], company: ["חברה", "רכב חברה"]};
     // a used personal import's hands are its hands in Israel (index.html ownersLabel, 28.10)
     const inIL = /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || "")) ? " בישראל" : "";
     let exp = "";
     if (!n) exp = own.length && curK === "dealer" ? "אצל סוחר" : "";
-    else if (n === 1) exp = hands.length === 1 && !floor && (!fo || kindOf(fo) === kindOf(hands[0].baalut)) ? "יד ראשונה" + inIL : "יד אחת במאגר";
+    else if (n === 1) exp = hands.length === 1 && !floor && (!fo || kindOf(fo) === kindOf(hands[0].baalut) || rent0 && hands[0] === own[0]) ? "יד ראשונה" + inIL : "יד אחת במאגר";
     else exp = `${floor || extra ? "לפחות " : ""}יד ${ORD[n] || n}${inIL}`;
     const ev = `log=${own.map(r => `${r.baalut}@${r.baalut_dt}`).join(">")} road=${R.moed_aliya_lakvish || ""} mkoriut=${fo}${extra ? ` +current "${R.baalut}" not in the log` : ""}`;
     if (mirror) NOTES.push(`${c.id}: ownership from the app's mirror (API returned no rows to the app); my API rows=${own.length}`);
@@ -1055,8 +1075,14 @@ function compare(c, X, P) {
     if (!mirror && !X.errs.owners && !P.head.lost.includes("owners")) {
       const seen = re => ins.filter(t => re.test(t)).join(" | "), fn = /^ביס לנהיגה/.test(fo) ? "בית ספר לנהיגה" : fo, fk = fo ? kindOf(fn) : "", logT = own.map(r => String(r.baalut)).join(" ");
       // how the car began, only where the log does not say it by itself
-      const exF = fk === "rental" ? (/השכר/.test(logT) ? "" : "רכב השכרה") : fk === "lease" ? (/ליסינג|החכר/.test(logT) ? "" : "רכב ליסינג") : fk === "special" ? fn : fk === "company" ? (/חברה/.test(logT) ? "" : "רכב חברה") : "";
+      const told0 = rent0 && fast !== null && !(inLog ? own.slice(0, -1) : own).some((r, i) => i > 0 && kindOf(r.baalut) === "lease" && !(spanO(i) !== null && spanO(i) <= 3));   // said by the line on its short time
+      const exF = fk === "rental" ? (/השכר/.test(logT) || told0 ? "" : "רכב השכרה") : fk === "lease" ? (/ליסינג|החכר/.test(logT) ? "" : "רכב ליסינג") : fk === "special" ? fn : fk === "company" ? (/חברה/.test(logT) ? "" : "רכב חברה") : "";
       check(c, "insight.first_use", seen(/^התחיל את דרכו כ/) === (exF && "התחיל את דרכו כ" + exF), seen(/^התחיל את דרכו כ/) || "(none)", exF ? "התחיל את דרכו כ" + exF : "(none)", ev);
+      // the log's own word for the rental company stands under the finding, and in the ownership card beside the first owner; one that sold the car within three months did not rent it out
+      if (EYE && fk) { const W = 'ביומן הבעלויות החברה רשומה כ"החכר".', Q = CO[fk] ? `הרכב נרשם על ${CO[fk][0]} רק ${fast === null ? "" : forO(fast)}, ואז נמכר הלאה. במחירונים הוא עדיין נחשב ${CO[fk][1]}, וזה מוריד מהמחיר.` : "";
+        const f1 = sp((cardOf(P, "overview", /^(היסטוריית בעלויות|בעלות)$/) || {}).firstSay || ""), t1 = exF === "רכב השכרה" ? tell("התחיל את דרכו כרכב השכרה") : null, bad = t => t.includes(W) !== rent0 || (fast !== null && Q ? !t.includes(Q) : t.includes("ואז נמכר הלאה"));
+        check(c, "owners.first_text", !bad(f1), f1.slice(0, 130) || "(no text)", [fast !== null && Q ? Q : "(what the kind says)", rent0 && W].filter(Boolean).join(" "), ev);
+        if (t1 !== null) check(c, "insight.first_text", !bad(t1.slice(0, 330)), t1.slice(0, 130), [fast !== null && Q ? Q : "(what the kind says)", rent0 && W].filter(Boolean).join(" "), ev); }
       // four hands and more, by their pace (the new look) or by the hand
       const a0 = own.length ? ym(own[0].baalut_dt) : null, yrs = a0 ? Math.max(1, Math.round(monthsB(a0, now) / 12)) : 0;
       const exP = n < 4 ? "" : !LOOK || cancelled || !a0 ? exp : floor || extra ? `לפחות ${n} בעלים${inIL} מאז ${a0.getFullYear()}` : `${n} בעלים${inIL} ${yrs === 1 ? "בשנה אחת" : yrs === 2 ? "בשנתיים" : `ב-${yrs} שנים`}`;
@@ -1069,7 +1095,7 @@ function compare(c, X, P) {
     // what the value takes off for the car's past, and why (index.html costs, pastOff; 24.12.2026): 17% for a rental, leasing or company first owner and 11% for one that sold within a year, 30% for a
     // driving school or another special use; half as much for a later owner of another such kind; 30% together at most
     if (PAST && !mirror) { const PC = {rental: 17, lease: 17, company: 17, special: 30}, byReg = kindOf(fo) !== "other", k1 = byReg ? kindOf(fo) : !floor && own.length ? kindOf(own[0].baalut) : "other";
-      const mo = d => d.getFullYear() * 12 + d.getMonth(), at = i => mo(ym(own[i].baalut_dt)), h1 = floor || !own.length || kindOf(own[0].baalut) !== k1 ? null : own.length > 1 ? at(1) - at(0) : inLog ? mo(new Date()) - at(0) : null;
+      const mo = d => d.getFullYear() * 12 + d.getMonth(), at = i => mo(ym(own[i].baalut_dt)), h1 = floor || !own.length || kindOf(own[0].baalut) !== k1 && !rent0 ? null : own.length > 1 ? at(1) - at(0) : inLog ? mo(new Date()) - at(0) : null;
       const k2 = own.slice(byReg || !floor ? 1 : 0, -1).map(r => kindOf(r.baalut)).filter(k => PC[k] && k !== k1).sort((x, y) => PC[y] - PC[x])[0];
       let a = !PC[k1] ? 0 : k1 !== "special" && h1 !== null && h1 <= 12 ? 11 : PC[k1], b = !k2 ? 0 : k2 === "special" ? 15 : 8; const sum = a + b;
       if (sum > 30) { a = Math.round(a * 30 / sum); b = Math.round(b * 30 / sum); }
@@ -1101,6 +1127,7 @@ function compare(c, X, P) {
     if (!mirror && !own.length && X.sets.owners && !X.errs.owners) {
       const ins = (cardOf(P, "overview", /^מידע חשוב/) || {items: []}).items, dealerNow = curK === "dealer";
       check(c, "owners.insight_dealer_now", dealerNow === ins.includes("הרכב רשום כעת על סוחר"), ins.join(" | ").slice(0, 120), dealerNow ? "הרכב רשום כעת על סוחר" : "(none)", `no log rows, register "${R.baalut || ""}"`);
+      if (EYE) { const w = cancelled || !FLEET.includes(curK) || pubUse && curK !== "rental" ? "" : `הרכב רשום כעת על ${CO[curK][0]}`, t = ins.filter(x => /^הרכב רשום כעת על חבר/.test(x)); check(c, "owners.insight_company_now", t.join(" | ") === w, t.join(" | ") || "(none)", w || "(none)", `no log rows, register "${R.baalut || ""}"`); }
     }
     if (!mirror && own.length) {
       const ins = (cardOf(P, "overview", /^מידע חשוב/) || {items: []}).items;
@@ -1110,11 +1137,11 @@ function compare(c, X, P) {
       const span = i => { const a = ym(own[i].baalut_dt), b = i < own.length - 1 ? ym(own[i + 1].baalut_dt) : inLog ? endA : null; return a && b ? Math.max(0, monA(b) - monA(a)) : null; };
       const held = i => span(i) == null || span(i) > 3, road = ym(R.moed_aliya_lakvish), a0 = ym(own[0].baalut_dt);
       const newAtFirst = !!road && !!a0 && Math.abs(monA(a0) - monA(road)) <= 1;
-      const pl = past.some((t, i) => /החכר|ליסינג/.test(t) && held(i));
+      const pl = past.some((t, i) => /החכר|ליסינג/.test(t) && held(i) && !(rent0 && i === 0));
       const sl = !pl && past.some((t, i) => /החכר|ליסינג/.test(t) && !held(i)), slT = /החכר|ליסינג/.test(past[0] || "") && !held(0) ? "כנראה נמכר כיד 2, 0 ק״מ" : "נרשם לזמן קצר על חברת ליסינג";
       check(c, "owners.insight_short_lease", sl === ins.includes(slT), ins.join(" | ").slice(0, 120), sl ? slT : "(none)", "");
       check(c, "owners.insight_lease", pl === ins.includes("היה רכב ליסינג"), ins.join(" | ").slice(0, 120), pl ? "היה רכב ליסינג" : "(none)", pl ? "a past log record is " + past.filter(t => /החכר|ליסינג/.test(t)).join(",") : "");
-      const coNow = own.length > 1 && FLEET.includes(curK), dealerNow = curK === "dealer", wasDealer = !dealerNow && past.some((t, i) => DEALER.test(t) && !(i === 0 && !held(0) && newAtFirst));
+      const coNow = EYE ? !cancelled && FLEET.includes(curK) && (own.length > 1 || !pubUse) : own.length > 1 && FLEET.includes(curK), dealerNow = curK === "dealer", wasDealer = !dealerNow && past.some((t, i) => DEALER.test(t) && !(i === 0 && !held(0) && newAtFirst));
       // a leasing company now is named as one (deep audit 12/2026: beside "היה רכב ליסינג", "company" read as if the lease had ended)
       // one line names the current fleet owner: a rental company on a car on the road (a flag), else a leasing company, else a company
       const coT = curK === "rental" && !cancelled ? "הרכב רשום כעת על חברת השכרה" : coNow && curK === "lease" ? "הרכב רשום כעת על חברת ליסינג" : coNow ? "הרכב רשום כעת על חברה" : "";
@@ -1126,9 +1153,9 @@ function compare(c, X, P) {
       // a short first leasing record shows the same title (owners.insight_short_lease checks that one): when it is shown, one such title is the lease's
       const zk = "כנראה נמכר כיד 2, 0 ק״מ", leaseZk = sl && slT === zk && ins.includes(zk), nZk = ins.filter(t => t === zk).length - (leaseZk ? 1 : 0);
       // and how long it says: a leasing owner's months together, or how short a first record was
-      { const forS = m => (m < 1 ? "לכמה ימים" : (/^\d/.test(spanText(m)) ? "ל-" : "ל") + spanText(m)), isL = t => /ליסינג|החכר/.test(t), mL = past.reduce((a, t, i) => a + (isL(t) && held(i) ? span(i) || 0 : 0), 0);
-        const exS = [mL && `היה בליסינג (${spanText(mL)}).`, sl && `נרשם על חברת ליסינג רק ${forS(span(past.findIndex((t, i) => isL(t) && !held(i))))}`, newDealer && `נרשם על סוחר רק ${forS(span(0))} `].filter(Boolean), said = sp(FC.text);
-        if (exS.length) check(c, "owners.insight_spans", exS.every(t => said.includes(t)), (said.match(/היה בליסינג(?: \([^)]*\))?|נרשם על (?:חברת ליסינג|סוחר) רק (?:ל-\d+ חודשים|\S+ \S+)/g) || ["(not said)"]).join(" | "), exS.join(" | "), ""); }
+      { const forS = m => (m < 1 ? "לכמה ימים" : (/^\d/.test(spanText(m)) ? "ל-" : "ל") + spanText(m)), isL = t => /ליסינג|החכר/.test(t), mL = past.reduce((a, t, i) => a + (isL(t) && held(i) && !(rent0 && i === 0) ? span(i) || 0 : 0), 0), shI = past.findIndex((t, i) => isL(t) && !held(i));
+        const exS = [mL && `היה בליסינג (${spanText(mL)}).`, sl && `נרשם על ${rent0 && shI === 0 ? "חברת השכרה" : "חברת ליסינג"} רק ${forS(span(shI))}`, newDealer && `נרשם על סוחר רק ${forS(span(0))} `].filter(Boolean), said = sp(FC.text);
+        if (exS.length) check(c, "owners.insight_spans", exS.every(t => said.includes(t)), (said.match(/היה בליסינג(?: \([^)]*\))?|נרשם על (?:חברת ליסינג|חברת השכרה|סוחר) רק (?:ל-\d+ חודשים|\S+ \S+)/g) || ["(not said)"]).join(" | "), exS.join(" | "), ""); }
       check(c, "owners.insight_new_dealer", nZk === (newDealer ? 1 : 0), ins.join(" | ").slice(0, 120), newDealer ? zk : "(none)", leaseZk ? "one such title is the short first lease's" : "");
     }
   }
@@ -1387,6 +1414,12 @@ function compare(c, X, P) {
         const T = Object.values(P.tabs).map(t => t.text).join(" ") + " " + (line ? line.text : ""), L1 = Object.values(P.tabs).flatMap(t => t.cards).flatMap(x => [...x.items, ...x.xfer.flatMap(b => b.rows.map(r => r.t))]);   // the second sentence begins with its number: read line by line, a date before it would run into it
         const said = [...[...T.matchAll(/(?:ריקול אחד|(\d+) ריקולים) משנים קודמות/g)].map(m => [N(m[1] || 1), any]), ...L1.map(t => t.match(/^(?:(\d+) ריקולים|ריקול) לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל/)).filter(Boolean).map(m => [N(m[1] || 1), yr])];
         if (hz && knownOpen && !cancelled) { const must = cnt(sure, known, any), on = said.some(([, f]) => f === any); check(c, "recalls.nolist_said", on || !must, on ? "said" : "(not said)", must ? `${must} model recalls with no list of cars` : "(either)", ""); }
+        // and what they are about: each kind of fault with its years is a recall of this maker with no car in the list, and none that surely may include the car is left out
+        if (EYE && hz && said.length) { const full = sp((line ? line.text : "") + " " + (P.tabs.recalls ? P.tabs.recalls.text : "")), W = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}, of = r => { const k = sp(r.SUG_TAKALA || ""), y = String(r.SHNAT_RECALL ?? "").trim(); return !k || k === "אחר" ? null : `${W[k] || k}|${y}`; };
+          const seg = [...full.matchAll(/משנים קודמות(?:: לא ידוע אם הרכב נכלל ?| עשוי(?:ים)? לחול על שנת הייצור: )(.+?)\. (?:הריקול(?:ים)? עשוי|אף רכב)/g)].map(m => m[1]), told = seg.flatMap(t => [...t.matchAll(/(?:^|\), )(.+?) \(((?:19|20)\d\d(?:, (?:19|20)\d\d)*)(?=\))/g)].flatMap(m => m[2].split(", ").map(y => `${m[1]}|${y}`)));
+          const okS = new Set([...known.map(x => x.r), ...catRows].filter(r => reach(r) === "nolist").map(of).filter(Boolean)), odd1 = told.filter(t => Object.values(W).concat(["כריות אוויר", "מנוע ומערכותיו", "בלמים", "היגוי ומתלים", "מערכת הדלק", "חגורות בטיחות", "מערכת העברת כוח", "אביזרים", "מערכת הפליטה", "מערכת הבטיחות", "מערכת יציבות"]).includes(t.split("|")[0]) && !okS.has(t));
+          const own1 = cnt(sure, known, yr), must1 = own1 ? sure.filter(x => fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !wait(known).has(recKey(x.r)) && !behind(x, known)).map(x => of(x.r)).filter(Boolean) : [], lost1 = seg.length ? [...new Set(must1)].filter(t => !told.includes(t)) : [];
+          check(c, "recalls.nolist_faults", seg.length > 0 && !odd1.length && !lost1.length, seg.join(" / ").slice(0, 140) || "(not said)", odd1.length ? `not ${odd1.join(", ")}` : lost1.length ? `also ${lost1.join(", ")}` : "the kind of fault and the year of each", ""); }
         // the page lists a recall whose name I could not read as this car's: there may be more of them, so the number has no ceiling here
         const blind = pool2.some(p => p.used && p.x.k === "catalogue"), top = f => blind ? Infinity : cnt(all, [], f) + more(f);
         if (said.some(([n, f]) => n > cnt(all, [], f)) && !blind && more(any)) AMBIG.push(`${c.id} ${sp(R.kinuy_mishari)} ${y}: counts ${odd.filter(x => reach(x.r) === "nolist").slice(0, 4).map(x => `#${x.r.RECALL_ID} DEGEM="${x.r.DEGEM}"`).join(", ")} that my name match does not take`);
@@ -1511,7 +1544,9 @@ function compare(c, X, P) {
     { const pw = spec("כוח"); if (pw) check(c, "specs.power_unit", /כ״ס$/.test(sp(pw)), pw, "the unit: כ״ס", ""); }   // a motorcycle's own figure is horsepower too
     // the green index as it is; 999 is the register's ceiling, not a measurement
     oneOf("specs.green", spec("מדד ירוק"), Ws.map(w => E(w.madad_yarok) || N(w.madad_yarok) >= 999 ? "" : w.madad_yarok), numS, vals(Ws, "madad_yarok").join("|"));
-    oneOf("specs.seats", spec("מושבים"), Ws.map(w => firstPosE(w.mispar_moshavim, R.mispar_mekomot)), numS, E(R.mispar_mekomot) ? "" : `mispar_mekomot=${R.mispar_mekomot}`);
+    // the registers' two counts leave the driver out: 51 behind and none beside are 52 seats (793 of 840 public vehicles that have a model row say so)
+    const seatsR = !EYE ? R.mispar_mekomot : (k => k ? k + 1 : "")([R.mispar_mekomot, R.mispar_mekomot_leyd_nahag].reduce((a, x) => a + (posV(x) ? N(x) : 0), 0));
+    oneOf("specs.seats", spec("מושבים"), Ws.map(w => firstPosE(w.mispar_moshavim, seatsR)), numS, E(R.mispar_mekomot) ? "" : `mispar_mekomot=${R.mispar_mekomot} mispar_mekomot_leyd_nahag=${R.mispar_mekomot_leyd_nahag ?? ""}`);
     // a count of axles is a small number: the heavy and public registers write 204-6,000 there, a length (deep audit 12/2026: "226 סרנים")
     { const sr = spec("סרנים"), cnt = posV(R.sranim) && N(R.sranim) <= 10; check(c, "specs.axles", cnt ? dig(sr) === String(N(R.sranim)) : E(sr), sr, cnt ? R.sranim : "(not shown)", E(R.sranim) ? "" : `sranim=${R.sranim}`); }
     // the borrowed-row note: the model row on screen is not the car's own year, trim and type
@@ -1593,7 +1628,8 @@ function compare(c, X, P) {
       if (ck && !X.errs.tech && !P.head.errs.includes("tech"))   // a technical register that did not answer one side says nothing about the page
         check(c, "mods.checks_line", sh === ex, sh || "(no line)", ex || "(no line: the register has no change flags here)", MK.map(k => `${k}=${R[k] ?? ""}`).join(" ")); }
     check(c, "specs.engine_model", sp(spec("דגם מנוע")) === sp(R.degem_manoa || ""), spec("דגם מנוע"), R.degem_manoa || "", "");
-    check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === signR(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
+    const byEu = !EYE ? "" : [[/^M1$/, "פרטי"], [/^M[23]$/, "אוטובוס"], [/^N1$/, "מסחרי"], [/^N2$/, "מסחרי או משאית"], [/^N3$/, "משאית או רכב עבודה"], [/^L7$/, "רכב זעיר"], [/^L\d$/, "אופנוע או קטנוע"], [/^O\d$/, "גרור"], [/^T\d$/, "טרקטור"]].filter(([re]) => re.test(euR(R))).map(x => x[1])[0] || "";
+    check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === signR(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || byEu), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || byEu, E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
     const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
     oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
@@ -1616,10 +1652,12 @@ function compare(c, X, P) {
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
       check(c, "price.borrowed_note", expN.includes(note), note ? "note shown" : "(none)", expN.map(b => b ? "note: the price of another year or type" : "(none)").join(" or "), cand.map(x => `${x.r.sug_degem || ""}/${x.r.shnat_yitzur}/${sp(x.r.ramat_gimur)}`).join(" | "));
       const vc = g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {k: "", v: ""}, vt = vc.v || "";
+      // made of the price as new and the year, and of the km and the hands only where the registers have them
+      const kM = kmMine(R), and = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + a.at(-1) : a[0], has = [!!kM.km && kM.years > 0, handsX > 0], madeOf = `לפי ${and(["מחירון", "שנה", ...["ק״מ", "ידיים"].filter((_, i) => has[i])])}, בלי ${and([...["ק״מ", "ידיים"].filter((_, i) => !has[i]), "מצב הרכב", "תאונות"])}.`;
       const rng = vt.match(/(\d+)–(\d+)/);   // a range from at least one thousand up, never "1–1" (20,000 real pages, 24.12.2026)
       // "(הערכה)" in the figure's own label, and one line on what it is made of and what it leaves out (the rest is in the terms, 25.12.2026)
       if (FX) check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && card.notes.some(t => /^הערכה לפי מחירון/.test(t)) && /[\d,]+–[\d,]+/.test(vt), `${vc.k} ${vt} / ${(card.notes.slice(-1)[0] || "").slice(0, 40)}`, "a range under '(הערכה)', and a line on what it is made of", "");
-      else check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && /לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות/.test(card.text) && !!rng && +rng[1] >= 1 && +rng[2] > +rng[1], `${vc.k}: ${vt} / ${(card.notes.find(t => /לפי מחירון/.test(t)) || "(no line)").slice(0, 40)}`, "a range, '(הערכה)' in its label, and the line on what it is made of", "");
+      else check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && (EYE ? card.notes.some(t => t.startsWith(madeOf + " אצל סוחר")) : /לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות/.test(card.text)) && !!rng && +rng[1] >= 1 && +rng[2] > +rng[1], `${vc.k}: ${vt} / ${(card.notes.find(t => /לפי מחירון/.test(t)) || "(no line)").slice(0, 60)}`, `a range, '(הערכה)' in its label, and the line on what it is made of${EYE ? ": " + madeOf : ""}`, "");
       // an inactive car's range is a car on the road's: the card says so (deep audit 12/2026: a car off the road since 2017 valued as one that drives)
       if (inactive && /[\d,]+–[\d,]+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs);
       // a car that may have been a taxi: the range is that of a car private from its first day, and the card says so
@@ -1723,7 +1761,7 @@ function compare(c, X, P) {
     if (buy && raw && buy.ms && !cancelled) { const add = (rows, f) => rows.reduce((a, r) => a + f(r), 0), F = raw.fold, o = raw.own, big = add(F, r => r[0] + r[1]) >= 100, G = big ? F : o && o[0] + o[1] >= 100 ? [o] : [], n = add(G, r => r[0]), off = add(G, r => r[1]), kmR = G.filter(r => r[2] != null), kw = add(kmR, r => r[0]);
       const An = add(raw.all, r => r[0]), Ac = add(raw.all, r => r[1]), av = An ? {off: Ac / (An + Ac), rec: add(raw.all, r => r[4] * r[0]) / An} : null, share = off / (n + off), km = !kmR.length || y > KM_LIM ? 0 : kw ? Math.round(add(kmR, r => r[2] * r[0]) / kw) : 0, rec = n ? add(G, r => r[4] * r[0]) / n : 0;
       const pc = x => (x * 100).toFixed(x < .1 ? 1 : 0) + "%", d1 = x => x.toFixed(x < 10 ? 1 : 0), hzY = recYear((hzR.id ? hzR : {d: "2026-04-14"}).d), rate = !!av && n >= 100 && !recUnknown && !(hzY && y >= hzY);
-      const vs = (x, a, se = 0) => Math.abs(x - a) <= Math.max(a * .1, 2 * se) ? 0 : x < a ? 1 : -1, w = av ? [vs(share, av.off, Math.sqrt(av.off * (1 - av.off) / (n + off))), ...(rate ? [vs(rec, av.rec)] : [])] : [], good = w.filter(x => x > 0).length, bad = w.filter(x => x < 0).length;
+      const vs = (x, a, se = 0) => Math.abs(x - a) <= Math.max(a * .1, 2 * se) ? 0 : x < a ? 1 : -1, w = av ? [vs(share, av.off, Math.sqrt(av.off * (1 - av.off) / (n + off))), ...(rate ? [(k => EYE && k < 0 && Math.round(rec * n / 1000) < 3 ? 0 : k)(vs(rec, av.rec, EYE ? 1000 * Math.sqrt(av.rec / 1000 * (1 - av.rec / 1000) / n) : 0))] : [])] : [], good = w.filter(x => x > 0).length, bad = w.filter(x => x < 0).length;
       const verdict = !av ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב." : good || bad ? (good + bad === w.length ? `הדגם הזה, בשנתון הזה, ${bad ? "פחות " : ""}טוב מהממוצע בכל המדדים.` : `בסך הכול הדגם הזה ${bad ? "פחות " : ""}טוב מהממוצע.`) : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
       const ex = !G.length ? "(no card)" : [`off the road ${pc(share)}${av ? ` beside ${pc(av.off)}` : ""}`, km ? `km ${fmt(km)}` : "", rate ? `recalls ${d1(rec)} beside ${d1(av.rec)}` : "", `${fmt(n + off)} cars of ${y}`].filter(Boolean).join(", "), t = ms ? ms.text : "";
       const a = t.match(/רכבים שירדו מהכביש:? ?([\d.]+%)(?:בממוצע לשנתון: ([\d.]+%))?/) || [], b = t.match(/ק״מ אופייני בטסט האחרון:? ?([\d,]+)/), r = t.match(/(?:ריקולים פתוחים לכל 1,000 רכבים|רכבים עם ריקול פתוח, מכל 1,000):? ?([\d.]+)בממוצע לשנתון: (\d+(?:\.\d+)?)/), s = t.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || [];
