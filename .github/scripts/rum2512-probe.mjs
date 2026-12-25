@@ -15,11 +15,9 @@ const out = { generated: new Date().toISOString(), parts: {} };
 const part = async (k, f) => { try { out.parts[k] = await f(); } catch (e) { out.parts[k] = { error: String(e.message || e).slice(0, 300) }; } console.log(k, Array.isArray(out.parts[k]) ? "ok" : "error"); };
 const M = "datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost";
 const site = { requestPath_notlike: "/live%" };
-// five weeks, one question a day (a longer range is answered from a sample): every page load by minute and kind of device
-const D0 = Date.parse("2026-11-21T22:00:00Z");
-for (let i = 0; i < 34; i++) { const a = new Date(D0 + i * 864e5).toISOString().slice(0, 19) + "Z", b = new Date(D0 + (i + 1) * 864e5).toISOString().slice(0, 19) + "Z";
-  await part("d" + new Date(D0 + i * 864e5 + 2 * 36e5).toISOString().slice(0, 10), () => ask(M, a, b, site, 9000)); }
-await part("linuxPaths", () => ask("datetimeMinute countryName userAgentBrowser refererHost requestPath", "2026-12-19T22:00:00Z", "2026-12-25T22:00:00Z", { AND: [site, { userAgentOS: "Linux" }] }, 9000));
+// is the page load a machine by Cloudflare's own mark, and how did the page open (a new page, a reload, the back button)
+for (const d of ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]) { const a = new Date(Date.parse(d + "T00:00:00Z") - 2 * 36e5).toISOString().slice(0, 19) + "Z", b = new Date(Date.parse(d + "T22:00:00Z")).toISOString().slice(0, 19) + "Z";
+  await part("bot" + d, () => ask("datetimeMinute countryName userAgentOS userAgentBrowser deviceType bot navigationType", a, b, site, 9000)); }
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/rum.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: enc.toString("base64") }));
