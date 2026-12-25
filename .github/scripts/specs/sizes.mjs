@@ -1,5 +1,5 @@
 // one answer a field for one of our versions, out of the Dutch register and the makers' published sizes
-import {answer, elec, MERK, byName, near, limit, bodyOk} from "./match.mjs"; import {published, gens, gen1, coded} from "./published.mjs"; import {extra} from "./extra.mjs";
+import {answer, elec, MERK, byName, near, limit, bodyOk} from "./match.mjs"; import {published, gens, gen1, coded, keyOf} from "./published.mjs"; import {extra} from "./extra.mjs";
 const memo = new Map(); export const forgetSizes = () => memo.clear();
 // the years a Dutch car may be first registered in and still be of the generation our version belongs to
 const span = r => { const G = gen1(r, 0).G; return G.length ? [Math.min(...G.map(x => x.a)), Math.max(...G.map(x => x.b === 9999 ? 9999 : x.b + 1))] : null; };
@@ -7,6 +7,10 @@ export const dutch = r => { if (!MERK[r.mk] || !byName(r.mk, r.name).length) ret
   if (!m) { memo.set(k, m = limit(() => { const m = answer(r), N = near(r), W = byName(r.mk, r.name).filter(x => bodyOk(r.body, x) && Math.abs(x.y - r.y) <= 4 && (!L || (x.y >= L[0] && x.y <= L[1]))); m.n = {}; m.s = {}; m.n1 = {}; const Y = N.filter(x => x.y >= r.y && x.y <= r.y + 1 && bodyOk(r.body, x));
       for (const f of ["l", "w", "h", "b"]) if (m[f]) { let a = 0, t = 0; for (const x of W) if (x[f]) { t += x.n; if (Math.abs(x[f] - m[f].v) <= 2) a += x.n; } m.n[f] = a; m.s[f] = t ? a / t : 0; m.n1[f] = m[f].k === 1 ? Y.reduce((s, x) => s + (x[f] && Math.abs(x[f] - m[f].v) <= 1 ? x.n : 0), 0) : 0; } return m; }, L)); } return m; };
 const OFF = 3, sure = (d, f) => d.n[f] >= 30 && d.s[f] >= .7;
+// what the register says of the same version code in the other years it was sold in: a code stays with its generation, so where a year has cars of the old and of the new one, the other years tell which size is this code's
+let CODE = new Map(); export function learnSizes(C) { CODE = new Map(); for (const r of C) if (r.nm) { const k = keyOf(r) + "|" + r.body; (CODE.get(k) || CODE.set(k, []).get(k)).push(r); } }
+export function others(r, f) { const seen = new Set(), by = new Map(); let t = 0; for (const z of r.nm && CODE.get(keyOf(r) + "|" + r.body) || []) { const a = z.y !== r.y && dutch(z), k = a && a[f] && a[f].k === 1 && z.y + "|" + a[f].v; if (!k || seen.has(k) || !a.n1[f]) continue; seen.add(k); const n = Math.min(50, a.n1[f]); t += n; by.set(a[f].v, (by.get(a[f].v) || 0) + n); }
+  if (t < 20) return 0; const [v] = [...by].sort((p, q) => q[1] - p[1])[0]; let n = 0; for (const [x, m] of by) if (Math.abs(x - v) <= 2) n += m; return n >= .7 * t ? v : 0; }
 export function final(r) { const d = dutch(r), x = extra(r), p = published(r, d.b ? d.b.v : 0), out = {why: {}}; const E = x ? {l: x[5] / 10, w: x[6] / 10, h: x[7] / 10, b: x[8] / 10} : {};
   const P = p.bad ? published(r, 0) : p; // the Dutch wheelbase fits no generation of these years
   for (const f of ["l", "w", "h", "b"]) { const a = d[f], e = E[f] || 0, w = P[f]; let v = 0, k = "";
@@ -17,6 +21,7 @@ export function final(r) { const d = dutch(r), x = extra(r), p = published(r, d.
     else if (e) { v = a && a.k <= 2 && Math.abs(a.v - e) <= OFF ? a.v : Math.round(e); k = !a ? "E" : Math.abs(a.v - e) <= OFF ? "D=E" : "E!D"; }
     else if (a) { if (off === null) { v = a.k <= 2 || f === "b" || sure(d, f) ? a.v : 0; k = "D" + a.k; }
       else if (off <= OFF) { v = a.v; k = "D=P"; }
+      else if (w.v && Math.abs(others(r, f) - a.v) <= OFF) { v = a.v; k = "D!C"; } // the same code has this size in its other years too
       else if (sure(d, f) && !(w.v && (coded(r) || a.k >= 4))) { v = a.v; k = "D!P"; } // not when the version's code says which generation it is, nor when only cars near it in name and year say so
       else if (w.v) { v = w.v; k = "P!D" + a.k; }
       else k = "X" + a.k; }

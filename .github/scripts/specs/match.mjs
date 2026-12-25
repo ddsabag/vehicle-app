@@ -31,10 +31,13 @@ export function byName(mk, name) { const key = mk + "|" + name; if (nameMemo.has
       const re = new RegExp("^" + c + (/\d$/.test(c) ? "(?!\\d)" : c.length < 3 ? "(?![A-Z])" : "")), L = longerOf(mk, b, c).filter(x => x !== core(own, b) && !(BATTERY.some(z => z[0].test(mk) && z[1].test(c)) && /^(\d+X?|PRO|PURE|PLUS|PERFORMANCE|PREMIUM|MAX|KW|GTX|RS|4MOTION)*$/.test(x.slice(c.length))));
       const h = D.filter(r => re.test(r.f) && !L.some(x => r.f.startsWith(x)) && !(r.f.length > c.length && OTHER.test(r.f.slice(c.length)) && !OTHER.test(core(own, b).slice(c.length) || "-"))); if (h.length) any = true; hit.push(...h); } }
   nameMemo.set(key, hit); return hit; }
-export const bodyOk = (ours, r) => { const o = cls(ours); return o === "s" ? r.i === "s" : o === "w" ? r.i === "w" : o === "k" ? r.i === "k" : r.i !== "s" && r.i !== "w" && r.i !== "k"; };
+export const bodyOk = (ours, r) => { const o = cls(ours); return o === "s" ? r.i === "s" : o === "w" ? r.i === "w" : o === "k" ? r.i === "k" : r.i !== "s" && r.i !== "k" && (r.i !== "w" || o === "u" || o === "m"); };   // that register writes many off-roaders as station wagons
 export const FIELDS = {l: 2, w: 2, h: 3, b: 2, e: 25, g: 25, v: 3, z: 0};
 export const elec = r => /חשמל/.test(r.fuel) && !/\//.test(r.fuel);
 export function pick(rows, f, tol = FIELDS[f]) { const by = new Map(); let tot = 0; for (const r of rows) if (r[f]) { by.set(r[f], (by.get(r[f]) || 0) + r.n); tot += r.n; } if (!tot) return null; let top = 0, n = 0; for (const [v, k] of by) if (k > n) { n = k; top = v; } let near = 0; for (const [v, k] of by) if (Math.abs(v - top) <= tol) near += k; return {v: top, share: near / tot, n: tot}; }
+// a weight changes a little with every piece of equipment: the 50 kg wide band that holds the most cars, and its middle, as near to their mean as the band lets it
+export function band(rows, f, tol) { const by = new Map(); let t = 0, m = 0; for (const r of rows) if (r[f]) { by.set(r[f], (by.get(r[f]) || 0) + r.n); t += r.n; m += r.n * r[f]; } if (!t) return null; m /= t; const V = [...by].sort((a, b) => a[0] - b[0]); let best = 0, at = 0;
+  for (let c = V[0][0]; c <= V.at(-1)[0]; c++) { let n = 0; for (const [v, k] of V) if (Math.abs(v - c) <= tol) n += k; if (n > best || (n === best && Math.abs(c - m) < Math.abs(at - m))) { best = n; at = c; } } return {v: at, share: best / t, n: t}; }
 const sum = a => a.reduce((s, x) => s + x.n, 0);
 const engine = r => { const cc = elec(r) ? 0 : r.cc; return x => cc ? Math.abs(x.c - cc) <= 3 : !x.c && !x.z; };
 const narrow = (r, H) => { const B = H.filter(x => bodyOk(r.body, x)); if (B.length) H = B; for (const f of ["q", "s"]) if (r[f]) { const S = H.filter(x => x[f] === r[f]); if (S.length) H = S; } return H; };
@@ -57,16 +60,19 @@ export function answer(r, but = 0) {
   const N = but === 1 ? [] : near(r), all = rowsOf(r).filter(x => Math.abs(x.y - r.y) <= 3 && bodyOk(r.body, x)), out = {};
   const sup = (f, v) => { let a = 0, t = 0; for (const x of all) if (x[f]) { t += x.n; if (Math.abs(x[f] - v) <= Math.max(1, FIELDS[f])) a += x.n; } return t ? a / t : 0; };
   // weight and speed belong to an engine: there the others are the cars of the name with that engine
-  const same = rowsOf(r).filter(x => Math.abs(x.y - r.y) <= 4 && engine(r)(x) && bodyOk(r.body, x)), wide = {e: 90, v: 12}, share2 = (f, v) => { let a = 0, t = 0; for (const x of same) if (x[f]) { t += x.n; if (Math.abs(x[f] - v) <= wide[f]) a += x.n; } return t ? a / t : 0; };
+  const same = rowsOf(r).filter(x => Math.abs(x.y - r.y) <= 4 && engine(r)(x) && bodyOk(r.body, x)), wide = {e: 90, v: 12}, share2 = (f, v, w = wide[f]) => { let a = 0, t = 0; for (const x of same) if (x[f]) { t += x.n; if (Math.abs(x[f] - v) <= w) a += x.n; } return t ? a / t : 0; };
   const sane = (f, v) => f === "e" ? r.t > 0 && v > .5 * r.t && v < .93 * r.t : f === "v" ? v >= 100 && v <= 340 : true;
-  const good = (f, p, share, n) => { if (!p || p.share < share || !sane(f, p.v)) return 0; const s = wide[f] ? share2(f, p.v) : f === "z" ? 1 : sup(f, p.v); return (p.n >= n || s >= .2) && s >= .05 ? p.v : 0; };
+  const good = (f, p, share, n) => { if (!p || p.share < share || !sane(f, p.v)) return 0; const s = wide[f] ? share2(f, p.v) : f === "z" ? 1 : sup(f, p.v); return (p.n >= n || (f === "e" ? share2(f, p.v, 40) >= .5 : s >= .2)) && s >= .05 ? p.v : 0; };
   const NB = near(r), pb = pick(NB, "b"), b1 = pb && pb.share >= .8 ? pb.v : 0;
   const F2 = far(r, b1).filter(x => Math.abs(x.y - r.y) <= 4), pb2 = pick(F2, "b"), b = b1 || (pb2 && pb2.share >= .95 && pb2.n >= 3 ? pb2.v : 0);
   const eng = engine(r), own = x => x.t === r.t && eng(x), G = b ? rowsOf(r).filter(x => x.b && Math.abs(x.b - b) <= 1 && bodyOk(r.body, x) && !(but && own(x))) : [];
   const Fm = rowsOf(r).filter(x => bodyOk(r.body, x) && !(but && own(x)));
   for (const f of ["l", "w", "h", "b", "e", "v", "z"]) { const T = {l: 1, w: 1, h: 2, b: 1}[f] ?? FIELDS[f]; let v = 0, k = 0;
-    if ((v = good(f, pick(N, f), .8, 3))) k = 1;
-    if (!k && b && !but && (v = good(f, pick(F2, f, T), .9, 3))) k = 2;
+    const one = f === "e" ? R => band(R, f, FIELDS.e) : R => pick(R, f, T);
+    if ((v = good(f, f === "e" ? one(N) : pick(N, f), .8, 3))) k = 1;
+    if (!k && b && !but && (v = good(f, one(F2), .9, 3))) k = 2;
+    // our register's gross weight is now and then the empty one (a Mazda 3 of 2011: 1,277 kg), so no car there wears it: the cars of the name with that engine and body say the weight
+    if (!k && f === "e" && (but || !N.length)) { const p = one(same.filter(x => Math.abs(x.y - r.y) <= 1 && !(but && x.t === r.t))); if (p && p.n >= 10 && p.share >= .9 && (but || (r.t && r.t < 1.2 * p.v))) { v = p.v; k = 3; } }
     if (!k && "lwhb".includes(f)) {
       if (b && f === "b") { v = b; k = 2; }
       for (const d of [1, 2, 3]) if (!k && b) { const p = pick(G.filter(x => Math.abs(x.y - r.y) <= d), f, T); if (p && p.n >= 5) { if (p.share >= .95) { v = p.v; k = 3; } break; } }

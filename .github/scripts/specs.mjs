@@ -13,7 +13,7 @@ import path from "node:path";
 import {makeOf} from "./brands.mjs";
 import {MERK, setBrand, brand, learn, forget, elec} from "./specs/match.mjs";
 import {learnCodes} from "./specs/published.mjs";
-import {final, dutch, forgetSizes} from "./specs/sizes.mjs";
+import {final, dutch, forgetSizes, learnSizes} from "./specs/sizes.mjs";
 import {wanted, setRanges, electric, plugged} from "./specs/range.mjs";
 import {accel} from "./specs/accel.mjs";
 import * as rdw from "./specs/rdw.mjs";
@@ -68,7 +68,7 @@ export async function build(C, io, log = () => {}) {
   for (const [mk, L] of [...by].sort((a, b) => b[1].length - a[1].length)) {
     forget(); forgetSizes(); const B = MERK[mk] || [];
     for (const b of B) { const rows = held.get(b) || await io.rows(b); if (share.get(b) > 1) held.set(b, rows); setBrand(b, rows); }
-    const live = L.filter(r => r.n > 0 && r.type === "P"); learn(live.length ? live : L); learnCodes(live, r => { const a = dutch(r).b; return a ? a.v : 0; });
+    const live = L.filter(r => r.n > 0 && r.type === "P"); learn(live.length ? live : L); learnCodes(live, r => { const a = dutch(r).b; return a ? a.v : 0; }); learnSizes(live);
     const need = wanted(live); setRanges(need.length ? await io.ranges(need) : []);
     const Z = cylinders(B); let n = 0; for (const r of L) { const v = figures(r, Z); if (FIELDS.some(f => f !== "am" && v[f])) { out.push([r, v]); n++; } }
     log(`${mk}: ${n} of ${L.length} versions, ${need.reduce((s, x) => s + x[1].length, 0)} asked for a range`);
@@ -76,9 +76,9 @@ export async function build(C, io, log = () => {}) {
   return out;
 }
 
-/* the files, one a maker code */
-export function pack(R, day) {
-  const by = new Map(); for (const [r, v] of R) (by.get(r.cd) || by.set(r.cd, []).get(r.cd)).push([r, v]); const files = {};
+/* the files, one a maker code; a maker without a figure has an empty one, so the page never asks for a file that is not there */
+export function pack(R, day, C) {
+  const by = new Map(); for (const r of C) by.set(r.cd, []); for (const [r, v] of R) by.get(r.cd).push([r, v]); const files = {};
   for (const [cd, L] of by) {
     L.sort((a, b) => a[0].type.localeCompare(b[0].type) || a[0].code - b[0].code || a[0].y - b[0].y); const rows = [], at = new Map(), m = {};
     for (const [r, v] of L) { const a = JSON.stringify(FIELDS.map(f => v[f] || 0)); let i = at.get(a); if (i === undefined) { at.set(a, i = rows.length); rows.push(a); } (m[r.type + r.code] ||= {})[r.y] = i; }
@@ -87,6 +87,10 @@ export function pack(R, day) {
   return files;
 }
 const text = f => `{"d":"${f.day}",${f.body}`, bodyOf = t => t.replace(/^\{"d":"[^"]*",/, "");
+/* writes them. One whose figures did not change keeps its day, so nothing is written over and over */
+export function store(files, OLD, OUT) { fs.mkdirSync(OUT, {recursive: true}); let same = 0, bytes = 0;
+  for (const [cd, f] of Object.entries(files)) { const p = `${OLD}/${cd}.json`, was = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "", t = was && bodyOf(was) === f.body ? (same++, was) : text(f); JSON.parse(t); bytes += t.length; fs.writeFileSync(`${OUT}/${cd}.json`, t); }
+  return {same, bytes}; }
 export const lookup = (file, type, code, y) => { const m = file && file.m[type + code], i = m && m[y]; return i === undefined ? null : Object.fromEntries(file.f.map((f, k) => [f, file.rows[i][k]])); };
 
 /* how many of the private cars on the road have each figure, in percent; the range out of the cars that have a plug, the consumption out of the electric ones */
@@ -106,14 +110,12 @@ const getter = F => r => lookup(F[r.cd], r.type, r.code, r.y);
 
 async function main(dir) {
   const t0 = Date.now(), C = readCatalogue(dir), day = new Date().toISOString().slice(0, 10), OUT = "out/specs", OLD = "specs"; if (C.length < 80000) throw new Error(`the catalogue holds ${C.length} rows: too few`);
-  const R = await build(C, {rows: rdw.brandRows, ranges: rdw.ranges}, s => console.log(Math.round((Date.now() - t0) / 1000) + "s", s)), files = pack(R, day);
-  fs.rmSync(OUT, {recursive: true, force: true}); fs.mkdirSync(OUT, {recursive: true}); let same = 0, bytes = 0;
-  // a file whose figures did not change keeps its day, so nothing is written over and over
-  for (const [cd, f] of Object.entries(files)) { const p = `${OLD}/${cd}.json`, was = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : ""; const t = was && bodyOf(was) === f.body ? (same++, was) : text(f); JSON.parse(t); bytes += t.length; fs.writeFileSync(`${OUT}/${cd}.json`, t); }
+  const R = await build(C, {rows: rdw.brandRows, ranges: rdw.ranges}, s => console.log(Math.round((Date.now() - t0) / 1000) + "s", s)), files = pack(R, day, C);
+  fs.rmSync(OUT, {recursive: true, force: true}); const {same, bytes} = store(files, OLD, OUT);
   const old = readDir(OLD), g = gate(C, getter(readDir(OUT)), Object.keys(old).length ? getter(old) : null), cars = C.reduce((s, r) => s + (r.type === "P" ? r.n : 0), 0);
   fs.writeFileSync(`${OUT}/meta.json`, JSON.stringify({d: day, makers: Object.keys(files).length, cars, cover: g.cover}) + "\n");
   console.log(`${Object.keys(files).length} files (${same} unchanged), ${Math.round(bytes / 1024)} KB, ${R.length} versions, ${rdw.asked.requests} requests, ${Math.round((Date.now() - t0) / 1000)}s`);
   console.log("cover, % of the private cars:", Object.entries(g.cover).map(x => x.join(" ")).join(", ")); if (g.moved) console.log("cars whose figure changed:", Object.entries(g.moved).map(x => x.join(" ")).join(", ") || "none");
   if (g.bad.length) { console.log("CHECK:\n  " + g.bad.join("\n  ")); if (process.env.SKIP_GATE !== "1") { console.log("nothing is published. Read the lines above; SKIP_GATE=1 publishes anyway"); process.exitCode = 1; } }
 }
-if (process.argv[1] && import.meta.url === new URL("file://" + path.resolve(process.argv[1])).href) { const a = process.argv[2]; if (!a) { console.log("usage: specs.mjs <catalogue dir> | --selftest"); process.exit(2); } await (a === "--selftest" ? import("./specs/selftest.mjs") : main(a)); }
+if (process.argv[1] && import.meta.url === new URL("file://" + path.resolve(process.argv[1])).href) { const a = process.argv[2]; if (!a) { console.log("usage: specs.mjs <catalogue dir> | --selftest"); process.exit(2); } (a === "--selftest" ? import("./specs/selftest.mjs") : main(a)).catch(e => { console.error(e); process.exit(1); }); }   // not awaited: the test imports this file
