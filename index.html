@@ -1515,7 +1515,13 @@ const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] 
 /* the heavy register is "vehicles over 3.5 tonnes and vehicles without a model code": old private cars and vans, and tractors, stand in it beside the trucks (24.12.2026: 128 of
    728 read there, 40 of them private cars with no weight written). They are not called heavy */
 const noCode = D => !!(D && D.v) && !!D.primary && D.primary.key === "heavy" && !isTrailer(D) && (posN(D.v.mishkal_kolel) ? num(D.v.mishkal_kolel) <= 3500 : /^(M1|T[1-5])$/i.test(String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim()));
-const isTrailer = D => !!(D && D.v) && (/גרור|נגרר/.test(String(D.v.kvutzat_sug_rechev || "")) || /^O[1-4]$/i.test(String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim()));
+/* The kind of a vehicle that is no car stands in a different column of every side register: the heavy one's group, the type's name (two-wheelers, imports, cancelled), the EU class (the
+   registers of heavy and of inactive vehicles without a model code: 6 of 10 there are no cars). A caravan imported by its owner, or a scooter off the licence, read "turn on the air conditioner" (25.12.2026) */
+const kindText = D => `${D.v.kvutzat_sug_rechev || ""} ${D.v.sug_rechev_nm || ""}`, euClass = D => String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim().toUpperCase();
+const isTrailer = D => !!(D && D.v) && (/גרור|נגרר|נתמך/.test(kindText(D)) || /^O\d$/.test(euClass(D)));
+const isMoto = D => !!(D && D.v) && !isTrailer(D) && (!!D.primary && D.primary.key === "moto" || /^L\d$/.test(euClass(D)) || /אופנוע|קטנוע/.test(kindText(D)));   // "גרור לאופנועים" is a trailer
+const isQuad = D => !!(D && D.v) && /טרקטור|מדברי/.test(kindText(D));   // quads, desert vehicles and tractors
+const isBig = D => !!(D && D.v) && !isMoto(D) && (!!D.primary && D.primary.key === "heavy" || isTrailer(D) || isQuad(D) || /^([MN][23]|T\d)$/.test(euClass(D)));   // the chassis number is on the frame
 /* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
 const MODEL_SETS = {
   wltp:   "142afde2-6228-49f9-8a29-9b6c3a0cbe40",
@@ -2078,7 +2084,7 @@ const unitPos = (v, u) => posN(v) ? unit(v, u) : "";
 const firstPos = (...vals) => vals.find(posN);
 /* One reading of each spec for the car page, the simple view, the comparison and the share text. A 0 is no value (old rows write 0 for "not
    recorded": 1,053 model rows from before 2008 have 0 airbags, 2,902 have 0 hp), and the register's own value comes first where the car page read it first. */
-const specCc = D => firstPos(D.v.nefach_manoa, D.w.nefah_manoa);
+const specCc = D => fuelKind(D) === "ev" ? undefined : firstPos(D.v.nefach_manoa, D.w.nefah_manoa);   // an electric car has none: its row says 1, 149 or 3,000 in 2 of 100 of them
 const specCo2 = D => firstPos(D.w.CO2_WLTP, D.w.kamut_CO2) ?? (fuelKind(D) === "ev" && isNum(D.w.CO2_WLTP) ? 0 : undefined);   // an electric car's 0 g/km is real
 // horsepower is the model row's koah_sus, or a motorcycle's own hespek. That one has no stated unit, and it is horsepower too (24.12.2026, 343
 // motorcycles: 47.46 in many rows is exactly the 35 kW of the A2 licence, a Yamaha R1 has 182); a few rows hold 0.36-0.82, which is no figure
@@ -2352,7 +2358,10 @@ const kmlUnit = () => setting("fuelUnit", "l100") === "kml";
    tariff with VAT, updated each January and July (63.52 agorot from 1 July 2026, 64.64 from 1 January 2027,
    midnight in Israel), and a typical public DC fast-charging price. */
 const ELEC = {home: Date.now() < Date.UTC(2026, 11, 31, 22) ? 0.64 : 0.65, fastDc: 2.0};
-const evKwh100 = D => { const w = num(D.w.mishkal_kolel); return !(w > 0) ? 17 : w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : 21; };
+// kWh per 100 km by the model's weight, or a middling 17 for a car whose weight is not known. For cars alone: an electric scooter takes about 5 and a city bus 115, so a two-wheeler, a
+// heavy vehicle and a tractor get no figure (25.12.2026: every electric two-wheeler and bus read 17). From 4 tonnes up it is 27 to 40 (Escalade IQ, Hummer EV)
+const evKwh100 = D => { const w = num(D.w.mishkal_kolel), k = (D.primary || {}).key;
+  return w > 0 ? w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : w < 4000 ? 21 : 33 : !k || k === "active" || k === "inactive" || k === "import" && /פרטי|אחוד/.test(D.v.sug_rechev_nm) ? 17 : 0; };
 /* Tax Authority 2026 figures (monthly deductions booklet, January 2026): 2.48% a month, price cap,
    green reductions (temporary order to 31.12.2028). CPI: yearly change, Dec to Dec, for indexing the
    registration-year price; approximate, the official calculator is the binding figure. */
@@ -2398,8 +2407,8 @@ function costs(D){
     const price = num(setting(kind === "diesel" ? "dieselPrice" : "fuelPrice", String(fuelDefault(kind))));
     if (price > 0) { c.fuelPrice = price; c.fuelYear = c.litres * price; c.fuelMonth = setting(kind === "diesel" ? "dieselPrice" : "fuelPrice", "") ? "" : fuelLive && fuelLive.month || "2026-10"; }
   }
-  if (kind === "ev") {
-    c.kwh100 = evKwh100(D); c.kwhYear = c.kwh100 * kmYear / 100;
+  if (kind === "ev" && (c.kwh100 = evKwh100(D))) {
+    c.kwhYear = c.kwh100 * kmYear / 100;
     c.elecPrice = num(setting("elecPrice", String(ELEC.home))) || ELEC.home;
     c.fuelYear = c.kwhYear * c.elecPrice;
   }
@@ -3375,13 +3384,18 @@ const ID_FIELDS = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "toza
   "tozar_manoa", "mispar_manoa", "nefach_manoa", "hespek", "hanaa_nm", "mispar_mekomot", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama",
   "sranim", "zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"]);
 /* a register's slips of the pen, mended once for every screen (24.12.2026, 20,000 real cars): LPG is typed גפמ", and one tyre size in many ways
-   ("205\55 R16", "205/55R/16", "205/55/R16"). A size that is not of that form stays as it is typed */
-const tyreSize = x => String(x).replace(/[\\\x1a]/g, "/").replace(/\/\/+/g, "/").replace(/\s+/g, " ").replace(/^[ /]+|[ /]+$/g, "").replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase());
+   ("205\55 R16", "205/55R/16", "205/55/R16", or the seven digits with no signs at all). A size that is not of that form stays as it is typed, and what is no size at all goes: a load
+   index ("91H"), a lone digit, an engine code */
+const tyreSize = x => { const t = String(x).replace(/[\\\x1a]/g, "/").replace(/\/\/+/g, "/").replace(/\s+/g, " ").replace(/^[ /-]+|[ /]+$/g, "")
+  .replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase()).replace(/^([123]\d[05])([2-9][05])([12]\d)(?!\d)/, "$1/$2R$3");
+  return /\d(?:\D*\d){3}|\d ?[RX-] ?\d\d/i.test(t) ? t : ""; };
 /* the register inactive2, 1.44 million cars off the licence with no model code, cuts every maker's name after five letters: "מיצוב", "סובאר", "שברול" (25.12.2026).
    The whole names of those that make most of it, each read by the maker's code in the other registers; no other register holds one of these cuts as a name */
 const MAKE_CUT = new Map([...("סובארו,פולקסווגן,פיאג'ו,סאן יאנג,מיצובישי,סיטרואן,אוטוקרס,קואנג יאנג,שברולט,סוזוקי,דייהטסו,דימלר בנץ,ג'י.אמ.סי,וויליס,פרגוסון,טויוטה,ב מ וו,פולריס,אינוצנטי,אן.אס.יו,אוטוביאנקי,ג'ון דיר,אוסטין,איסוזו,יונדאי,אלפא רומיאו,קוואסאקי,ווקסהול,פונטיאק,דיילים,סטודבייקר,קרייזלר,טריאומף,איווקו,אינטרנשיונל,בומברדיה,קי.טי.אמ,דיימלר קרייזלר,פלימוט,לנצ'יה,ג'אווה,אולדסמוביל,אפריליה,ביואיק,בדפורד,פורדסון,ארקטיק קאט,פולאריס,סי.אף.מוטו,אם.בי.קיי,טי.ג'י.בי.,לנדיני,הארלי דיוידסון,לנדרובר,קיוואי,קנוורט,סטנדרד,דה סוטו,פי.ג'י.או.,קובוטה,נורטון,קאדילאק,סאגווי,דוקאטי,יוטונג,מוטוגוצי,הוסקוורנה,סאנגיונג").split(",").map(n => [n.slice(0, 5).trim(), n]),
   ["מאן ג", "מאן"], ["מאן א", "מאן"], ["ואז ר", "ואז"], ["דאף א", "דאף"], ["דאף-ה", "דאף"], ["מק אר", "מק"], ["גיפ-י", "ג'יפ"]]);
-const tidy = (k, x) => k === "tozeret_nm" ? MAKE_CUT.get(String(x).trim()) || x : k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : x;
+/* and a figure that is none (25.12.2026, 60,000 real cars): an engine of 1 cc (an electric scooter), a car of 2 or of 99,999 kg, a drive "חסר הנעה", a code "0" */
+const noFigure = (k, x) => { const t = String(x).trim(), n = num(t); return /^(nefach_manoa$|mishkal_)/.test(k) ? n > 0 && n < 10 || n === 99999 : /^(hanaa_nm|degem_manoa|degem_nm|kinuy_mishari|ramat_gimur)$/.test(k) && /^(0+|חסר הנעה)$/.test(t); };
+const tidy = (k, x) => k === "tozeret_nm" ? MAKE_CUT.get(String(x).trim()) || x : k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : noFigure(k, x) ? "" : x;
 const sameNum = (a, b, k) => isNum(a[k]) && isNum(b[k]) && num(a[k]) === num(b[k]);
 const vinOf = r => String(r.misgeret || r.mispar_shilda || r.shilda || "").trim().toUpperCase();
 const sameCar = (a, b) => sameNum(a, b, "tozeret_cd") && sameNum(a, b, "degem_cd") || !!vinOf(a) && vinOf(a) === vinOf(b);
@@ -3496,7 +3510,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
 
   const v = {}, top = mains[0] && res[mains[0].key].rows[0], lent = new Set(); let datesFrom = null;
   // fills v's empty fields from r (only those in keys, when given) and returns the fields it filled; "לא ידוע" is no value (" לא ידוע" in the two old cancel registers), and another register may hold the real one
-  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x) && !/^\s*לא ידוע/.test(String(x))).map(([k, x]) => (v[k] = tidy(k, x), k));
+  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x) && !/^\s*לא ידוע/.test(String(x))).map(([k, x]) => [k, tidy(k, x)]).filter(([, x]) => !empty(x)).map(([k, x]) => (v[k] = x, k));
   if (top) fill(top);
   for (const s of mains.slice(1)) {
     const r = res[s.key].rows[0];
@@ -4940,8 +4954,8 @@ function tabOverview(D){
   const towHtml = [];   // towing is a niche question, so it comes after the test, mileage and ownership cards
   // a 0/0 is said as what the model data writes, not as a ruling on this car
   const zeroTxt = "בנתוני הדגם במשרד התחבורה כושר הגרירה המותר רשום כ-0 ק״ג, עם בלמים ובלי בלמים.";
-  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026)
-  if (!isTrailer(D)) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
+  // a trailer tows nothing: no towing card, and no "no hook fitted" read as a missing part (deep audit 12/2026). No register holds towing limits of a two-wheeler either
+  if (!isTrailer(D) && !isMoto(D)) towHtml.push(card("כמה מותר לגרור", "tow", "amber", `${ban ? `<div class="tow-ban">${ico("alert")}<div><b>לפי נתוני הדגם, כושר הגרירה 0</b><span>${zeroTxt} לרוב זה אומר שהיצרן לא אישר לדגם גרירה. לפני שמתקינים וו גרירה, בררו מול היבואן.</span></div></div>` : D.tSrc ? `<div class="tow-grid">
       <div><div class="k">עם בלמים</div><div class="v">${tv(tw.b)}<span class="u">ק״ג</span></div></div>
       <div><div class="k">בלי בלמים</div><div class="v">${tv(tw.u)}<span class="u">ק״ג</span></div></div>
     </div>` : tw.zeroHook ? `<p style="margin:0">${zeroTxt} ברישום של הרכב מותקן וו גרירה, והמאגר לא מראה כמה מותר לגרור איתו. בררו מול היבואן.</p>` : `<p style="margin:0">אין במאגר של משרד התחבורה נתוני גרירה לדגם הזה.</p>`}
@@ -5397,7 +5411,7 @@ function kmBlock(D, print){
    a copy), the colour and the fuel, each marked as it is on the car */
 function matchRows(D){
   const vin = String(D.vin || "").replace(/[^A-Za-z0-9]/g, ""), rows = [];
-  if (vin.length >= 4) rows.push(["vin", "4 התווים האחרונים של מספר השלדה", vin.slice(-4).toUpperCase(), D.primary && D.primary.key === "moto" ? "מוטבעים על השלדה, בדרך כלל ליד ראש ההיגוי" : D.primary && D.primary.key === "heavy" ? "מוטבעים על השלדה ועל לוחית היצרן ברכב" : "מוטבעים על לוחית בבסיס השמשה הקדמית ועל עמוד הדלת"]);   // a two-wheeler has no windscreen base or door pillar
+  if (vin.length >= 4) rows.push(["vin", "4 התווים האחרונים של מספר השלדה", vin.slice(-4).toUpperCase(), isMoto(D) ? "מוטבעים על השלדה, בדרך כלל ליד ראש ההיגוי" : isBig(D) ? "מוטבעים על השלדה ועל לוחית היצרן ברכב" : "מוטבעים על לוחית בבסיס השמשה הקדמית ועל עמוד הדלת"]);   // a two-wheeler has no windscreen base or door pillar
   if (!empty(D.v.tzeva_rechev)) rows.push(["color", "צבע", String(D.v.tzeva_rechev)]);
   if (!empty(D.v.sug_delek_nm)) rows.push(["fuel", "דלק", String(D.v.sug_delek_nm)]);
   return rows;
@@ -5434,15 +5448,15 @@ function buySteps(D, print){
   const lk = (url, icon, text, copy, tl) => print ? `<p class="note">☐ ${text.replace(/<[^>]+>/g, "")}</p>` : `<button type="button" class="link-btn" data-url="${esc(url)}"${copy && plate ? ` data-copyfirst="${plate}"` : ""}${tl ? ` data-tl="${tl}"` : ""}>${ico(icon)}${text}</button>`;
   // step 3 for what the vehicle is: an electric one has no engine to warm up and no exhaust, but a battery and a charging port, a plug-in has
   // both, and a two-wheeler has no air conditioner (data thread's audit, 28.10)
-  const ev = fuelKind(D) === "ev", moto = !!D.primary && D.primary.key === "moto", plugIn = !ev && (driveType(D) || {}).k === "phev";
+  const ev = fuelKind(D) === "ev", noAir = isMoto(D) || isQuad(D), plugIn = !ev && (driveType(D) || {}).k === "phev";
   // a trailer has no engine: its coupling, lights, frame, wheels and brakes (deep audit 12/2026: "start the engine and the air conditioner" for a 750 kg trailer)
   const trailer = isTrailer(D);
   const port = "בדקו את שקע הטעינה ואת כבל הטעינה שמגיע עם הרכב, ואם אפשר, חברו לטעינה ובדקו שהיא מתחילה.";
   const meet = trailer ? ["חברו את הגרור לרכב גורר ובדקו שוו החיבור ננעל היטב, ושיש כבל או שרשרת ביטחון תקינים.", "חברו את התקע החשמלי ובדקו את כל הפנסים: איתות, בלימה, אורות ותאורת לוחית הרישוי.",
       "בדקו את השלדה ואת הדפנות (חלודה, סדקים, ריתוכים), את הצמיגים ואת הגלגלים, ואם יש לגרור בלמים, שהם עובדים."]
-    : ev ? [`הפעילו את הרכב${moto ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
+    : ev ? [`הפעילו את הרכב${noAir ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
       "השוו את הטווח שמוצג בסוללה מלאה לטווח של הדגם כשהיה חדש, ושאלו אם נבדק מצב הסוללה במרכז שירות."]
-    : [`הניעו את הרכב${moto ? "" : ", הפעילו מזגן"} ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.`, "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
+    : [`הניעו את הרכב${noAir ? "" : ", הפעילו מזגן"} ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.`, "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
       "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : [])];
   // with a plate the registers' side of the transfer is checked above it, so the day's step is the order of the day; a model keeps the general list
   const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
@@ -5456,7 +5470,7 @@ function buySteps(D, print){
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><p class="note" style="margin:0 0 6px">מומלץ לבדוק במכון מורשה אחרי שהסכמתם על מחיר עם המוכר, וליידע מראש שתיקונים שיתגלו יקוזזו מהמחיר. סכמו מראש מי משלם על הבדיקה אם יתגלו תקלות קריטיות ${trailer ? "בשלדה, בסרן או בוו החיבור" : `${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה`}. מכונים מתוך רשימת המוסכים המורשים של משרד התחבורה:</p>
        ${fdBox(D, "institutes")}<form class="msearch" data-insp><input id="inspCity" placeholder="עיר, למשל חולון" value="${esc(setting("inspCity", ""))}" aria-label="עיר"><button type="submit" class="go sm" aria-label="חיפוש">${ico("search")}</button></form>
        <div id="inspRes" style="margin-top:10px"></div></div>`],
-    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${D.primary && (D.primary.key === "moto" || D.primary.key === "heavy") ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li>${(L => L && L.fee ? `<b>טסט:</b> הראשון לקראת ${L.next}. עד אז הרישיון מתחדש בתשלום האגרה.` : "<b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.")(licOf(D))}</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
+    5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${isMoto(D) || isBig(D) ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li>${(L => L && L.fee ? `<b>טסט:</b> הראשון לקראת ${L.next}. עד אז הרישיון מתחדש בתשלום האגרה.` : "<b>טסט קרוב:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.")(licOf(D))}</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
     6: ["לפני התשלום", `${day}<p class="note"><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
     after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב.</p>
        ${lk("https://car.cma.gov.il/", "doc", `השוואת<span class="lk-x"> מחירי</span> ביטוח חובה`)}</div></li>`,
