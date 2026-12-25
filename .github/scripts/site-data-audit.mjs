@@ -152,20 +152,21 @@ const FEE = (() => { const t = html.slice(html.indexOf("const FEE_TABLE"), html.
 
 /* ---------- my own raw reads ---------- */
 const TEXT_PLATE = new Set(["cancel2010", "cancel2000"]);   // plate column is text there (zero-padded); numeric everywhere else
-async function rowsByPlate(set, plate) {
+async function rowsByPlate(set, plate, look = 0) {
   const forms = TEXT_PLATE.has(set.key) ? [String(plate), plate.padStart(7, "0"), plate.padStart(8, "0")] : [Number(plate)];
   let err = null, ok = false;
   for (const v of [...new Set(forms)]) {
-    try { const r = await search(set.id, {filters: {[set.field]: v}, limit: 50}); ok = true; if (r.records.length) return {rows: r.records}; }
+    try { const r = await search(set.id, {filters: {[set.field]: v}, limit: 50 + look}); ok = true; if (r.records.length) return {rows: r.records}; }
     catch (e) { err = e; if (e.status === 404) break; }
   }
   return {rows: [], err: ok ? null : (err && err.message) || "error"};
 }
-async function modelRowsMine(id, R) {
+async function modelRowsMine(id, R, look = 0) {
+  let err = null, ok = false;
   for (const f of [{tozeret_cd: N(R.tozeret_cd), degem_cd: N(R.degem_cd)}, {tozeret_cd: String(R.tozeret_cd).trim(), degem_cd: String(R.degem_cd).trim()}]) {
-    try { const r = await search(id, {filters: f, limit: 300, sort: "shnat_yitzur desc"}); if (r.records.length) return r.records; } catch {}   // as the app asks (newest years first)
+    try { const r = await search(id, {filters: f, limit: 300 + look, sort: "shnat_yitzur desc"}); ok = true; if (r.records.length) return {rows: r.records}; } catch (e) { err = e; }   // as the app asks (newest years first)
   }
-  return [];
+  return {rows: [], err: ok ? null : (err && err.message) || "error"};   // a list that did not answer is not a model with no rows
 }
 let RECALL_LIST = null;
 async function recallList() {
@@ -210,8 +211,8 @@ const HYB = ["HYBRID", "HEV", "HSD"];
 const MAKES = (OPTS.makes || "טויוטה יפן|יונדאי קוריאה|קיה ד. קוריאה|מזדה יפן|סקודה צ'כיה|מיצובישי יפן|סוזוקי יפן|פולקסווגן גרמנ|רנו צרפת|פיג'ו צרפת|ניסאן אנגליה|הונדה יפן|סובארו יפן|אאודי גרמניה|מרצדס בנץ גרמנ|ב מ וו גרמניה|סיטרואן צרפת|אופל גרמניה|שברולט ד.קוריא|פורד גרמניה|סיאט ספרד|ג'יפ ארהב\"|טויוטה טורקיה|יונדאי טורקיה|צ'רי סין|וולבו בלגיה").split("|").filter(Boolean);
 async function sample() {
   const cases = [], seen = new Set();
-  if (LOCAL_MOCK && LOCAL_MOCK.plates) return LOCAL_MOCK.plates.map((x, i) => ({id: "c" + String(i + 1).padStart(3, "0"), plate: String(x.plate), from: x.from || "active", why: x.why || "local"}));
-  const add = (plate, from, why) => { plate = String(plate || "").replace(/\D/g, ""); if (!plate || seen.has(plate)) return false; seen.add(plate); cases.push({id: "c" + String(cases.length + 1).padStart(3, "0"), plate, from, why}); return true; };
+  if (LOCAL_MOCK && LOCAL_MOCK.plates) return LOCAL_MOCK.plates.map((x, i) => ({id: "c" + String(i + 1).padStart(3, "0"), plate: String(x.plate), from: x.from || "active", why: x.why || "local", drawn: !!x.drawn}));
+  const add = (plate, from, why) => { plate = String(plate || "").replace(/\D/g, ""); if (!plate || seen.has(plate)) return false; seen.add(plate); cases.push({id: "c" + String(cases.length + 1).padStart(3, "0"), plate, from, why, drawn: true}); return true; };
   const act = SET("active").id;
   for (let i = 0; i < NACT; i++) {
     const y = 2005 + (i % 22), o = OWNS[Math.floor(i / 22) % OWNS.length], fu0 = FUELS[(i + Math.floor(i / 22)) % FUELS.length], fu = fu0.q ? {...fu0, q: HYB[i % HYB.length]} : fu0;
@@ -290,9 +291,9 @@ const catCdOf = cd => String(N(cd) || String(cd || "").trim());
 async function catMetaMine() { if (CAT_META === undefined) CAT_META = await catJson("meta.json"); return CAT_META; }
 async function catRecMine(cd) { cd = catCdOf(cd); if (!CAT_R.has(cd)) CAT_R.set(cd, await catJson(`r/${cd}.json`)); return CAT_R.get(cd); }
 
-async function raw(c) {
+async function raw(c, look = 0) {   // look: which ask of the same car this is (another limit each time, so that no answer kept on the way is given twice)
   const out = {sets: {}, errs: {}};
-  const read = async k => { const r = await rowsByPlate(SET(k), c.plate); out.sets[k] = r.rows; if (r.err) out.errs[k] = r.err; };
+  const read = async k => { const r = await rowsByPlate(SET(k), c.plate, look); out.sets[k] = r.rows; if (r.err) out.errs[k] = r.err; };
   for (const k of ["active", "import", "public"]) await read(k);
   const rare = !out.sets.active.length && !out.errs.active;
   if (rare) for (const k of RARE) await read(k);
@@ -319,7 +320,7 @@ async function raw(c) {
   out.cancelled = !!p0 && (/^cancel/.test(p0) || out.gone);
   out.noTest = !!p0 && NO_TEST_KEYS.has(p0) && !datesFrom;
   if (!E(R.tozeret_cd) && !E(R.degem_cd)) {
-    out.wltp = await modelRowsMine(MODEL.wltp, R); out.price = await modelRowsMine(MODEL.price, R);
+    for (const k of ["wltp", "price"]) { const r = await modelRowsMine(MODEL[k], R, look); out[k] = r.rows; if (r.err) out.errs["model." + k] = r.err; }
     if (!E(R.kinuy_mishari) && isN(R.shnat_yitzur) && (fnv(c.id + "k") % 3 === 0 || c.from !== "active")) { try { out.cohort = await count(SET("active").id, {kinuy_mishari: R.kinuy_mishari, shnat_yitzur: N(R.shnat_yitzur)}); } catch {} }
     out.catRec = await catRecMine(R.tozeret_cd);
   } else { out.wltp = []; out.price = []; }
@@ -439,12 +440,14 @@ const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) 
 async function readPage(plate) {
   if (coolUntil > Date.now()) await sleep(coolUntil - Date.now());
   await slot(Number(OPTS.appslot || 16));
-  const page = await ctx.newPage(); const perr = [], net = {n: 0, bad: [], failed: 0, fails: [], t0: Date.now(), ms: 0}, at = new Map();
+  const page = await ctx.newPage(); const perr = [], net = {n: 0, bad: [], failed: 0, fails: [], rows: {}, t0: Date.now(), ms: 0}, at = new Map();
   page.on("pageerror", e => perr.push(String(e).slice(0, 140).replace(/\d{6,8}/g, "<n>")));
   page.on("request", r => { if (/data\.gov\.il/.test(r.url())) { net.n++; at.set(r, Date.now()); HITS.push(Date.now()); } });
   const fell = (r, why) => net.over || net.fails.push(`${regOf(r.url())} ${((Date.now() - (at.get(r) || net.t0)) / 1000).toFixed(1)}s ${why}`);
   // 403/429/5xx = the ministry refused or failed; a request the browser reports as failed is usually an error answer without CORS headers (a numeric filter on a text column), which the app expects
-  page.on("response", r => { if (!/data\.gov\.il/.test(r.url())) return; if (r.status() >= 400) fell(r.request(), "HTTP " + r.status()); if (r.status() === 403 || r.status() === 429 || r.status() >= 500) net.bad.push(r.status()); });
+  page.on("response", r => { if (!/data\.gov\.il/.test(r.url())) return; if (r.status() >= 400) fell(r.request(), "HTTP " + r.status()); if (r.status() === 403 || r.status() === 429 || r.status() >= 500) net.bad.push(r.status());
+    // how many rows each register gave the page (the most of its answers), beside what it gives me: doubt()
+    const k = regOf(r.url()); if (r.ok() && !k.endsWith(".count")) r.json().then(j => { const a = j && j.success && j.result && j.result.records; if (a) net.rows[k] = Math.max(net.rows[k] || 0, a.length); }).catch(() => {}); });
   page.on("requestfailed", r => { if (/data\.gov\.il/.test(r.url())) { net.failed++; fell(r, ((r.failure() || {}).errorText || "failed").replace(/^net::/, "")); } });
   try {
     await page.goto(BASE + "?plate=" + plate, {waitUntil: "domcontentloaded", timeout: 30000});
@@ -472,6 +475,7 @@ async function readPage(plate) {
         // list, "catalog" = the catalogue's recalls of the maker
         recallEmpty: !!(typeof current !== "undefined" && current && current.recallEmpty),
         lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key).filter(k => k !== "recall" || !current.recallEmpty), ...(current.modelErr ? ["model"] : []), ...(current.modelRecallsUnknown ? ["catalog"] : [])] : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
+        got: typeof current !== "undefined" && current ? {"model.wltp": Object.keys(current.w || {}).length ? 1 : 0, "model.price": (current.priceRows || []).length} : {},   // the page holds a model's rows (they may come from our catalogue, not from the ministry)
         srcFoot: T(o.querySelector("#srcFoot")),
         // the "checked" line above the tabs (a car without an open recall or a settlement): its state, title, text and the recalls it lists
         // the new look parts it into a title, a small line and a word of state: put back into the one sentence the checks read, "נבדק" in front of it
@@ -1760,6 +1764,18 @@ const LOOKS = {}, later = [], AGAIN = 1000 * Number(OPTS.again || 60), LAST = 10
 // so many such cars still ring through "too few cars read"
 const blip = P => !!P.edge && /לא עונים/.test(P.edge) && P.net.failed > 0;
 const lacks = (P, X) => !P.head ? [] : P.head.lost.filter(k => k === "model" || (k === "catalog" ? !!X.catRec : !X.errs[k]));
+// The ministry can answer an empty list for a car it holds, to me as to the page: it empties its registers and fills them again at night, and now and then one does so
+// by day (25.12.2026, 03:20-03:40 UTC: the import register gave me no row of a car I had just drawn from it, and a model list no row of a model. The page had been given
+// both, and 40 figures of 2 cars of 32 rang). So an empty answer is not taken as it is when the other side was given rows, nor from the very register the car was drawn from.
+// me = the registers I ask again, at once and once more after the other cars; page = those for which the page is opened again, as for a register it says it lacks.
+// An answer that is still the same on the last look is judged as it is: a page that asks the wrong question is found that way
+const mineOf = (X, k) => k === "model.wltp" ? X.wltp : k === "model.price" ? X.price : X.sets[k];
+const doubt = (c, X, P) => { const got = k => Math.max(P.net.rows[k] || 0, ((P.head || {}).got || {})[k] || 0), none = k => !!mineOf(X, k) && !mineOf(X, k).length;
+  return {me: [...new Set([...SETS.map(s => s.key), "model.wltp", "model.price"].filter(k => got(k) && none(k)).concat(c.drawn && none(c.from) ? [c.from] : []))],
+    page: Object.keys(P.net.rows).filter(k => !got(k) && (mineOf(X, k) || []).length)}; };
+const regName = k => k === "tag" ? "other" : k;   // that a car has the disability tag is a personal fact: no line names that register for one car
+const short = (c, P, X) => [...lacks(P, X), ...doubt(c, X, P).page.map(k => regName(k) + ":none")];
+const again = (c, look, regs) => console.log(`AGAIN ${c.id} look=${look} regs=${regs.map(regName).join("+")}`);
 const partial = (c, P, regs) => { const n = LOOKS[c.id] = (LOOKS[c.id] || 0) + 1; console.log(`PARTIAL ${c.id} look=${n} regs=${regs.join("+") || "?"} | ${Math.round(P.net.ms / 1000)}s/${P.net.n}req | ${P.net.fails.slice(0, 8).join("; ") || (P.edge ? P.edge.slice(0, 60) : "no failed request seen")}`); };
 const act = cases.filter(c => c.from === "active"), rar = cases.filter(c => c.from !== "active"), order = [];
 // the other registers' cars spread between the active ones, all before the last active ones, so the time limit never cuts a register out
@@ -1783,26 +1799,32 @@ for (const c of order) {
   let P = await readPage(c.plate);
   if (P.net.bad.length) { LIMIT = Math.max(30, Math.round(LIMIT * 0.9)); console.log(`  ${c.id}: the ministry refused ${P.net.bad.length} of the app's ${P.net.n} requests (${[...new Set(P.net.bad)].join(",")}); cooling down 75s, limit now ${LIMIT}/min, opening it again`); cool(75000); P = await readPage(c.plate); }
   if (blip(P)) { console.log(`  ${c.id}: the app could not reach the ministry (${P.net.failed} of ${P.net.n} requests failed in the browser); opening it again in 30s`); cool(30000); P = await readPage(c.plate); }
-  let X; try { X = await raw(c); } catch (e) { console.log(`CASE ${c.id} ${mask(c.plate)} raw read failed: ${e.message}`); continue; }
+  let X, me; try { X = await raw(c); if ((me = doubt(c, X, P).me).length) { again(c, 1, me); cool(AGAIN / 12); X = await raw(c, 1); } } catch (e) { console.log(`CASE ${c.id} ${mask(c.plate)} raw read failed: ${e.message}`); continue; }
   if (blip(P) && X.primary) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the app could not reach the ministry twice (${P.net.failed} of ${P.net.n} requests failed in the browser), while my reads did`); continue; }
   // 22.11 audit: my own register reads failed and found no car: an outage on both sides, not "the app says not found, and so do I"
   if (!X.primary && Object.keys(X.errs).length) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: my reads failed too (${Object.keys(X.errs).join(", ")})`); continue; }
   if (P.net.bad.length) { infra.push(c.id); cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: the ministry refused ${P.net.bad.length} of the app's requests again`); continue; }
-  let regs = lacks(P, X);
+  let regs = short(c, P, X);
   if (regs.length) {
     partial(c, P, regs);
     // many cars in one run = the ministry is slow now: no minute's wait for each, they all come back after the other cars
-    if (Object.keys(LOOKS).length <= 6) { cool(AGAIN); P = await readPage(c.plate); regs = lacks(P, X); if (P.edge || regs.length) partial(c, P, regs); }
+    if (Object.keys(LOOKS).length <= 6) { cool(AGAIN); P = await readPage(c.plate); regs = short(c, P, X); if (P.edge || regs.length) partial(c, P, regs); }
     if (P.edge || regs.length) { later.push({c, X, t: Date.now()}); continue; }
   }
+  if ((me = doubt(c, X, P).me).length) { again(c, 2, me); later.push({c, X, t: Date.now()}); continue; }
   judge(c, X, P);
 }
-for (const {c, X, t} of later) {
+for (const {c, X: X0, t} of later) {
   if (Date.now() - T0 > BUDGET) { skipped.push(c.id); continue; }
   if (t + LAST > Date.now()) cool(t + LAST - Date.now());
   const P = await readPage(c.plate);
   if (P.net.bad.length || blip(P)) { infra.push(c.id); if (P.net.bad.length) cool(60000); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: on the last look ${P.net.bad.length ? `the ministry refused ${P.net.bad.length} of the app's requests` : "the app could not reach the ministry"}`); continue; }
-  const regs = lacks(P, X); if (P.edge || regs.length) partial(c, P, regs);
+  let X = X0, me = doubt(c, X, P).me;
+  if (me.length) { try { X = await raw(c, 2); } catch {} me = doubt(c, X, P).me; }
+  if (me.length) { again(c, 3, me);
+    // a read of mine that keeps failing, or the register the car was drawn from that holds it no more, says nothing about the page
+    const lost = me.filter(k => X.errs[k] || c.drawn && k === c.from); if (lost.length) { infra.push(c.id); console.log(`CASE ${c.id} ${mask(c.plate)} skipped: my own reads had no row of it three times (${lost.map(regName).join(", ")})`); continue; } }
+  const regs = short(c, P, X); if (P.edge || regs.length) partial(c, P, regs);
   judge(c, X, P);
 }
 /* ---------- maker-name rules, over every maker name in the registers ----------
