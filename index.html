@@ -1568,13 +1568,13 @@ function fmtPlate(d){ d = String(d);
   return d; }
 /* The licence plate inside a text that was pasted, shared into the app (an ad, a message) or left in a link. A text of digits, spaces and dashes is the number
    itself. In a longer one a number written the way a plate is wins, then a bare one of seven or eight digits, then one of five or six; among those the one next to
-   רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number, a one-time code and a number inside a link (but for our own plate=)
+   רכב / רישוי / לוחית, else the first. A phone, a price, a mileage, a date, a chassis number, a one-time code and a number inside a link (but for our own: plate=, and luchit.app/#number)
    are none of these. In the app the text comes through ClipText.java, which hides the words that are not weighed here: a word added here is added there (clip-text-test.mjs).
    (The plate field used to cut a pasted text after ten characters, and what was left of "רכב 123-45-678" is another car's number; audit 24.12.2026) */
 const PLATE_WAYS = [/(^|[^\w.-])([1-9]\d{2}[-.]\d{2}[-.]\d{3}|[1-9]\d[-.]\d{3}[-.]\d{2})(?!\w|[.-]\d)/g, /(^|[^\w -] ?)([1-9]\d{2} \d{2} \d{3}|[1-9]\d \d{3} \d{2})(?! ?\d|\w|-\d)/g,
   /(^|[^\w.,/-])([1-9]\d{6,7})(?!\w|[.,/-]\d| ?(?:₪|שקל|ש["״']?ח|ק["״']?מ))/g, /(^|[^\w.,/-])([1-9]\d{4,5})(?!\w|[.,/-]\d| ?(?:₪|שקל|ש["״']?ח|ק["״']?מ))/g];
 function plateInText(text){
-  const t = String(text || "").replace(/(?:https?:\/\/|www\.)\S+/gi, u => " " + ((u.match(/[?&]plate=(\d{5,8})(?!\d)/) || [])[1] || "") + " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+  const t = String(text || "").replace(/(?:https?:\/\/|www\.)\S+/gi, u => " " + ((u.match(/(?:[?&]plate=|\/\/(?:www\.)?luchit\.app\/[^#]*#)(\d{5,8})(?!\d)/i) || [])[1] || "") + " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
     .replace(/[\u2010-\u2015\u2212\u05be]/g, "-").replace(/([א-ת])-(?=\d)/g, "$1 ").replace(/\s+/g, " ").trim(), all = digits(t);
   if (/^[\d -]*$/.test(t) && all.length >= 5 && all.length <= 8) return all;
   for (const way of PLATE_WAYS) {
@@ -1657,7 +1657,8 @@ const licNote = L => !L || L.k === "ok" ? null : L.k === "bad" ? {level: "bad", 
     : `במאגר משרד התחבורה רשום טסט מ-${L.test}, אבל תוקף הרישיון לא חודש בו (מופיע עד ${L.date}). ייתכן שהעדכון עוד לא הגיע למאגר, וייתכן שהרישיון לא חודש, למשל אם האגרה לא שולמה.`};
 // the test cell of the fleet and bulk tables: [class, text]
 // near: 60 days, from when the licence can be renewed, as on the car's page; the saved cars' own screens speak up in the last 30 (testLevel)
-const licCell = (L, near = 60) => !L ? ["", "—"] : L.k === "bad" ? ["r", "עבר"] : L.k !== "ok" ? ["w", "לא ברור אם חודש"] : [L.days <= near ? "w" : "", L.date];
+// until 25.12.2026 an ended test read "עבר" under the heading "טסט": the same word says that the test was passed, and on paper it had no colour
+const licCell = (L, near = 60) => !L ? ["", "—"] : L.k === "bad" ? ["r", "פג ב-" + L.date] : L.k !== "ok" ? ["w", "לא ברור אם חודש"] : [L.days <= near ? "w" : "", L.date];
 /* Make names arrive like "טויוטה יפן" / "פולקסווגן גרמניה": drop the trailing country the record already carries */
 function makeName(v){
   let n = String(v.tozeret_nm || "").trim();
@@ -5727,8 +5728,11 @@ const MAKE_ALIASES = {toyota:"טויוטה",hyundai:"יונדאי",kia:"קיה",
   honda:"הונדה",nissan:"ניסאן",renault:"רנו",dacia:"דאצ'יה",peugeot:"פיג'ו",citroen:"סיטרואן",opel:"אופל",ford:"פורד",chevrolet:"שברולט",seat:"סיאט",cupra:"קופרה",
   bmw:"BMW",mercedes:"מרצדס-בנץ",kgm:"KGM",audi:"אאודי",volvo:"וולבו",lexus:"לקסוס",subaru:"סובארו",tesla:"טסלה",byd:"BYD",geely:"ג'ילי",chery:"צ'רי",mg:"MG",gmc:"GMC",jac:"JAC",gac:"GAC",ds:"DS",dfsk:"DFSK",
   jeep:"ג'יפ",fiat:"פיאט",mini:"מיני",porsche:"פורשה",jaguar:"יגואר",land:"לנד",isuzu:"איסוזו",ssangyong:"סאנגיונג",lynk:"לינק",polestar:"פולסטאר",smart:"סמארט"};
-/* a maker as people write it, when the register's spelling is another word: "וולוו" keeps of "וולבו" the L alone, so it listed Hyundai's Elantra */
-const MAKE_SAID = {"וולוו":"וולבו","וולו":"וולבו","מאזדה":"מזדה","ניסן":"ניסאן","אודי":"אאודי","פולקסוואגן":"פולקסווגן","רנגרובר":"לנדרובר","הונגצ'י":"אף איי דבליו","הונגצי":"אף איי דבליו","הונגקי":"אף איי דבליו","ג'ולי":"ג'ילי",hongqi:"אף איי דבליו",faw:"אף איי דבליו",nio:"ניאו",maxus:"מקסוס",iveco:"איווקו"};
+/* a maker as people write it, when the register's spelling is another word: "וולוו" keeps of "וולבו" the L alone, so it listed Hyundai's Elantra; "פולקס" listed a
+   Morgan Plus Six, "טיוטה" a Nissan Tiida and "פז'ו" nothing (25.12.2026). ז' is read as ג before the lookup, so "פז'ו" also stands as "פגו" */
+const MAKE_SAID = {"וולוו":"וולבו","וולו":"וולבו","מאזדה":"מזדה","ניסן":"ניסאן","אודי":"אאודי","פולקסוואגן":"פולקסווגן","רנגרובר":"לנדרובר","הונגצ'י":"אף איי דבליו","הונגצי":"אף איי דבליו","הונגקי":"אף איי דבליו","ג'ולי":"ג'ילי",hongqi:"אף איי דבליו",faw:"אף איי דבליו",nio:"ניאו",maxus:"מקסוס",iveco:"איווקו",
+  "פולקס":"פולקסווגן","פולקסוגן":"פולקסווגן","פולסווגן":"פולקסווגן","וולקסווגן":"פולקסווגן","טיוטה":"טויוטה","טויטה":"טויוטה","טויוטא":"טויוטה","פז'ו":"פיג'ו","פזו":"פיג'ו","פגו":"פיג'ו","קייה":"קיה","קאיה":"קיה","מיצי":"מיצובישי",
+  "סקודא":"סקודה","רינו":"רנו","שברולה":"שברולט","לכסוס":"לקסוס","סוברו":"סובארו","טסלא":"טסלה","איזוזו":"איסוזו","ג'גואר":"יגואר","דיהטסו":"דייהטסו","דייאטסו":"דייהטסו","צ'ירי":"צ'רי","במו":"BMW","ביוויידי":"BYD","ביואידי":"BYD","ג'ייקו":"JAECOO","ג'יקו":"JAECOO"};
 /* brands that the register also files under another maker: most of the Jeeps on the road are Chrysler's there, and the Minis BMW's */
 const MAKE_KIN = {"ג'יפ": [/קרייזלר|פיאט/, /WRANGLER|WANGLER|CHER|COMPASS|RENEGADE|GLADIATOR|RUBICON|PATRIOT|COMMANDER|JEEP/], "מיני": [/^BMW$/, /^(MINI|COOPER|COUNTRYMAN|CLUBMAN|PACEMAN|ACEMAN|JOHN|JCW)\b/],
   "לנדרובר": [/^רובר$/, /ROVER|DISCO|DEFENDER|FREELANDER|EVOQUE|VELAR|^(R\.?R|RANG|RENG)/], "קופרה": [/^סיאט$/, /^(CUPRA )?(CUPRA$|BORN|FORMENTOR|TAVASCAN)/]};
@@ -5931,7 +5935,7 @@ function smartHits(text){
 const aliasOf = t => MODEL_ALIASES[t] || MODEL_ALIASES[t.replace(/'/g, "")] || MODEL_ALIASES[t.toUpperCase()] || "";
 function hitsOf(text, keepYears){
   // ז׳ (zh) is the sound of the G in SPORTAGE: written with the geresh it is read as a ג
-  const toks = String(text).replace(/דימקס/g, "די מקס").replace(/ז['׳’`]/g, "ג").replace(/[׳’`]/g, "'").replace(/[\-_.]+/g, " ").trim().split(/\s+/).map(t => t.replace(/[^א-תA-Za-z0-9']/g, "").replace(/^'+|'+$/g, "")).filter(t => t && (keepYears || !YEAR_WORD.test(t)))
+  const toks = String(text).replace(/דימקס/g, "די מקס").replace(/סא?נג יונג/g, "סאנגיונג").replace(/ז['׳’`]/g, "ג").replace(/[׳’`]/g, "'").replace(/[\-_.]+/g, " ").trim().split(/\s+/).map(t => t.replace(/[^א-תA-Za-z0-9']/g, "").replace(/^'+|'+$/g, "")).filter(t => t && (keepYears || !YEAR_WORD.test(t)))
     .flatMap(t => t.replace(/([A-Za-zא-ת])(?=\d)/g, "$1 ").replace(/(\d)(?=[A-Za-zא-ת])/g, "$1 ").split(" "));
   if (!toks.length) return null;
   // makers written as separate short words ("ב מ וו", "בי ווי די") are also tried glued together
@@ -7479,9 +7483,9 @@ function shareRows(D, cover){
 const sharePart = D => D.recallUnknown || partOf(D) || !!D.modelRecallsUnknown;
 function shareVerdict(D, rows){
   if (D.isCancelled) return ["bad", "הרכב ירד מהכביש"];
-  if (D.recallUnknown || partOf(D)) return ["warn", "חלק מהנתונים לא נטענו כרגע"];
+  if (sharePart(D)) return ["warn", "חלק מהנתונים לא נטענו כרגע"];   // the model's recall file too: beside another finding the picture counted "2 fine, 1 to check" while the words sent with it said that data is missing (25.12.2026)
   const ok = rows.filter(r => r[0] === "ok").length, fl = rows.filter(r => r[0] === "bad" || r[0] === "warn").length, bad = rows.some(r => r[0] === "bad");
-  if (!fl) return D.modelRecallsUnknown ? ["warn", "חלק מהנתונים לא נטענו כרגע"] : ["ok", "לא עלו דגלים בבדיקה"];   // the model's recall file did not load: not "clean"
+  if (!fl) return ["ok", "לא עלו דגלים בבדיקה"];
   return [bad ? "bad" : "warn", [ok ? pl(ok, "בדיקה אחת תקינה", "בדיקות תקינות") : "", fl === 1 ? "דבר אחד לבדוק" : `${fl} דברים לבדוק`].filter(Boolean).join(" · ")];
 }
 /* six spec tiles, the ones car people ask about first (Dudu 20.11: the engine model, not the safety level); a missing one gives way to the next */

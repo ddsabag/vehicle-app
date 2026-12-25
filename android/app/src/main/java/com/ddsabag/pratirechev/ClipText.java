@@ -17,7 +17,7 @@ final class ClipText {
     private static final Pattern MARKS = Pattern.compile("[\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]");
     private static final Pattern HYPHENS = Pattern.compile("[\\u2010-\\u2015\\u2212\\u05be]");
     private static final Pattern LINK = Pattern.compile("(?:https?://|www\\.)\\S+", Pattern.CASE_INSENSITIVE);
-    private static final Pattern PLATE = Pattern.compile("[?&]plate=([0-9]{5,8})(?![0-9])");
+    private static final Pattern PLATE = Pattern.compile("(?:[?&]plate=|//(?:www\\.)?luchit\\.app/[^#]*#)([0-9]{5,8})(?![0-9])", Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD = Pattern.compile("[^0-9\\s.,:/\\u20aa-]+");
     private static final Pattern KEEP = Pattern.compile("רכב|רישוי|לוחית|מספר|טל|נייד|פלאפון|קוד|מחיר|שקל|ש.?ח|ק.?מ|phone|tel|code", Pattern.CASE_INSENSITIVE);
     private static final Pattern LATIN = Pattern.compile("[A-Za-z_]");
@@ -32,7 +32,7 @@ final class ClipText {
         while (link.find()) {
             words(out, t.substring(at, link.start()));
             Matcher p = PLATE.matcher(link.group());
-            out.append(' ').append(p.find() ? p.group(1) : "א").append(' ');   // of a link only our own plate=, as in the page
+            out.append(' ').append(p.find() ? p.group(1) : "א").append(' ');   // of a link only our own number (plate=, luchit.app/#number), as in the page
             at = link.end();
         }
         words(out, t.substring(at));
