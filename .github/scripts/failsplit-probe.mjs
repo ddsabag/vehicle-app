@@ -24,9 +24,9 @@ const out = {};
 // 25.12.2026: the ministry rebuilds its registers at night (about 03:20-05:30 UTC) and one of them can be empty or half full then. How many people check a car in those
 // hours, and are more of them told that the car was not found (or that the ministry does not answer) than in the rest of the day? By hour of the day and by single hour
 const all = [{ startDate: "2026-10-18", endDate: "2026-12-24" }];
-out.fail = await ga({ dateRanges: all, dimensions: dims(["hour", "platform", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["lookup_failed"]) });
-out.look = await ga({ dateRanges: all, dimensions: dims(["hour", "platform", "customEvent:kind", "customEvent:partial"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup"]) });
-out.nights = await ga({ dateRanges: all, dimensions: dims(["dateHour", "eventName", "customEvent:kind"]), metrics: [{ name: "eventCount" }, { name: "totalUsers" }], dimensionFilter: f(["car_lookup", "lookup_failed"]) });
+// second question: on one night (18.11) a third of the checks of one hour were "not found". Were they in one stretch of minutes, as a half-full register would give?
+const only = h => ({ andGroup: { expressions: [f(["car_lookup", "lookup_failed"]), { orGroup: { expressions: h.map(value => ({ filter: { fieldName: "hour", stringFilter: { value } } })) } }] } });
+out.minutes = await ga({ dateRanges: all, dimensions: dims(["dateHourMinute", "eventName", "customEvent:kind", "platform", "customEvent:partial"]), metrics: [{ name: "eventCount" }], dimensionFilter: only(["03", "04", "05", "06", "07"]) });
 for (const [k, v] of Object.entries(out)) console.log(`${k}: rows ${v.rows.length}${v.err ? " error " + v.err.replace(/\d{3,}/g, "#") : ""}`);
 const k = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.createCipheriv("aes-256-gcm", k, iv);
 const data = Buffer.concat([ci.update(JSON.stringify(out)), ci.final()]);
