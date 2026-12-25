@@ -204,13 +204,17 @@ async function businessKey(req, env, ctx) {
 const WEB_EVENTS = new Set(["storage_lost", "car_lookup", "search_no_result", "share", "share_open", "shared_next_check", "tab_view", "compare_open", "link_landing", "web_visit", "web_hint_click", "web_install_prompt", "web_install_click",
   "link_out", "checklist_pdf", "simple_view", "market_open", "demo_open", "lookup_failed", "lookup_timeout", "lookup_slow", "lookup_auto_retry", "settlement_shown", "buy_step_done", "calendar_reminder_shown", "calendar_reminder_click", "exp_expose",
   "upgrade_open", "buy_card_open", "camera_scan", "lookup_abort", "lookup_from_cache", "car_save", "car_unsave", "voice_search", "bulk_check", "zombie_shown", "simple_more", "alerts_toggle", "alert_kind", "doc_add", "doc_exp", "doc_scan", "trial_start", "trial_end_shown", "upgrade_purchase_start", "user_screenshot", "link_open", "lookup_repeat", "car_nick", "svc_add", "svc_cal", "svc_line_open", "check_open", "js_error",
-  "mine_set", "mine_unset", "road_docs", "history_pdf", "nav", "cars_mode", "alert_item", "home_sheet", "home_open", "file_cta_shown", "buy_stage", "transfer_check", "transfer_link", "seller_msg", "km_check", "match_check", "ask_gauge", "cf_doc_tap", "cf_doc_cancel", "inspect_fake_door", "inspect_fake_door_view"]);
+  "mine_set", "mine_unset", "road_docs", "history_pdf", "nav", "cars_mode", "alert_item", "home_sheet", "home_open", "file_cta_shown", "buy_stage", "transfer_check", "transfer_link", "seller_msg", "km_check", "match_check", "ask_gauge", "cf_doc_tap", "cf_doc_cancel", "inspect_fake_door", "inspect_fake_door_view", "plate_try"]);
 /* automated browsers are not users. By name: the same list as BOT_UA in index.html (test.mjs checks that nothing there is missing here), with Meta's
    link readers (externalhit, meta-external, facebookcatalog), which passed both lists until 24.12.2026: one that runs the page's scripts counted as
    a visit. By network: AS32934 is Meta's servers, the one its own documentation names for these readers, so one that hides its name is not a
-   visit either. A person who taps the link inside Facebook, Instagram or WhatsApp comes from their own mobile or home network and is counted */
+   visit either. By place: every such reader found among a week of page loads (18-24.12.2026) came by a Facebook link and from outside Israel,
+   and next to no person does, so a visit from Facebook or Instagram counts only from here. A person who taps the link inside Facebook, Instagram
+   or WhatsApp comes from their own mobile or home network and is counted. The network and the country are read to decide this and go nowhere */
 const NOT_PEOPLE_UA = /(?:^|[^a-z])bot\b|[a-z]bot\/|crawl|spider|slurp|lighthouse|headlesschrome|pagespeed|inspectiontool|adsbot|storebot|googleother|pagerenderer|externalhit|meta-external|facebookcatalog/i;
 const META_SERVERS = 32934;
+const FB_LINK = new Set(["facebook", "instagram"]);
+const abroad = cf => { const c = String((cf && cf.country) || ""); return /^[A-Z]{2}$/.test(c) && !["IL", "PS", "XX"].includes(c); };   // PS: some lines in and near Jerusalem; XX: Cloudflare does not know
 const MAX_PARAMS = 12;   // a car check carries nine of its own, and the page adds src and camp (it was 10: the last one of a campaign visit's check was lost)
 async function webEvent(req, env) {
   if (req.method !== "POST" || req.headers.get("origin") !== ORIGIN) return new Response(null, { status: 204 });
@@ -228,6 +232,11 @@ async function webEvent(req, env) {
     // digits of any script count (\p{Nd}: Arabic-Indic, full-width and the rest), so a plate typed in another digit set is dropped too
     else if (typeof v === "string" && !/@/.test(v) && v.replace(/\P{Nd}/gu, "").length < 5) params[k] = v.slice(0, 40);
   }
+  if (FB_LINK.has(params.src) && abroad(req.cf)) return new Response(null, { status: 204 });
+  // the kind of phone in one word, android, ios or other: read here from the browser's own name, which itself is not passed on. The page's own
+  // "ios" stays (an iPad calls itself a Mac)
+  const ua = req.headers.get("user-agent") || "";
+  if (params.os !== "ios") params.os = /android/i.test(ua) ? "android" : /iphone|ipad|ipod/i.test(ua) ? "ios" : "other";
   const cid = /^\d{1,10}\.\d{1,10}$/.test(String(b.cid)) ? b.cid : crypto.randomUUID();
   try {
     await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA_API_SECRET)}`,

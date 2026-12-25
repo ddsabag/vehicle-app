@@ -146,12 +146,14 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   const pp = ga[0] && ga[0].events[0].params;
   ok(pp && !("a" in pp) && !("b" in pp) && !("c" in pp) && !("e" in pp) && pp.d === "buy" && pp.f === "1.39", "/api/e: a plate in full-width, Arabic-Indic or Devanagari digits is dropped, short text kept");
   // 24.12.2026: link readers are not visits, a campaign visit's car check keeps every parameter, and the page that never started says so
-  const hit = (n, p, ua = "Mozilla/5.0", asn) => { const q = new Request("https://luchit.app/api/e", { method: "POST", headers: { origin: "https://luchit.app", "sec-fetch-site": "same-origin", "content-type": "text/plain", "user-agent": ua }, body: JSON.stringify({ n, p }) });
-    if (asn) Object.defineProperty(q, "cf", { value: { asn, country: "US" } }); ga.length = 0; return W.fetch(q, genv, {}).then(() => ga[0] && ga[0].events[0]); };
+  const hit = (n, p, ua = "Mozilla/5.0", asn, country = "IL") => { const q = new Request("https://luchit.app/api/e", { method: "POST", headers: { origin: "https://luchit.app", "sec-fetch-site": "same-origin", "content-type": "text/plain", "user-agent": ua }, body: JSON.stringify({ n, p }) });
+    if (asn) Object.defineProperty(q, "cf", { value: { asn, country } }); ga.length = 0; return W.fetch(q, genv, {}).then(() => ga[0] && ga[0].events[0]); };
   const FB = "Mozilla/5.0 (Linux; Android 14; SM-S911B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.51.108;IABMV/1;]";
   const PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
   ok(!(await hit("web_visit", { src: "facebook" }, "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")) && !(await hit("web_visit", {}, "meta-externalfetcher/1.1")) && !(await hit("web_visit", {}, "facebookcatalog/1.0")), "/api/e: Meta's link readers are not visits");
-  ok(!(await hit("web_visit", { src: "facebook" }, PC, 32934)), "/api/e: a reader with an ordinary browser's name on Meta's servers is not a visit");
+  ok(!(await hit("web_visit", {}, PC, 32934)), "/api/e: a reader with an ordinary browser's name on Meta's servers is not a visit");
+  ok(!(await hit("web_visit", { src: "facebook" }, PC, 7018, "US")) && !(await hit("car_lookup", { src: "instagram" }, FB, 5410, "IE")), "/api/e: a visit by a Facebook or Instagram link from abroad is a reader, not a person");
+  ok((await hit("web_visit", { src: "google" }, PC, 7018, "US")) && (await hit("web_visit", { src: "share" }, PC, 3320, "DE")) && (await hit("web_visit", { src: "facebook" }, FB, 12975, "PS")) && (await hit("web_visit", { src: "facebook" }, FB, 1, "XX")) && (await hit("web_visit", { src: "facebook" }, FB, 1, "T1")), "/api/e: other visits from abroad count, and so does Facebook from here or from a place that is not known");
   ok((await hit("web_visit", { src: "facebook" }, FB, 1680)) && (await hit("web_visit", {}, PC, 12400)) && (await hit("web_visit", {}, "Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36", 8551)), "/api/e: Facebook's own browser on a phone, a desktop browser and a CUBOT phone are visits");
   const page = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8").match(/const BOT_UA = \/(.+)\/i;/), words = page ? page[1].split("|").map(x => x.replace(/^\(\?:\^$/, "")).filter(Boolean) : [];
   const mine = src.match(/const NOT_PEOPLE_UA = \/(.+)\/i;/)[1].split("|");
@@ -159,7 +161,13 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   const full = { make: "kia", model: "sportage", fuel: "petrol", ms: 900, where: "search", own: 1, again: 0, up: "none", hedge: "x", src: "facebook", camp: "fbg_rc_kona" }, e12 = await hit("car_lookup", full);
   ok(e12 && Object.keys(full).every(k => k in e12.params), "/api/e: a car check of a campaign visit keeps all eleven parameters");
   const many = await hit("tab_view", Object.fromEntries([..."abcdefghijklmnop"].map(k => [k, "v"])));
-  ok(many && Object.keys(many.params).length === 13, "/api/e: no more than twelve parameters of the page pass (and the one the Worker adds)");
+  ok(many && Object.keys(many.params).length === 14, "/api/e: no more than twelve parameters of the page pass (and the two the Worker adds)");
+  // the kind of phone comes from the browser's name, which itself goes nowhere
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+  const os = async (...a) => { const e = await hit(...a); return e && e.params.os; };
+  ok((await os("web_visit", {}, FB)) === "android" && (await os("car_lookup", full, IPHONE)) === "ios" && (await os("web_visit", {}, PC)) === "other" && (await os("home_open", { os: "ios" }, MAC)) === "ios" && (await os("home_open", { os: "other" }, FB)) === "android", "/api/e: every site event carries the kind of phone, android, ios or other");
+  const pt = await hit("plate_try", { kind: "length", src: "google" }, IPHONE);
+  ok(pt && pt.name === "plate_try" && pt.params.kind === "length" && !/iphone|safari|mozilla/i.test(JSON.stringify(ga)), "/api/e: plate_try passes, and the browser's name is not passed on");
   const dead = await hit("js_error", { kind: "dead", line: 0, efile: "own", uacl: "sf15" });
   ok(dead && dead.name === "js_error" && dead.params.kind === "dead" && dead.params.line === 0 && dead.params.efile === "own" && dead.params.uacl === "sf15", "/api/e: js_error of a page whose main script never ran (kind dead) passes whole"); }
 console.log(bad ? `api test: ${bad} of ${n} checks FAILED` : `api test ok (${n} checks)`); process.exit(bad ? 1 : 0);
