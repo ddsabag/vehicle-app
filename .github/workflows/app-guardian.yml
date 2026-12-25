@@ -1,26 +1,24 @@
 name: App guardian (real app)
-# ON THIS BRANCH ONLY (product/inspect-upgrade, 25.12.2026, round 2 of the product audit): the upgrade a phone goes through, from the two versions
-# that phones have (1.40.0, 1.41.0) to the joined branch, on Android 12 and 15 (.github/scripts/upgrade-check.cjs). Never merged. Main's nightly
-# file of the same name is not touched. The registers are made up; the test builds' own background check asks this machine, not the ministry.
+# ON THIS BRANCH ONLY (product/inspect-phone, 25.12.2026, round 2 of the product audit): what two sentences about the app promise, in the store's version
+# and in the new one, on Android 12 and 15 (.github/scripts/phone-walk.cjs). Never merged. Main's nightly file of the same name is not touched.
+# The registers are made up.
 on:
   workflow_dispatch:
     inputs:
       new_ref:
-        description: "The commit that is installed over the store's versions"
+        description: "The commit of the new version"
         type: string
         default: "c5a580883c061369e1790b439b2ae224047208ba"
 permissions:
-  contents: write   # the last job writes the results to branch product/inspect-upgrade-out
+  contents: write   # the last job writes the results to branch product/inspect-phone-out
 concurrency:
-  group: upgrade-${{ github.ref }}
+  group: phone-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-        with: { ref: "1ddefd9910ac3c8d63330b3fea85cea355711542", path: v140 }
       - uses: actions/checkout@v7
         with: { ref: "57818eb2e42f651ae5e03dfcbba47f214ee4b3e4", path: v141 }
       - uses: actions/checkout@v7
@@ -35,7 +33,7 @@ jobs:
         run: |
           mkdir -p /tmp/minify apks && (cd /tmp/minify && npm init -y >/dev/null && npm i --ignore-scripts --no-audit --no-fund terser@5.51.2 >/dev/null)
           sed -i -E 's/(APP_VERSION = ")[^"]+"/\11.42.0"/' new/index.html
-          for v in v140:188 v141:200 new:201; do
+          for v in v141:200 new:201; do
             d=${v%%:*}; code=${v##*:}; f=$d/android/app/src/main/java/com/ddsabag/pratirechev/SavedCheckWorker.java
             sed -i 's#"https://data.gov.il/api/3/action/datastore_search"#"http://10.0.2.2:8099/api/3/action/datastore_search"#; s#"https://luchit.app/settlements.json"#"http://10.0.2.2:8099/settlements.json"#' "$f"
             [ "$(grep -c '10.0.2.2:8099' "$f")" = 2 ] || { echo "::error::$d: the two addresses were not found"; exit 1; }
@@ -47,7 +45,7 @@ jobs:
           done
           ls -la apks
       - uses: actions/upload-artifact@v7
-        with: { name: upgrade-apks, path: apks, retention-days: 3 }
+        with: { name: phone-apks, path: apks, retention-days: 3 }
   device:
     needs: apk
     runs-on: ubuntu-24.04
@@ -56,11 +54,11 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 31]
-        from: [v140, v141]
+        app: [v141, new]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: upgrade-apks, path: apks }
+        with: { name: phone-apks, path: apks }
       - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - name: Install the test tools (not part of the app)
@@ -70,7 +68,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: The upgrade on the emulator
+      - name: The walk on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
         with:
           api-level: ${{ matrix.api }}
@@ -80,10 +78,10 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.api == 35 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot-save -timezone Asia/Jerusalem
-          script: node .github/scripts/upgrade-check.cjs --from apks/${{ matrix.from }}.apk --to apks/new.apk --label api${{ matrix.api }}-${{ matrix.from }} --out upgrade/api${{ matrix.api }}-${{ matrix.from }}
+          script: node .github/scripts/phone-walk.cjs --apk apks/${{ matrix.app }}.apk --label api${{ matrix.api }}-${{ matrix.app }} --out phone/api${{ matrix.api }}-${{ matrix.app }}
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
-        with: { name: "upgrade-api${{ matrix.api }}-${{ matrix.from }}", path: upgrade, retention-days: 7 }
+        with: { name: "phone-api${{ matrix.api }}-${{ matrix.app }}", path: phone, retention-days: 7 }
   publish:
     needs: device
     if: ${{ always() && needs.device.result != 'skipped' }}
@@ -91,12 +89,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v8
-        with: { pattern: "upgrade-api*", merge-multiple: true, path: upgrade }
-      - name: Results and screens to branch product/inspect-upgrade-out
+        with: { pattern: "phone-api*", merge-multiple: true, path: phone }
+      - name: Results and screens to branch product/inspect-phone-out
         env:
           NEW_REF: ${{ inputs.new_ref }}
         run: |
-          cd upgrade && ls -R . | head -80
+          cd phone && ls -R . | head -80
           printf '{"new":"%s","run":"%s/%s/actions/runs/%s","at":"%s"}\n' "$NEW_REF" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > run.json
-          git init -q -b out && git add . && git -c user.name="app-guardian" -c user.email="app-guardian@users.noreply.github.com" commit -q -m "The upgrade test: results and screens"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" out:product/inspect-upgrade-out
+          git init -q -b out && git add . && git -c user.name="app-guardian" -c user.email="app-guardian@users.noreply.github.com" commit -q -m "The phone walk: results and screens"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" out:product/inspect-phone-out
