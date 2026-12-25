@@ -9311,6 +9311,7 @@ window.appUp = true;   // the last line: this script was read and ran to its end
 window.addEventListener("load", function(){ setTimeout(function(){
   var out = document.getElementById("out"), faq = document.getElementById("faqSrc"), app = window.AndroidApp, ua = navigator.userAgent || "", box, off = false;
   if (window.appUp || !out || !faq || faq.parentNode !== out) return;
+  ["first", "firstRail"].forEach(function(x){ var e = document.getElementById(x); if (e) e.remove(); });   // the static first screen would stand above the message and hide it
   box = document.createElement("div");
   box.innerHTML = '<div class="msg err edge" role="alert" id="notUp"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div><b>לוחית לא נטענה עד הסוף.</b> ' + (app ? 'עדכנו בחנות Google Play את לוחית ואת "Android System WebView", ופתחו שוב.' : 'רעננו את הדף. אם זה חוזר, הדפדפן או מערכת ההפעלה במכשיר הזה ישנים מדי: עדכנו אותם, או פתחו את luchit.app במכשיר אחר.') + '</div><button type="button" class="link-btn">רענון הדף</button>';
   box.lastChild.onclick = function(){ location.reload(); };
