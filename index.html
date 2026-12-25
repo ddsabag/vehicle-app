@@ -3834,7 +3834,12 @@ let skipPop = false;
    home page was on screen: Back from it goes to the page the visitor came from, and not to a home page they have not seen (24.12.2026: every such
    visit needed one more Back to leave). The entry in front is added at the first step from it: a tab, a menu, a sheet (stepWatch), another screen.
    {lr: 1} in the history state keeps the root over a reload */
-const ARRIVED = {on: false, cmp: false, k: "", t: ""};   // on: until the home page was seen; cmp: a comparison was asked for; k: the car, or "cmp", once it was drawn; t: the tab it opened on
+const ARRIVED = {on: false, cmp: false, k: "", t: "", at: ""};   // on: until the home page was seen; cmp: a comparison was asked for; k: the car, or "cmp", once it was drawn; t: the tab it opened on; at: entryNow() when the page was shown
+/* an older Safari (seen in the engine of iOS 15.4) sends popstate also when the page itself is come back to from another page, right after pageshow and on the same
+   entry. Nobody stepped back inside the page then: read as Back, it sent a visitor who returned to the car from the terms page on to the page before the car, and one
+   who had come from the home page back to it (25.12.2026) */
+const entryNow = () => JSON.stringify(history.state) + location.href;
+if (WEB_HIST) addEventListener("pageshow", () => { ARRIVED.at = entryNow(); });
 const stepOpen = () => !!document.querySelector(".doc-view,#roadSheet,.ch-menu,#settings:not([hidden]),#helpSheet:not([hidden]),#compareSheet:not([hidden])");
 function atLanding(){
   if (!ARRIVED.on || stepOpen()) return false;
@@ -3854,7 +3859,7 @@ function syncHist(){
   if (!WEB_HIST) return;
   const home = atHome(), root = home || atLanding(), ours = !!(history.state && history.state.lu); if (home) ARRIVED.on = false;
   try {
-    if (!root && !ours) { if (!history.state) history.replaceState({lh: 1}, "", location.href); history.pushState({lu: 1, ...(ARRIVED.on ? {lr: 1} : {})}, "", location.href); }
+    if (!root && !ours) { if (!history.state) history.replaceState({lh: 1}, "", location.href); history.pushState({lu: 1, ...(ARRIVED.on ? {lr: 1} : {})}, "", location.href); ARRIVED.at = ""; }
     else if (root && ours) { if (!skipPop) { skipPop = true; history.back(); } }   // one on its way is enough: a second would leave the site
     else if (home) homeUrl();
     else if (root && !(history.state || {}).lr) history.replaceState({lr: 1}, "", location.href);
@@ -3870,6 +3875,8 @@ function addrStep(){
 }
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
+  const shown = ARRIVED.at === entryNow(); ARRIVED.at = "";
+  if (shown && !(skipPop && !(history.state || {}).lu)) return;   // the page was only shown again; a step of our own that has already arrived is read below
   if (!skipPop && !history.state && location.hash.length > 1) { addrStep(); return; }
   if (skipPop) { skipPop = false; syncHist(); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
   if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
@@ -5116,7 +5123,7 @@ function tabOverview(D){
     D.isCancelled && ["סיבה", e(GONE_WHY.get(String(v.bitul_nm || "").trim()) || v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
-  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי לשנת 2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
+  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי שבתוקף מ-1.4.2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
     + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : "")));
 
   html.push(fileCta(D));

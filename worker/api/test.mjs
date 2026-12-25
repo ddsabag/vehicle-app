@@ -170,4 +170,9 @@ r = await W.fetch(new Request("https://luchit.app/api/confirm?e=x&x=1&t=x"), env
   ok(pt && pt.name === "plate_try" && pt.params.kind === "length" && !/iphone|safari|mozilla/i.test(JSON.stringify(ga)), "/api/e: plate_try passes, and the browser's name is not passed on");
   const dead = await hit("js_error", { kind: "dead", line: 0, efile: "own", uacl: "sf15" });
   ok(dead && dead.name === "js_error" && dead.params.kind === "dead" && dead.params.line === 0 && dead.params.efile === "own" && dead.params.uacl === "sf15", "/api/e: js_error of a page whose main script never ran (kind dead) passes whole"); }
+// /business/: every option of the form's two lists is one this Worker takes; a word it does not know is refused (400), and the lead is lost
+{ const html = fs.readFileSync(new URL("../../business/index.html", import.meta.url), "utf8"), list = k => JSON.parse(src.match(new RegExp(`const ${k} = (\\[[^\\]]*\\])`))[1]);
+  for (const [name, k] of [["type", "BIZ_TYPES"], ["interest", "BIZ_INTERESTS"]]) {
+    const sel = (html.match(new RegExp(`<select name="${name}"[\\s\\S]*?</select>`)) || [""])[0], opts = [...sel.matchAll(/<option(?: value="([^"]*)")?>([^<]*)</g)].map(m => m[1] ?? m[2]).filter(o => o && o !== "בחרו"), odd = opts.filter(o => !list(k).includes(o));
+    ok(opts.length > 3 && !odd.length, `/business/: every ${name} the form offers is one the server takes${odd.length ? ": " + odd.join(", ") : ""}`); } }
 console.log(bad ? `api test: ${bad} of ${n} checks FAILED` : `api test ok (${n} checks)`); process.exit(bad ? 1 : 0);

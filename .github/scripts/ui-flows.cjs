@@ -549,6 +549,10 @@ const JOURNEYS = [
       const at = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (at !== "car overview") c.bad.push(`Back from a tab should lead to the car's overview, got ${at}`);
       await leaves("after a tab");
       await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
+      // from the car to another page of ours and back. An older Safari then sends a popstate of its own, on the same entry: nobody stepped back, the car stays (25.12.2026)
+      await arrive(); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/terms/"; document.body.append(a); a.click(); }); await p.waitForURL(/\/terms\//); await p.goBack(); await settle(p);
+      await p.evaluate(() => dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);
+      const on = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (on !== "car overview") c.bad.push(`back from the terms page the car should stand, got ${on}`); else await leaves("after the terms page and back");
       await arrive();
     }, (m, c) => m.screen === "car" && m.carPlate === "4444444" ? noneBad(m, c) : `the link should open 4444444, got ${m.screen} ${m.carPlate}`],
   ] },
