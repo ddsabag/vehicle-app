@@ -17,7 +17,7 @@ const kindOf = (key, v) => { const t = kindText(v), eu = euClass(v), tr = /גר�
   if (key === "moto" || /^L\d$/.test(eu) || /אופנוע|קטנוע/.test(t)) return "two-wheeler"; if (/טרקטור|מדברי/.test(t)) return "quad or tractor"; if (key === "heavy" || /^([MN][23]|T\d)$/.test(eu)) return "heavy"; return "car"; };
 const WANT = ["kvutzat_sug_rechev", "sug_rechev_nm", "tkina_EU", "sug_rechev_EU_cd", "sug_delek_nm", "nefach_manoa", "mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama", "hanaa_nm", "degem_manoa", "degem_nm", "kinuy_mishari", "ramat_gimur", "zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori", "tozeret_nm"], out = {};
 for (const [k, id] of Object.entries(ID)) { if (process.env.QUERIES && !process.env.QUERIES.split(",").includes(k)) continue;
-  const head = await call({resource_id: id, limit: "1"}), cols = head.fields.map(f => f.id), want = WANT.filter(c => cols.includes(c)), K = {}; let n = 0;
+  const head = await call({resource_id: id, limit: "1"}), cols = head.fields.map(f => f.id), want = WANT.filter(c => cols.includes(c)), K = {}, D = {}; let n = 0;
   for (let off = 0; ; off += PAGE) { const r = await call({resource_id: id, limit: String(PAGE), offset: String(off), sort: "_id", fields: want.join(",")});
     for (const x of r.records) { n++; const o = K[kindOf(k, x)] ||= {rows: 0}, add = c => { o[c] = (o[c] || 0) + 1; }; o.rows++;
       const fuel = S(x.sug_delek_nm), ev = /חשמל/.test(fuel) && !/בנזין|דיזל/.test(fuel), cc = N(x.nefach_manoa); if (ev) { add("electric"); if (cc > 0) add("electric, with an engine size"); }
@@ -25,9 +25,9 @@ for (const [k, id] of Object.entries(ID)) { if (process.env.QUERIES && !process.
       if (["mishkal_kolel", "mishkal_azmi", "mishkal_mitan_harama"].some(c => { const g = N(x[c]); return g > 0 && g < 10 || g === 99999; })) add("weight of 1 to 9 or 99999 kg");
       if (S(x.hanaa_nm) === "חסר הנעה") add("drive missing in words"); if (/^0+$/.test(S(x.hanaa_nm))) add("drive 0");
       for (const c of ["degem_manoa", "degem_nm", "kinuy_mishari", "ramat_gimur"]) { const t = S(x[c]); if (/^0+$/.test(t)) add(c + " of zeros"); else if (t && empty(t)) add(c + " a lone sign"); }
-      const ty = ["zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"].map(c => x[c]).filter(t => !empty(t)); if (ty.length) { add("with a tyre size"); if (ty.some(t => !tyreSize(t))) add("tyre: no size"); if (ty.some(t => /^\s*[123]\d[05][2-9][05][12]\d(?!\d)/.test(String(t)))) add("tyre: typed with no signs"); if (ty.some(t => /[\x1a]/.test(String(t)))) add("tyre: a lost letter"); if (ty.some(t => /^\s*-/.test(String(t)))) add("tyre: a leading minus"); }
+      const ty = ["zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"].map(c => x[c]).filter(t => !empty(t)); if (ty.length) { add("with a tyre size"); for (const t of ty) if (!tyreSize(t)) { const z = S(t).slice(0, 14); D[z] = (D[z] || 0) + 1; } if (ty.some(t => !tyreSize(t))) add("tyre: no size"); if (ty.some(t => /^\s*[123]\d[05][2-9][05][12]\d(?!\d)/.test(String(t)))) add("tyre: typed with no signs"); if (ty.some(t => /[\x1a]/.test(String(t)))) add("tyre: a lost letter"); if (ty.some(t => /^\s*-/.test(String(t)))) add("tyre: a leading minus"); }
     }
     if (r.records.length < PAGE) break; }
-  out[k] = {rows: n, total: head.total, cols: want, kinds: K}; log(`${k}: ${n} rows, ${calls} requests`);
+  out[k] = {rows: n, total: head.total, cols: want, kinds: K, dropped: Object.fromEntries(Object.entries(D).sort((a, b) => b[1] - a[1]).slice(0, 250)), droppedKinds: Object.keys(D).length}; log(`${k}: ${n} rows, ${calls} requests`);
 }
 fs.mkdirSync("out", {recursive: true}); fs.writeFileSync("out/kinds.json", JSON.stringify(out, null, 1)); console.log(JSON.stringify(out));
