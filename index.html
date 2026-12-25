@@ -1619,11 +1619,13 @@ const LIC_LAG = 3, LIC_NEAR = 30, LIC_FRESH = 30;
    lease or rental origin 0 of 178 up to month 21 and 152 of 158 at 22 to 26, whoever owned the car by then. A leasing company as the first owner in
    the log alone changes nothing: 0 of 72. A taxi is tested from its first year and a commercial car mostly too: they keep the word "test", as does a
    used import, whose years began abroad. With no row in the technical register the origin is unknown: two years, the shorter one. End dates drift by
-   a month or two, so the first licence that needs a test is the one that ends two months before that anniversary or later. */
+   a month or two, so the first licence that needs a test is the one that ends two months before that anniversary or later. Checked again on every renewal
+   the registers hold (25.12.2026, 1,067,681 of them): 99.9% as said here. A car that has a real test of its own already (testedOn: 442 cars, tested early)
+   is not told of a first one. */
 function firstTest(D){
   if (D && D.t1) return {from: parseYM(D.t1)};   // a saved car, without its register rows (t1Of)
   const v = D && D.v || {}, r = parseYM(v.moed_aliya_lakvish);
-  if (!r || String(v.sug_degem || "").trim().toUpperCase() !== "P" || D.pubUse || usedImport(v) || (D.errs || []).some(s => s.key === "public")) return null;
+  if (!r || String(v.sug_degem || "").trim().toUpperCase() !== "P" || D.pubUse || usedImport(v) || testedOn(v) || (D.errs || []).some(s => s.key === "public")) return null;
   const fleet = /השכר|החכר/.test(v.mkoriut_nm || ""), years = fleet || empty(v.rishum_rishon_dt) ? 2 : 3;
   return {from: new Date(r.getFullYear() + years, r.getMonth() - 2, 1), why: fleet ? "ברכב ליסינג או השכרה הטסט הראשון הוא אחרי שנתיים" : years === 3 ? "ברכב פרטי הטסט הראשון הוא אחרי שלוש שנים" : ""};
 }
@@ -2712,7 +2714,8 @@ const RECALL_TYPOS = [[/\bTUSCON\b/g, "TUCSON"], [/\bHIBRID\b/g, "HYBRID"], [/\b
    Nissan's B18 the Sentra, Jaguar's X250 the XF, Hyundai's "F L 5" the Ioniq 5, Citroen's CAX the C4 X, Land Rover's RRS the Range Rover Sport and
    "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these).
    Mitsubishi's ECLIPSE of 2017 on is the Eclipse Cross and AXS the ASX, Honda's CVR the CR-V, Citroen's CACTUS the C4 Cactus, Chrysler's "GRAND ,JEEP" the
-   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Jaecoo's "DB21,7" is
+   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Suzuki's S-CROSS is
+   the car the register calls CROSSOVER, SX4 CROSSOVER and S-CROSS, one set of type codes under the three names. Jaecoo's "DB21,7" is
    the 7 of type DB21, the petrol one: the maker says its plug-in is not in that recall */
 const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]\s*)AVENGER\b/g, "$1JEEP AVENGER"]]],
   [/^VOLKSWAGEN/, [[/\bTERAMONT\s*,\s*CROSS\s*SPORT\b/g, "ATLAS,ATLAS CROSS SPORT"], [/\bTERAMONT\b/g, "ATLAS"], [/\bATLS\b/g, "ATLAS"], [/\bHIPOSHIT\b/g, "BEETLE"],
@@ -2727,6 +2730,7 @@ const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]
   [/^MITSUBISHI/, [[/\bAXS\b/g, "ASX"], [/\bECLIPSE\b(?!\s*CROSS)/g, "ECLIPSE,ECLIPSE CROSS"]]], [/^HONDA/, [[/\bCVR\b/g, "CR-V"]]], [/^CHRYSLER/, [[/^\s*GRAND\s*,\s*JEEP\s*$/, "GRAND CHEROKEE"]]],
   [/^AUDI/, [[/\bQ([46])\b(?!\s*,?\s*E-?TRON)/g, "Q$1 E-TRON"]]], [/^(SEAT|CUPRA)/, [[/\bCOPRA\b/g, "CUPRA"]]], [/^JAECOO/, [[/^\s*DB21\s*,\s*7\s*$/, "DB21"]]],
   [/^SKODA/, [[/^(?=.*\bFABIA\b)(?=.*\bRAPID\b)(?=.*\bYETI\b)/, "CITIGO,ROOMSTER,"]]],
+  [/^SUZUKI/, [[/\b(?:SX4\s+)?S[\s-]?CROSS\b/g, "CROSSOVER"]]],
   [/^JAGUAR/, [[/\b(X[EFJK]|F-?PACE|E-?PACE|F-?TYPE)\s+X\d{3}\b/g, "$1"]]],
   [/^LAND ROVER/, [[/\s*\bRRS\b/g, ",RANGE ROVER SPORT"], [/\bDISCOVERY\s+(\d)\s*\/\s*(\d)\b/g, "DISCOVERY $1,DISCOVERY $2"]]]];
 /* the register's own spellings of a model ("CRUISER" is the Land Cruiser, "R.ROVER SPORT", "GND CHEROKEE", "HASHTAG ONE" is the Smart #1, a zero for an O,
@@ -4176,6 +4180,21 @@ const ownersLabel = D => {
   // a used personal import had owners abroad before it came: the hands counted here are its hands in Israel (data thread's audit, 28.10)
   return `${handsFloor(D) ? "לפחות " : ""}יד ${HAND_ORD[n] || n}${usedImport(D.v) ? " בישראל" : ""}`;
 };
+
+/* One car, the same words in every place that lists cars side by side (the comparison, the list check; one car in nine places, 25.12.2026: the list wrote 11
+   ownerships beside a page that said "יד שמינית", since a dealer is no hand and 17 cars of 100 passed through one).
+   standOf: how the car stands in the registers. [tone, words], and no tone for a car simply on the road
+   handsWord: the hands as its page counts them; a floor ("לפחות") and "one in the register" (ownersLabel) are text
+   firstWord: who held it first: the register's own field, and where that is empty (8 cars of 10) the first record of the ownership log, when the log starts
+     with the car, as its page and its value read it. The registers write leasing as "החכר"
+   pastWord: a car that looks like a former taxi (wasPublic)
+   maybeWord: a recall of its model that the per-car list cannot answer for, a new one or an older one, short as in the words sent with a shared car */
+const standOf = D => D.isCancelled ? ["r", "ירד מהכביש"] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
+const handsWord = D => { const n = handsOf(D); return !n ? "" : handsFloor(D) ? `לפחות ${n}` : n === 1 && !isFirstHand(D) ? "1 במאגר" : n; };
+const FIRST_WORD = {rental: "השכרה", lease: "ליסינג", company: "חברה", private: "פרטי"};
+const firstWord = D => { const f = firstOwner(D.v) || !D.ownersFloor && D.own[0] && String(D.own[0].baalut || "").trim() || ""; return f && (FIRST_WORD[ownerKind(f).k] || f); };
+const pastWord = D => { const p = wasPublic(D); return !p ? "" : p.what === "מונית" ? "ייתכן שהיה מונית" : "ייתכן ששימש כרכב ציבורי"; };
+const maybeWord = D => { if (D.isCancelled) return ""; const pr = pendingRecalls(D); return pr.length ? pendingWords(pr).short : unlistedRecalls(D).length ? "ייתכן ריקול לדגם" : ""; };
 
 /* the technical register's change flags. A vehicle with no row there (two-wheelers and heavy vehicles, for example) was not checked for them,
    so the lists of checks leave the line out rather than tick "none" (data thread's audit, 28.10) */
@@ -6654,7 +6673,7 @@ function renderCompare(){
   const listP = D => !D.cost.newPrice ? null : D.price && !empty(D.price.shnat_yitzur) && num(D.price.shnat_yitzur) !== num(D.v.shnat_yitzur) ? `${fmtN(D.cost.newPrice)}\u00a0₪ (לפי\u00a0${D.price.shnat_yitzur})` : D.cost.newPrice;
   // how each car stands in the registers, in its own page's words (audit 24.12.2026: a scrapped car won the row of the licence fee, and a deposited licence
   // was told nowhere). The row stands open above the sections, and only when one of the cars is not simply on the road
-  const stand = D => D.kind === "model" || D.kind === "fail" ? null : D.isCancelled ? ["r", "ירד מהכביש"] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
+  const stand = D => D.kind === "model" || D.kind === "fail" ? null : standOf(D);
   const stands = L.map(stand), standRow = stands.some(x => x && x[0]) ? `<div class="cmp-k">מצב הרכב</div>${stands.map((x, i) => L[i].kind === "model" ? `<div class="cmp-v na" title="לא קיים לדגם כללי">דגם</div>` : `<div class="cmp-v">${x ? `<span class="${x[0]}">${esc(x[1])}</span>` : "—"}</div>`).join("")}` : "";
   // [label, value(D), better: "hi" | "lo" | null, unit, plain, carOnly]  — a string label alone opens a section
   const rows = [
@@ -6704,10 +6723,10 @@ function renderCompare(){
     ...(anyCar ? [anyModel ? "הרכב הספציפי (לא לדגמים)" : "הרכב הספציפי",
       ["ק״מ בטסט האחרון", D => D.km, "lo", "", false, true],
       ["ק״מ לשנה", D => D.kmPerYear, "lo", "", false, true],
-      ["יד (ללא סוחרים)", D => handsFloor(D) && handsOf(D) ? `לפחות ${handsOf(D)}` : handsOf(D) === 1 && !isFirstHand(D) ? "1 במאגר" : handsOf(D) || null, "lo", "", false, true],   // a floor ("לפחות") and "one in the register" (ownersLabel) are text, so they never win the row
-      ["ריקולים פתוחים", D => D.recallUnknown ? "לא זמין כרגע" : D.recalls.length || (D.isCancelled ? null : 0), "lo", "", false, true],   // a query that failed is unknown: never 0, never the best
+      ["יד (ללא סוחרים)", D => handsWord(D) || null, "lo", "", false, true],   // text (handsWord) never wins the row
+      ["ריקולים פתוחים", D => D.recallUnknown ? "לא זמין כרגע" : D.recalls.length || maybeWord(D) || (D.isCancelled ? null : 0), "lo", "", false, true],   // a query that failed is unknown: never 0, never the best; nor is a car whose page says it may be in a recall of its model
       ["טסט בתוקף עד", D => { const L = licOf(D); return !L ? "" : L.k === "ok" && !L.fee ? L.date : licLine(L); }, null, "", false, true],
-      ["בעלות ראשונה", D => firstOwner(D.v) || "", null, "", false, true]] : []),
+      ["בעלות ראשונה", D => pastWord(D) || firstWord(D), null, "", false, true]] : []),
   ];
   const cell = (x, u, plain) => x === null ? "—" : typeof x === "boolean" ? (x ? `<span class="yes">✓</span>` : `<span class="no">✗</span>`) : typeof x === "number" ? `${plain ? x : fmtN(x)}${u ? `${u === "%" ? "" : " "}<span class="u">${u}</span>` : ""}`
     : Array.isArray(x) ? `<span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(x[0] / 1000)}–${Math.round(x[1] / 1000)}</span>${u ? ` <span class="u">${u}</span>` : ""}` : esc(x);   // [low, high] in shekels
@@ -6759,7 +6778,7 @@ function summaryText(D){
   else if (L) lines.push(licLine(L));
   if (D.km) lines.push(`ק״מ בטסט האחרון: ${fmtN(D.km)}${empty(v.mivchan_acharon_dt) ? "" : " (" + fmtDate(v.mivchan_acharon_dt) + ")"}`);
   if (D.own.length) lines.push(ownersLabel(D));
-  if (firstOwner(v)) lines.push(`בעלות ראשונה: ${firstOwner(v)}`);
+  if (firstWord(D)) lines.push(`בעלות ראשונה: ${firstWord(D)}`);
   const t = towInfo(D), kg = x => x ? fmtN(x) + " ק״ג" : "—";
   if (t.ban) lines.push("גרירה: לפי נתוני הדגם, כושר הגרירה 0");
   else if (t.b || t.u) lines.push(`גרירה: ${kg(t.b)} עם בלמים, ${kg(t.u)} בלי בלמים${t.year ? ` (לפי נתוני הדגם משנת ${t.year})` : ""}`);
@@ -7832,8 +7851,13 @@ function regSave(it, key, add){
   if (/^inactive/.test(key) && it.reg && !/^(inactive|cancel)/.test(it.reg)) add("status", "הרכב רשום כלא פעיל");
   it.reg = key; it.active = !off;
 }
+/* A saved car that no register holds any more: the list kept its last dates and a green dot (data thread, 25.12.2026). gone: the first check that found it
+   nowhere; it is told only when a later one, at least an hour on, found it nowhere too, like a recall that stops showing (recallStep): a register that is
+   being loaded answers short. 1: the car's own page, a full read, has said it (told), so the list says it at once */
+const goneStep = (it, here, told) => { if (here) delete it.gone; else it.gone = told ? 1 : it.gone || Date.now(); };
+const goneNow = it => it.gone === 1 || !!it.gone && (it.checked || 0) - it.gone >= RECALL_MISS_GAP;
 // what the lists show of a saved car: when it differs after a check the screen is drawn again
-const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
+const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", goneNow(it), it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
 /* what only a full read of a car says, kept with the saved one: its name (one the page has mended since stayed old in the list and in the phone's alerts), a
    licence the ministry or the police holds, a recall of the model that its own list does not show yet, the month of its first test, the asked price's range
    and the day it was worked out, the settlement summary for the phone's daily check. D: a lookup that has its main registers */
@@ -7925,6 +7949,7 @@ async function checkSaved(){
           regSave(it, at.key, add); if (it.active) licSave(it, main[0], add);
           if (main[0] && !empty(main[0].tzeva_rechev) && !/^\s*לא ידוע/.test(String(main[0].tzeva_rechev))) it.color = String(main[0].tzeva_rechev);
         }
+        if (known) goneStep(it, !!at);
         // a held licence stands in the public register: read for a car from it, and asked for a car that had one, so an old state does not stay for ever
         const pubR = set("public"), pub = at === pubR ? main : it.hold ? await byPlate(pubR, s.plate).catch(() => null) : null;
         if (pub && (pub.length || (await sourceEmpty(undefined, pubR.id).catch(() => null)) === false)) it.hold = (pub[0] && pubState(pub[0]) || {}).status || "";
@@ -7943,9 +7968,9 @@ async function checkSaved(){
           }
         }
         if (ev.length) it.events = [...ev, ...(it.events || [])].slice(0, 30);
-        if (savedSig(it) !== before) changed = true;
         // a check that failed is asked again in an hour, not tomorrow, and does not move the time the screen says
         const now0 = Date.now(); if (rec && known) it.checked = now0; it.next = rec && known && own ? 0 : now0 + 36e5;
+        if (savedSig(it) !== before) changed = true;
         // the checks above wait on the network: write onto the list as it is now, so what the owner changed meanwhile (a nickname, the
         // bell, the asking price) stays, and a car removed meanwhile does not come back
         // (the item is replaced, not merged: a key the check dropped, like a recall's first miss that ended, stayed on and counted at the next one)
@@ -7970,6 +7995,7 @@ function savedSync(D){
   const was = JSON.stringify(it), ev = [], add = (k, x) => { if (plan() === "free" && (k === "owner" || k === "status")) return; ev.push({t: Date.now(), k, x}); };
   if (!D.recallUnknown) for (const x of recallStep(it, D.recalls)) add("recall", x);
   // the register and the test dates only from a full answer of the registers (a car off the road keeps the last dates, as in the daily check)
+  if (!(D.errs || []).some(s => s.role === "main")) goneStep(it, !!D.primary, true);
   if (D.primary && !(D.errs || []).some(s => s.role === "main")) { regSave(it, D.primary.key, add); if (!D.isCancelled) licSave(it, D.v, add); }
   // the asking price is measured against today's range, as on the car page, not the one from the day it was typed (data, D8)
   savedFull(it, D);
@@ -8120,8 +8146,8 @@ function nickInline(){
 /* ---------- a saved car's state, for the list, the table, the alerts and the badge ---------- */
 const testWords = L => L.k === "bad" ? `${licNm(L)} פג` : L.k !== "ok" ? `לא ברור אם ${licNm(L)} חודש` : L.days === 0 ? `${licNm(L)} מסתיים היום` : L.days === 1 ? `${licNm(L)} מסתיים מחר` : `${L.fee ? "חידוש רישיון" : "טסט"} בעוד ${aheadWord(L.days)}`;
 const testLevel = L => !L ? "ok" : L.k === "bad" ? "bad" : L.k !== "ok" || L.days <= 30 ? "warn" : "ok";
-// a car that is not simply on the road, in the page's words: off it, not active, or its licence held by the ministry or the police
-const carState = s => s.active === false ? {lv: "bad", t: "הרכב ירד מהכביש", w: "ירד מהכביש"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
+// a car that is not simply on the road, in the page's words: off it, in no register now, not active, or its licence held by the ministry or the police
+const carState = s => s.active === false ? {lv: "bad", t: "הרכב ירד מהכביש", w: "ירד מהכביש"} : goneNow(s) ? {lv: "warn", t: "הרכב לא מופיע כרגע במאגר הרכבים", w: "לא במאגר הרכבים"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
 // everything a saved car asks for, the worst first: the level (its dot) and the words of the table's legend
 const carWhy = s => { const st = carState(s), L = licSaved(s), lv = testLevel(L);
   return [st && [st.lv, st.w], s.active !== false && s.recalls > 0 && ["bad", "ריקול"], lv === "bad" && ["bad", L.fee ? "רישיון שפג" : "טסט שפג"], lv === "warn" && ["warn", L.k !== "ok" ? "טסט לא ברור" : L.fee ? "חידוש רישיון קרוב" : "טסט קרוב"], pendOf(s) && ["warn", "ריקול אפשרי"]].filter(Boolean).sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1)); };
@@ -8704,21 +8730,21 @@ const parsePlates = (t, skip) => {
   }
   return [...new Set(out)];
 };
-/* One car of the list, in its own page's words. state: the car is not simply on the road (off it, inactive, a deposited licence, in no register now);
-   pend: a recall of its model and year that the per-car list cannot answer for yet; part: a register this table reads did not answer. Each of these,
-   and a register that shows no date for the car, is "לתשומת לב" and never "nothing found": until 24.12.2026 scrapped, stored and unknown cars were
-   counted as fine. No ownership records (every car from before 2017, a truck, a motorcycle, a log that did not answer) is a blank, never a 0. */
+/* One car of the list, in its own page's words. state: the car is not simply on the road (off it, inactive, a deposited licence, in no register now, a
+   taxi of today: standOf); pend: a recall of its model and year that the per-car list cannot answer for (maybeWord); past: it looks like a former taxi
+   (pastWord); part: a register this table reads did not answer. Each of these, and a register that shows no date for the car, is "לתשומת לב" and never
+   "nothing found": until 24.12.2026 scrapped, stored and unknown cars were counted as fine. The hands are counted as on the page (handsWord), and a car
+   with no ownership records (every one from before 2017, a truck, a motorcycle, a log that did not answer) has a blank there, never a 0. */
 function bulkRow(D){
-  const none = {test: "", iso: "", days: "", recalls: "", owners: "", km: "", year: ""};
+  const none = {test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
   if (D.notFound) return {plate: D.plate, title: "לא נמצא במאגר", lvl: 1, nf: "לא נמצא", status: "לא נמצא", ...none};
   if (D.offline) return {plate: D.plate, title: "שגיאת חיבור", lvl: 1, nf: "לא נבדק", status: "לא נבדק", ...none};
-  const L = licOf(D), cell = licCell(L), pr = pendingRecalls(D);
-  const state = D.isCancelled ? "ירד מהכביש" : !D.primary ? "לא מופיע כרגע במאגר הרכבים" : (D.primary.tone || "ok") !== "ok" ? D.primary.status : "";
-  const pend = pr.length && !D.isCancelled ? pendingWords(pr).short : "", part = (D.errs || []).some(e => e.role === "main" || /^(owners|tech|public)$/.test(e.key));
+  const L = licOf(D), cell = licCell(L), st = standOf(D), state = st[0] && st[1], pend = maybeWord(D), past = pastWord(D);
+  const part = (D.errs || []).some(e => e.role === "main" || /^(owners|tech|public)$/.test(e.key));
   const bad = D.isCancelled || cell[0] === "r" || D.recalls.length > 0;
-  const warn = D.recallUnknown || cell[0] === "w" || !!state || !!pend || part || !L && !noTestFor(D);
-  return {recallUnknown: !!D.recallUnknown, state, pend, part, plate: D.plate, title: D.title + (isDemo(D) ? " (דוגמה)" : ""), year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, status: D.isCancelled ? "ירד מהכביש" : D.primary ? D.primary.status : "",
-    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstOwner(D.v) || "", owners: D.own.length || "", km: D.km || ""};
+  const warn = D.recallUnknown || cell[0] === "w" || !!state || !!pend || !!past || part || !L && !noTestFor(D);
+  return {recallUnknown: !!D.recallUnknown, state, pend, past, part, plate: D.plate, title: D.title + (isDemo(D) ? " (דוגמה)" : ""), year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, status: state || (D.primary ? D.primary.status : ""),
+    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
 }
 function bulkTable(running, total){
   const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate));
@@ -8726,19 +8752,19 @@ function bulkTable(running, total){
   // a list longer than the free check: say what was checked, and on the website where a larger fleet can go (the app links nowhere: Play's payment rules)
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} רכבים. הבדיקה כאן כוללת עד ${BULK_MAX} רכבים, ולכן נבדקים ${BULK_MAX} הראשונים ברשימה.${window.AndroidApp ? "" : ` לצי גדול יותר אפשר <a href="/business/#wl">להצטרף לרשימת ההמתנה לעסקים</a>`}</p>` : "";
   const skip = BULK_SKIP.length ? `<p class="note bulk-over">${pl(BULK_SKIP.length, "שורה אחת לא זוהתה", "שורות לא זוהו")} כמספר רישוי: ${BULK_SKIP.slice(0, 2).map(x => `"<bdi>${esc(x.length > 40 ? x.slice(0, 40) + "…" : x)}</bdi>"`).join(", ")}${BULK_SKIP.length > 2 ? " ועוד" : ""}.</p>` : "";
-  // under the plate, what the page of the car says first about it: its state, a possible recall of the model, a register that did not answer
-  const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}" style="font-weight:700">${esc(t.join(" · "))}</small>` : "")([r.state, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean));
+  // under the plate, what the page of the car says first about it: its state, a possible recall of the model, a possible past as a taxi, a register that did not answer
+  const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}" style="font-weight:700">${esc(t.join(" · "))}</small>` : "")([r.state, r.pend, r.past, r.part ? "המידע חלקי" : ""].filter(Boolean));
   return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…${total > 10 ? " קצב הבדיקות מול משרד התחבורה מוגבל, ולכן רשימה ארוכה יכולה לקחת כמה דקות." : ""}</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>בלי ממצא</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נמצאו</div>` : ""}${unc ? `<div><b>${unc}</b>לא נבדקו</div>` : ""}</div>
-    <table class="dtab"><tr><th style="width:100%">לוחית</th><th>טסט</th><th>ריקולים</th><th>בעלויות</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.owners === "" ? "—" : r.owners}</td></tr>`).join("")}</table>
-    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. מספר ידיים, ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
+    <table class="dtab"><tr><th style="width:100%">לוחית</th><th>טסט</th><th>ריקולים</th><th>יד</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first && r.first !== FIRST_WORD.private ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.hands || "—"}</td></tr>`).join("")}</table>
+    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. היד נספרת בלי סוחרים. ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
   if (land) setLand(false, false);
   current = null; inCompare = false; setScreen("sub");
   const html = [];
-  if (PRO_LOCK && !isBiz()) html.push(proLockCard("בדיקת כמה רכבים בבת אחת", "הדביקו רשימת מספרי רישוי וקבלו טבלה אחת עם טסט, ריקולים ובעלויות לכל רכב. אפשר לייצא לאקסל ולהפיק דוח PDF עם המיתוג שלכם."));
-  else html.push(card("רשימת מספרי רישוי", "doc", "blue", `<p style="margin:0 0 8px">הדביקו רשימת מספרי רישוי, אחד בכל שורה או מופרדים בפסיק (עד ${BULK_MAX}), ותקבלו טבלה אחת: טסט, ריקולים ובעלויות לכל רכב. אפשר להדביק ישר מאקסל.</p>
+  if (PRO_LOCK && !isBiz()) html.push(proLockCard("בדיקת כמה רכבים בבת אחת", "הדביקו רשימת מספרי רישוי וקבלו טבלה אחת עם טסט, ריקולים ומספר ידיים לכל רכב. אפשר לייצא לאקסל ולהפיק דוח PDF עם המיתוג שלכם."));
+  else html.push(card("רשימת מספרי רישוי", "doc", "blue", `<p style="margin:0 0 8px">הדביקו רשימת מספרי רישוי, אחד בכל שורה או מופרדים בפסיק (עד ${BULK_MAX}), ותקבלו טבלה אחת: טסט, ריקולים ומספר ידיים לכל רכב. אפשר להדביק ישר מאקסל.</p>
     <textarea class="inp" id="bulkIn" rows="6" placeholder="76-543-21" aria-label="רשימת מספרי רישוי" dir="ltr">${esc(BULK_TEXT)}</textarea>
     <button type="button" class="link-btn" data-act="bulkRun" style="margin-top:8px">${ico("search")}בדיקת הרשימה</button>
     <div id="bulkOut">${BULK.length ? bulkTable(false) : ""}</div>`, `${PT("PRO עסקי")}`));
@@ -8840,8 +8866,8 @@ function bulkSave(){
 function bulkCsv(){
   const q = x => `"${String(x).replace(/"/g, '""')}"`, lv = ["בלי ממצא", "לתשומת לב", "בעיה"];
   // the date as 2027-04-03: a sheet on a computer with American settings reads 03/04/2027 as the 4th of March (data thread, 24.12.2026)
-  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט בתוקף עד", "ימים לטסט", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "רשומות בעלות", "ק״מ בטסט אחרון", "בעלות ראשונה", "סימון"];
-  const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate)).map(r => [fmtPlate(r.plate), r.title, r.year, r.status, r.iso, r.days, r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.owners, r.km, r.first || "", r.nf || lv[r.lvl] + (r.part ? ", המידע חלקי" : "")]);
+  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט בתוקף עד", "ימים לטסט", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (ללא סוחרים)", "ק״מ בטסט אחרון", "בעלות ראשונה", "סימון"];
+  const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate)).map(r => [fmtPlate(r.plate), r.title, r.year, r.status, r.iso, r.days, r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", r.nf || lv[r.lvl] + (r.part ? ", המידע חלקי" : "")]);
   const csv = "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
   shareFile(new Blob([csv], {type: "text/csv"}), `Luchit-list-${ymdOf(new Date())}.csv`, "רשימת רכבים");
 }
