@@ -4075,7 +4075,7 @@ function renderResult(){
   // the simple view has its own "open recalls" row, so it gets the line only when the line asks for something
   else if (!recTab && (fr.length || !simpleOn())) html.push(checkLine(D, fr));
   if (partOf(D)) html.push(`<p class="msg">חלק ממאגרי משרד התחבורה לא ענו כרגע, והמידע על הרכב חלקי. נסו שוב בעוד דקה.</p>`);
-  if (!window.AndroidApp && !IS_IOS) html.push(appBox(D));
+  if (!window.AndroidApp && !IS_IOS && !D.isCancelled) html.push(appBox(D));   // off the road for good: no test to remind of, no owner to change, no settlement to come (25.12.2026)
   html.push(`</div><div class="mainc">`);
   const mine = isMine(D), recallCount = D.recalls.length, tabs = TABS.filter(([k]) => (k !== "recalls" || recTab) && k !== (mine ? "buy" : "file")).map(([k, t]) => [k, k === "recalls" ? recTab : t]);
   if (!tabs.some(([k]) => k === currentTab)) currentTab = "overview";
