@@ -1533,7 +1533,7 @@ const kindText = D => `${D.v.kvutzat_sug_rechev || ""} ${D.v.sug_rechev_nm || ""
 const isTrailer = D => !!(D && D.v) && (/גרור|נגרר|נתמך/.test(kindText(D)) || /^O\d$/.test(euClass(D)));
 const isMoto = D => !!(D && D.v) && !isTrailer(D) && (!!D.primary && D.primary.key === "moto" || /^L\d$/.test(euClass(D)) || /אופנוע|קטנוע/.test(kindText(D)));   // "גרור לאופנועים" is a trailer
 const isMini = D => !!(D && D.v) && (euClass(D) === "L7" || /^רכב זעיר$/.test(String(D.v.sug_rechev_nm || "").trim()));   // the two-wheelers' register holds 1,063 small cars of four wheels too
-const isQuad = D => !!(D && D.v) && /טרקטור|מדברי/.test(kindText(D));   // quads, desert vehicles and tractors
+const isQuad = D => !!(D && D.v) && (/טרקטור|מדברי/.test(kindText(D)) || /^T\d$/.test(euClass(D)));   // quads, desert vehicles and tractors (off the licence only the EU class says so)
 const isBig = D => !!(D && D.v) && !isMoto(D) && (!!D.primary && D.primary.key === "heavy" || isTrailer(D) || isQuad(D) || /^([MN][23]|T\d)$/.test(euClass(D)));   // the chassis number is on the frame
 /* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
 const MODEL_SETS = {
@@ -4967,7 +4967,7 @@ function tabFile(D){
   html.push(fileNext(D, info, n, est));
   html.push(`<div class="cf-quick"><button type="button" ${maintOk() ? `data-cf="svc" aria-expanded="false"` : `data-act="proInfo"`}>${ico("wrench")}טיפול</button><button type="button" data-cf="doc">${ico("camera")}<span class="cfq-l">קבלה או מסמך</span><span class="cfq-s">מסמך</span></button><button type="button" ${maintOk() ? `data-cf="km" aria-expanded="false"` : `data-act="proInfo"`}>${ico("chart")}עדכון ק״מ</button></div>${maintOk() ? svcForm() : ""}`);
   // the owner has no buy tab: today's value estimate, one line
-  if (D.cost && D.cost.valueLow && D.cost.valueHigh) html.push(`<div class="cf-val"><span>שווי היום (הערכה)</span><b><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(D.cost.valueLow / 1000)}–${Math.round(D.cost.valueHigh / 1000)}</span> אלף ₪</b><small>${valueBy(D)}${pastOff(D) ? " " + pastOff(D) : ""}</small></div>`);
+  if (D.cost && D.cost.valueLow && D.cost.valueHigh) html.push(`<div class="cf-val"><span>שווי היום (הערכה)</span><b><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${kRange(D.cost)}</span> אלף ₪</b><small>${valueBy(D)}${pastOff(D) ? " " + pastOff(D) : ""}</small></div>`);
   html.push(card("היסטוריה", "rotate", "violet", `<div id="cfHist">${fileHist(D, cfDocs)}</div>`));
   html.push(docsCard(D));
   const cost = costInner(D);
@@ -5328,6 +5328,7 @@ const heList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " ו
 const valueBy = D => { const km = !!(D.km && D.kmYears), hands = handsOf(D) > 0;
   return `לפי ${heList(["מחירון", "שנה", km && "ק״מ", hands && "ידיים"].filter(Boolean))}, בלי ${heList([!km && "ק״מ", !hands && "ידיים", "מצב הרכב", "תאונות"].filter(Boolean))}.`; };
 /* the value's own word on the car's past, in the price card and in the owner's file */
+const kRange = c => `${fmtN(Math.round(c.valueLow / 1000))}–${fmtN(Math.round(c.valueHigh / 1000))}`;   // in thousands, with the sign from a million up
 const pastOff = D => D.cost && D.cost.valueLow && D.cost.past ? `ההערכה כבר כוללת הפחתה של כ-${D.cost.past.off}%, כי הרכב ${D.cost.past.why}.` : "";
 function priceCard(D){
   const c = D.cost, f = candFields(D), plate = D.kind !== "model" && D.plate && !reportBuild ? D.plate : "";
@@ -5337,7 +5338,7 @@ function priceCard(D){
     ${f.fair ? askGauge(ask, f.fair) : ""}${vd ? `<p class="vd n">${esc(vd.t)}</p>` : ""}` : "";
   // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it (deep audit 12/2026: two taxis
   // of 2026 valued as private cars)
-  const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
+  const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${kRange(c)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב פעיל עם רישיון בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : (pw => pw ? `<p class="note">ההערכה היא לרכב שהיה פרטי מההתחלה. אם הרכב היה ${pw.what}, הוא שווה בדרך כלל פחות.</p>` : "")(wasPublic(D))}
      ${pastOff(D) ? `<p class="note">${pastOff(D)}</p>` : ""}
@@ -6826,7 +6827,7 @@ function renderCompare(){
       ["בעלות ראשונה", D => pastWord(D) || firstWord(D), null, "", false, true]] : []),
   ];
   const cell = (x, u, plain) => x === null ? "—" : typeof x === "boolean" ? (x ? `<span class="yes">✓</span>` : `<span class="no">✗</span>`) : typeof x === "number" ? `${plain ? x : fmtN(x)}${u ? `${u === "%" ? "" : " "}<span class="u">${u}</span>` : ""}`
-    : Array.isArray(x) ? `<span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(x[0] / 1000)}–${Math.round(x[1] / 1000)}</span>${u ? ` <span class="u">${u}</span>` : ""}` : esc(x);   // [low, high] in shekels
+    : Array.isArray(x) ? `<span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${fmtN(Math.round(x[0] / 1000))}–${fmtN(Math.round(x[1] / 1000))}</span>${u ? ` <span class="u">${u}</span>` : ""}` : esc(x);   // [low, high] in shekels
   // rows are grouped under their section; the long equipment list starts folded (the DOM stays small, the core numbers stay in view)
   const secs = []; let sec = null;
   for (const r of rows) {
@@ -7523,7 +7524,7 @@ async function drawShareCard(D, opt = {}){
   const tiles = [], cost = D.cost || {};
   if (D.km) tiles.push(["ק״מ בטסט האחרון", fmtN(D.km)]);
   if (D.kmPerYear && D.kmPerYear > 2000) tiles.push(["ממוצע לשנה", fmtN(Math.round(D.kmPerYear / 100) * 100)]);
-  if (cost.valueLow && cost.valueHigh) tiles.push(["שווי משוער (הערכה)", `${Math.round(cost.valueLow / 1000)}–${Math.round(cost.valueHigh / 1000)} אלף ₪`]);
+  if (cost.valueLow && cost.valueHigh) tiles.push(["שווי משוער (הערכה)", `${kRange(cost)} אלף ₪`]);
   const tileH = 120, reserve = (tiles.length && !D.isCancelled ? tileH + 50 : 24) + (cover ? 150 : 0) + 40;
   let shown = 0;
   for (const [tone, t] of rows) {
