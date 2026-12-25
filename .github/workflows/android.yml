@@ -59,13 +59,18 @@ jobs:
           # the secret holds the table as plain JSON or, since 1.11.2026 (the licence-code map made it bigger than a secret allows), gzipped
           if [ -n "$SERVICE_JSON_B64" ]; then echo "$SERVICE_JSON_B64" | base64 -d > service.raw
             if gzip -t service.raw 2>/dev/null; then gunzip -c service.raw > service.json; else mv service.raw service.json; fi; rm -f service.raw
-            node .github/scripts/seal-service.mjs; else echo "no service data secret; building without it"; fi
+            node .github/scripts/seal-service.mjs
+          # main's build is the one that can reach the store: without the table every car would lose its service intervals, quietly (audit 24.12.2026)
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then echo "::error::the secret SERVICE_JSON_B64 is missing: no build of main without the service table"; exit 1
+          else echo "no service data secret; building without it"; fi
 
       - name: Firebase config for anonymous usage statistics (optional)
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json; echo "firebase config added"; else echo "no firebase secret; analytics stays off"; fi
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json; echo "firebase config added"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then echo "::error::the secret GOOGLE_SERVICES_JSON_B64 is missing: no build of main without statistics and crash reports"; exit 1
+          else echo "no firebase secret; analytics stays off"; fi
 
       - name: Build
         working-directory: android

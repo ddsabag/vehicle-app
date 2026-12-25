@@ -78,12 +78,10 @@ jobs:
         run: |
           if [ -e .github/scripts/slot-done.mjs ]; then node .github/scripts/slot-done.mjs; else echo "no slot check on main yet, so it runs"; fi
       # the ministry's recall lists per maker (catalog-data branch, catalog.yml) for the model pages' recall section (model-recalls.mjs);
-      # without them pages.mjs builds the pages without that section and prints a warning
+      # three tries, then the run stops: the pages never go out without their recall sections
       - name: Recall lists for the model pages
         if: steps.slot.outputs.done != '1'
-        run: |
-          git fetch -q --depth 1 origin catalog-data && mkdir -p cat-data && git archive FETCH_HEAD r meta.json | tar -x -C cat-data \
-            || echo "::warning::catalog-data could not be read: the model pages are built without their recall section"
+        run: bash .github/scripts/recall-lists.sh
       # the monthly prose (magazine-ai.mjs) and the model page summaries (model-answers.mjs) come from Claude: the SDK whenever the key is
       # there; each script keeps its own switch (MAGAZINE_AI=0, MODEL_ANSWERS=0), so one switch never turns the other off; a failed install
       # leaves the template and today's summaries, the same as no key
@@ -302,6 +300,9 @@ jobs:
         run: |
           sdk=$(node --input-type=module -e 'console.log((await import(process.cwd() + "/.github/scripts/claude.mjs")).SDK)')
           npm install --prefix .github/scripts --no-save --no-package-lock --ignore-scripts --no-audit --no-fund "$sdk" >/dev/null
+      # pages.mjs writes the facts and stops without the ministry's recall lists (24.12.2026), here too
+      - name: Recall lists for the model pages
+        run: bash .github/scripts/recall-lists.sh
       - name: The pilot pages' summaries
         env:
           ANTHROPIC_API_KEY: ${{ vars.AI != 'off' && secrets.ANTHROPIC_API_KEY || '' }}

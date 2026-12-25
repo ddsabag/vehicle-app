@@ -148,14 +148,17 @@ async function recallList() {
   return RECALL_LIST = all;
 }
 // brand of the register's maker name -> the recall list's TOZAR_TEUR (English); my own table
-const BRANDS = [[/טויוטה/, /TOYOTA/], [/לקסוס/, /LEXUS/], [/יונדא/, /HYUNDAI/], [/קיה/, /\bKIA\b/], [/מאזדה|מזדה/, /MAZDA/], [/סקודה/, /SKODA/], [/פולקסווגן|פולקסוואגן/, /VOLKSWAGEN|\bVW\b/],
-  [/סיאט/, /SEAT/], [/קופרה/, /CUPRA|SEAT/], [/אאודי|אודי/, /AUDI/], [/ניסאן|ניסן/, /NISSAN/], [/מיצובישי/, /MITSUBISHI/], [/סוזוקי/, /SUZUKI/], [/הונדה/, /HONDA/], [/סובארו/, /SUBARU/],
-  [/פיג.?ו|פז.?ו/, /PEUGEOT/], [/סיטרואן/, /CITROEN/], [/רנו/, /RENAULT/], [/דאצ.?יה/, /DACIA/], [/אופל/, /OPEL/], [/שברולט/, /CHEVROLET/], [/פורד/, /FORD/], [/פיאט/, /FIAT/], [/ג.?יפ/, /JEEP/],
-  [/ב\.? ?מ\.? ?וו|במוו|BMW/, /BMW/], [/מרצדס/, /MERCEDES|DAIMLER/], [/מיני/, /MINI/], [/וולוו|וולבו/, /VOLVO/], [/טסלה/, /TESLA/], [/BYD|בי ?וו?י ?די/, /BYD/], [/ג.?ילי/, /GEELY/], [/צ.?רי/, /CHERY/],
-  [/(?<![א-ת])מ\.? ?ג(?![א-ת])|אם.?ג.?י|\bMG\b/, /\bMG\b|SAIC/], [/אלפא/, /ALFA/], [/לנד רובר|ריינג|רובר/, /LAND ?ROVER|RANGE|\bROVER/], [/י?ג.?ואר/, /JAGUAR/], [/פורשה/, /PORSCHE/], [/איסוזו/, /ISUZU/],
-  [/סאנג|קיי ?ג.?י|KGM/, /SSANG|KGM/], [/דודג|דודג'/, /DODGE/], [/קרייזלר/, /CHRYSLER/], [/ראם/, /\bRAM\b/], [/לינק/, /LYNK/], [/פולסטאר/, /POLESTAR/], [/סמארט/, /SMART/], [/ג.?נסיס/, /GENESIS/],
-  [/קאדילק/, /CADILLAC/], [/ג.?י אם סי|GMC/, /GMC/], [/איווקו/, /IVECO/], [/זיקר/, /ZEEKR/], [/אקספנג/, /XPENG/], [/ליפמוטור/, /LEAPMOTOR/], [/ג.?אקו/, /JAECOO/], [/אומודה/, /OMODA/],
-  [/די ?אס|^DS/, /\bDS\b/], [/מקסוס/, /MAXUS/], [/ימאהה/, /YAMAHA/], [/קוואסאקי/, /KAWASAKI/], [/הארלי/, /HARLEY/], [/דוקאטי/, /DUCATI/], [/ק.?ט.?מ|KTM/, /KTM/], [/פיאג.?ו/, /PIAGGIO/], [/ספה/, /VESPA|PIAGGIO/], [/סאן ?יאנג|SYM/, /SYM|SANYANG/], [/קימקו|קואנג ?יאנג/, /KYMCO|KWANG/], [/דיפאל/, /DEEPAL|CHANGAN/]];
+const BRANDS = [[/טויוטה/, /TOYOTA|LEXUS/], [/לקסוס/, /LEXUS|TOYOTA/], [/יונדא/, /HYUNDAI/], [/קיה/, /\bKIA\b/], [/מאזדה|מזדה/, /MAZDA/], [/סקודה/, /SKODA|VOLKSWAGEN/], [/פולקסווגן|פולקסוואגן/, /VOLKSWAGEN|\bVW\b/],
+  [/סיאט/, /SEAT/], [/קופרה/, /CUPRA|SEAT/], [/אאודי|אודי/, /AUDI/], [/ניסאן|ניסן/, /NISSAN|INFINITI/], [/מיצובישי/, /MITSUBISHI/], [/סוזוקי/, /SUZUKI/], [/הונדה/, /HONDA/], [/סובארו/, /SUBARU/],
+  [/פיג.?ו|פז.?ו/, /PEUGEOT/], [/סיטרואן/, /CITROEN/], [/רנו/, /RENAULT|DACIA/], [/דאצ.?יה/, /DACIA/], [/אופל/, /OPEL/], [/שברולט/, /CHEVROLET/], [/פורד/, /FORD|LINCOLN/], [/פיאט קרי+זלר/, /FIAT|JEEP/], [/פיאט/, /FIAT/], [/ג.?יפ/, /JEEP|CHRYSLER/],
+  [/ב\.? ?מ\.? ?וו|במוו|BMW/, /BMW|\bMINI\b/], [/מרצדס/, /MERCEDES|DAIMLER/], [/מיני/, /\bMINI\b|BMW/], [/וולוו|וולבו/, /VOLVO/], [/טסלה/, /TESLA/], [/BYD|בי ?וו?י ?די/, /BYD/], [/ג.?ילי/, /GEELY/], [/צ.?רי/, /CHERY/],
+  [/(?<![א-ת])מ\.? ?ג(?![א-ת])|אם.?ג.?י|\bMG\b/, /\bMG\b|SAIC/], [/אלפא/, /ALFA/], [/לנד ?רובר|ריינג|רובר/, /LAND ?ROVER|RANGE|\bROVER/], [/י?ג.?ואר/, /JAGUAR/], [/פורשה/, /PORSCHE/], [/איסוזו/, /ISUZU/],
+  [/סאנג|קיי ?ג.?י|KGM/, /SSANG|KGM/], [/דודג/, /DODGE|\bRAM\b/], [/קרי+זלר/, /CHRYSLER|JEEP|DODGE/], [/ראם/, /\bRAM\b/], [/לינק(?!ולן)/, /LYNK/], [/פולסטאר/, /POLESTAR/], [/סמארט/, /SMART|MERCEDES/], [/ג.?נסיס/, /GENESIS/],
+  [/קאדיל[אי]?ק/, /CADILLAC/], [/ג.?י[ .]?א[מם]|GMC/, /GMC|HUMMER|CHEVROLET/], [/איווקו/, /IVECO/], [/זיקר/, /ZEEKR/], [/אקספנג/, /XPENG/], [/ליפמוטור/, /LEAPMOTOR/], [/ג.?אקו/, /JAECOO/], [/אומודה/, /OMODA/],
+  [/די ?אס|^DS/, /\bDS\b/], [/מקסוס/, /MAXUS/], [/ימאהה/, /YAMAHA/], [/קוואסאקי/, /KAWASAKI/], [/הארלי/, /HARLEY/], [/דוקאטי/, /DUCATI/], [/ק.?ט.?מ|KTM/, /KTM/], [/פיאג.?ו/, /PIAGGIO/], [/ספה/, /VESPA|PIAGGIO/], [/סאן ?יאנג|SYM/, /SYM|SANYANG/], [/קימקו|קואנג ?יאנג/, /KYMCO|KWANG/], [/דיפאל/, /DEEPAL|CHANGAN/],
+  // 24.12.2026: makers the table did not know, 42,459 cars in all. A recall missing from their pages was never asked for (tools/recall-brands.mjs lists such makers)
+  [/מרוטי/, /SUZUKI/], [/די+מלר ?קרי+זלר/, /MERCEDES|DAIMLER|CHRYSLER/], [/ביואיק/, /BUICK|GMC/], [/מזארטי/, /MASERATI/], [/בנטלי/, /BENTLEY/], [/פרארי/, /FERRARI/], [/האמר/, /HUMMER/],
+  [/גרייט ?וול/, /GREAT ?WALL/], [/סאאב/, /\bSAAB\b/], [/מאן/, /\bMAN\b/], [/פונטיאק/, /PONTIAC/], [/לינקולן/, /LINCOLN|FORD/]];
 const BRANDS_AT = BRANDS.map(([he, en]) => [new RegExp("^(?:" + he.source + ")"), en]);
 const brandRe = (mk, lat) => { mk = String(mk || "").trim(); lat = String(lat || "").trim().toUpperCase();
   for (const [he, en] of BRANDS_AT) if (he.test(mk)) return en;     // the Hebrew maker name, from its first word
@@ -515,7 +518,9 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   STAT[field].bad++;
   if (quiet) return;   // a personal fact (the disability tag): only the totals are printed
   STAT[field].cases.push(c.id);
-  const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${String(shown).slice(0, 140)}" | expected="${String(expected).slice(0, 140)}"${evidence ? " | evidence: " + String(evidence).slice(0, 260) : ""}`;
+  // the tag stays out of the other checks' lines too: they list the findings, the pills and the transfer check's rows by name
+  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
+  const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${pub(shown).slice(0, 140)}" | expected="${pub(expected).slice(0, 140)}"${evidence ? " | evidence: " + pub(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
 // makers' own names as the register writes them in front of a model ("TOYOTA COROLLA", "LEXUS NX350H"): the title says the maker in Hebrew
@@ -542,9 +547,10 @@ function compare(c, X, P) {
   check(c, "identity.title_make", E(R.tozeret_nm) || !E(mk) && sp(P.head.title).toUpperCase().includes(sp(mk).toUpperCase()), P.head.title, `${mk || "(maker missing)"} in the title`, `tozeret_nm=${R.tozeret_nm || ""}`);
   oneOf("identity.model", spec("דגם"), Ws.map(w => pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)), sp, `kinuy=${R.kinuy_mishari || ""} degem_nm=${R.degem_nm || ""}`);
   // and every word of the model's name when the register writes it in Latin letters (12/2026: ZEEKR 001 was titled "ZEEKR"). The maker's own name in
-  // front, a drive word and a hybrid word may be missing or said in Hebrew; a name with Hebrew letters is an old one, cut and coded, and is tidied freely
-  { const T = sp(P.head.title).toUpperCase(), names = [...new Set(Ws.map(w => sp(pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)).toUpperCase()))];
-    const words = n => n.split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, "")).filter(Boolean);
+  // front, a drive word and a hybrid word may be missing or said in Hebrew; a name with Hebrew letters is an old one, cut and coded, and is tidied freely.
+  // The page also mends slips of typing (PICANT0, .SIRION, JAECOO8), so both sides are read without spaces and signs, and a zero as the letter O
+  { const flat = x => x.replace(/[^A-Z0-9]/g, "").replace(/0/g, "O"), T = flat(sp(P.head.title).toUpperCase()), names = [...new Set(Ws.map(w => sp(pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)).toUpperCase()))];
+    const words = n => n.split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => flat(x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, ""))).filter(Boolean);
     check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
@@ -612,13 +618,17 @@ function compare(c, X, P) {
         const pt = [...xs.flatMap(b => b.rows).filter(r => /רכב ציבורי/.test(r.t)).map(r => r.t), ...(/במאגר הרכב הציבורי/.test(insT) ? [insT.slice(insT.indexOf("במאגר הרכב הציבורי"))] : [])];
         check(c, "status.public_wording", pt.length > 0 && pt.every(t => /הוסב לפרטי/.test(t) !== pubMainR), pt.map(t => t.slice(0, 50)).join(" / ").slice(0, 160),
           pubMainR ? "the vehicle's own public registration: what the transfer needs, not 'converted to private'" : "still registered as public: check it was converted to private", regs); }
-      const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|בלי רשימת רכבים/.test(r.t));
+      const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(r.t));
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", ""); } }
   // F7: the model's open-recall rate is not shown as a figure when this page could not read the recall data
-  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/ריקולים פתוחים לכל 1,000 רכבים\s*([\d.]+)/);
-    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", ""); }
+  { const all = Object.values(P.tabs).map(t => (t && t.text) || "").join(" "), m = all.match(/(?:ריקולים פתוחים לכל 1,000 רכבים|רכבים עם ריקול פתוח, מכל 1,000)\s*([\d.]+)/);
+    if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", "");
+    // 24.12: the typical km is read at the yearly test, and a private car has its first one after three years: no such figure for a year most of whose cars
+    // had none yet (47,000 km was shown as typical of the cars of 2025). The year whose middle is three years ago is the last one with a figure
+    const lim = (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(new Date(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`)), k = all.match(/ק״מ אופייני בטסט האחרון\s*([\d,]+)|הק״מ האופייני בטסט הוא כ-([\d,]+)/);
+    if (N(R.shnat_yitzur) > lim) check(c, "stats.typical_km", !k, k ? `typical km ${k[1] || k[2]}` : "(none)", "(none: most cars of this year had no yearly test yet)", `shnat_yitzur=${R.shnat_yitzur}, last year with a figure ${lim}`); }
   { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
-    const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : "הרכב פעיל ולא בוטל";
+    const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : X.primary ? "הרכב פעיל ולא בוטל" : "הרכב לא מופיע כרגע במאגר הרכבים הפעילים";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs); }
   // the buy plan follows what the vehicle is (index.html tabBuy, 28.10): an electric one is checked for its battery, charging port and range
   // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets one line and no plan
@@ -759,6 +769,13 @@ function compare(c, X, P) {
     check(c, "recalls.open", ids.join(",") === shown.join(","), shown.join(",") || "(none)", ids.join(",") || "(none)", X.errs.recall ? "my query failed: " + X.errs.recall : (X.sets.recall || []).length > ids.length ? `${(X.sets.recall || []).length} rows for ${ids.length} recalls` : "");
     const bn = ban ? (/יש ריקול פתוח/.test(ban) ? 1 : N((ban.match(/(\d+) ריקולים/) || [])[1])) : 0;
     check(c, "recalls.open_banner", bn === ids.length, ban.slice(0, 60) || "(no banner)", ids.length, "");
+    // what the page says of an open recall (index.html REC_RULE, openRecallWhy; 24.12.2026): the list holds a car only when more than half a year has passed since the
+    // importer's letter. A recall opened less than that ago says that the list has changed, and with it every sentence about it; the block of the test, the licence
+    // and the transfer is a safety recall's, not a service campaign's
+    if (ids.length) { const open = X.sets.recall || [], ages = open.map(r => toD(r.TAARICH_PTICHA)).filter(Boolean).map(d => Math.round((td - d) / 864e5));
+      if (ages.length) check(c, "recalls.open_age", Math.min(...ages) >= 175, `${Math.min(...ages)} days since it was opened`, "more than half a year, as the page says of every open recall", open.map(r => `#${r.RECALL_ID} ${r.TAARICH_PTICHA || ""}`).join(" "));
+      if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || "")));
+        check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(ban) && /יכול לחסום/.test(ban) === safe, ban.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     for (const r of X.sets.recall || []) { const s = card && card.recalls.find(x => x.note.includes("מספר " + String(r.RECALL_ID).trim()));
       if (s && !E(r.TAARICH_PTICHA)) check(c, "recalls.open_date", s.note.includes("נפתח ב-" + fd(r.TAARICH_PTICHA)), s.note, "נפתח ב-" + fd(r.TAARICH_PTICHA), ""); } }
   // model recalls: the recall list's rows that name this model, as the app lists them (one entry per defect and build range, the per-car list's reach)
@@ -799,7 +816,7 @@ function compare(c, X, P) {
     else {
       const tk = x => String(x || "").toUpperCase().replace(/([A-Z])(\d)/g, "$1 $2").replace(/(\d)([A-Z])/g, "$1 $2").split(/[^A-Z0-9א-ת]+/).filter(Boolean);
       const LAT = new Set(["TOYOTA", "MAZDA", "HYUNDAI", "KIA", "SKODA", "SEAT", "AUDI", "BMW", "MERCEDES", "NISSAN", "HONDA", "SUZUKI", "SUBARU", "PEUGEOT", "CITROEN", "RENAULT", "OPEL", "FORD", "FIAT", "JEEP", "VOLVO", "LEXUS", "MITSUBISHI", "CHEVROLET", "VOLKSWAGEN", "VW", "TESLA", "BYD", "MG", "DACIA", "CUPRA", "MINI", "PORSCHE", "GEELY", "CHERY", "DS", "ALFA", "ROMEO"]);
-      const kin = tk(R.kinuy_mishari), names = [kin, kin.length > 1 && LAT.has(kin[0]) ? kin.slice(1) : [], tk(R.degem_nm)].filter(n => n.length);
+      const kin = tk(R.kinuy_mishari), names = [kin, kin.length > 1 && LAT.has(kin[0]) ? kin.slice(1) : [], sp(R.degem_nm).length > 1 ? tk(R.degem_nm) : []].filter(n => n.length);
       const J = a => a.join(""), sub = (a, b) => a.length && b.length >= a.length && b.some((_, i) => a.every((t, j) => b[i + j] === t));
       const partsOf = r => String(r.DEGEM || "").split(/[,\/+;]/).map(x => x.trim()).filter(Boolean);
       // BMW's electric iX1 to iX3 are the X1 to X3 with another drive: a BMW row that names X<n> beside an electric BMW (IX, IX1, I4) covers them
@@ -812,12 +829,71 @@ function compare(c, X, P) {
         const drive = /חשמלי/.test(tech) || fuelNm === "חשמל" ? "ev" : /PLUG|פלאג|נטען/.test(tech) || (!/היברידי/.test(tech) && (/חשמל\//.test(reg) || /חשמל\//.test(fuelNm))) ? "phev" : /היברידי/.test(tech) ? "hybrid" : tech || fuelNm ? "ice" : null;
         return drive === "ice" && (/רגיל/.test(tech) || !tech && /דיזל/.test(fuelNm)); };
       const plainSome = Ws.some(plainOf), plainAll = Ws.every(plainOf), hvR = r => HV_BATT.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
-      const cls = r => { const ps = partsOf(r).map(tk);
+      // BMW and Mercedes recalls name a car by a designation: the series digit ("3", "2 3 4", "5,7", the E46 and its kin) or a model code in a row of them ("X5M X6M X5 X6"),
+      // a class with or without its chassis number ("S CLASS 223", "GLE 167", "205 213 238"). With another model's name beside it, it is not one; a short unknown word
+      // is a slip of typing and passed over ("SQE SUV"). A powertrain word ("E CLASS HYBRID") asks for more than a name, so such a row is not demanded
+      const wordsOf = s => String(s || "").toUpperCase().split(/\s+/).map(w => w.replace(/[^A-Z0-9א-ת]/g, "")).filter(Boolean);
+      const desig = (() => { const mk = String(R.tozeret_nm || ""), dg = String(R.degem_nm || "").toUpperCase(), w0 = wordsOf(R.kinuy_mishari); while (w0.length > 1 && (LAT.has(w0[0]) || /^(MERCEDESBENZ|BENZ|AMG)$/.test(w0[0]))) w0.shift();
+        const t0 = w0[0] || "", brandIs = (r, re) => re.test(String(r.TOZAR_TEUR || "").trim()), split = r => partsOf(r).map(p => p.toUpperCase()); let m;
+        if (/ב ?מ ?וו|BMW/i.test(mk)) { const code = /^(X[1-7]M?|XM|I[3-8]|IX[1-3]?|Z[34]|M[2-8])$/, OLD = {E46: "3", E60: "5", E61: "5", E63: "6", E64: "6", G11: "7", G12: "7"};
+          const mine = (m = t0.match(/^M?([1-8])\d\d[A-Z]*$/) || t0.match(code) || t0.match(/^(X[1-7]|I[3-8]|IX[1-3]?|Z[34]|M[2-8])(?:M?\d{2}[A-Z]{0,2}|COMP\w*)$/) || t0.match(/^([1-8])SERIES$/)
+            || w0.join("").match(/^(X[1-7]|IX[1-3]?|I[3-8]|Z[34])[XSE]DRIVE/) || dg.match(/^([1-8])\d\d[A-Z]{1,2}\d/) || dg.match(/^(Z[34])[A-Z]/)) && m[1];
+          return mine && (r => { if (!brandIs(r, /^BMW/i)) return false;
+            const d = split(r).map(p => wordsOf(p.replace(/\bE (\d\d)\b/g, "E$1")).map(x => /^[1-8]$/.test(x) || code.test(x) ? x : OLD[x] || (/^SERIES?$/.test(x) ? "" : null))).filter(x => !x.includes(null)).flat();
+            return d.includes(mine) || /^IX[1-3]$/.test(mine) && d.includes(mine.slice(1)) && d.some(x => /^I(X\d?|\d)$/.test(x)); }); }
+        if (/מרצדס|MERCEDES|די+מלר ?קרי+זלר/i.test(mk)) { const CLS = "EQ[ABCESTV]|GL[ABCEKS]|CL[AEKS]|SL[CKRS]|GL|CL|SL|ML|GT|[ABCEGRSVX]", one = new RegExp(`^(${CLS})(\\d{3})?$`), ch = (dg.match(/^(\d{3})\.?\d{3}/) || [])[1] || null;
+          const mine = (t0.replace(/(CLASS|KLASSE)$/, "").match(new RegExp(`^(${CLS})(?:\\d+[A-Z0-9]*)?$`)) || [])[1] || (/^GT[SCR]$/.test(t0) ? "GT" : null);
+          return (mine || ch) && (r => brandIs(r, /^MERCEDES/i) && split(r).some(p => { const d = [];
+            for (const x0 of wordsOf(p.replace(/(CLASS|KLASSE)\s*(\d{3})\b/g, " $2").replace(/\bS-CUPE\b/, "S COUPE"))) { const x = x0.replace(/(CLAS+|KLASSE)$/, "") || x0;
+              if (/^(EV|BEV|HEV|PHEV|MHEV)$/.test(x)) return false;
+              if ((m = x.match(one))) d.push({c: m[1], ch: m[2] || null}); else if (/^\d{3}$/.test(x)) { const l = d[d.length - 1]; if (l && l.c && !l.ch) l.ch = x; else d.push({c: null, ch: x}); }
+              else if (/^[A-Z]{4,}$/.test(x) && !/^(CLAS+|KLAS+E?|COUPE|CUPE|CABRIO|CABRIOLET|CONVERTIBLE|ROADSTER|DOORS?|LONG)$/.test(x)) return false; }
+            if (/\b4[- ]?DOORS?\b|\bGT 4\b/.test(p)) for (const x of d) if (x.c === "GT" && !x.ch) x.ch = "290";   // the four-door GT is the X290
+            if (/COUPE|CUPE/.test(p) && d.length === 1 && d[0].c === "S" && !d[0].ch) d[0] = {c: null, ch: /^217\.?4/.test(dg) ? "-" : "217"};   // the S coupe is the C217; 217.4 is the cabriolet
+            return d.some(x => x.c ? x.c === mine && (!x.ch || !ch || x.ch === ch) : x.ch === ch); })); }
+        return null; })();
+      // the model with the car's own trim, body or engine behind it ("COROLLA" for a COROLLA TERRA, "RAV4" for a RAV4 PLUG-IN, "WRANGLER" for a WRANGLER 4XE) is this car's recall
+      // as well, and so is its name with a generation code ("QASHQAI J12", "TUCSON NX4E"): a third of the recalls the page ties to the cars on the road by their name were never
+      // demanded of it (tools/recall-names.mjs asks both about every model of the catalogue). Not where the next word makes another model (COROLLA CROSS, RANGE ROVER SPORT,
+      // IONIQ 5), or where the maker's list itself names a longer model that this car is, or may be
+      const OTHER = /^(CROSS|CROSSBACK|CUSTOM|CONNECT|COURIER|SPORT|SPORTSVAN|SPACE|SPACETOURER|CC|VERSO|AIRCROSS|PICASSO|CACTUS|PLUS|MACH|SCENIC|MAX|IQ|IQL|GRAND|PRADO|GT|VAN|ALLROAD|STEPWAY|TREK|TRAC|PRO|MAXI|LONG)$/,
+        MAKES = /(PICASSO|SPACETOURER|AIRCROSS|VERSO|CUSTOM|CONNECT|COURIER|PRADO|CROSSS?PO|CRSPO|ETRO)/, NUMBERED = /^(IONIQ|MODEL|TIGGO|ATTO|ARRIZO|OMODA|JAECOO|SEAL|DOLPHIN|LYNK|ZEEKR|AVATR|AION|DEEPAL|GEOMETRY|GENESIS|ID|EV|EQ|IX)$/,
+        GENERIC = /^(GRAND|LAND|RANGE|SANTA|NEW|CITY|SPORTS?|CROSS|SUPER|MINI|GT|RS|AMG|MODEL)$/, LEX = /^(CT|ES|GS|GX|HS|IS|LC|LM|LS|LX|NX|RC|RX|RZ|SC|TX|UX)$/;
+      const SLIPS = [[/\bTUSCON\b/g, "TUCSON"], [/\bCOROLA\b/g, "COROLLA"], [/\bHIBRID\b/g, "HYBRID"], [/\bX-TRAIK\b/g, "X-TRAIL"], [/\bSPART\b/g, "SPARK"], [/\bCRUSIER\b/g, "CRUISER"], [/\bHASHTAG ONE\b/g, "1"], [/\bHASHTAG THREE\b/g, "3"], [/\bHASHTAG FIVE\b/g, "5"], [/\bTOWN (?:AND|&) COUNTRY\b/g, "TOWN COUNTRY"], [/\bJOURNY\b/g, "JOURNEY"], ...(/מזדה|מאזדה/.test(String(R.tozeret_nm || "")) ? [[/^\s*B[KLMNP](?:\s+3)?\s*$/, "3"]] : []),
+        ...(/יפ|קרי+זלר/.test(String(R.tozeret_nm || "")) ? [[/\bLIBERTY\b|\bCH(?:E?R+OKEE?|ER(?:O(?:KE?)?)?|EORKEE)\b/g, "CHEROKEE"], [/\bG(?:R(?:A?ND|A[DN][NDG]*)?)?\.? ?(?=CHEROKEE)/g, "GRAND "], [/\bWA?R[AE]NGLER\b/g, "WRANGLER"]] : []),
+        ...(/רובר/.test(String(R.tozeret_nm || "")) ? [[/\bR(?:[AE]NG?E?)?[. -]+R(?:OVER)?(?![A-Z])\.?/g, "RANGE ROVER "], [/\bDISCOVRY\b/g, "DISCOVERY"], [/\bEVO(?:QE|UQE)?\b/g, "EVOQUE"], [/RANGE ROVER +(?=EVOQUE|VELAR)/g, ""]] : [])];
+      const tkR = x => tk(SLIPS.reduce((t, [re, to]) => t.replace(re, to), String(x || "").toUpperCase()));
+      const PT = /(?:HYBRIDE?|HSD|HEV|PHEV|MHEV|PLUGIN|BEV|EV|ELECTRIC|4XE)$/, bare = j => { while (PT.test(j) && j.replace(PT, "")) j = j.replace(PT, ""); return j; };   // a name without its powertrain
+      const front = a => { let n = a.slice(); while (n.length > 1 && (LAT.has(n[0]) || /^(NEW|GR|JEEP|DODGE|CHRYSLER|RAM|INFINITI|LINCOLN|CADILLAC|BUICK|GMC|SMART|JAGUAR|HUMMER)$/.test(n[0]) || n[0] === "MODEL" && /TESLA/.test(String(br || "")))) n = n.slice(1); return n; };
+      const voc = new Set((RECALL_LIST || []).filter(r => br && br.test(String(r.TOZAR_TEUR || ""))).flatMap(r => partsOf(r).map(x => bare(J(front(tkR(x))))))), own = front(tkR(R.kinuy_mishari));
+      const lead = p0 => { const p = front(p0), a = J(p), o = J(own); if (!a || GENERIC.test(a)) return false;
+        for (let k = 1; k <= own.length; k++) { if (J(own.slice(0, k)) !== a) continue; if (k === own.length) return true;
+          const rest = own.slice(k), w = rest[0], tail = J(rest), num = /^\d/.test(w); if (LEX.test(a) && num && /LEXUS/.test(String(br || ""))) return true; if (a === "RANGEROVER" && !/^(?:[PD]\d{3}|VOGUE|LWB|HSE|PHEV|PLUG)/.test(tail)) return false;
+          if (OTHER.test(w) || MAKES.test(tail) || /^[A-Z]$/.test(w) && !/^\d/.test(rest[1] || "") || a.length < 2 && !/^[A-Z]{4,}$/.test(w) || /^\d$/.test(w) && NUMBERED.test(a)) return false;
+          return PT.test(tail) && !bare(tail) || tail === "PLUGIN" || ![...voc].some(v => v.length > a.length && v.startsWith(a) && (o.startsWith(v) || v.slice(a.length).startsWith(w))); }
+        // the row's name is this car's with a generation code behind it; a code the list keeps apart as a model of its own ("GOLF GTI", "MOKKA X") is not one
+        const me = bare(o); if (me.length > 2 && a.length > me.length && a.startsWith(me) && !NUMBERED.test(me)) { const t = bare(a).slice(me.length); return /^(?:[A-Z]{1,2}\d{1,2}[A-Z]?|[A-Z]{2}\d[A-Z]|[IV]{2,3}|DG|FL|DM|TL)$/.test(t) && !/^(CC|SW|GT|RS|ST|XL|EV)/.test(t); }
+        return false; };
+      // one name split by a comma ("RAV4,PLUG IN", "C5,AIRCROSS", "JEEP,GRAND ,CHEROKEE") is not the shorter model's
+      const TWO = /^(TRANSIT|TOURNEO)\|(CUSTOM|CONNECT|COURIER)$|^C\d[A-Z]*\|(AIRCROSS|PICASSO|SPACETOURER|CACTUS)$|^(COROLLA|YARIS|ECLIPSE)\|CROSS$|^(RANGEROVER|DISCOVERY|BRONCO)\|SPORT$|^PRIUS\|PLUS$|^MUSTANG\|MACH|\|(ETRON|PLUGIN|BEV|EV|HEV|PHEV|HYBRID)$|^ETRON\|GT$|^GRAND\||^JEEP\|/;
+      const whole = (r, ps) => ps.filter((x, i) => { const at = j => ps[j] ? J(front(ps[j])) : "", two = (p, q) => TWO.test(p + "|" + q) || /^(AVENSIS|COROLLA)\|VERSO$/.test(p + "|" + q) && !(recYear(r.BUILD_END_A) >= 2011); return !two(at(i), at(i + 1)) && !(i && two(at(i - 1), at(i))); });
+      // the list files some models under another name than the register's. Each pair was proved by the per-car list, which holds cars of that very model in those recalls at
+      // about their share of the road (tools/recall-share.mjs): the maker, the car's name, its type code where the name is not enough, the name in the list
+      const ALSO = [[/סוזוקי/, /^(SX4[ -]*)?(S[ -]*CROSS|CROSSOVER)/, , /^C[RE]OSSOVER$/], [/מיצובישי/, /^ECLIPSE? CROSS/, , /^ECLIPSE$/], [/מיצובישי/, /^ASX/, , /^AXS$/], [/סובארו/, /^B4$/, , /^LEGACY$/],
+        [/הונדה/, /^(HONDA )?CR-?V/, , /^CVR$/], [/הונדה/, /^TYPE\W*R$/, , /^CIVIC$/], [/סיטרואן/, /CACTUS/, , /^CACTUS$/], [/אופל/, /BERLINA$/, , /^ASTRA$/], [/איסוזו/, /^PICK\W*UP$/, /^T[FR]/, /^D[ -]?MAX$/],
+        [/סקודה/, /^(SPACEBACK|S\.BACK)/, , /^RAPID$/], [/סקודה/, /^(CITIGO|ROOMSTER)/, , /FABIA.*RAPID.*YETI|YETI.*FABIA.*RAPID/], [/טויוטה/, /^D\/F +HILUX/, , /^HI-?LUX$/], [/ניסאן/, /^PICK\W*UP$/, /D22/, /^WIN+ER$/],
+        [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /Y51/, /^Q70$/], [/ניסאן/, /^INFINIT[IY]( M| HYBRID)?$/, /V37/, /^Q50$/], [/מרצדס/, /^\d{3} ?(CDI|BLUETEC)$/, /^90[1-7]/, /^SPRINTER$/], [/פיג/, /^308SW/, , /^308$/],
+        [/רובר/, /^DEFEND/, , /^DEFENDER$/], [/אאודי/, /^(AUDI )?Q4/, , /^Q4$/], [/סיאט|קופרה/, /^CUPRA$/, /^KM/, /^(CUPRA )?FORMENTOR$/], [/סיאט|קופרה/, /^CUPRA$/, /^K[LU]/, /^LEON$/],
+        [/סיאט|קופרה/, /^((SEAT )?CUPRA )?BORN|^CUPRA$/, /^K11/, /BORN$/], [/ג'אקו/, /^JAECOO ?7/, /^DB21/, /^DB21$/]];
+      const also = ALSO.filter(([mk, nm, ty]) => mk.test(String(R.tozeret_nm || "")) && nm.test(String(R.kinuy_mishari || "").trim().toUpperCase()) && (!ty || ty.test(String(R.degem_nm || "").toUpperCase()))).map(a => a[3]);
+      const cls = r => { const named = partsOf(r).map(tkR), ps = whole(r, named);   // what may be this car's looks at every name of the row
         if (plainSome && hvR(r)) return "no";
+        if (desig && desig(r)) return "strict";
+        if (br && br.test(String(r.TOZAR_TEUR || "")) && (ps.some(lead) || also.some(re => re.test(String(r.DEGEM || "").toUpperCase()) || partsOf(r).some(p => re.test(p.toUpperCase()))))) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";
         if (ixN && /^BMW/i.test(String(r.TOZAR_TEUR || "").trim()) && ps.some(p => J(p) === "X" + ixN) && ps.some(p => /^I(X\d?|\d)$/.test(J(p)))) return "strict";
-        if (ps.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
-        if (ps.some(p => names.some(n => sub(p, n)))) return "narrower";   // the row names a shorter model ("E-TRON" for an A3 SB E-TRON, "COROLLA" for a COROLLA HSD SDN)
+        if (named.some(p => names.some(n => sub(n, p)))) return "wider";      // the row names a longer model that contains this one ("COROLLA CROSS" for a COROLLA)
+        if (named.some(p => names.some(n => sub(p, n)))) return "narrower";   // the row names a shorter model ("E-TRON" for an A3 SB E-TRON, "COROLLA" for a COROLLA HSD SDN)
         return "no"; };
       const descOf = r => sp(E(r.TEUR_TAKALA) ? (E(r.SUG_TAKALA) ? "ריקול" : r.SUG_TAKALA) : r.TEUR_TAKALA);
       const dgOf = r => sp(String(r.DEGEM || "").split(/\s*,\s*/).join(", "));
@@ -898,15 +974,20 @@ function compare(c, X, P) {
         }
         // (b) "checked" with a tick while a recall of this model and year has no per-car list to answer for this plate
         if (hz && knownOpen && line && !cancelled) { const open = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && ["nolist", "absent"].includes(reach(x.r)));
-          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ")); }
+          check(c, "recalls.checked_unlisted", !(open.length && /^נבדק/.test(line.title)), line.title.slice(0, 50), open.length ? "the amber line: a recall of this year the per-car list cannot answer" : "(either)", open.slice(0, 4).map(x => `#${x.r.RECALL_ID} ${reach(x.r)} build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; "));
+          // 24.12: and the other way: the amber line stands on a recall of this production year with no car in the list. Which one it is the page does not say, and its
+          // name rule knows families mine does not (a Caravelle takes a Transporter's recall): only a year with no such recall of the maker at all is an error
+          if (line.state === "unlisted") { const nol = r => fitsOf(r).fits === true && reach(r) === "nolist", mine = cands.map(x => x.r).filter(nol), any = mine.length ? mine : catRows.filter(nol);
+            check(c, "recalls.unlisted_true", any.length > 0, `${line.title.slice(0, 50)} [unlisted]`, any.length ? "(a recall of the year with no car in the list)" : "(no amber line: the maker has no such recall)", `year=${y}`);
+            if (!mine.length) AMBIG.push(`${c.id} ${sp(R.kinuy_mishari)} (${R.degem_nm}) ${y}: the amber line stands on a recall my name match does not take`); } }
         // (d) the buy tab says the same as the amber line: a row in its checks card and a flag in the buyer card, never a lone tick or "no red flags"
         // (deep audit 12/2026: a 2016 Corolla's airbag recall of 2021 with no car list). A defect with a batch still pending is the pending row's
         if (hz && knownOpen && !cancelled) {
           const pendKey = new Set(cands.filter(x => fitsOf(x.r).fits === true && ["fresh", "absent"].includes(reach(x.r))).map(x => recKey(x.r)));
           const unl = cands.filter(x => x.brand && (x.k === "strict" || fitsOf(x.r).byList) && fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !pendKey.has(recKey(x.r)));
           if (unl.length) { const ck = cardOf(P, "buy", /^מה נבדק/), items = ck ? ck.items : [], buyT = (P.tabs.buy || {}).text || "", ev = unl.slice(0, 4).map(x => `#${x.r.RECALL_ID} (${x.r.SHNAT_RECALL}) build ${x.r.BUILD_BEGIN_A || "?"}..${x.r.BUILD_END_A || "?"}`).join("; ");
-            if (ck) check(c, "recalls.checks_unlisted", items.some(t => /בלי רשימת רכבים/.test(t)), items.filter(t => /ריקול/.test(t)).join(" | ").slice(0, 120) || "(no recall row)", "a row: a recall of the production year with no car list", ev);
-            if (buyT) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with no car list", ev); } } }
+            if (ck) check(c, "recalls.checks_unlisted", items.some(t => /לא ידוע אם הרכב נכלל/.test(t)), items.filter(t => /ריקול/.test(t)).join(" | ").slice(0, 120) || "(no recall row)", "a row: a recall of the production year with which no car stands in the per-car list", ev);
+            if (buyT) check(c, "recalls.buyer_unlisted", !/לא עלו דגלים אדומים/.test(buyT), /לא עלו דגלים אדומים/.test(buyT) ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", "a flag: a recall of the production year with which no car stands in the per-car list", ev); } } }
     } }
   // settlements: never for a personal import or a car off the road; the banner, the card and the checklist must agree
   { const card = cardOf(P, "recalls", /הסדר פשרה/), list = card ? card.stl : [];
@@ -924,11 +1005,13 @@ function compare(c, X, P) {
     if (!X.errs.import && !P.head.errs.includes("import")) { const noModel = E(R.tozeret_cd) || E(R.degem_cd), thin = noModel || imp, why = [noModel && "no model code", imp && "personal import"].filter(Boolean).join(", ") || "model code, official import";
       const TH = "אין ריקול פתוח ברשימה לפי מספר רישוי", say = (a, b) => [a && "model recalls not checked", b && "an import not always listed"].filter(Boolean).join(", ") || "(neither row)";
       if (ln && ln.state !== "cached") {
-        if (ln.state !== "warn") check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
+        // (the amber line on a recall of the year with no car list is said of any car, an import too: recalls.checked_unlisted looks at it)
+        if (!/^(warn|unlisted)$/.test(ln.state)) check(c, "recalls.thin_line", thin ? ln.title === TH && /^(thin|partial)$/.test(ln.state) : ln.state !== "thin", `${ln.title.slice(0, 50)} [${ln.state}]`, thin ? TH : "(not the per-car list's line)", why);
         const sh = say(ln.text.includes("ריקולים לדגם לא נבדקו"), ln.text.includes("ריקול ביבוא אישי לא תמיד מופיע ברשימה")), ex = say(noModel, imp);
         check(c, "recalls.thin_rows", sh === ex, sh, ex, why); }
       const row = ((cardOf(P, "buy", /^מה נבדק/) || {items: []}).items.find(t => /^לא נמצא ריקול פתוח/.test(t)));
-      if (row) check(c, "recalls.thin_check", thin ? row === "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : !/ברשימה לפי מספר רישוי/.test(row), row, thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח (שנפתח עד ...)", why); }
+      const wantRow = thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח";
+      if (row) check(c, "recalls.thin_check", row === wantRow, row, wantRow, why); }
     if (imp || cancelled) check(c, "settlements.scope", !list.length && !bn, `${list.length} shown`, imp ? "(none: a personal import)" : "(none: off the road)", regs);
     if (imp && !cancelled) { const said = ((P.tabs.recalls || {}).text || "").includes("הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה") || !!(P.head.line && P.head.line.text.includes("לא נבדק מול הסדרי פשרה"));
       check(c, "settlements.import_line", said, said ? "line shown" : "(none)", "הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה", ""); }
@@ -983,7 +1066,7 @@ function compare(c, X, P) {
     { const ev = t => t.includes("חשמל") && !t.includes("בנזין") && !t.includes("דיזל");
       oneOf("specs.co2", (spec("פליטת CO₂").match(/[\d.,]+/) || [""])[0], Ws.map(w => firstPosE(w.CO2_WLTP, w.kamut_CO2) ?? (ev(String(pickE(R.sug_delek_nm, w.delek_nm) || "")) && isN(w.CO2_WLTP) ? "0" : "")), numS); }
     // the consumption note names WLTP only for a WLTP figure (index.html costs c.wltp, 28.10): an older model's kamut_CO2 was measured before it
-    { const n = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^הערכה לפי נתון הפליטה הרשמי של הדגם/.test(t)), exps = [...new Set(Ws.map(w => posV(w.CO2_WLTP)))];
+    { const n = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^(הערכה )?לפי נתון הפליטה (הרשמי )?של הדגם/.test(t)), exps = [...new Set(Ws.map(w => posV(w.CO2_WLTP)))];
       if (n) check(c, "specs.wltp_note", exps.includes(n.includes("(WLTP)")), n.slice(0, 60), exps.map(b => b ? "(WLTP)" : "(no WLTP: a figure measured before it)").join(" or "), `CO2_WLTP=${vals(Ws, "CO2_WLTP").join("|")} kamut_CO2=${vals(Ws, "kamut_CO2").join("|")}`); }
     { const d = spec("מסנן חלקיקים"), r = (X.sets.dpf || [])[0], ex = r ? "הותקן" + (E(r.taarich_hatkana) ? "" : " ב-" + fd(r.taarich_hatkana)) : "";
       if (X.sets.dpf && !X.errs.dpf) check(c, "specs.dpf", sp(d) === ex, d, ex || "(not shown)", ""); }
@@ -1001,12 +1084,13 @@ function compare(c, X, P) {
         check(c, "mods.checks_line", sh === ex, sh || "(no line)", ex || "(no line: the register has no change flags here)", MK.map(k => `${k}=${R[k] ?? ""}`).join(" ")); }
     check(c, "specs.engine_model", sp(spec("דגם מנוע")) === sp(R.degem_manoa || ""), spec("דגם מנוע"), R.degem_manoa || "", "");
     check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === sp(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
-    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(R.hanaa_nm, w.hanaa_nm)));
+    const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
+    oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
   // licence fee: the model row's fee group, private cars only
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
     const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
-    const col = y >= 2024 ? 0 : y >= 2021 ? 1 : y >= 2017 ? 2 : 3;
+    const y0 = today.getFullYear(), col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;   // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January
     const exp = priv && groups.length && !isNaN(y) && !cancelled ? [...new Set(groups.map(gr => String(FEE[gr][col] + 135)))] : [];
     const shown = fee ? String(fee) : "";
     check(c, "fee.licence", exp.length ? exp.includes(shown) : !fee, shown || "(no fee)", exp.join(" or ") || "(no fee)", `kvuzat_agra_cd of the model row=${W0.map(w => w.kvuzat_agra_cd ?? "").join(",")} sug_degem=${R.sug_degem || ""} year=${y}`);
@@ -1021,8 +1105,10 @@ function compare(c, X, P) {
     check(c, "price.list", ex.length ? ex.includes(sh) : !sh, sh || "(none)", ex.join(" / ") || (imp ? "(none: a personal import)" : cancelled ? "(none: off the road)" : "(none)"), `price rows for model=${(X.price || []).length}, years=${[...new Set((X.price || []).map(r => r.shnat_yitzur))].sort().join(",")}`);
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
       check(c, "price.borrowed_note", expN.includes(note), note ? "note shown" : "(none)", expN.map(b => b ? "note: the price of another year or type" : "(none)").join(" or "), cand.map(x => `${x.r.sug_degem || ""}/${x.r.shnat_yitzur}/${sp(x.r.ramat_gimur)}`).join(" | "));
-      const vt = (g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {}).v || "";
-      check(c, "value.labelled_estimate", /הערכה בלבד/.test(card.text) && /\d+–\d+/.test(vt), vt + " / " + (card.notes.slice(-1)[0] || "").slice(0, 40), "range + 'הערכה בלבד'", "");
+      const vc = g.find(x => /^שווי (משוער )?היום/.test(x.k)) || {k: "", v: ""}, vt = vc.v || "";
+      const rng = vt.match(/(\d+)–(\d+)/);   // a range from at least one thousand up, never "1–1" (20,000 real pages, 24.12.2026)
+      // "(הערכה)" in the figure's own label, and one line on what it is made of and what it leaves out (the rest is in the terms, 25.12.2026)
+      check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && /לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות/.test(card.text) && !!rng && +rng[1] >= 1 && +rng[2] > +rng[1], `${vc.k}: ${vt} / ${(card.notes.find(t => /לפי מחירון/.test(t)) || "(no line)").slice(0, 40)}`, "a range, '(הערכה)' in its label, and the line on what it is made of", "");
       // an inactive car's range is a car on the road's: the card says so (deep audit 12/2026: a car off the road since 2017 valued as one that drives)
       if (inactive && /\d+–\d+/.test(vt)) check(c, "value.inactive_note", card.notes.some(t => /רשום כלא פעיל/.test(t)), (card.notes.find(t => /לא פעיל/.test(t)) || "(no note)").slice(0, 60), "a note that the car is registered as inactive", regs);
       // so is a public registration that stands: the range is a private car's (deep audit 12/2026: two taxis of 2026 valued as private cars)
