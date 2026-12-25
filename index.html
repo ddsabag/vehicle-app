@@ -2859,6 +2859,10 @@ function recallParse(rows, models){
     s = recSplit(s);
     const SEP = /[,\/+]|\.(?=\s|$)/;
     let parts = s.split(SEP).map(x => recallTokens(x, own));
+    // Volvo's T2 to T8, B3 to B6 and D2 to D5 are engines. Beside a model they are no model of their own ("T5,T4,XC40,PHEV" is the plug-in XC40, not the electric
+    // one); alone they stand for every model with that engine ("B3,B4,T4": the XC40 B4)
+    if (/^VOLVO/.test(brand)) { const e = parts.filter(x => x.tk.length && x.tk.every(t => /^[TBD][2-8]$/.test(t))), rest = parts.filter(x => !e.includes(x));
+      if (e.length && rest.some(x => x.tk.length)) parts = rest; else if (e.length) { items.set(r, [{engine: new Set(e.flatMap(x => x.tk))}]); continue; } }
     // a piece that is only a powertrain, next to one model ("BEV,XC4", "F150,BEV"): that model with that powertrain
     const pq = parts.filter(x => !x.tk.length).reduce((a, x) => ptJoin(a, x.q), null);
     parts = parts.filter(x => x.tk.length);
@@ -3024,7 +3028,8 @@ function recallCar(v, w, p){
   // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
   const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
   const trims = new Set(recWords(String((w && w.ramat_gimur) || v.ramat_gimur || "").toUpperCase()));
-  return {drive, fuel, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  const engine = /וולבו/.test(String(v.tozeret_nm || "")) && (m = kin.match(/(?:\s|RECHARGE)([TBD][2-8])(?!\d)/)) ? m[1] : null;   // XC40 B4, XC60 RECHARGET8
+  return {drive, fuel, engine, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -3058,6 +3063,7 @@ function recallLead(it, car, p){
   return false;
 }
 function recallItemFits(it, car, p){
+  if (it.engine) return it.engine.has(car.engine);
   if (!ptOk(it.q, car.drive) || (it.fu && car.fuel && it.fu !== car.fuel) || (it.mq && car.mq && it.mq !== car.mq)) return false;
   for (const n of it.names) if (car.names.has(n)) return true;
   if (recallGenOk(it, car)) for (const n of it.gen) if (car.names.has(n)) return true;
@@ -3112,6 +3118,7 @@ const specFile = cd => { cd = catCd(cd); const u = `specs/${cd}.json`; if (cd &&
 /* the row of the car's own version: type and model code, and its model year or the nearest one within two years (a year the file does not hold yet). Only beside a row of the ministry's
    model list: a two-wheeler's codes are another list's and may be a car's */
 async function specRead(v, w){
+  if (String(v.mispar_rechev) === DEMO_PLATE) return {l: 448, w: 186, h: 164, b: 267, e: 1405, v: 170, z: 4, r: 0, k: 0, a: 12, am: 0};   // the sample car's own fixed data
   const y = num(v.shnat_yitzur), dg = num(v.degem_cd); if (!w || !Object.keys(w).length || isNaN(y) || isNaN(dg)) return null;
   const j = await withTimeout(specFile(v.tozeret_cd), SPEC_WAIT), m = j && j.m[String(empty(v.sug_degem) ? w.sug_degem || "P" : v.sug_degem).trim().toUpperCase() + dg]; if (!m) return null;
   const at = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - y) - Math.abs(b - y) || b - a)[0]; if (!(Math.abs(at - y) <= 2)) return null;
@@ -3510,7 +3517,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
     const r0 = s.role === "main" && res[s.key].rows[0];
-    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; if (!list) specFile(r0.tozeret_cd); fetchModelData(r0, signal, list, lists).catch(() => {}); }
+    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; if (!list && String(r0.mispar_rechev) !== DEMO_PLATE) specFile(r0.tozeret_cd); fetchModelData(r0, signal, list, lists).catch(() => {}); }
   };
   const activeP = one(PLATE_SETS.find(s => s.key === "active"));
   const rest = PLATE_SETS.filter(s => s.key !== "active" && !isRare(s)).map(one);

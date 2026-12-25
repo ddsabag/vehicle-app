@@ -10,6 +10,10 @@ on:
         description: "Publish even when the sanity check finds the build incomplete or far off the published file (read the run log first)"
         type: boolean
         default: false
+      specs_only:
+        description: "Only the sizes, weights, top speeds, ranges and 0-100 (specs/), without the model names"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -18,6 +22,7 @@ concurrency:
   queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   update:
+    if: ${{ !inputs.specs_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -35,4 +40,32 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add models.json && git commit -m "Update model names" && { git push || { git pull --rebase -q origin main && git push; }; }
+          fi
+  # what the ministry's registers do not say of a car: sizes, weight, top speed, cylinders, electric range, 0-100 (specs/, read by the car page), out of the day's catalogue and the
+  # Dutch vehicle register, and the page that names the sources (sources/). A job of its own: one that fails does not take the other along, and it starts from what the first has pushed
+  specs:
+    needs: update
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      # an answer that is missing, or figures far off the published ones, fail here and nothing is committed (failure-alert reports it)
+      - run: |
+          git fetch -q --depth 1 origin catalog-data
+          mkdir -p cat-data && git archive FETCH_HEAD meta.json c | tar -x -C cat-data
+          node --max-old-space-size=6000 .github/scripts/specs.mjs cat-data
+        env:
+          SKIP_GATE: ${{ inputs.skip_gate && '1' || '0' }}
+      - run: |
+          rm -rf specs && cp -r out/specs specs && mkdir -p sources && cp out/sources/index.html sources/index.html
+          if [ -n "$(git status --porcelain specs sources)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add specs sources && git commit -q -m "Update car sizes and speeds" && { git push || { git pull --rebase -q origin main && git push; }; }
           fi

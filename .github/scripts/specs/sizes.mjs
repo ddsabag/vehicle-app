@@ -11,8 +11,11 @@ const OFF = 3, sure = (d, f) => d.n[f] >= 30 && d.s[f] >= .7;
 let CODE = new Map(); export function learnSizes(C) { CODE = new Map(); for (const r of C) if (r.nm) { const k = keyOf(r) + "|" + r.body; (CODE.get(k) || CODE.set(k, []).get(k)).push(r); } }
 export function others(r, f) { const seen = new Set(), by = new Map(); let t = 0; for (const z of r.nm && CODE.get(keyOf(r) + "|" + r.body) || []) { const a = z.y !== r.y && dutch(z), k = a && a[f] && a[f].k === 1 && z.y + "|" + a[f].v; if (!k || seen.has(k) || !a.n1[f]) continue; seen.add(k); const n = Math.min(50, a.n1[f]); t += n; by.set(a[f].v, (by.get(a[f].v) || 0) + n); }
   if (t < 20) return 0; const [v] = [...by].sort((p, q) => q[1] - p[1])[0]; let n = 0; for (const [x, m] of by) if (Math.abs(x - v) <= 2) n += m; return n >= .7 * t ? v : 0; }
+/* the articles whose figures judged a version of ours or were given to it: the page sources/ names every one of them, as their licence asks */
+export const USED = {de: new Set(), en: new Set()}; const GERMAN = new Set(["Chevrolet Blazer (2018)", "Mercedes-Benz W 176", "Opel Astra J", "VW T-Cross"]);   // rows of extra.mjs read in the German Wikipedia
 export function final(r) { const d = dutch(r), x = extra(r), p = published(r, d.b ? d.b.v : 0), out = {why: {}}; const E = x ? {l: x[5] / 10, w: x[6] / 10, h: x[7] / 10, b: x[8] / 10} : {};
   const P = p.bad ? published(r, 0) : p; // the Dutch wheelbase fits no generation of these years
+  for (const g of P.G || []) USED.de.add(g.title); if (x) USED[GERMAN.has(x[9]) ? "de" : "en"].add(x[9]);
   for (const f of ["l", "w", "h", "b"]) { const a = d[f], e = E[f] || 0, w = P[f]; let v = 0, k = "";
     // two makers whose entries there are the ends of a range and not the car: Mercedes the longest a version may be (a C 180 of 476 cm, 469 in the maker's own papers), Audi's big ones the lowest the air suspension goes
     if (a && w && w.v && !e && ((f === "l" && /מרצדס/.test(r.mk) && a.v - w.v > OFF && a.v - w.v <= 10) || (f === "h" && /אאודי/.test(r.mk) && /^S?Q[78]/.test(r.name) && w.v - a.v > OFF && w.v - a.v <= 9))) { out[f] = w.v; out.why[f] = "P:"; continue; }

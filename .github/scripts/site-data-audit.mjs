@@ -1268,6 +1268,11 @@ function compare(c, X, P) {
       const also = ALSO.filter(([mk, nm, ty]) => mk.test(String(R.tozeret_nm || "")) && nm.test(String(R.kinuy_mishari || "").trim().toUpperCase()) && (!ty || ty.test(String(R.degem_nm || "").toUpperCase()))).map(a => a[3]);
       const cls = r => { const named = partsOf(r).map(tkR), ps = whole(r, named);   // what may be this car's looks at every name of the row
         if (plainSome && hvR(r)) return "no";
+        // Volvo's list also names engines (T2 to T8, B3 to B6, D2 to D5): alone they stand for every model with that engine ("B3,B4,T4": the XC40 B4), and beside a model they are none
+        // of their own, so "T5,T4,XC40,PHEV" is the plug-in XC40 and not the electric one
+        if (/^VOLVO/i.test(sp(r.TOZAR_TEUR))) { const L = partsOf(r).map(p => J(tk(p))), eng = L.filter(p => /^[TBD][2-8]$/.test(p)), rest = L.filter(p => !eng.includes(p));
+          if (eng.length && !rest.length) return eng.includes((String(R.kinuy_mishari || "").toUpperCase().match(/(?: |RECHARGE)([TBD][2-8])(?!\d)/) || [])[1]) ? "strict" : "no";
+          if (eng.length && rest.length === 2 && rest.includes("PHEV") && sp(R.sug_delek_nm) === "חשמל") return "no"; }
         if (desig && desig(r)) return "strict";
         if (br && br.test(String(r.TOZAR_TEUR || "")) && (ps.some(lead) || also.some(re => re.test(String(r.DEGEM || "").toUpperCase()) || partsOf(r).some(p => re.test(p.toUpperCase()))))) return "strict";
         if (ps.some(p => names.some(n => J(p) === J(n))) || names.some(n => J(tk(r.DEGEM)) === J(n))) return "strict";

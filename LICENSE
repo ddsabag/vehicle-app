@@ -7,3 +7,9 @@ prior written permission. Viewing the code does not grant any right to use it.
 
 Vehicle data shown by the app comes from the open datasets of the Israeli Ministry
 of Transport (data.gov.il) and remains subject to their own terms.
+
+The figures of sizes and of 0-100 km/h in specs/, .github/scripts/specs/generations.json,
+.github/scripts/specs/extra.mjs and .github/scripts/specs/accel.json were taken in part
+from Wikipedia. These files are licensed under CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). Their sources, and what was changed,
+are named at https://luchit.app/sources/ and in .github/scripts/specs/README.md.

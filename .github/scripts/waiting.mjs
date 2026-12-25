@@ -27,6 +27,8 @@ export const FILES = [
   { url: "https://luchit.app/models.json", name: "models.json", f: "updated", days: 40 },
   { url: "https://luchit.app/market.json", name: "market.json", f: "updated", days: 40 },
   { url: "https://luchit.app/modelstats.json", name: "modelstats.json", f: "updated", days: 40 },
+  // models.yml, job specs (the 5th): the day of the last build, also when no figure changed
+  { url: "https://luchit.app/specs/meta.json", name: "specs (המידות)", f: "d", days: 40 },
   // fuel.yml runs daily but fuel.mjs writes only on a change, and always on a new month: 31 days + 3 days before the run itself goes red
   // (no price for the month on the 3rd) + a day of deploy lag
   { url: "https://luchit.app/fuel.json", name: "fuel.json", f: "checked", days: 35 },
@@ -313,7 +315,7 @@ async function selftest() {
     { user: { login: "dependabot[bot]" }, head: { ref: "dependabot/y" }, created_at: "2026-10-15T09:00:00Z" },
     { user: { login: "ddsabag" }, head: { ref: "feature" }, created_at: "2026-10-16T09:00:00Z" }, { user: { login: "github-actions[bot]" }, head: { ref: "magazine/2026-10" }, created_at: "2026-10-06T09:00:00Z" }];
   const fresh = { "models.json": { updated: "2026-10-05" }, "market.json": { updated: "2026-10-05" }, "modelstats.json": { updated: "2026-10-06" },
-    "fuel.json": { checked: "2026-10-05" }, "status.json": { checked: ago(23.5) }, "meta.json": { u: "2026-10-17" } };
+    "specs/meta.json": { d: "2026-10-05" }, "fuel.json": { checked: "2026-10-05" }, "status.json": { checked: ago(23.5) }, "meta.json": { u: "2026-10-17" } };
   const daily = k => Array.from({ length: 6 }, (_, i) => iso(NOW - (k + i) * D - 4 * 6e4));   // 05:21 UTC daily, newest k days ago
   const WFS = [{ file: "fuel.yml", name: "Fuel price", crons: ["17 5 * * *"] }, { file: "models.yml", name: "Model names", crons: ["10 7 5 * *"] },
     { file: "android.yml", name: "Android build", crons: [] }, { file: "zombie.yml", name: "Back-on-road detector", crons: ["7 7 3 * *"] }];

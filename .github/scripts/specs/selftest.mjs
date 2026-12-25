@@ -1,7 +1,8 @@
 // node .github/scripts/specs.mjs --selftest: the whole job offline, on a made-up catalogue and a made-up Dutch register. The published sizes are the real tables
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
-import {readCatalogue, build, pack, store, lookup, cover, gate, FIELDS} from "../specs.mjs";
+import {readCatalogue, build, pack, store, lookup, cover, gate, FIELDS, sources} from "../specs.mjs";
 import {width} from "./published.mjs"; import * as rdw from "./rdw.mjs";
+import {page, wiki} from "./sources.mjs";
 let bad = 0, done = 0; const eq = (what, a, b) => { done++; const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { bad++; console.log(`WRONG ${what}: ${x}, expected ${y}`); } }, ok = (what, x) => eq(what, !!x, true);
 const T = fs.mkdtempSync(path.join(os.tmpdir(), "specs-")), cat = T + "/cat", COLS = ["sug_degem", "degem_cd", "shnat_yitzur", "kinuy_mishari", "degem_nm", "ramat_gimur", "nefah_manoa", "delek_nm", "technologiat_hanaa_nm", "mishkal_kolel", "merkav", "koah_sus", "kosher_grira_im_blamim", "kosher_grira_bli_blamim", "mispar_moshavim", "mispar_dlatot", "hanaa_nm", "automatic_ind", "mispar_rechavim_pailim"];
 
@@ -66,6 +67,13 @@ eq("a range is asked of cars with a plug only", cover(plenty, r => r.i % 5 ? {} 
 const old = T + "/specs", out = T + "/out"; store(pack(R, "2026-01-05", C), old, old); store(pack(R.map(([r, v]) => [r, r.cd === 904 ? {...v, v: v.v + 9} : v]), "2026-02-05", C), old, out);
 const day = cd => JSON.parse(fs.readFileSync(`${out}/${cd}.json`, "utf8")).d; eq("a file that did not change keeps its day, the other gets today's", [day(901), day(904)], ["2026-01-05", "2026-02-05"]);
 ok("every row holds every field", Object.values(F).every(f => f.f.join() === FIELDS.join() && f.rows.every(x => x.length === FIELDS.length)));
+
+/* the page that names the sources: every article behind a figure, with a link that opens, and the licence */
+const src = sources(), P = page(fs.readFileSync(new URL("../../../terms/index.html", import.meta.url), "utf8"), {...src, en: ["Lynk & Co 01", "Škoda Kodiaq"]});
+ok("the articles this build used are listed", src.de.some(t => /^Škoda Octavia/.test(t)) && src.de.some(t => /^Mercedes-Benz/.test(t)) && !src.de.some(t => /^VW Käfer/.test(t)) && src.accel.length > 200);
+ok("the sources page names each of them, the licences and what was changed", [...src.de, ...src.accel].every(t => P.includes(`href="${wiki("de", t)}"`)) && /by-sa\/4\.0/.test(P) && /publicdomain\/zero/.test(P) && P.includes("מה שינינו"));
+ok("its links are whole", P.includes('href="https://en.wikipedia.org/wiki/Lynk_%26_Co_01">Lynk &amp; Co 01<') && P.includes("/wiki/%C5%A0koda_Kodiaq"));
+ok("it stands in the shell of the terms page and is no copy of it", /<main id="sources">/.test(P) && !/id="terms"|undefined|NaN/.test(P) && /noindex/.test(P) && /<\/footer>/.test(P) && P.includes('canonical" href="https://luchit.app/sources/"'));
 
 /* the register's licence plates: used in memory, never written. A made-up server answers with made-up plates */
 const PLATE = /\b[A-Z]{2}\d{3}[A-Z]\b/, real = globalThis.fetch, urls = []; let fail = 0;

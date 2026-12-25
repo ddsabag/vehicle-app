@@ -7,15 +7,17 @@
 //   {"d": the day this file last changed, "f": the fields, "rows": [[...]], "m": {"P248": {"2022": 0}}}    type and model code -> model year -> row
 //   l w h b   length, width without mirrors, height, wheelbase, cm      e   weight ready to drive without a driver, kg      v   top speed, km/h      z   cylinders
 //   r k       official electric range, km, and the consumption of an all-electric car, kWh per 100 km      a am   0-100 km/h in seconds; am 1 = the maker's figure, 0 = reckoned
+// It also writes the page that names the sources, sources/index.html (specs/sources.mjs), with specs/sources.json, the articles this build used.
 // Runs monthly after the model names (models.yml, job specs). SKIP_GATE=1 writes the files even when the check finds them incomplete or far off the published ones.
 import fs from "node:fs";
 import path from "node:path";
 import {makeOf} from "./brands.mjs";
 import {MERK, setBrand, brand, learn, forget, elec} from "./specs/match.mjs";
 import {learnCodes} from "./specs/published.mjs";
-import {final, dutch, forgetSizes, learnSizes} from "./specs/sizes.mjs";
+import {final, dutch, forgetSizes, learnSizes, USED} from "./specs/sizes.mjs";
 import {wanted, setRanges, electric, plugged} from "./specs/range.mjs";
 import {accel} from "./specs/accel.mjs";
+import {page} from "./specs/sources.mjs";
 import * as rdw from "./specs/rdw.mjs";
 
 export const FIELDS = ["l", "w", "h", "b", "e", "v", "z", "r", "k", "a", "am"];
@@ -64,7 +66,7 @@ function figures(r, Z) {
 export async function build(C, io, log = () => {}) {
   const by = new Map(), out = []; for (const r of C) if (r.type === "P" || r.type === "M") (by.get(r.mk) || by.set(r.mk, []).get(r.mk)).push(named(r));
   const share = new Map(); for (const mk of by.keys()) for (const b of MERK[mk] || []) share.set(b, (share.get(b) || 0) + 1);
-  const held = new Map();
+  const held = new Map(); USED.de.clear(); USED.en.clear();
   for (const [mk, L] of [...by].sort((a, b) => b[1].length - a[1].length)) {
     forget(); forgetSizes(); const B = MERK[mk] || [];
     for (const b of B) { const rows = held.get(b) || await io.rows(b); if (share.get(b) > 1) held.set(b, rows); setBrand(b, rows); }
@@ -75,6 +77,9 @@ export async function build(C, io, log = () => {}) {
   }
   return out;
 }
+
+/* the articles behind the figures of the build just made: for the sizes, those of the makers' published sizes; for 0-100, all those accel.json was read from */
+export const sources = () => { const by = S => [...S].sort((a, b) => a.localeCompare(b, "en")); return {de: by(USED.de), en: by(USED.en), accel: by(JSON.parse(fs.readFileSync(HERE + "/specs/accel-sources.json", "utf8")))}; };
 
 /* the files, one a maker code; a maker without a figure has an empty one, so the page never asks for a file that is not there */
 export function pack(R, day, C) {
@@ -114,6 +119,8 @@ async function main(dir) {
   fs.rmSync(OUT, {recursive: true, force: true}); const {same, bytes} = store(files, OLD, OUT);
   const old = readDir(OLD), g = gate(C, getter(readDir(OUT)), Object.keys(old).length ? getter(old) : null), cars = C.reduce((s, r) => s + (r.type === "P" ? r.n : 0), 0);
   fs.writeFileSync(`${OUT}/meta.json`, JSON.stringify({d: day, makers: Object.keys(files).length, cars, cover: g.cover}) + "\n");
+  const src = sources(); fs.writeFileSync(`${OUT}/sources.json`, JSON.stringify(src, null, 0).replace(/","/g, '",\n"') + "\n"); fs.mkdirSync("out/sources", {recursive: true}); fs.writeFileSync("out/sources/index.html", page(fs.readFileSync("terms/index.html", "utf8"), src));
+  console.log(`sources: ${src.de.length} German and ${src.en.length} English articles for the sizes, ${src.accel.length} for 0-100`);
   console.log(`${Object.keys(files).length} files (${same} unchanged), ${Math.round(bytes / 1024)} KB, ${R.length} versions, ${rdw.asked.requests} requests, ${Math.round((Date.now() - t0) / 1000)}s`);
   console.log("cover, % of the private cars:", Object.entries(g.cover).map(x => x.join(" ")).join(", ")); if (g.moved) console.log("cars whose figure changed:", Object.entries(g.moved).map(x => x.join(" ")).join(", ") || "none");
   if (g.bad.length) { console.log("CHECK:\n  " + g.bad.join("\n  ")); if (process.env.SKIP_GATE !== "1") { console.log("nothing is published. Read the lines above; SKIP_GATE=1 publishes anyway"); process.exitCode = 1; } }

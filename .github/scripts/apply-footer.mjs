@@ -16,7 +16,7 @@ for (const f of ["404.html", ...["model", "brand", "check", "guide", "magazine"]
   fs.writeFileSync(f, s.replace(OLD, () => `<script src="/lib/cfb.js" defer></script></main>${siteFooter({base: SITE, disclaimer: m[1]})}${m[2]}</body></html>`)); n++;
 }
 // the pages kept by hand: index.html links relatively, the others from the root
-for (const [f, base] of [["index.html", ""], ["business/index.html", "/"], ["privacy.html", "/"], ["accessibility/index.html", "/"], ["terms/index.html", "/"], ["about/index.html", "/"]]) {
+for (const [f, base] of [["index.html", ""], ["business/index.html", "/"], ["privacy.html", "/"], ["accessibility/index.html", "/"], ["terms/index.html", "/"], ["about/index.html", "/"], ["sources/index.html", "/"]]) {
   const s = fs.readFileSync(f, "utf8"); if (CUR.test(s)) refresh(f, s, base); else console.log("no shared footer yet:", f);
 }
 console.log("pages:", n);
