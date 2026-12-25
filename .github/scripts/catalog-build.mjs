@@ -111,21 +111,24 @@ log("price join: " + (byId ? `by _id (${joined.size} rows), the rest by maker|mo
 
 // 3. counts: cars on the road / taken off, per maker|model|type|year (summed over the dataset's duplicates). Until 12/2026 a private and a commercial
 // model of one code were added together (962 code-years, 59,000 cars), so the vans of a code could choose the leading importer of a car's year list
-const cnt = new Map(), byCode = new Map();   // byCode: a code-year's counts, one entry per type
-let cntN = 0, otherType = 0;
+const cnt = new Map(), byCode = new Map();   // byCode: a code-year's counts, one [key4, counts] entry per type
+const rowKeys = new Set(); for (const rows of byMaker.values()) for (const w of rows) rowKeys.add(wKey4(w));
+let cntN = 0, otherType = 0, notCounted = 0;
 try {
   cntN = await scan(ID.counts, "tozeret_cd,degem_cd,sug_degem,shnat_yitzur,mispar_rechavim_pailim,mispar_rechavim_le_pailim", rows => {
     for (const x of rows) {
-      const k = key4(x), c = key3(x); let e = cnt.get(k); if (!e) { cnt.set(k, e = [0, 0]); byCode.set(c, [...(byCode.get(c) || []), e]); }
+      const k = key4(x), c = key3(x); let e = cnt.get(k); if (!e) { cnt.set(k, e = [0, 0]); byCode.set(c, [...(byCode.get(c) || []), [k, e]]); }
       e[0] += Number(x.mispar_rechavim_pailim) || 0; e[1] += Number(x.mispar_rechavim_le_pailim) || 0;
     }
   });
   for (const rows of byMaker.values()) for (const w of rows) {
     let e = cnt.get(wKey4(w));
-    if (!e) { const l = byCode.get(`${w[I.tozeret_cd]}|${w[I.degem_cd]}|${w[I.shnat_yitzur]}`); if (l && l.length === 1) { e = l[0]; otherType++; } }   // counted under one type only, and not this row's
+    // counted under one type only, and not this row's: the count is this row's only when no row of the counted type stands here. With one it would be
+    // given twice, to the private model and to the commercial one, and weigh double in the leading importer below (code review, 25.12.2026)
+    if (!e) { const l = byCode.get(`${w[I.tozeret_cd]}|${w[I.degem_cd]}|${w[I.shnat_yitzur]}`); if (l && l.length === 1) { if (rowKeys.has(l[0][0])) notCounted++; else { e = l[0][1]; otherType++; } } }
     if (e) { w[ACT] = e[0]; w[INACT] = e[1]; }
   }
-  log(`counts: ${cntN} rows, ${[...byCode.values()].filter(l => l.length > 1).length} code-years with two types, ${otherType} catalogue rows counted under another type`);
+  log(`counts: ${cntN} rows, ${[...byCode.values()].filter(l => l.length > 1).length} code-years with two types, ${otherType} catalogue rows counted under another type, ${notCounted} rows left without a count because the other type has a row of its own`);
 } catch (e) { log("counts FAILED: " + e.message); }
 // a catalogue without car counts is not published (deep audit 22.11 B3: it went out with none and the run stayed green); the day before's stays
 // on catalog-data. The register holds about 100,000 rows, so a read far below that is a failed one

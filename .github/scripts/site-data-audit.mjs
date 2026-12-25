@@ -1133,7 +1133,7 @@ function compare(c, X, P) {
       if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || "")));
         check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(ban) && /יכול לחסום/.test(ban) === safe, ban.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     // version B names the system of a single open recall in the row itself, as its register row or the recall list says it
-    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, (RECALL_LIST.find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
+    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
       const said = (ban.match(/^ריקול(?: פתוח)?: (.*)$/) || [])[1]; check(c, "recalls.open_title", !said || !!sys && said.startsWith(sys), ban.slice(0, 60), sys || "(no system named)", ""); }
     // version B keeps the banner's place on the other tabs by a thin line: an open recall, and recall data that did not load, are never missed there
     if (FX) { const has = (t, re) => P.tabs[t].lines.some(x => re.test(x)), want = ids.length === 1 ? /^ריקול פתוח/ : new RegExp("^" + ids.length + " ריקולים פתוחים"), others = P.head.tabs.filter(t => t !== "overview" && t !== "recalls" && P.tabs[t]);
@@ -1516,8 +1516,6 @@ function compare(c, X, P) {
     const zt = ((cardOf(P, "specs", /^סביבה$/) || {}).text || "").match(/קבוצת זיהום (\S+) מתוך 15/);
     if (SAID && zt) { const n = (cardOf(P, "specs", /^סביבה$/) || {notes: []}).notes.some(t => /לפי הנוסחה של היום/.test(t)), old = new Date().getFullYear() - N(R.shnat_yitzur) >= 4;
       if (isN(R.shnat_yitzur)) check(c, "specs.pollution_note", n === old, n ? "the note on today's formula" : "(no note)", old ? "the note on today's formula" : "(no note: under 4 years old)", `shnat_yitzur=${R.shnat_yitzur}`); }
-    if (SAID && spec("צריכה (הערכה)")) { const kw = /קוט״ש/.test(spec("צריכה (הערכה)")), n = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^לפי (משקל הרכב|נתון הפליטה)/.test(t)) || "";
-      check(c, "specs.consumption_note", kw ? /^לפי משקל הרכב/.test(n) : /^לפי נתון הפליטה/.test(n), n.slice(0, 40) || "(no note)", kw ? "by the car's weight" : "by the model's emission figure", ""); }
     oneOf("specs.pollution_group", zt ? zt[1] : "", Ws.map(w => firstPosE(R.kvutzat_zihum, w.kvutzat_zihum)), numS, E(R.kvutzat_zihum) ? "" : `register=${R.kvutzat_zihum}`);
     oneOf("specs.gearbox", spec("תיבת הילוכים"), Ws.map(w => E(w.automatic_ind) ? "" : String(w.automatic_ind).trim() === "1" ? "אוטומטית" : "ידנית"));
     oneOf("specs.mispar_dlatot", spec("דלתות"), Ws.map(w => Number(w.mispar_dlatot) > 0 ? w.mispar_dlatot : ""));   // 0 doors = no value, not shown

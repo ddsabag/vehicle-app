@@ -143,21 +143,21 @@ async function tell(kind, text) {
 function selftest() {
   let bad = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
   const rows = [
-    { mispar_rechev: 3000001, tozeret_cd: 413, degem_cd: 1234, sug_degem: "P", shnat_yitzur: 2025, tzeva_cd: 10, mivchan_acharon_dt: "2025-12-29T00:00:00", tokef_dt: "2027-01-01", moed_aliya_lakvish: "2025-1" },
-    { mispar_rechev: 1000002, tozeret_cd: 100, degem_cd: 9, sug_degem: "M", shnat_yitzur: 2019, tzeva_cd: 3, mivchan_acharon_dt: "", tokef_dt: "2026-05-01", moed_aliya_lakvish: "2019-11" },
-    { mispar_rechev: 2000003, tozeret_cd: 7, degem_cd: 70000, sug_degem: "P", shnat_yitzur: 2010, tzeva_cd: 1, mivchan_acharon_dt: "2024-02-02", tokef_dt: "2025-02-02", moed_aliya_lakvish: "2010-3" }];
+    { mispar_rechev: 99000011, tozeret_cd: 413, degem_cd: 1234, sug_degem: "P", shnat_yitzur: 2025, tzeva_cd: 10, mivchan_acharon_dt: "2025-12-29T00:00:00", tokef_dt: "2027-01-01", moed_aliya_lakvish: "2025-1" },
+    { mispar_rechev: 99000002, tozeret_cd: 100, degem_cd: 9, sug_degem: "M", shnat_yitzur: 2019, tzeva_cd: 3, mivchan_acharon_dt: "", tokef_dt: "2026-05-01", moed_aliya_lakvish: "2019-11" },
+    { mispar_rechev: 99000003, tozeret_cd: 7, degem_cd: 70000, sug_degem: "P", shnat_yitzur: 2010, tzeva_cd: 1, mivchan_acharon_dt: "2024-02-02", tokef_dt: "2025-02-02", moed_aliya_lakvish: "2010-3" }];
   const b = Buffer.alloc(rows.length * REC); rows.forEach((r, i) => pack(r, b, i * REC));
   const s = sortRecs(b, rows.length);
-  ok([0, 1, 2].map(i => s.readUInt32LE(i * REC)).join() === "1000002,2000003,3000001", "records sorted by plate");
+  ok([0, 1, 2].map(i => s.readUInt32LE(i * REC)).join() === "99000002,99000003,99000011", "records sorted by plate");
   const r0 = unpack(s, 2 * REC);
   ok(r0.tozeret_cd === 413 && r0.degem_cd === 1234 && r0.shnat_yitzur === 2025 && r0.mivchan_acharon_dt === "2025-12-29" && r0.tokef_dt === "2027-01-01" && r0.moed_aliya_lakvish === "2025-1" && r0.sug_degem === "P", "a record keeps every field");
   ok(unpack(s, 0).mivchan_acharon_dt === "" && unpack(s, REC).degem_cd === 70000, "an empty date stays empty, a large model code fits");
-  // 3000001 vanished, 2000003 moved to a final-cancel register, 1000002 still active; 999 was gone and came back
+  // 99000011 vanished, 99000003 moved to a final-cancel register, 99000002 still active; 999 was gone and came back
   const vanished = { 999: { gone: "2026-11-01", seen: "2026-10-28", rec: {} } };
-  const c = compare({ prev: s, cur: new Set([1000002, 999]), elsewhere: new Set([2000003]), vanished, today: "2026-11-15", prevDate: "2026-11-11" });
-  ok(c.left === 1 && c.back === 1 && Object.keys(vanished).join() === "3000001" && vanished[3000001].seen === "2026-11-11" && vanished[3000001].rec.shnat_yitzur === 2025, "a car gone to no register is kept, one gone elsewhere is not, one back leaves the list");
-  const c2 = compare({ prev: s, cur: new Set([1000002]), elsewhere: new Set([2000003]), vanished, today: "2026-11-18", prevDate: "2026-11-15" });
-  ok(c2.left === 0 && vanished[3000001].gone === "2026-11-15", "a car already on the list keeps the date it vanished");
+  const c = compare({ prev: s, cur: new Set([99000002, 999]), elsewhere: new Set([99000003]), vanished, today: "2026-11-15", prevDate: "2026-11-11" });
+  ok(c.left === 1 && c.back === 1 && Object.keys(vanished).join() === "99000011" && vanished[99000011].seen === "2026-11-11" && vanished[99000011].rec.shnat_yitzur === 2025, "a car gone to no register is kept, one gone elsewhere is not, one back leaves the list");
+  const c2 = compare({ prev: s, cur: new Set([99000002]), elsewhere: new Set([99000003]), vanished, today: "2026-11-18", prevDate: "2026-11-15" });
+  ok(c2.left === 0 && vanished[99000011].gone === "2026-11-15", "a car already on the list keeps the date it vanished");
   { const v3 = { 5: { gone: "x", seen: "y", rec: {} } }; const c3 = compare({ prev: null, cur: new Set(), elsewhere: new Set([5]), vanished: v3, today: "z" }); ok(!v3[5] && c3.back === 1, "a vanished car later found in an inactive or cancel register leaves the list"); }
   ok(compare({ prev: null, cur: new Set([1]), elsewhere: new Set(), vanished: {}, today: "x" }).left === 0, "no last run: a baseline, nothing vanished");
   // what a run starts from
