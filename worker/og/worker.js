@@ -26,7 +26,7 @@ const DS = "https://data.gov.il/api/3/action/datastore_search?limit=20&resource_
 const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", RECALL = "36bf1404-0be4-49d2-82dc-2f1ead4a8b93", CANCELLED = "851ecab1-0622-4dbe-a6c7-f950cf82abf9";
 const CMP_KEYS = ["tozeret_cd", "degem_cd", "shnat_yitzur", "ramat_gimur", "kinuy_mishari", "tozeret_nm", "degem_nm", "sug_degem"];
 
-const clean = s => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+const clean = s => (t => /^[+.\/\\%-]*$/.test(t) ? "" : t)(String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 60));   // a sign alone ("+") is no name, as on the page
 const known = s => (t => /^לא ידוע/.test(t) ? "" : t)(clean(s));   // the registers' "unknown" is no colour and no fuel, as on the page
 /* The page's own names of the makers, word for word from index.html (COUNTRIES to makeOf): the first word of the register's name read "ב X3" for a BMW
    and "בי ATTO 3" for a BYD (24.12.2026). After a change there, copy the lines again: test.mjs fails while they differ */
@@ -68,7 +68,7 @@ const canonMake = raw => {
 const makeOf = n => canonMake(cutCountry(String(n || "").trim()).replace(/\s+ד\.?$/, ""));
 // maker, model and year as in the page's title: a maker in Latin letters is not said twice ("BYD ATTO 3")
 const label = v => {
-  const n = clean(v.tozeret_nm), c = clean(v.tozeret_eretz_nm), make = makeOf(c && n.endsWith(" " + c) ? n.slice(0, -c.length - 1) : n), md = clean(v.kinuy_mishari || v.degem_nm);
+  const n = clean(v.tozeret_nm), c = clean(v.tozeret_eretz_nm), make = makeOf(c && n.endsWith(" " + c) ? n.slice(0, -c.length - 1) : n), md = clean(v.kinuy_mishari) || clean(v.degem_nm);
   const twice = /^[A-Za-z]/.test(make) && md.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/.test(md.slice(make.length));
   return [twice ? "" : make, md, v.shnat_yitzur].filter(Boolean).join(" ");
 };

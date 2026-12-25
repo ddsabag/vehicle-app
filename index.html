@@ -1549,7 +1549,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // parts of one line that mix Hebrew with English or digits (year · trim · colour): each part is its own bidi island, so two English parts side by side keep their order
 const joinIsolated = (parts, sep = " · ") => parts.filter(x => !empty(x)).map(x => `<bdi>${esc(x)}</bdi>`).join(sep);
-const empty = v => v === null || v === undefined || /^[\s\x1a]*$/.test(String(v)) || String(v).trim().startsWith("0000-00-00");   // the registers write a missing date as 0000-00-00, also with a time, and a letter they could not read as the control character U+001A
+const empty = v => v === null || v === undefined || /^[\s\x1a+.\/\\%-]*$/.test(String(v)) || String(v).trim().startsWith("0000-00-00");   // the registers write a missing date as 0000-00-00, also with a time, a letter they could not read as the control character U+001A, and a missing code as a sign alone ("+", ".", "/")
 const digits = s => String(s || "").replace(/\D/g, "");
 const num = v => Number(String(v).replace(/,/g, ""));
 const isNum = v => !empty(v) && !isNaN(num(v));
@@ -2329,7 +2329,7 @@ function fuelDefault(kind){
 }
 function showFuelDefaults(){
   const f = $("#fuelPrice"), d = $("#dieselPrice"); if (!f) return;
-  f.placeholder = String(fuelDefault("petrol")); d.placeholder = fuelDefault("diesel") ? String(fuelDefault("diesel")) : "לא הוגדר";
+  $("#elecPrice").placeholder = ELEC.home.toFixed(2); f.placeholder = String(fuelDefault("petrol")); d.placeholder = fuelDefault("diesel") ? String(fuelDefault("diesel")) : "לא הוגדר";
   if (fuelLive && fuelLive.month) $("#fuelNote").textContent = `כשהשדה ריק, לוחית משתמשת במחיר העדכני (${monthHe(fuelLive.month)}), שמתעדכן אוטומטית בכל חודש.`;
 }
 async function loadFuel(){
@@ -2349,8 +2349,9 @@ const FEE_SOURCE = "https://www.gov.il/BlobFolder/policy/car_fees_2026/he/%D7%93
 const kmlUnit = () => setting("fuelUnit", "l100") === "kml";
 /* Electric cars: the MoT data has no energy consumption, so it is estimated from the car's gross weight
    (real-world mixed driving: small 14, family 16, SUV 19, large 21 kWh/100 km). Prices: regulated home
-   tariff from 1 July 2026 (updated each January and July) and a typical public DC fast-charging price. */
-const ELEC = {home: 0.64, fastDc: 2.0, from: "2026-07"};
+   tariff with VAT, updated each January and July (63.52 agorot from 1 July 2026, 64.64 from 1 January 2027,
+   midnight in Israel), and a typical public DC fast-charging price. */
+const ELEC = {home: Date.now() < Date.UTC(2026, 11, 31, 22) ? 0.64 : 0.65, fastDc: 2.0};
 const evKwh100 = D => { const w = num(D.w.mishkal_kolel); return !(w > 0) ? 17 : w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : 21; };
 /* Tax Authority 2026 figures (monthly deductions booklet, January 2026): 2.48% a month, price cap,
    green reductions (temporary order to 31.12.2028). CPI: yearly change, Dec to Dec, for indexing the
@@ -3376,7 +3377,11 @@ const ID_FIELDS = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "toza
 /* a register's slips of the pen, mended once for every screen (24.12.2026, 20,000 real cars): LPG is typed גפמ", and one tyre size in many ways
    ("205\55 R16", "205/55R/16", "205/55/R16"). A size that is not of that form stays as it is typed */
 const tyreSize = x => String(x).replace(/[\\\x1a]/g, "/").replace(/\/\/+/g, "/").replace(/\s+/g, " ").replace(/^[ /]+|[ /]+$/g, "").replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase());
-const tidy = (k, x) => k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : x;
+/* the register inactive2, 1.44 million cars off the licence with no model code, cuts every maker's name after five letters: "מיצוב", "סובאר", "שברול" (25.12.2026).
+   The whole names of those that make most of it, each read by the maker's code in the other registers; no other register holds one of these cuts as a name */
+const MAKE_CUT = new Map([...("סובארו,פולקסווגן,פיאג'ו,סאן יאנג,מיצובישי,סיטרואן,אוטוקרס,קואנג יאנג,שברולט,סוזוקי,דייהטסו,דימלר בנץ,ג'י.אמ.סי,וויליס,פרגוסון,טויוטה,ב מ וו,פולריס,אינוצנטי,אן.אס.יו,אוטוביאנקי,ג'ון דיר,אוסטין,איסוזו,יונדאי,אלפא רומיאו,קוואסאקי,ווקסהול,פונטיאק,דיילים,סטודבייקר,קרייזלר,טריאומף,איווקו,אינטרנשיונל,בומברדיה,קי.טי.אמ,דיימלר קרייזלר,פלימוט,לנצ'יה,ג'אווה,אולדסמוביל,אפריליה,ביואיק,בדפורד,פורדסון,ארקטיק קאט,פולאריס,סי.אף.מוטו,אם.בי.קיי,טי.ג'י.בי.,לנדיני,הארלי דיוידסון,לנדרובר,קיוואי,קנוורט,סטנדרד,דה סוטו,פי.ג'י.או.,קובוטה,נורטון,קאדילאק,סאגווי,דוקאטי,יוטונג,מוטוגוצי,הוסקוורנה,סאנגיונג").split(",").map(n => [n.slice(0, 5).trim(), n]),
+  ["מאן ג", "מאן"], ["מאן א", "מאן"], ["ואז ר", "ואז"], ["דאף א", "דאף"], ["דאף-ה", "דאף"], ["מק אר", "מק"], ["גיפ-י", "ג'יפ"]]);
+const tidy = (k, x) => k === "tozeret_nm" ? MAKE_CUT.get(String(x).trim()) || x : k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : x;
 const sameNum = (a, b, k) => isNum(a[k]) && isNum(b[k]) && num(a[k]) === num(b[k]);
 const vinOf = r => String(r.misgeret || r.mispar_shilda || r.shilda || "").trim().toUpperCase();
 const sameCar = (a, b) => sameNum(a, b, "tozeret_cd") && sameNum(a, b, "degem_cd") || !!vinOf(a) && vinOf(a) === vinOf(b);
@@ -4222,7 +4227,7 @@ function serviceRule(D){
 const svMonths = m => m === 12 ? "שנה" : m === 6 ? "חצי שנה" : m === 24 ? "שנתיים" : m + " חודשים";
 const svWhen = o => `כל ${fmtN(o.km)} ק״מ${o.months ? ` או ${svMonths(o.months)} (המוקדם מביניהם)` : ""}`;
 function serviceInfo(D){
-  if (D.kind === "model" || isCommercial(D) || D.primary && D.primary.key === "heavy") return null;   // a car without a model code: the maker alone says nothing of its intervals
+  if (D.kind === "model" || isCommercial(D) || D.primary && /^(heavy|inactive2)$/.test(D.primary.key)) return null;   // a car without a model code: the maker alone says nothing of its intervals
   const t = serviceFromTable(D);
   if (t && t.none) return {none: true};
   if (t && t.opts && t.opts.length) return {opts: t.opts, src: "מרווחי הטיפול שמפרסמים היבואנים", url: ""};

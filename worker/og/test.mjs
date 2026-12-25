@@ -30,7 +30,7 @@ for (const [o, want] of [
 const { readFileSync } = await import("node:fs"), read = f => readFileSync(new URL(f, import.meta.url), "utf8"), page0 = read("../../index.html");
 const from = page0.indexOf("const COUNTRIES = ["), to = page0.indexOf("\n", page0.indexOf("const makeOf = n =>")) + 1;
 ok(from > 0 && to - from > 3000 && read("./worker.js").includes(page0.slice(from, to)), "the makers' names are index.html's, word for word (COUNTRIES to makeOf)");
-for (const [mk, md, want] of [["ב מ וו גרמניה", "X3 XDRIVE 30E", "BMW X3 XDRIVE 30E 2021"], ["בי ווי די סין", "ATTO 3", "BYD ATTO 3 2021"], ["בי ווי די סין", "BYD SEAL", "BYD SEAL 2021"], ["מרצדס בנץ גרמנ", "E200", "מרצדס-בנץ E200 2021"], ["טויוטה יפן", "COROLLA", "טויוטה COROLLA 2021"], ["לינק אנד קו סין", "02", "לינק אנד קו 02 2021"]]) {
+for (const [mk, md, want] of [["ב מ וו גרמניה", "X3 XDRIVE 30E", "BMW X3 XDRIVE 30E 2021"], ["בי ווי די סין", "ATTO 3", "BYD ATTO 3 2021"], ["בי ווי די סין", "BYD SEAL", "BYD SEAL 2021"], ["מרצדס בנץ גרמנ", "E200", "מרצדס-בנץ E200 2021"], ["טויוטה יפן", "COROLLA", "טויוטה COROLLA 2021"], ["לינק אנד קו סין", "02", "לינק אנד קו 02 2021"], ["סיטרואן צרפת", "+", "סיטרואן 2021"]]) {
   car = { mispar_rechev: 1, tozeret_nm: mk, kinuy_mishari: md, shnat_yitzur: 2021, sug_degem: "P", tokef_dt: day(100) }; title = ""; await go("/?plate=1111111", "WhatsApp/2.23"); ok(title.split(" · ")[0] === want, `preview: ${mk} ${md} -> ${title}`); }
 // "unknown" in a register is no colour and no fuel
 for (const [o, want] of [[{ tzeva_rechev: "לבן", sug_delek_nm: "בנזין" }, "בנזין · לבן"], [{ tzeva_rechev: "לא ידוע", sug_delek_nm: "בנזין" }, "בנזין"], [{ tzeva_rechev: " לא ידוע", sug_delek_nm: "לא ידוע קוד 0" }, "בעלויות, טסט, ריקולים, ק״מ ושווי משוער ממאגרי משרד התחבורה"]]) {

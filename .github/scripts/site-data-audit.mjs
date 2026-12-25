@@ -96,7 +96,11 @@ const optNum = (k, d) => OPTS[k] === undefined || OPTS[k] === "" ? d : Number(OP
 const SEED = String(OPTS.seed || "7"), NACT = optNum("n", 100), NRARE = optNum("rare", 15);
 const ONLY = OPTS.only ? new Set(OPTS.only.split(/[ |+,]/).filter(Boolean)) : null;
 const SUBC = String.fromCharCode(26);   // U+001A: a letter the register could not read (25.12.2026: the slash of a tyre size in 1 car of 1,700, and in seven recalls)
-const E = v => v === null || v === undefined || String(v).split(SUBC).join("").trim() === "" || String(v).trim().startsWith("0000-00-00");
+const E = v => v === null || v === undefined || String(v).split(SUBC).join("").split("").every(x => " \t\r\n+./\\%-".includes(x)) || String(v).trim().startsWith("0000-00-00");   // a sign alone ("+", ".", "/") is what a clerk typed where the car has no code
+// the register inactive2 cuts every maker's name after five letters ("מיצוב", "סאן י"; 1.44 million cars off the licence, 25.12.2026): the page has to give the whole name
+const CUT_MAKERS = ["סובארו", "פולקסווגן", "פיאג'ו", "סאן יאנג", "מיצובישי", "סיטרואן", "קואנג יאנג", "שברולט", "סוזוקי", "דייהטסו", "ג'י.אמ.סי", "טויוטה", "ב מ וו", "אוטוביאנקי", "אוסטין", "איסוזו", "יונדאי", "אלפא רומיאו",
+  "קוואסאקי", "ווקסהול", "פונטיאק", "קרייזלר", "טריאומף", "לנצ'יה", "אפריליה", "ביואיק", "לנדרובר", "קאדילאק"];
+const uncut = t => CUT_MAKERS.find(m => m.slice(0, 5).trim() === String(t || "").trim()) || "";
 const N = v => Number(String(v).replace(/,/g, "").trim());
 const isN = v => !E(v) && !isNaN(N(v));
 const dig = s => String(s || "").replace(/[^\d]/g, "");
@@ -290,7 +294,7 @@ async function raw(c) {
   { const c0 = mains[0] && /^cancel/.test(mains[0]) && out.sets[mains[0]][0], im = (out.sets.import || [])[0], t = im && toD(im.mivchan_acharon_dt), b = c0 && toD(c0.bitul_dt);
     if (c0 && im && sameN(c0, im, "tozeret_cd") && t && b && t > b) mains = ["import", ...mains.filter(k => k !== "import")]; }
   const p0 = mains[0] || null, top = p0 && out.sets[p0][0], R = {}, lent = new Set(); let datesFrom = null;
-  const fill = (r, keys) => Object.entries(r || {}).filter(([k, x]) => (!keys || keys.has(k)) && E(R[k]) && !E(x) && !unkR(x)).map(([k, x]) => (R[k] = x, k));   // "לא ידוע" is no value: another register may hold the real one
+  const fill = (r, keys) => Object.entries(r || {}).filter(([k, x]) => (!keys || keys.has(k)) && E(R[k]) && !E(x) && !unkR(x)).map(([k, x]) => (R[k] = k === "tozeret_nm" && uncut(x) || x, k));   // "לא ידוע" is no value: another register may hold the real one
   if (top) fill(top);
   for (const k of mains.slice(1)) {
     const r = out.sets[k][0];
@@ -350,7 +354,7 @@ const LOOK = html.includes('<h2 class="say">');
    that age in whole calendar years, and three deals with no age at all were shown to about 130,000 cars after their time */
 const STL_MONTHS = html.includes("function stlYoung(");
 function stlWant(all, r, cc, now){
-  const up = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, ""), mk = up(r.tozeret_nm), md = up(`${r.kinuy_mishari || ""}${r.degem_nm || ""}`), y = E(r.shnat_yitzur) ? 0 : N(r.shnat_yitzur);
+  const up = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, ""), mk = up(String(r.tozeret_nm || "").replace(/^אודי(?![א-ת])/, "אאודי")), md = up(`${r.kinuy_mishari || ""}${r.degem_nm || ""}`), y = E(r.shnat_yitzur) ? 0 : N(r.shnat_yitzur);
   const has = (p, t, f) => new RegExp(p, f).test(String(t || "")), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`, between = (ys, v) => !Array.isArray(ys) || (v >= ys[0] && v <= ys[1]);
   const road = String(r.moed_aliya_lakvish || "").match(/^(\d{4})-?(\d{1,2})/), own = road && +road[2] >= 1 && +road[2] <= 12 && +road[1] >= y - 1, months = own ? now.getFullYear() * 12 + now.getMonth() + 1 - (+road[1] * 12 + +road[2]) : null;
   const why = e => {
@@ -660,9 +664,10 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
 }
 // makers' own names as the register writes them in front of a model ("TOYOTA COROLLA", "LEXUS NX350H"): the title says the maker in Hebrew
 const LATIN_MAKER = /^(?:TOYOTA|LEXUS|MAZDA|HONDA|NISSAN|SUBARU|SUZUKI|MITSUBISHI|ISUZU|HYUNDAI|KIA|AUDI|BMW|MERCEDES(?:-BENZ)?|VOLKSWAGEN|VW|SKODA|SEAT|CUPRA|PORSCHE|MINI|SMART|OPEL|FORD|FIAT|JEEP|VOLVO|JAGUAR|RENAULT|DACIA|PEUGEOT|CITROEN|DS|CHEVROLET|GMC|TESLA|POLESTAR|BYD|MG|GEELY|CHERY|JAECOO|ZEEKR|LYNK|SSANGYONG|KGM)$/;
-const LATIN = {BMW: "ב מ וו", BYD: "בי ווי די", JAC: "ג'אק", DFSK: "די.אף.אס.קיי", GAC: "גי.איי.סי", LEVC: "אל אי וי סי", DS: "די אס", XEV: "אקס אי וי", XPENG: "אקספנג", KGM: "קיי ג'י מובילי", JAECOO: "ג'אקו", GMC: "ג'י.אמ.סי|גמס", MG: "מ.ג'י"};
+const LATIN = {BMW: "ב מ וו", BYD: "בי ווי די", JAC: "ג'אק", DFSK: "די.אף.אס.קיי", GAC: "גי.איי.סי", LEVC: "אל אי וי סי", DS: "די אס", XEV: "אקס אי וי", XPENG: "אקספנג", KGM: "קיי ג'י מובילי", JAECOO: "ג'אקו", GMC: "ג'י.אמ.סי|ג'י.אם.סי|גמס", MG: "מ.ג'י", KYMCO: "קואנג יאנג"};
 const letters = s => String(s || "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase().replace(/יי/g, "י").replace(/אא/g, "א");
-const makeFits = (mk, reg) => { const w = sp(reg).split(" "); return (LATIN[sp(mk).toUpperCase()] || mk).split("|").some(x => w.some((_, i) => letters(w.slice(i).join("")).startsWith(letters(x))) || w.length === 1 && letters(w[0]).length > 3 && letters(x).startsWith(letters(w[0]))); };
+const saidAs = mk => (LATIN[sp(mk).toUpperCase()] || mk).split("|");
+const makeFits = (mk, reg) => { const w = sp(reg).split(" "); return saidAs(mk).some(x => w.some((_, i) => letters(w.slice(i).join("")).startsWith(letters(x))) || w.length === 1 && letters(w[0]).length > 3 && letters(x).startsWith(letters(w[0]))); };
 const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.test(c.title));
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
@@ -692,7 +697,8 @@ function compare(c, X, P) {
   const mk = spec("יצרן"); MAKEPAIRS.set(`${sp(R.tozeret_nm)} -> ${mk}`, (MAKEPAIRS.get(`${sp(R.tozeret_nm)} -> ${mk}`) || 0) + 1);
   // and it is the register's own maker: by its words, or one of the names the page writes in Latin letters. Cars alone: the 333 names of the models' register all
   // pass (24.12.2026), the spellings of the motorcycles' and the heavy vehicles' registers were not tried
-  check(c, "identity.make", E(R.tozeret_nm) || !E(mk) && (!/^(active|inactive)/.test(X.primary || "") || makeFits(mk, R.tozeret_nm)), mk, R.tozeret_nm, "");
+  const cutNm = X.primary === "inactive2" ? sp(((X.sets.inactive2 || [])[0] || {}).tozeret_nm) : "", wholeNm = uncut(cutNm), same = wholeNm ? saidAs(mk).some(x => letters(x) === letters(wholeNm)) : makeFits(mk, R.tozeret_nm) || X.primary === "inactive2" && saidAs(mk).some(x => letters(x).startsWith(letters(R.tozeret_nm)));
+  check(c, "identity.make", E(R.tozeret_nm) || !E(mk) && (!/^(active|inactive)/.test(X.primary || "") || same), mk, R.tozeret_nm, wholeNm ? `cut in the register: ${cutNm}` : "");
   // the car's name at the top carries the maker whenever the register names one (26.10: a card titled "EX5" alone)
   check(c, "identity.title_make", E(R.tozeret_nm) || !E(mk) && sp(P.head.title).toUpperCase().includes(sp(mk).toUpperCase()), P.head.title, `${mk || "(maker missing)"} in the title`, `tozeret_nm=${R.tozeret_nm || ""}`);
   oneOf("identity.model", spec("דגם"), Ws.map(w => pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)), sp, `kinuy=${R.kinuy_mishari || ""} degem_nm=${R.degem_nm || ""}`);
@@ -1604,8 +1610,8 @@ function compare(c, X, P) {
     const on = v => { v = String(v ?? ""); return [...(/^\d{4}-?\d{2}-?\d{2}/.test(v) ? [fd(v)] : []), ...(v.match(/\d\d\/\d\d\/\d{4}/g) || [])]; }, rowsD = [...Object.entries(X.sets).filter(([k]) => k !== "tag").flatMap(([, r]) => r || []), ...((X.catRec || {}).rows || []), ...((X.catRec || {}).x || []), ...(RECALL_LIST || []).filter(r => openIds.includes(String(r.RECALL_ID).trim()))];
     const holds = new Set([...rowsD.flatMap(r => Object.values(r).flatMap(on)), ...(stl ? stl.to.flatMap(on) : []), reachTo, `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`]), lone = [...new Set(all.match(/(?<![\d/])\d\d\/\d\d\/\d{4}/g) || [])].filter(x => !holds.has(x));
     if (whole && (X.catRec !== undefined || E(R.tozeret_cd) || E(R.degem_cd))) check(c, "dates.known", !lone.length, lone.join(" / ") || "(all known)", "(a date of the car's rows, a recall or a settlement)", "");
-    // the tag's own date is personal: counted, never printed
-    const tg = (X.sets.tag || [])[0], tk = tg && Object.keys(tg).find(k => /HAFAKAT/i.test(k)); if (tg && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.date", sp(FC.text).includes("התג הונפק" + (tk && !E(tg[tk]) ? ` ב-${fd(tg[tk])}.` : ".")), "", "", "", true); }
+    // the tag's own date is personal: counted, never printed; of two tags the newer one is told
+    const tk = Object.keys((X.sets.tag || [])[0] || {}).find(k => /HAFAKAT/i.test(k)), tg = [...(X.sets.tag || [])].sort((a, b) => N(String(b[tk] ?? "").replace(/\D/g, "").slice(0, 8)) - N(String(a[tk] ?? "").replace(/\D/g, "").slice(0, 8)))[0]; if (tg && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.date", sp(FC.text).includes("התג הונפק" + (tk && !E(tg[tk]) ? ` ב-${fd(tg[tk])}.` : ".")), "", "", "", true); }
   // "מה נבדק": the whole list with its ticks, in its order. A row that sends to the importer about a model recall is held against the recall list apart
   { const ck = noBuy ? null : cardOf(P, "buy", /^מה נבדק/), rec = t => /^ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(t), MK = ["shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"], thin = imp || E(R.tozeret_cd) || E(R.degem_cd), st = (cardOf(P, "recalls", /הסדר פשרה/) || {stl: []}).stl.length;
     if (ck && whole && stl) { const sh = ck.items.map((t, i) => (ck.marks[i] === "ok" ? "✓ " : "! ") + t).filter(t => !rec(t.slice(2)));
@@ -1640,9 +1646,9 @@ function compare(c, X, P) {
     if (md.length) check(c, "specs.borrowed_row", md.every(t => nW.some(x => t === x || t.startsWith(x + " (רכב "))), md.join(" | "), nW.join(" or "), ""); }
   // the next service: the interval's next multiple after the km of the last test
   { const nm = [R.tozeret_nm, R.kinuy_mishari, R.degem_nm].join(" "), typ = String(R.sug_rechev_nm || ""), biz = /משא|מסחרי|אוטובוס|מונית|טנדר/.test(typ) && !/פרטי/.test(typ) || /TRANSPORTER|CADDY|CRAFTER|AMAROK|טרנספורטר|קאדי|קראפטר|אמארוק/i.test(nm);
-    const ex = biz ? "" : /טויוטה/.test(R.tozeret_nm || "") ? (/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i.test(nm) ? "10,000 ק״מ או חצי שנה" : "15,000 ק״מ או שנה") : /סקודה|סיאט|פולקס|אאודי|קופרה/.test(R.tozeret_nm || "") ? "15,000 ק״מ" : null;
+    const ex = biz || /^(heavy|inactive2)$/.test(X.primary) ? "" : /טויוטה/.test(R.tozeret_nm || "") ? (/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i.test(nm) ? "10,000 ק״מ או חצי שנה" : "15,000 ק״מ או שנה") : /סקודה|סיאט|פולקס|אודי|קופרה/.test(R.tozeret_nm || "") ? "15,000 ק״מ" : null;
     const at = FX ? (cardOf(P, "overview", /^טיפול תקופתי$/) || {val: ""}).val : (((cardOf(P, "buy", /^מרווח טיפולים$/) || {text: ""}).text.match(/^כל ([\d,]+ ק״מ(?: או (?:חצי )?שנה)?)/) || [])[1] || "");
-    if (ex !== null && !cancelled && (P.tabs.buy || FX)) check(c, "service.interval", at === ex, at || "(not said)", ex || "(not said: a commercial vehicle)", ""); }
+    if (ex !== null && !cancelled && (P.tabs.buy || FX)) check(c, "service.interval", at === ex, at || "(not said)", ex || "(not said: a commercial vehicle, or a register with no model code)", ""); }
   { const s = FX && cardOf(P, "overview", /^טיפול תקופתי$/), iv = s ? N(dig((s.val.match(/^([\d,]+) ק״מ/) || [])[1])) : 0, km = kmMine(R).km, m = s && s.text.match(/לפי הק״מ בטסט האחרון \(([\d,]+)\) הטיפול הבא הוא סביב ([\d,]+) ק״מ/);
     if (s) { const ex = iv && km ? `${fmt(km)}: ${fmt((Math.floor(km / iv) + 1) * iv)}` : ""; check(c, "service.next", (m ? `${m[1]}: ${m[2]}` : "") === ex, m ? `${m[1]}: ${m[2]}` : "(not said)", ex || "(not said)", `every ${s.val}`); } }
   if (!FX && !cancelled) { const card = cardOf(P, "buy", /^מרווח טיפולים$/), txt = [sp(FC.text), card ? sp(card.text) : ""], km = kmMine(R).km, iv = N(dig((sp(FC.text).match(/טיפול תקופתי: כל ([\d,]+) ק״מ/) || (card ? sp(card.text) : "").match(/^כל ([\d,]+) ק״מ/) || [])[1])) || 0;
