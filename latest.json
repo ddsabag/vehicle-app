@@ -1,7 +1,7 @@
 {
  "v": 1,
- "d": "2026-12-24",
- "seed": "20261224",
+ "d": "2026-12-25",
+ "seed": "20261225",
  "cars": 40,
  "sampled": 40,
  "mism": 0,
@@ -17,11 +17,11 @@
    0
   ],
   "counts.model_year_active": [
-   6,
+   8,
    0
   ],
   "fee.borrowed_note": [
-   25,
+   28,
    0
   ],
   "fee.licence": [
@@ -121,7 +121,7 @@
    0
   ],
   "owners.durations": [
-   9,
+   10,
    0
   ],
   "owners.first_owner": [
@@ -137,7 +137,7 @@
    0
   ],
   "owners.insight_company_now": [
-   9,
+   10,
    0
   ],
   "owners.insight_dealer_now": [
@@ -145,27 +145,27 @@
    0
   ],
   "owners.insight_lease": [
-   9,
+   10,
    0
   ],
   "owners.insight_new_dealer": [
-   9,
+   10,
    0
   ],
   "owners.insight_rental": [
-   9,
+   10,
    0
   ],
   "owners.insight_short_lease": [
-   9,
+   10,
    0
   ],
   "owners.insight_was_dealer": [
-   9,
+   10,
    0
   ],
   "owners.now_line": [
-   9,
+   10,
    0
   ],
   "owners.timeline": [
@@ -189,7 +189,7 @@
    0
   ],
   "recalls.checked_unlisted": [
-   30,
+   27,
    0
   ],
   "recalls.checks_unlisted": [
@@ -201,19 +201,19 @@
    0
   ],
   "recalls.line_honest": [
-   36,
+   33,
    0
   ],
   "recalls.model_count": [
-   33,
+   32,
    0
   ],
   "recalls.model_extra": [
-   33,
+   32,
    0
   ],
   "recalls.model_fits": [
-   12,
+   22,
    0
   ],
   "recalls.model_missing": [
@@ -229,15 +229,15 @@
    0
   ],
   "recalls.pending_after_road": [
-   11,
+   19,
    0
   ],
   "recalls.pending_banner": [
-   33,
+   32,
    0
   ],
   "recalls.pending_listed": [
-   12,
+   22,
    0
   ],
   "recalls.tab_shown": [
@@ -249,15 +249,15 @@
    0
   ],
   "recalls.thin_line": [
-   29,
+   30,
    0
   ],
   "recalls.thin_rows": [
-   36,
+   33,
    0
   ],
   "recalls.transfer_possible": [
-   12,
+   7,
    0
   ],
   "road.first_date": [
@@ -273,11 +273,11 @@
    0
   ],
   "settlements.import_line": [
-   1,
+   2,
    0
   ],
   "settlements.scope": [
-   4,
+   5,
    0
   ],
   "specs.axles": [
@@ -397,7 +397,7 @@
    0
   ],
   "status.heavy_weight": [
-   1,
+   2,
    0
   ],
   "status.hold_insight": [
@@ -413,7 +413,7 @@
    0
   ],
   "status.import_type": [
-   1,
+   2,
    0
   ],
   "status.inactive_pill": [
@@ -469,19 +469,15 @@
    0
   ],
   "tow.hook": [
-   26,
+   25,
    0
   ],
   "tow.limits": [
-   39,
-   0
-  ],
-  "tow.trailer": [
-   1,
+   40,
    0
   ],
   "tow.year_note": [
-   39,
+   40,
    0
   ],
   "value.fallback": [
