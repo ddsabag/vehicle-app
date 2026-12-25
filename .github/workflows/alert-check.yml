@@ -80,7 +80,7 @@ jobs:
         run: node .github/scripts/site-data-truth.mjs --selftest && node .github/scripts/data-invariants.mjs --selftest
       - name: Catalogue rules self-test (a whole word that ends at 12 characters is not a cut; a flagged cut stays open until handled)
         run: node .github/scripts/catalog-rules.mjs --selftest
-      - name: Sizes job self-test (specs.mjs, models.yml: matching with the Dutch register, the published sizes, the check before anything is published, no licence plate leaves it, the sources page)
+      - name: "Sizes job self-test (specs.mjs, models.yml: matching with the Dutch register, the published sizes, the check before anything is published, no licence plate leaves it, the sources page)"
         run: node .github/scripts/specs.mjs --selftest
       - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
         run: node .github/scripts/trim-fix.mjs --selftest
