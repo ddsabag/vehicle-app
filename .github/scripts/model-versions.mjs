@@ -26,6 +26,11 @@ export const SPELLED = {
   "טויוטה|4-VAR3דלתות": "טויוטה|RAV4", "טויוטה|טויוטה 4 VAR": "טויוטה|RAV4", "טויוטה|קורולה טרה אוטו'": "טויוטה|COROLLA", "טויוטה|טויוטה קורולה ILG +": "טויוטה|COROLLA",
   "טויוטה|היילקס C\\D2X4": "טויוטה|HILUX", "טויוטה|היילקס C\\D2X4 מהודר": "טויוטה|HILUX",
   "BMW|116": "BMW|116I", "BMW|120": "BMW|120I",   // since 2025 the registry leaves out the I
+  "אאודי|SQ5 SPORTBACK": "אאודי|SQ5", "סיאט|FORMENTOR": "קופרה|FORMENTOR",
+  // names of 10 to 49 cars, by the same two ways
+  "אאודי|SPORTBACK": "אאודי|A3 SPORTBACK", "אופל|ASTRA H": "אופל|ASTRA", "ג'יפ|G CHEROKEE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRADN CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|גרנד צרוקי 5 דלת'": "ג'יפ|GRAND CHEROKEE",
+  "טויוטה|לנד קרוזר_קצר": "טויוטה|LAND CRUISER", "סובארו|EMPREZA B3": "סובארו|IMPREZA B3", "סובארו|FORESTER TORB0": "סובארו|FORESTER", "סובארו|אימפרזה 0061 TA": "סובארו|IMPREZA", "סוזוקי|SUPER BALENO": "סוזוקי|BALENO",
+  "סיאט|IBIZAA": "סיאט|IBIZA", "קיה|TORENTO": "קיה|SORENTO", "שברולט|CURZE": "שברולט|CRUZE",
 };
 const VERSIONS = {
   "אאודי|A3": /^(DESIGN|CABRIOLET)$/, "אאודי|A3 SPORTBACK": /^40$/, "אאודי|Q2": /^DESIGN$/, "אאודי|Q3": /^(SPORTBACK|SB)?([34][05])?(TFSI)?$/, "אאודי|Q5": /^(DESIGN|(SPORTBACK)?(40)?(TFSI)?)$/,
@@ -57,7 +62,8 @@ const ALSO = {
   // a page whose own name is one version of the model, or the name of the make
   "שברולט|MALIBU LT": ["MALIBU"], "פיאט|FIAT500 1.2": ["FIAT500", "FIAT500 1.4"], "BMW|118I": ["116I", "120I"], "BMW|X1 SDRIVE18I": ["X1 SDRIVE20I", "X1 XDRIVE25E"],
   "לקסוס|LEXUS NX350H": ["LEXUS NX300H", "LEXUS NX450PHEV", "LEXUS NX200T", "LEXUS NX300"], "BYD|BYD ATTO2 DM-I": ["BYD ATTO2"], "צ'רי|TIGGO7 PRO": ["TIGGO7"], "סיאט|CUPRA": ["קופרה|FORMENTOR", "קופרה|CUPRA LEON"],
-  "קיה|CEED": ["XCEED"],
+  // a car of its own whose name holds the page's name
+  "קיה|CEED": ["XCEED"], "סיאט|LEON": ["קופרה|CUPRA LEON"], "סיטרואן|C4": ["E-C4 X"], "אאודי|Q5": ["SQ5"],
 };
 /* an earlier car that had the name of today's model: its years and its scrapped cars say nothing of the car on sale, so the page leaves it out and says so.
    Keyed by the registry's maker and the model, as pages.mjs groups them */
