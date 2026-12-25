@@ -563,10 +563,11 @@ function licMine(tokef, test, td) {
 // a new car renews its licence by the fee alone (index.html firstTest, 24.12.2026): a private car is first tested three years after it went on the road, two when
 // the technical register gives a lease or rental origin or has no row for it; a taxi (a live public row), a commercial car and a used import keep the word
 // "test". Months are counted from the on-road month to the licence's own, and a licence that ends two months before that anniversary or later needs the test.
+// A car with a real test of its own already (tested early: 442 cars, 25.12.2026) keeps the word "test" too
 // -> {next: the month of the first licence that needs one, fleet}, or null when the word is "test"
 const FIRST = html.includes("function firstTest("), usedR = R => /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || ""));
 function feeMine(R, pubUse, L) {
-  const road = ym(R.moed_aliya_lakvish); if (!FIRST || !L || !road || sdR(R) !== "P" || pubUse || usedR(R) || L.near) return null;
+  const road = ym(R.moed_aliya_lakvish); if (!FIRST || !L || !road || sdR(R) !== "P" || pubUse || usedR(R) || L.near || testMine(R)) return null;
   const fleet = /השכר|החכר/.test(String(R.mkoriut_nm || "")), need = (fleet || E(R.rishum_rishon_dt) ? 24 : 36) - 2, at = (L.ex.getFullYear() - road.getFullYear()) * 12 + L.ex.getMonth() - road.getMonth();
   return at >= need ? null : {fleet, known: !E(R.rishum_rishon_dt), next: `${String(L.ex.getMonth() + 1).padStart(2, "0")}/${L.ex.getFullYear() + Math.ceil((need - at) / 12)}`};
 }
