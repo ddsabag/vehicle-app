@@ -94,6 +94,8 @@ jobs:
         run: node .github/scripts/model-versions.mjs --selftest
       - name: Release dates self-test (a branch that waited gets the day on which it goes up, in the sitemap, the corrected articles and the ledger of titles)
         run: node .github/scripts/release-dates.mjs --selftest
+      - name: Outside code has a fingerprint (every jsDelivr file that index.html runs, also in a worker)
+        run: node .github/scripts/sri.mjs --offline
       - name: Deep audit self-test (the plate scrub, quotes that must be on the page and in the rows, the encryption, truth:deep / ai:audit / ai:key)
         run: node .github/scripts/deep-audit.mjs --selftest
       - name: Diff review self-test (only lines the change touched, the month's cap, no key or an API error skips, the usage sealed)

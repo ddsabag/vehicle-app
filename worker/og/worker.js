@@ -189,7 +189,9 @@ export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' 'wa
   "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
   "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
 // worker-src, and blob: and 'wasm-unsafe-eval' in script-src: the readers of a photo and of a document run in a worker made from a blob, and the photo
-// reader's engine is WebAssembly in a file of the page's own memory (checked against its fingerprint in index.html, sealed()). /embed/ holds the box that other sites show in a frame of their own
+// reader's engine is WebAssembly in a file of the page's own memory (checked against its fingerprint in index.html, sealed()). With the policy in force on a
+// local copy the readers work in Chrome and today's Safari; the engine of iOS 15.4 does not know 'wasm-unsafe-eval' and stops the photo reader
+// (product, 25.12.2026). /embed/ holds the box that other sites show in a frame of their own
 // (embed/box): there the rule about frames is left out, so that enforcing the CSP will not blank the box on their pages (product, 24.12.2026)
 export const CSP_EMBED = CSP.replace(" frame-ancestors 'self';", "");
 export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
