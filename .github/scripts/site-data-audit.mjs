@@ -212,7 +212,8 @@ const MAKES = (OPTS.makes || "טויוטה יפן|יונדאי קוריאה|קי
 async function sample() {
   const cases = [], seen = new Set();
   if (LOCAL_MOCK && LOCAL_MOCK.plates) return LOCAL_MOCK.plates.map((x, i) => ({id: "c" + String(i + 1).padStart(3, "0"), plate: String(x.plate), from: x.from || "active", why: x.why || "local", drawn: !!x.drawn}));
-  const add = (plate, from, why) => { plate = String(plate || "").replace(/\D/g, ""); if (!plate || seen.has(plate)) return false; seen.add(plate); cases.push({id: "c" + String(cases.length + 1).padStart(3, "0"), plate, from, why, drawn: true}); return true; };
+  // a number of fewer than five digits is refused by the page on purpose: 7,196 vehicles of the 1930s to the 1950s, nearly all in the register of the older inactive ones (25.12.2026)
+  const add = (plate, from, why) => { plate = String(plate || "").replace(/\D/g, ""); if (!/^0*[1-9]\d{4,7}$/.test(plate) || seen.has(plate)) return false; seen.add(plate); cases.push({id: "c" + String(cases.length + 1).padStart(3, "0"), plate, from, why, drawn: true}); return true; };
   const act = SET("active").id;
   for (let i = 0; i < NACT; i++) {
     const y = 2005 + (i % 22), o = OWNS[Math.floor(i / 22) % OWNS.length], fu0 = FUELS[(i + Math.floor(i / 22)) % FUELS.length], fu = fu0.q ? {...fu0, q: HYB[i % HYB.length]} : fu0;
@@ -241,7 +242,7 @@ async function sample() {
     if (!(k in tots)) { tots[k] = 0; try { tots[k] = await count(s.id, null); } catch (e) { console.log(`sample ${k}: ${e.message}`); } }
     if (!tots[k]) continue;
     const j = nth[k] = (nth[k] ?? -1) + 1;
-    try { const p = await rowAt(s.id, null, null, pickOf(`r${k}${j}`, tots[k]), s.field); add(p, k, `${k} of ${tots[k]}`); } catch (e) { console.log(`sample ${k}: ${e.message}`); }
+    try { for (let t = 0; t < 3; t++) if (add(await rowAt(s.id, null, null, pickOf(`r${k}${j}${t ? "." + t : ""}`, tots[k]), s.field), k, `${k} of ${tots[k]}`)) break; } catch (e) { console.log(`sample ${k}: ${e.message}`); }
   }
   return cases;
 }
@@ -1418,7 +1419,9 @@ function compare(c, X, P) {
         if (EYE && hz && said.length) { const full = sp((line ? line.text : "") + " " + (P.tabs.recalls ? P.tabs.recalls.text : "")), W = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}, of = r => { const k = sp(r.SUG_TAKALA || ""), y = String(r.SHNAT_RECALL ?? "").trim(); return !k || k === "אחר" ? null : `${W[k] || k}|${y}`; };
           const seg = [...full.matchAll(/משנים קודמות(?:: לא ידוע אם הרכב נכלל ?| עשוי(?:ים)? לחול על שנת הייצור: )(.+?)\. (?:הריקול(?:ים)? עשוי|אף רכב)/g)].map(m => m[1]), told = seg.flatMap(t => [...t.matchAll(/(?:^|\), )(.+?) \(((?:19|20)\d\d(?:, (?:19|20)\d\d)*)(?=\))/g)].flatMap(m => m[2].split(", ").map(y => `${m[1]}|${y}`)));
           const okS = new Set([...known.map(x => x.r), ...catRows].filter(r => reach(r) === "nolist").map(of).filter(Boolean)), odd1 = told.filter(t => Object.values(W).concat(["כריות אוויר", "מנוע ומערכותיו", "בלמים", "היגוי ומתלים", "מערכת הדלק", "חגורות בטיחות", "מערכת העברת כוח", "אביזרים", "מערכת הפליטה", "מערכת הבטיחות", "מערכת יציבות"]).includes(t.split("|")[0]) && !okS.has(t));
-          const own1 = cnt(sure, known, yr), must1 = own1 ? sure.filter(x => fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !wait(known).has(recKey(x.r)) && !behind(x, known)).map(x => of(x.r)).filter(Boolean) : [], lost1 = seg.length ? [...new Set(must1)].filter(t => !told.includes(t)) : [];
+          const own1 = cnt(sure, known, yr), must1 = new Map();   // two batches of one defect are one recall, told with the year of one of them
+          if (own1 && seg.length) for (const x of sure) if (fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !wait(known).has(recKey(x.r)) && !behind(x, known)) must1.set(recKey(x.r), [...(must1.get(recKey(x.r)) || []), of(x.r)]);
+          const lost1 = [...must1.values()].filter(g => g.every(t => t && !told.includes(t))).map(g => g[0]);
           check(c, "recalls.nolist_faults", seg.length > 0 && !odd1.length && !lost1.length, seg.join(" / ").slice(0, 140) || "(not said)", odd1.length ? `not ${odd1.join(", ")}` : lost1.length ? `also ${lost1.join(", ")}` : "the kind of fault and the year of each", ""); }
         // the page lists a recall whose name I could not read as this car's: there may be more of them, so the number has no ceiling here
         const blind = pool2.some(p => p.used && p.x.k === "catalogue"), top = f => blind ? Infinity : cnt(all, [], f) + more(f);
