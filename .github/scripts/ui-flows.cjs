@@ -360,6 +360,26 @@ const JOURNEYS = [
     }, (m, c) => c.left < 0 ? `no car to open in the middle of ${n}` : m.screen === "car" || `a car from the middle of ${n}: ${m.screen}`],
     [`${n}-back`, back, (m, c) => m.screen === (n === "checked" ? "sub" : n) && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left) || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
   ]) },
+  // Back from a check that is still on its way, or from the message that it failed: the screen it was started from comes back, where it was left, and the late
+  // answer opens nothing over it. Until 25.12.2026 Back led home from every list, out of the website from the home page, and a car that was pressed in a checked
+  // list opened by itself seconds
+  // later. The saved cars were read today, so none of them is already in the page's memory, and each screen has a visit of its own for the same reason
+  ...["search", "cars", "alerts", "checked"].map((n) => {
+    const scr = { search: "home", checked: "sub" }[n] || n, stands = (m, c) => m.screen === scr && !m.loading && !m.msg && !m.carOn && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left);
+    // each press takes a car that was not pressed yet: the page keeps the answers it already has
+    const press = async (p, c) => { const [y, got] = await p.evaluate((used) => { scrollTo(0, 160); const b = [...document.querySelectorAll("#out [data-open]")].find((e) => e.getClientRects().length && !used.includes(e.dataset.open)), y = Math.round(scrollY), got = b && b.dataset.open; if (b) b.click(); return [b ? y : -1, got]; }, c.used || []);
+      c.left = y; c.used = [...(c.used || []), got];
+      c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse); };   // as in list-place
+    return { name: `slow-back-${n}`, only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
+      n === "checked" ? [n, async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
+        await p.waitForFunction((k) => document.querySelectorAll("#bulkOut [data-open]").length === k && !document.querySelector("#bulkOut [role=status]"), MANY.length, { timeout: 20000 }).catch(() => {}); }, (m) => m.screen === "sub" || n]
+        : [n, nav(n), (m) => m.screen === scr || n],
+      [`${n}-slow`, async (p, c) => { c.net.hold = 1800; await press(p, c); c.mid = await p.waitForSelector("#out .msg[aria-busy]", { timeout: 1500 }).then(() => p.waitForTimeout(500)).then(() => p.evaluate(() => !!document.querySelector("#out .msg[aria-busy]")), () => false); await back(p, c); },
+        (m, c) => c.left >= 0 && c.mid && stands(m, c) || `Back while a car pressed in ${n} is on its way (${c.mid}) should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y}${m.loading ? ", still loading" : ""}`],
+      [`${n}-late`, async (p, c) => { await p.waitForTimeout(3200); c.net.hold = 0; }, (m, c) => stands(m, c) || `the late answer should open nothing over ${n}, got ${m.screen} ${m.carPlate || ""} at ${m.y}`],
+      [`${n}-failed`, async (p, c) => { c.net.gov = "500"; await press(p, c); c.mid = await p.waitForSelector("#out .msg.err", { timeout: 20000 }).then((e) => e.innerText(), () => ""); c.net.gov = ""; await back(p, c); },
+        (m, c) => /לא עונים כרגע/.test(c.mid) && stands(m, c) || `Back from the message that a check failed ("${String(c.mid).slice(0, 40)}") should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y} "${m.msg.slice(0, 40)}"`],
+    ] }; }),
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
   { name: "plus", steps: [
     ["check", check(), isCar()],
@@ -534,6 +554,10 @@ const JOURNEYS = [
       async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
     ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
     ["its-recalls", tap("#out .aitem.warn [data-aitem]"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
+    // a recall of last year that the list does not hold is not a new one, and the home page counts what the bell counts (data, 25.12.2026)
+    ["not-new", async (p, c) => { await p.evaluate(() => { catMetaV = { ...(catMetaV || {}), recIn: [1] }; const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[2, new Date().getFullYear() - 1]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול לדגם/.test(t) || `a recall of last year should not be called new, the card says "${t}"`; }],
+    ["not-new-home", nav("search"), async (m, c) => { const [card, rail] = await c.page.evaluate(() => [(document.querySelector("#out .attn") || {}).textContent || "", [...document.querySelectorAll(".hrail .hr-row small")].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(" | ")]); return !card && (!rail || /ייתכן ריקול לדגם/.test(rail)) || `the home page should count no alert, and its list should say the same as "הרכבים שלי" (card "${card.slice(0, 80)}", list "${rail}")`; }],
   ] },
   { name: "offline", once: true, steps: [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],
@@ -795,8 +819,9 @@ async function openCtx(browser, dev, theme, stateName, J) {
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
   // a journey's remote switches (flags branch, flags.json); without J.flags the file is unreachable and every switch is off, as on a failed fetch
   if (J && J.flags) await ctx.route(/raw\.githubusercontent\.com\/ddsabag\/vehicle-app\/flags\/flags\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(J.flags) }));
-  const net = { offline: false };   // a mocked answer would still arrive with the context offline, so the mock stops answering too
-  await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : govRoute(r, J && J.gov)));
+  // a mocked answer would still arrive with the context offline, so the mock stops answering too; hold: a slow line, each answer waits that long; gov: the error journeys' answers, for a part of a journey
+  const net = { offline: false, hold: 0, gov: "" }, answer = (r) => govRoute(r, net.gov || J && J.gov);
+  await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : net.hold ? new Promise((ok) => setTimeout(ok, net.hold)).then(() => answer(r)).catch(() => {}) : answer(r)));
   // an old browser tool (see --engine webkit above) does not know the serviceWorkers option, so there the page's own call registers nothing
   if (ENGINE === "webkit") await ctx.addInitScript(() => { try { navigator.serviceWorker.register = () => new Promise(() => {}); } catch {} });
   await ctx.addInitScript(({ ls, app, bridge, quiet }) => {
