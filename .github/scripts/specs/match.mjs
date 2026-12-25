@@ -71,8 +71,8 @@ export function answer(r, but = 0) {
     const one = f === "e" ? R => band(R, f, FIELDS.e) : R => pick(R, f, T);
     if ((v = good(f, f === "e" ? one(N) : pick(N, f), .8, 3))) k = 1;
     if (!k && b && !but && (v = good(f, one(F2), .9, 3))) k = 2;
-    // our register's gross weight is now and then the empty one (a Mazda 3 of 2011: 1,277 kg), so no car there wears it: the cars of the name with that engine and body say the weight
-    if (!k && f === "e" && (but || !N.length)) { const p = one(same.filter(x => Math.abs(x.y - r.y) <= 1 && !(but && x.t === r.t))); if (p && p.n >= 10 && p.share >= .9 && (but || (r.t && r.t < 1.2 * p.v))) { v = p.v; k = 3; } }
+    // our register's gross weight is now and then the empty one (a Mazda 3 of 2011: 1,277 kg), so no car there wears it and theirs is far higher: the cars of the name with that engine and body say the weight
+    if (!k && f === "e" && (but || !N.length)) { const S = same.filter(x => Math.abs(x.y - r.y) <= 1 && !(but && x.t === r.t)), p = one(S), g = pick(S, "t", 60); if (p && p.n >= 10 && p.share >= .9 && (but || (r.t && r.t < .85 * g.v && r.t < 1.2 * p.v))) { v = p.v; k = 3; } }
     if (!k && "lwhb".includes(f)) {
       if (b && f === "b") { v = b; k = 2; }
       for (const d of [1, 2, 3]) if (!k && b) { const p = pick(G.filter(x => Math.abs(x.y - r.y) <= d), f, T); if (p && p.n >= 5) { if (p.share >= .95) { v = p.v; k = 3; } break; } }

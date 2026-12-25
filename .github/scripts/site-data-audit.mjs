@@ -291,6 +291,17 @@ const catCdOf = cd => String(N(cd) || String(cd || "").trim());
 async function catMetaMine() { if (CAT_META === undefined) CAT_META = await catJson("meta.json"); return CAT_META; }
 async function catRecMine(cd) { cd = catCdOf(cd); if (!CAT_R.has(cd)) CAT_R.set(cd, await catJson(`r/${cd}.json`)); return CAT_R.get(cd); }
 
+/* our own file of sizes and official figures (specs/<maker code>.json, from 1.2027), read a second time: the one on the site as the page takes it, else the checkout's */
+const SPECS_ON = html.includes("const specFile ="), SPEC_F = new Map();
+async function specFileMine(cd) { cd = catCdOf(cd); if (!SPEC_F.has(cd)) { let j = null;
+  if (!LOCAL_MOCK) try { const r = await fetch(`https://luchit.app/specs/${cd}.json`, {signal: AbortSignal.timeout(20000)}); if (r.ok) j = await r.json(); } catch {}
+  if (!j) try { j = JSON.parse(fs.readFileSync(`specs/${cd}.json`, "utf8")); } catch {}
+  SPEC_F.set(cd, j); } return SPEC_F.get(cd); }
+/* the row of this car's version beside one of its model rows: type and model code, its own year or else the nearest of two years around (of two as near, the later) */
+function specRowMine(X, R, w) { const j = X.spec, y = N(R.shnat_yitzur), g = N(R.degem_cd); if (!j || !w || !Object.keys(w).length || !y || isNaN(g)) return null;
+  const m = j.m[(E(R.sug_degem) ? String(w.sug_degem || "P") : String(R.sug_degem)).trim().toUpperCase() + g]; if (!m) return null;
+  for (const d of [0, 1, -1, 2, -2]) if (m[y + d] !== undefined) { const a = j.rows[m[y + d]]; return Object.fromEntries(j.f.map((k, i) => [k, a[i]])); } return null; }
+
 async function raw(c, look = 0) {   // look: which ask of the same car this is (another limit each time, so that no answer kept on the way is given twice)
   const out = {sets: {}, errs: {}};
   const read = async k => { const r = await rowsByPlate(SET(k), c.plate, look); out.sets[k] = r.rows; if (r.err) out.errs[k] = r.err; };
@@ -322,7 +333,7 @@ async function raw(c, look = 0) {   // look: which ask of the same car this is (
   if (!E(R.tozeret_cd) && !E(R.degem_cd)) {
     for (const k of ["wltp", "price"]) { const r = await modelRowsMine(MODEL[k], R, look); out[k] = r.rows; if (r.err) out.errs["model." + k] = r.err; }
     if (!E(R.kinuy_mishari) && isN(R.shnat_yitzur) && (fnv(c.id + "k") % 3 === 0 || c.from !== "active")) { try { out.cohort = await count(SET("active").id, {kinuy_mishari: R.kinuy_mishari, shnat_yitzur: N(R.shnat_yitzur)}); } catch {} }
-    out.catRec = await catRecMine(R.tozeret_cd);
+    out.catRec = await catRecMine(R.tozeret_cd); if (SPECS_ON) out.spec = await specFileMine(R.tozeret_cd);
   } else { out.wltp = []; out.price = []; }
   out.catMeta = await catMetaMine();
   return out;
@@ -1482,7 +1493,8 @@ function compare(c, X, P) {
     if (hk && shown !== "ban") check(c, "tow.hook", hk.none ? /^לא מותקן וו גרירה/.test(card.hook) : /^מותקן וו גרירה/.test(card.hook), card.hook, hk.none ? "לא מותקן וו גרירה" : "מותקן וו גרירה " + hk.text, `${hk.k}=${hk.text}`); }
   // specs and weights: the register's own value first where the app reads it first, else the model row's; 0 is no value
   { const kg = (lab, key, ownV, mf) => oneOf("specs." + key, spec(lab), Ws.map(w => mf ? firstPosE(ownV, w[mf]) : firstPosE(ownV)), numS, E(ownV) ? "" : `register value=${ownV}`);   // field names stay one word (site-data-truth.mjs reads them)
-    kg("משקל כולל מותר", "weight_total", R.mishkal_kolel, "mishkal_kolel"); kg("משקל עצמי", "weight_own", R.mishkal_azmi, null); kg("כושר העמסה", "load", R.mishkal_mitan_harama, null);
+    // a total weight that is hardly more than the car's own (our specs file) is the empty weight written in its place: it is not told
+    oneOf("specs.weight_total", spec("משקל כולל מותר"), Ws.map(w => { const t = firstPosE(R.mishkal_kolel, w.mishkal_kolel), own = (specRowMine(X, R, w) || {}).e; return own > 0 && N(t) < 1.12 * own ? "" : t; }), numS, E(R.mishkal_kolel) ? "" : `register value=${R.mishkal_kolel}`); kg("משקל עצמי", "weight_own", R.mishkal_azmi, null); kg("כושר העמסה", "load", R.mishkal_mitan_harama, null);
     for (const [k, lab, x] of [["front", "צמיג קדמי", pickE(R.zmig_kidmi, R.mida_zmig_kidmi)], ["rear", "צמיג אחורי", pickE(R.zmig_ahori, R.mida_zmig_ahori)]])
       check(c, "specs.tyre_" + k, sp(spec(lab)).toUpperCase() === tyreR(x || ""), spec(lab), tyreR(x || ""), E(x) || tyreR(x) === sp(x) ? "" : `typed "${sp(x)}"`);
     oneOf("specs.power", spec("כוח"), Ws.map(w => posV(w.koah_sus) ? w.koah_sus : posV(R.hespek) && N(R.hespek) >= 1 ? Math.round(N(R.hespek) * 10) / 10 : ""), numS, E(R.hespek) ? "" : `hespek=${R.hespek}`);
@@ -1533,11 +1545,14 @@ function compare(c, X, P) {
       // and the number over the note, worked out a second time (12/2026): the model's official grams into litres (23.2 g/km a petrol litre per 100 km, 26.4 a
       // diesel one), an electric car by its total weight, nothing for a plug-in. The older figure is measured by an easier test and reads 16.5% low: where the
       // note says it was brought to today's scale ("מותאם לשיטת המדידה") it is 24 g more, for a diesel a quarter more, up to model year 2021; without the words, as it is
-      { const co = spec("צריכה (הערכה)"), nt = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^(?:הערכה )?לפי (?:נתון הפליטה (?:הרשמי )?של הדגם|נתוני הדגם|משקל הרכב)/.test(t)) || "", el = /קוט״ש/.test(co);
-        check(c, "specs.consumption_note", co ? (el ? /נתוני הדגם|משקל הרכב/ : /נתון הפליטה/).test(nt) : !nt, nt.slice(0, 60) || "(no note)", co ? "what the estimate rests on" : "(no estimate, no note)", ""); }
+      { const co = spec("צריכה (הערכה)"), nt = (P.tabs.specs || {cards: []}).cards.flatMap(x => x.notes).find(t => /^(?:הערכה )?לפי (?:נתון הפליטה (?:הרשמי )?של הדגם|נתוני הדגם|משקל הרכב|המדידה הרשמית באירופה)/.test(t)) || "", el = /קוט״ש/.test(co);
+        // an electric car's figure is the official one of its version where our specs file has it, and is told so; else it goes by the weight, and says that
+        const own = [...new Set(Ws.map(w => (specRowMine(X, R, w) || {}).k > 0))], want = !el ? [/נתון הפליטה/] : own.map(b => b ? /המדידה הרשמית באירופה \(WLTP\)/ : /נתוני הדגם|משקל הרכב/);
+        check(c, "specs.consumption_note", co ? want.some(r => r.test(nt)) : !nt, nt.slice(0, 60) || "(no note)", co ? "what the estimate rests on" + (el ? own.map(b => b ? " (official)" : " (weight)").join(" or") : "") : "(no estimate, no note)", ""); }
       const cons = spec("צריכה (הערכה)"), adj = /מותאם לשיטת המדידה/.test(n || ""), says = /ק״מ לליטר/.test(cons);
       oneOf("specs.consumption", cons, Ws.map(w => { const fuel = String(pickE(R.sug_delek_nm, w.delek_nm) || ""), tech = String(w.technologiat_hanaa_nm || R.technologiat_hanaa_nm || "").toUpperCase(), kg = N(w.mishkal_kolel), dsl = /דיזל|סולר/.test(fuel);
         // by the model's weight; with none, a middling figure for a car alone (a scooter takes a quarter of it, a bus seven times as much)
+        const off = evR(fuel) && (specRowMine(X, R, w) || {}).k; if (off > 0) return `${off} קוט״ש ל-100 ק״מ`;
         if (evR(fuel)) { const carR = /^(active|inactive)$/.test(X.primary || "") || X.primary === "import" && /פרטי|אחוד/.test(R.sug_rechev_nm || "");
           return posV(w.mishkal_kolel) ? `${[[1900, 14], [2300, 16], [2700, 19], [4000, 21], [Infinity, 33]].find(([to]) => kg < to)[1]} קוט״ש ל-100 ק״מ` : carR ? "17 קוט״ש ל-100 ק״מ" : ""; }
         if (!tech.includes("חשמלי") && (/PLUG|פלאג|נטען/.test(tech) || !tech && /חשמל\//.test(String(R.sug_delek_nm || "")))) return "";

@@ -2093,7 +2093,10 @@ const specCo2 = D => firstPos(D.w.CO2_WLTP, D.w.kamut_CO2) ?? (fuelKind(D) === "
 // horsepower is the model row's koah_sus, or a motorcycle's own hespek. That one has no stated unit, and it is horsepower too (24.12.2026, 343
 // motorcycles: 47.46 in many rows is exactly the 35 kW of the A2 licence, a Yamaha R1 has 182); a few rows hold 0.36-0.82, which is no figure
 const specPower = D => posN(D.w.koah_sus) ? {v: D.w.koah_sus, u: "כ״ס"} : num(D.v.hespek) >= 1 ? {v: Math.round(num(D.v.hespek) * 10) / 10, u: "כ״ס"} : null;
-const specWeight = D => firstPos(D.v.mishkal_kolel, D.w.mishkal_kolel);
+// the ministry's total weight is now and then the empty one (a Mazda 3 of 2011: 1,277 kg; about 42,000 cars): where the car's own weight in our specs file shows it, it is not told as the total
+const specWeight = D => { const t = firstPos(D.v.mishkal_kolel, D.w.mishkal_kolel), own = (specOf(D) || {}).e; return own > 0 && num(t) < 1.12 * own ? undefined : t; };
+// what the car may carry besides its driver, kg: the total weight less the car ready to drive and 75 kg. Under 200 one of the two is not this car's
+const payloadOf = D => { const own = (specOf(D) || {}).e, p = own > 0 ? num(specWeight(D)) - own - 75 : 0; return p >= 200 ? p : 0; };
 const specDrive = D => [D.v.hanaa_nm, D.w.hanaa_nm].find(x => !empty(x) && !/לא ידוע/.test(x));
 const specSeats = D => firstPos(D.w.mispar_moshavim, D.v.mispar_mekomot);
 const specAirbags = D => firstPos(D.w.mispar_kariot_avir);
@@ -2357,15 +2360,15 @@ const FEE_TABLE = {                // private car licence fee by price group, fr
 };
 const FEE_SOURCE = "https://www.gov.il/BlobFolder/policy/car_fees_2026/he/%D7%93%D7%A3%20%D7%90%D7%92%D7%A8%D7%95%D7%AA%20%2001.04.2026.pdf";
 const kmlUnit = () => setting("fuelUnit", "l100") === "kml";
-/* Electric cars: the MoT data has no energy consumption, so it is estimated from the car's gross weight
+/* Electric cars: the MoT data has no energy consumption. The official one comes from our specs file (specOf); a version it does not hold is estimated from the car's gross weight
    (real-world mixed driving: small 14, family 16, SUV 19, large 21 kWh/100 km). Prices: regulated home
    tariff with VAT, updated each January and July (63.52 agorot from 1 July 2026, 64.64 from 1 January 2027,
    midnight in Israel), and a typical public DC fast-charging price. */
 const ELEC = {home: Date.now() < Date.UTC(2026, 11, 31, 22) ? 0.64 : 0.65, fastDc: 2.0};
-// kWh per 100 km by the model's weight, or a middling 17 for a car whose weight is not known. For cars alone: an electric scooter takes about 5 and a city bus 115, so a two-wheeler, a
+// kWh per 100 km: the official figure of the car's own version (WLTP, at the socket) where the Dutch register has it, else by the model's weight, or a middling 17 for a car whose weight is not known. For cars alone: an electric scooter takes about 5 and a city bus 115, so a two-wheeler, a
 // heavy vehicle and a tractor get no figure (25.12.2026: every electric two-wheeler and bus read 17). From 4 tonnes up it is 27 to 40 (Escalade IQ, Hummer EV)
-const evKwh100 = D => { const w = num(D.w.mishkal_kolel), k = (D.primary || {}).key;
-  return w > 0 ? w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : w < 4000 ? 21 : 33 : !k || k === "active" || k === "inactive" || k === "import" && /פרטי|אחוד/.test(D.v.sug_rechev_nm) ? 17 : 0; };
+const evKwh100 = D => { const w = num(D.w.mishkal_kolel), k = (D.primary || {}).key, own = (specOf(D) || {}).k;
+  return own > 0 ? own : w > 0 ? w < 1900 ? 14 : w < 2300 ? 16 : w < 2700 ? 19 : w < 4000 ? 21 : 33 : !k || k === "active" || k === "inactive" || k === "import" && /פרטי|אחוד/.test(D.v.sug_rechev_nm) ? 17 : 0; };
 /* Tax Authority 2026 figures (monthly deductions booklet, January 2026): 2.48% a month, price cap,
    green reductions (temporary order to 31.12.2028). CPI: yearly change, Dec to Dec, for indexing the
    registration-year price; approximate, the official calculator is the binding figure. */
@@ -2412,7 +2415,7 @@ function costs(D){
     if (price > 0) { c.fuelPrice = price; c.fuelYear = c.litres * price; c.fuelMonth = setting(kind === "diesel" ? "dieselPrice" : "fuelPrice", "") ? "" : fuelLive && fuelLive.month || "2026-10"; }
   }
   if (kind === "ev" && (c.kwh100 = evKwh100(D))) {
-    c.kwhYear = c.kwh100 * kmYear / 100;
+    c.kwhYear = c.kwh100 * kmYear / 100; c.kwhOwn = !!((specOf(D) || {}).k > 0);
     c.elecPrice = num(setting("elecPrice", String(ELEC.home))) || ELEC.home;
     c.fuelYear = c.kwhYear * c.elecPrice;
   }
@@ -3101,6 +3104,22 @@ function catMeta(){
 // a maker's code is a number: anything else (an address typed by hand) must not reach the file path built from it
 const catCd = cd => { const n = num(cd); return Number.isInteger(n) && n > 0 ? String(n) : ""; };
 const catFile = (url, key, map) => { if (!map.has(key)) map.set(key, withTimeout(cachedJson([url]).catch(() => null), CAT_TIMEOUT).then(j => { if (!j) map.delete(key); return j; })); return map.get(key); };
+/* What the ministry's registers do not say of a car: its size, empty weight, top speed, cylinders, the official electric range and consumption, 0-100. One small file of ours a maker code
+   (specs/, built every month by .github/scripts/specs.mjs out of the Dutch vehicle register and the makers' published figures; the sources: sources/). It is asked for together with the
+   model's rows; a file that is late or missing costs the car these lines and nothing else */
+const SPECS = new Map(), SPEC_WAIT = 1500;
+const specFile = cd => { cd = catCd(cd); const u = `specs/${cd}.json`; if (cd && !SPECS.has(cd)) SPECS.set(cd, cachedJson([SITE + u, u]).catch(() => null).then(j => { if (j && j.m && j.rows) return j; SPECS.delete(cd); return null; })); return SPECS.get(cd) || Promise.resolve(null); };
+/* the row of the car's own version: type and model code, and its model year or the nearest one within two years (a year the file does not hold yet). Only beside a row of the ministry's
+   model list: a two-wheeler's codes are another list's and may be a car's */
+async function specRead(v, w){
+  const y = num(v.shnat_yitzur), dg = num(v.degem_cd); if (!w || !Object.keys(w).length || isNaN(y) || isNaN(dg)) return null;
+  const j = await withTimeout(specFile(v.tozeret_cd), SPEC_WAIT), m = j && j.m[String(empty(v.sug_degem) ? w.sug_degem || "P" : v.sug_degem).trim().toUpperCase() + dg]; if (!m) return null;
+  const at = Object.keys(m).map(Number).sort((a, b) => Math.abs(a - y) - Math.abs(b - y) || b - a)[0]; if (!(Math.abs(at - y) <= 2)) return null;
+  return Object.fromEntries(j.f.map((f, i) => [f, j.rows[m[at]][i]]));
+}
+/* {l, w, h, b} length, width without mirrors, height, wheelbase, cm; e weight ready to drive, without a driver, kg; v top speed, km/h; z cylinders; r official electric range, km; k official
+   consumption, kWh per 100 km (all-electric cars alone); a 0-100 km/h in seconds, am 1 = a maker's figure, 0 = reckoned. 0 in a field = the sources do not say or do not agree: no line. null: nothing */
+const specOf = D => D.spec || null;
 /* the maker's index: its model names, which file holds each, and the file of each model code */
 const catIndex = cd => (cd = catCd(cd)) ? catFile(`${CAT_BASE}c/${cd}.json`, cd, CAT_ROWS).then(j => j && j.models && j.cols ? j : null) : Promise.resolve(null);
 /* the catalogue rows of one maker's model files, shaped like the ministry's WLTP records (plus mehir, shem_yevuan, mispar_rechavim_pailim / le_pailim) */
@@ -3491,7 +3510,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     if (s.key === "recall" && !res.recall.err && !res.recall.rows.length) recEmpty = recallListEmpty();   // the list's own total, asked alongside the other registers
     // the model data needs only the maker and model codes of the first vehicle record: start it now (same requests, shared through DS_CACHE) instead of after every dataset has answered
     const r0 = s.role === "main" && res[s.key].rows[0];
-    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; fetchModelData(r0, signal, list, lists).catch(() => {}); }
+    if (r0 && !empty(r0.tozeret_cd) && !empty(r0.degem_cd) && !one.warm) { one.warm = true; if (!list) specFile(r0.tozeret_cd); fetchModelData(r0, signal, list, lists).catch(() => {}); }
   };
   const activeP = one(PLATE_SETS.find(s => s.key === "active"));
   const rest = PLATE_SETS.filter(s => s.key !== "active" && !isRare(s)).map(one);
@@ -3594,6 +3613,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length};   // both history registers answered, and neither holds the car
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
+  if (!list) D.spec = await specRead(v, w).catch(() => null);
   D.cost = costs(D);
   return D;
 }
@@ -5682,7 +5702,7 @@ function tabSpecs(D){
     ["כוח", pw ? unit(pw.v, pw.u) : ""], ["תיבת הילוכים", e(gearbox)],
     ["הנעה", e(specDrive(D))], ["דגם מנוע", mono(v.degem_manoa)],
     ["צריכה (הערכה)", consumption(D)],
-  ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? "לפי משקל הרכב, לנסיעה מעורבת. משרד התחבורה לא מפרסם צריכת חשמל." : `לפי נתון הפליטה של הדגם${D.cost.wltp ? " (WLTP)" : ""}. בנסיעה אמיתית בדרך כלל יותר.`}</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
+  ]) + (consumption(D) ? `<p class="note">${D.cost.kind === "ev" ? (D.cost.kwhOwn ? "לפי המדידה הרשמית באירופה (WLTP). בנסיעה אמיתית בדרך כלל יותר." : "לפי משקל הרכב, לנסיעה מעורבת. משרד התחבורה לא מפרסם צריכת חשמל.") : `לפי נתון הפליטה של הדגם${D.cost.wltp ? " (WLTP)" : ""}. בנסיעה אמיתית בדרך כלל יותר.`}</p>` : D.cost && D.cost.plugIn ? `<p class="note">${PLUGIN_FUEL}</p>` : "")));
   html.push(card("משקלים וצמיגים", "scale", "slate", facts([
     ["משקל כולל מותר", unitPos(specWeight(D), "ק״ג")], ["משקל עצמי", unitPos(v.mishkal_azmi, "ק״ג")],
     // a count of axles is a small number: the heavy and public registers write 204-6,000 there, a length (deep audit 12/2026: "226 סרנים")
@@ -6093,6 +6113,7 @@ async function fetchModel(r, signal){
   const D = {kind: "model", plate: null, key: rowKey(r), v, ...md, w, tSrc: md.towRow || (hasTow(r) ? r : null),
     own: [], ownersFloor: false, recalls: [], tag: null, pick, make: rowMake(r), model: rowModel(r), km: null, kmYears: null, kmPerYear: null,
     title: modelTitle(r), sub: [r.shnat_yitzur, trimLabel(empty(r.ramat_gimur) && !r._alias ? w : r)].filter(x => !empty(x)).join(" · ")};
+  D.spec = await specRead(v, w).catch(() => null);
   D.cost = costs(D);
   return D;
 }
