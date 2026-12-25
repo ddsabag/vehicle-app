@@ -7,7 +7,7 @@
    campaign tags, so a bio link or a post is counted by source (GA4 session source, the page's link_landing event, the Play referrer).
    Optional ?c=<topic> becomes utm_campaign (letters, digits and _ only, as lib/cfb.js keeps them). Sources are letters only, at most 12;
    punctuation pasted after the code (/go/fb. or /go/fb)) is ignored, and an unknown code goes to the home page. */
-const GO = {
+export const GO = {   // also the source of go/<code>.html on the site itself (go-pages.mjs), for a day on which this Worker does not run
   tiktok: ["tiktok", "social", "bio"], ig: ["instagram", "social", "bio"], fb: ["facebook", "social", "post"], li: ["linkedin", "social", "post"],
   yt: ["youtube", "social", "bio"], wa: ["whatsapp", "social", "message"], mail: ["newsletter", "email", "magazine"],
   press: ["press", "referral", "article"], qr: ["qr", "print", "qr"], dealer: ["dealer", "referral", "dealer"],
@@ -141,11 +141,12 @@ async function cmpInfo(code, plain) {
 
 export default {
   async fetch(req, env, ctx) {
+    ctx?.passThroughOnException?.();   // an error in this code never costs a visitor the page: Cloudflare then asks GitHub as if there were no Worker (24.12.2026)
     const u = new URL(req.url);
     const go = (req.method === "GET" || req.method === "HEAD") && /^\/go/i.test(u.pathname) && goLink(u);
     if (go) return versioned(go, env);
     const res = await fetch(req);
-    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res);
+    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res, u.pathname, u.search);
     const plate = (u.searchParams.get("plate") || "").replace(/\D/g, "");
     const cmp = u.searchParams.get("cmp"), compare = u.searchParams.get("compare");
     let title, desc, image;
@@ -163,7 +164,7 @@ export default {
         if (p.tone) image = `${u.origin}/og-${p.tone}.png`;
       }
     }
-    if (!title) return secured(res);
+    if (!title) return secured(res, u.pathname, u.search);
     const set = (prop, val) => ({element(e) { e.setAttribute("content", val); }});
     const out = new HTMLRewriter()
       .on('meta[property="og:title"]', set("t", title))
@@ -175,22 +176,30 @@ export default {
       .on('meta[name="twitter:image"]', set("i", image || u.origin + "/og.png"))
       .on('meta[property="og:image:alt"]', set("a", image ? "דוח רכב בלוחית" : "לוחית, בדיקת רכב לפי מספר"))
       .transform(res);
-    return secured(versioned(out, env));
+    return secured(versioned(out, env), u.pathname, u.search);
   },
 };
 
 // Security headers on every answer (CEO review 12.11.2026, F2): GitHub Pages cannot set them. Nothing users see changes: the CSP is
-// Report-Only (the browser only notes what it would block), and the other three are the standard safe values. Enforce the CSP after
-// 22.11 and two weeks of clean reports. A header the origin already sends is kept as it is.
+// Report-Only (the browser notes in its own console what it would block), and the other three are the standard safe values. No report reaches us:
+// there is no report-uri, because each report would cost a request of the day's free quota. So "no violation" is known only from a check that
+// opens the pages and reads the console (product, 24.12.2026: ten devices, none). Before enforcing: the same check over every kind of page with
+// the CSP enforced on a local copy. A header the origin already sends is kept as it is.
 export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net static.cloudflareinsights.com",
   "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
-  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+// worker-src: the document scan starts pdf.js in a worker made from a blob. /embed/ holds the box that other sites show in a frame of their own
+// (embed/box): there the rule about frames is left out, so that enforcing the CSP will not blank the box on their pages (product, 24.12.2026)
+export const CSP_EMBED = CSP.replace(" frame-ancestors 'self';", "");
 export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
-export function secured(r) {
+// a car link (?plate=, ?cmp=, ?compare=) carries a licence plate: it stays out of every search index. The page's canonical is only a hint; this is a rule
+const CAR_LINK = /[?&](?:plate|cmp|compare)=/i;
+export function secured(r, path = "", search = "") {
   let out;
   try { out = new Response(r.body, r); } catch { return r; }   // an answer that cannot be copied goes out untouched
   for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", CSP);
+  if (CAR_LINK.test(search)) out.headers.set("x-robots-tag", "noindex");
+  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", /^\/embed\//i.test(path) ? CSP_EMBED : CSP);
   return out;
 }
 

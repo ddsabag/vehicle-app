@@ -1,6 +1,6 @@
-// Daily infrastructure watch, the infra part of Site smoke test's daily run: sign-up Worker liveness, free-quota headroom (Cloudflare Workers, Brevo),
-// the zone's Cloudflare settings (encryption mode against GitHub's own certificate, and what .github/edge.json keeps), and on the 1st of the month a
-// count of old branches. The home page and sitemap.xml are checked by site-smoke.mjs, so not here. The run's log is public: it says over or under the
+// Daily infrastructure watch, the infra part of Site smoke test's daily run: the sign-up Worker answers and its mail key works, the app's page on Google
+// Play is up, free-quota headroom (Cloudflare Workers and their storage, Brevo), the zone's Cloudflare settings (encryption mode against GitHub's own
+// certificate, and what .github/edge.json keeps), the size of the repository, and on the 1st of the month a count of old branches. The home page and sitemap.xml are checked by site-smoke.mjs, so not here. The run's log is public: it says over or under the
 // line, never how many (rule 11).
 //   node .github/scripts/infra-watch.mjs --selftest   offline
 import fs from "node:fs";
@@ -9,7 +9,7 @@ import { flash } from "./flash.mjs";
 import { msg, heError } from "./tg-text.mjs";
 // Alerts to Telegram only when something needs attention (needs TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). DRY_RUN=1 prints instead of sending.
 // Keys: CF_API_TOKEN + CF_ACCOUNT_ID (Workers usage), BREVO_API_KEY (daily send count), CLOUDFLARE_API_TOKEN (the zone's settings and routes, only
-// read here), GITHUB_TOKEN + GITHUB_REPOSITORY (branches). A reading that fails twice, or a missing key, is a finding of its own ("read"): a check that
+// read here), GITHUB_TOKEN + GITHUB_REPOSITORY (size, branches). A reading that fails twice, or a missing key, is a finding of its own ("read"): a check that
 // cannot see is not a check that passed (24.12.2026: Brevo timed out, and the run said "all clear").
 // STALE_BRANCHES=yes|no picks the old-branch count by the cron line that fired; unset = on the 1st by the clock (and always with DRY_RUN=1).
 // INFRA_HANDOFF=1: check only, and write the messages as the step output "report" (JSON {alert, notice}) for site-smoke.mjs to send in its
@@ -19,10 +19,13 @@ import { msg, heError } from "./tg-text.mjs";
 const DRY = process.env.DRY_RUN === "1", E = process.env;
 const SITE = "https://luchit.app";
 const CF_DAILY_LIMIT = 100000, BREVO_DAILY_LIMIT = 300, WARN = 0.8;
+export const KV_LIMITS = { read: 100000, write: 1000, delete: 1000, list: 1000 };   // Workers KV, free plan, a UTC day each
+const REPO_MB = 700;   // GitHub asks to stay under 1 GB; the 391 MB of 24.12.2026 are mostly the data files' history
+const PLAY = "https://play.google.com/store/apps/details?id=", PKG = "com.ddsabag.pratirechev";
 // problems: {id, he, raw, urgent}; an id has a Hebrew name in alert.mjs LABELS (infra)
 const problems = [];
 const read = new Set();   // the checks that got a reading this run: open infra items close only when all of READS did
-const READS = ["api", "quota-cf", "quota-brevo", "ssl", "edge"];
+const READS = ["api", "mail", "store", "quota-cf", "quota-kv", "quota-brevo", "repo", "ssl", "edge"];
 const unread = (he, raw) => { problems.push({ id: "read", he, raw }); };
 let stale = null;   // {all, old} on the 1st
 const he = raw => heError(raw).split("\n<blockquote")[0].replace(/\.$/, "");
@@ -39,22 +42,55 @@ async function liveness() {
   for (const [name, raw, fn] of checks) { let ok = false; try { ok = await retry(fn); } catch { /* counted as down */ } if (!ok) problems.push({ id: "api", he: `${name} לא מגיב כצפוי, ולכן הרשמות חדשות לא מאושרות`, raw: `Worker ${raw}`, urgent: true }); }
   read.add("api");
 }
+// the key the sign-up Worker sends with, asked by the Worker itself (GET /api/health in worker/api/worker.js): the check above is answered before
+// Brevo is ever asked, so a cancelled key would have been found only by whoever tried to sign up (full check 24.12.2026)
+export const MAIL_HE = { refused: "Brevo לא מקבל את המפתח של שירות ההרשמה, ולכן הרשמות למגזין ופניות של עסקים לא נקלטות", off: "Brevo כיבה את שליחת המיילים בחשבון, ולכן מיילים של הרשמה לא יוצאים",
+  list: "רשימה ב-Brevo שההרשמות נשמרות בה לא קיימת יותר, ולכן הרשמות לא נקלטות" };
+async function mailKey() {
+  const r = await get(SITE + "/api/health"), mail = r.ok ? (await r.json()).mail : "HTTP " + r.status;
+  if (mail !== "ok" && !MAIL_HE[mail]) throw new Error(mail === "unreachable" ? "Brevo did not answer our Worker" : String(mail).slice(0, 60));
+  console.log("sign-up mail service:", mail);
+  read.add("mail");
+  if (mail !== "ok") problems.push({ id: "mail", he: MAIL_HE[mail], raw: "Worker /api/health: " + mail, urgent: true });
+}
+// the app's page on Google Play as anyone sees it. Google can take an app down with no warning, and the only sign was a mail to the developer
+// (full check 24.12.2026). A page that does not exist answers 404; anything else that is not our page is "not read", never "gone"
+export const storeSays = (status, text) => status === 404 ? "gone" : status === 200 && String(text).includes(PKG) ? "up" : "unclear";
+async function store() {
+  const ask = async q => { const r = await get(PLAY + PKG + q, { headers: { "accept-language": "he" } }); return [storeSays(r.status, r.ok ? await r.text() : ""), r.status]; };
+  let [v, status] = await ask("&hl=iw&gl=IL");
+  if (v === "gone") { await sleep(DRY ? 1000 : 45000); [v, status] = await ask("&hl=en&gl=US"); }   // told only when a second look, at another country's page, finds nothing too
+  if (v === "unclear") throw new Error("Google Play HTTP " + status);
+  console.log("the app's page on Google Play:", v);
+  read.add("store");
+  if (v === "gone") problems.push({ id: "store", he: "דף האפליקציה ב-Google Play לא נמצא, גם בבדיקה שנייה. ייתכן שהאפליקציה הוסרה מהחנות: הסיבה מופיעה ב-Play Console ובמייל של חשבון המפתח", raw: "Google Play HTTP 404", urgent: true });
+}
 
 // a share of a free daily quota, in words: the exact number is a business number and this log is public
 const share = (n, limit) => `${Math.floor(100 * n / limit)}% מהמכסה החינמית`;
 const line = (n, limit) => n >= limit * WARN ? `over ${WARN * 100}% of the free quota` : `under ${WARN * 100}% of the free quota`;
 
+// the fullest of the four kinds of storage operations on any one day, as [count, its limit]
+export const kvPeak = groups => {
+  const m = new Map();
+  for (const g of groups) { const k = `${g.dimensions.date} ${g.dimensions.actionType}`; m.set(k, (m.get(k) || 0) + g.sum.requests); }
+  return [...m].map(([k, n]) => [n, KV_LIMITS[k.split(" ")[1]] || Infinity]).sort((x, y) => y[0] / y[1] - x[0] / x[1])[0] || [0, Infinity];
+};
 async function cloudflareQuota() {
-  if (!E.CF_API_TOKEN || !E.CF_ACCOUNT_ID) return unread("מכסת הבקשות היומית לא נבדקה (חסר מפתח)", "Cloudflare: no CF_API_TOKEN/CF_ACCOUNT_ID");
+  if (!E.CF_API_TOKEN || !E.CF_ACCOUNT_ID) return unread("המכסות היומיות ב-Cloudflare לא נבדקו (חסר מפתח)", "Cloudflare: no CF_API_TOKEN/CF_ACCOUNT_ID");
   const since = new Date(Date.now() - 86400e3).toISOString(), now = new Date().toISOString();
-  const q = `query($a:String!,$f:AccountWorkersInvocationsAdaptiveFilter_InputObject){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:1000,filter:$f){sum{requests}}}}}`;
+  const q = `query($a:String!,$f:AccountWorkersInvocationsAdaptiveFilter_InputObject,$s:Date!,$u:Date!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:1000,filter:$f){sum{requests}} kvOperationsAdaptiveGroups(limit:1000,filter:{date_geq:$s,date_leq:$u}){sum{requests} dimensions{date actionType}}}}}`;
   const r = await get("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { Authorization: `Bearer ${E.CF_API_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ query: q, variables: { a: E.CF_ACCOUNT_ID, f: { datetime_geq: since, datetime_leq: now } } }) }).then(r => r.json());
-  if (r.errors) return unread("מכסת הבקשות היומית לא נבדקה: למפתח אין הרשאת קריאה לנתוני השימוש", "Cloudflare GraphQL: " + String(r.errors[0]?.message).slice(0, 80));
+    body: JSON.stringify({ query: q, variables: { a: E.CF_ACCOUNT_ID, f: { datetime_geq: since, datetime_leq: now }, s: since.slice(0, 10), u: now.slice(0, 10) } }) }).then(r => r.json());
+  if (r.errors) return unread("המכסות היומיות ב-Cloudflare לא נבדקו: למפתח אין הרשאת קריאה לנתוני השימוש", "Cloudflare GraphQL: " + String(r.errors[0]?.message).slice(0, 80));
   const n = (r.data.viewer.accounts[0]?.workersInvocationsAdaptive || []).reduce((s, x) => s + x.sum.requests, 0);
   console.log("cloudflare workers requests (24h):", line(n, CF_DAILY_LIMIT));
   read.add("quota-cf");
   if (n >= CF_DAILY_LIMIT * WARN) problems.push({ id: "quota-cf", he: `מכסת הבקשות היומית של שרתי האתר: ${share(n, CF_DAILY_LIMIT)} ב-24 שעות`, raw: "Cloudflare Workers requests" });
+  const [kv, most] = kvPeak(r.data.viewer.accounts[0]?.kvOperationsAdaptiveGroups || []);
+  console.log("cloudflare storage operations (busiest day of two):", line(kv, most));
+  read.add("quota-kv");
+  if (kv >= most * WARN) problems.push({ id: "quota-kv", he: `המכסה היומית של האחסון ב-Cloudflare: ${share(kv, most)} ביום אחד. כשהיא נגמרת, שומר הזמינות והדשבורד לא שומרים נתונים עד 02:00 או 03:00 בלילה`, raw: "Cloudflare KV operations" });
 }
 
 async function brevoQuota() {
@@ -124,6 +160,19 @@ async function edge() {
   } catch (e) { if (!e.refused) throw e; unread(`ההגדרות ב-Cloudflare לא נבדקו: ${he(e.message)}`, "Cloudflare zone settings: " + e.message); }
 }
 
+// how big the repository is: GitHub asks to keep it under 1 GB, and a bigger one makes every run and every restore slower
+export const repoSays = mb => mb >= REPO_MB ? { id: "repo", he: `מאגר הקוד הגיע ל-${mb} מגה, ו-GitHub מבקש להישאר מתחת ל-1,000. צריך לתכנן ניקוי של קבצי נתונים ישנים`, raw: "repository size" } : null;
+let repoMb = 0;
+async function repoSize() {
+  if (!E.GITHUB_TOKEN || !E.GITHUB_REPOSITORY) return unread("גודל מאגר הקוד לא נבדק (חסר מפתח)", "GitHub: no GITHUB_TOKEN/GITHUB_REPOSITORY");
+  const r = await get("https://api.github.com/repos/" + E.GITHUB_REPOSITORY, { headers: { Authorization: `Bearer ${E.GITHUB_TOKEN}`, accept: "application/vnd.github+json" } }), kb = r.ok ? (await r.json()).size : 0;
+  if (!(kb > 0)) throw new Error("GitHub HTTP " + r.status);
+  repoMb = Math.round(kb / 1024);
+  console.log(`repository: ${repoMb} MB`);
+  read.add("repo");
+  const p = repoSays(repoMb); if (p) problems.push(p);
+}
+
 // how many branches are old: every branch with the date of its last commit, 100 a call (24.12.2026: 565 branches, and the list read the first 100).
 // A count only: nothing is deleted without Dudu's word, and hundreds of names help nobody
 const KEEP = new Set(["main", "next", "data-status", "gh-pages", "flashes", "guard-baseline", "ui-baseline", "inspect-output", "seo-data", "seo-track", "own-data", "zombie-data", "web-watch", "seo-auto", "catalog-data"]);
@@ -156,12 +205,12 @@ async function telegram(text, silent = false) {
 
 // 🔴 when a service users need is down, 🟠 when a quota nears its limit; the monthly branch list is 🔵, silent
 const alertText = () => msg({ kind: problems.some(p => p.urgent) ? "urgent" : "today", area: "site",
-  title: problems.every(p => p.id === "read") ? "בדיקה יומית לא הצליחה לקרוא את הנתון שלה" : "שירות באתר או מכסה דורשים תשומת לב",
+  title: problems.some(p => p.id === "store") ? "האפליקציה לא נמצאת ב-Google Play" : problems.every(p => p.id === "read") ? "בדיקה יומית לא הצליחה לקרוא את הנתון שלה" : "שירות באתר או מכסה דורשים תשומת לב",
   text: problems.map(p => "• " + esc(p.he)).join("\n"),
   what: problems.some(p => p.urgent) ? 'לכתוב בשרשור "תפעול, בוטים ומייל", ואבדוק.' : "כרגע אין תקלה. כדאי לדעת לפני שהשירות ייחסם; אם זה נמשך כמה ימים, לכתוב בשרשור \"תפעול, בוטים ומייל\".",
   raw: problems.map(p => p.raw).filter(Boolean).join(" · ") });
 const noticeText = () => msg({ kind: "info", area: "bots", title: "🧹 תחזוקה חודשית: ענפים ישנים במאגר הקוד",
-  text: `${stale.old} מתוך ${stale.all} ענפים בלי שינוי יותר מ-30 יום. הם לא מפריעים לכלום. ניקוי נעשה בשרשור התפעול, ורק אחרי אישור.` });
+  text: `${stale.old} מתוך ${stale.all} ענפים בלי שינוי יותר מ-30 יום. הם לא מפריעים לכלום. ניקוי נעשה בשרשור התפעול, ורק אחרי אישור.${repoMb ? ` גודל המאגר: ${repoMb} מגה מתוך 1,000 ש-GitHub ממליץ עליהם.` : ""}` });
 
 // send what was found, through the alert router (alert.mjs) with the direct send as its fallback: the alert (infra:<ids>, critical when a
 // service is down, else day) rings; the monthly branch list (infra-branches) is a silent notice for the Sunday summary
@@ -201,6 +250,12 @@ async function selftest() {
   const why = async o => { try { await zoneState(T, cfFake(o)); return "none"; } catch (e) { return e.refused ? "refused" : "again"; } };
   ok(await why({ status: 403 }) === "refused" && await why({ status: 502 }) === "again", "a refused key is said at once; Cloudflare's own error is tried again");
   ok(share(83999, CF_DAILY_LIMIT) === "83% מהמכסה החינמית" && !/\d{3}/.test(line(83999, CF_DAILY_LIMIT) + line(5, BREVO_DAILY_LIMIT)) && /^over/.test(line(80000, CF_DAILY_LIMIT)) && /^under/.test(line(239, BREVO_DAILY_LIMIT)), "the public log and the message hold a share, never a count");
+  ok(storeSays(404, "") === "gone" && storeSays(200, "x " + PKG + " y") === "up" && storeSays(200, "consent page") === "unclear" && storeSays(429, "") === "unclear" && storeSays(503, PKG) === "unclear", "the store page: gone only by a 404, and a page that is not ours is not read as gone");
+  const g = (date, actionType, requests) => ({ dimensions: { date, actionType }, sum: { requests } });
+  ok(kvPeak([g("d1", "read", 50000), g("d1", "write", 300), g("d1", "write", 250), g("d2", "write", 100), g("d2", "list", 540)]).join() === "550,1000" && kvPeak([g("d1", "read", 90000), g("d1", "write", 100)]).join() === "90000,100000" && /^under/.test(line(...kvPeak([]))) && /^under/.test(line(...kvPeak([g("d1", "other", 9e9)]))), "storage: each kind against its own limit, per day, and the fullest is told");
+  ok(repoSays(391) === null && repoSays(700).id === "repo" && /700 מגה/.test(repoSays(700).he), "the repository: told from 700 MB");
+  const src = fs.readFileSync(new URL("../../worker/api/worker.js", import.meta.url), "utf8"), words = [...src.slice(src.indexOf("async function mailHealth"), src.indexOf("async function health")).matchAll(/"(\w+)"(?=[;: ])/g)].map(m => m[1]);
+  ok(["refused", "list", "off", "ok", "unreachable"].every(w => words.includes(w)) && Object.keys(MAIL_HE).every(w => words.includes(w)), "the sign-up Worker's own words are the ones read here: " + words.join());
   const now = Date.parse("2026-12-24T00:00:00Z"), at = d => new Date(now - d * 86400e3).toISOString();
   ok(oldBranches([{ name: "main", at: at(90) }, { name: "a", at: at(31) }, { name: "b", at: at(29) }, { name: "c", at: undefined }], now).map(b => b.name).join() === "a", "old: over 30 days, not a branch the bots keep, not one with no date");
   const { LABELS } = await import("./alert.mjs");
@@ -214,7 +269,7 @@ if (E.INFRA_REPORT) {   // fallback in Site smoke test: the report the infra job
   let report = {}; try { report = JSON.parse(E.INFRA_REPORT) || {}; } catch (e) { console.log("unreadable INFRA_REPORT:", e.message); process.exit(1); }
   await deliver(report);
 } else {
-  for (const [step, name] of [[liveness, "שירות ההרשמה"], [cloudflareQuota, "מכסת הבקשות היומית"], [brevoQuota, "מכסת המיילים היומית"], [edge, "ההגדרות ב-Cloudflare"], [staleBranches, "ספירת הענפים"]]) {
+  for (const [step, name] of [[liveness, "שירות ההרשמה"], [mailKey, "המפתח של שירות ההרשמה"], [store, "דף האפליקציה ב-Google Play"], [cloudflareQuota, "המכסות היומיות ב-Cloudflare"], [brevoQuota, "מכסת המיילים היומית"], [repoSize, "גודל מאגר הקוד"], [edge, "ההגדרות ב-Cloudflare"], [staleBranches, "ספירת הענפים"]]) {
     try { await retry(step); } catch (e) { unread(`בדיקה אחת לא רצה עד הסוף, גם בניסיון שני (${name}): ${he(e.message)}`, `${step.name}: ${String(e.message).slice(0, 100)}`); }
   }
   const report = problems.length ? { alert: alertText(), key: "infra:" + [...new Set(problems.map(p => p.id))].sort().join("+"), level: problems.some(p => p.urgent) ? "critical" : "day" }
