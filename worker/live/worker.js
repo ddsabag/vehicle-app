@@ -2073,8 +2073,9 @@ C.live=d.play==="live";
 {const LF=d.daily&&d.daily.life,td0=C.td,rf=(d.events||[]).find(e=>e[0]==="first_open"),rtf=d.rtToday?d.rtToday.first_open:rf?rf[1]:0,pa=PS&&PS.active!=null?PS.activeDay:"";
  let inst=null,instHow="",instMin=false;
  if(LF){const yd0=C.yd,rty=d.rtYday?d.rtYday.first_open||0:0;let fo=LF[td0]?0:rtf,rm=0;instMin=rtf>(LF[td0]?LF[td0][0]:0);if(yd0>pa&&!LF[yd0])fo+=rty;for(const k in LF){const v=LF[k];if(k>pa){fo+=k===td0?Math.max(v[0],rtf):k===yd0?Math.max(v[0],rty):v[0];rm+=v[1]}}
-  inst=(pa?PS.active:0)+fo-rm;instHow=(pa?n(PS.active)+" מכשירים לפי Google Play ב-"+dm(pa)+", ועוד ":"")+n(fo)+" התקנות חדשות פחות "+n(rm)+" הסרות "+(pa?"מאז":"מ-1.10")+", לפי גוגל אנליטיקס"+(instMin?". ההתקנות של היום נספרות בינתיים בזמן אמת, כל 10 דקות, עד שגוגל אנליטיקס יעבד את היום":"")}
+  if(pa){inst=PS.active+fo-rm;instHow=n(PS.active)+" מכשירים לפי Google Play ב-"+dm(pa)+", ועוד "+n(fo)+" התקנות חדשות פחות "+n(rm)+" הסרות מאז, לפי גוגל אנליטיקס"+(instMin?". ההתקנות של היום נספרות בינתיים בזמן אמת, כל 10 דקות, עד שגוגל אנליטיקס יעבד את היום":"")}}
  else if(pa){inst=PS.active;instHow="לפי Google Play ב-"+dm(pa)}
+ if(!pa)instHow="מספר המכשירים מ-Google Play לא הגיע עכשיו";   // no guess from Analytics alone: it counts about a sixth fewer (25.12.2026), and right after a release it stood here for a few minutes
  const tdv=LF&&LF[td0]?LF[td0][0]:null;C.inst=inst;C.instHow=instHow;C.instMin=instMin;C.instToday=tdv!=null?Math.max(tdv,rtf):d.rtToday||d.events?rtf:null;C.instTodayMin=C.instToday!=null&&(tdv==null||rtf>tdv)}
 // today so far and the last 30 minutes (Analytics' day lags hours; realtime counts only while this screen is open: a minimum)
 {const Ed=d.daily&&d.daily.events,T=C.T=Ed&&Ed.today||{},Y=C.Y=Ed&&Ed.yesterday||{},rt=d.events||[],g=C.rt=k=>d.events?(rt.find(e=>e[0]===k)||[0,0])[1]:null;C.Ed=!!Ed;
@@ -2421,7 +2422,7 @@ function lgWhy(C,i){const L=C.LG,f=x=>gF(i.u,x),li=[],wl=i.road&&C.end&&C.end>=L
  let r="";
  if(i.watch)r="בלי יעד: המספר נבחן מול הטווח הרגיל שלו.";
  else if(i.road&&i.road.over)r="היעד עלה בכל שבוע עד "+n(i.road.go)+", בשבוע "+gwT(L)+", והסתיים בו. עד שיוחלט מה הלאה, המספר נבחן מול הטווח הרגיל שלו.";
- else if(i.road&&i.a!=null)r="היעד התחיל ב-"+f(i.a)+", הרמה של 4 השבועות שלפני "+dm(i.aw?addD(i.aw,7):"2026-12-06")+", ועולה ב-"+n1(i.road.line!=null?i.road.line:i.rate)+"% בכל שבוע, עד "+n(i.road.end!=null?i.road.end:i.road.go)+" בשבוע "+gwT(L)+(i.road.end!=null&&i.road.end!==i.road.go?" ("+(L&&L.last&&L.mode!=="fixed"?"ב-"+dm(nxRe(L.last))+" הקו יצויר מחדש אל "+n(i.road.go)+", המספר שממשיכים איתו":"המספר שממשיכים איתו: "+n(i.road.go))+")":"")+". לשבוע שהתחיל ב-"+dm(sunOf(C.td))+" הוא "+f(i.now)+"."+(wl!=null&&Math.round(wl)!==Math.round(i.now)?" הוא עולה קצת בכל יום, ולכן ל-7 הימים שבמסך ("+wkS(C)+") הוא "+f(wl)+".":"")+" מהרמה של 4 השבועות האחרונים צריך עכשיו לגדול ב-"+n1(i.road.need)+"% בכל שבוע. בתחילת כל חודש היעד מחושב מחדש מהרמה שלנו אז; ההכרעה עצמה לא זזה.";
+ else if(i.road&&i.a!=null)r="היעד התחיל ב-"+f(i.a)+", הרמה של 4 השבועות שלפני "+dm(i.aw?addD(i.aw,7):"2026-12-06")+", ועולה ב-"+n1(i.road.line!=null?i.road.line:i.rate)+"% בכל שבוע, עד "+n(i.road.end!=null?i.road.end:i.road.go)+" בשבוע "+gwT(L)+(i.road.end!=null&&i.road.end!==i.road.go?" ("+(L&&L.last&&L.mode!=="fixed"?"ב-"+dm(nxRe(L.last))+" הקו יצויר מחדש אל "+n(i.road.go)+", המספר שממשיכים איתו":"המספר שממשיכים איתו: "+n(i.road.go))+")":"")+". לשבוע שהתחיל ב-"+dm(sunOf(C.td))+" הוא "+f(i.now)+"."+(wl!=null&&Math.round(wl)!==Math.round(i.now)?i.aw&&addD(C.end,-6)<addD(i.aw,7)?" ל-7 הימים שבמסך ("+wkS(C)+") הוא "+f(wl)+", כי הם התחילו לפני שהקו צויר מחדש.":" הוא עולה קצת בכל יום, ולכן ל-7 הימים שבמסך ("+wkS(C)+") הוא "+f(wl)+".":"")+" מהרמה של 4 השבועות האחרונים צריך עכשיו לגדול ב-"+n1(i.road.need)+"% בכל שבוע. "+(gFix(C)?"היעד קבוע, ולכן הוא לא יחושב מחדש בתחילת החודש.":L&&L.gw&&L.last&&nxRe(L.last)>L.gw?"זה הקו האחרון לפני ההכרעה.":"בתחילת כל חודש היעד מחושב מחדש מהרמה שלנו אז; ההכרעה עצמה לא זזה.");
  else if(i.t==="growth"&&i.a!=null)r="עוגן "+f(i.a)+": "+esc(i.why)+(i.aws?" ("+i.aws.map(x=>dm(x[0])+": "+f(x[1])).join(", ")+")":"")+". שיפוע "+n1(i.rate)+"% בשבוע"+(i.fix?" עד 31.3, לבקשתך מ-19.11":", מהתרחיש "+(BANDN[i.b]||"")+" של התוכנית")+(i.nb?"; מהחודש הבא הוא עולה לתרחיש הגבוה":"")+". היעד לשבוע הזה: "+f(i.now)+".";
  else if(i.t==="ratio"&&i.T!=null)r="יעד החודש "+f(i.T)+": "+esc(i.why)+". הנוכחי "+f(i.cur)+(i.best!=null?", השיא שהוחזק "+f(i.best):"")+(i.bench!=null?", הרף "+f(i.bench):"")+".";
  else if(i.t==="line")r="קו החלטה קבוע: "+f(i.now)+".";
@@ -2436,6 +2437,7 @@ function lgWhy(C,i){const L=C.LG,f=x=>gF(i.u,x),li=[],wl=i.road&&C.end&&C.end>=L
 // the log of the goals from 1.12 on, when one weekly goal was left; what came before told of goals that ended
 const gwT=L=>L&&L.gw?"שההכרעה קוראת, "+rng([L.gw,addD(L.gw,6)]):"שלפני "+(L&&L.gate?dm(L.gate):"31.3");   // "the week ...": the last whole one before the decision
 const nxRe=d=>{do d=addD(d,7);while(Number(d.slice(8))>7);return d};   // the next first Sunday of a month after the last judged one: the line is drawn again there
+const gFix=C=>{const a=(C.acts||{})["goals-mode"];return a?/קבוע/.test(a.c):!!C.LG&&C.LG.mode==="fixed"};   // the owner's button «לקבע את היעד»: his tap counts before the engine's next run
 const LOG=L=>(L.log||[]).filter(x=>x.at>="2026-12-01");
 function fcT(C,dt){const L=C.LG||{},fc=(L.fc||{}).checks,g=(L.gl||{}).checks,sg=x=>'<bdi dir="ltr">'+(x>0?"+":x<0?"−":"")+n1(Math.abs(x))+"%</bdi>";if(!g||L.gw&&C.td>addD(L.gw,6))return "";
  if(!fc)return "לאן זה מוביל עד "+dt+": אפשר יהיה לומר אחרי 4 שבועות שלמים.";
@@ -2447,7 +2449,7 @@ function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:
  if(L.err)h+=note("החישוב של השבוע עוד לא הצליח, והוא ינסה שוב בעוד חצי שעה. עד אז מוצג השבוע הקודם.");
  const dt=L.gate?dm(L.gate):"31.3",ck=lgItem(C,"checks"),rd=ck&&ck.road,g=(L.gl||{}).checks;
  h+='<p class="note"><b>הכלל:</b> מספר מקבל יעד רק כשמחליטים לפיו, כשמי שאחראי עליו יכול להזיז אותו בתוך השבוע, וכשיש בשבוע מספיק מקרים כדי להבדיל בין שינוי אמיתי לרעש. יעד על מספר שלא עומד בזה נצבע באדום שבוע אחרי שבוע ולא מלמד דבר.</p>';
- h+='<ul class="kv">'+kv("יעד: הדרך ל-"+dt,"3 תנאים","בדיקות רכב בשבוע, מקור הכנסה פעיל אחד, ו-60 דירוגים ב-4.5 ומעלה. לפיהם מחליטים אם ממשיכים")
+ h+='<ul class="kv">'+kv("יעד: הדרך ל-"+dt,"3 תנאים","בדיקות רכב בשבוע, מקור הכנסה פעיל אחד, ו-60 דירוגים ב-4.5 ומעלה. לפיהם "+(L.gate&&C.td>L.gate?"החליטו":"מחליטים")+" אם ממשיכים")
   +kv("יעד שבועי: בדיקות רכב",rd&&C.end&&C.nsTarget(C.end)!=null?"השבוע "+n(C.nsTarget(C.end)):"-",rd&&rd.over?"הסתיים בשבוע "+gwT(L):"עולה בכל שבוע, מהרמה שלנו בתחילת החודש ל-"+(g?n(g.go):"המספר שממשיכים איתו")+" בשבוע "+gwT(L))
   +kv("רף, לא יעד: תקינות השירות","קבוע","בדיקות שנכשלו, קריסות ובדיקות איטיות. הרף מגיע מ-Google Play או מהכלל שלנו, והוא לא מתהדק לבד. חוצים אותו או לא")
   +kv("כלל החלטה: שאלות פתוחות","לפי תאריך","רכב שמור מחזיר אנשים? איפה נשבר השיתוף? לכל שאלה כלל משלה, בכרטיס המקווקו שלה")
@@ -2456,7 +2458,7 @@ function goalsMethod(C){const L=C.LG,GN=k=>{const i=lgItem(C,k);return i?i.name:
  const wt=(L.items||[]).filter(i=>i.watch||i.t==="track");
  if(wt.length)h+='<details><summary class="note" style="cursor:pointer">למה אין יעד, מספר אחר מספר ('+n(wt.length)+')</summary><ul class="kv">'+wt.map(i=>"<li><span>"+esc(i.name)+"<small>"+esc(i.src)+"</small></span><b>"+esc(i.owner)+"</b></li>").join("")+"</ul></details>";
  h+='<details><summary class="note" style="cursor:pointer">מה השתנה ביעדים ('+n(LOG(L).length)+')</summary><ul class="kv">'+LOG(L).map(x=>"<li><span>"+esc(x.txt)+(x.k?"<small>"+esc(GN(x.k))+"</small>":"")+"</span><b>"+dm(x.at)+"</b></li>").join("")+"</ul></details>";
- const a=C.acts["goals-mode"],fx=a?/קבוע/.test(a.c):L.mode==="fixed";
+ const fx=gFix(C);
  if(!(rd&&rd.over))h+='<div class="btns gsw" style="display:flex;gap:8px">'+(fx?'<button type="button" class="btn sec" data-act="goals-mode" data-c="חיים">להחזיר את היעד להתעדכן כל חודש</button><small class="note">היעד קבוע: הוא לא מחושב מחדש בתחילת החודש, וההשוואה אליו ממשיכה.</small>':'<button type="button" class="btn sec" data-act="goals-mode" data-c="קבועים">לקבע את היעד</button><small class="note">משאיר את היעד לבדיקות כמו שהוא עכשיו, גם בתחילת החודש הבא. כל שינוי נרשם ביומן.</small>')+"</div>";
  return h+'<p class="note">המקורות: מחקר קביעת היעדים של Locke ו-Latham (יעד עוזר כשהדרך להזיז את המספר ידועה; כשהיא לא ידועה, עדיף לשאול שאלה), Wheeler על הבחנה בין שינוי אמיתי לרעש, Paul Graham על קצב שבועי אחד לחברה צעירה, והרפים של Google Play ושל Core Web Vitals.</p></section>'}
 function todo(C,scope,lim){const d=C.d,Cl=d.cal,td=C.td,DN=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"],days=x=>Math.round((Date.parse(x+"T12:00:00Z")-Date.parse(td+"T12:00:00Z"))/864e5);
@@ -2863,7 +2865,7 @@ const stw=s=>s==="ok"?"תקין":s==="warn"?"חורג מהרף":s==="bad"?"לא 
 const ptg=(C,r)=>r&&r.win&&/\d+\.\d+ עד \d/.test(r.win)&&r.win!==wkS(C)?' <span class="ptag">'+esc(r.win)+"</span>":"";
 // the evidence of a number, opened in place: what is counted, how, the source, when the data was pulled, who owns it
 function evid(C,id,extra){const r=M(C,id);if(!r)return "";const m=r.m;
- return '<div class="ev"><span><b>מה סופרים:</b> '+esc(m.def)+"</span><span><b>איך:</b> "+esc(m.how)+"</span>"+(extra?"<span>"+extra+"</span>":"")+"<span><b>מקור:</b> "+esc(m.src)+" · <b>נמשך:</b> "+(r.at||asOf(C))+" · <b>אחראי:</b> "+esc(thr(m.owner))+"</span></div>"}
+ return '<div class="ev"><span><b>מה סופרים:</b> '+esc(m.def)+"</span><span><b>איך:</b> "+esc(m===REG.checks&&C.LG&&C.LG.gw&&C.td>addD(C.LG.gw,6)?m.how.replace(/ זה המספר היחיד עם יעד שבועי.*$/,""):m.how)+"</span>"+(extra?"<span>"+extra+"</span>":"")+"<span><b>מקור:</b> "+esc(m.src)+" · <b>נמשך:</b> "+(r.at||asOf(C))+" · <b>אחראי:</b> "+esc(thr(m.owner))+"</span></div>"}
 function irow(nm,sub,vl,vsub,extra,more){const row='<span class="nm">'+nm+(sub?"<small>"+sub+"</small>":"")+'</span><span class="vl">'+vl+(vsub?"<small>"+vsub+"</small>":"")+"</span>";
  return more?'<details class="irow ird"'+gk("i:"+nm)+"><summary>"+row+(extra||"")+'<span class="ir-m">מה סופרים, ואיך</span></summary>'+more+"</details>":'<div class="irow">'+row+(extra||"")+"</div>"}
 // a metric as an input line of its station; o: {nm, sub, big, vsub, extra, ev, nodrill}
