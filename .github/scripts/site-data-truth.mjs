@@ -4,7 +4,7 @@
 // case ids, and the shown/expected values with anything plate-like removed. The audit's own output (it masks plates, but still) stays in
 // the runner's temp folder and is never printed or published.
 //   out/latest.json   today: cars read, totals per field, every mismatch (case id, field, shown, expected, the car's make/model/year), and the cars
-//                     whose page lacked a register at first (partial)
+//                     whose page lacked a register at first (partial), and those a register told me nothing about at first (partial.mine)
 //   out/history.json  the last 120 days of totals (read back from the data-truth branch, where Data truth publishes out/)
 // One Telegram line through the alert router when a field that has to match did not (key truth:<groups>), or when too few cars could
 // be read to call it a check (truth:fail). A page that lacks a register is opened up to three times before it is compared (site-data-audit.mjs,
@@ -27,7 +27,8 @@ export const KEEP_DAYS = 120, MIN_CARS = 10;
 // field family -> the words the alert uses (also the ids of the "truth" label in alert.mjs)
 export const GROUPS = { page: "איתור הרכב", identity: "פרטי הרכב", status: "סטטוס הרכב", test: "טסט", road: "עלייה לכביש", owners: "בעלויות", km: "ק״מ",
   recalls: "ריקולים", settlements: "הסדרי פשרה", tow: "גרירה", specs: "מפרט", mods: "שינויים ברכב", fee: "אגרת רישוי", price: "מחיר מחירון",
-  value: "שווי", tag: "תג נכה", insight: "תובנות", counts: "ספירת רכבים", message: "מידע חלקי", buyer: "סיכום לקונה", stats: "נתוני הדגם" };
+  value: "שווי", tag: "תג נכה", insight: "תובנות", counts: "ספירת רכבים", message: "מידע חלקי", buyer: "סיכום לקונה", stats: "נתוני הדגם",
+  dates: "תאריכים", service: "טיפולים", usage: "שווי שימוש", share: "שיתוף" };
 // the model-year counts are monthly: files only
 // 12.11: the full review's guards (F1, F2, F3, F7) counted soft until the 22.11 release shipped their fixes; hard since that release
 // 23.12: the partial-data message too is hard, since the audit says it only of a page it opened again
@@ -39,7 +40,7 @@ export const scrub = s => String(s ?? "").replace(/\b\d{2}x{2,5}\d{2}\b/g, "<pla
   .replace(/(?<![\d,.])\d{7,8}(?![\d,.])/g, "<n>").replace(/\b[A-HJ-NPR-Z0-9]{17}\b/g, "<vin>");
 
 export function parse(txt) {
-  const r = { cars: 0, sampled: 0, mism: 0, skipped: [], refused: [], fields: {}, cases: {}, list: [], looks: [], done: false };
+  const r = { cars: 0, sampled: 0, mism: 0, skipped: [], refused: [], fields: {}, cases: {}, list: [], looks: [], again: [], done: false };
   for (const line of String(txt).split("\n")) {
     let m;
     if ((m = line.match(/^SAMPLE (c\d+) \S+ (\S+)/))) { r.sampled++; (r.cases[m[1]] ||= {}).from = m[2]; }
@@ -48,6 +49,8 @@ export function parse(txt) {
       c.lacks = ((line.match(/ lacks=(\S+)/) || [])[1] || "").split(",").filter(k => k && k !== "catalog"); }
     // a page that lacked a register and was opened again: which, and how each request failed ("tech 15.0s ERR_ABORTED")
     else if ((m = line.match(/^PARTIAL (c\d+) look=(\d+) regs=(\S+) \| (.*)$/))) r.looks.push({ id: m[1], look: +m[2], regs: m[3], how: scrub(m[4]).slice(0, 200) });
+    // a register that gave the audit itself an empty list for a car it holds (25.12.2026, while the ministry rebuilds it): asked again before anything is compared
+    else if ((m = line.match(/^AGAIN (c\d+) look=(\d+) regs=(\S+)$/))) r.again.push({ id: m[1], look: +m[2], regs: m[3] });
     else if ((m = line.match(/^MISMATCH (c\d+) \S+ \| ([^|]+?) \| shown="(.*?)" \| expected="(.*?)"(?: \| evidence: (.*))?$/)))
       r.list.push({ id: m[1], field: m[2].trim(), shown: scrub(m[3]), expected: scrub(m[4]), evidence: scrub(m[5] || "").slice(0, 200) });
     else if ((m = line.match(/^===== SUMMARY: (\d+) cars audited, (\d+) mismatches/))) {
@@ -57,7 +60,7 @@ export function parse(txt) {
     }
     else if ((m = line.match(/^FIELD (\S+)\s+checked=(\d+) mismatched=(\d+)/))) r.fields[m[1]] = [+m[2], +m[3]];
   }
-  for (const x of [...r.list, ...r.looks]) { const c = r.cases[x.id] || {}; x.car = c.car || ""; x.from = c.from || ""; }
+  for (const x of [...r.list, ...r.looks, ...r.again]) { const c = r.cases[x.id] || {}; x.car = c.car || ""; x.from = c.from || ""; }
   // partial: cars whose page lacked a register when first opened; still: those that lacked one on the last look too
   r.partial = new Set(r.looks.map(x => x.id)).size; r.still = Object.values(r.cases).filter(c => (c.lacks || []).length).length;
   return r;
@@ -184,9 +187,10 @@ async function main() {
   for (const [f, [cnt, bad]] of Object.entries(r.fields).sort()) if (bad) IO.out(`FIELD ${f} checked=${cnt} mismatched=${bad}${SOFT.has(f) ? " (soft)" : ""}`);
   for (const x of r.looks) IO.out(`PARTIAL ${x.id} ${x.from} ${x.car} | look ${x.look} | did not reach the page: ${x.regs} | ${x.how}`);
   if (r.partial) IO.out(`${r.partial} cars whose page lacked a register at first, ${r.still} still lacked one on the last look`);
+  for (const x of r.again) IO.out(`AGAIN ${x.id} ${x.from} ${x.car} | look ${x.look} | gave the audit itself no row: ${x.regs}`);
   for (const x of r.list) IO.out(`MISMATCH ${x.id} ${x.from} ${x.car} | ${x.field} | shown="${x.shown}" | expected="${x.expected}"`);
   fs.mkdirSync("out", { recursive: true });
-  const latest = { v: 1, d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, skipped: r.skipped.length, refused: r.refused.length, fields: r.fields, list: r.list, partial: { cars: r.partial, still: r.still, looks: r.looks }, auditExit: code };
+  const latest = { v: 1, d: day, seed, cars: r.cars, sampled: r.sampled, mism: r.mism, skipped: r.skipped.length, refused: r.refused.length, fields: r.fields, list: r.list, partial: { cars: r.partial, still: r.still, looks: r.looks, mine: r.again }, auditExit: code };
   fs.writeFileSync("out/latest.json", JSON.stringify(latest, null, 1));
   const hist = await readHistory(IO.env.HISTORY_URL || HISTORY_URL, u => IO.fetch(u, { signal: AbortSignal.timeout(20000) }));
   const hard = Object.entries(r.fields).filter(([f, [, bad]]) => bad > 0 && !SOFT.has(f)).reduce((s, [, [, bad]]) => s + bad, 0);
@@ -237,6 +241,8 @@ async function selftest() {
   let q = parse([look(1, "tech"), look(2, "cont+model"), clean].join("\n"));
   ok(q.partial === 1 && q.still === 0 && q.looks.length === 2 && q.looks[1].regs === "cont+model" && q.looks[0].car === "טויוטה יפן COROLLA 2005" && verdict(q, "x") === null, "a page whole on a later look: counted, no message");
   ok(!/8888888/.test(JSON.stringify(q.looks)), "no plate in the looks that are published");
+  q = parse(["AGAIN c001 look=1 regs=import+model.wltp", look(1, "active:none"), clean].join("\n"));
+  ok(q.again.length === 1 && q.again[0].regs === "import+model.wltp" && q.again[0].car === "טויוטה יפן COROLLA 2005" && q.looks[0].regs === "active:none" && q.still === 0 && verdict(q, "x") === null, "an empty answer that filled up on a later ask: counted, no message");
   const miss = (id, f) => `MISMATCH ${id} 12xxx67 | ${f} | shown="" | expected="x"`, field = (f, ids) => `FIELD ${f} checked=12 mismatched=${ids.length} [${ids}]`;
   const lack = regs => clean.replace("COROLLA 2005 | fuel=בנזין own=פרטי | owners=2 | errs=- |", `COROLLA 2005 | fuel=בנזין own=פרטי | owners=2 | errs=- app-errs=${regs} lacks=${regs} |`);
   const gone = ["km.shown", "mods.structure", "message.partial_data"], lost = [look(1, "tech"), look(2, "tech"), look(3, "tech"), ...gone.map(f => miss("c001", f)), lack("tech"), ...gone.map(f => field(f, ["c001"]))].join("\n");

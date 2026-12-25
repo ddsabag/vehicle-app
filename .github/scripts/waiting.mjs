@@ -93,7 +93,8 @@ export function wfFiles(dir = WF_DIR) {
 }
 async function workflows(env, now, dl, list, late) {
   const api = `https://api.github.com/repos/${repo(env)}/actions/workflows`, tok = env.GITHUB_TOKEN || "";
-  const all = (await getJSON(api + "?per_page=100", dl, tok)).workflows || [];
+  const all = [];   // every page: GitHub keeps deleted files in this list too (97 on 24.12.2026), and past the first 100 a bot that GitHub switched off looked healthy
+  for (let p = 1; p <= 10; p++) { const l = (await getJSON(`${api}?per_page=100&page=${p}`, dl, tok)).workflows || []; all.push(...l); if (l.length < 100) break; }
   const byPath = new Map(all.map(w => [w.path, w]));
   const off = [], lateL = [];
   let unchecked = 0;
@@ -326,6 +327,7 @@ async function selftest() {
     const pick = (k, v) => (o[k] === "hang" ? new Promise((_, no) => init.signal?.addEventListener("abort", () => no(new Error("aborted")))) : o[k] === "500" ? res({}, 500) : res(o[k] ?? v));
     if (u.includes("/contents/state.json")) return o.state === "404" ? res({}, 404) : pick("state", null);
     if (u.includes("/pulls?")) return pick("pulls", PULLS);
+    if (o.pages && /\/actions\/workflows\?/.test(u)) return res({ workflows: o.pages[Number(new URL(u).searchParams.get("page")) - 1] || [] });
     if (/\/actions\/workflows\?/.test(u)) return pick("list", { workflows: [{ path: ".github/workflows/fuel.yml", name: "Fuel price", state: "active" },
       { path: ".github/workflows/models.yml", name: "Model names", state: "active" }, { path: ".github/workflows/android.yml", name: "Android build", state: "disabled_manually" },
       { path: ".github/workflows/zombie.yml", name: "Back-on-road detector", state: "disabled_inactivity" }, { path: ".github/workflows/gone.yml", name: "Gone", state: "disabled_manually" }] });
@@ -380,7 +382,7 @@ async function selftest() {
     ok(fileStale(F("meta"), { u: "2026-10-16" }, Date.parse("2026-10-18T23:30:00Z")) === null, "catalog: UTC dates, not Jerusalem dates");
     const real = wfFiles();
     const crons = f => real.find(w => w.file === f)?.crons || [];
-    ok(crons("weekly-analytics.yml").includes("20 6 * * 0") && !crons("alert-check.yml").length && !crons("seo-publish.yml").length && real.every(w => w.crons.every(c => lastFire(c, NOW + 40 * D))), "workflow files read from disk: every line has a slot, a commented one is off");
+    ok(crons("weekly-analytics.yml").includes("20 6 * * 0") && !crons("alert-check.yml").length && !crons("seo-publish.yml").length && real.every(w => w.crons.every(c => Array.from({ length: 13 }, (_, i) => NOW + 40 * D * (i + 1)).some(t => lastFire(c, t)))), "workflow files read from disk: every line has a slot (a yearly one within the year), a commented one is off");
     // every output branch names a workflow that exists and writes it, and has a Hebrew name
     const srcs = real.map(w => ({ ...w, src: fs.readFileSync(path.join(WF_DIR, w.file), "utf8") }));
     for (const o of OUT) ok(srcs.some(w => w.name === o.wf && w.src.includes(o.b)) && botName(o.wf) !== o.wf, `output branch ${o.b}: its workflow exists, names the branch and has a Hebrew name`);
@@ -419,6 +421,8 @@ async function selftest() {
     ok(x.text === SNAP, "layout snapshot:\n" + x.text);
     ok(x.complete === true && !x.text.includes("—"), "complete, no em-dash");
     ok(!calls.some(c => c.endsWith(" hand")) && calls.includes("fuel.yml") && !calls.includes("android.yml"), "the runs by hand are read only for a job that is late by GitHub's own; a job without a schedule is not read");
+    x = await run({ pages: [Array.from({ length: 100 }, (_, i) => ({ path: `.github/workflows/old-${i}.yml`, name: "Old " + i, state: "active" })), [{ path: ".github/workflows/android.yml", name: "Android build", state: "disabled_manually" }]] });
+    ok(x.text.includes('• הבוט "בניית האפליקציה" מושבת (כובה ידנית)'), "a workflow on the second page of GitHub's list is seen\n" + x.text);
     x = await run({}, { ...ENV, ALERT_ROUTE: "critical,silent" });
     ok(x.text.split("\n")[1] === "(הנתב פעיל רק עבור: silent, critical. השאר נשלח כרגיל)", "partial rollout preview line");
     x = await run({ state: stateRes({ ...STATE, log: STATE.log.map(e => ({ ...e, sh: 0 })) }) }, { ...ENV, ALERT_ROUTE: "all" });

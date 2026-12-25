@@ -4,6 +4,7 @@
 // Usage: node .github/scripts/web-build.mjs [outDir=site]   (needs terser: npm i terser@5 next to this script or in a parent folder)
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto";
 import {minify} from "terser";
+import {goPages} from "./go-pages.mjs";
 
 const OUT = path.resolve(process.argv[2] || "site");
 const SKIP = new Set([".git", ".github", "android", "worker", "analytics", "analytics-flows", "node_modules", "site", "ui-contract.json", "ui-guardian-baseline.json", "ui-lint-baseline.json", "README.md", "LICENSE", "service.json", "service.bin", "docs", "selftest", "ui-flows", "ui-shots"]);   // docs: the magazine's writing rules; selftest, ui-flows, ui-shots: stray outputs of checks
@@ -18,6 +19,7 @@ fs.rmSync(OUT, {recursive: true, force: true});
     if (e.isDirectory()) copy(s, d); else if (/\.html$/.test(e.name)) fs.writeFileSync(d, withYear(fs.readFileSync(s, "utf8"))); else if (!/\.(?:py|md)$/.test(e.name)) fs.copyFileSync(s, d);
   }
 })(".", OUT);
+goPages(OUT);   // go/<code>.html: the short source links on a day when the site's Worker does not run (ops, go-pages.mjs)
 
 const file = path.join(OUT, "index.html");
 const html = fs.readFileSync(file, "utf8");
@@ -33,5 +35,8 @@ const name = `app.${hash}.js`;
 fs.writeFileSync(path.join(OUT, name), r.code);
 // a file that did not arrive is asked for once more past every cache, and only then the page is loaded again: a page kept from before a release names a file that is gone
 const again = "var s=document.createElement('script');s.src=this.src+'?r='+Date.now();s.onerror=function(){if(!/[?&]r=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+'&':'?')+'r=1'+location.hash)};document.head.appendChild(s)";
-fs.writeFileSync(file, html.replace(big[0], () => `<script src="/${name}" defer onerror="${again}"></script>`));
+// the remarks inside the page's style stay in the source as well: no browser reads them, and they were a sixth of what a phone downloads for the page itself (25.12.2026).
+// The strings go first, so that a "/*" inside one is left alone
+const plainStyle = (t) => t.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, open, css, close) => open + css.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\*[\s\S]*?\*\//g, (x, string) => string || "").replace(/\n\s*(?=\n)/g, "") + close);
+fs.writeFileSync(file, plainStyle(html.replace(big[0], () => `<script src="/${name}" defer onerror="${again}"></script>`)));
 console.log(`index.html ${html.length} -> ${fs.statSync(file).size} bytes; ${name} ${big[1].length} -> ${r.code.length} bytes`);

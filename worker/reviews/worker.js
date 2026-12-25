@@ -26,12 +26,13 @@ const TEMPLATES = {
   crash: "תודה שסיפרתם לנו, ומצטערים על התקלה. כדי שנוכל לבדוק, נשמח אם תכתבו ל-support@luchit.app מה עשיתם רגע לפני שזה קרה ואיזה מכשיר יש לכם. אין צורך לשלוח מספר רכב.\nצוות לוחית",
   data: "תודה על ההערה. המידע בלוחית מגיע מהמאגרים הפתוחים של משרד התחבורה, ולפעמים פרט מסוים חסר שם או מתעדכן באיחור. אם תכתבו ל-support@luchit.app איזה פרט נראה לכם חסר או לא מעודכן (בלי מספר רכב), זה יעזור לנו לבדוק את המקור.\nצוות לוחית",
   feature: "תודה על ההצעה! אנחנו קוראים כל בקשה ושוקלים אותה כשאנחנו מתכננים את ההמשך. אם יש לכם עוד רעיונות, אפשר לכתוב לנו ל-support@luchit.app.\nצוות לוחית",
-  price: "תודה על המשוב. אנחנו קוראים כל הערה על המחיר ועל PRO. אם משהו בתשלום או במנוי לא היה ברור, כתבו לנו ל-support@luchit.app ונשמח לעזור.\nצוות לוחית",
+  // price: no payment and no subscription in the app since 20.11.2026 (strategy). A paid thing that goes live in the app changes this text first.
+  price: "תודה על המשוב. הבדיקה, שיתוף התוצאה והורדת הדוח בלוחית חינמיים, וכרגע אין באפליקציה תשלום או מנוי. אם משהו לא היה ברור, כתבו לנו ל-support@luchit.app ונשמח לעזור.\nצוות לוחית",
   praise: "תודה רבה על המילים החמות! שמחים שלוחית עוזרת לכם. אם יש משהו שהיה הופך אותה לטובה עוד יותר, נשמח לשמוע ב-support@luchit.app.\nצוות לוחית",
   dealer: "תודה ששיתפתם. לוחית מציגה את המידע מהמאגרים הפתוחים של משרד התחבורה, כך שכל הצדדים בעסקה רואים את אותם הנתונים. אין לנו אפשרות להתייחס לעסקה מסוימת או לגורם מסוים. לפני קנייה כדאי לבדוק כל רכב גם במכון בדיקה מורשה.\nצוות לוחית",
   other: "תודה שכתבתם לנו. אם תרצו לפרט עוד, אפשר לכתוב ל-support@luchit.app ונשמח לשמוע.\nצוות לוחית",
 };
-const LABEL = { crash: "תקלה או קריסה", data: "מידע חסר או לא מעודכן", feature: "בקשה לתכונה", price: "מחיר או PRO", praise: "שבח",
+const LABEL = { crash: "תקלה או קריסה", data: "מידע חסר או לא מעודכן", feature: "בקשה לתכונה", price: "מחיר או תשלום", praise: "שבח",
   dealer: "תלונה על מוכר או סוחר", other: "אחר" };
 // Classification: see classify() for the order. Hebrew has no \b, so short Hebrew words are fenced with (?<![א-ת]) / (?![א-ת]).
 // crash = words only an app failure uses; bug = generic fault words (also a car's fault, a data error), tried after dealer and data.
@@ -87,7 +88,7 @@ const AI_SYSTEM = [
   "1. Address the reviewer in plural forms (אתם), politely and warmly, in plain words. No slang, no emojis, no names, and do not quote the review.",
   "2. Promise nothing: no fix, feature, change, date or version (never נתקן, נוסיף, נשפר, בקרוב, בגרסה הבאה).",
   "3. No digits and no numbers in any form: no car plate, phone number, version, price, date or count. Never ask for a car's plate number.",
-  "4. State no fact beyond the templates: do not explain causes, do not invent features, do not judge the reviewer's car or deal.",
+  "4. State no fact beyond the templates: do not explain causes, do not invent features, do not judge the reviewer's car or deal. On a recall or a settlement write ייתכן and point to the importer, in one sentence, never that a car or a person is covered or entitled. Never add legal text or repeat terms of use.",
   "5. Sellers, dealers, importers and garages are customers of the app too: never blame, defend or judge them, never comment on a specific deal, and for such a review keep the points of the dealer template.",
   "6. Never praise or recommend a car or a deal, and do not use the words מומלץ, משתלם or מציאה.",
   "7. The only contact is support@luchit.app: no links, no other address, no phone number.",
@@ -100,7 +101,7 @@ const AI_SCHEMA = { type: "object", properties: { reply: { type: "string" } }, r
 // words that stop Claude's draft (a block, unlike WARN on Dudu's own text): promises, praise of a car or a deal, and words against a side
 // (fenced, with up to two prefix letters: ושהסתיר). Not NEG: its שקר also matches "מה שקרה". Not WARN: its bare נוכל is also "we can".
 const AI_BAN = new RegExp(["נתקן", "נוסיף", "נשפר", "נעדכן", "נפתור", "בקרוב", "בהקדם", "בגרסה הבאה", "בגרסה הקרובה", "בעדכון הבא", "בעדכון הקרוב", "מבטיח",
-  "מציאה", "משתלם", "משתלמ", "מומלץ", "מומלצ",
+  "מציאה", "משתלם", "משתלמ", "מומלץ", "מומלצ", "זכאי", "ייעוץ משפטי",   // זכאי: rule 15, a recall or a settlement ייתכן applies
   "(?<![א-ת])[והשכלבמ]{0,2}(?:עקץ|עוקץ|שיקר|שיקרו|הסתיר|הסתירו|הונאה|הונה|רימה|רימו|רמאי|רמאים|נוכלים|אשם|אשמים)(?![א-ת])"].join("|"));
 const SUPPORT = /support@luchit\.app/g;
 function aiCheck(raw, cls) {   // { text, why }: why is "" when the draft may be offered

@@ -11,6 +11,7 @@ import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
+import {homeOf, follows} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 const DATES = datesBefore();   // before the first page is written
 // how many pages on disk have the recall section before the first one is written: the run ends red when more than a tenth of them lose it (CEO audit 24.12.2026)
@@ -77,16 +78,15 @@ const LATIN_BRAND = {"טויוטה": "TOYOTA", "מזדה": "MAZDA"};
 // it takes the bare name, unless model-slug-keep.json lists the prefixed slug base ("mazda-cx3"), so the indexed URL stays
 // a page is made for names of 500+ cars; the rarer spellings join it below
 const twinKeys = new Set(Object.entries(ms.m).filter(([, v]) => v.total >= 500).map(([key, v]) => makerName(v.name) + "|" + normModel(key.split("|")[1])));
-// one car that the registry writes in two ways (a typing slip, "NEW", a trim): one page under the usual name, with the cars of both spellings
-const SAME_CAR = {"קיה|PICANT0": "PICANTO", "טויוטה|LAND CRISER": "LAND CRUISER", "סקודה|NEW OCTAVIA": "OCTAVIA", "סקודה|NEW SUPERB": "SUPERB", "סקודה|NEW YETI": "YETI",
-  "שברולט|SPARK LS": "SPARK", "סובארו|IMPREZA NEW": "IMPREZA", "BYD|BYD SEAL U": "SEAL U", "סוזוקי|CROSSOVER": "SX4 CROSSOVER"};
-const foldModel = (make, model) => { const same = SAME_CAR[brandLabel(make) + "|" + model]; if (same) return same; const lat = LATIN_BRAND[brandLabel(make)]; if (!lat) return model;
+// the maker and the model whose page counts a name: a typing slip, an engine, a trim or a body in the name are the model itself (model-versions.mjs)
+const foldModel = (make, model) => { const label = brandLabel(make), home = homeOf(label, model); if (home) return [home[0] === label ? make : home[0], home[1]];
+  const lat = LATIN_BRAND[label]; if (!lat) return [make, model];
   const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
-  if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return model;
-  return KEEP[slugBase(pre)] ? pre : bare; };
+  if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return [make, model];
+  return [make, KEEP[slugBase(pre)] ? pre : bare]; };
 const g = new Map(), base = loadNames().base;
 for (const [key, v] of Object.entries(ms.m)) {
-  const [cd, raw] = key.split("|"), make = makerName(v.name), own = normModel(raw), model = foldModel(make, own);
+  const [cd, raw] = key.split("|"), own = normModel(raw), [make, model] = foldModel(makerName(v.name), own);
   const k = make + "|" + model, e = g.get(k) || {make, model, cd, big: 0, total: 0, y: {}, cds: new Set(), raws: new Set(), names: new Set(), bases: new Set()};
   e.cds.add(cd); e.raws.add(raw); e.names.add(own); e.bases.add(slugBase(own));   // names: the registry's own spellings, for the catalog and deliveries
   if (v.total > e.big) { e.big = v.total; e.cd = cd; e.reg = v.name; e.disp = raw.toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)).join(" ") || raw; }
@@ -117,7 +117,7 @@ const models = [...ranked.slice(0, N), ...ranked.slice(N, Math.round(N * 1.5)).f
     m.total += e.total; for (const [yr, t] of Object.entries(e.y)) { const o = m.y[yr] || (m.y[yr] = {act: 0, off: 0, kmw: 0, kmn: 0, ow: 0, own: 0, rc: 0, rcn: 0}); for (const x in o) o[x] += t[x]; }
     g.delete(k);
   } }
-for (const m of models) { m.label = brandLabel(m.make); m.brand = makeOf(m.reg); }   // brand: whose brand page the model is on (a Baleno made by Maruti Suzuki is on Suzuki's)
+for (const m of models) { m.label = brandLabel(m.make); m.brand = makeOf(makerName(m.reg) === m.make ? m.reg : m.make); }   // brand: whose brand page the model is on (a Baleno made by Maruti Suzuki is on Suzuki's; a Jeep filed under Chrysler is Jeep's)
 for (const m of models) { const base = m.model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model", cd = KEEP[base]; if (cd && m.cds.has(cd)) m.cd = cd; }
 const brandPath = l => brandPage(l, models.filter(o => o.label === l).length);   // brand pages from landing.mjs
 const withBrand = m => { const d = String(m.disp), D = d.toUpperCase(), L = String(m.label).toUpperCase(), lat = LATIN_BRAND[m.label];
@@ -133,6 +133,8 @@ for (const e of g.values()) for (const [yr, t] of Object.entries(e.y)) {
   n.act += t.act; n.off += t.off; n.kmw += t.kmw; n.kmn += t.kmn; n.ow += t.ow; n.own += t.own;
 }
 // new-car deliveries by model (market.json); matched by first word of the maker + normalised model
+// "=maker|model" of the page that counts a name of the sales and price lists. A version sold for a few months is not in modelstats.json yet (Q3 SB 35), and its sales and price are the model's
+const homeMemo = new Map(), homeKey = (mk, own) => { const k = mk + "|" + own; if (!homeMemo.has(k)) { const h = homeOf(brandLabel(makerName(mk)), own); homeMemo.set(k, h ? "=" + h.join("|") : ""); } return homeMemo.get(k); }, keyOf = m => "=" + m.label + "|" + m.model;
 const MK = JSON.parse(fs.readFileSync("market.json", "utf8"));
 const mkKeys = Object.keys(MK.months).sort(), lastKey = mkKeys[mkKeys.length - 1];
 const ymAdd = (k, d) => { let y = Number(k.slice(0, 4)), m = Number(k.slice(4)) + d; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1; return String(y) + String(m).padStart(2, "0"); };
@@ -141,7 +143,7 @@ const deliv = new Map();   // maker|model -> [the last 12 closed months, the 12 
 // a market.json from before d12 (its list of 150 names) still gives what it knew
 const d12All = MK.d12 || Object.fromEntries(Object.entries(MK.models || {}).map(([k, v]) => [k, lastKey ? [sumRange(v, ymAdd(lastKey, -11), lastKey), sumRange(v, ymAdd(lastKey, -23), ymAdd(lastKey, -12))] : [0, 0]]));
 for (const [k, [a, b]] of Object.entries(d12All)) {
-  const [mk, ...md] = k.split("|"), key = first(mk) + "|" + normModel(md.join("|")), t = deliv.get(key) || [0, 0];
+  const [mk, ...md] = k.split("|"), own = normModel(md.join("|")), key = homeKey(mk, own) || first(mk) + "|" + own, t = deliv.get(key) || [0, 0];
   deliv.set(key, [t[0] + a, t[1] + b]);   // body-style and drive variants fold into one model
 }
 const MKLAST = lastKey || "";
@@ -171,13 +173,18 @@ let oldSlugs = []; try { oldSlugs = Object.values(JSON.parse(fs.readFileSync("mo
 let movedMap = {}; try { movedMap = JSON.parse(fs.readFileSync("model/moved.json", "utf8")); } catch {}   // old slug -> live slug, kept across runs
 fs.rmSync("model", {recursive: true, force: true}); fs.mkdirSync("model", {recursive: true});
 const MOD = ms.updated ? String(ms.updated).slice(0, 10) : "", AS_OF = MOD ? `נכון ל-${dmy(MOD)}` : "", lastmod = {};   // AS_OF: the day the ministry's files were read
-const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "terms/", SITE + "business/", SITE + "model/"], slugMap = {};
+const urls = [SITE, SITE + "privacy.html", SITE + "accessibility/", SITE + "terms/", SITE + "about/", SITE + "business/", SITE + "model/"], slugMap = {};
 if (MOD) lastmod[SITE + "model/"] = MOD;
 const actOf = m => Object.values(m.y).reduce((t, r) => t + r.act, 0);
+// models whose name begins with this page's name and are not in its figure (C4 CACTUS on the page of the C4), from 2% of its cars: people read the figure as all of
+// them, so the page names what it leaves out
+const apartOf = m => { const a = actOf(m); return [...g.values()].filter(e => e !== m && brandLabel(e.make) === m.label && follows(m.label, e.model, m.model) && actOf(e) >= 0.02 * a).sort((x, y) => actOf(y) - actOf(x)); };
+const apartText = m => { const L = apartOf(m).map(e => `<bdi>${esc(e.disp)}</bdi> (${fmt(actOf(e))})`); if (!L.length) return "";
+  return `הספירה לא כוללת את ${L.length > 1 ? L.slice(0, -1).join(", ") + " ו-" + L[L.length - 1] : L[0]}, ${L.length > 1 ? "שרשומים במשרד התחבורה כדגמים נפרדים" : "שרשום במשרד התחבורה כדגם נפרד"}. `; };
 const bodyMemo = new Map();
 // the rows of the model list (models.json) that are this model. The list leaves PHEV out of a name and gives the plug-in's own price in r[6] ("h180|p169.9")
 const plugIn = m => [...m.names].every(n => / PHEV$/.test(n)), catNames = m => new Set([...m.names].flatMap(n => [n, n.replace(/ PHEV$/, "")]));
-const catRows = m => { const own = catNames(m), f = first(m.make); return cat.rows.filter(r => own.has(normModel(r[1])) && first(r[0]) === f); };
+const catRows = m => { const own = catNames(m), f = first(m.make); return cat.rows.filter(r => { const n = normModel(r[1]); return own.has(n) && first(r[0]) === f || homeKey(r[0], n) === keyOf(m); }); };
 const priceOf = (m, r) => plugIn(m) ? Number((/(?:^|\|)h([\d.]+)/.exec(r[6] || "") || [])[1]) || 0 : r[4];
 // the bodies of its cars: r[13] holds them with their cars ("סטיישן:900|הצ'בק:300"); without it r[5], the body of the newest years, stands for all of the row's cars
 const bodiesOf = m => { const c = new Map(); for (const r of catRows(m)) for (const [b, n] of r[13] ? r[13].split("|").map(x => x.split(":")) : r[5] ? [[r[5], r[10] || 1]] : []) c.set(b, (c.get(b) || 0) + Number(n));
@@ -209,7 +216,7 @@ for (const m of models) {
   const offRel = expOff >= 30 ? off / expOff : null, offPct = act + off ? off / (act + off) * 100 : 0;
   const kmRel = weighted(rows, r => r.km, n => n && n.kmn ? n.kmw / n.kmn : 0), owRel = weighted(rows, r => r.ow, n => n && n.own ? n.ow / n.own : 0);
   const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcn = years.reduce((s, y) => s + m.y[y].rcn, 0), rcPer = rcn ? rc / rcn * 1000 : 0;
-  const [d12, p12] = [...m.names].map(n => deliv.get(first(m.make) + "|" + n)).filter(Boolean).reduce((a, t) => [a[0] + t[0], a[1] + t[1]], [0, 0]);
+  const [d12, p12] = [keyOf(m), ...[...m.names].map(n => first(m.make) + "|" + n)].map(k => deliv.get(k)).filter(Boolean).reduce((a, t) => [a[0] + t[0], a[1] + t[1]], [0, 0]);
   // the list price as [model year, thousands]: the lowest one of the newest year. A row of the list is a name with its lowest price and not a version, so the
   // page says "from" and counts nothing (until 1/2027 it said "one version in the catalogue" of a model that is sold in seven)
   const top = Math.max(0, ...rows.filter(r => r.act >= 100).map(r => Number(r.yr)));   // the newest year that was really sold here
@@ -269,7 +276,7 @@ ${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act
   const body = `${head(title, desc, url).replace("</style>", MB_CSS + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
 <p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}, לפי מאגרי משרד התחבורה.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
 ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
-<h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
+<h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${apartText(m)}${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
 ${extra}${extra2}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, הק״מ בטסט האחרון והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
   fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);

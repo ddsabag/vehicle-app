@@ -115,13 +115,15 @@ export const CAP = 119;
 export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); return b >= 0 && a > b && s.split("(").length === s.split(")").length ? s.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : s; };
 // spaces the way they are written: none before a full stop or a comma, one on the outer side of a bracket ("התנגשות(FCM)המערכת")
 const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
-const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(raw)); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
+// a letter the register could not read is the control character U+001A ("ML34-18504-" and two of them), and a browser draws it as a box: left out, with brackets that held nothing else
+const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim();
+const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
 
 // one recall as a list line; models: its model names in front of the build years, for a list that covers a whole maker
 export const recallItem = (r, models = "") => {
-  const s = sys(r), what = cut(r.TEUR_TAKALA) || "ללא תיאור", how = clean(r.OFEN_TIKUN);
+  const s = sys(r), what = cut(r.TEUR_TAKALA) || "ללא תיאור", how = clean(r.OFEN_TIKUN).replace(/^טיפול$/, "");   // "טיפול: טיפול" says nothing: 78 lines on 57 of the 210 model pages (25.12.2026)
   const built = r.from && r.to ? (r.from === r.to ? `יוצרו ב-${r.from}` : `יוצרו ${r.from} עד ${r.to}`) : "";
   const meta = [models, built, how ? `טיפול: ${how}` : ""].filter(Boolean).join(" · ");
   return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
@@ -188,6 +190,8 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   ok(capped.includes("דוושת בלם…") && !capped.includes("ק…"), "a description cut by the ministry ends at a whole word");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר."), from: 2019, to: 2019}], "x").includes("קצר. <span"), "short text unchanged");
   ok(!html.includes("אחר:"), "the system 'אחר' is not shown");
+  { const li = how => recallItem({...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר.", how), from: 2019, to: 2019});
+    ok(!li("טיפול").includes("טיפול") && li("טיפול").includes("יוצרו ב-2019)") && li("עדכון תוכנה").includes("טיפול: עדכון תוכנה)"), "a repair that is only called a repair is not named"); }
   ok(recallSection([], "x") === "", "no recalls: no section");
   const many = Array.from({length: 14}, (_, k) => ({...R(100 + k, "COROLLA", 2010 + k, 2015, 2020), from: 2015, to: 2020}));
   ok(recallSection(many, "x").includes("ועוד 4 ריקולים"), "more than 10: the rest is counted");

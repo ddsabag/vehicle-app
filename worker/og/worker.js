@@ -7,7 +7,7 @@
    campaign tags, so a bio link or a post is counted by source (GA4 session source, the page's link_landing event, the Play referrer).
    Optional ?c=<topic> becomes utm_campaign (letters, digits and _ only, as lib/cfb.js keeps them). Sources are letters only, at most 12;
    punctuation pasted after the code (/go/fb. or /go/fb)) is ignored, and an unknown code goes to the home page. */
-const GO = {
+export const GO = {   // also the source of go/<code>.html on the site itself (go-pages.mjs), for a day on which this Worker does not run
   tiktok: ["tiktok", "social", "bio"], ig: ["instagram", "social", "bio"], fb: ["facebook", "social", "post"], li: ["linkedin", "social", "post"],
   yt: ["youtube", "social", "bio"], wa: ["whatsapp", "social", "message"], mail: ["newsletter", "email", "magazine"],
   press: ["press", "referral", "article"], qr: ["qr", "print", "qr"], dealer: ["dealer", "referral", "dealer"],
@@ -26,8 +26,52 @@ const DS = "https://data.gov.il/api/3/action/datastore_search?limit=20&resource_
 const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", RECALL = "36bf1404-0be4-49d2-82dc-2f1ead4a8b93", CANCELLED = "851ecab1-0622-4dbe-a6c7-f950cf82abf9";
 const CMP_KEYS = ["tozeret_cd", "degem_cd", "shnat_yitzur", "ramat_gimur", "kinuy_mishari", "tozeret_nm", "degem_nm", "sug_degem"];
 
-const clean = s => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-const label = v => [clean(v.tozeret_nm).split(" ")[0], clean(v.kinuy_mishari || v.degem_nm), v.shnat_yitzur].filter(Boolean).join(" ");
+const clean = s => (t => /^[+.\/\\%-]*$/.test(t) ? "" : t)(String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 60));   // a sign alone ("+") is no name, as on the page
+const known = s => (t => /^לא ידוע/.test(t) ? "" : t)(clean(s));   // the registers' "unknown" is no colour and no fuel, as on the page
+/* The page's own names of the makers, word for word from index.html (COUNTRIES to makeOf): the first word of the register's name read "ב X3" for a BMW
+   and "בי ATTO 3" for a BYD (24.12.2026). After a change there, copy the lines again: test.mjs fails while they differ */
+const COUNTRIES = ["יפן", "בריטניה", "אנגליה", "צרפת", "גרמניה", "קוריאה", "ספרד", "צ'כיה", "צכיה", "טורקיה", "סין", 'ארה"ב', "ארהב", "איטליה", "תאילנד", "הודו", "מקסיקו", "הונגריה", "סלובקיה", "פולין", "רומניה", "בלגיה", "שבדיה", "אוסטריה", "פורטוגל", "דרום אפריקה", "ברזיל", "קנדה", "הולנד", "סלובניה", "רוסיה", "מרוקו", "אינדונזיה", "טייוואן", "טאיוואן", "טאיוון", "מלזיה", "ארגנטינה", "סרביה", "פינלנד", "אוזבקיסטן", "וייטנאם"];
+const COUNTRY_SFX = new RegExp(`\\s+(${COUNTRIES.join("|")})$`);
+/* the register also cuts maker names at about 14 characters and spells some countries its own way ("פולקסווגן גרמנ", "טויוטה ארהב"", "שברולט ד.קוריא"):
+   for the shown make, a last word that starts a country name (3 letters or more) or is one of those spellings goes too */
+const COUNTRY_CUT = /\s+(ארהב"|תורכיה|ד\.? ?(קור|אפ)\S*)$/;
+const cutCountry = n => { n = n.replace(COUNTRY_SFX, "").replace(COUNTRY_CUT, ""); const m = n.match(/\s+(\S{3,})$/); return m && COUNTRIES.some(c => c.startsWith(m[1])) ? n.slice(0, m.index) : n; };
+/* the register spells one maker many ways (אאודי / אודי, "ב מ וו ארהב"", "ג'יפ-ישראל"): one name per maker for the buyer */
+const MAKE_BASES = ["מרצדס בנץ", "ב מ וו", "אלפא רומיאו", "אסטון מרטין", "רולס רויס", "למבורגיני", "ג'י.אמ.סי", "ג'י.אמ.", "סאנגיונג", "פולקסווגן", "מיצובישי", "שברולט", "סיטרואן", "קרייזלר", "קאדילאק", "פונטיאק", "לינקולן", "לנדרובר", "דאצ'יה", "לנצ'יה", "פיג'ו", "ביואיק", "סובארו", "סוזוקי", "יונדאי", "טויוטה", "וולבו", "הונדה", "ניסאן", "מזדה", "דודג'", "האמר", "איסוזו", "סמארט", "פיאט", "פורד", "אופל", "סאאב", "ג'יפ", "דייהו", "רנו", "קיה", "ניאו", "טסלה", "אאודי"];
+const MAKE_FIX = [[/^אודי(?=$|[\s_\-\/])/, "אאודי"], [/^ג'יי\.אמ\.סי/, "ג'י.אמ.סי"], [/^גמס(?=$|[\s_\-\/])/, "ג'י.אמ.סי"], [/^לנציה(?=$|[\s_\-\/])/, "לנצ'יה"], [/^דאציה(?=$|[\s_\-\/])/, "דאצ'יה"], [/^פיגו(?=$|[\s_\-\/])/, "פיג'ו"], [/^(מרוטי סוזוקי|סוזוקי-מרוטי)/, "סוזוקי"], [/^דימלרקריזלר/, "דיימלר קרייזלר"], [/^דיימלר קרייזלר/, "דיימלר קרייזלר"], [/^אף אי דאבל יו(?=$|[\s_\-\/])/, "FAW"], [/^ג'יפ-ישראל/, "ג'יפ"], [/^גיפ-ישראל/, "ג'יפ"]];
+/* The register holds the importer's legal spelling ("קיי גי מוביליטי", "ב מ וו"); buyers know the brand: acronym brands are shown in Latin letters.
+   [key of the registry spelling (letters only), exact?, shown name, extra words that must still find it in search]. Matching of data keeps using the registry spelling. */
+const BRAND_LABELS = [
+  ["קייגימוביליט", 0, "KGM", "קיי גי אם קיי ג'י מוביליטי סאנגיונג ssangyong kgm"], ["במוו", 0, "BMW", "ב מ וו במוו ביימוו"], ["ביווידי", 0, "BYD", "בי ווי די"],
+  ["מג", 1, "MG", "אם ג'י מ.ג"], ["אםגי", 1, "MG", "אם ג'י מ.ג"], ["מגי", 1, "MG", "אם ג'י מ.ג"], ["דיאס", 1, "DS", "די אס"], ["אסדאבליואמ", 0, "SWM", "אס דאבל יו אם"],
+  ["אלאיויסי", 0, "LEVC", "אל אי וי סי"], ["אקסאיוי", 1, "XEV", "אקס אי וי"], ["אקספנג", 1, "XPeng", "אקספנג שיאופנג"],
+  ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גיאםסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
+  ["גאק", 1, "JAC", "ג'אק ג'יי איי סי"], ["גייאיסי", 1, "JAC", "ג'אק ג'יי איי סי"], ["גיאיסי", 1, "GAC", "ג'י איי סי"], ["גיאייסי", 1, "GAC", "ג'י איי סי"],
+  ["גאקו", 1, "JAECOO", "ג'אקו"], ["דיאףאסקיי", 1, "DFSK", "די אף אס קיי"], ["מרצדסבנץ", 0, "מרצדס-בנץ", "מרצדס בנץ"], ["מרצדס", 1, "מרצדס-בנץ", "מרצדס בנץ"],
+  ["קארמה", 0, "קארמה", ""], ["קואנגיאנג", 0, "KYMCO", "קימקו קואנג יאנג"], ["קימקו", 1, "KYMCO", "קימקו קואנג יאנג"]
+];
+const BRAND_SEARCH = Object.fromEntries(BRAND_LABELS.filter(b => b[3]).map(b => [b[2], b[3]]).concat([["FAW", "פאו הונגצי אף אי דאבל יו"]]));
+const brandKey = s => String(s || "").replace(/[\s.'"׳״`\-_]/g, "");
+const brandLabel = name => {
+  const k = brandKey(name); if (!k) return name;
+  for (const [key, exact, label] of BRAND_LABELS) if (k === key || (!exact && k.startsWith(key))) return label;
+  return name;
+};
+const canonMake = raw => {
+  let n = String(raw || "").trim().replace(/_/g, " ").replace(/\s+/g, " ");
+  for (const [re, to] of MAKE_FIX) if (re.test(n)) return brandLabel(to);
+  for (const b of MAKE_BASES) if (n === b || (n.startsWith(b) && /[\s\-\/]/.test(n[b.length]))) return brandLabel(b);
+  return brandLabel(n);
+};
+/* one reading of a maker's name wherever it stands: a register, the catalogue's index or the model list. Until 12/2026 only the car page cut the short
+   country names, so the Lexus TX ("לקסוס ארהב"") stood under a maker of its own in the search and could not be opened from the catalogue */
+const makeOf = n => canonMake(cutCountry(String(n || "").trim()).replace(/\s+ד\.?$/, ""));
+// maker, model and year as in the page's title: a maker in Latin letters is not said twice ("BYD ATTO 3")
+const label = v => {
+  const n = clean(v.tozeret_nm), c = clean(v.tozeret_eretz_nm), make = makeOf(c && n.endsWith(" " + c) ? n.slice(0, -c.length - 1) : n), md = clean(v.kinuy_mishari) || clean(v.degem_nm);
+  const twice = /^[A-Za-z]/.test(make) && md.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/.test(md.slice(make.length));
+  return [twice ? "" : make, md, v.shnat_yitzur].filter(Boolean).join(" ");
+};
 // rows, or null when the ministry did not answer in time (then that check is left out of the preview, never guessed)
 const rows = (id, filters) => fetch(DS + id + "&filters=" + encodeURIComponent(JSON.stringify(filters)), {signal: AbortSignal.timeout(2500), cf: {cacheTtl: 600, cacheEverything: true}})
   .then(r => r.ok ? r.json() : null).then(j => j && j.success ? j.result.records : null).catch(() => null);
@@ -45,6 +89,14 @@ function licKind(tokef, test) {
   const today = ilToday(), t = regDay(test);
   return ex >= today ? "ok" : t !== null && t >= ex - LIC_NEAR && t >= today - LIC_FRESH ? "renew" : ex >= today - LIC_LAG ? "lag" : "bad";
 }
+/* A private car's first test comes three years after it went on the road; until then only the fee is paid, so the day its licence ends is not a
+   test's (firstTest in index.html, which knows a lease, a rental or a taxi from registers a preview does not ask). "The licence" is true for those
+   too, so a preview says it for every such car: a licence that ends more than two months before the third anniversary, with no test close to its end */
+function licWord(v) {
+  const r = String(v.moed_aliya_lakvish ?? "").match(/^(\d{4})-?(\d{1,2})/), ex = regDay(v.tokef_dt), t = regDay(v.mivchan_acharon_dt);
+  if (!r || +r[1] < 1950 || +r[2] < 1 || +r[2] > 12 || ex === null || String(v.sug_degem ?? "").trim().toUpperCase() !== "P") return "טסט";
+  return ex < Date.UTC(+r[1] + 3, +r[2] - 3, 1) / 864e5 && !(t !== null && t >= ex - LIC_NEAR && ex < ilToday()) ? "רישיון" : "טסט";
+}
 
 /* the car and its most important finding: off the road, test expired or not yet seen renewed, open recall, or the test date. A preview stays in
    the chat for good, so it never says "no open recall": the app can mark a car "maybe in a recall" that the per-car list does not hold yet, and the
@@ -60,13 +112,13 @@ async function plateInfo(plate) {
   const cancelled = act !== null && !act[0] && !!(can && can[0]);   // only when the active register answered and does not list the car
   const lic = cancelled ? null : licKind(v.tokef_dt, v.mivchan_acharon_dt), nRec = rec ? rec.length : null;
   const recs = nRec ? (nRec === 1 ? ", ריקול פתוח" : `, ${nRec} ריקולים פתוחים`) : "";
-  let verdict = "", tone = "";
+  const nm = licWord(v); let verdict = "", tone = "";
   if (cancelled) { verdict = "ירד מהכביש"; tone = "bad"; }
-  else if (lic === "bad") { verdict = "הטסט לא בתוקף" + recs; tone = "bad"; }
-  else if (lic === "lag" || lic === "renew") { verdict = "לא ברור אם הטסט חודש" + recs; tone = "warn"; }
-  else if (nRec) { verdict = nRec === 1 ? "ריקול פתוח אחד" : `${nRec} ריקולים פתוחים`; tone = "warn"; if (lic === "ok") verdict = "טסט בתוקף, " + verdict; }
-  else if (lic === "ok") { const m = String(v.tokef_dt || "").match(/^(\d{4})-?(\d{2})/); verdict = m ? `טסט בתוקף עד ${m[2]}/${m[1].slice(2)}` : "טסט בתוקף"; }
-  return {label: label(v), fuel: clean(v.sug_delek_nm), color: clean(v.tzeva_rechev), verdict, tone};
+  else if (lic === "bad") { verdict = `ה${nm} לא בתוקף` + recs; tone = "bad"; }
+  else if (lic === "lag" || lic === "renew") { verdict = `לא ברור אם ה${nm} חודש` + recs; tone = "warn"; }
+  else if (nRec) { verdict = nRec === 1 ? "ריקול פתוח אחד" : `${nRec} ריקולים פתוחים`; tone = "warn"; if (lic === "ok") verdict = `${nm} בתוקף, ` + verdict; }
+  else if (lic === "ok") { const m = String(v.tokef_dt || "").match(/^(\d{4})-?(\d{2})/); verdict = `${nm} בתוקף` + (m ? ` עד ${m[2]}/${m[1].slice(2)}` : ""); }
+  return {label: label(v), fuel: known(v.sug_delek_nm), color: known(v.tzeva_rechev), verdict, tone};
 }
 /* a compare link: ?cmp=<base64 JSON> (items {p: plate} or {m: model fields}) or ?compare=<plate or model token, comma separated>. A plate is named
    by its car (the first 3, in parallel, inside the same 2.5 s budget) and never printed; a model token is "דגם". */
@@ -89,11 +141,12 @@ async function cmpInfo(code, plain) {
 
 export default {
   async fetch(req, env, ctx) {
+    ctx?.passThroughOnException?.();   // an error in this code never costs a visitor the page: Cloudflare then asks GitHub as if there were no Worker (24.12.2026)
     const u = new URL(req.url);
     const go = (req.method === "GET" || req.method === "HEAD") && /^\/go/i.test(u.pathname) && goLink(u);
     if (go) return versioned(go, env);
     const res = await fetch(req);
-    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res);
+    if (req.method !== "GET" || u.pathname !== "/" || !CRAWLER.test(req.headers.get("User-Agent") || "")) return secured(res, u.pathname, u.search);
     const plate = (u.searchParams.get("plate") || "").replace(/\D/g, "");
     const cmp = u.searchParams.get("cmp"), compare = u.searchParams.get("compare");
     let title, desc, image;
@@ -111,7 +164,7 @@ export default {
         if (p.tone) image = `${u.origin}/og-${p.tone}.png`;
       }
     }
-    if (!title) return secured(res);
+    if (!title) return secured(res, u.pathname, u.search);
     const set = (prop, val) => ({element(e) { e.setAttribute("content", val); }});
     const out = new HTMLRewriter()
       .on('meta[property="og:title"]', set("t", title))
@@ -123,22 +176,30 @@ export default {
       .on('meta[name="twitter:image"]', set("i", image || u.origin + "/og.png"))
       .on('meta[property="og:image:alt"]', set("a", image ? "דוח רכב בלוחית" : "לוחית, בדיקת רכב לפי מספר"))
       .transform(res);
-    return secured(versioned(out, env));
+    return secured(versioned(out, env), u.pathname, u.search);
   },
 };
 
 // Security headers on every answer (CEO review 12.11.2026, F2): GitHub Pages cannot set them. Nothing users see changes: the CSP is
-// Report-Only (the browser only notes what it would block), and the other three are the standard safe values. Enforce the CSP after
-// 22.11 and two weeks of clean reports. A header the origin already sends is kept as it is.
+// Report-Only (the browser notes in its own console what it would block), and the other three are the standard safe values. No report reaches us:
+// there is no report-uri, because each report would cost a request of the day's free quota. So "no violation" is known only from a check that
+// opens the pages and reads the console (product, 24.12.2026: ten devices, none). Before enforcing: the same check over every kind of page with
+// the CSP enforced on a local copy. A header the origin already sends is kept as it is.
 export const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net static.cloudflareinsights.com",
   "connect-src 'self' data.gov.il raw.githubusercontent.com cdn.jsdelivr.net cloudflareinsights.com", "img-src 'self' data: blob: https:",
-  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"].join("; ");
+// worker-src: the document scan starts pdf.js in a worker made from a blob. /embed/ holds the box that other sites show in a frame of their own
+// (embed/box): there the rule about frames is left out, so that enforcing the CSP will not blank the box on their pages (product, 24.12.2026)
+export const CSP_EMBED = CSP.replace(" frame-ancestors 'self';", "");
 export const HEADERS = { "strict-transport-security": "max-age=15552000", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" };
-export function secured(r) {
+// a car link (?plate=, ?cmp=, ?compare=) carries a licence plate: it stays out of every search index. The page's canonical is only a hint; this is a rule
+const CAR_LINK = /[?&](?:plate|cmp|compare)=/i;
+export function secured(r, path = "", search = "") {
   let out;
   try { out = new Response(r.body, r); } catch { return r; }   // an answer that cannot be copied goes out untouched
   for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", CSP);
+  if (CAR_LINK.test(search)) out.headers.set("x-robots-tag", "noindex");
+  if (/^text\/html/i.test(out.headers.get("content-type") || "") && !out.headers.has("content-security-policy-report-only")) out.headers.set("content-security-policy-report-only", /^\/embed\//i.test(path) ? CSP_EMBED : CSP);
   return out;
 }
 

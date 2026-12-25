@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import tls from "node:tls";
 import { flash } from "./flash.mjs";
-import { ministryDown } from "./datasets.mjs";
+import { ministryDown, anyCars } from "./datasets.mjs";
 import { msg, heError } from "./tg-text.mjs";
 import { judgeFlags } from "./flags-check.mjs";
 import { PAGES as FORM_PAGES, judge as formJudge, apiCheck as formApi } from "./form-check.mjs";
@@ -149,14 +149,11 @@ async function shareCheck() {
 }
 
 // ---- 2. a real lookup in a real browser, with a plate taken from the ministry's active register
-// a car from the ministry's active register, read at run time and never written down (the code keeps only the built-in sample car)
-async function registerPlate() {
-  let plate = "38548003";
-  try { const { t } = await get("https://data.gov.il/api/3/action/datastore_search?resource_id=053cea08-09bc-40ec-8f7a-156f0677aff3&limit=1&offset=500&filters=" + encodeURIComponent(JSON.stringify({ shnat_yitzur: 2018 }))); const p = JSON.parse(t).result.records[0].mispar_rechev; if (p) plate = String(p); } catch {}
-  return plate;
-}
+// a car from the ministry's active register, read at run time and never written down; "" when the register does not answer
+const registerPlate = async () => (await anyCars(1))[0] || (await anyCars(1))[0] || "";
 async function lookupCheck() {
   const plate = await registerPlate();
+  if (!plate) return { id: "lookup", ministry: true, urgent: true, title: "בדיקת מספר רישוי בדפדפן", detail: "מאגר הרכבים של משרד התחבורה לא ענה, ולכן לא היה רכב לבדוק איתו.", impact: "משתמשים יראו הודעת שגיאה במקום תוצאת בדיקה (אם זו תקלה זמנית של משרד התחבורה, היא תחלוף בעצמה)." };
   const { chromium } = await import("playwright");
   const b = await chromium.launch(); const errs = [];
   try {

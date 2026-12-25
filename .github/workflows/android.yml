@@ -39,6 +39,9 @@ jobs:
       - name: Saved-car alert rules (AlertRules.java, deep audit 26.11)
         run: node .github/scripts/alert-rules-test.mjs
 
+      - name: What a pasted text gives the page (ClipText.java, audit 24.12)
+        run: node .github/scripts/clip-text-test.mjs
+
       - name: Ministry schema gate (stops the build when a dataset the app reads changed shape)
         run: node .github/scripts/data-guard.mjs --gate
         env:

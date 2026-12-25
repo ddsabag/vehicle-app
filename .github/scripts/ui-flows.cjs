@@ -243,6 +243,7 @@ const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) a
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
 const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
+const hand = (to) => async (p, c) => { await p.evaluate((h) => { location.hash = h; }, to(c)); await p.waitForTimeout(250); await p.waitForLoadState("load"); await p.waitForSelector("#chead .mini-plate, #out .msg:not([aria-busy]), #carsHead, #out .cmp-h", { timeout: 9000 }).catch(() => {}); };   // what the address bar does with a changed #
 const isCar = (plate) => (m, c) => m.screen === "car" && m.carPlate === (plate || c.plate) || `expected the car ${plate || c.plate}, got screen ${m.screen} ${m.carPlate} ${m.msg.slice(0, 50)}`;
 // the "keeps" journey: what is filled in, a page that tells what it did (the toast), and the page opened again
 const KEEP = { nick: "הרכב של אמא", svcKm: 70500, cost: 940, note: "רפידות קדמיות", km: 71200, ins: day(380), fuel: "7.45" };
@@ -536,6 +537,21 @@ const JOURNEYS = [
     ["back-2", back, (m) => m.screen === "car" || m.screen === "home" || `Back from specs: ${m.screen}`],
     ["back-3", back, (m) => m.screen === "home" || m.screen === "car" || `Back: ${m.screen}`],
   ] },
+  // web: a car opened by a link is where the visit began. Back leaves to the page the link was on, also after a step inside it (a tab, a menu closed by
+  // hand), and not to a home page the visitor has not seen (24.12.2026)
+  { name: "from-link", web: true, once: true, steps: [
+    ["back-out", async (p, c) => {
+      c.bad = []; const page = new URL("/privacy.html", p.url()).href;
+      const arrive = async () => { await p.goto(page); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/?plate=4444444&s=wa"; document.body.append(a); a.click(); }); await p.waitForURL(/plate=4444444/); await settle(p); };
+      const leaves = async (when) => { await back(p, c); await p.waitForTimeout(400); if (!/\/privacy\.html$/.test(p.url())) c.bad.push(`${when}, Back should leave to the page the link was on, got ${new URL(p.url()).pathname} on ${await p.evaluate(() => document.body.dataset.screen).catch(() => "?")}`); };
+      await arrive(); await leaves("nothing touched");
+      await arrive(); await tap(".tabs [data-tab=specs]")(p); await back(p, c); await p.waitForTimeout(300);
+      const at = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (at !== "car overview") c.bad.push(`Back from a tab should lead to the car's overview, got ${at}`);
+      await leaves("after a tab");
+      await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
+      await arrive();
+    }, (m, c) => m.screen === "car" && m.carPlate === "4444444" ? noneBad(m, c) : `the link should open 4444444, got ${m.screen} ${m.carPlate}`],
+  ] },
   // web: "הרכבים שלי" and "התראות" have their own address and tab title, so a reload or a bookmark opens them again; Back still leads home
   { name: "reload", web: true, steps: [
     ["cars", nav("cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) && m.docTitle.startsWith("הרכבים שלי") || `הרכבים שלי should have its own address and title, got ${m.url} "${m.docTitle}"`],
@@ -562,6 +578,17 @@ const JOURNEYS = [
     ["one-left", async (p) => { await p.locator("#out [data-rm]").last().click(); await p.waitForTimeout(150); }, (m, c) => m.screen === "sub" && m.url.endsWith("#" + c.plate) || `a comparison with one car left should have that car's address, got ${m.url}`],
     ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
     ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+  ] },
+  // web: the address changed by hand while לוחית is open (another car's number, a screen of ours, a word that is nothing): what it names opens, and the address
+  // says what is on the screen. Until 25.12.2026 the first car stayed, or the home page came, under the other car's number
+  { name: "address-hand", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["other-car", hand((c) => other(c)), (m, c) => m.screen === "car" && m.carPlate === other(c) && m.url.endsWith("#" + other(c)) || `another car's number in the address should open it, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["other-tab", tap(".tabs [data-tab=specs]"), (m) => m.screen === "car" || "specs"],
+    ["first-again", hand((c) => c.plate), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `from a third tab the address should open the first car again, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["a-word", hand(() => "abc"), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `a word that is nothing of ours should leave the car and its address, got ${m.screen} ${m.carPlate} ${m.url}`],
+    ["my-cars", hand(() => "cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) || `#cars in the address should open הרכבים שלי, got ${m.screen} ${m.url}`],
+    ["compare", hand((c) => `compare=${c.plate},${other(c)}`), async (m, c) => { await c.page.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return n === 2 || `a comparison in the address should open both cars, got ${m.screen} with ${n}`; }],
   ] },
   // a tablet turned on its side (and back) while on a car page
   { name: "rotate", when: (c) => c.dev.w >= 600 && c.dev.w < 1100, steps: [
@@ -590,6 +617,20 @@ const JOURNEYS = [
     ["update", (p) => p.evaluate(() => { try { localStorage.removeItem("updAsked"); } catch {} window.onUpdateState("available"); }), (m) => /גרסה חדשה/.test(m.snack) || `an available update should be offered on the snack bar, got "${m.snack}"`],
     ["home", nav("search"), (m) => m.screen === "home" && m.home || `home: ${m.screen}`],
   ] },
+  // app: the phone's alerts in each of the phone's own states (MainActivity.alertsState): off, one press asks; blocked, the press opens the phone's
+  // settings, the only place left (it did nothing until 24.12.2026); on, no row and no question. And the file's question promises only a reminder whose
+  // day has not passed: a month and a week before, a week before, or the date alone. alerts-check.cjs walks the same on an emulator
+  { name: "alerts-ask", app: true, once: true, steps: [
+    ["off", async (p, c) => { await p.evaluate(() => { window.__al = "off"; window.AndroidApp.alertsState = () => window.__al; }); await nav("alerts")(p); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
+      async (m, c) => { const [calls, t] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page)]; return /setAlerts/.test(calls) && !/alertSettings/.test(calls) && /ההתראות בטלפון כבויות/.test(t) && /להפעלה/.test(t) || `alerts that are off: a press should ask the phone (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}")`; }],
+    ["refused", async (p) => { await p.evaluate(() => { window.__al = "blocked"; window.onAlertsPermission(false); }); await p.waitForTimeout(150); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
+      async (m, c) => { const [calls, t, says] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page), await told(c.page)]; return /alertSettings/.test(calls) && !/setAlerts/.test(calls) && /הטלפון חוסם התראות מלוחית/.test(t) && /להגדרות/.test(t) && /ההתראות נשארו כבויות\.$/.test(says) || `alerts the phone blocks: a press should open the phone's settings (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}", the line "${says}")`; }],
+    ["on", async (p) => { await p.evaluate(() => { window.__al = "on"; window.__toasts = []; window.onAlertsPermission(true); }); await p.waitForTimeout(150); },
+      async (m, c) => { const [n, says] = [await c.page.evaluate(() => document.querySelectorAll("#out [data-alerts], #out .anote").length), await told(c.page)]; return !n && /ההתראות פועלות/.test(says) || `alerts that are on: the row should go (${n} left) and the page say so ("${says}")`; }],
+    ["file-ask", async (p, c) => { await p.evaluate(() => { window.__al = "off"; }); await check()(p, c); },
+      async (m, c) => { const says = await c.page.evaluate(() => [40, 20, 5].map((n) => { const d = new Date(); d.setDate(d.getDate() + n); const D = { ...current, v: { ...current.v, tokef_dt: d.toISOString().slice(0, 10) } }, e = document.createElement("div"); e.innerHTML = alertAsk(D); return (e.querySelector("b") || { textContent: "nothing" }).textContent.replace(/[\d.]+\d/, "D"); }).join("|"));
+        const want = "הטסט ב-D. נזכיר חודש ושבוע לפני.|הטסט ב-D. נזכיר שבוע לפני.|הטסט ב-D."; return says === want || `the file's question 40, 20 and 5 days before the test should be "${want}", it is "${says}"`; }],
+  ] },
   // app: the keyboard (the app resizes the page above it, as adjustResize does): the plate field and its button stay in view, the
   // bottom bar steps aside, and the car is checked from the keyboard's own key. app-real.cjs opens the phone's real keyboard
   { name: "keyboard", app: true, once: true, steps: [
@@ -610,7 +651,7 @@ const JOURNEYS = [
     ["message", paste("#plate", 'למכירה קורולה 2021, 66,000 ק"מ, 89,000 ₪, טל 050-0000000, מספר 76-543-21, טסט עד 12.03.2027'), (m) => m.plateVal === "76-543-21" || `the plate inside a pasted message should go in, the field has "${m.plateVal}"`],
     ["part", async (p) => { await p.fill("#plate", ""); await paste("#plate", "543")(p); }, async (m, c) => await c.page.evaluate(() => window.__pastedAsIs) === "543" || "a few pasted digits should go in as they are"],
     ["none", paste("#plate", "נתראה מחר ב-12.03"), async (m, c) => m.plateVal === "" && /לא מצאנו/.test(await lineSays(c.page)) || `a pasted text without a plate should leave the field empty and say so, the field has "${m.plateVal}", the line "${await lineSays(c.page)}"`],
-    ["typed-whole", async (p) => { await p.locator("#plate").focus(); await p.keyboard.insertText("רכב 123-45-67"); }, (m) => m.plateVal === "רכב 123-45-67" || `the field cuts a text that came through the keyboard: "${m.plateVal}"`],
+    ["typed-whole", async (p) => { await p.locator("#plate").focus(); await p.keyboard.insertText("רכב 765-43-21"); }, (m) => m.plateVal === "רכב 765-43-21" || `the field cuts a text that came through the keyboard: "${m.plateVal}"`],
     ["refused", async (p, c) => { await p.fill("#plate", ""); await p.evaluate(() => { if (window.AndroidApp) window.AndroidApp.readClipboard = () => { throw new Error("no"); }; else Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => { throw new DOMException("Read permission denied.", "NotAllowedError"); } } }); }); await p.waitForTimeout(600); await p.click("#pastePlate"); }, async (m, c) => /לא נותן לקרוא/.test(await lineSays(c.page)) && m.focus === "plate" || `when the browser refuses to read what was copied the page should say how to paste, it says "${await lineSays(c.page)}" (focus ${m.focus})`],
     ["check", async (p) => { await p.fill("#plate", "רכב 44-444-44 של העבודה"); await p.press("#plate", "Enter"); await settle(p); }, isCar("4444444")],
   ] },
@@ -805,8 +846,9 @@ async function runDead(browser, dev) {
   const page = await ctx.newPage(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
   if (!(await page.waitForSelector("#notUp", { timeout: 9000 }).catch(() => null))) add("block", "logic", run, step, "the page's script did not run, and the page says nothing about it");
   else {
-    const s = await page.evaluate(() => ({ words: document.getElementById("notUp").innerText, btn: [...document.querySelectorAll("#out .link-btn")].some((b) => b.getClientRects().length), faq: !!document.querySelector("#faqSrc:not([hidden])"), over: document.documentElement.scrollWidth - innerWidth, dead: (window.__calls || []).includes("logError"), box: document.getElementById("notUp").getBoundingClientRect().top < innerHeight }));
-    if (!s.btn || !s.faq || !s.box || (app && !s.dead) || !(app ? /Android System WebView/ : /luchit\.app/).test(s.words)) add("block", "logic", run, step, `the note of a page that did not load is not whole: ${JSON.stringify(s)}`);
+    const s = await page.evaluate(() => ({ words: document.getElementById("notUp").innerText, btn: [...document.querySelectorAll("#out .link-btn")].some((b) => b.getClientRects().length), faq: !!document.querySelector("#faqSrc:not([hidden])"), over: document.documentElement.scrollWidth - innerWidth, dead: (window.__calls || []).includes("logError"),
+      box: document.getElementById("notUp").getBoundingClientRect().bottom < innerHeight - 60, still: ["first", "firstRail"].filter((x) => { const e = document.getElementById(x); return e && [...e.querySelectorAll("*")].some((c) => c.getClientRects().length); }) }));   // 60: the bar at the bottom of the phone. still: the drawn first screen, whose box and rows answer no press here
+    if (!s.btn || !s.faq || !s.box || s.still.length || (app && !s.dead) || !(app ? /Android System WebView/ : /luchit\.app/).test(s.words)) add("block", "logic", run, step, `the note of a page that did not load is not whole: ${JSON.stringify(s)}`);
     if (s.over > 0) add("block", "overflow", run, step, `the note of a page that did not load makes it scroll sideways by ${s.over}px`);
   }
   await ctx.close();

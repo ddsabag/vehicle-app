@@ -66,6 +66,32 @@ final class AlertRules {
         return new Status(false, true, false);
     }
 
+    /** What a licence date asks of the car: a test, the fee alone, or (not known yet) the rule itself is told */
+    static final int TEST = 0, FEE = 1, RULE = 2;
+
+    /**
+     * A private car pays only the fee until its first test: three years after it went on the road, two for a car that began as a lease or a rental
+     * (firstTest in index.html; Traffic Regulations 273 and 273(b2)). The page hands over the month of the first licence end that needs a test (t1,
+     * "2027-09"; empty = none: a taxi, a commercial car, an older one), from registers this check does not read. Null = not handed over yet (a car
+     * saved before this version): a private car no company owns is told the rule, up to two months before the third anniversary. The months are
+     * year * 12 + month index (month below), road -1 when unknown.
+     */
+    static int licence(String t1, int end, int road, boolean priv, boolean company) {
+        if (t1 != null) return end < month(t1) ? FEE : TEST;
+        return priv && !company && road >= 0 && end < road + 34 ? RULE : TEST;
+    }
+
+    /** "2027-09" (or a full date) as year * 12 + month index; -1 when it is not a month */
+    static int month(String ym) {
+        if (ym == null || !ym.trim().matches("\\d{4}-\\d{1,2}(-.*)?")) return -1;
+        String[] x = ym.trim().split("-");
+        int y = Integer.parseInt(x[0]), m = Integer.parseInt(x[1]);
+        return y >= 1950 && m >= 1 && m <= 12 ? y * 12 + m - 1 : -1;
+    }
+
+    /** "היום", "מחר" or "בעוד 5 ימים" */
+    static String inDays(long d) { return d == 0 ? "היום" : d == 1 ? "מחר" : "בעוד " + d + " ימים"; }
+
     /** The signature of the four change flags, or null (unknown) when the row lacks any of them */
     static String modsSig(boolean[] has, String[] vals) {
         StringBuilder b = new StringBuilder();

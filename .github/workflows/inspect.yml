@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       plates:
-        description: "Example plates only (38548003, 7654321); empty = the app's example plate. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output are PUBLIC. Anything else stops the run before any step prints it"
+        description: "The example plate only (7654321); empty = a car read from the register during the run and never printed. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output are PUBLIC. Anything else stops the run before any step prints it"
         default: ""
       script:
         description: "Script in .github/scripts"
@@ -31,23 +31,30 @@ jobs:
             const { probePlates } = await import(process.cwd() + "/.github/scripts/datasets.mjs");
             const raw = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).inputs?.plates || "";
             try { probePlates(raw); console.log("plates input: example plates only"); }
-            catch { console.log("::error::PLATES takes the example plates only (38548003, 7654321). The value is not printed; run again without it."); process.exit(1); }'
+            catch { console.log("::error::PLATES takes the example plate only (7654321). The value is not printed; run again without it."); process.exit(1); }'
       - name: Install a browser (site-* scripts open the live site)
         if: ${{ startsWith(inputs.script, 'site-') }}
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
-      - run: |
+      - name: Run the script
+        shell: bash   # with pipefail: the script's own result counts, not tee's
+        run: |
           mkdir -p out
           case "$SCRIPT" in *[!a-z0-9-]*.mjs|"") echo "bad script name"; exit 1;; esac
           [ "${SCRIPT##*.}" = mjs ] || { echo "bad script name"; exit 1; }
-          node ".github/scripts/$SCRIPT" 2>&1 | tee out/report.txt
+          # a script that crashed ends the run red (until 24.12.2026 tee's own success hid it, and the run was green). run.txt beside the report
+          # says whose it is and how it ended: every run replaces the one report on inspect-output, and two runs may overlap
+          code=0; node ".github/scripts/$SCRIPT" 2>&1 | tee out/report.txt || code=$?
+          echo "run $GITHUB_RUN_ID · branch $GITHUB_REF_NAME · $SCRIPT · $([ $code = 0 ] && echo finished || echo "ENDED WITH AN ERROR, code $code: the report is not whole")" | tee out/run.txt
+          exit $code
         env:
           SCRIPT: ${{ inputs.script }}
           PLATES: ${{ inputs.plates }}
           QUERIES: ${{ inputs.queries }}
           NODE_OPTIONS: --max-old-space-size=6144
       - name: Publish the report on the inspect-output branch
+        if: ${{ !cancelled() && hashFiles('out/run.txt') != '' }}   # also after a crash: what was read until then, and run.txt that says so
         run: |
           cd out && git init -q && git checkout -q -b inspect-output && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report"

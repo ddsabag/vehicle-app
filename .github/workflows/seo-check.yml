@@ -28,6 +28,14 @@ jobs:
         run: |
           node .github/scripts/apply-header.mjs
           if ! git diff --exit-code --stat; then echo "::error::the shared header changed: run apply-header.mjs and commit the pages"; exit 1; fi
+      # the terms and the privacy page say the day their words changed, and the settings repeat it. A version waits days for its «שחרר», so on main, right after a
+      # merge, the day has to be the day itself (release-dates.mjs, the last step in the branch before the merge)
+      - name: The day of the terms and the privacy page
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
+        run: |
+          node .github/scripts/release-dates.mjs --same
+          if [[ $BEFORE =~ ^[0-9a-f]{40}$ && ! $BEFORE =~ ^0+$ ]]; then git fetch -q --no-tags --depth=1 origin "$BEFORE" && node .github/scripts/release-dates.mjs --check "$BEFORE"; fi
       # the home FAQ: the static section crawlers read and the FAQPage JSON-LD must say the same
       - name: FAQ parity
         run: node .github/scripts/faq-parity.mjs
@@ -70,3 +78,12 @@ jobs:
             [ "$code" = 200 ] || { echo "::error::$code $u"; bad=1; }
           done < urls.txt
           echo "probed $(wc -l < urls.txt) urls"; exit $bad
+      # the importers' recall pages that every recall card and the table in check/recall/ link to (their sites, not ours)
+      - uses: actions/checkout@v7
+        if: always()
+      - uses: actions/setup-node@v7
+        if: always()
+        with: { node-version: 20 }
+      - name: Importers' recall pages are still there
+        if: always()
+        run: node .github/scripts/importer-links.mjs --check
