@@ -5174,7 +5174,7 @@ function priceCard(D){
   // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it (deep audit 12/2026: two taxis
   // of 2026 valued as private cars)
   const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${Math.round(c.valueLow / 1000)}–${Math.round(c.valueHigh / 1000)}</span><span class="u">אלף ₪</span></div></div></div>
-     ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב שנוסע עם טסט בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
+     ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב פעיל עם רישיון בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : (pw => pw ? `<p class="note">ההערכה היא לרכב שהיה פרטי מההתחלה. אם הרכב היה ${pw.what}, הוא שווה בדרך כלל פחות.</p>` : "")(wasPublic(D))}
      ${pastOff(D) ? `<p class="note">${pastOff(D)}</p>` : ""}
      <p class="note">לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות. אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
