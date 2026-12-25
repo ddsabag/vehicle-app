@@ -1,0 +1,118 @@
+{
+ "label": "api35-new",
+ "steps": [
+  [
+   "Android",
+   "35"
+  ],
+  [
+   "installed",
+   "Performing Streamed Install\nSuccess"
+  ],
+  [
+   "the permission",
+   "refused for good"
+  ],
+  [
+   "version",
+   "1.42.0"
+  ],
+  [
+   "notifications of the app, day 1",
+   "{\"line\":\"AppSettings: com.ddsabag.pratirechev (10209) importance=NONE userSet=true\",\"permission\":\"android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_FIXED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\"}"
+  ],
+  [
+   "the saved list reached the app",
+   "true"
+  ],
+  [
+   "day 1, alerts refused",
+   "{\"name\":\"day 1, alerts refused\",\"day\":\"2026-12-28_10:30_1\",\"lastRunBefore\":\"\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1354889b-539d-4faa-bc23-f158171991bf, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.pratirechev.SavedCheckWorker } ]\",\"asked\":[],\"aboutTheSavedCar\":0,\"lastRunAfter\":\"\",\"sent\":0,\"titles\":[]}"
+  ],
+  [
+   "the permission now",
+   "granted"
+  ],
+  [
+   "notifications of the app, day 2",
+   "{\"line\":\"AppSettings: com.ddsabag.pratirechev (10209) importance=DEFAULT userSet=false\",\"permission\":\"android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\"}"
+  ],
+  [
+   "day 2, alerts allowed",
+   "{\"name\":\"day 2, alerts allowed\",\"day\":\"2026-12-29_10:30_2\",\"lastRunBefore\":\"\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=59bf63e3-1aee-41f6-ab34-c5aec490b23e, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker,TikTokWorker#com.google.android.libraries.mdi.download.workman\",\"asked\":[\"053cea08:4444444\",\"36bf1404:-\",\"36bf1404:4444444\",\"bb2355dc:4444444\",\"settlements\"],\"aboutTheSavedCar\":6,\"lastRunAfter\":\"2026-12-29\",\"sent\":1,\"titles\":[\"הטסט לרכב 44-444-44 פג בעוד 24 ימים\"]}"
+  ],
+  [
+   "day 3, alerts allowed",
+   "{\"name\":\"day 3, alerts allowed\",\"day\":\"2026-12-30_10:30_3\",\"lastRunBefore\":\"2026-12-29\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=bbe18035-2755-4f00-8148-3b3f6c271c12, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker,com.google.apps.tiktok.sync.impl.workmanager.SyncWorker,TikTok\",\"asked\":[\"053cea08:4444444\",\"36bf1404:4444444\",\"bb2355dc:4444444\",\"settlements\"],\"aboutTheSavedCar\":6,\"lastRunAfter\":\"2026-12-30\",\"sent\":0,\"titles\":[\"הטסט לרכב 44-444-44 פג בעוד 24 ימים\"]}"
+  ],
+  [
+   "VERDICT",
+   "{\"askedWhileRefused\":0,\"wroteTheDayWhileRefused\":false,\"askedWhenAllowed\":12,\"noticesWhenAllowed\":1}"
+  ]
+ ],
+ "days": [
+  {
+   "name": "day 1, alerts refused",
+   "day": "2026-12-28_10:30_1",
+   "lastRunBefore": "",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1354889b-539d-4faa-bc23-f158171991bf, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.pratirechev.SavedCheckWorker } ]",
+   "asked": [],
+   "aboutTheSavedCar": 0,
+   "lastRunAfter": "",
+   "sent": 0,
+   "titles": []
+  },
+  {
+   "name": "day 2, alerts allowed",
+   "day": "2026-12-29_10:30_2",
+   "lastRunBefore": "",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=59bf63e3-1aee-41f6-ab34-c5aec490b23e, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker,TikTokWorker#com.google.android.libraries.mdi.download.workman",
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:-",
+    "36bf1404:4444444",
+    "bb2355dc:4444444",
+    "settlements"
+   ],
+   "aboutTheSavedCar": 6,
+   "lastRunAfter": "2026-12-29",
+   "sent": 1,
+   "titles": [
+    "הטסט לרכב 44-444-44 פג בעוד 24 ימים"
+   ]
+  },
+  {
+   "name": "day 3, alerts allowed",
+   "day": "2026-12-30_10:30_3",
+   "lastRunBefore": "2026-12-29",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=bbe18035-2755-4f00-8148-3b3f6c271c12, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker,com.google.apps.tiktok.sync.impl.workmanager.SyncWorker,TikTok",
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444",
+    "settlements"
+   ],
+   "aboutTheSavedCar": 6,
+   "lastRunAfter": "2026-12-30",
+   "sent": 0,
+   "titles": [
+    "הטסט לרכב 44-444-44 פג בעוד 24 ימים"
+   ]
+  }
+ ],
+ "verdict": {
+  "askedWhileRefused": 0,
+  "wroteTheDayWhileRefused": false,
+  "askedWhenAllowed": 12,
+  "noticesWhenAllowed": 1
+ }
+}

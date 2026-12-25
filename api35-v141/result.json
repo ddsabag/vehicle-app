@@ -1,0 +1,122 @@
+{
+ "label": "api35-v141",
+ "steps": [
+  [
+   "Android",
+   "35"
+  ],
+  [
+   "installed",
+   "Performing Streamed Install\nSuccess"
+  ],
+  [
+   "the permission",
+   "refused for good"
+  ],
+  [
+   "version",
+   "1.41.0"
+  ],
+  [
+   "notifications of the app, day 1",
+   "{\"line\":\"AppSettings: com.ddsabag.pratirechev (10209) importance=NONE userSet=true\",\"permission\":\"android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_FIXED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\"}"
+  ],
+  [
+   "the saved list reached the app",
+   "true"
+  ],
+  [
+   "day 1, alerts refused",
+   "{\"name\":\"day 1, alerts refused\",\"day\":\"2026-12-28_10:30_1\",\"lastRunBefore\":\"\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=84df9af4-7f6b-4861-8520-2fee752d1288, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,forward_sync_batch- } ]\",\"asked\":[\"053cea08:4444444\",\"36bf1404:4444444\",\"bb2355dc:4444444\",\"settlements\"],\"aboutTheSavedCar\":6,\"lastRunAfter\":\"2026-12-28\",\"sent\":0,\"titles\":[]}"
+  ],
+  [
+   "the permission now",
+   "granted"
+  ],
+  [
+   "notifications of the app, day 2",
+   "{\"line\":\"AppSettings: com.ddsabag.pratirechev (10209) importance=DEFAULT userSet=false\",\"permission\":\"android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\"}"
+  ],
+  [
+   "day 2, alerts allowed",
+   "{\"name\":\"day 2, alerts allowed\",\"day\":\"2026-12-29_10:30_2\",\"lastRunBefore\":\"2026-12-28\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=9ef3636a-e03f-4570-a65a-fff24a616e20, tags={ com.google.android.libraries.communications.mobileconfiguration.sync.SyncWorker,SYNC } ]\",\"asked\":[\"053cea08:4444444\",\"36bf1404:4444444\",\"bb2355dc:4444444\",\"settlements\"],\"aboutTheSavedCar\":6,\"lastRunAfter\":\"2026-12-29\",\"sent\":1,\"titles\":[\"הטסט לרכב 44-444-44 פג בעוד 24 ימים\"]}"
+  ],
+  [
+   "day 3, alerts allowed",
+   "{\"name\":\"day 3, alerts allowed\",\"day\":\"2026-12-30_10:30_3\",\"lastRunBefore\":\"2026-12-29\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=981f170b-9b53-4e32-a0ee-079419fd8b6d, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.pratirechev.SavedCheckWorker } ]\",\"asked\":[\"053cea08:4444444\",\"36bf1404:4444444\",\"bb2355dc:4444444\",\"settlements\"],\"aboutTheSavedCar\":6,\"lastRunAfter\":\"2026-12-30\",\"sent\":0,\"titles\":[\"הטסט לרכב 44-444-44 פג בעוד 24 ימים\"]}"
+  ],
+  [
+   "VERDICT",
+   "{\"askedWhileRefused\":6,\"wroteTheDayWhileRefused\":true,\"askedWhenAllowed\":12,\"noticesWhenAllowed\":1}"
+  ]
+ ],
+ "days": [
+  {
+   "name": "day 1, alerts refused",
+   "day": "2026-12-28_10:30_1",
+   "lastRunBefore": "",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=84df9af4-7f6b-4861-8520-2fee752d1288, tags={ com.google.android.apps.messaging.shared.datamodel.workqueue.WorkQueueWorkerShim,forward_sync_batch- } ]",
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444",
+    "settlements"
+   ],
+   "aboutTheSavedCar": 6,
+   "lastRunAfter": "2026-12-28",
+   "sent": 0,
+   "titles": []
+  },
+  {
+   "name": "day 2, alerts allowed",
+   "day": "2026-12-29_10:30_2",
+   "lastRunBefore": "2026-12-28",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=9ef3636a-e03f-4570-a65a-fff24a616e20, tags={ com.google.android.libraries.communications.mobileconfiguration.sync.SyncWorker,SYNC } ]",
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444",
+    "settlements"
+   ],
+   "aboutTheSavedCar": 6,
+   "lastRunAfter": "2026-12-29",
+   "sent": 1,
+   "titles": [
+    "הטסט לרכב 44-444-44 פג בעוד 24 ימים"
+   ]
+  },
+  {
+   "name": "day 3, alerts allowed",
+   "day": "2026-12-30_10:30_3",
+   "lastRunBefore": "2026-12-29",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=981f170b-9b53-4e32-a0ee-079419fd8b6d, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.pratirechev.SavedCheckWorker } ]",
+   "asked": [
+    "053cea08:4444444",
+    "36bf1404:4444444",
+    "bb2355dc:4444444",
+    "settlements"
+   ],
+   "aboutTheSavedCar": 6,
+   "lastRunAfter": "2026-12-30",
+   "sent": 0,
+   "titles": [
+    "הטסט לרכב 44-444-44 פג בעוד 24 ימים"
+   ]
+  }
+ ],
+ "verdict": {
+  "askedWhileRefused": 6,
+  "wroteTheDayWhileRefused": true,
+  "askedWhenAllowed": 12,
+  "noticesWhenAllowed": 1
+ }
+}
