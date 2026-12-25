@@ -29,7 +29,7 @@ export const SECTIONS = [
   {id: "launch", name: "השקות", home: "השקות", kind: "launch"},
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
-  {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},
+  {id: "offroad", name: "ירדו מהכביש", home: "ירדו מהכביש (רבעוני)", kind: "guide"},
   {id: "guide", name: "מדריך קונים", home: "מדריך קונים", kind: "guide"}
 ];
 export const sectionOf = p => {
