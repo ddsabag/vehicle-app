@@ -5,6 +5,7 @@
 //   the site to link to it (sitemap, orphan, reachable from the home page) are left out for it: publishing adds those.
 import fs0 from "node:fs";
 import path from "node:path";
+import {israelDay} from "./release-dates.mjs";
 const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const PAGE = argOf("--page"), AS = PAGE ? String(argOf("--as") || "").replace(/^\.\//, "") : null;
 if (PAGE && !AS) { console.error("--page needs --as <path>"); process.exit(2); }
@@ -24,7 +25,7 @@ const titles = new Map(), descs = new Map();
 const attr = (tag, n) => (tag.match(new RegExp(`\\b${n}="([^"]*)"`)) || [])[1];
 const inbound = new Map(), noindex = new Set();
 const stubs = new Set(walk(".").map(f => f.replace(/^\.\//, "")).filter(f => f.endsWith(".html") && /<meta http-equiv="refresh"/.test(fs.readFileSync(f, "utf8").slice(0, 2000))).map(urlOf));   // merged model pages
-const ids = new Map(), anchors = [], today = new Date().toISOString().slice(0, 10);   // ids per page, links to a place inside a page
+const ids = new Map(), anchors = [], today = israelDay();   // ids per page, links to a place inside a page; the day in Israel, as release-dates.mjs writes it: from midnight there to two in the morning it is a day ahead of UTC
 const isStatic = f => f !== "index.html"; // index.html is the app shell: only headline checks
 // magazine articles (stage 1 template, magazine-page.mjs): the only images allowed are the ones the image ledger lists with their licence
 let LEDGER = new Set();
@@ -120,7 +121,7 @@ for (const [t, a] of descs) if (a.length > 1) E(a[0], `description shared by ${a
 // sitemap
 const sm = fs.readFileSync("sitemap.xml", "utf8"), locs = [...sm.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?/g)];
 const set = new Set(locs.map(x => x[1]));
-for (const [l, lm] of locs.map(x => [x[1], x[2]])) { if (!exists(l)) E("sitemap.xml", `url without file ${l}`); if (lm && !/^\d{4}-\d\d-\d\d$/.test(lm)) E("sitemap.xml", `bad lastmod ${l}`); if (lm && lm > new Date().toISOString().slice(0, 10)) E("sitemap.xml", `lastmod in the future ${l}`); }
+for (const [l, lm] of locs.map(x => [x[1], x[2]])) { if (!exists(l)) E("sitemap.xml", `url without file ${l}`); if (lm && !/^\d{4}-\d\d-\d\d$/.test(lm)) E("sitemap.xml", `bad lastmod ${l}`); if (lm && lm > today) E("sitemap.xml", `lastmod in the future ${l}`); }
 for (const f of pages) if (f !== AS && !set.has(urlOf(f)) && !/^(404|google)/.test(f) && !noindex.has(urlOf(f))) E(f, "page not in sitemap.xml");
 for (const u of noindex) if (set.has(u)) E("sitemap.xml", `noindex page listed ${u}`);
 if (set.size !== locs.length) E("sitemap.xml", "duplicate url");

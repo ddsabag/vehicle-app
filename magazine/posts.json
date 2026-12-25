@@ -125,10 +125,9 @@
   "tag": "נתוני צי",
   "date": "2026-11-19",
   "month": "נובמבר 2026",
-  "lead": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.8 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
+  "lead": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.7 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
   "models": [
    "5008-739",
-   "astra-188",
    "c4-817",
    "c4-picasso-496",
    "c4-spacetourer-496",
@@ -136,11 +135,12 @@
    "cruze-751",
    "fluence-771",
    "grand-coupe-771",
+   "mg3-443",
    "sandero-351"
   ],
   "img_1200x630": "https://luchit.app/magazine/offroad-2026-11/og.png",
   "img_1080x1350": "https://luchit.app/magazine/offroad-2026-11/og-4x5.png",
-  "updated": "2026-12-24"
+  "updated": "2026-12-25"
  },
  {
   "slug": "recalls-2026-11",
@@ -188,10 +188,9 @@
   "tag": "נתוני צי",
   "date": "2026-10-22",
   "month": "אוקטובר 2026",
-  "lead": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.9 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
+  "lead": "לפי מאגרי משרד התחבורה, שיעור הרכבים שירדו מהכביש מדגם סיטרואן C4 SPACETOURER גבוה פי 3.8 מהממוצע ברכבים מאותם שנתונים. בקצה השני, טויוטה LAND CRUISER עם פי 0.1 בלבד.",
   "models": [
    "5008-739",
-   "astra-188",
    "c4-817",
    "c4-picasso-496",
    "c4-spacetourer-496",
@@ -199,11 +198,12 @@
    "cruze-751",
    "fluence-771",
    "grand-coupe-771",
+   "mg3-443",
    "sandero-351"
   ],
   "img_1200x630": "https://luchit.app/magazine/offroad-2026-10/og.png",
   "img_1080x1350": "https://luchit.app/magazine/offroad-2026-10/og-4x5.png",
-  "updated": "2026-12-24"
+  "updated": "2026-12-25"
  },
  {
   "slug": "recalls-2026-10",

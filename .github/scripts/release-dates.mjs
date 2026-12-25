@@ -32,6 +32,8 @@ export function postDates(now, live, day) {
   const was = new Map(live.map(p => [p.slug, p.updated || ""]));
   return now.filter(p => p.updated && was.has(p.slug) && was.get(p.slug) !== p.updated).map(p => { p.updated = day; return p.slug; });
 }
+/* and its text says «תיקון, 26.12.2026: ...»: a line that the live article does not hold was read by nobody before this day */
+export const noteDates = (page, live, day) => page.replace(/(<p class="muted">תיקון, )\d{1,2}\.\d{1,2}\.\d{4}(: [^<]*)/g, (all, a, b) => live.includes(all) ? all : a + inDots(day) + b);
 /* sitemap.xml: changed(url) is true for a page that is not the live one; live: Map url -> its lastmod there. A page without a date keeps none */
 export function mapDates(xml, live, changed, day) {
   const n = {day: 0, kept: 0};
@@ -91,6 +93,7 @@ function main(ref, day, check) {
     if (guide[1] !== day && out === s) throw new Error("the guide's date is not on its page"); fs.writeFileSync(G, out); }
   const P = "magazine/posts.json", posts = JSON.parse(read(P)), fixed = postDates(posts, JSON.parse(show(P) || "[]"), day);
   if (fixed.length) fs.writeFileSync(P, JSON.stringify(posts, null, 1) + "\n");
+  for (const f of fixed.map(s => `magazine/${s}/index.html`)) { const page = read(f), to = noteDates(page, show(f) || "", day); if (to !== page) fs.writeFileSync(f, to); }
   if (fixed.length || about) execFileSync("node", [".github/scripts/magazine.mjs", "--rebuild-all"], {stdio: "ignore"});   // the bylines, the about page and the feed
   const [xml, n] = mapDates(read("sitemap.xml"), new Map([...liveMap.matchAll(/<loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?/g)].map(m => [m[1], m[2] || ""])),
     u => { const old = show(fileOf(u)); return old === null || core(old) !== core(read(fileOf(u))); }, day);
@@ -105,6 +108,8 @@ function selftest() {
   if (led["u/a"].date !== "2027-01-08" || led["u/b"].date !== "2026-10-15" || led._body[0].date !== "2026-10-19" || led._body[1].date !== "2027-01-08") fail("ledger " + JSON.stringify(led));
   const posts = [{slug: "a", updated: "2026-12-24"}, {slug: "b", updated: "2026-11-01"}, {slug: "c"}, {slug: "new", updated: "2026-12-24"}];
   if (postDates(posts, [{slug: "a"}, {slug: "b", updated: "2026-11-01"}, {slug: "c"}], "2027-01-08").join() !== "a" || posts[0].updated !== "2027-01-08" || posts[1].updated !== "2026-11-01" || posts[2].updated || posts[3].updated !== "2026-12-24") fail("articles " + JSON.stringify(posts));
+  const P1 = '<p class="muted">תיקון, 1.11.2026: ישן.</p>', P2 = d => `<p class="muted">תיקון, ${d}: חדש.</p>`, art = noteDates(`${P1}<p>ב-26.12.2026</p>${P2("26.12.2026")}`, P1, "2027-01-08");
+  if (art !== `${P1}<p>ב-26.12.2026</p>${P2("8.1.2027")}` || noteDates(art, P1, "2027-01-08") !== art) fail("the line of a correction " + art);
   const map = '<url><loc>h/a</loc><lastmod>2026-12-24</lastmod></url><url><loc>h/b</loc><lastmod>2026-12-25</lastmod></url><url><loc>h/c</loc></url><url><loc>h/new</loc><lastmod>2026-12-25</lastmod></url>';
   const [out, n] = mapDates(map, new Map([["h/a", "2026-12-06"], ["h/b", "2026-12-06"], ["h/c", ""]]), u => u === "h/a", "2027-01-08");
   if (out !== '<url><loc>h/a</loc><lastmod>2027-01-08</lastmod></url><url><loc>h/b</loc><lastmod>2026-12-06</lastmod></url><url><loc>h/c</loc></url><url><loc>h/new</loc><lastmod>2027-01-08</lastmod></url>' || n.day !== 2 || n.kept !== 1) fail("sitemap " + out);

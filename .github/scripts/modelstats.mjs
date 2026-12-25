@@ -92,13 +92,13 @@ const rc = new Set();
 try { log("recall: " + await scan(ID.recall, "MISPAR_RECHEV", rows => { for (const r of rows) rc.add(Number(r.MISPAR_RECHEV)); })); } catch (e) { log("recall FAILED " + e.message); failed.push("recall"); }
 for (const p of rc) { const i = plate.get(p); if (i !== undefined) cohorts[i].rec++; }
 
-// output: every spelling (50+ active cars) of a model that has 500 of them (keptNames in model-versions.mjs), and model years of 10+ cars.
+// output: every spelling (50+ cars, on the road or off it) of a model that has 500 on the road (keptNames in model-versions.mjs), and model years of 10+ cars.
 // Until 1/2027 a spelling needed 500 cars and a year 100, and 25 model pages missed 5% of their cars or more
-const models = {}, makers = {};
+const models = {}, makers = {}, all = new Map();   // all: the cars of a name on the road and off it. A name with none on the road takes its maker's name by the code
 // every car of a maker's code, also of the names left out below: the brand pages say how many cars of the brand there are
 for (const c of cohorts) { const t = (makers[c.cd] ||= ["", 0, 0]); t[0] ||= c.name; t[1] += c.n; t[2] += c.c; }
-for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name, total: 0, y: {}}); m.total += c.n; if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
-const kept = keptNames(Object.entries(models).map(([k, m]) => { const i = k.indexOf("|"); return {id: k, maker: (makers[k.slice(0, i)] || [])[0] || k, name: k.slice(i + 1), total: m.total}; }), loadNames().base);
+for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name || makers[c.cd][0], total: 0, y: {}}); m.total += c.n; all.set(k, (all.get(k) || 0) + c.n + c.c); if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
+const kept = keptNames(Object.entries(models).map(([k, m]) => { const i = k.indexOf("|"); return {id: k, maker: (makers[k.slice(0, i)] || [])[0] || k, name: k.slice(i + 1), total: m.total, all: all.get(k)}; }), loadNames().base);
 const keep = Object.fromEntries(Object.entries(models).filter(([k, m]) => kept.has(k) && Object.keys(m.y).length));
 // same: which of these names are one model, for the car page (the table of model-versions.mjs)
 const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, mk: makers, same: sameOf(keep, loadNames().base, n => brandLabel(makeOf(n)))};
