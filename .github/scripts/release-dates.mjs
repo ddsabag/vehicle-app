@@ -51,6 +51,8 @@ export function legalDates(now, live, day) {
     if (!said || said !== repeats) parts.push(`the settings say ${repeats || "no day"} and ${f} says ${said || "no day"}`);
     if (old !== null && wordsOf(old) !== wordsOf(page)) for (const [re, is] of [[UPD, inWords(day)], [WHAT, inDots(day)]]) { const m = page.match(re);
       if (!m) wrong.push(`${f} changed, and has no line ${re === UPD ? "עודכן ב-" : "מה השתנה ב-"}`); else if (m[2] !== is) { wrong.push(`${f}: ${m[0]}`); to = to.replace(re, `$1${is}`); } }
+    // a second day in "what changed" that the live page does not know: nothing went up on it
+    for (const d of old === null ? [] : [...(page.match(/מה השתנה ב-[^<]*/) || [""])[0].matchAll(/\d{1,2}\.\d{1,2}\.\d{4}/g)].slice(1).map(m => m[0])) if (!old.includes(d)) wrong.push(`${f}: "מה השתנה" also names ${d}, a day on which nothing went up; write its words under the one day`);
     if (to !== page) files[f] = to;
     const d = (to.match(UPD) || [])[2]; if (d && repeats && d !== repeats) files["index.html"] = home = home.replace(row, `$1${d}`);
   }
@@ -77,6 +79,7 @@ function main(ref, day, check) {
     return console.log(`${day}, against ${ref}: the terms, the privacy page and the settings say the right day`);
   }
   for (const [f, s] of Object.entries(legal.files)) fs.writeFileSync(f, s);
+  const left = legalDates(read, show, day).wrong; for (const x of left) console.log("::error::" + x); if (left.length) process.exitCode = 1;   // what this command cannot write by itself
   const notes = read(NOTES), dayed = notesDay(notes, day); if (dayed !== notes) fs.writeFileSync(NOTES, dayed);
   const L = "analytics/seo-changes.json", ledger = JSON.parse(read(L)), rows = ledgerDates(ledger, JSON.parse(show(L) || "{}"), day);
   if (rows) fs.writeFileSync(L, JSON.stringify(ledger, null, 2) + "\n");
@@ -117,6 +120,9 @@ function selftest() {
   if (again.wrong.length || again.parts.length || Object.keys(again.files).length) fail("a second run " + JSON.stringify(again));
   if (legalDates(at({...is, "index.html": rows(O, O)}), at(was), "2026-12-25").parts.length !== 1) fail("the settings and the page say two days");
   if (legalDates(at({...is, "privacy.html": is["privacy.html"].replace("מה השתנה", "שונה")}), at(was), "2026-12-25").wrong.length !== 1) fail("a page that lost its line");
+  const two = d => ({...is, "privacy.html": is["privacy.html"].replace(": דבר", `: דבר. ב-${d}: עוד דבר`)});
+  if (legalDates(at(two("23.12.2026")), at(was), "2026-12-25").wrong.length !== 1) fail("a second day on which nothing went up");
+  if (legalDates(at(two("24.12.2026")), at(was), "2026-12-25").wrong.length) fail("a second day that the live page tells of");
   console.log("selftest ok");
 }
 if (process.argv[1] && process.argv[1].endsWith("release-dates.mjs")) {
