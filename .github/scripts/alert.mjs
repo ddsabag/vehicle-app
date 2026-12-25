@@ -2,11 +2,13 @@
 // Each call site keeps its own unchanged send as `legacy`; a missing, broken, slow or unrouted router means exactly that legacy runs once.
 // The repo variable ALERT_ROUTE (comma list of levels, or "all") switches levels on; unset = shadow (legacy sends, the router only records).
 // State lives on the public branch "alert-state" (state.json + heartbeat.json) and holds no message text: keys, levels, times, counts, links,
-// and on each log entry the key's fixed headline from LABELS (he, sc), which the /live dashboard lists as its flashes.
+// the title of an article that went up (label `titled`), and on each log entry the key's fixed headline from LABELS (he, sc), which the /live
+// dashboard lists as its flashes.
 // What reaches Telegram and when (where() below). Dudu 25.12.2026: "תעבור על כל ההתראות של הבוטים בטלגרם ותבדוק מה שם הכרחי, מה לא"; until then one
 // fault came in three or four messages (found, ended, the ledger, the morning ring).
 //   ring     at once, with a sound. critical at any hour: the site or the car check does not work. A "day" key whose label says `ring`: it
-//            waits for his own hand (his rule of 22.12.2026); at night it goes out quietly and rings with the morning message.
+//            waits for his own hand (his rule of 22.12.2026); at night it goes out quietly and rings with the morning message. While it is still
+//            open it rings again a day later, and from then on every third day (critical: every day).
 //   now      at once, quietly: what he asked to get when it happens (label `now`), and the end of a problem that was told at once.
 //   morning  one quiet message a day (other files call it the morning ledger), sent by the daily job (morning() below): every problem (sect fail) since the last one and how it ended
 //            (his rule of 26.10: "לקבל התראה על כל בעיה גם אם היא טופלה, כדי לוודא שאכן טופלה"), and what is new (label `news`). It rings only for what
@@ -18,7 +20,7 @@
 //   Node:   let router = null; try { router = await import("./alert.mjs"); } catch {}   then  router.alert(level, key, text, link, { today, legacy })
 //   shell:  out=$(timeout 45 node .github/scripts/alert.mjs send <level> <key> --today loud --text "$t" 2>/dev/null || true)
 //           case "$out" in *ALERT_DONE*) echo "${out##*$'\n'}" ;; *) <the original send line> ;; esac
-//   node alert.mjs send <level> <key> --today loud|silent|none (--text "<t>" | --file <path>) [--plain] [--link URL]... [--fresh]
+//   node alert.mjs send <level> <key> --today loud|silent|none (--text "<t>" | --file <path>) [--plain] [--link URL]... [--title "<t>"] [--fresh]
 //   node alert.mjs wf "<run name>" [--of "<workflow name>"] [--html] --today loud|silent --text "<t>" --link URL [--repeat] [--outcome self]
 //   node alert.mjs told "<workflow name>" <ISO time>   failure-alert.yml on a red run: did its own script tell the failure since then (SELF_TOLD)?
 //   node alert.mjs where <level> <key> | where wf "<run name>" [--of "<workflow name>"]   prints ring, now, morning or thread
@@ -38,7 +40,8 @@ export const QUIET  = { tz: "Asia/Jerusalem", dayStart: 8, dayEnd: 22 };   // da
 export const REMIND_MS = 24 * 36e5 - 90 * 6e4;   // "one reminder per 24 h", with 90 min tolerance for GitHub cron drift (observed 25-39 min)
 export const IDLE_MS   = 26 * 36e5;              // an open key not seen for 26 h is closed; the next occurrence is a new episode
 export const OVERDUE_MS = 24 * 36e5;             // the morning message rings for a fault that has been open this long
-export const RERING_MS  = 68 * 36e5;             // ... and for the same one again only on the third morning after (68 h: the job's hour moves)
+export const RERING_MS  = 68 * 36e5;             // ... and for the same one again only on the third morning after (68 h: the job's hour moves);
+                                                 // the same for the later reminders of a "day" item that rings by itself (again() below)
 export const GATE_DAILY_MS = 30 * 36e5;          // hb.dailyAt must be this fresh to leave anything for the morning message or the triage
 export const DEADLINE_MS = 40000;
 export const EMAIL_TO = "luchit.app.service@gmail.com";   // NOTIFY_TO in worker/api/wrangler.toml
@@ -86,14 +89,19 @@ export const SELF_TOLD = { "Production": ["prod:fail:promote", "prod:fail:access
 export const wfLevel = name => (n => WF_LEVELS[n] ?? WF_LEVELS[n.replace(/ \([^)]*\)$/, "")] ?? "day")(noSlot(name));
 
 // fixed Hebrew text for the morning message and the Sunday block. Lookup: first two key segments, then the first one.
-// {id} = the rest of the key after the family; {ids} = that rest split on "+" and mapped through ids. sect: wait|fail|fyi|none
+// {id} = the rest of the key after the family, as fmt writes it; {ids} = that rest split on "+" and mapped through ids. sect: wait|fail|fyi|none
+//   most of these lines are all he reads about it, in the morning message: plain words, no names of files, keys or parts of the system
 //   fail = a problem: always in the morning message, with how it ended, until it closes;  wait = a to-do;  fyi, none = news and notes
 // ring: a "day" item of this family rings at once, because it waits for Dudu's own hand. true = always, a list = only when what follows the
 //   family, or one of its parts ("cert+domain"), starts with one of these
 // now: true = goes out at once, quietly, whatever its level: he asked to get it when it happens
 // news: a line under "מה חדש" in the morning message (true = the headline itself, text = these words instead, for a headline that says less or more)
+// titled: its news line also names what went up, from the caller's --title. Only for a title the site itself shows: the state branch is public
 // done: a to-do of his whose end is told like a problem's, in these words, so whoever renewed or pasted something hears that it is in place
 // none of these, and no problem = the owner thread's own (where() says it in one place)
+const SERVICES = { "luchit-og": "תצוגות הקישור", "luchit-api": "שירות ההרשמה והטפסים", "luchit-mail": "המייל הנכנס", "luchit-uptime": "שומר הזמינות", "luchit-live": "הדשבורד",
+  "luchit-reviews": "המענה לביקורות", "cloudflare-read": "כמה שירותים (Cloudflare לא ענה)" };   // the names workers-deploy.mjs uses in its messages (WHE)
+const versionDay = v => v.replace(/^([\d.]+)-d(\d+)$/, (m, a, n) => `${a}, ${n === "1" ? "יום" : n + " ימים"} אחרי השחרור`), month = v => v.replace(/^(20\d\d)-(\d\d)$/, "$2.$1");
 const AUTO_ZONES = { a: "לוח ההחלטות", b: "שיווק ותוכן", c: "ניסויי ניסוח", d: "הערות באפליקציה", seo: "SEO" };
 export const LABELS = {
   "wf":                  { he: 'הבוט "{id}" נכשל', sect: "fail", ring: ["Production", "Alert daily"] },
@@ -102,7 +110,7 @@ export const LABELS = {
                                   privacy: "מדיניות הפרטיות", access: "הצהרת הנגישות", model: "דף דגם", sitemap: "מפת האתר", og: "תצוגה מקדימה של קישור השוואה", go: "קישורי הקמפיין (/go/)", carlink: "תצוגה מקדימה של קישור לרכב", forms: "טופסי האתר",
                                   cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },   // mixed smoke keys carry expiry ids
   "expiry":              { he: "צריך לחדש בקרוב: {ids}", sect: "wait", ring: true, done: "החידוש נקלט: {ids}", ids: { cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },
-  "infra":               { he: "שירותי האתר או המכסה: {ids}", sect: "fail",
+  "infra":               { he: "בעיה בשירותי האתר או במכסה: {ids}", sect: "fail",
                            ids: { site: "האתר", api: "שירות ההרשמה (/api)", sitemap: "מפת האתר", "quota-cf": "מכסת Cloudflare מעל 80%", "quota-brevo": "מכסת Brevo מעל 80%",
                                   ssl: "ההצפנה שמאחורי Cloudflare", edge: "הגדרות ב-Cloudflare שהשתנו", read: "בדיקה שלא הצליחה לקרוא את הנתון שלה" } },   // ssl, edge, read: infra-watch.mjs, 24.12.2026
   "infra-branches":      { he: "ענפים ישנים במאגר הקוד", sect: "fyi" },
@@ -116,7 +124,7 @@ export const LABELS = {
   "checker:data-health": { he: "בדיקת בריאות הנתונים קרסה", sect: "fail" },
   "review":              { he: "ביקורת 1–2 כוכבים בגוגל פליי, לענות", sect: "wait", ring: true },
   "review3":             { he: "ביקורת 3 כוכבים בגוגל פליי, כדאי לענות", sect: "wait", now: true },
-  "vitals":              { he: "שיעור {ids} בגוגל פליי מעל סף גוגל", sect: "fail", ids: { crash: "הקריסות", anr: "ה-ANR" } },
+  "vitals":              { he: "שיעור {ids} בגוגל פליי מעל סף גוגל", sect: "fail", ids: { crash: "הקריסות", anr: "התקיעות (ANR)" } },
   "reviews:error":       { he: "הבדיקה של גוגל פליי לא הצליחה לרוץ", sect: "fail" },
   "seo:error":           { he: "הסיכום השבועי מ-Search Console לא רץ", sect: "fail" },
   "seo:index":           { he: "גוגל הוציא דפים מהאינדקס", sect: "fail" },   // index-guard.mjs via seo-data.mjs (SEO data snapshot)
@@ -136,23 +144,23 @@ export const LABELS = {
   "mag:fail":            { he: "כתבת מגזין לא פורסמה, הבדיקות נכשלו: {id}", sect: "wait" },
   "mag:img":             { he: "כתבת מגזין מחכה לתמונה שלה: {id}", sect: "wait" },   // magazine.yml / magazine-launch.yml: held only for its image (Dudu 3.12.2026)
   "mag:launch":          { he: "אות חדש בלוח ההשקות של המגזין: {id}", sect: "fyi" },   // launch-detect.mjs via magazine-launch.yml: a hint only, nothing is written
-  "mag:off":             { he: "כתבת מגזין הוסרה: {id}", sect: "fyi", news: true },   // magazine-unpublish.yml, by hand
+  "mag:off":             { he: "כתבת מגזין הוסרה: {id}", sect: "fyi", news: "כתבת מגזין הוסרה מהאתר" },   // magazine-unpublish.yml, by hand
   "mag":                 { he: "כתבת מגזין פורסמה: {id}", sect: "none" },
   // the publish notice carries the article and its unpublish link (magazine plan approved 23.11.2026): both are links of its morning line
-  "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", news: "כתבה חדשה במגזין" },
-  "nl:draft":            { he: "ניוזלטר המגזין מחכה לשליחה ב-Brevo: {id}", sect: "wait", ring: true },   // newsletter.mjs: only he presses Send
-  "nl:sent":             { he: "ניוזלטר המגזין נשלח לרשימה: {id}", sect: "fyi", news: "ניוזלטר המגזין נשלח לרשימה" },
+  "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", news: "כתבה חדשה במגזין", titled: true },
+  "nl:draft":            { he: "ניוזלטר המגזין מחכה לשליחה ב-Brevo: {id}", sect: "wait", ring: true, fmt: month },   // newsletter.mjs: only he presses Send
+  "nl:sent":             { he: "ניוזלטר המגזין נשלח לרשימה: {id}", sect: "fyi", fmt: month, news: "ניוזלטר המגזין נשלח לרשימה" },
   // web_watch.py: the site works either way, only slower or plainer, and the ops thread takes it from the triage (they rang until 25.12.2026)
   "webwatch:rollback":   { he: "האתר היה איטי והוחזר אוטומטית לגרסה הפשוטה שלו", sect: "fail" },
   "webwatch:rollback-failed": { he: "האתר איטי, והחזרה האוטומטית לגרסה הפשוטה נכשלה", sect: "fail" },
-  "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail" },   // UptimeRobot opens the home page too since 24.12.2026
+  "meta:uptime":         { he: "שומר הזמינות של האתר לא מדווח", sect: "fail" },   // UptimeRobot opens the home page too since 24.12.2026
   "meta:clock":          { he: "שעון הגיבוי של הבוטים לא מצליח להפעיל בוטים", sect: "fail" },
   "meta:telegram":       { he: "מערך ההתראות בטלגרם לא עבד", sect: "fail", ring: true },
   "weekly:missing":      { he: "הסיכום השבועי לא נשלח", sect: "fail" },
-  "workers:refused":     { he: "פריסת Worker נעצרה ומחכה לתיקון: {id}", sect: "fail" },   // a thread fixes it, nothing waits for Dudu (was "wait" until 22.12.2026)
-  "workers:rollback":    { he: "פריסת Worker נכשלה בבדיקה: {id}", sect: "fail" },
-  "workers:failed":      { he: "פריסת Worker נכשלה: {id}", sect: "fail" },
-  "workers:forced":      { he: "קוד שלא היה ב-main הוחלף בפריסה: {id}", sect: "fyi" },
+  "workers:refused":     { he: "העדכון של {ids} נעצר לפני שעלה", sect: "fail", ids: SERVICES },   // a thread fixes it, nothing waits for Dudu (was "wait" until 22.12.2026)
+  "workers:rollback":    { he: "העדכון של {ids} נכשל בבדיקה", sect: "fail", ids: SERVICES },
+  "workers:failed":      { he: "העדכון של {ids} נכשל", sect: "fail", ids: SERVICES },
+  "workers:forced":      { he: "הקוד של {ids} הוחלף בקוד מהמאגר", sect: "fyi", ids: SERVICES },
   "ship:done":           { he: "גרסה {id} ב-Alpha, מחכה ל'פרסם' כדי להגיע לכולם", sect: "wait", news: true },   // play-alpha.mjs summary (Ship tail); the product thread asks for the word on its own card
   "ship:notes":          { he: "העלאת גרסה {id} ל-Alpha מחכה להערות שחרור", sect: "wait" },
   "ship:fail":           { he: "העלאה ל-Alpha נכשלה: {ids}", sect: "fail", ring: ["access"], ids: { access: "אין גישה ל-Google Play", github: "הבנייה לא נקראה מ-GitHub" } },
@@ -162,8 +170,8 @@ export const LABELS = {
   "listing:fail":        { he: "עדכון דף החנות ב-Google Play נכשל: {ids}", sect: "fail", ring: ["access"], ids: { access: "אין הרשאה לדף החנות", files: "קובץ לא עומד בכללי Play", play: "Google Play לא קיבל את השינוי" } },
   "watch:new":           { he: "קריסה חדשה בגרסה שעלתה לאחרונה", sect: "fail" },   // release-watch.mjs (Release watch): product reads it; one that stops a rollout is prod:halt, which rings
   "watch:error":         { he: "המעקב אחרי השחרור לא קרא מ-Google Play", sect: "fail" },
-  "safety:done":         { he: "ה-Data safety ב-Google Play עודכן", sect: "fyi", news: true },   // play-data-safety.mjs (Store listing)
-  "safety:fail":         { he: "עדכון ה-Data safety ב-Google Play נכשל: {ids}", sect: "fail", ring: ["access"], ids: { access: "אין הרשאה", files: "הקובץ לא תקין", play: "Google Play לא קיבל אותו" } },
+  "safety:done":         { he: "טופס אבטחת הנתונים (Data safety) ב-Google Play עודכן", sect: "fyi", news: true },   // play-data-safety.mjs (Store listing)
+  "safety:fail":         { he: "עדכון טופס אבטחת הנתונים (Data safety) ב-Google Play נכשל: {ids}", sect: "fail", ring: ["access"], ids: { access: "אין הרשאה", files: "הקובץ לא תקין", play: "Google Play לא קיבל אותו" } },
   "prod:sent":           { he: "גרסה נשלחה ל-Production", sect: "fyi", news: "גרסה חדשה נשלחה ל-Production" },   // play-production.mjs (Production, Release watch)
   "prod:live":           { he: "Google אישרה את הגרסה, והיא עלתה ב-Production", sect: "fyi", now: true },   // the answer to his own "פרסם"
   "prod:full":           { he: "הגרסה הגיעה ל-100% מהמשתמשים ב-Production", sect: "fyi", news: true },
@@ -211,11 +219,11 @@ export const LABELS = {
   "auto:done":           { he: "✅ בוצע · שינוי אוטומטי ב{ids}", sect: "fyi", news: "שינוי אוטומטי ב{ids}", ids: AUTO_ZONES },
   "auto:revert":         { he: "שינוי אוטומטי ב{ids} בוטל, כי מדד הבקרה ירד", sect: "fail", ring: true, ids: AUTO_ZONES },
   "auto:mode":           { he: "מצב האוטומציה השתנה: {ids}", sect: "fyi", news: true, ids: { observe: "הכל במצב צפייה בלבד", restore: "המצבים הקודמים חזרו" } },
-  "pipe":                { he: "בדיקת צנרת האנליטיקה מצאה בעיה: {ids}", sect: "fail",   // pipe-canary.mjs (Web watch); ids = its checks
+  "pipe":                { he: "בדיקת נתוני השימוש מצאה בעיה: {ids}", sect: "fail",   // pipe-canary.mjs (Web watch); ids = its checks
                            ids: { web: "אירועים מהאתר", app: "אירועים מהאפליקציה", errors: "קפיצה בשגיאות קוד", ga: "אין נתונים ב-GA4" } },
-  "relguard":            { he: "גרסה חדשה מחוץ לסף אחרי השחרור: {id}", sect: "fail" },   // release-guard.mjs (Release guard); id = version-dN
-  "relguard:ok":         { he: "גרסה חדשה בטווח אחרי השחרור: {id}", sect: "none" },
-  "relguard:thin":       { he: "אין מספיק נתונים לבדיקת גרסה אחרי השחרור: {id}", sect: "none" },
+  "relguard":            { he: "מדד של הגרסה החדשה חרג מהסף: {id}", sect: "fail", fmt: versionDay },   // release-guard.mjs (Release guard); id = version-dN
+  "relguard:ok":         { he: "מדדי הגרסה החדשה תקינים: {id}", sect: "none", fmt: versionDay },
+  "relguard:thin":       { he: "אין מספיק נתונים לבדיקת הגרסה החדשה: {id}", sect: "none", fmt: versionDay },
   "zonea":               { he: "בדיקות רכב מחוץ לסף (כשלים או איטיות)", sect: "fail" },   // release-guard.mjs zone A daily, key zonea:<kind>:spell (one per spell); the
   "zonea:fail":          { he: "יותר מדי בדיקות רכב נכשלו", sect: "fail" },              // headline also names the end ("חזר לתקין: ..."), so it carries
   "zonea:slow":          { he: "יותר מדי בדיקות רכב היו איטיות", sect: "fail" },         // no "yesterday" and no raw date
@@ -324,7 +332,7 @@ const botHe = n => BOT_HE[n] || n.replace(/^(.*) \(([^)]+)\)$/, (m, a, b) => (BO
 export function label(key) {
   const f = family(key);
   if (!f) return { he: "התראה: " + key, sect: "fyi" };
-  const L = LABELS[f], id0 = String(key).split(":").slice(f.split(":").length).join(":"), id = f === "wf" ? botHe(id0) : id0;
+  const L = LABELS[f], id0 = String(key).split(":").slice(f.split(":").length).join(":"), id = f === "wf" ? botHe(id0) : L.fmt ? L.fmt(id0) : id0;
   const say = t => (id ? t : t.replace(/: \{ids?\}$/, "")).replace("{ids}", id.split("+").map(x => (L.ids && L.ids[x]) || x).join(", ")).replace("{id}", id);
   return { he: say(L.he), sect: L.sect, ...(L.now ? { now: true } : {}), ...(L.news ? { news: say(L.news === true ? L.he : L.news) } : {}), ...(L.done ? { done: L.done === true ? "טופל: " + say(L.he) : say(L.done) } : {}) };
 }
@@ -455,6 +463,8 @@ export async function readState(dl) {
 const newEpisode = (it, lv, fresh, now) => !it || !it.open || !!fresh || !(now - t0(it.last) <= IDLE_MS) || rank(lv) > rank(it.lv);
 // the same open problem: nobody closed it, and it was seen in the last 72 h. A new episode of it is told again, but it keeps its start and its count
 const goesOn = (it, now) => !!it && it.open !== false && now - t0(it.last) <= TELL_MS;
+// how long after the last ring the same open thing rings again: a day, and for a "day" item that already rang twice the third day after
+const again = (it, lv) => (lv !== "critical" && t0(it.sent) - t0(it.first) > 12 * 36e5 ? RERING_MS : REMIND_MS);
 // would-action against a state; day = the local hour is daytime, over = it is already over (outcome "self"), so it never rings
 //   ring: loud, remind, night, remind-night or deduped;  now and morning: quiet or deduped (hold: nothing is sent, the morning message tells it);
 //   thread: queued or logged.  job = a morning message went out (or had nothing to say) in the last 30 hours. Without it nothing waits: the
@@ -467,13 +477,15 @@ export function decide(s, lv, key, fresh, now, day, over = false) {
   if (w === "morning" && job) return { a: ep ? "quiet" : "deduped", ep, hold: true };
   if (w === "now" || (w === "morning" && (over || lv !== "day" || label(key).sect !== "fail"))) return { a: ep || !it.sent ? "quiet" : "deduped", ep };
   let remind = false;
-  if (!ep && it.sent) { if (now - t0(it.sent) >= REMIND_MS) remind = true; else return { a: "deduped", ep }; }
+  // the same open thing he already heard; a "day" one also when nobody saw it for up to three days (one post fails on Sunday, the next on Tuesday)
+  const heard = !!it?.sent && (!ep || (lv === "day" && !fresh && goesOn(it, now) && rank(lv) <= rank(it.lv)));
+  if (heard) { if (now - t0(it.sent) >= again(it, lv)) remind = true; else return { a: "deduped", ep, keep: true }; }
   if (lv === "critical" && !remind) return { a: "loud", ep, email: true };
   if (day) return { a: remind ? "remind" : "loud", ep, remind };
   if (!job) return { a: "legacy", ep };
   return { a: remind ? "remind-night" : "night", ep, remind, night: true };
 }
-// o: {key, level, now, fresh, links, src, today, outcome, hold}; count = this occurrence (n++, last); set = {sent, pend}; a/sh = log entry
+// o: {key, level, now, fresh, links, title, src, today, outcome, hold}; count = this occurrence (n++, last); set = {sent, pend}; a/sh = log entry
 function apply(s, o, { count = true, a = null, sh = 0, set = null } = {}) {
   const now = iso(o.now);
   if (count) {
@@ -485,6 +497,7 @@ function apply(s, o, { count = true, a = null, sh = 0, set = null } = {}) {
     if (rank(o.level) > rank(it.lv)) it.lv = o.level;
     if (o.src) it.src = o.src;
     if (o.links.length) it.u = o.links;
+    if (o.title) it.t = o.title;
     if (o.outcome) Object.assign(it, { open: false, out: o.outcome, outAt: now });   // a problem that is already over (a self-repair)
     s.items[o.key] = it;
   }
@@ -512,7 +525,7 @@ async function route(o, text, opts, dl, st) {
   const g = await readState(dl);
   if (!g) return { legacy: true, action: "legacy" };
   const d = decide(g, o.level, o.key, o.fresh, o.now, isDaytime(new Date(o.now)), !!o.outcome);
-  o.hold = !!d.hold;
+  o.hold = !!(d.hold || d.keep);
   if (d.a === "legacy") return { legacy: true, action: "legacy", after: r => record(o, "legacy", r, 0) };
   if (d.hold || d.a === "logged" || d.a === "queued" || d.a === "deduped") {   // the write is the action: a failed write -> legacy
     const w = await cas(STATE.file, s => apply(s, o, { a: d.a }), { dl });
@@ -538,8 +551,8 @@ async function route(o, text, opts, dl, st) {
   return { legacy: true, delivered: em, action: "failed", after: r => record(o, "failed", r, 0, counted) };
 }
 
-// alert(level, key, text, link, {today, legacy, plain, fresh, levels, outcome}) -> {delivered, action}. Never throws on its own (legacy's exceptions
-// propagate). outcome "self": it is already over (failure-alert's self-repair, a post that went out): recorded closed, never a ring.
+// alert(level, key, text, link, {today, legacy, plain, fresh, levels, outcome, title}) -> {delivered, action}. Never throws on its own (legacy's
+// exceptions propagate). outcome "self": it is already over (failure-alert's self-repair, a post that went out): recorded closed, never a ring.
 // action "held" = written down for the morning message (the state's log calls it "quiet").
 // Logs exactly one line "alert <key> <level> -> <action>": never text, links or numbers.
 export async function alert(level, key, text, link = "", opts = {}) {
@@ -553,7 +566,7 @@ export async function alert(level, key, text, link = "", opts = {}) {
     return { delivered: await runLegacy(), action: "legacy" };
   }
   const o = { level, key, now: IO.now(), fresh: !!opts.fresh, links: cleanLinks(link), src: srcName(env), today: TODAY.includes(opts.today) ? opts.today : "loud", plain: !!opts.plain,
-    outcome: opts.outcome === "self" ? "self" : null };
+    outcome: opts.outcome === "self" ? "self" : null, title: LABELS[family(key)]?.titled ? String(opts.title || "").replace(/\s+/g, " ").trim().slice(0, 90) : "" };
   if (!all.every(l => routed(l, env))) {   // SHADOW: today's send, plus a record of what the router would have done
     // the CLI records before the caller's send and never learns its result, so it leaves `sent` unset (worst case one duplicate at switch-on)
     if (opts.cli) { const w = await record(o, null, false, 1); say("shadow:" + (w || "unrecorded")); return { delivered: await runLegacy(), action: "legacy" }; }
@@ -674,7 +687,7 @@ export function morning(s, now) {
   const seen = k => (Array.isArray(s.log) ? s.log : []).filter(e => e.k === k && !["fixed", "ring"].includes(e.a) && t0(e.t) >= last).length, times = k => (n => (n > 1 ? ` (${n} פעמים)` : ""))(seen(k));
   const cut = l => [...l.slice(0, LEDGER_CAP), ...(l.length > LEDGER_CAP ? [`ועוד ${l.length - LEDGER_CAP}`] : [])], part = (h, l, ...end) => [`<b>${h}</b>`, ...cut(l), ...end].join("\n");
   const news = new Map();   // the same words once, with every link
-  for (const [k, it] of fresh) { const t = label(k).news, x = news.get(t) || news.set(t, { n: 0, u: [] }).get(t); x.n++; x.u.push(...(it.u || []).map(u => [LINK_HE.find(([re]) => re.test(u))[1], u]).filter(([h]) => h)); }
+  for (const [k, it] of fresh) { const t = label(k).news + (it.t ? ": " + it.t : ""), x = news.get(t) || news.set(t, { n: 0, u: [] }).get(t); x.n++; x.u.push(...(it.u || []).map(u => [LINK_HE.find(([re]) => re.test(u))[1], u]).filter(([h]) => h)); }
   const faults = [...began.map(([k]) => `⏳ ${he(k)}${times(k)} · אצל השרשור האחראי`), ...still.map(([k, it]) => `⏳ ${he(k)} · עדיין פתוח, מאז ${when(it.first)}`),
     ...ended.map(([k, it]) => (label(k).done ? `✅ ${esc(label(k).done)}` : `✅ ${he(k)}${times(k)} · ${it.out === "self" ? "תוקן לבד" : "נפתר"}`))], ring = night.length + old.length > 0;
   const text = [`<b>${ring ? "🟠 לטיפול היום" : "🔵 לידיעה"} · סיכום הבוקר</b>`,
@@ -854,10 +867,10 @@ function flags(args, spec) {
   return f;
 }
 // one alert from the command line; legacy = print ALERT_LEGACY (the shell then runs its own original send)
-async function cliAlert(level, key, text, link, { today, plain, fresh, outcome }) {
+async function cliAlert(level, key, text, link, { today, plain, fresh, outcome, title }) {
   if (!LEVELS.includes(level) || !TODAY.includes(today) || typeof key !== "string" || typeof text !== "string") throw new Usage("bad arguments");
   let legacy = false, done = false;
-  const r = await alert(level, key, text, link, { today, plain, fresh, outcome, cli: true, legacy: async () => { legacy = true; return false; },
+  const r = await alert(level, key, text, link, { today, plain, fresh, outcome, title, cli: true, legacy: async () => { legacy = true; return false; },
     onDone: a => { done = true; IO.out(`ALERT_DONE ${a} 1`); } });   // printed as soon as the message is out, before the state write
   if (!done) IO.out(legacy ? "ALERT_LEGACY" : `ALERT_DONE ${r.action} ${r.delivered ? 1 : 0}`);
   return 0;
@@ -866,11 +879,11 @@ export async function cli(argv, stdin = () => fs.readFileSync(0, "utf8")) {
   const [cmd, ...rest] = argv;
   try {
     if (cmd === "send") {
-      const [level, key, ...more] = rest, f = flags(more, { today: "v", text: "v", file: "v", plain: "bool", link: "v", fresh: "bool" });
+      const [level, key, ...more] = rest, f = flags(more, { today: "v", text: "v", file: "v", plain: "bool", link: "v", title: "v", fresh: "bool" });
       if (("text" in f) === ("file" in f)) throw new Usage("--text or --file");
       let text = f.text;
       if (f.file) try { text = fs.readFileSync(f.file, "utf8"); } catch { throw new Usage("file not readable"); }
-      return await cliAlert(level, key, text, f.link, { today: f.today, plain: !!f.plain, fresh: !!f.fresh });
+      return await cliAlert(level, key, text, f.link, { today: f.today, plain: !!f.plain, fresh: !!f.fresh, title: f.title });
     }
     if (cmd === "wf") {
       const [name, ...more] = rest, f = flags(more, { today: "v", text: "v", link: "v", repeat: "bool", of: "v", html: "bool", outcome: "v" });
@@ -1023,10 +1036,11 @@ async function selftest() {
       const items = spec ? { [k]: { lv: spec.lower ? LEVELS[rank(lv) - 1] : lv, first: iso(now - 30 * H), last: iso(now + spec.last * H), n: 2,
         sent: spec.sent && iso(now + spec.sent * H), pend: null, open: spec.open ?? true, u: [] } } : {};
       const x = await run({ level: lv, key: k, now, fresh: sc === "fresh", state: { v: 1, items, hb: gates(now, job), log: [] }, env: { BREVO_API_KEY: "b" } });
-      const ep = ["none", "idle", "closed", "fresh", "rise"].includes(sc), tell = ep || sc === "untold", goes = !["none", "closed"].includes(sc);   // goes: still the same open problem
+      // goes: still the same open problem. One that was not seen for 27 hours is told anew, but a "day" one that he heard is only a reminder
+      const ep = ["none", "idle", "closed", "fresh", "rise"].includes(sc), tell = (ep && !(sc === "idle" && lv === "day")) || sc === "untold", goes = !["none", "closed"].includes(sc);
       const w = lv === "critical" || (kind === "ring" && lv === "day") ? "ring" : kind === "ring" ? "fault" : kind;   // guard:core is a fault too: below "day" it waits
       const want = w === "thread" ? (job ? { a: lv === "silent" ? "logged" : "queued" } : { a: "legacy", legacy: 1 })
-        : w === "now" || (!job && (w === "news" || (w === "fault" && lv !== "day"))) ? (tell ? { a: "quiet", tg: "silent" } : { a: "deduped" })
+        : w === "now" || (!job && (w === "news" || (w === "fault" && lv !== "day"))) ? (ep || tell ? { a: "quiet", tg: "silent" } : { a: "deduped" })
         : w !== "ring" && job ? { a: ep ? "held" : "deduped" }
         : sc === "same" ? { a: "deduped" }   // from here: what rings, and a "day" problem that no morning message would tell
         : lv === "critical" && tell ? { a: "loud", tg: "loud", mail: 1 }
@@ -1051,6 +1065,13 @@ async function selftest() {
         && decide(st({ dailyAt: fresh2 }), "summary", "truth:specs", false, DAY, true).hold === true && decide(st({}), "summary", "truth:specs", false, DAY, true).a === "quiet", "held only when a morning message will tell it");
       const over = decide(st(gates(DAY)), "day", "wf:Production", false, DAY, true, true);
       ok(over.a === "quiet" && over.hold === true && decide(st(gates(DAY, false)), "day", "wf:Production", false, DAY, true, true).a === "quiet", "what is already over never rings");
+    }
+    {   // how often the same open thing rings: at once, a day later, then every third day; critical every day; the same when nobody saw it for two days
+      const play = async (lv, k, hours) => { const m = net({ state: { v: 1, items: {}, hb: gates(DAY), log: [] } }), a = []; for (const h of hours) a.push((await run({ level: lv, key: k, now: DAY + h * H, m, state: undefined })).r.action); return a.join(); };
+      ok(await play("day", "expiry:domain", [0, 1, 24, 48, 72, 96, 120, 144, 168]) === "loud,deduped,remind,deduped,deduped,remind,deduped,deduped,remind", "a day later, then every third day: " + await play("day", "expiry:domain", [0, 1, 24, 48, 72, 96, 120, 144, 168]));
+      ok(await play("critical", "smoke:home", [0, 24, 48, 72]) === "loud,remind,remind,remind", "critical: every day");
+      ok(await play("day", "social:fail:token-instagram", [0, 48, 96, 120]) === "loud,remind,deduped,remind", "seen every two days: " + await play("day", "social:fail:token-instagram", [0, 48, 96, 120]));
+      ok(await play("day", "social:fail:token-instagram", [0, 80]) === "loud,loud", "not seen for more than three days: it started again");
     }
     // where each key goes at the level its bot sends it (Dudu 25.12.2026). Critical rings whatever the key; an unknown key rings too
     const PLACES = {
@@ -1228,7 +1249,7 @@ async function selftest() {
       st.log = [0, 1, 2].map(i => ({ t: iso(now - (3 - i) * H), k: "pipe:errors", lv: "day", a: i ? "deduped" : "quiet", td: "loud", sh: 0, he: "x", sc: "fail" })).concat({ t: iso(now - 30 * H), k: "pipe:errors", lv: "day", a: "quiet", td: "loud", sh: 0, he: "x", sc: "fail" });
       let t = morning(st, now);
       ok(t && t.ring === false && t.text === ["<b>🔵 לידיעה · סיכום הבוקר</b>",
-        "<b>🔧 תקלות ואיך הסתיימו (4)</b>\n⏳ בדיקת צנרת האנליטיקה מצאה בעיה: קפיצה בשגיאות קוד (3 פעמים) · אצל השרשור האחראי\n" +
+        "<b>🔧 תקלות ואיך הסתיימו (4)</b>\n⏳ בדיקת נתוני השימוש מצאה בעיה: קפיצה בשגיאות קוד (3 פעמים) · אצל השרשור האחראי\n" +
         `⏳ המעקב אחרי השחרור לא קרא מ-Google Play · עדיין פתוח, מאז ${ilTime(new Date(now - 30 * H))}\n✅ בדיקת הנתונים היומית מצאה פער מול משרד התחבורה: מפרט · נפתר\n✅ הבוט &quot;שומר הנתונים&quot; נכשל · תוקן לבד`,
         '<b>🆕 מה חדש</b>\n• כתבה חדשה במגזין · <a href="https://luchit.app/magazine/recalls/">לכתבה</a> · <a href="https://github.com/o/r/actions/workflows/magazine-unpublish.yml">להסרה</a>\n' +
         '• עלה תוכן חדש ברשתות (2) · <a href="https://www.instagram.com/p/a/">באינסטגרם</a> · <a href="https://www.facebook.com/b?x=1&amp;y=2">בפייסבוק</a>',
@@ -1237,6 +1258,9 @@ async function selftest() {
       ok(morning(base(), now) === null && morning({ ...base(), items: { "watch:error": st.items["watch:error"], catalog: st.items.catalog, "prod:live:200": st.items["prod:live:200"] } }, now) === null,
         "morning: a problem already told that is still open, a thread's note and what was told at once are no reason for a message");
       ok(morning({ ...base(), items: { "truth:specs": st.items["truth:specs"] } }, now).text.endsWith("\n\n👌 לא צריך לעשות כלום."), "morning: all closed, nothing to do");
+      const art = (slug, t) => ({ ["mag:pub:" + slug]: item(H5, { lv: "summary", sent: null, t, u: [`https://luchit.app/magazine/${slug}/`] }) });
+      ok(morning({ ...base(), items: { ...art("a", 'טסט "ראשון" & שני'), ...art("b", "כתבה ב") } }, now).text.includes("<b>🆕 מה חדש</b>\n• כתבה חדשה במגזין: כתבה ב · <a href=\"https://luchit.app/magazine/b/\">לכתבה</a>\n"
+        + "• כתבה חדשה במגזין: טסט &quot;ראשון&quot; &amp; שני · <a href=\"https://luchit.app/magazine/a/\">לכתבה</a>\n"), "morning: every article by its name, with its own links");
       const many = base(); many.hb.toldAt = iso(now - 24 * H); for (let i = 0; i < 14; i++) many.items["wf:Bot " + i] = item(now - (i + 1) * 6e4, { sent: null });
       const tm = morning(many, now).text.split("\n");
       ok(tm[2].includes("(14)") && tm[3].includes("Bot 0") && tm.filter(l => l.startsWith("⏳")).length === 12 && tm.includes("ועוד 2"), "morning: at most 12 lines a part, newest first, then the rest counted");
@@ -1394,6 +1418,10 @@ async function selftest() {
     };
     let c = await runCli(["send", "day", "guard:core:a1b2c3d4", "--today", "loud", "--text", "x", "--link", "https://github.com/o/r/actions/runs/1"]);
     ok(c.code === 0 && c.last === "ALERT_DONE loud 1" && c.out.length === 2 && c.out[0] === "alert guard:core:a1b2c3d4 day -> loud", "cli send: DONE last " + c.out);
+    c = await runCli(["send", "summary", "mag:pub:2026-10-x", "--today", "silent", "--text", "x", "--title", "  כותרת\n הכתבה "]);
+    ok(c.last === "ALERT_DONE held 1" && c.m.state().items["mag:pub:2026-10-x"].t === "כותרת הכתבה", "cli send --title: kept for an article");
+    c = await runCli(["send", "day", "truth:specs", "--today", "loud", "--text", "x", "--title", "טקסט"]);
+    ok(c.last === "ALERT_DONE held 1" && !("t" in c.m.state().items["truth:specs"]), "cli send --title: never kept for anything else, the branch is public");
     c = await runCli(["send", "day", "guard:core:a1b2c3d4", "--today", "loud", "--text", "x"], { put: ["hang-hard"] });
     ok(c.code === 0 && c.out.includes("ALERT_DONE loud 1") && c.last === "ALERT_DONE loud 1", "cli: DONE printed before the state write");
     c = await runCli(["send", "day", "guard:core:a1b2c3d4", "--today", "loud", "--text", "x"], { tg: [{ status: 500 }, { status: 500 }] });
@@ -1568,14 +1596,14 @@ async function selftest() {
       d = await runCli(["daily"], { m: md, env: UP, now: T13 + 2 * H });
       ok(d.out.includes("alert meta:uptime day -> deduped") && md.tg.length === 0, "daily: the stale Worker is one episode " + d.out);
       d = await runCli(["daily"], { m: md, env: SCHED, now: T0 + 24 * H });
-      ok(md.tg.length === 1 && md.tg[0].disable_notification === true && md.tg[0].text.includes("⏳ בדיקת הזמינות ב-Cloudflare לא מדווחת"), "daily: and in the next morning message " + d.out);
+      ok(md.tg.length === 1 && md.tg[0].disable_notification === true && md.tg[0].text.includes("⏳ שומר הזמינות של האתר לא מדווח"), "daily: and in the next morning message " + d.out);
       const mo = net({ state: sd, health: { tick: iso(T13 - 5 * 6e4) } });
       d = await runCli(["daily"], { m: mo, env: UP, now: T13 });
       ok(d.out.includes("uptime worker: ok") && mo.tg.length === 0 && mo.puts === 0 && d.last === "daily: already done today", "daily: a done run with a live Worker sends and writes nothing " + d.out);
       // the uptime Worker reports again: its open alert is closed, and the same run's morning message tells the end
       const m4 = net({ state: { ...base(), hb: hb({ uptimeSeenAt: iso(T0 - 30 * H) }), items: { "meta:uptime": item(T0 - 20 * H, { sent: null }) } }, health: { tick: iso(T0 - 5 * 6e4) } });
       d = await runCli(["daily"], { m: m4, env: UP, now: T0 });
-      ok(d.out.includes("uptime alert closed") && m4.state().items["meta:uptime"].out === "fixed" && m4.tg.length === 1 && m4.tg[0].text.includes("✅ בדיקת הזמינות ב-Cloudflare לא מדווחת · נפתר"), "daily: the uptime Worker is back " + d.out);
+      ok(d.out.includes("uptime alert closed") && m4.state().items["meta:uptime"].out === "fixed" && m4.tg.length === 1 && m4.tg[0].text.includes("✅ שומר הזמינות של האתר לא מדווח · נפתר"), "daily: the uptime Worker is back " + d.out);
       const mn = net({ state: sd });
       d = await runCli(["daily"], { m: mn, env: UP, now: Date.parse("2026-10-21T01:00:00Z") });
       ok(/before 08:00/.test(d.last) && d.out.includes("alert meta:uptime day -> held") && mn.tg.length === 0, "daily: an early night run finds a stale Worker and sends nothing " + d.out);
