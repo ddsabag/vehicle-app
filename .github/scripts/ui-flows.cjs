@@ -878,6 +878,41 @@ async function runEarly(browser, dev) {
   await ctx.close();
 }
 
+// «צילום לוחית» (the app). A number that was read wrong is another person's car, so only a number that was read surely, or twice, opens a report; any other waits in the
+// field for a look. Until 25.12.2026 whatever was read opened at once: 66 of 996 drawn photos opened another car, and a plate in the dark was not found at all. The
+// pictures are drawn here and the reader of the letters is a stand-in: the real one comes from the network, which a journey does not have
+const PHOTO_ON = ["app-360"];
+async function runPhoto(browser, dev) {
+  const run = `photo/empty/${dev.id}/light`, { ctx } = await openCtx(browser, dev, "light", "empty", {}), page = await ctx.newPage(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.waitForFunction(() => window.appUp);
+  await page.evaluate(() => {
+    window.draw = (light, tilt) => { const c = document.createElement("canvas"), x = c.getContext("2d"), of = (r, g, b) => `rgb(${[r, g, b].map((v) => Math.round(v * light))})`; c.width = 1200; c.height = 900;
+      x.fillStyle = of(120, 126, 134); x.fillRect(0, 0, 1200, 900); x.translate(600, 450); x.rotate(tilt * Math.PI / 180); x.fillStyle = of(20, 20, 20); x.fillRect(-268, -63, 536, 126); x.fillStyle = of(246, 197, 0); x.fillRect(-260, -55, 520, 110);
+      x.fillStyle = of(15, 60, 160); x.fillRect(-260, -55, 42, 110); x.fillStyle = of(15, 15, 15); x.font = "bold 92px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("44-444-44", 22, 6); return c; };
+    // the marks in a cut: runs of columns that hold ink. A sliver of the strip or of the frame touches the edge, a digit does not
+    window.marks = (c) => { const pad = 24, w = c.width - pad * 2, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, runs = []; let from = -1; for (let x = 0; x <= c.width; x++) { let k = 0; if (x < c.width) for (let y = 0; y < c.height; y++) if (!d[(y * c.width + x) * 4]) k++; if (k > 1 && from < 0) from = x; if (k <= 1 && from >= 0) { runs.push([from - pad, x - pad]); from = -1; } } const edge = runs.filter(([a, b]) => a < 3 || b > w - 3).length; return { cut: c.cut, digits: runs.length - edge, edge }; };
+    scriptCache[LIBS.ocr] = Promise.resolve();
+    window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => ({ data: window.said.length > 1 ? window.said.shift() : window.said[0] }) }) };
+  });
+  // the cut of a plate holds its seven digits and two dashes, and nothing of the blue strip or the frame
+  for (const [step, light, tilt] of [["by day", 1, 0], ["in the shade", 0.55, 0], ["in the dark", 0.3, 0], ["tilted", 1, 5]]) {
+    const got = await page.evaluate(async ([l, t]) => { const im = new Image(); im.src = draw(l, t).toDataURL(); await im.decode(); const { crops } = plateCanvases(im); return crops.length ? crops[0].map((f) => marks(f())) : []; }, [light, tilt]);
+    // tilted: a sliver of the strip may stay at the side, and then the cut says so and its number waits for a look
+    if (!got.length || got.some((g) => g.digits !== 9 || (tilt ? g.edge && !g.cut : g.edge || g.cut))) add("block", "logic", run, step, `the plate was not cut whole and alone from a photo ${step}: ${JSON.stringify(got)} (seven digits and two dashes in each)`);
+  }
+  // [what the reader says, one picture after another; the number that opens; the number that waits in the field]
+  const A = "44-444-44", W = "44-424-44", CASES = [["read surely", [[A, 93]], "4444444", null], ["read twice", [[A, 60], [A, 55]], "4444444", null], ["two sizes disagree", [[A, 60], [W, 62], ["44-4", 50]], null, A],
+    ["a digit too many", [["1 " + A, 95]], null, A], ["dashes out of place", [["444-44-44", 95]], null, A], ["nothing", [["", 0]], null, null]];
+  for (const [step, said, opens, waits] of CASES) {
+    const got = await page.evaluate(async (list) => { window.said = list.map(([text, confidence]) => ({ text, confidence })); $("#plate").value = ""; const blob = await new Promise((ok) => draw(1, 0).toBlob(ok)); let car = null; const was = run; run = (n) => { car = n; }; try { await plateFromPhoto(new File([blob], "p.png", { type: "image/png" })); } finally { run = was; } return { car, field: $("#plate").value, msg: $("#inMsg").textContent }; }, said);
+    const f = got.field.replace(/\D/g, "");
+    if (got.car !== opens) add("block", "logic", run, step, `a photo (${step}) opened ${got.car || "no car"}, and it should open ${opens || "none"}`);
+    if (!opens && f !== (waits || "").replace(/\D/g, "")) add("block", "logic", run, step, `a photo (${step}) left "${got.field}" in the field, and it should leave "${waits || ""}"`);
+    if (!opens && !got.msg) add("block", "logic", run, step, `a photo (${step}) opened nothing and says nothing`);
+  }
+  await ctx.close();
+}
+
 // what one measured step must hold, wherever it ran (o.app: the Android app, which has no website frame)
 function judgeStep(run, step, m, o) {
   const app = o.app;
@@ -1022,6 +1057,7 @@ if (require.main === module) (async () => {
   }
   for (const dev of DEVICES) if (DEAD_ON.includes(dev.id) && !(FILTER && !FILTER.test(`not-up/empty/${dev.id}/light`))) jobs.push(() => runDead(browser, dev).catch((e) => add("block", "error", `not-up/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
   for (const dev of DEVICES) if (EARLY_ON.includes(dev.id) && !(FILTER && !FILTER.test(`early-press/empty/${dev.id}/light`))) jobs.push(() => runEarly(browser, dev).catch((e) => add("block", "error", `early-press/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
+  for (const dev of DEVICES) if (PHOTO_ON.includes(dev.id) && !(FILTER && !FILTER.test(`photo/empty/${dev.id}/light`))) jobs.push(() => runPhoto(browser, dev).catch((e) => add("block", "error", `photo/empty/${dev.id}/light`, "-", "run crashed: " + e.message.slice(0, 160))));
   const nJ = jobs.length;
   if (!NO_SWEEP) for (const [id, st] of SWEEP_RUNS) for (const S of SWEEP) {
     const dev = DEVICES.find((d) => d.id === id), key = `sweep:${S.name}/${st}/${id}`;

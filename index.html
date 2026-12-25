@@ -7714,51 +7714,78 @@ function inMsg(t){ $("#inMsg").textContent = t || ""; }
 function loadImage(file){
   return new Promise((ok, fail) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { URL.revokeObjectURL(u); ok(img); }; img.onerror = e => { URL.revokeObjectURL(u); fail(e); }; img.src = u; });
 }
-/* Israeli plates are black digits on yellow: find the yellow area, crop it and turn it black-on-white */
+/* Israeli plates are black digits on yellow: find the yellow area, crop it and turn it black-on-white. The yellow is looked for as it is by day, and then as it is in the
+   dark or under a street lamp (996 drawn photos, 25.12.2026: a dark plate was not found, and the whole picture was read instead, often with another number: 66 opened another car).
+   crops: one list for each area that may be the plate, the same area in three sizes, each with "cut" when digits run over its edge; whole: the picture itself */
 function plateCanvases(img){
   const maxW = 1600, sc = Math.min(1, maxW / img.naturalWidth);
   const W = Math.round(img.naturalWidth * sc), H = Math.round(img.naturalHeight * sc);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d", {willReadFrequently: true}); ctx.drawImage(img, 0, 0, W, H);
   const d = ctx.getImageData(0, 0, W, H).data;
-  const rows = new Array(H).fill(0);
-  const isY = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return r > 130 && g > 100 && r - b > 60 && g - b > 40 && Math.abs(r - g) < 90; };
-  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) rows[y]++;
+  const day = (r, g, b) => r > 130 && g > 100 && r - b > 60 && g - b > 40 && Math.abs(r - g) < 90;
+  const dark = k => (r, g, b) => r > 45 && g > 28 && r - b > r * k && g - b > g * (k - .1) && r - g < r * .5 && g - r < r * .15;
+  // the rows of the plate around the yellowest one. The bars of 4s and the dashes lie in one line and leave almost no yellow in it, so a gap is crossed when it is short
+  // beside what was found already: 44-444-44 was cut in the middle of its digits
   const band = (arr) => {
     const mx = Math.max(...arr); if (mx < 8) return null;
-    const peak = arr.indexOf(mx), lim = mx * 0.25;
-    let a = peak, b = peak; while (a > 0 && arr[a - 1] + arr[Math.max(0, a - 2)] > lim) a--; while (b < arr.length - 1 && arr[b + 1] + arr[Math.min(arr.length - 1, b + 2)] > lim) b++;
+    const lim = mx * 0.25, grow = (from, step, gap) => { let at = from; for (let i = from; i >= 0 && i < arr.length && Math.abs(i - at) <= gap; i += step) if (arr[i] > lim) at = i; return at; };
+    let a = arr.indexOf(mx), b = a; for (let k = 0; k < 4; k++) { const gap = Math.max(2, (b - a) * .3); a = grow(a, -1, gap); b = grow(b, 1, gap); }
     return [a, b];
   };
-  // longest run of columns that hold some yellow inside the row band (digits interrupt it, so short gaps are bridged)
-  const run = (y0, y1) => {
-    const cnt = new Array(W).fill(0);
-    for (let y = y0; y <= y1; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) cnt[x]++;
-    const th = Math.max(2, (y1 - y0) / 2 * 0.06), gap = Math.max(12, W * 0.03);
-    let best = null, start = -1, last = -1;
-    for (let x = 0; x < W; x += 2) {
-      if (cnt[x] > th) { if (start < 0 || x - last > gap) start = x; last = x; if (!best || last - start > best[1] - best[0]) best = [start, last]; }
-    }
-    return best;
-  };
-  const out = [];
-  const rb = band(rows);
-  const cb = rb && run(rb[0], rb[1]);
-  if (rb && cb) {
-    const h0 = rb[1] - rb[0], w0 = cb[1] - cb[0];
-    const y0 = Math.round(rb[0] + h0 * 0.04), y1 = Math.round(rb[1] - h0 * 0.04), x0 = Math.round(cb[0] + w0 * 0.01), x1 = Math.round(cb[1] - w0 * 0.01);
-    const w = x1 - x0, h = y1 - y0;
-    if (w > 60 && h > 15 && w / h > 1.6) {
-      const tH = 110, k = tH / h, pad = 24;
-      const cc = document.createElement("canvas"); cc.width = Math.round(w * k) + pad * 2; cc.height = tH + pad * 2;
-      const cx = cc.getContext("2d", {willReadFrequently: true}); cx.fillStyle = "#f6c500"; cx.fillRect(0, 0, cc.width, cc.height);
-      cx.drawImage(c, x0, y0, w, h, pad, pad, cc.width - pad * 2, tH);
-      out.push(binarize(cc));
-    }
+  const areas = [];
+  for (const yellow of [day, dark(.67), dark(.45)]) {
+    const isY = i => yellow(d[i], d[i + 1], d[i + 2]), rows = new Array(H).fill(0);
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) rows[y]++;
+    // longest run of columns that hold some yellow inside the row band (digits interrupt it, so short gaps are bridged)
+    const run = (y0, y1) => {
+      const cnt = new Array(W).fill(0);
+      for (let y = y0; y <= y1; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) cnt[x]++;
+      const th = Math.max(2, (y1 - y0) / 2 * 0.06), gap = Math.max(12, W * 0.03);
+      let best = null, start = -1, last = -1;
+      for (let x = 0; x < W; x += 2) {
+        if (cnt[x] > th) { if (start < 0 || x - last > gap) start = x; last = x; if (!best || last - start > best[1] - best[0]) best = [start, last]; }
+      }
+      return best;
+    };
+    const rb = band(rows), cb = rb && run(rb[0], rb[1]); if (!cb) continue;
+    // a tilted plate, or one taken from the side: the middle of the yellow in each column tells the slope, and the plate is straightened by it before it is cut
+    const xc = (cb[0] + cb[1]) / 2, mids = []; let up = 0, dn = 0;
+    for (let x = cb[0]; x <= cb[1]; x += 4) { let a = -1, b = -1; for (let y = rb[0]; y <= rb[1]; y += 2) if (isY((y * W + x) * 4)) { if (a < 0) a = y; b = y; } if (b - a > (rb[1] - rb[0]) * .3) mids.push([x - xc, (a + b) / 2]); }
+    const my = mids.reduce((n, q) => n + q[1], 0) / (mids.length || 1); for (const [x, y] of mids) { up += x * (y - my); dn += x * x; }
+    const tilt = mids.length > 8 && Math.abs(up / dn) > .015 && Math.abs(up / dn) < .35 ? up / dn : 0, flat = new Array(H).fill(0);
+    for (let y = rb[0]; y <= rb[1]; y += 2) for (let x = cb[0]; x <= cb[1]; x += 2) if (isY((y * W + x) * 4)) { const v = Math.round((y - tilt * (x - xc)) / 2) * 2; if (v >= 0 && v < H) flat[v]++; }
+    const fb = band(flat) || rb, h0 = fb[1] - fb[0], w0 = cb[1] - cb[0];
+    const y0 = Math.round(fb[0] + h0 * 0.04), y1 = Math.round(fb[1] - h0 * 0.04), x0 = Math.round(cb[0] + w0 * 0.01), x1 = Math.round(cb[1] - w0 * 0.01);
+    const box = [x0, y0, x1 - x0, y1 - y0], [, , w, h] = box;
+    if (!(w > 60 && h > 15 && w / h > 1.6)) continue;
+    // the margin takes the plate's own colour: a brighter one takes the threshold away from the digits of a plate in the shade
+    const sum = [0, 0, 0]; let n = 0, all = 0;
+    for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const i = (Math.min(H - 1, Math.max(0, Math.round(y + tilt * (x - xc)))) * W + x) * 4; all++; if (isY(i)) { n++; for (let k = 0; k < 3; k++) sum[k] += d[i + k]; } }
+    // about 0.7 of a plate is yellow and the rest is digits: a wall in the light of a lamp is all yellow, a plate that was half found is less
+    areas.push({box, off: Math.abs(n / (all || 1) - .7), sizes: [110, 76, 92].map(tH => () => {
+      const k = tH / h, pad = 24, cc = document.createElement("canvas"); cc.width = Math.round(w * k) + pad * 2; cc.height = tH + pad * 2;
+      const cx = cc.getContext("2d", {willReadFrequently: true}); cx.fillStyle = `rgb(${sum.map(v => Math.round(v / (n || 1)))})`; cx.fillRect(0, 0, cc.width, cc.height);
+      cx.save(); cx.beginPath(); cx.rect(pad, pad, cc.width - pad * 2, tH); cx.clip();
+      cx.setTransform(k, -tilt * k, 0, k, pad - x0 * k, pad + (tilt * xc - y0) * k); cx.drawImage(c, 0, 0); cx.restore();
+      return plateSides(binarize(cc), pad, tH);
+    })});
   }
-  const full = document.createElement("canvas"); full.width = W; full.height = H; full.getContext("2d").drawImage(c, 0, 0);
-  out.push(binarize(full));
-  return out;
+  areas.sort((a, b) => a.off - b.off);
+  const same = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) < 24;
+  return {crops: areas.filter((a, i) => !areas.slice(0, i).some(b => same(a.box, b.box))).map(a => a.sizes), whole: () => binarize(c)};
+}
+/* a frame, or the blue strip at the side of a new plate, is dark from end to end and no digit is: read with the digits it became a 1 before them. What is dark at the
+   edge after that is a digit that was cut, so its number is not opened by itself */
+function plateSides(c, pad, h){
+  const w = c.width - pad * 2, ctx = c.getContext("2d"), dark = (x, y, W, H) => { const d = ctx.getImageData(x, y, W, H).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (!d[i]) k++; return k / (W * H); };
+  const trim = (line, most, wipe) => { let last = -1; for (let i = 0; i < most; i++) if (line(i) > .8) last = i; if (last >= 0) { ctx.fillStyle = "#fff"; wipe(last + 3); } };
+  trim(i => dark(pad + i, pad, 1, h), h * .4, n => ctx.fillRect(0, 0, pad + n, c.height));
+  trim(i => dark(pad + w - 1 - i, pad, 1, h), h * .4, n => ctx.fillRect(pad + w - n, 0, pad + n, c.height));
+  trim(i => dark(pad, pad + i, w, 1), h * .15, n => ctx.fillRect(0, 0, c.width, pad + n));
+  trim(i => dark(pad, pad + h - 1 - i, w, 1), h * .15, n => ctx.fillRect(0, pad + h - n, c.width, pad + n));
+  c.cut = dark(pad, pad, w, 2) > .02 || dark(pad, pad + h - 2, w, 2) > .02 || dark(pad, pad, 2, h) > .1 || dark(pad + w - 2, pad, 2, h) > .1;
+  return c;
 }
 function binarize(c, soft){
   const ctx = c.getContext("2d", {willReadFrequently: true}), im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
@@ -7779,21 +7806,26 @@ function pickPlate(text){
   for (const line of t.split(/\n/)) { const dg = line.replace(/\D/g, ""); if (dg.length === 7 || dg.length === 8) return dg; }
   return null;
 }
+const PLATE_TEXT = /^(\d{3}-?\d{2}-?\d{3}|\d{2}-?\d{3}-?\d{2})$/;   // the whole text is a plate, with its dashes in their places: "333-44-45" lost a digit
 async function plateFromPhoto(file){
   const btn = $("#camBtn"); btn.setAttribute("aria-busy", "true");
   inMsg("מזהה את המספר בתמונה…");
   let worker = null;
   try {
     const [img] = await Promise.all([loadImage(file), loadScript(LIBS.ocr)]);
-    const imgs = plateCanvases(img);
+    const {crops, whole} = plateCanvases(img);
     worker = await window.Tesseract.createWorker("eng", 1, OCR_PATHS);
     await worker.setParameters({tessedit_char_whitelist: "0123456789-"});
-    let plate = null;
-    for (const [i, c] of imgs.entries()) {
-      await worker.setParameters({tessedit_pageseg_mode: i === 0 && imgs.length > 1 ? "7" : "11"});
-      const {data} = await worker.recognize(c);
-      plate = pickPlate(data.text); if (plate) break;
+    const read = async (c, mode) => { await worker.setParameters({tessedit_pageseg_mode: mode}); const {data} = await worker.recognize(c); return [pickPlate(data.text), !c.cut && PLATE_TEXT.test(data.text.trim()) && (data.confidence || 1)]; };
+    // a car opens by itself only from a number read on the plate, surely or twice. Any other number waits in the field for a look: one wrong digit is another person's car
+    let plate = null, guess = null;
+    for (const sizes of crops) {
+      const seen = [];
+      for (const c of sizes) { const [p, sure] = await read(c(), "7"); if (!p) continue; guess = guess || p; if (!sure) continue; if (sure >= 85 || seen.includes(p)) { plate = p; break; } seen.push(p); }
+      if (plate) break;
     }
+    if (!plate && !guess) [guess] = await read(whole(), "11");
+    if (!plate && guess) { $("#plate").value = fmtPlate(guess); syncClr(); inMsg(`נראה שהמספר הוא ${fmtPlate(guess)}. אם הוא נכון, לחצו על «בדיקה».`); return; }
     if (!plate) { inMsg("לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."); return; }
     inMsg(`זוהה המספר ${fmtPlate(plate)}. אם הוא לא נכון, תקנו אותו וחפשו שוב.`);
     $("#plate").value = fmtPlate(plate); run(plate);
