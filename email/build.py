@@ -71,7 +71,7 @@ news_body = f'<div class="mu" dir="rtl" style="font-family:{FF};color:#5d6676;fo
   button("[[URL]]", "לקריאת הכתבה במגזין") + \
   f'<table role="presentation" dir="rtl" width="100%" style="margin-top:22px"><tr><td class="ln" style="height:1px;line-height:1px;font-size:0;background:#e3e7ee">&nbsp;</td></tr></table>' + \
   f'<p class="mu" dir="rtl" style="margin:18px 0 0;font-family:{FF};font-size:14px;line-height:1.75;color:#5d6676;text-align:right">רוצים לבדוק רכב ספציפי? הקלידו מספר רישוי ב-<a href="https://luchit.app/">{DOM}</a> וקבלו ריקולים, טסט, בעלויות ושווי משוער, בחינם. אפשר גם <a href="[[PLAY_URL]]">באפליקציה בגוגל פליי</a>.</p>'
-news_foot = f'<div style="margin-bottom:6px">קיבלתם מייל זה כי נרשמתם למגזין לוחית. אפשר להסיר את הכתובת בכל עת: <a href="{{{{ unsubscribe }}}}" {LK}>להסרה מהדיוור</a></div><div>לוחית, מופעלת על ידי דודו סבג, מסד. · {MAIL} · {PRIV}</div>'
+news_foot = f'<div style="margin-bottom:6px">קיבלתם מייל זה כי נרשמתם למגזין לוחית. אפשר להסיר את הכתובת בכל עת: <a href="{{{{ unsubscribe }}}}" {LK}>להסרה מהדיוור</a></div><div>לוחית, מופעלת על ידי דודו סבאג, מסד. · {MAIL} · {PRIV}</div>'
 # what the law asks of an advertisement by mail is all here, once: the word "פרסומת" opens the subject (newsletter.mjs), who sends it with an
 # address and a contact, and that the address can come off at any time, with the link that does it. The consent text itself is on the form, and the terms are not repeated (the map of disclaimers, 24.12.2026)
 
