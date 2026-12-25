@@ -447,7 +447,7 @@ function collect(deep) {
       if (t !== "DD") e.before(document.createTextNode(block || t === "DT" ? "\n" : " "));
       e.after(document.createTextNode(t === "DT" ? ": " : block || t === "DD" ? "\n" : " ")); });
     return c.textContent.split("\n").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n"); })();
-  return {cards, stats, lines, rows, text: T(panel), ms: typeof MSTATS !== "undefined" && !!MSTATS, ...(deep ? {read} : {})};   // ms: the monthly statistics were in when this tab was read
+  return {cards, stats, lines, rows, text: T(panel), ms: typeof MSTATS !== "undefined" && !!MSTATS, imps: panel ? [...panel.querySelectorAll('button[data-kind="importer"]')].map(b => [b.dataset.copyfirst || "", b.dataset.copylabel || "מספר הרישוי"]) : [], ...(deep ? {read} : {})};   // ms: the monthly statistics were in when this tab was read
 }
 // the register a request asks, by its id: the page's own keys ("tech"), "model.wltp" for a model list, "other" for anything else; ".count" = only its row count
 const regOf = u => { const id = (String(u).match(/resource_id=([0-9a-f-]{36})/) || [])[1], s = SETS.find(x => x.id === id), m = Object.keys(MODEL).find(k => MODEL[k] === id); return (s ? s.key : m ? "model." + m : "other") + (/[?&]limit=0(&|$)/.test(u) ? ".count" : ""); };
@@ -491,6 +491,8 @@ async function readPage(plate) {
         lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key).filter(k => k !== "recall" || !current.recallEmpty), ...(current.modelErr ? ["model"] : []), ...(current.modelRecallsUnknown ? ["catalog"] : [])] : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
         got: typeof current !== "undefined" && current ? {"model.wltp": Object.keys(current.w || {}).length ? 1 : 0, "model.price": (current.priceRows || []).length} : {},   // the page holds a model's rows (they may come from our catalogue, not from the ministry)
         srcFoot: T(o.querySelector("#srcFoot")),
+        // the button to the importer's recall page: what it puts on the clipboard, and what it calls it
+        imps: [...o.querySelectorAll('button[data-kind="importer"]')].map(b => [b.dataset.copyfirst || "", b.dataset.copylabel || "מספר הרישוי"]),
         // the "checked" line above the tabs (a car without an open recall or a settlement): its state, title, text and the recalls it lists
         // the new look parts it into a title, a small line and a word of state: put back into the one sentence the checks read, "נבדק" in front of it
         // only where the row itself says it
@@ -512,7 +514,7 @@ async function readPage(plate) {
     }
     // the lists the page works its figures out from, as it loaded them (the live site's copy, or the checkout's): when each settlement ends, and the monthly statistics' rows
     // of the car's year, this model's apart. They are added up here a second time (stats.figures)
-    const raw = await page.evaluate(() => { try { const v = current.v, y = Number(v.shnat_yitzur), w1 = t => String(t || "").trim().split(/\s+/)[0], nmOf = typeof msName === "function" ? msName : normModel, md = nmOf(v.kinuy_mishari), key = v.tozeret_cd + "|" + String(v.kinuy_mishari || "").trim().toUpperCase();
+    const raw = await page.evaluate(() => { try { const v = current.v, y = Number(v.shnat_yitzur), byMk = typeof msFold === "function" && /makeOf\(m\.name\)/.test(String(msFold)), w1 = t => { const s = String(t || "").trim(), w = byMk ? s.replace(/^מרוטי /, "").split(/[\s-]+/)[0] : s.split(/\s+/)[0]; return byMk && {"אודי": "אאודי", "דאציה": "דאצ'יה"}[w] || w; }, nmOf = typeof msName === "function" ? msName : normModel, md = nmOf(v.kinuy_mishari), key = v.tozeret_cd + "|" + String(v.kinuy_mishari || "").trim().toUpperCase();
       const on = MSTATS ? Object.entries(MSTATS.m).filter(([, m]) => m.y[y]) : [], row = ([, m]) => m.y[y];
       return {stl: {to: SETTLEMENTS.map(x => x.until), all: SETTLEMENTS.map(x => ({t: x.t, b: x.b, cond: x.cond, st: x.st, until: x.until, low: !!x.low, rule: {...x, mk: x.mk.source, md: x.md ? x.md.source : ""}})), d: STL_DATE}, ms: MSTATS && {all: on.map(row), fold: md ? on.filter(([k, m]) => w1(m.name) === w1(v.tozeret_nm) && nmOf(k.slice(k.indexOf("|") + 1)) === md).map(row) : [], own: v.kinuy_mishari ? on.filter(([k]) => k === key).map(row)[0] || null : null}}; } catch { return null; } });
     return {head, tabs, perr, net, raw};
@@ -1437,7 +1439,10 @@ function compare(c, X, P) {
           const unl = L1.map(t => t.match(/^(?:(\d+) ריקולים|ריקול) לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל/)).filter(Boolean).map(m => N(m[1] || 1))[0] || 0, n = pendN || unl, site = T.includes("בדיקת ריקולים וקמפיינים באתר"), gov = T.includes("חיפוש במאגר הריקולים של משרד התחבורה");
           const byPlate = !vin && !/זיקר/.test(mk) && !gov, where = vin ? "באתר היבואן לפי מספר השלדה" : byPlate ? "באתר היבואן לפי מספר הרישוי" : "מול היבואן", cp = (T.match(/מספר (השלדה|הרישוי) יועתק/) || [])[1] || "";
           if (n || q) check(c, "recalls.ask", !!n && !!q && (q[1] === "באחד הריקולים") === n > 1 && sp(q[2]) === where, q ? `${q[1]}, ${q[2]}` : "(no question)", n ? `${n > 1 ? "באחד הריקולים" : "בריקול"}, ${where}` : "(no question)", `pending=${pendN} of the year with no list=${unl}`);
-          if (site || gov) check(c, "recalls.copy_said", vin ? cp !== "הרישוי" : cp === (byPlate ? "הרישוי" : ""), cp || "(nothing copied)", vin ? "השלדה, or nothing" : byPlate ? "הרישוי" : "(nothing copied)", gov ? "the ministry's register" : "the importer's page"); }
+          if (site || gov) check(c, "recalls.copy_said", vin ? cp !== "הרישוי" : cp === (byPlate ? "הרישוי" : ""), cp || "(nothing copied)", vin ? "השלדה, or nothing" : byPlate ? "הרישוי" : "(nothing copied)", gov ? "the ministry's register" : "the importer's page");
+          // and what the button really puts on the clipboard, with the words that say so (no number is written here)
+          { const what = [...(P.head.imps || []), ...Object.values(P.tabs).flatMap(t => t.imps || [])].map(([v, l]) => !v ? "nothing" : `${/^\d+$/.test(v) && N(v) === N(c.plate) ? "the plate" : v.trim().toUpperCase() === vinOf(R) ? "the chassis number" : "something else"}, called ${l.replace("מספר ", "")}`), vn = vin && vinOf(R), ex = vn ? "the chassis number, called השלדה" : byPlate ? "the plate, called הרישוי" : "nothing";
+            if (what.length) check(c, "recalls.copy_what", what.every(w => w === ex || vin && w === "nothing"), [...new Set(what)].join(" / "), ex, ""); } }
         // and what they are about: each kind of fault with its years is a recall of this maker with no car in the list, and none that surely may include the car is left out
         if (EYE && hz && said.length) { const full = sp((line ? line.text : "") + " " + (P.tabs.recalls ? P.tabs.recalls.text : "")), W = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}, of = r => { const k = sp(r.SUG_TAKALA || ""), y = String(r.SHNAT_RECALL ?? "").trim(); return !k || k === "אחר" ? null : `${W[k] || k}|${y}`; };
           const seg = [...full.matchAll(/משנים קודמות(?:: לא ידוע אם הרכב נכלל ?| עשוי(?:ים)? לחול על שנת הייצור: )(.+?)\. (?:הריקול(?:ים)? עשוי|אף רכב)/g)].map(m => m[1]), told = seg.flatMap(t => [...t.matchAll(/(?:^|\), )(.+?) \(((?:19|20)\d\d(?:, (?:19|20)\d\d)*)(?=\))/g)].flatMap(m => m[2].split(", ").map(y => `${m[1]}|${y}`)));
@@ -1688,6 +1693,7 @@ function compare(c, X, P) {
       // made of the price as new and the year, and of the km and the hands only where the registers have them
       const kM = kmMine(R), and = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + a.at(-1) : a[0], has = [!!kM.km && kM.years > 0, handsX > 0], madeOf = `לפי ${and(["מחירון", "שנה", ...["ק״מ", "ידיים"].filter((_, i) => has[i])])}, בלי ${and([...["ק״מ", "ידיים"].filter((_, i) => !has[i]), "מצב הרכב", "תאונות"])}.`;
       const rng = (vt.match(/([\d,]+)–([\d,]+)/) || []).map((x, i) => i ? x.replace(/,/g, "") : x);   // a range from at least one thousand up, never "1–1" (20,000 real pages, 24.12.2026)
+      if (EYE2 && vt) check(c, "value.thousands", !/\d{4}/.test(vt), vt, "a sign between the thousands", "");   // "1236–1511": a car of a million and more, 3 of 1,040 (25.12.2026)
       // "(הערכה)" in the figure's own label, and one line on what it is made of and what it leaves out (the rest is in the terms, 25.12.2026)
       if (FX) check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && card.notes.some(t => /^הערכה לפי מחירון/.test(t)) && /[\d,]+–[\d,]+/.test(vt), `${vc.k} ${vt} / ${(card.notes.slice(-1)[0] || "").slice(0, 40)}`, "a range under '(הערכה)', and a line on what it is made of", "");
       else check(c, "value.labelled_estimate", /\(הערכה\)/.test(vc.k) && (EYE ? card.notes.some(t => t.startsWith(madeOf + " אצל סוחר")) : /לפי מחירון, שנה, ק״מ וידיים, בלי מצב הרכב ותאונות/.test(card.text)) && +rng[1] >= 1 && +rng[2] > +rng[1], `${vc.k}: ${vt} / ${(card.notes.find(t => /לפי מחירון/.test(t)) || "(no line)").slice(0, 60)}`, `a range, '(הערכה)' in its label, and the line on what it is made of${EYE ? ": " + madeOf : ""}`, "");

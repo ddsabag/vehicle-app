@@ -202,6 +202,7 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   ok(recallSection(many, "x").includes("ועוד 4 ריקולים"), "more than 10: the rest is counted");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019), from: 2019, to: 2019}], "x").includes("ריקול אחד") , "one recall wording");
   ok(recallSection([{...R(9, "A<b>", 2020, 2019, 2019, "מערכת <x>", "<script>"), from: 2019, to: 2019}], "x").includes("&lt;script&gt;"), "escaped");
+  ok(words("בדיקה עי מוסך, עג המנוע (עפי היצרן) עיצוב") === "בדיקה על ידי מוסך, על גבי המנוע (על פי היצרן) עיצוב", "three abbreviations written out, and no other word touched");
   // the builder: no recall files means no section and a reason, never a throw
   const none = await recallBuilder({root: "/nonexistent-cat-data", matcher: M});
   ok(!none.build && /no recall files/.test(none.why), "no catalog-data: a reason, no builder");
