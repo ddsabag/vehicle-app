@@ -4,7 +4,7 @@
 // It also asks what a count of rows cannot see: the same car struck off twice, and a car struck off that is on the road again. Plates stay in memory; only counts of models are printed.
 import fs from "node:fs";
 // the app's own reading of a maker's name, from the branch that is checked
-const RAW = "https://raw.githubusercontent.com/ddsabag/vehicle-app/data/car-size/", W = fs.mkdtempSync("/tmp/w-") + "/"; fs.mkdirSync(W + ".github/scripts", {recursive: true});
+const RAW = "https://raw.githubusercontent.com/ddsabag/vehicle-app/seo/offroad-2512/", W = fs.mkdtempSync("/tmp/w-") + "/"; fs.mkdirSync(W + ".github/scripts", {recursive: true});
 for (const f of [".github/scripts/brands.mjs", "index.html"]) fs.writeFileSync(W + f, await (await fetch(RAW + f)).text());
 process.chdir(W); const {makeOf, brandLabel} = await import("file://" + W + ".github/scripts/brands.mjs");
 const U = "https://data.gov.il/api/3/action/datastore_search", PAGE = 30000, T0 = Date.now();
@@ -12,7 +12,8 @@ const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", GONE = {"2016 on": "851ec
 const wait = ms => new Promise(r => setTimeout(r, ms)), up = v => String(v ?? "").trim().toUpperCase();
 async function call(p) { for (let i = 1; i <= 8; i++) { try { const j = await (await fetch(U + "?" + new URLSearchParams(p), {signal: AbortSignal.timeout(120000)})).json(); if (j.success) return j.result; } catch {} await wait(3000 * i); } throw new Error("no answer " + JSON.stringify(p).slice(0, 90)); }
 async function all(id, fields, f) { let n = 0; for (;;) { const r = (await call({resource_id: id, limit: String(PAGE), offset: String(n), sort: "_id", fields})).records; r.forEach(f); n += r.length; if (r.length < PAGE && !(await call({resource_id: id, limit: "1", offset: String(n), sort: "_id", fields: "_id"})).records.length) return n; } }
-const memo = new Map(), label = nm => { if (!memo.has(nm)) { let l = ""; try { l = brandLabel(makeOf(nm)); } catch {} memo.set(nm, l); } return memo.get(nm); };
+const memo = new Map(), label = nm => { if (!memo.has(nm)) { let l = ""; try { l = brandLabel(makeOf(nm.replace(/-/g, " ")));   // the old registers write the maker and its country with a hyphen («דייהטסו-יפן»)
+   } catch {} memo.set(nm, l); } return memo.get(nm); };
 const cnt = new Map(), once = new Map(), seen = new Map(), forms = {}, info = [];   // key "label|NAME|year" => rows per register; plate => its key
 for (const [reg, id] of Object.entries(GONE)) {
   const fields = (await call({resource_id: id, limit: "0"})).fields.map(x => x.id); console.log(reg, "columns:", fields.join(" "));
