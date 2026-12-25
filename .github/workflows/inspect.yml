@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       plates:
-        description: "Example plates only (38548003, 7654321); empty = the app's example plate. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output are PUBLIC. Anything else stops the run before any step prints it"
+        description: "The example plate only (7654321); empty = a car read from the register during the run and never printed. Never a real car's plate in any form (clear, base64, hash): the run log and inspect-output are PUBLIC. Anything else stops the run before any step prints it"
         default: ""
       script:
         description: "Script in .github/scripts"
@@ -16,7 +16,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-24.04   # Playwright 1.49.1 predates Ubuntu 26.04 (ubuntu-latest from November 2026)
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,7 +31,7 @@ jobs:
             const { probePlates } = await import(process.cwd() + "/.github/scripts/datasets.mjs");
             const raw = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).inputs?.plates || "";
             try { probePlates(raw); console.log("plates input: example plates only"); }
-            catch { console.log("::error::PLATES takes the example plates only (38548003, 7654321). The value is not printed; run again without it."); process.exit(1); }'
+            catch { console.log("::error::PLATES takes the example plate only (7654321). The value is not printed; run again without it."); process.exit(1); }'
       - name: Install a browser (site-* scripts open the live site)
         if: ${{ startsWith(inputs.script, 'site-') }}
         run: |
@@ -49,6 +49,6 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
       - name: Publish the report on the inspect-output branch
         run: |
-          cd out && git init -q && git checkout -q -b inspect-output && git add -A
+          cd out && git init -q && git checkout -q -b data/probe-truth-out && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Report"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" inspect-output
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data/probe-truth-out
