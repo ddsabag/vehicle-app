@@ -57,6 +57,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: "TRIAL 25.12.2026: the repository cannot be reached from here on"
+        run: git remote set-url origin https://nowhere.invalid/none.git
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

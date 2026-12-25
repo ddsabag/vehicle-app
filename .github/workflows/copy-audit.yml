@@ -38,6 +38,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: "TRIAL 25.12.2026: the repository cannot be reached from here on"
+        run: git remote set-url origin https://github.com/ddsabag/no-such-repository-trial.git
       - name: Was this week's slot already run? (GitHub's late run vs the backup clock)
         id: slot
         run: node .github/scripts/slot-done.mjs

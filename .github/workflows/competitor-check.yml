@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: "TRIAL 25.12.2026: the repository cannot be reached from here on"
+        run: git remote set-url origin https://nowhere.invalid/none.git
       - name: Was this month's slot already run? (GitHub's late run vs the backup clock)
         id: slot
         env:

@@ -43,6 +43,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
+      - name: "TRIAL 25.12.2026: the repository cannot be reached from here on"
+        run: git remote set-url origin https://nowhere.invalid/none.git
       - uses: actions/setup-node@v7
         with:
           node-version: 22

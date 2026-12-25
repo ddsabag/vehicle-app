@@ -98,7 +98,7 @@ jobs:
             CF_ACCOUNT_ID=${{ secrets.CF_ACCOUNT_ID != '' }}
             CF_API_TOKEN=${{ secrets.CF_API_TOKEN != '' }}
             CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-            HISTORY_TOKEN=${{ secrets.HISTORY_TOKEN != '' }}
+            HISTORY_TOKEN=${{ secrets.TRIAL_KEY_THAT_IS_NOT_SET != '' }}
             PAGES_ADMIN_TOKEN=${{ secrets.PAGES_ADMIN_TOKEN != '' }}
             GH_DISPATCH_TOKEN=${{ secrets.GH_DISPATCH_TOKEN != '' }}
             IG_PUBLISH_TOKEN=${{ secrets.IG_PUBLISH_TOKEN != '' }}
