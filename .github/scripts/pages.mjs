@@ -11,7 +11,7 @@ import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
-import {homeOf, follows, OLDER} from "./model-versions.mjs";
+import {homeOf, follows, OLDER, NOISE, normModel} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 const DATES = datesBefore();   // before the first page is written
 // how many pages on disk have the recall section before the first one is written: the run ends red when more than a tenth of them lose it (CEO audit 24.12.2026)
@@ -32,9 +32,6 @@ const sameMaker = s => ({"אודי": "אאודי", "דאציה": "דאצ'יה"})
 export const makerName = n => sameMaker(cleanMake(String(n).replace(COUNTRY, "").replace(COUNTRY, "").replace(COUNTRY_CUT, "").trim()));
 for (const [raw, want] of [["יונדאי ד. קורי", "יונדאי"], ["קיה ד. קוריאה", "קיה"], ["סאנגיונג ד.קור", "סאנגיונג"], ["מרצדס בנץ ארהב\"", "מרצדס בנץ"], ["טויוטה יפן", "טויוטה"], ["אודי מקסיקו", "אאודי"], ["דאציה מרוקו", "דאצ'יה"], ["פולקסווגן פורט", "פולקסווגן"]])
   if (makerName(raw) !== want) throw new Error(`makerName("${raw}") = "${makerName(raw)}", expected "${want}"`);
-// body-style and drive words split one model into several entries (COROLLA, COROLLA HSD SDN); merge them
-const NOISE = new Set(["HSD", "HEV", "HYBRID", "SDN", "SEDAN", "TS", "FL", "HB", "HATCHBACK", "SW"]);
-const normModel = m => { const t = m.replace(/^\.+/, "").replace(/^([A-Z]{3,})0$/i, "$1O").replace(/\s+-\s+/g, "-").toUpperCase().replace(/\s+/g, " ").split(" ").filter(x => !NOISE.has(x)); return (t.length ? t : [m]).join(" ").replace(/([A-Z]) (\d)/g, "$1$2").replace(/([A-Z])-(\d)/g, "$1$2"); };
 // the first word of a maker's name: the lists write "פולקסווגן-ספרד" and "פולקסווגן ספרד"
 const first = s => sameMaker(String(s).split(/[\s-]/)[0]);
 const hebKey = m => m.replace(/\s+/g, "");
