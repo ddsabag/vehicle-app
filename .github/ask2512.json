@@ -392,7 +392,7 @@
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-11-09",
+     "startDate": "2026-11-08",
      "endDate": "2026-12-19"
     }
    ],
@@ -473,6 +473,89 @@
       "values": [
        "link_landing",
        "car_lookup"
+      ]
+     }
+    }
+   },
+   "limit": 100000
+  }
+ },
+ "daily": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-25",
+     "endDate": "2026-12-19"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    },
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "countryId"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "car_lookup",
+       "share",
+       "first_open"
+      ]
+     }
+    }
+   },
+   "limit": 100000
+  }
+ },
+ "since": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-01",
+     "endDate": "today"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    },
+    {
+     "name": "platform"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "b2b_lead_submit",
+       "newsletter_confirm"
       ]
      }
     }
@@ -2702,5 +2785,5 @@
    ]
   }
  },
- "_asked": "2026-12-25T06:13:20+00:00"
+ "_asked": "2026-12-25T06:18:16+00:00"
 }
