@@ -25,10 +25,13 @@ const clock = (ms) => { const d = new Date(ms); sh(`date -u ${p2(d.getUTCMonth()
 const today = () => sh("date +%Y-%m-%d_%H:%M_%u_%Z");
 const prefs = (f = "saved_alerts") => sh(`cat /data/data/${PKG}/shared_prefs/${f}.xml 2>/dev/null`);
 const pref = (k) => (prefs().match(new RegExp(`name="${k}">([^<]*)<`)) || [])[1] || "";
+// the person's «no» to usage statistics, where the app keeps it: its own note, the counter's and the crash reports'
+const stats = () => { const b = (f, k) => (prefs(f).match(new RegExp(`name="${k}" value="([^"]+)"`)) || [])[1] || "none"; return { app: b("analytics", "on"), counter: b("com.google.android.gms.measurement.prefs", "measurement_enabled"), crashes: b("com.google.firebase.crashlytics", "firebase_crashlytics_collection_enabled") }; };
 const marks = () => { const x = prefs(), o = {}; for (const m of x.matchAll(/<set name="([^"]+)">([\s\S]*?)<\/set>/g)) o[m[1]] = [...m[2].matchAll(/<string>([^<]*)</g)].map((y) => y[1]).sort(); for (const m of x.matchAll(/<string name="((?:test|mods)_[^"]+)">([^<]*)</g)) o[m[1]] = m[2]; for (const m of x.matchAll(/<(?:int|boolean) name="([^"]+)" value="([^"]+)"/g)) o[m[1]] = m[2]; return o; };
 const notes = () => { const t = sh("dumpsys notification --noredact"), at = t.indexOf("Notification List"), rest = at < 0 ? t : t.slice(at), end = rest.search(/\n\s*(?:mArchive|Lights List|mInterruptionFilter|mDisableNotificationEffects|mMaxPackageEnqueueRate|mSoundNotificationKey|Snoozed|Ranking Config)/), list = end < 0 ? rest : rest.slice(0, end); const out = [];
   for (const rec of list.split(/NotificationRecord\(/).slice(1)) { if (!rec.includes(`pkg=${PKG}`)) continue; const ti = (rec.match(/android\.title=\w* ?\(?([^\n]*)/) || [])[1], tx = (rec.match(/android\.bigText=\w* ?\(?([^\n]*)/) || rec.match(/android\.text=\w* ?\(?([^\n]*)/) || [])[1]; if (ti && !out.some((o) => o[0] === ti)) out.push([ti.replace(/\)$/, ""), (tx || "").replace(/\)$/, "")]); } return out; };
-const posted = () => (sh("logcat -d -b events").match(new RegExp(`notification_enqueue.*${PKG.replace(/\./g, "\\.")}`, "g")) || []).length;
+// what the app itself sent: with two up at once Android 15 adds a line of its own that joins them (ranker_group), under the app's name
+const sent = () => sh("logcat -d -b events").split("\n").filter((l) => l.includes("notification_enqueue") && l.includes(PKG)), own = (l) => !/ranker_group|AUTOGROUP_SUMMARY/.test(l);
 const jobId = () => { const m = sh(`dumpsys jobscheduler | grep -E "^ *JOB .*${PKG}"`).match(/JOB (?:#|([\w.]+):)u[0-9a-z]+\/(\d+):/); return m ? { ns: m[1] || "", id: m[2] } : null; };
 const shot = (name) => { const r = spawnSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 30000 }); if (r.stdout && r.stdout.length > 1000) fs.writeFileSync(path.join(OUT, "shots", `${name}.png`), r.stdout); };
 // the background check of one day, at half past ten: what it told, what it asked, what it wrote down
@@ -36,7 +39,7 @@ async function runDay(name, ms, want) {
   sh("service call notification 1 s16 com.ddsabag.pratirechev i32 0"); clock(ms); await sleep(2500); const old = notes().map((x) => x[0]); if (old.length) log(name, "still shown from before:", JSON.stringify(old)); sh("logcat -b events -c; logcat -c"); asked.length = 0;
   const day = today().slice(0, 10), before = marks(); let j = jobId(); const r = { name, day: today(), job: j ? `${j.ns}/${j.id}` : "none" };
   for (let i = 0; i < 4 && pref("last_run") !== day; i++) { j = jobId(); if (j) r["force" + i] = sh(`cmd jobscheduler run -f ${j.ns ? "-n " + j.ns + " " : ""}${PKG} ${j.id}`); for (let k = 0; k < 20 && pref("last_run") !== day; k++) await sleep(1500); }
-  await sleep(9000); r.ran = pref("last_run") === day; r.told = notes().filter((x) => !old.includes(x[0])); r.posted = posted(); r.asked = [...new Set(asked)].sort(); const after = marks();
+  await sleep(9000); r.ran = pref("last_run") === day; r.told = notes().filter((x) => !old.includes(x[0])); { const all = sent(); r.posted = all.filter(own).length; r.bySystem = all.filter((l) => !own(l)).map((l) => l.replace(/^.*notification_enqueue: /, "").slice(0, 200)); } r.asked = [...new Set(asked)].sort(); const after = marks();
   r.wrote = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])).map((k) => `${k}: ${JSON.stringify(before[k])} -> ${JSON.stringify(after[k])}`);
   sh("cmd statusbar expand-notifications"); await sleep(1800); shot(name); sh("cmd statusbar collapse"); await sleep(600);
   res.runs.push(r); log(name, JSON.stringify(r, null, 1));
@@ -77,6 +80,7 @@ async function network(page) { net(true); await online(); for (let i = 0; i < 30
     log(adb(["install", FROM], 180000).trim()); if (res.sdk >= 33) sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
     let page = await open(); await W.fill(page, { t0, log: (s) => log("filled:", s) }); await sleep(6000); shot("0-old-app");
     const S1 = await W.snap(page); res.from = S1.version; const files = () => sh(`cd /data/data/${PKG}/shared_prefs && ls`).split(/\s+/).filter((f) => /\.xml$/.test(f)); const kept = Object.fromEntries(files().map((f) => [f, sh(`cat /data/data/${PKG}/shared_prefs/${f}`)]));
+    res.statsOld = stats(); log("statistics in the old app after the person's no:", JSON.stringify(res.statsOld)); if (Object.values(res.statsOld).some((v) => v !== "false")) bad("the old app still counts after the person's no: " + JSON.stringify(res.statsOld));
     sh("input keyevent 3"); await sleep(3000);
     await runDay("1-old-day1", d1, [/טסט|רישיון/, /טיפול/]); await runDay("2-old-day2", d2, [/ביטוח/]);
     // ---- the upgrade, over the old version, with nothing opened
@@ -89,6 +93,7 @@ async function network(page) { net(true); await online(); for (let i = 0; i < 30
     await network(page); const S2 = await W.snap(page); res.to = S2.version;
     res.found = await W.find(page, { t0, shot: async (n) => shot("5-new-" + n) }); for (const [w, ok, there] of res.found) { log(ok ? "found:" : "LOST:", w, there ? "| " + there : ""); if (!ok) bad(`${w}: ${there}`); }
     await sleep(6000); const S3 = await W.snap(page); res.firstStart = W.compare(S1, S2); res.afterWalk = W.compare(S1, S3); log("kept by the page, first start:", JSON.stringify(res.firstStart, null, 1)); log("after the walk, gone or changed:", JSON.stringify({ gone: res.afterWalk.gone, changed: res.afterWalk.changed }, null, 1)); if (res.firstStart.gone.length || res.afterWalk.gone.length) bad("something the phone kept is gone: " + [...res.firstStart.gone, ...res.afterWalk.gone].join("; "));
+    res.statsNew = stats(); log("statistics in the new version:", JSON.stringify(res.statsNew)); if (Object.values(res.statsNew).some((v) => v !== "false")) bad("the person's no to statistics did not hold over the upgrade: " + JSON.stringify(res.statsNew));
     for (const [f, x] of Object.entries(kept)) { const y = sh(`cat /data/data/${PKG}/shared_prefs/${f} 2>/dev/null`); if (!y) bad(`the app's own file ${f} is gone`); else if (y !== x && f !== "saved_alerts.xml") res.notes.push(`${f}: ${x.replace(/\s+/g, " ").slice(0, 300)} -> ${y.replace(/\s+/g, " ").slice(0, 300)}`); }
     log("the app's own settings that changed:", JSON.stringify(res.notes, null, 1)); sh("input keyevent 3"); await sleep(3000);
     await runDay("6-new-opened", d4, []);

@@ -65,7 +65,7 @@ async function fill(p, { t0, log = () => {} }) {
     await vis(p, "#out [data-ck]").click(); await wait(300); });
   await step("dark, km per litre, a petrol price, no usage statistics", async () => {
     await nav(p, "search"); await vis(p, "#openSettings, #bnSet").click(); await p.click('[data-theme-choice="dark"]'); await p.click('[data-unit="kml"]'); await p.fill("#fuelPrice", "7.45"); await p.locator("#fuelPrice").evaluate((e) => e.blur());
-    const s = p.locator("#analyticsChk, #statsChk, [data-analytics]").first(); if (await s.count() && await s.isVisible() && await s.isChecked().catch(() => false)) await s.click(); await p.click("#closeSettings"); });
+    const s = p.getByLabel("שיתוף נתוני שימוש אנונימיים"); if (await s.isVisible()) { if (!await s.isChecked()) throw new Error("statistics are already off"); await s.uncheck(); } else if (p.url().includes("appassets")) throw new Error("no statistics switch in the app"); await p.click("#closeSettings"); });
   await step("one kind of alert off, and the second car's bell", async () => {
     await nav(p, "alerts"); await p.click("#out details.akinds > summary"); await p.locator('#out [data-kind="settlement"]').uncheck(); await p.click(`#out [data-bell="${B}"]`); await wait(300); });
 }
@@ -116,7 +116,7 @@ async function find(p, { t0, shot = async () => {} }) {
   let t = await words("the first screen"); await shot("1-first");
   say("the first screen knows the person: a car checked before is on it", /4{2}-4{3}-4{2}|111-22-233|333-44-455|COROLLA|קורולה/i.test(t), t.slice(0, 200));
   say("dark, as chosen", await p.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return c[0] + c[1] + c[2] < 200; }), await p.evaluate(() => getComputedStyle(document.body).backgroundColor));
-  await act("my cars open", async () => { await nav(p, "cars"); await wait(900); }); t = await words("my cars"); await shot("2-cars");
+  await act("my cars open", async () => { await nav(p, "cars"); await wait(900); }); t = await words("my cars"); await shot("2-cars"); await wait(2500); await shot("2-cars-3s-later");
   say("the nickname is in my cars", t.includes(NICK), t); say("both saved cars are there, and the one only checked is not among them", t.includes("111-22-233") && /44-444-44/.test(t), t);
   say("the licence that is about to end is told in my cars", /26 ימים|24 ימים|25 ימים|23 ימים|22 ימים|21 ימים|20 ימים|\d+ ימים|חודש/.test(t), t);
   if (await act("the first car opens from my cars", async () => { await p.locator(`#out [data-open="${A}"]`).filter({ visible: true }).first().click(); await until(async () => p.locator("#chead").isVisible()); await wait(2500); })) {
@@ -132,8 +132,8 @@ async function find(p, { t0, shot = async () => {} }) {
     t = await seen(p, "#out"); say("the purchase list keeps the step that was marked", /בוצע/.test(t) && await p.evaluate(() => !!document.querySelector('#out [data-ck][aria-pressed="true"]')), "nothing is marked: " + t.slice(0, 160));
   }
   await act("the settings open", async () => { await nav(p, "search"); await wait(300); await nav(p, "search"); await vis(p, "#openSettings, #bnSet").click(); await wait(500); }); await words("the settings"); await shot("6-settings");
-  const set = await p.evaluate(() => ({ dark: (document.querySelector('[data-theme-choice="dark"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), kml: (document.querySelector('[data-unit="kml"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), fuel: (document.getElementById("fuelPrice") || {}).value, stats: (document.querySelector("#analyticsChk, #statsChk, [data-analytics]") || {}).checked }));
-  say("the settings are the person's own", set.dark === "true" && set.kml === "true" && set.fuel === "7.45" && set.stats !== true, JSON.stringify(set)); await act("the settings close", async () => { await p.click("#closeSettings"); });
+  const set = await p.evaluate(() => ({ dark: (document.querySelector('[data-theme-choice="dark"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), kml: (document.querySelector('[data-unit="kml"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), fuel: (document.getElementById("fuelPrice") || {}).value, stats: (([...document.querySelectorAll("label")].find((l) => l.textContent.includes("שיתוף נתוני שימוש אנונימיים")) || { querySelector: () => null }).querySelector("input") || {}).checked }));
+  say("the settings are the person's own", set.dark === "true" && set.kml === "true" && set.fuel === "7.45" && set.stats === false, JSON.stringify(set)); await act("the settings close", async () => { await p.click("#closeSettings"); });
   await act("the alerts open", async () => { await nav(p, "alerts"); await wait(700); await open(); await wait(300); }); await words("the alerts"); await shot("7-alerts");
   const al = await p.evaluate(([a, b]) => ({ kind: (document.querySelector('#out [data-kind="settlement"]') || {}).checked, other: (document.querySelector('#out [data-kind="service"]') || {}).checked, a: (document.querySelector(`#out [data-bell="${a}"]`) || { getAttribute: () => "?" }).getAttribute("aria-checked"), b: (document.querySelector(`#out [data-bell="${b}"]`) || { getAttribute: () => "?" }).getAttribute("aria-checked") }), [A, B]);
   say("the alerts are as the person set them", al.kind === false && al.other === true && al.a === "true" && al.b === "false", JSON.stringify(al));
