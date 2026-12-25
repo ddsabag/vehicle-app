@@ -40,16 +40,20 @@
 <link rel="preconnect" href="https://data.gov.il" crossorigin>
 <link rel="dns-prefetch" href="https://data.gov.il">
 <script>
-/* a link with a plate asks the ministry from here, before the page's own script arrives (DS_EARLY; the nine registers are PLATE_SETS without the rare ones) */
+/* a link with a plate asks the ministry from here, before the page's own script arrives (DS_EARLY; the nine registers are PLATE_SETS without the rare ones).
+   So does «בדיקה» pressed before that script (askEarly, called under the footer's early script) */
 (function(){
-  var q = new URLSearchParams(location.search), d = function(s){ return String(s || "").replace(/\D/g, "") }, p = (d(location.hash) || d(q.get("plate"))).replace(/^0+(?=\d{5})/, ""), early = {};
-  if (window.AndroidApp || !window.AbortController || p.length < 5 || p.length > 8 || p === "7654321" || q.get("cmp") || q.get("compare")) return;
-  "053cea08-09bc-40ec-8f7a-156f0677aff3 cf29862d-ca25-4691-84f6-1be60dcb4a1e 03adc637-b6fe-402b-9937-7c3d3afc9140 0866573c-40cd-4ca8-91d2-9dd2d7a492e5 56063a99-8a3e-4ff4-912e-5966c0279bad bb2355dc-9ec7-4f06-9c3f-3344672171da 36bf1404-0be4-49d2-82dc-2f1ead4a8b93/MISPAR_RECHEV c8b9f9c8-4612-4068-934f-d4acd2e3c06e/MISPAR+RECHEV 7cb2bd95-bf2e-49b6-aea1-fcb5ff6f0473".split(" ").forEach(function(s){
-    var a = s.split("/"), f = {}, c = new AbortController(); f[(a[1] || "mispar_rechev").replace("+", " ")] = p;
-    var u = "https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams({resource_id: a[0], filters: JSON.stringify(f), limit: "100"});
-    early[u] = {c: c, r: fetch(u, {headers: {Accept: "application/json"}, signal: c.signal})}; early[u].r.catch(function(){});
-  });
-  window.__early = early;
+  var q = new URLSearchParams(location.search), d = function(s){ return String(s || "").replace(/\D/g, "") }, early = window.__early = {};
+  window.askEarly = function(n){
+    var p = d(n).replace(/^0+(?=\d{5})/, "");
+    if (window.AndroidApp || !window.AbortController || p.length < 5 || p.length > 8 || p === "7654321") return;
+    "053cea08-09bc-40ec-8f7a-156f0677aff3 cf29862d-ca25-4691-84f6-1be60dcb4a1e 03adc637-b6fe-402b-9937-7c3d3afc9140 0866573c-40cd-4ca8-91d2-9dd2d7a492e5 56063a99-8a3e-4ff4-912e-5966c0279bad bb2355dc-9ec7-4f06-9c3f-3344672171da 36bf1404-0be4-49d2-82dc-2f1ead4a8b93/MISPAR_RECHEV c8b9f9c8-4612-4068-934f-d4acd2e3c06e/MISPAR+RECHEV 7cb2bd95-bf2e-49b6-aea1-fcb5ff6f0473".split(" ").forEach(function(s){
+      var a = s.split("/"), f = {}, c = new AbortController(); f[(a[1] || "mispar_rechev").replace("+", " ")] = p;
+      var u = "https://data.gov.il/api/3/action/datastore_search?" + new URLSearchParams({resource_id: a[0], filters: JSON.stringify(f), limit: "100"});
+      if (early[u]) return; early[u] = {c: c, r: fetch(u, {headers: {Accept: "application/json"}, signal: c.signal})}; early[u].r.catch(function(){});
+    });
+  };
+  if (!q.get("cmp") && !q.get("compare")) askEarly(d(location.hash) || q.get("plate"));
 })();
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
@@ -1137,6 +1141,14 @@ body:has(.cfab) main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px)
 <button type="button" class="savedbar" id="savedBar" hidden><svg class="i"><use href="#i-star"/></svg><span id="savedBarTxt"></span></button>
 <main id="out">
 <script>
+/* «בדיקה» pressed before the page's script: the press waits for it (earlyGo, at the script's start). Sent as a form the number went into the address, which passes our server
+   (the policy says that a typed number does not), and the whole page was loaded again, on the slow line where this happens (proof round, 25.12.2026) */
+document.getElementById("f").addEventListener("submit", function(e){
+  if (window.appUp) return;
+  e.preventDefault(); window.earlyGo = document.getElementById("plate").value; askEarly(earlyGo);
+  if (/\d/.test(earlyGo)) document.getElementById("inMsg").textContent = "הדף מסיים להיטען, והבדיקה תתחיל מיד.";
+});
+function goHash(){ return /\d/.test(window.earlyGo || "") ? "#" + earlyGo.replace(/\D/g, "") : location.hash; }   // the number that waits is kept when the page has to load again (loadAgain, web-build.mjs)
 /* a first visit to the website sees its first screen before the page's script arrives. renderHome() and homeRail() draw it again: change the words in both */
 (function(){
   var r = document.documentElement.classList, u = navigator.userAgent, s = false;
@@ -1257,7 +1269,7 @@ if (document.documentElement.classList.contains("no1st")) ["first", "firstRail"]
     <div class="set-grp" id="updRow" hidden>
       <button class="set-go" type="button" id="chkUpd"><svg class="i"><use href="#i-rotate"/></svg><span class="t"><b>בדיקת עדכון</b><small>גרסה מותקנת: <span id="ver2"></span></small></span><svg class="i go-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
     </div>
-    <p class="credit">לוחית <span id="verLine">· גרסה <span id="ver"></span></span><br>פותחה על ידי דודו סבג · © 2026 כל הזכויות שמורות</p>
+    <p class="credit">לוחית <span id="verLine">· גרסה <span id="ver"></span></span><br>פותחה על ידי דודו סבאג · © 2026 כל הזכויות שמורות</p>
   </div>
 </div>
 <div class="sheet full" id="helpSheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
@@ -4394,6 +4406,10 @@ function svcCalendar(D, due){
   // the app calls calendarFallback when the phone has no calendar app: it must be this service's, not a test reminder left from another car
   window.calendarFallback = () => openExternal(web);
   if (b && b.addCalendar) { try { b.addCalendar(title, desc, ymd(due)); return; } catch {} }
+  // the same ways as the licence's reminder (testReminder), with one difference: the car file is kept in this browser only, so its link pasted in another one opens an
+  // empty file, and the words and the day themselves are copied
+  if (IN_APP_BROWSER && !window.AndroidApp) { copyText(`${title}, ${fmtDate(ymdOf(due))}`, "התזכורת", true, "היומן לא נפתח מתוך הדפדפן הזה. הכותרת והתאריך הועתקו, ואפשר להדביק אותם ביומן של הטלפון."); return; }
+  if (IS_IOS) { openIcs(calFile(`svc-${D.plate}`, due, title, desc, ["-P6DT15H", "PT9H"])); return; }   // 9:00 a week before, and 9:00 on the day
   openExternal(web);
 }
 const BRAND_MANUAL = [
@@ -7697,25 +7713,25 @@ function testReminder(D){
   // inside another app's browser there is no calendar file and no Google account: Google's sales page opened, and the list then said "opened in the calendar" (audit 24.12.2026)
   if (IN_APP_BROWSER && !window.AndroidApp) { copyText(`${SITE}#${D.plate}`, "הקישור", false, "הקישור לרכב הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari) ולחצו שם על ״תזכורת ביומן״."); return false; }
   // iPhone: the phone's own calendar opens a calendar file from a blob: link (WebKit refuses a data: link); Google Calendar's page would ask for a Google sign-in
-  if (IS_IOS && !IN_APP_BROWSER) {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testIcs(D)], {type: "text/calendar"}));
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); return;
-  }
+  if (IS_IOS && !IN_APP_BROWSER) { openIcs(testIcs(D)); return; }
   openExternal(`https://calendar.google.com/calendar/render?${new URLSearchParams({action: "TEMPLATE", text: title, details: desc, dates: `${ymd(d)}/${ymd(next)}`})}`);
 }
-/* calendar file: the same all-day event, alerts a month before the expiry and on the event's morning */
-function testIcs(D){
-  const d = calWhen(D);
-  const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
-  const next = new Date(d); next.setDate(next.getDate() + 1);
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const title = `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`;
-  const alarm = t => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, `TRIGGER:${t}`, "END:VALARM"];
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Luchit//HE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-    `UID:test-${D.plate}-${ymd(d)}@luchit`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(next)}`,
-    `SUMMARY:${title}`, `DESCRIPTION:${testCalDesc(D).replace(/[,;\\]/g, "\\$&")}`,
-    ...alarm("-P16D"), ...alarm("PT9H"), "END:VEVENT", "END:VCALENDAR"].join("\r\n");   // a month before the expiry, and 9:00 on the day of the event
+/* opens a calendar file the way a tap on a link does */
+function openIcs(text){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type: "text/calendar"}));
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
 }
+/* a calendar file with one all-day event. An alarm is counted from the midnight the event starts at: whole days would ring at midnight, so each says its hour */
+function calFile(id, day, title, desc, alarms){
+  const ymd = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`, txt = t => String(t).replace(/[,;\\]/g, "\\$&");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const alarm = t => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${txt(title)}`, `TRIGGER:${t}`, "END:VALARM"];
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Luchit//HE", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    `UID:${id}-${ymd(day)}@luchit`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(addDays(day, 1))}`,
+    `SUMMARY:${txt(title)}`, `DESCRIPTION:${txt(desc)}`, ...alarms.flatMap(alarm), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+/* the licence's: 9:00 a month before the expiry (the event itself stands two weeks before it), and 9:00 on the day of the event */
+const testIcs = D => calFile(`test-${D.plate}`, calWhen(D), `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`, testCalDesc(D), ["-P15DT15H", "PT9H"]);
 function testReminderFile(D){
   if (!calDate(D)) return;
   shareFile(new Blob([testIcs(D)], {type: "text/calendar"}), `Luchit-test-${D.plate}.ics`, `חידוש רישיון לרכב ${fmtPlate(D.plate)} (${D.title})`);
@@ -7726,51 +7742,78 @@ function inMsg(t){ $("#inMsg").textContent = t || ""; }
 function loadImage(file){
   return new Promise((ok, fail) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { URL.revokeObjectURL(u); ok(img); }; img.onerror = e => { URL.revokeObjectURL(u); fail(e); }; img.src = u; });
 }
-/* Israeli plates are black digits on yellow: find the yellow area, crop it and turn it black-on-white */
+/* Israeli plates are black digits on yellow: find the yellow area, crop it and turn it black-on-white. The yellow is looked for as it is by day, and then as it is in the
+   dark or under a street lamp (996 drawn photos, 25.12.2026: a dark plate was not found, and the whole picture was read instead, often with another number: 66 opened another car).
+   crops: one list for each area that may be the plate, the same area in three sizes, each with "cut" when digits run over its edge; whole: the picture itself */
 function plateCanvases(img){
   const maxW = 1600, sc = Math.min(1, maxW / img.naturalWidth);
   const W = Math.round(img.naturalWidth * sc), H = Math.round(img.naturalHeight * sc);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d", {willReadFrequently: true}); ctx.drawImage(img, 0, 0, W, H);
   const d = ctx.getImageData(0, 0, W, H).data;
-  const rows = new Array(H).fill(0);
-  const isY = i => { const r = d[i], g = d[i + 1], b = d[i + 2]; return r > 130 && g > 100 && r - b > 60 && g - b > 40 && Math.abs(r - g) < 90; };
-  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) rows[y]++;
+  const day = (r, g, b) => r > 130 && g > 100 && r - b > 60 && g - b > 40 && Math.abs(r - g) < 90;
+  const dark = k => (r, g, b) => r > 45 && g > 28 && r - b > r * k && g - b > g * (k - .1) && r - g < r * .5 && g - r < r * .15;
+  // the rows of the plate around the yellowest one. The bars of 4s and the dashes lie in one line and leave almost no yellow in it, so a gap is crossed when it is short
+  // beside what was found already: 44-444-44 was cut in the middle of its digits
   const band = (arr) => {
     const mx = Math.max(...arr); if (mx < 8) return null;
-    const peak = arr.indexOf(mx), lim = mx * 0.25;
-    let a = peak, b = peak; while (a > 0 && arr[a - 1] + arr[Math.max(0, a - 2)] > lim) a--; while (b < arr.length - 1 && arr[b + 1] + arr[Math.min(arr.length - 1, b + 2)] > lim) b++;
+    const lim = mx * 0.25, grow = (from, step, gap) => { let at = from; for (let i = from; i >= 0 && i < arr.length && Math.abs(i - at) <= gap; i += step) if (arr[i] > lim) at = i; return at; };
+    let a = arr.indexOf(mx), b = a; for (let k = 0; k < 4; k++) { const gap = Math.max(2, (b - a) * .3); a = grow(a, -1, gap); b = grow(b, 1, gap); }
     return [a, b];
   };
-  // longest run of columns that hold some yellow inside the row band (digits interrupt it, so short gaps are bridged)
-  const run = (y0, y1) => {
-    const cnt = new Array(W).fill(0);
-    for (let y = y0; y <= y1; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) cnt[x]++;
-    const th = Math.max(2, (y1 - y0) / 2 * 0.06), gap = Math.max(12, W * 0.03);
-    let best = null, start = -1, last = -1;
-    for (let x = 0; x < W; x += 2) {
-      if (cnt[x] > th) { if (start < 0 || x - last > gap) start = x; last = x; if (!best || last - start > best[1] - best[0]) best = [start, last]; }
-    }
-    return best;
-  };
-  const out = [];
-  const rb = band(rows);
-  const cb = rb && run(rb[0], rb[1]);
-  if (rb && cb) {
-    const h0 = rb[1] - rb[0], w0 = cb[1] - cb[0];
-    const y0 = Math.round(rb[0] + h0 * 0.04), y1 = Math.round(rb[1] - h0 * 0.04), x0 = Math.round(cb[0] + w0 * 0.01), x1 = Math.round(cb[1] - w0 * 0.01);
-    const w = x1 - x0, h = y1 - y0;
-    if (w > 60 && h > 15 && w / h > 1.6) {
-      const tH = 110, k = tH / h, pad = 24;
-      const cc = document.createElement("canvas"); cc.width = Math.round(w * k) + pad * 2; cc.height = tH + pad * 2;
-      const cx = cc.getContext("2d", {willReadFrequently: true}); cx.fillStyle = "#f6c500"; cx.fillRect(0, 0, cc.width, cc.height);
-      cx.drawImage(c, x0, y0, w, h, pad, pad, cc.width - pad * 2, tH);
-      out.push(binarize(cc));
-    }
+  const areas = [];
+  for (const yellow of [day, dark(.67), dark(.45)]) {
+    const isY = i => yellow(d[i], d[i + 1], d[i + 2]), rows = new Array(H).fill(0);
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) rows[y]++;
+    // longest run of columns that hold some yellow inside the row band (digits interrupt it, so short gaps are bridged)
+    const run = (y0, y1) => {
+      const cnt = new Array(W).fill(0);
+      for (let y = y0; y <= y1; y += 2) for (let x = 0; x < W; x += 2) if (isY((y * W + x) * 4)) cnt[x]++;
+      const th = Math.max(2, (y1 - y0) / 2 * 0.06), gap = Math.max(12, W * 0.03);
+      let best = null, start = -1, last = -1;
+      for (let x = 0; x < W; x += 2) {
+        if (cnt[x] > th) { if (start < 0 || x - last > gap) start = x; last = x; if (!best || last - start > best[1] - best[0]) best = [start, last]; }
+      }
+      return best;
+    };
+    const rb = band(rows), cb = rb && run(rb[0], rb[1]); if (!cb) continue;
+    // a tilted plate, or one taken from the side: the middle of the yellow in each column tells the slope, and the plate is straightened by it before it is cut
+    const xc = (cb[0] + cb[1]) / 2, mids = []; let up = 0, dn = 0;
+    for (let x = cb[0]; x <= cb[1]; x += 4) { let a = -1, b = -1; for (let y = rb[0]; y <= rb[1]; y += 2) if (isY((y * W + x) * 4)) { if (a < 0) a = y; b = y; } if (b - a > (rb[1] - rb[0]) * .3) mids.push([x - xc, (a + b) / 2]); }
+    const my = mids.reduce((n, q) => n + q[1], 0) / (mids.length || 1); for (const [x, y] of mids) { up += x * (y - my); dn += x * x; }
+    const tilt = mids.length > 8 && Math.abs(up / dn) > .015 && Math.abs(up / dn) < .35 ? up / dn : 0, flat = new Array(H).fill(0);
+    for (let y = rb[0]; y <= rb[1]; y += 2) for (let x = cb[0]; x <= cb[1]; x += 2) if (isY((y * W + x) * 4)) { const v = Math.round((y - tilt * (x - xc)) / 2) * 2; if (v >= 0 && v < H) flat[v]++; }
+    const fb = band(flat) || rb, h0 = fb[1] - fb[0], w0 = cb[1] - cb[0];
+    const y0 = Math.round(fb[0] + h0 * 0.04), y1 = Math.round(fb[1] - h0 * 0.04), x0 = Math.round(cb[0] + w0 * 0.01), x1 = Math.round(cb[1] - w0 * 0.01);
+    const box = [x0, y0, x1 - x0, y1 - y0], [, , w, h] = box;
+    if (!(w > 60 && h > 15 && w / h > 1.6)) continue;
+    // the margin takes the plate's own colour: a brighter one takes the threshold away from the digits of a plate in the shade
+    const sum = [0, 0, 0]; let n = 0, all = 0;
+    for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const i = (Math.min(H - 1, Math.max(0, Math.round(y + tilt * (x - xc)))) * W + x) * 4; all++; if (isY(i)) { n++; for (let k = 0; k < 3; k++) sum[k] += d[i + k]; } }
+    // about 0.7 of a plate is yellow and the rest is digits: a wall in the light of a lamp is all yellow, a plate that was half found is less
+    areas.push({box, off: Math.abs(n / (all || 1) - .7), sizes: [110, 76, 92].map(tH => () => {
+      const k = tH / h, pad = 24, cc = document.createElement("canvas"); cc.width = Math.round(w * k) + pad * 2; cc.height = tH + pad * 2;
+      const cx = cc.getContext("2d", {willReadFrequently: true}); cx.fillStyle = `rgb(${sum.map(v => Math.round(v / (n || 1)))})`; cx.fillRect(0, 0, cc.width, cc.height);
+      cx.save(); cx.beginPath(); cx.rect(pad, pad, cc.width - pad * 2, tH); cx.clip();
+      cx.setTransform(k, -tilt * k, 0, k, pad - x0 * k, pad + (tilt * xc - y0) * k); cx.drawImage(c, 0, 0); cx.restore();
+      return plateSides(binarize(cc), pad, tH);
+    })});
   }
-  const full = document.createElement("canvas"); full.width = W; full.height = H; full.getContext("2d").drawImage(c, 0, 0);
-  out.push(binarize(full));
-  return out;
+  areas.sort((a, b) => a.off - b.off);
+  const same = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) < 24;
+  return {crops: areas.filter((a, i) => !areas.slice(0, i).some(b => same(a.box, b.box))).map(a => a.sizes), whole: () => binarize(c)};
+}
+/* a frame, or the blue strip at the side of a new plate, is dark from end to end and no digit is: read with the digits it became a 1 before them. What is dark at the
+   edge after that is a digit that was cut, so its number is not opened by itself */
+function plateSides(c, pad, h){
+  const w = c.width - pad * 2, ctx = c.getContext("2d"), dark = (x, y, W, H) => { const d = ctx.getImageData(x, y, W, H).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (!d[i]) k++; return k / (W * H); };
+  const trim = (line, most, wipe) => { let last = -1; for (let i = 0; i < most; i++) if (line(i) > .8) last = i; if (last >= 0) { ctx.fillStyle = "#fff"; wipe(last + 3); } };
+  trim(i => dark(pad + i, pad, 1, h), h * .4, n => ctx.fillRect(0, 0, pad + n, c.height));
+  trim(i => dark(pad + w - 1 - i, pad, 1, h), h * .4, n => ctx.fillRect(pad + w - n, 0, pad + n, c.height));
+  trim(i => dark(pad, pad + i, w, 1), h * .15, n => ctx.fillRect(0, 0, c.width, pad + n));
+  trim(i => dark(pad, pad + h - 1 - i, w, 1), h * .15, n => ctx.fillRect(0, pad + h - n, c.width, pad + n));
+  c.cut = dark(pad, pad, w, 2) > .02 || dark(pad, pad + h - 2, w, 2) > .02 || dark(pad, pad, 2, h) > .1 || dark(pad + w - 2, pad, 2, h) > .1;
+  return c;
 }
 function binarize(c, soft){
   const ctx = c.getContext("2d", {willReadFrequently: true}), im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
@@ -7791,21 +7834,26 @@ function pickPlate(text){
   for (const line of t.split(/\n/)) { const dg = line.replace(/\D/g, ""); if (dg.length === 7 || dg.length === 8) return dg; }
   return null;
 }
+const PLATE_TEXT = /^(\d{3}-?\d{2}-?\d{3}|\d{2}-?\d{3}-?\d{2})$/;   // the whole text is a plate, with its dashes in their places: "333-44-45" lost a digit
 async function plateFromPhoto(file){
   const btn = $("#camBtn"); btn.setAttribute("aria-busy", "true");
   inMsg("מזהה את המספר בתמונה…");
   let worker = null;
   try {
     const [img] = await Promise.all([loadImage(file), loadScript(LIBS.ocr)]);
-    const imgs = plateCanvases(img);
+    const {crops, whole} = plateCanvases(img);
     worker = await window.Tesseract.createWorker("eng", 1, OCR_PATHS);
     await worker.setParameters({tessedit_char_whitelist: "0123456789-"});
-    let plate = null;
-    for (const [i, c] of imgs.entries()) {
-      await worker.setParameters({tessedit_pageseg_mode: i === 0 && imgs.length > 1 ? "7" : "11"});
-      const {data} = await worker.recognize(c);
-      plate = pickPlate(data.text); if (plate) break;
+    const read = async (c, mode) => { await worker.setParameters({tessedit_pageseg_mode: mode}); const {data} = await worker.recognize(c); return [pickPlate(data.text), !c.cut && PLATE_TEXT.test(data.text.trim()) && (data.confidence || 1)]; };
+    // a car opens by itself only from a number read on the plate, surely or twice. Any other number waits in the field for a look: one wrong digit is another person's car
+    let plate = null, guess = null;
+    for (const sizes of crops) {
+      const seen = [];
+      for (const c of sizes) { const [p, sure] = await read(c(), "7"); if (!p) continue; guess = guess || p; if (!sure) continue; if (sure >= 85 || seen.includes(p)) { plate = p; break; } seen.push(p); }
+      if (plate) break;
     }
+    if (!plate && !guess) [guess] = await read(whole(), "11");
+    if (!plate && guess) { $("#plate").value = fmtPlate(guess); syncClr(); inMsg(`נראה שהמספר הוא ${fmtPlate(guess)}. אם הוא נכון, לחצו על «בדיקה».`); return; }
     if (!plate) { inMsg("לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."); return; }
     inMsg(`זוהה המספר ${fmtPlate(plate)}. אם הוא לא נכון, תקנו אותו וחפשו שוב.`);
     $("#plate").value = fmtPlate(plate); run(plate);
@@ -8417,7 +8465,7 @@ function msCohort(D){
   if (!MSTATS || D.kind === "model") return null;
   const t = msFold(D), y = num(D.v.shnat_yitzur);
   // the folded count covers every version of the base model (CIVIC HYBRID counts all CIVIC): fam names that group when it is wider than the car's own name
-  const fam = cleanModelName(normModel(D.v.kinuy_mishari)), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
+  const fam = msSame(D.v.kinuy_mishari) || cleanModelName(normModel(D.v.kinuy_mishari)), own = String(D.v.kinuy_mishari || "").trim().toUpperCase().replace(/\s+/g, " ");
   if (t && t.n + t.c >= POP_MIN) return {n: t.n, c: t.c, km: t.kW && y <= kmMaxYear() ? Math.round(t.kS / t.kW) : null, own: t.oW ? t.oS / t.oW : null, rec: t.n ? t.rS / t.n : 0, year: y, fam: fam !== own ? fam : ""};
   const k = msKey(D), m = k && MSTATS.m[k], row = m && y && m.y[y];
   return row && row[0] + row[1] >= POP_MIN ? {n: row[0], c: row[1], km: y <= kmMaxYear() ? row[2] : null, own: row[3], rec: row[4], year: y} : null;
@@ -8433,8 +8481,11 @@ function msYearAvg(y){
 /* Cars of one model and production year across every factory country and technical variant (the ministry's count
    dataset is split per variant, so one trim of a new model can show a handful of cars; model names are folded with normModel). Maker = first word of the
    name, because the registry appends the factory country ("טויוטה יפן", "קיה ד. קוריאה"). */
-// one model by the picker's own family name: RAV 4, RAV4 and TOYOTA RAV4 gave three counts of one model and year (5,354, 1,513 and none, of 7,044)
-const msName = m => modelBase(cleanModelName(normModel(m)));
+// one model by the picker's own family name: RAV 4, RAV4 and TOYOTA RAV4 gave three counts of one model and year (5,354, 1,513 and none, of 7,044).
+// MSTATS.same is the site pages' table of names (model-versions.mjs): the registers move a car from FABIA SPACE to FABIA and keep the old name for one that
+// was scrapped, so that name alone said 70% of the year was off the road (24% of all Fabias of 2012)
+const msSame = m => { const b = modelBase(cleanModelName(normModel(m))); return MSTATS && MSTATS.same && MSTATS.same[b] || ""; };
+const msName = m => modelBase(cleanModelName(normModel(msSame(m) || m)));
 function msFold(D){
   if (!MSTATS || !D || !D.v) return null;
   const mk = String(D.v.tozeret_nm || D.make || "").trim().split(/\s+/)[0], md = msName(D.v.kinuy_mishari), y = num(D.v.shnat_yitzur);
@@ -9575,6 +9626,8 @@ if (cmpParam || start) arriveOn(!!cmpParam);
 if (cmpParam) loadCompareLink(cmpParam).then(ok => { if (!ok) renderHome(); }); else if (start) { lookupAgain = NAV_AGAIN; run(start); }
 else if (WEB_HIST && /^#(cars|alerts)$/.test(location.hash)) { if (location.hash === "#cars") renderCars(); else renderAlerts(); }   // a reload or a bookmark of "הרכבים שלי" / "התראות"
 else renderHome();
+// what was typed and pressed before this script came (earlyGo)
+if (!start && !cmpParam) { if (digits($("#plate").value)) plateTry("typed"); if (window.earlyGo !== undefined) { inMsg(""); run(window.earlyGo); } }
 requestAnimationFrame(() => document.body.classList.add("rdy"));
 /* the plates with a document on this phone; the car on screen is drawn again only if that changes whose it is */
 if (window.indexedDB) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => DocDB.plates().then(set => {
@@ -9631,12 +9684,13 @@ window.appUp = true;   // the last line: this script was read and ran to its end
    It speaks only when nothing was drawn, a moment after the page has loaded: a file that did not arrive is first asked for once more (web-build.mjs).
    A line that goes silent in the middle neither brings the file nor refuses it, and the page's load never ends: after six seconds the page says that it is
    still loading, with the same button, and the line leaves by itself when the script comes */
+function loadAgain(){ if (goHash() !== location.hash) location.hash = goHash(); location.reload(); }
 if (!window.AndroidApp) setTimeout(function(){
   var out = document.getElementById("out"), n, t;
   if (window.appUp || !out || document.getElementById("notUp")) return;
   n = document.createElement("div"); n.id = "notYet"; n.style.textAlign = "center";
   n.innerHTML = '<p class="note" role="status">לוחית עדיין נטענת. נראה שהרשת איטית כרגע.</p><button type="button" class="link-btn">רענון הדף</button>';
-  n.lastChild.onclick = function(){ location.reload(); };
+  n.lastChild.onclick = loadAgain;
   out.insertBefore(n, out.firstChild);
   t = setInterval(function(){ if (!window.appUp && !document.getElementById("notUp")) return; clearInterval(t); if (n.parentNode) n.parentNode.removeChild(n); }, 300);
 }, 6000);
@@ -9645,7 +9699,7 @@ window.addEventListener("load", function(){ setTimeout(function(){
   if (window.appUp || !out || !faq || faq.parentNode !== out) return;
   box = document.createElement("div");
   box.innerHTML = '<div class="msg err edge" role="alert" id="notUp"><div class="edge-i" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div><b>לוחית לא נטענה עד הסוף.</b> ' + (app ? 'עדכנו בחנות Google Play את לוחית ואת "Android System WebView", ופתחו שוב.' : 'רעננו את הדף. אם זה חוזר, הדפדפן או מערכת ההפעלה במכשיר הזה ישנים מדי: עדכנו אותם, או פתחו את luchit.app במכשיר אחר.') + '</div><button type="button" class="link-btn">רענון הדף</button>';
-  box.lastChild.onclick = function(){ location.reload(); };
+  box.lastChild.onclick = loadAgain;
   ["first", "firstRail"].forEach(function(x){ var el = document.getElementById(x); if (el) el.parentNode.removeChild(el); });   // the static first screen answers no press without the script
   while (box.firstChild) out.insertBefore(box.firstChild, faq);
   faq.hidden = false;

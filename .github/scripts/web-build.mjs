@@ -34,7 +34,7 @@ const hash = crypto.createHash("sha256").update(r.code).digest("hex").slice(0, 1
 const name = `app.${hash}.js`;
 fs.writeFileSync(path.join(OUT, name), r.code);
 // a file that did not arrive is asked for once more past every cache, and only then the page is loaded again: a page kept from before a release names a file that is gone
-const again = "var s=document.createElement('script');s.src=this.src+'?r='+Date.now();s.onerror=function(){if(!/[?&]r=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+'&':'?')+'r=1'+location.hash)};document.head.appendChild(s)";
+const again = "var s=document.createElement('script');s.src=this.src+'?r='+Date.now();s.onerror=function(){if(!/[?&]r=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+'&':'?')+'r=1'+(window.goHash?goHash():location.hash))};document.head.appendChild(s)";
 // the remarks inside the page's style stay in the source as well: no browser reads them, and they were a sixth of what a phone downloads for the page itself (25.12.2026).
 // The strings go first, so that a "/*" inside one is left alone
 const plainStyle = (t) => t.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, open, css, close) => open + css.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\*[\s\S]*?\*\//g, (x, string) => string || "").replace(/\n\s*(?=\n)/g, "") + close);

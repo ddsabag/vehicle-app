@@ -147,6 +147,10 @@ try {
     else if (f.checkBy <= today) W(".github/dated-facts.json", `check again since ${f.checkBy}: ${f.what} (${f.where}), source ${f.source}`);
   }
 } catch (e) { E(".github/dated-facts.json", "unreadable: " + e.message); }
+// the owner's name in every text file of the repository, the mails and the templates too. The spelling was corrected on 25.12.2026 («דודו סבאג»), and an older branch or a
+// template would bring the old one back (written here in codes, so this file does not find itself)
+const OLD_NAME = "\u05e1\u05d1\u05d2", texts = d => fs0.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? (["node_modules", ".git", "out"].includes(e.name) ? [] : texts(path.join(d, e.name))) : /\.(html|[mc]?js|json|md|txt|py|ya?ml|xml|kts?|java|csv)$/.test(e.name) ? [path.join(d, e.name)] : []);
+for (const f of new Set([...texts("."), ...(AS ? [AS] : [])])) if (fs.readFileSync(f, "utf8").includes(OLD_NAME)) E(f, "the owner's name is written דודו סבאג, with an alef");
 if (AS) { const mine = e => e.startsWith(AS + ":"); const keep = errs.filter(mine), keepW = warns.filter(mine); errs.length = 0; errs.push(...keep); warns.length = 0; warns.push(...keepW); }
 console.log(`checked ${pages.length} pages, ${locs.length} sitemap urls${AS ? `; only ${AS} counts` : ""}`);
 for (const w of warns.slice(0, 40)) console.log("WARN ", w);

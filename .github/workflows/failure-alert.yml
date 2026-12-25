@@ -1,5 +1,5 @@
 name: Failure alert
-# One Telegram message (loud) when a scheduled, push-triggered or hand-started production workflow crashes on main without having sent its own alert.
+# Tells when a scheduled, push-triggered or hand-started production workflow crashes on main without having told it itself (where and how: the alert router, below).
 # Scripts that already alert on their own finish green on purpose, so this only fires for the failures nobody else reported (e.g. a build or a job that died).
 # Runs by hand (workflow_dispatch) on main count too since 5.11.2026: the backup clock (luchit-uptime, 2.11) starts the daily and weekly bots by hand
 # when GitHub's schedule does not, under Dudu's name, so nobody saw a red one (App guardian 5.11 03:21, the night's only run). The checks of a
@@ -12,17 +12,17 @@ name: Failure alert
 # A repeat failure (the previous run of the same workflow on main also failed, in one of the same jobs, at most 26 h earlier, with no manual run that succeeded in between
 # and no run in between in which one of those jobs ran and passed; in Site smoke test, SEO daily digest, Magazine and Data truth, whose jobs are skipped by the kind of run, a green
 # run that skipped all of them is passed over, in any other workflow a green run ends the streak)
-# is sent silently and not added to /live again; the first one is loud. Another job failing, or a failure after a gap (a monthly or days-1-3 job), is news and loud.
+# is the same episode and not added to /live again. Another job failing, or a failure after a gap (a monthly or days-1-3 job), is a new one.
 # Self-repair (Dudu 25.10: fix by itself, tell only "done"): a workflow in tg-text.mjs RETRY (reads, checks and data rebuilds, safe to run twice) that
-# failed for the first time, or was pushed out of the queue, is re-run once by this job, which waits for it: passed = one silent ✅, failed again = the loud
-# message. The re-run's own completion (attempt 2+) is left to the job that started it. Other workflows (publishing, mail, Play, Worker deploys) are not re-run.
+# failed for the first time, or was pushed out of the queue, is re-run once by this job, which waits for it: passed = recorded as already over, failed
+# again = the failure. The re-run's own completion (attempt 2+) is left to the job that started it. Other workflows (publishing, mail, Play, Worker deploys) are not re-run.
 # The two guardians are re-run once only when the failure is most likely not about the app (22.12.2026): every failed job failed on the emulator, or the same
 # code already passed on main in the last 30 hours (slot-done.mjs passed).
-# Every message goes through the alert router first (alert.mjs wf, Dudu 26.10: every problem, and how it ended): the workflow's level in WF_LEVELS
-# decides what happens: critical rings; a day-level failure goes out quietly, since its thread gets it in the morning triage, and rings in the morning only
-# when it is open for more than a day (Dudu 22.12.2026; Production and Alert daily ring at once), a repeat is one episode (not told again), a self-repair is
-# recorded as already over, and each one is in the morning ledger. When the router does not take it, the direct send below.
-# Job "recovered": a green run on main closes that run name's open failure and says so once, quietly ("✅ בוצע"); in the four workflows whose jobs
+# Every failure goes through the alert router first (alert.mjs wf, Dudu 26.10: every problem, and how it ended). A failed bot is its thread's work (the
+# morning triage passes it on), so it is a line of the one quiet morning message, with how it ended, and rings there only when it is open for more than a
+# day. Production and Alert daily ring at once: a release of Dudu's, and the bot that tells the rest (25.12.2026). When the router does not take it, the
+# direct send below.
+# Job "recovered": a green run on main closes that run name's open failure, and the morning message says how it ended; in the four workflows whose jobs
 # are skipped by the kind of run, only when every job that failed in the latest failed run ran and passed here.
 # Names must match each workflow's name: exactly (no error when one does not).
 on:
@@ -158,8 +158,10 @@ jobs:
           told=$(timeout 30 node .github/scripts/alert.mjs told "$WF" "$RUN_STARTED" 2>/dev/null) || told=""
           case "$told" in ""|"told: no") ;; *) echo "$told, by its own script: nothing to add"; exit 0;; esac
           HE=$(node .github/scripts/tg-text.mjs bot "$NAME" 2>/dev/null) || HE=$NAME
-          CAUSE=""; CAUSE_KIND=""
-          if [ "$CONCLUSION" != cancelled ] && [ "${ATTEMPT:-1}" = 1 ]; then
+          # the guessed cause is asked for (paid) only when this failure is a message of its own: the morning message shows its headline alone, and the
+          # triage gives its thread a cause of its own (triage-prep.mjs)
+          CAUSE=""; CAUSE_KIND=""; place=$(node .github/scripts/alert.mjs where wf "$NAME" --of "$WF" 2>/dev/null) || place=""
+          if [ "$CONCLUSION" != cancelled ] && [ "${ATTEMPT:-1}" = 1 ] && [ "$place" != morning ]; then
             c=$(timeout 70 node .github/scripts/failure-cause.mjs "$RUN_ID" "$NAME") || c=""
             if [ -n "$c" ]; then
               case "${c%%$'\t'*}" in flake) CAUSE_KIND=", כנראה תקלה רגעית";; code) CAUSE_KIND=", כנראה בקוד";; data) CAUSE_KIND=", כנראה במקור הנתונים";; config) CAUSE_KIND=", כנראה בהגדרה או בהרשאה";; esac

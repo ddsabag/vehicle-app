@@ -35,7 +35,7 @@ async function telegram(text, silent = false, route = null) {
   }
   return direct(text, silent);
 }
-// the report ran: an open "did not run" alert (seo:error) is closed and told once, quietly, by the router ("✅ בוצע · חזר לתקין")
+// the report ran: an open "did not run" alert (seo:error) is closed, and the morning message says it ended
 async function reportRan() {
   if (DRY) return;
   let router = null; try { router = await import("./alert.mjs"); } catch {}
