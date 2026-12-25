@@ -76,8 +76,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "no Telegram credentials"; exit 0; }
-          # through the alert router: a 🔵/✅ line (new models the picker already shows) is news under catalog:info and waits for the Sunday
-          # summary (silent now); the rest is the to-do "catalog" and rings today; a direct send when the router does not take it
+          # through the alert router, for the data thread and not for Telegram (the morning triage passes both on): a 🔵/✅ line (new models the
+          # picker already shows) is catalog:info, the rest is the to-do "catalog"; a direct send when the router does not take it
           if grep -q '^<b>🔵\|^<b>✅' cat-out/rules-alert.txt; then
           r=$(node .github/scripts/alert.mjs send summary catalog:info --file cat-out/rules-alert.txt --today silent --link "$RUN_URL" || true)
           else
@@ -106,8 +106,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "no Telegram credentials"; exit 0; }
-          # through the alert router: a 🔵/✅ line waits for the Sunday summary (silent now), the rest rings today; a direct send when the router does not take it
-          # an information line (🔵) is not a problem: its own key, so it is not listed as an open problem in the morning ledger
+          # through the alert router: a problem is in the morning message; a 🔵/✅ line is not one, so it has its own key and goes to the data thread only.
+          # A direct send when the router does not take it
           if grep -q '^<b>🔵\|^<b>✅' cat-out/recall-alert.txt; then
           r=$(node .github/scripts/alert.mjs send summary recalls:info --file cat-out/recall-alert.txt --today silent --link "$RUN_URL" || true)
           else

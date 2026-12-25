@@ -228,11 +228,12 @@ function faults(l) {
   const all = n === 2 ? "שתיהן" : "כולן";
   return `🔧 תקלות השבוע: ${n}, ${!open ? all + " נפתרו" : open === n ? all + " עוד פתוחות אצל השרשורים" : open === 1 ? "מהן אחת עוד פתוחה אצל השרשור האחראי" : `מהן ${open} עוד פתוחות אצל השרשורים`}.`;
 }
-// the whole block. mine = what only he can do (alert.mjs `his`) and is still open; the other to-dos are the threads' (22.12.2026)
+// the whole block. mine = what only he can do (alert.mjs `his`) and is still open; the other to-dos are the threads' (22.12.2026). Not a timed
+// reminder of a kit (social:remind): it was said at its time, and no bot can see that it was done
 export function build(src, now) {
   const s = src.state, sa = Date.parse(s?.hb?.summaryAt);   // problems since the last summary (7 to 14 days), so a late or missed Sunday skips nothing
   const from = Number.isFinite(sa) ? Math.max(now - 14 * D, Math.min(now - 7 * D, sa)) : now - 7 * D;
-  const waits = (k, it) => it.open !== false && his(k, it.lv);
+  const waits = (k, it) => it.open !== false && his(k, it.lv) && !k.startsWith("social:remind:");
   const mine = s ? groups(s, waits, now - 14 * D).sort((a, b) => b.last - a.last) : [];
   const wait = [...(src.board ? boardLines(src.board, now) : []), ...mine.map(itemLine)];
   const bad = [...(src.board ? [] : ["הלוח «מחכה לך» לא נקרא הפעם, הוא נמצא בדשבורד."]), ...(s ? [] : ["רשימת ההתראות לא נקראה הפעם."])];

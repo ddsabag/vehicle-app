@@ -11,7 +11,7 @@
 //   - every failed run, whatever its event, and whether a later run of the same name passed;
 //   - the latest run of Alert daily, Site smoke test, Release guard, Data truth, Web watch and App guardian (real app);
 //   - yesterday's autopost results (social-queue) and whether this week's review digest asks for product (feedback-data, its public flag);
-//   - since 22.12.2026, what looks healthy because it says nothing (waiting.mjs deadmanNow, the Sunday summary's own checks): a bot that did
+//   - since 22.12.2026, what looks healthy because it says nothing (waiting.mjs deadmanNow): a bot that did
 //     not run within a day of its time, a bot that ran and wrote nothing, a run stuck in the queue, a stale data file. "watch" lists them,
 //     "unread" what could not be read this morning (not a finding by itself).
 // clean = nothing to route. Only when it is not clean, one claude-haiku-5-5 call reads the failed jobs' log tails (public already) and

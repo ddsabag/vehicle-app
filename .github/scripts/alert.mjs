@@ -8,7 +8,7 @@
 //   ring     at once, with a sound. critical at any hour: the site or the car check does not work. A "day" key whose label says `ring`: it
 //            waits for his own hand (his rule of 22.12.2026); at night it goes out quietly and rings with the morning message.
 //   now      at once, quietly: what he asked to get when it happens (label `now`), and the end of a problem that was told at once.
-//   morning  one quiet message a day, sent by the daily job (morning() below): every problem (sect fail) since the last one and how it ended
+//   morning  one quiet message a day (other files call it the morning ledger), sent by the daily job (morning() below): every problem (sect fail) since the last one and how it ended
 //            (his rule of 26.10: "לקבל התראה על כל בעיה גם אם היא טופלה, כדי לוודא שאכן טופלה"), and what is new (label `news`). It rings only for what
 //            waits for him from the night and for a fault that is open for more than a day. Nothing new, no message.
 //   thread   not on Telegram: an owner thread's own work. The morning triage passes it on (triage-prep.mjs, `items` and `notes`).
@@ -89,7 +89,7 @@ export const wfLevel = name => (n => WF_LEVELS[n] ?? WF_LEVELS[n.replace(/ \([^)
 // {id} = the rest of the key after the family; {ids} = that rest split on "+" and mapped through ids. sect: wait|fail|fyi|none
 //   fail = a problem: always in the morning message, with how it ended, until it closes;  wait = a to-do;  fyi, none = news and notes
 // ring: a "day" item of this family rings at once, because it waits for Dudu's own hand. true = always, a list = only when what follows the
-//   family starts with one of these
+//   family, or one of its parts ("cert+domain"), starts with one of these
 // now: true = goes out at once, quietly, whatever its level: he asked to get it when it happens
 // news: a line under "מה חדש" in the morning message (true = the headline itself, text = these words instead, for a headline that says less or more)
 // done: a to-do of his whose end is told like a problem's, in these words, so whoever renewed or pasted something hears that it is in place
@@ -334,7 +334,7 @@ export function rings(key) {
   const f = family(key), r = f && LABELS[f].ring;
   if (!f) return true;
   const id = String(key).split(":").slice(f.split(":").length).join(":");
-  return Array.isArray(r) ? r.some(p => id.startsWith(p)) : r === true;
+  return Array.isArray(r) ? id.split("+").some(x => r.some(p => x.startsWith(p))) : r === true;
 }
 // where an item of this key and level goes: the rules at the top of the file, in one place
 export function where(key, lv) {
@@ -752,6 +752,18 @@ async function uptimeCheck(s, now, dry) {
   }
   return seen;
 }
+// a newsletter draft waits for him to press Send in Brevo (newsletter.mjs, nl:draft:<slug>; its campaign is "magazine-<slug>"), and no bot is there
+// when he does: once Brevo no longer holds it as a draft (sent, or deleted) the item closes, so Sunday's list never says it still waits
+async function draftCheck(s, dry) {
+  const keys = Object.keys(s.items).filter(k => k.startsWith("nl:draft:") && s.items[k].open !== false), key = IO.env.BREVO_API_KEY;
+  if (!keys.length || !key) return;
+  const r = await req("https://api.brevo.com/v3/emailCampaigns?limit=50&sort=desc", { headers: { "api-key": key, accept: "application/json" } }, 10000).catch(() => null);
+  const list = r?.ok ? J(r.text)?.campaigns : null;
+  if (!Array.isArray(list)) { IO.out("newsletter draft: Brevo did not answer"); return; }
+  const over = keys.filter(k => list.find(c => c?.name === "magazine-" + k.slice("nl:draft:".length))?.status !== "draft");
+  IO.out("newsletter draft: " + (over.length ? "sent or deleted" : "still waits"));
+  if (over.length && !dry) await resolve(over, { tell: false });
+}
 async function daily() {
   const env = IO.env, now = IO.now(), dry = isDry(env), today = ilDate(new Date(now));
   if (!env.GITHUB_TOKEN) { IO.out("daily: no GITHUB_TOKEN"); return 1; }
@@ -805,6 +817,7 @@ async function daily() {
       if (dry) IO.out("would alert weekly:missing"); else await alert("day", "weekly:missing", text, link, { today: "loud", plain: true, legacy: direct(text) });
     }
   }
+  await draftCheck(s, dry);
   // 5 the morning message, last, so it holds what steps 3 and 4 just found or closed
   const told = await tellMorning(s, now, dry);
   if (dry) { IO.out("dry run: nothing sent or written"); return 0; }
@@ -936,6 +949,7 @@ async function selftest() {
         if (v?.status) return res(v.status, v.body || { ok: false });
         return res(200, { ok: true });
       }
+      if (u.startsWith("https://api.brevo.com/v3/emailCampaigns")) return o.campaigns ? res(200, { campaigns: o.campaigns }) : res(500);
       if (u.startsWith("https://api.brevo.com/")) { m.mails.push(JSON.parse(init.body)); return res(o.brevo ?? 201, {}); }
       if (u.startsWith("https://luchit-uptime.test/")) return o.health ? res(200, o.health) : res(503);
       const p = u.replace(/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+/, "");
@@ -1388,7 +1402,7 @@ async function selftest() {
     ok(c.code === 0 && c.last === "ALERT_DONE held 1" && c.out[0] === "alert guard:break:a1b2c3d4 day -> held" && c.m.tg.length === 0, "cli: held for the morning message " + c.out);
     c = await runCli(["send", "day", "guard:break:a1b2c3d4", "--today", "loud", "--text", "x"], { put: [403] });
     ok(c.code === 0 && c.last === "ALERT_LEGACY" && c.m.tg.length === 0, "cli: a held one that was not written down -> ALERT_LEGACY");
-    ok(["expiry:cert", "review:0a1b2c3d4e5f", "seo-auto:blocked:a1b2c3d", "nl:draft:x", "prod:wait:130", "social:remind:x", "km:token", "ai:key", "ship:fail:access", "listing:fail:access", "safety:fail:access", "prod:fail:access",
+    ok(["expiry:domain", "review:0a1b2c3d4e5f", "seo-auto:blocked:a1b2c3d", "nl:draft:x", "prod:wait:130", "social:remind:x", "km:token", "ai:key", "ship:fail:access", "listing:fail:access", "safety:fail:access", "prod:fail:access",
       "social:fail:token-instagram", "social:fail:notoken-facebook"].every(k => his(k, "day")) && !["prod:halt:130", "prod:fail:promote", "wf:Production", "wf:Alert daily", "guard:core:a", "auto:revert:b", "catalog", "ship:done:1.60", "stl:review", "truth:km", "no-label"].some(k => his(k, "day"))
       && !his("prod:wait:130", "summary") && !his("smoke:home", "critical"), "what waits for his own hand");
     for (const [argv, want] of [[["day", "expiry:domain"], "ring"], [["critical", "catalog"], "ring"], [["day", "ceo:weekly:2026-12-20"], "now"], [["summary", "mag:pub:x"], "morning"], [["day", "catalog"], "thread"],
@@ -1584,6 +1598,16 @@ async function selftest() {
       const mk = net({ state: { ...sd, items: { "meta:clock": item(T13 - 5 * H, { lv: "summary" }) } }, health: { tick: iso(T13 - 5 * 6e4), clock: { on: true, ok: true, err: null, last: null } } });
       d = await runCli(["daily"], { m: mk, env: UP, now: T13 });
       ok(d.out.includes("clock alert closed") && mk.state().items["meta:clock"].open === false && mk.tg.length === 0, "daily: the clock ok again closes its alert " + d.out);
+      // a newsletter draft: open while Brevo holds it as a draft or does not answer, closed untold once it was sent or deleted
+      const nd = () => ({ ...base(), hb: hb(), items: { "nl:draft:2026-09": item(T0 - 20 * H, { u: ["https://app.brevo.com/"] }) } }), camps = st => [{ name: "magazine-2026-09", status: st }, { name: "magazine-2026-08", status: "sent" }];
+      for (const [camp, open, said] of [[camps("draft"), true, "still waits"], [camps("sent"), false, "sent or deleted"], [[], false, "sent or deleted"], [null, true, "Brevo did not answer"]]) {
+        const mb = net({ state: nd(), campaigns: camp });
+        d = await runCli(["daily"], { m: mb, env: { ...SCHED, BREVO_API_KEY: "b" }, now: T0 });
+        ok(d.code === 0 && mb.state().items["nl:draft:2026-09"].open === open && d.out.includes("newsletter draft: " + said) && !mb.tg.length && !mb.mails.length, "daily: a newsletter draft, " + said + " " + d.out);
+      }
+      const mz = net({ state: nd(), campaigns: camps("sent") });
+      d = await runCli(["daily"], { m: mz, env: { ...SCHED, BREVO_API_KEY: "b", DRY: "1" }, now: T0 });
+      ok(d.out.includes("newsletter draft: sent or deleted") && mz.puts === 0, "daily dry: the draft is looked at and stays open");
       const mf = net({ state: sd, health: { tick: iso(T13 - 5 * 6e4), clock: { on: false, ok: true } } });
       d = await runCli(["daily"], { m: mf, env: UP, now: T13 });
       ok(!d.out.includes("backup clock") && mf.tg.length === 0, "daily: a clock that is off (no token or CLOCK=off) is not checked " + d.out);
