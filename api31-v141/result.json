@@ -1,0 +1,104 @@
+{
+ "label": "api31-v141",
+ "steps": [
+  [
+   "installed",
+   "Performing Streamed Install Success"
+  ],
+  [
+   "version",
+   "1.41.0"
+  ],
+  [
+   "browser of the phone",
+   "Chrome/91.0.4472.114"
+  ],
+  [
+   "the outside site, asked from the phone",
+   "answered 200"
+  ],
+  [
+   "ok a photo, 11122233-a_yellow_car.jpg",
+   "the car opened in 10.4 s; the page says: זוהה המספר 111-22-233. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "WRONG a photo, 11122233-evening.jpg",
+   "not read in 6.7 s; the page says: לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."
+  ],
+  [
+   "ok a photo, 11122233-from_the_side.jpg",
+   "the car opened in 6.5 s; the page says: זוהה המספר 111-22-233. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "ok a photo, 11122233-near.jpg",
+   "the car opened in 5.1 s; the page says: זוהה המספר 111-22-233. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "ok a photo, 33344455-a_yellow_car.jpg",
+   "the car opened in 5.0 s; the page says: זוהה המספר 333-44-455. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "ok a photo, 33344455-evening.jpg",
+   "the car opened in 7.1 s; the page says: זוהה המספר 333-44-455. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "WRONG a photo, 33344455-from_the_side.jpg",
+   "ANOTHER CAR opened: 33344450 in 152.6 s; the page says: זוהה המספר 333-44-450. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "ok a photo, 33344455-near.jpg",
+   "the car opened in 4.3 s; the page says: זוהה המספר 333-44-455. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "WRONG a photo, 4444444-a_yellow_car.jpg",
+   "not read in 4.8 s; the page says: לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."
+  ],
+  [
+   "ok a photo, 4444444-evening.jpg",
+   "the car opened in 5.3 s; the page says: זוהה המספר 44-444-44. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "WRONG a photo, 4444444-from_the_side.jpg",
+   "ANOTHER CAR opened: 2444444 in 152.6 s; the page says: זוהה המספר 24-444-44. אם הוא לא נכון, תקנו אותו וחפשו שוב."
+  ],
+  [
+   "WRONG a photo, 4444444-near.jpg",
+   "not read in 4.8 s; the page says: לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."
+  ],
+  [
+   "PHOTOS",
+   "7 opened the right car, 0 wait in the field with the right number, 2 opened another car, 3 not read"
+  ],
+  [
+   "ok a paper, paper.png",
+   "0 papers before; in 3.4 s: ביטוח paper.jpg 25/12/2026 · 35 KB תוקף עד שמירה נמצא במסמך: 28/02/2027. לשמור? date:2027-02-28"
+  ],
+  [
+   "WRONG a paper, paper.pdf",
+   "1 papers before; in 131.1 s: ביטוח paper.pdf 25/12/2026 · 38 KB תוקף עד זיהוי מהמסמך לא חובה. עם תאריך נתריע חודש לפני. date: | ביטוח paper.jpg 25/12/2026 · 35 KB תוקף עד שמירה נמצא במסמך: 28/02/2027. לשמור? date:2027-02-28"
+  ],
+  [
+   "PAPERS",
+   "1 of 2 gave their date, 28/02/2027"
+  ],
+  [
+   "files that came from outside",
+   "package.json 200, tesseract.min.js 200, worker.min.js 200, tesseract-core-simd-lstm.wasm.js 200, eng.traineddata.gz 200, pdf.min.js 200, pdf.worker.min.js 200"
+  ]
+ ],
+ "opened": 7,
+ "waits": 0,
+ "another": 2,
+ "none": 3,
+ "papers": 1,
+ "outside": {
+  "package.json": 200,
+  "tesseract.min.js": 200,
+  "worker.min.js": 200,
+  "tesseract-core-simd-lstm.wasm.js": 200,
+  "eng.traineddata.gz": 200,
+  "pdf.min.js": 200,
+  "pdf.worker.min.js": 200
+ },
+ "errs": []
+}
