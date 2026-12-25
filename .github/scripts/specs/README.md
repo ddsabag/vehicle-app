@@ -41,7 +41,7 @@ For about 71,000 private cars the Israeli register holds the empty weight in the
 - A two-seater carries less: its sound totals begin at `e` + 190 (Corvette, MG Cyberster), its empty ones end at `e` + 75. Its line stands in the field `u`, `e` + 110.
 - Where `e` is not known, the own weight is estimated from the size, engine, power, drive and year (least squares over 39,477 versions of 3.02 million cars, spread 5.3%), and `u` is that estimate and 150 kg. Tried on the cars whose own weight is known: it finds 99.2% of the empty totals and takes 24 cars of 3 million for empty that are not. Two-seaters get no estimate.
 - The page (`specWeight` in `index.html`) does not show a total under `u`, or under `e` + 280 where there is no `u`.
-- The 0-100 of such a car is reckoned from 1.28 times its own weight: all 12,079 cars with a maker's figure to compare come out within a second of it. An empty two-seater (520 cars) gets none.
+- The 0-100 of such a car is reckoned from 1.28 times its own weight: all 12,079 cars with a maker's figure to compare come out within a second of it. An empty two-seater (522 cars, MR2 and MX-5) gets none: no light two-seater here has a maker's figure to try the reckoning on.
 - The build stops when more than 3% of the cars are held to have an empty total (1.8% now).
 
 ## Against a third source

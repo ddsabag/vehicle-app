@@ -23,8 +23,8 @@ export function fit(L) { const k = L[0][0].length, n = L.reduce((s, x) => s + x[
 
 export const least = v => v.u || (v.e ? v.e + ROOM : 0), bare = (r, v) => r.t > 0 && r.t < least(v);   // the same line as specWeight's in index.html
 
-/* gives the private versions their u, and those whose total is an empty one a new reckoned 0-100; a two-seater gets none then, because the reckoning is a second or more too slow for the light ones
-   (MR2, MX-5: 520 cars). out: [[row of the catalogue, figures], ...], again(row, total weight) -> seconds */
+/* gives the private versions their u, and those whose total is an empty one a new reckoned 0-100; a two-seater gets none then: no light two-seater here has a maker's figure to try the reckoning on
+   (MR2, MX-5: 522 cars). out: [[row of the catalogue, figures], ...], again(row, total weight) -> seconds */
 export function weigh(out, again) {
   const own = out.filter(([r]) => r.type === "P"), two = r => r.s === 2, L = []; for (const [r, v] of own) { v.u = v.e && two(r) ? v.e + TWO : 0; const x = v.e && r.n > 0 && !two(r) && r.t > 0 && !bare(r, v) && facts(r, v); if (x) L.push([x, Math.log(v.e), r.n]); }
   const guess = L.length >= FEW ? fit(L) : null, S = {on: L.length, known: 0, found: 0, sound: 0, wrong: 0, more: 0, again: 0};
