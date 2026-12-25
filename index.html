@@ -4940,6 +4940,16 @@ document.addEventListener("click", ev => {
   if (b.dataset.cfh === "more") cfMore = true; else { cfFilter = b.dataset.cfh; cfMore = false; }
   const el = $("#cfHist"); if (el) el.innerHTML = fileHist(current, cfDocs);
 });
+/* A tab opens at its first line. The row of tabs sticks to the top of the screen, so to the browser it is already in place and scrolling to it did nothing:
+   a press from the middle of one tab landed in the middle of the next (25.12.2026). From below its own place: at once. From above it: a soft scroll, as before */
+function toTabs(){
+  const t = $(".tabs"); if (!t) return;
+  const bar = parseFloat(getComputedStyle(t).top) || 0, y = window.scrollY;
+  t.style.position = "static";
+  const to = Math.max(0, y + t.getBoundingClientRect().top - bar);
+  t.style.position = "";
+  window.scrollTo({top: to, behavior: to < y ? "auto" : "smooth"});
+}
 /* open the car's file: mark it as the owner's, save it when it is not saved yet, and go to the file tab. from: overview, menu or home */
 function openFile(D, from){
   fileIntent = false;
@@ -4952,8 +4962,7 @@ function openFile(D, from){
   }
   // bought: the car is the owner's now, no longer a candidate with an asking price
   if (from === "bought") { const list = store.get("savedVehicles"), it = list.find(x => x.plate === D.plate); if (it && it.ask) { delete it.ask; store.set("savedVehicles", list); } }
-  currentTab = "file"; renderResult(); focusResult();
-  const t = $(".tabs"); if (t) t.scrollIntoView({block: "start", behavior: "smooth"});
+  currentTab = "file"; renderResult(); focusResult(); toTabs();
   toast("נפתח תיק לרכב. מה שתרשמו נשמר " + KEPT_FILE);
 }
 $("#out").addEventListener("click", ev => {
@@ -6881,7 +6890,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {} renderCompare(); return; }
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
-  if (b.dataset.tab) { const again = currentTab === b.dataset.tab; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); const t = $(".tabs"); if (t) t.scrollIntoView({block: "start", behavior: "smooth"}); return; }
+  if (b.dataset.tab) { const again = currentTab === b.dataset.tab; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(); return; }
   const act = b.dataset.act;
   if (act === "share") { shareOne(b.dataset.from || (b.closest(".ch-menu") ? "menu" : "head")); return; }
   if (act === "pdfReport" || act === "bizPdfReport") { closeCarMenu(); sharePdf(current, act === "bizPdfReport"); return; }

@@ -331,6 +331,19 @@ const JOURNEYS = [
     ["back-to-car", back, isCar()],
     ["arrow", tap("#chead [data-act=back]"), (m) => m.screen === "home" && !m.carOn || `the car's back arrow should lead home, got ${m.screen}`],
   ] },
+  // a tab opens at its first line, also when it is pressed from the middle of another one: the row of tabs sticks to the top, so to the browser it is already in place (25.12.2026)
+  { name: "tab-start", steps: [
+    ["check", check(), isCar()],
+    ["from-below", async (p, c) => {
+      c.bad = [];
+      for (const t of ["specs", "buy", "file", "specs"]) {
+        const b = p.locator(`.tabs [data-tab=${t}]`); if (!(await b.count())) continue;
+        await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(150); await b.click(); await p.waitForTimeout(600);
+        const r = await p.evaluate(() => { const e = document.querySelector(".tabs"), bar = parseFloat(getComputedStyle(e).top) || 0, y = scrollY; e.style.position = "static"; const at = e.getBoundingClientRect().top + y - bar; e.style.position = ""; return { y: Math.round(y), at: Math.round(Math.max(0, Math.min(at, document.documentElement.scrollHeight - innerHeight))) }; });
+        if (Math.abs(r.y - r.at) > 3) c.bad.push(`the tab ${t}, pressed from below, should open at its first line (${r.at}), and the page stands at ${r.y}`);
+      }
+    }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`],
+  ] },
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
   { name: "plus", steps: [
     ["check", check(), isCar()],
