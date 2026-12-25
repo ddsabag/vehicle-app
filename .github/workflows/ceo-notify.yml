@@ -4,8 +4,8 @@ name: CEO notify
 # dispatches this run with the kind and the page link. The text is fixed here per kind (nothing typed by a bot reaches Telegram but the
 # link, and only a claude.ai artifact link passes). Alert router: at once and quietly at any hour (label "now", 25.12.2026): he asked to know when
 # it is ready, and nothing in it is urgent; what waits for his decision is also on the /live board and in the Sunday message.
-# Key ceo:<kind>:<Israel date>, so a second dispatch the same day is deduped. The link is the message's last line (until 22.12.2026 it was
-# only recorded in the router's state, and the message told him to read a page without it). A message that did not go out turns the run red,
+# Key ceo:<kind>:<Israel date>, so a second dispatch the same day is deduped. The link is the message's last line, and only there: the page is
+# Dudu's own, while this log and the router's state are public, so the link is masked in the log and not given to the router (24.12.2026). A message that did not go out turns the run red,
 # and failure-alert tells it; before, the run stayed green.
 on:
   workflow_dispatch:
@@ -36,6 +36,9 @@ jobs:
             .github/scripts/tg-text.mjs
             .github/scripts/bot-names.json
           sparse-checkout-cone-mode: false
+      # GitHub prints a step's inputs at its top, so the link is hidden before the first step that has it; read from the event file, never from env
+      - name: Hide the link from the public log
+        run: jq -r '.inputs.link // empty | select(length > 0) | "::add-mask::" + .' "$GITHUB_EVENT_PATH"
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - name: Send
@@ -61,7 +64,7 @@ jobs:
           text="$text"$'\n🔗 '"$LINK"
           printf '%s\n' "$text"
           [ "$DRY" = 1 ] && { echo "dry run: nothing sent"; exit 0; }
-          out=$(timeout 45 node .github/scripts/alert.mjs send day "ceo:$KIND:$day" --today silent --text "$text" --link "$LINK") || out=""
+          out=$(timeout 45 node .github/scripts/alert.mjs send day "ceo:$KIND:$day" --today silent --text "$text") || out=""
           case "$out" in *ALERT_DONE*) echo "${out##*$'\n'}"; exit 0;; esac
           code=$(curl -s -o /dev/null -w "%{http_code}" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text" \
             --data-urlencode "parse_mode=HTML" --data-urlencode "disable_web_page_preview=true" --data-urlencode "disable_notification=true") || code=000
