@@ -2714,7 +2714,8 @@ const RECALL_TYPOS = [[/\bTUSCON\b/g, "TUCSON"], [/\bHIBRID\b/g, "HYBRID"], [/\b
    Nissan's B18 the Sentra, Jaguar's X250 the XF, Hyundai's "F L 5" the Ioniq 5, Citroen's CAX the C4 X, Land Rover's RRS the Range Rover Sport and
    "DISCOVERY 3/4" both Discoverys, and Jeep's AVENGER is Jeep's, not the Dodge Avenger the same file holds; the ministry's per-car list confirms these).
    Mitsubishi's ECLIPSE of 2017 on is the Eclipse Cross and AXS the ASX, Honda's CVR the CR-V, Citroen's CACTUS the C4 Cactus, Chrysler's "GRAND ,JEEP" the
-   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Jaecoo's "DB21,7" is
+   Grand Cherokee, Audi's Q4 the Q4 e-tron. Skoda's airbag recalls of 2013-2018 name five models and hold the Citigo and the Roomster too. Suzuki's S-CROSS is
+   the car the register calls CROSSOVER, SX4 CROSSOVER and S-CROSS, one set of type codes under the three names. Jaecoo's "DB21,7" is
    the 7 of type DB21, the petrol one: the maker says its plug-in is not in that recall */
 const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]\s*)AVENGER\b/g, "$1JEEP AVENGER"]]],
   [/^VOLKSWAGEN/, [[/\bTERAMONT\s*,\s*CROSS\s*SPORT\b/g, "ATLAS,ATLAS CROSS SPORT"], [/\bTERAMONT\b/g, "ATLAS"], [/\bATLS\b/g, "ATLAS"], [/\bHIPOSHIT\b/g, "BEETLE"],
@@ -2729,6 +2730,7 @@ const RECALL_BRAND_TYPOS = [[/^JEEP/, [[/\bLIBERTY\b/g, "CHEROKEE"], [/(^|[,\/+]
   [/^MITSUBISHI/, [[/\bAXS\b/g, "ASX"], [/\bECLIPSE\b(?!\s*CROSS)/g, "ECLIPSE,ECLIPSE CROSS"]]], [/^HONDA/, [[/\bCVR\b/g, "CR-V"]]], [/^CHRYSLER/, [[/^\s*GRAND\s*,\s*JEEP\s*$/, "GRAND CHEROKEE"]]],
   [/^AUDI/, [[/\bQ([46])\b(?!\s*,?\s*E-?TRON)/g, "Q$1 E-TRON"]]], [/^(SEAT|CUPRA)/, [[/\bCOPRA\b/g, "CUPRA"]]], [/^JAECOO/, [[/^\s*DB21\s*,\s*7\s*$/, "DB21"]]],
   [/^SKODA/, [[/^(?=.*\bFABIA\b)(?=.*\bRAPID\b)(?=.*\bYETI\b)/, "CITIGO,ROOMSTER,"]]],
+  [/^SUZUKI/, [[/\b(?:SX4\s+)?S[\s-]?CROSS\b/g, "CROSSOVER"]]],
   [/^JAGUAR/, [[/\b(X[EFJK]|F-?PACE|E-?PACE|F-?TYPE)\s+X\d{3}\b/g, "$1"]]],
   [/^LAND ROVER/, [[/\s*\bRRS\b/g, ",RANGE ROVER SPORT"], [/\bDISCOVERY\s+(\d)\s*\/\s*(\d)\b/g, "DISCOVERY $1,DISCOVERY $2"]]]];
 /* the register's own spellings of a model ("CRUISER" is the Land Cruiser, "R.ROVER SPORT", "GND CHEROKEE", "HASHTAG ONE" is the Smart #1, a zero for an O,
