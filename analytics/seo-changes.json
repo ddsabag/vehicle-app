@@ -2,7 +2,7 @@
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
     "date": "2026-12-24",
-    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; titles unchanged since 2026-11-29 (PR 86)"
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -123,5 +123,9 @@
   "https://luchit.app/about/": {
     "date": "2026-12-25",
     "what": "brand-new page: what לוחית is, who runs it, the official addresses and how to cite"
+  },
+  "https://luchit.app/model/grand-cherokee-869/": {
+    "date": "2026-12-25",
+    "what": "factual fix (exempt): title, description and heading say ג'יפ and not קרייזלר: the register files the same Jeep under both makers, and the page now counts both"
   }
 }
