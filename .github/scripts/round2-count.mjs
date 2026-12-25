@@ -8,8 +8,9 @@ async function ask(p) { for (let i = 1; i <= 6; i++) { try { const j = await (aw
 async function all(id, fields, filters, extra = {}) { const rows = []; for (;;) { const r = await ask({resource_id: id, fields, sort: "_id", limit: "5000", offset: String(rows.length), filters: JSON.stringify(filters), ...extra}); rows.push(...r.records); if (r.records.length < 5000) return rows; } }
 async function byPlate(id, col, fields, plates) { const out = []; for (let i = 0; i < plates.length; i += 250) out.push(...await all(id, fields, {[col]: plates.slice(i, i + 250)})); return out; }
 const pages = JSON.parse(fs.readFileSync(new URL("round2-sample.json", import.meta.url), "utf8"));
-let ok = 0, n = 0; const say = (slug, what, page, now, good) => { n++; if (good) ok++; console.log(`${good ? "ok  " : "DIFF"} ${slug} ${what}: page ${page}, counted ${now}`); };
-for (const p of pages) {
+let ok = 0, n = 0;
+async function one(p) {
+  const console = {log: x => p.log.push(x)}, say = (slug, what, page, now, good) => { n++; if (good) ok++; console.log(`${good ? "ok  " : "DIFF"} ${slug} ${what}: page ${page}, counted ${now}`); };
   try {
     const want = new Set(p.keys), names = [...new Set(p.keys.map(k => k.slice(k.indexOf("|") + 1)))], years = new Set(p.years), cars = new Map(), other = {};
     for (const nm of names) for (const r of await all(REG, "mispar_rechev,tozeret_cd,shnat_yitzur,kinuy_mishari", {kinuy_mishari: nm})) {
@@ -29,4 +30,7 @@ for (const p of pages) {
     if (q.kind === "rec") { const c = new Set((await byPlate(OPEN, "MISPAR_RECHEV", "MISPAR_RECHEV", plates())).map(r => Number(r.MISPAR_RECHEV))).size, a = c / act * 1000; say(p.slug, `open recall per 1,000 (${c} cars)`, q.page, a.toFixed(2), Math.abs(a - q.page) <= 0.6); }
   } catch (e) { console.log(`FAILED ${p.slug}: ${e.message}`); }
 }
+const queue = pages.map(p => (p.log = [], p));
+await Promise.all([0, 1, 2, 3].map(async () => { for (let p; (p = queue.shift());) await one(p); }));   // four pages at a time
+for (const p of pages) console.log(p.log.join("\n"));
 console.log(`${ok} of ${n} agree`);
