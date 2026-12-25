@@ -644,6 +644,9 @@ function importerMine(rows, v) {
 // a trailer (index.html isTrailer): the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026)
 // the kind of a vehicle that is no car, by the EU class or by the kind's name, whichever register wrote it (the page's own words for it came on 25.12.2026)
 const KINDS = html.includes("const isBig = D =>"), euR = R => sp(R.tkina_EU || R.sug_rechev_EU_cd || "").toUpperCase(), typeR = R => ` ${sp(R.kvutzat_sug_rechev || "")} ${KINDS ? sp(R.sug_rechev_nm || "") : ""}`;
+// a small four-wheeled car the two-wheelers' register holds, by the page's own word for it; and the sign of an abbreviation, which the register types after the text's last word
+const MINI = html.includes("const isMini = D =>"), miniR = R => MINI && (euR(R) === "L7" || sp(R.sug_rechev_nm || "") === "רכב זעיר");
+const SIGNS = html.includes("const signBack = x =>"), signR = x => !SIGNS ? sp(x || "") : sp(x || "").split("@").join('"').split(/([\s/])/).map(w => ({'זעצ': "זע״צ", 'גפמ': "גפ״מ", 'גטד': "גט״ד", 'בע': "ב״ע"})[w.split('"').join("")] || w).join("").replace(/^([^"]+)"$/, "$1");
 const isTrailerR = R => / (?:גרור|נגרר|נתמך)/.test(typeR(R)) || /גרור|נגרר/.test(String(R.kvutzat_sug_rechev || "")) || (KINDS ? euR(R)[0] === "O" && euR(R).length === 2 : /^O[1-4]$/.test(euR(R)));
 const kindR = (X, R) => isTrailerR(R) ? "trailer" : X.primary === "moto" || KINDS && (euR(R)[0] === "L" && euR(R).length === 2 || / (?:תלת |משא )?(?:אופנוע|קטנוע)/.test(typeR(R))) ? "two-wheeler"
   : KINDS && / (?:טרקטור|טרקטורון|רכב מדברי)/.test(typeR(R)) ? "quad" : X.primary === "heavy" || KINDS && ["M2", "M3", "N2", "N3", "T1", "T2", "T3", "T4", "T5"].includes(euR(R)) ? "heavy" : "car";
@@ -722,7 +725,7 @@ function compare(c, X, P) {
     check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
-  oneOf("identity.fuel", spec("דלק"), Ws.map(w => fuelR(pickE(R.sug_delek_nm, w.delek_nm))));
+  oneOf("identity.fuel", spec("דלק"), Ws.map(w => SIGNS && !E(R.sug_delek_nm) ? signR(R.sug_delek_nm) : fuelR(pickE(R.sug_delek_nm, w.delek_nm))));
   oneOf("identity.engine_cc", spec("נפח מנוע"), Ws.map(w => evR(pickE(R.sug_delek_nm, w.delek_nm)) ? "" : firstPosE(R.nefach_manoa, w.nefah_manoa)), numS);
   // "לא ידוע" is no fuel (deep audit 12/2026: a trailer of 2001 read "בנזין"), and only a petrol fuel gets the petrol pill
   { const unk = x => /לא ידוע/.test(String(x || "")) ? "" : String(x || ""), reg = unk(R.sug_delek_nm), Wd = [...W, ...W0], tech = vals(Wd, "technologiat_hanaa_nm").join(" ").toUpperCase(), fuel = reg || vals(Wd, "delek_nm").map(unk).filter(Boolean).join(" ");
@@ -779,7 +782,9 @@ function compare(c, X, P) {
   const pubRow = (X.sets.public || [])[0], topRow = X.primary && (X.sets[X.primary] || [])[0];
   const pubMainR = X.primary === "public" || X.lent.has("public");
   const pubUse = !!pubRow && !(pubSt(pubRow) || {}).gone && (pubMainR || /^(active|heavy)$/.test(X.primary || "") && sameCarR(topRow, pubRow));
-  const pubType = pubUse ? sp(pubRow.sug_rechev_nm || R.sug_rechev_nm || "רכב ציבורי") : "";
+  const pubType = pubUse ? signR(pubRow.sug_rechev_nm || R.sug_rechev_nm || "רכב ציבורי") : "";
+  { const said = ins.map(t => t.match(/^הרכב רשום במאגר הרכב הציבורי \((.+)\)$/)).find(Boolean);
+    if (SIGNS && said) check(c, "status.public_kind", sp(said[1]) === pubType, sp(said[1]), pubType || "(not public)", `public sug_rechev_nm=${pubRow ? pubRow.sug_rechev_nm || "" : "-"}`); }
   if (pubUse || ins.some(t => /במאגר הרכב הציבורי/.test(t)))
     check(c, "status.public_use", pubUse === ins.some(t => /במאגר הרכב הציבורי|מונית/.test(t)), ins.join(" | ").slice(0, 120), pubUse ? `an insight that the car is in the public register (${pubType})` : "(none)", `${regs}; public sug_rechev_nm=${pubRow ? pubRow.sug_rechev_nm || "" : "-"} owner="${R.baalut || ""}"`);
   // version B: the number beside the findings' title counts the rows that need attention, and the row that folds the plain facts names what it folds
@@ -884,7 +889,7 @@ function compare(c, X, P) {
       if (st.length) check(c, "identity.buy_steps", exps.includes(shown), shown, exps.join(" or "), `fuel=${R.sug_delek_nm || ""} model fuel=${vals(Ws, "delek_nm").join("|")} tech=${vals(Ws, "technologiat_hanaa_nm").join("|") || R.technologiat_hanaa_nm || ""} ${regs}`);
       // where the last four of the chassis number are found, and how long tyres last: a scooter has no windscreen and a trailer no door pillar
       if (KINDS && st.length) { const kd = kindR(X, R), at = t => /ראש ההיגוי/.test(t) ? "steering head" : /לוחית היצרן/.test(t) ? "frame" : /השמשה/.test(t) ? "windscreen" : "", b = (P.tabs.buy || {cards: []}).cards.map(x => x.text).join(" "), v4 = (b.match(/4 התווים האחרונים של מספר השלדה[^✓]*/) || [""])[0], ty = b.includes("הם מחזיקים כ-40 עד 50 אלף");
-        if (v4) check(c, "identity.vin_place", at(v4) === (kd === "two-wheeler" ? "steering head" : kd === "car" ? "windscreen" : "frame"), at(v4) || v4.slice(0, 60), kd, regs);
+        if (v4) check(c, "identity.vin_place", at(v4) === (miniR(R) ? "frame" : kd === "two-wheeler" ? "steering head" : kd === "car" ? "windscreen" : "frame"), at(v4) || v4.slice(0, 60), miniR(R) ? "a small four-wheeled car" : kd, regs);
         check(c, "identity.tyre_life", ty === (kd === "car"), ty ? "40 to 50 thousand km" : "(not said)", kd === "car" ? "40 to 50 thousand km" : `(not said: ${kd})`, regs); } }
     const age = ins.filter(t => /^רכב בן \d+$/.test(t));
     if (cancelled) check(c, "insight.age_cancelled", !age.length, age.join(" | ") || "(none)", "(none: the car is off the road)", ""); }
@@ -912,6 +917,8 @@ function compare(c, X, P) {
     check(c, "test.last", sl === expL, sl, expL || "(not shown)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""} first-reg=${R.rishum_rishon_dt || ""} road=${R.moed_aliya_lakvish || ""}`);
     const noDates = lc.notes.some(t => /לא מפרסם במאגרים הפתוחים תאריכי טסט/.test(t));
     check(c, "test.no_dates_note", noDates === X.noTest, noDates ? "note shown" : "(none)", X.noTest ? "note: the register publishes no test dates" : "(none)", regs);
+    // and it names the vehicle: a small four-wheeled car is no two-wheeler
+    if (noDates && X.noTest && X.primary === "moto") { const t = lc.notes.find(x => /תאריכי טסט/.test(x)) || "", who = /לרכב דו-גלגלי/.test(t) ? "a two-wheeler" : /לרכב זעיר/.test(t) ? "a small car" : "?", ex = miniR(R) ? "a small car" : "a two-wheeler"; check(c, "test.no_dates_who", who === ex, who, ex, regs); }
     const L = cancelled || X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
     const noTokef = lc.notes.some(t => /לא מראה תאריך תוקף לטסט/.test(t));
     check(c, "test.no_tokef_note", noTokef === (!cancelled && !X.noTest && !L), noTokef ? "note shown" : "(none)", !cancelled && !X.noTest && !L ? "note: no licence date" : "(none)", `tokef_dt=${R.tokef_dt || ""}`);
@@ -1054,9 +1061,9 @@ function compare(c, X, P) {
       const bare = !(X.sets.owners || []).length && !(X.sets.tech || []).length, com = /^M/.test(sdR(R)), over = [...new Set(Ws.map(w => N(firstPosE(R.mishkal_kolel, w.mishkal_kolel)) > 3500))];
       // a private car of 2017 on with no sign of a public past is told the plain fact, from its third month on the road (some 330 cars)
       const m = ym(R.moed_aliya_lakvish), up = !!m && (today.getFullYear() - m.getFullYear()) * 12 + today.getMonth() - m.getMonth() + (today.getDate() - 1) / 30 >= 3;
-      const why = (big, was) => !bare || cancelled || !X.primary || X.primary === "heavy" ? "" : pubUse ? "a public vehicle" : X.primary === "moto" ? "a two-wheeler" : floor || com && !big ? "from 2017" : inactive && !com ? "active only" : big ? "up to 3.5 t" : X.primary === "active" && up && !was ? "this car" : "";
+      const why = (big, was) => !bare || cancelled || !X.primary || X.primary === "heavy" ? "" : pubUse ? "a public vehicle" : X.primary === "moto" ? miniR(R) ? "a small car" : "a two-wheeler" : floor || com && !big ? "from 2017" : inactive && !com ? "active only" : big ? "up to 3.5 t" : X.primary === "active" && up && !was ? "this car" : "";
       const nt = (cardOf(P, "overview", /^בעלות$/) || {notes: []}).notes.find(t => /^משרד התחבורה (לא )?מפרסם בעלים/.test(t)) || "";
-      const got = !nt ? "" : /של רכב ציבורי/.test(nt) ? "a public vehicle" : /של רכב דו-גלגלי/.test(nt) ? "a two-wheeler" : /של הרכב הזה\. /.test(nt + " ") ? "this car" : /רק לרכב פעיל/.test(nt) ? "active only" : /רק לרכב פרטי עד 3\.5 טון/.test(nt) ? "up to 3.5 t" : /רק לרכב פרטי שעלה לכביש מ-2017/.test(nt) ? "from 2017" : "?";
+      const got = !nt ? "" : /של רכב ציבורי/.test(nt) ? "a public vehicle" : /של רכב דו-גלגלי/.test(nt) ? "a two-wheeler" : /של רכב זעיר/.test(nt) ? "a small car" : /של הרכב הזה\. /.test(nt + " ") ? "this car" : /רק לרכב פעיל/.test(nt) ? "active only" : /רק לרכב פרטי עד 3\.5 טון/.test(nt) ? "up to 3.5 t" : /רק לרכב פרטי שעלה לכביש מ-2017/.test(nt) ? "from 2017" : "?";
       const named = TAXI.test(String(R.ramat_gimur || "")), since = !!m && m.getFullYear() >= 2013, white = /לבן|שנהב/.test(String(R.tzeva_rechev || ""));
       const row0 = (X.sets.active || [])[0] || {}, noInstr = "horaat_rishum" in row0 && E(row0.horaat_rishum);   // the register's own row: an empty column says it, a column that is gone says nothing
       // of the cars with no instruction, the diesels and the white ones of 2017 on were public vehicles; a petrol car of another colour, or of 2013-2016, is not said to be one
@@ -1554,7 +1561,7 @@ function compare(c, X, P) {
       if (ck && !X.errs.tech && !P.head.errs.includes("tech"))   // a technical register that did not answer one side says nothing about the page
         check(c, "mods.checks_line", sh === ex, sh || "(no line)", ex || "(no line: the register has no change flags here)", MK.map(k => `${k}=${R[k] ?? ""}`).join(" ")); }
     check(c, "specs.engine_model", sp(spec("דגם מנוע")) === sp(R.degem_manoa || ""), spec("דגם מנוע"), R.degem_manoa || "", "");
-    check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === sp(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
+    check(c, "specs.vehicle_type", sp(spec("סוג רכב")) === signR(pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || ""), spec("סוג רכב"), pickE(R.sug_rechev_nm, R.kvutzat_sug_rechev) || "", E(R.sug_rechev_nm) && !E(R.kvutzat_sug_rechev) ? "the register's group (kvutzat_sug_rechev)" : "");
     const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
     oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }

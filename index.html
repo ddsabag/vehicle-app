@@ -1509,7 +1509,7 @@ const PLATE_SETS = [
    unless the same vehicle's import or public row lent them (D.datesFrom, lendsDates). A saved car keeps no dates from such a register
    (newSavedItem): its daily check reads that register only, so a lent date would go stale there */
 const NO_TEST = {moto: "לרכב דו-גלגלי", heavy: "לרכב כבד", inactive2: "לחלק מהרכבים הלא פעילים, וביניהם הרכב הזה"};
-const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] ? noCode(D) ? "לרכב הזה" : NO_TEST[D.primary.key] : "";
+const noTestFor = D => D && D.primary && !D.datesFrom && NO_TEST[D.primary.key] ? noCode(D) ? "לרכב הזה" : D.primary.key === "moto" && isMini(D) ? "לרכב זעיר" : NO_TEST[D.primary.key] : "";
 /* a trailer: the heavy register keeps trailers of every weight, from 500 kg up ("גרור נתמך", EU class O1 to O4; deep audit 12/2026), and a
    trailer has no engine or air conditioner and tows nothing */
 /* the heavy register is "vehicles over 3.5 tonnes and vehicles without a model code": old private cars and vans, and tractors, stand in it beside the trucks (24.12.2026: 128 of
@@ -1520,6 +1520,7 @@ const noCode = D => !!(D && D.v) && !!D.primary && D.primary.key === "heavy" && 
 const kindText = D => `${D.v.kvutzat_sug_rechev || ""} ${D.v.sug_rechev_nm || ""}`, euClass = D => String(D.v.tkina_EU || D.v.sug_rechev_EU_cd || "").trim().toUpperCase();
 const isTrailer = D => !!(D && D.v) && (/גרור|נגרר|נתמך/.test(kindText(D)) || /^O\d$/.test(euClass(D)));
 const isMoto = D => !!(D && D.v) && !isTrailer(D) && (!!D.primary && D.primary.key === "moto" || /^L\d$/.test(euClass(D)) || /אופנוע|קטנוע/.test(kindText(D)));   // "גרור לאופנועים" is a trailer
+const isMini = D => !!(D && D.v) && (euClass(D) === "L7" || /^רכב זעיר$/.test(String(D.v.sug_rechev_nm || "").trim()));   // the two-wheelers' register holds 1,063 small cars of four wheels too
 const isQuad = D => !!(D && D.v) && /טרקטור|מדברי/.test(kindText(D));   // quads, desert vehicles and tractors
 const isBig = D => !!(D && D.v) && !isMoto(D) && (!!D.primary && D.primary.key === "heavy" || isTrailer(D) || isQuad(D) || /^([MN][23]|T\d)$/.test(euClass(D)));   // the chassis number is on the frame
 /* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
@@ -3397,7 +3398,9 @@ const MAKE_CUT = new Map([...("סובארו,פולקסווגן,פיאג'ו,סא�
   ["מאן ג", "מאן"], ["מאן א", "מאן"], ["ואז ר", "ואז"], ["דאף א", "דאף"], ["דאף-ה", "דאף"], ["מק אר", "מק"], ["גיפ-י", "ג'יפ"]]);
 /* and a figure that is none (25.12.2026, 60,000 real cars): an engine of 1 cc (an electric scooter), a car of 2 or of 99,999 kg, a drive "חסר הנעה", a code "0" */
 const noFigure = (k, x) => { const t = String(x).trim(), n = num(t); return /^(nefach_manoa$|mishkal_)/.test(k) ? n > 0 && n < 10 || n === 99999 : /^(hanaa_nm|degem_manoa|degem_nm|kinuy_mishari|ramat_gimur)$/.test(k) && /^(0+|חסר הנעה)$/.test(t); };
-const tidy = (k, x) => k === "tozeret_nm" ? MAKE_CUT.get(String(x).trim()) || x : k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : noFigure(k, x) ? "" : x;
+/* an abbreviation's sign stands at the end of the text (גפמ", "אוטובוס זעצ הסעות מיוחדות"": 5,200 buses on the road) or is an @ (the old cancel registers): back to its place */
+const signBack = x => String(x).trim().replace(/@/g, '"').replace(/(^|[\s/])(זע|גפ|גט|ב)"?([צמדע])"?(?=[\s/]|$)/g, "$1$2״$3").replace(/^([^"]*)"$/, "$1");
+const tidy = (k, x) => k === "tozeret_nm" ? MAKE_CUT.get(String(x).trim()) || x : /^(sug_delek_nm|sug_rechev_nm|kvutzat_sug_rechev)$/.test(k) ? signBack(x) : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : noFigure(k, x) ? "" : x;
 const sameNum = (a, b, k) => isNum(a[k]) && isNum(b[k]) && num(a[k]) === num(b[k]);
 const vinOf = r => String(r.misgeret || r.mispar_shilda || r.shilda || "").trim().toUpperCase();
 const sameCar = (a, b) => sameNum(a, b, "tozeret_cd") && sameNum(a, b, "degem_cd") || !!vinOf(a) && vinOf(a) === vinOf(b);
@@ -3563,7 +3566,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   // row (lendsDates: sameCar never holds there), so a lent public row is the vehicle's own too (deep audit 12/2026: three buses with "no red flags")
   const pubMain = !!mains[0] && (mains[0].key === "public" || lent.has("public"));
   const pubUse = mains[0] && pub && !(pubState(pub) || {}).gone && (pubMain || /^(active|heavy)$/.test(mains[0].key) && sameCar(top, pub))
-    ? String(pub.sug_rechev_nm || "").trim() || "רכב ציבורי" : null;
+    ? signBack(pub.sug_rechev_nm || "") || "רכב ציבורי" : null;
   const primary = ps ? {...mains[0], ...(ps.gone ? {status: "ירד מהכביש", tone: "bad"} : {status: ps.status, tone: "warn"})} : mains[0];
 
   const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, counts, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
@@ -4112,7 +4115,7 @@ const handsOf = D => D.own.filter(r => !isDealerRec(r)).length + (handExtra(D) ?
 const isM = D => /^M/i.test(String(D.v.sug_degem || "").trim());   // licensed as commercial
 function pastNote(D){
   if (!D.noPast || D.isCancelled || !D.primary || D.primary.key === "heavy") return "";   // the heavy register's own line says it
-  const van = isM(D), of = D.pubUse ? "רכב ציבורי" : D.primary.key === "moto" ? "רכב דו-גלגלי" : "";
+  const van = isM(D), of = D.pubUse ? "רכב ציבורי" : D.primary.key === "moto" ? isMini(D) ? "רכב זעיר" : "רכב דו-גלגלי" : "";
   const only = !D.ownersFloor && !van && /^inactive/.test(D.primary.key) ? "לרכב פעיל" : !D.ownersFloor && num(specWeight(D)) > 3500 ? "לרכב פרטי עד 3.5 טון" : D.ownersFloor || van ? "לרכב פרטי שעלה לכביש מ-2017 והלאה" : "";
   const road = parseYM(D.v.moed_aliya_lakvish), plain = !of && !only && D.primary.key === "active" && !!road && monthsBetween(road, new Date()) >= 3 && !wasPublic(D);
   if (!of && !only && !plain) return "";
@@ -5417,7 +5420,7 @@ function kmBlock(D, print){
    a copy), the colour and the fuel, each marked as it is on the car */
 function matchRows(D){
   const vin = String(D.vin || "").replace(/[^A-Za-z0-9]/g, ""), rows = [];
-  if (vin.length >= 4) rows.push(["vin", "4 התווים האחרונים של מספר השלדה", vin.slice(-4).toUpperCase(), isMoto(D) ? "מוטבעים על השלדה, בדרך כלל ליד ראש ההיגוי" : isBig(D) ? "מוטבעים על השלדה ועל לוחית היצרן ברכב" : "מוטבעים על לוחית בבסיס השמשה הקדמית ועל עמוד הדלת"]);   // a two-wheeler has no windscreen base or door pillar
+  if (vin.length >= 4) rows.push(["vin", "4 התווים האחרונים של מספר השלדה", vin.slice(-4).toUpperCase(), isMini(D) || isBig(D) ? "מוטבעים על השלדה ועל לוחית היצרן ברכב" : isMoto(D) ? "מוטבעים על השלדה, בדרך כלל ליד ראש ההיגוי" : "מוטבעים על לוחית בבסיס השמשה הקדמית ועל עמוד הדלת"]);   // a two-wheeler has no windscreen base or door pillar
   if (!empty(D.v.tzeva_rechev)) rows.push(["color", "צבע", String(D.v.tzeva_rechev)]);
   if (!empty(D.v.sug_delek_nm)) rows.push(["fuel", "דלק", String(D.v.sug_delek_nm)]);
   return rows;
@@ -6601,7 +6604,7 @@ function renderCompare(){
   const L = cmp, n = L.length, OK = L.filter(D => D.kind !== "fail");
   const anyCar = OK.some(D => D.kind !== "model");
   // a motorcycle against a family car, or a truck against a model: the rows still render, but the reader is told why many cells are empty
-  const kinds = new Set(OK.map(D => D.kind === "model" ? "רכב" : !noCode(D) && D.primary && D.primary.kind || (isCommercial(D) ? "רכב מסחרי" : "רכב")));
+  const kinds = new Set(OK.map(D => D.kind === "model" ? "רכב" : isMini(D) ? "רכב זעיר" : !noCode(D) && D.primary && D.primary.kind || (isCommercial(D) ? "רכב מסחרי" : "רכב")));
   const anyModel = OK.some(D => D.kind === "model");
   const mixNote = (kinds.size > 1 ? `<p class="note" style="margin:0 0 8px">ההשוואה היא בין סוגי רכב שונים (${[...kinds].join(" מול ")}). שורות שלא קיימות לאחד מהם מסומנות ב-—.</p>` : "")
     + (anyCar && anyModel ? `<p class="note" style="margin:0 0 8px">דגם כללי (מסומן "דגם") הוא הרכב "על הנייר": בלי ק״מ, טסט ובעלויות. השורות האלה מלאות רק לרכבים הספציפיים, ומי עדיף נקבע רק בין ערכים שקיימים.</p>` : "");
