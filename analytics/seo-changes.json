@@ -9,8 +9,8 @@
     "what": "brand headings link to the brand pages"
   },
   "https://luchit.app/": {
-    "date": "2026-11-05",
-    "what": "web-only footer: 'דגמים נפוצים' line with 20 links to the top model pages by active vehicles"
+    "date": "2026-12-25",
+    "what": "the shared footer, the same on every page, links to about/ as well; title and description unchanged. Its line of 20 links to the top model pages is from 2026-11-05"
   },
   "https://luchit.app/check/*": {
     "date": "2026-10-15",
