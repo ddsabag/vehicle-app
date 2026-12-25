@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check = test the connection, dry-run = list what is due, run = publish what is due"
+        description: "check = test the connection, dry-run = list what is due, run = publish what is due, covers = set the covers listed in covers.json on reels that are already on the Page"
         type: choice
-        options: [check, dry-run, run]
+        options: [check, dry-run, run, covers]
         default: check
 permissions:
   contents: write   # state.json on social-queue; alert.mjs keeps its dedupe state on alert-state
@@ -48,8 +48,9 @@ jobs:
           node-version: 22
       - name: Queue (social-queue branch)
         id: q
-        run: |
-          if git clone -q --depth 1 --branch social-queue "https://github.com/${{ github.repository }}.git" queue 2>/dev/null; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no social-queue branch yet"; fi
+        run: |   # a queue that cannot be read is a red run, not an empty queue (24.12.2026: posts would have stopped with nobody told)
+          bash .github/scripts/last-state.sh --clone social-queue queue
+          if [ -d queue/.git ]; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
       - name: Selftest
         run: node .github/scripts/social-publish.mjs selftest
       - name: Check the connection
@@ -58,11 +59,16 @@ jobs:
           QUEUE: queue   # state.json may hold the refreshed Instagram token
         run: node .github/scripts/social-publish.mjs check
       - name: Publish what is due
-        if: ${{ env.MODE != 'check' && steps.q.outputs.have == '1' }}
+        if: ${{ env.MODE != 'check' && env.MODE != 'covers' && steps.q.outputs.have == '1' }}
         env:
           QUEUE: queue
           DRY_RUN: ${{ env.MODE == 'dry-run' && '1' || '' }}
         run: node .github/scripts/social-publish.mjs run
+      - name: Covers of reels that are already up
+        if: ${{ env.MODE == 'covers' && steps.q.outputs.have == '1' }}
+        env:
+          QUEUE: queue
+        run: node .github/scripts/social-publish.mjs covers
       - name: Save state.json on social-queue
         if: ${{ always() && env.MODE == 'run' && steps.q.outputs.have == '1' }}
         run: |

@@ -5506,7 +5506,7 @@ function buySteps(D, print){
       "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : [])];
   // with a plate the registers' side of the transfer is checked above it, so the day's step is the order of the day; a model keeps the general list
   const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
-    : `<p class="note">כדי להעביר בעלות, הסדירו מראש:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
+    : `<p class="note">מה לוודא לפני העברת בעלות:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
   return {
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "search", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
        ${lk("https://www.gov.il/apps/police/stolencar/", "search", "בדיקה במאגר הרכבים הגנובים (משטרה)", true, "police")}
@@ -6453,22 +6453,32 @@ function trimFixUse(j){
   return true;
 }
 function loadTrimFix(){ return trimFixP || (trimFixP = cachedJson([SITE + "trim-fix.json", "trim-fix.json"], trimFixUse).then(trimFixUse).catch(() => { trimFixP = null; })); }
-const trimNorm = r => String(r.ramat_gimur || "").toUpperCase().replace(/[^A-Z0-9\u05d0-\u05ea]/g, "");
+const trimText = r => String(r._trim || r.ramat_gimur || "").trim().toUpperCase().replace(/\s+/g, " ");   // _trim: the common spelling, when the row's own is a slip of the pen
+const trimNorm = r => trimText(r).replace(/[^A-Z0-9\u05d0-\u05ea+]|\+(?=.*[A-Z0-9\u05d0-\u05ea])/g, "");   // a "+" at the end is part of the name: VISIA and VISIA+ are two trims
 // everything the comparison shows of a version: two versions merge only when none of it differs
 const SPEC_KEYS = ["nefah_manoa", "koah_sus", "technologiat_hanaa_nm", "delek_nm", "automatic_ind", "hanaa_nm", "merkav", "mispar_dlatot", "mispar_moshavim", "mishkal_kolel", "mispar_kariot_avir", "ramat_eivzur_betihuty", "mehir",
   "kosher_grira_im_blamim", "kosher_grira_bli_blamim", "CO2_WLTP", "kamut_CO2", "kvutzat_zihum", "kvuzat_agra_cd", ...Object.keys(EQUIP), ...Object.keys(SYSTEMS)];
 const specKey = r => SPEC_KEYS.map(k => String(r[k] ?? "")).join("|");
 function trimLabel(r){
   if (r._alias) return r._alias;
-  let t = String(r.ramat_gimur || "").trim().toUpperCase().replace(/\s+/g, " "); if (!t) return "";
+  let t = trimText(r); if (!t) return "";
   if (t.length === 12) { const w = t.split(" "), last = w[w.length - 1]; const fx = TRIM_FIX[last] || TRIM_FIX_MORE[last]; if (fx) { w[w.length - 1] = fx; t = w.join(" "); } }   // the register cuts trims at 12 characters
   t = t.replace(/^(.+) ED\.?$/, "$1 EDITION").replace(/\s*\.$/, "");   // "LIMITED ED." / "BUSINESS ED"; a trailing dot would flip to the other side of a Latin word in Hebrew text
   return t.split(" ").map(x => /^[A-Z]{4,}$/.test(x) ? x[0] + x.slice(1).toLowerCase() : x).join(" ");
 }
-// one slip apart (LOUNGE / LUONGE, AMBIENTE / AMBIENIE): the same trim
-const nearTrim = (a, b) => a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1 && a.replace(/\D/g, "") === b.replace(/\D/g, "") && lev(a, b, 1) <= 1;   // 460PRO and 480PRO are two trims
+/* one slip apart (LOUNGE / LUONGE, AMBIENTE / AMBIENIE) is the same trim, but only inside a word: in a code of up to four letters, or as a letter that stands
+   alone, it is another trim (GLX and GLXV, EX and LX, SUPREME and SUPREME T), and so are 460PRO and 480PRO. Until 25.12.2026 1,049 trims (26,992 cars) had no line of their own because of it */
+const wordAt = (r, i) => { let n = 0; for (const w of trimText(r).split(/[^A-Z0-9\u05d0-\u05ea]+/)) { if (i < n + w.length) return i < n ? 0 : w.replace(/\d/g, "").length; n += w.length; } return 0; };
+function nearTrim(x, y){
+  let a = trimNorm(x), b = trimNorm(y); if (a.length > b.length) { [a, b] = [b, a]; [x, y] = [y, x]; }
+  if (a.length < 5 || b.length - a.length > 1 || a.endsWith("+") !== b.endsWith("+") || a.replace(/\D/g, "") !== b.replace(/\D/g, "") || lev(a, b, 1) !== 1) return false;
+  let i = 0; while (a[i] === b[i]) i++;
+  if (a.length === b.length) return Math.max(wordAt(x, i), wordAt(y, i)) >= 5;
+  let k = i; while (k && b[k - 1] === b[i]) k--;   // SPORT / S SPORT: the letter that was added can be either S
+  return Math.min(wordAt(y, k), wordAt(y, i)) >= 5;
+}
 const litres = r => isNum(r.nefah_manoa) && num(r.nefah_manoa) > 0 ? `${(num(r.nefah_manoa) / 1000).toFixed(1)} ליטר` : "";
-const altLabel = (r, mixed) => [trimLabel(r) || "גרסה בסיסית", mixed && isNum(r.koah_sus) && num(r.koah_sus) > 0 ? `${fmtN(r.koah_sus)} כ״ס` : ""].filter(Boolean).join(" · ");
+const altLabel = (r, mixed) => [trimLabel(r) || "גרסה בסיסית", ...(mixed ? [posN(r.koah_sus) ? `${fmtN(r.koah_sus)} כ״ס` : "", manual(r), awd(r)] : [])].filter(Boolean).join(" · ");
 let mMode = "trim";
 /* one screen: years along the top (newest picked), then one row per trim + engine sold that year (iCar-style).
    A year whose versions are internal codes rather than names (Tesla 2021: 115 of them) is listed by engine instead. */
@@ -6483,7 +6493,7 @@ function showModel(y){
   for (const r of inYear) {
     const e = engKey(r) + "|", t = trimNorm(r);
     let k = e + t;
-    if (!variants.has(k)) { const near = [...variants.keys()].find(x => x.startsWith(e) && nearTrim(x.slice(e.length), t)); if (near) { if ((freq.get(t) || 0) > (freq.get(near.slice(e.length)) || 0)) { const l = variants.get(near); l.push(r); l[0] = {...l[0], ramat_gimur: r.ramat_gimur}; variants.delete(near); variants.set(k, l); continue; } else k = near; } }
+    if (!variants.has(k)) { const near = [...variants.keys()].find(x => x.startsWith(e) && nearTrim(variants.get(x)[0], r)); if (near) { if ((freq.get(t) || 0) > (freq.get(near.slice(e.length)) || 0)) { const l = variants.get(near); l.push(r); l[0] = {...l[0], _trim: r.ramat_gimur}; variants.delete(near); variants.set(k, l); continue; } else k = near; } }
     if (!variants.has(k)) variants.set(k, []);
     variants.get(k).push(r);
   }
@@ -6788,7 +6798,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "another") { track("web_hint_click", {where: "share_bar_more"}); location.href = "/"; return; }
   if (b.dataset.act === "copylink") { track("web_hint_click", {where: "share_bar_copy"}); copyText(location.href.replace(/([?&]s=)[^&#]*/, "$1copy"), "הקישור", false, "הקישור הועתק. הדביקו אותו בדפדפן רגיל (Chrome או Safari)."); return; }
   if (b.dataset.url) {
-    if (b.dataset.copyfirst) { track("link_out", {kind: "importer"}); copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
+    if (b.dataset.copyfirst) { if (!b.dataset.tl) track("link_out", {kind: "importer"}); copyText(b.dataset.copyfirst, b.dataset.copylabel || "מספר הרישוי").then(() => setTimeout(() => openExternal(b.dataset.url), 600)); return; }
     if (b.dataset.hint) track("web_hint_click", {where: b.dataset.hint});
     // every store button counts as an install click, as the snack and the share bar do; before this only those two sent it, so the
     // site's install-click step read far too low (measurement 2.12)

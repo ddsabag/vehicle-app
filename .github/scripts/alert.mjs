@@ -97,8 +97,10 @@ export const LABELS = {
   "expiry":              { he: "צריך לחדש בקרוב: {ids}", sect: "wait", ring: true, ids: { cert: "אישור האבטחה (SSL)", domain: "הדומיין luchit.app", certcheck: "בדיקת אישור האבטחה נכשלה" } },
   "infra":               { he: "שירותי האתר או המכסה: {ids}", sect: "fail",
                            ids: { site: "האתר", api: "שירות ההרשמה (/api)", sitemap: "מפת האתר", "quota-cf": "מכסת Cloudflare מעל 80%", "quota-brevo": "מכסת Brevo מעל 80%",
+                                  mail: "שירות המיילים של ההרשמה", store: "דף האפליקציה ב-Google Play", "quota-kv": "מכסת האחסון ב-Cloudflare",
                                   ssl: "ההצפנה שמאחורי Cloudflare", edge: "הגדרות ב-Cloudflare שהשתנו", read: "בדיקה שלא הצליחה לקרוא את הנתון שלה" } },   // ssl, edge, read: infra-watch.mjs, 24.12.2026
   "infra-branches":      { he: "ענפים ישנים במאגר הקוד", sect: "fyi" },
+  "infra-repo":          { he: "מאגר הקוד מתקרב לגודל ש-GitHub מבקש לא לעבור", sect: "fail" },   // infra-watch.mjs, level summary: quiet, on Sundays only, and the morning triage sees it
   "guard:core":          { he: "משרד התחבורה שינה עמודה שבדיקת הרכב קוראת", sect: "wait", ring: true },
   "guard:break":         { he: "משרד התחבורה שינה מבנה של מאגר, בניית אנדרואיד עצורה", sect: "wait", ring: true },
   "guard:warn":          { he: "שינוי לא שובר במבנה מאגר של משרד התחבורה", sect: "fyi" },
@@ -135,6 +137,7 @@ export const LABELS = {
   "mag:pub":             { he: "כתבת מגזין פורסמה: {id}", sect: "none", tell: true },
   "webwatch:rollback":   { he: "האתר הוחזר לגרסה הפשוטה שלו בגלל מהירות, צריך להחליט מתי להחזיר", sect: "wait", ring: true },
   "webwatch:rollback-failed": { he: "החזרה האוטומטית של האתר נכשלה", sect: "fail", ring: true },
+  "secrets:missing":     { he: "מפתח שהבוטים צריכים חסר בהגדרות של GitHub", sect: "wait", ring: true, done: true },   // secrets-check.mjs (Alert daily), 24.12.2026; the end is told: whoever pasted it hears that it is in place
   "meta:uptime":         { he: "בדיקת הזמינות ב-Cloudflare לא מדווחת", sect: "fail", ring: true },
   "meta:clock":          { he: "שעון הגיבוי של הבוטים לא מצליח להפעיל בוטים", sect: "fail" },
   "meta:telegram":       { he: "מערך ההתראות בטלגרם לא עבד", sect: "fail", ring: true },
@@ -244,10 +247,10 @@ export const LABELS = {
 };
 // key stems of every call site (spec 10.1, GitHub side); the selftest checks each has a real label and that the call sites use no other
 export const FAMILIES_IN_USE = [
-  "wf", "smoke", "expiry", "infra", "infra-branches", "guard:core", "guard:break", "guard:warn", "ministry", "checker:data-health",
+  "wf", "smoke", "expiry", "infra", "infra-branches", "infra-repo", "guard:core", "guard:break", "guard:warn", "ministry", "checker:data-health",
   "review", "review3", "vitals", "reviews:error", "seo:daily", "seo:nodata", "seo:error", "seo:index", "mention", "comp", "comp:needs", "copy", "notes",
   "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "mag:pub", "mag:fail", "mag:img", "mag:launch", "mag:off",
-  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "meta:clock", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
+  "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "meta:clock", "secrets:missing", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
   "ship:done", "ship:notes", "ship:fail", "ship:dry", "listing:done", "listing:dry", "listing:fail",
   "watch:new", "watch:error", "safety:done", "safety:fail", "prod:sent", "prod:live", "prod:full", "prod:halt", "prod:stop", "prod:wait", "prod:fail",
   "stl:update", "stl:stuck", "stl:review", "truth", "truth:fail", "truth:done", "truth:inv", "truth:inv-fail", "truth:quiet", "truth:deep", "truth:deep-fail", "live:stuck", "live:error", "pipe",
@@ -706,7 +709,7 @@ async function uptimeCheck(s, now, dry) {
     }
   }
   if (!seen && s.hb.uptimeSeenAt) {
-    const text = `🟠 לטיפול היום · בוטים\nשומר הזמינות של האתר לא דיווח מאז ${ilTime(new Date(tick > 0 ? tick : t0(s.hb.uptimeSeenAt)))}\nבינתיים אף אחד לא יתריע אם האתר ייפול. הבדיקות היומיות ב-GitHub ממשיכות כרגיל.\n👉 מה לעשות: לכתוב בשרשור "תפעול, בוטים ומייל".`;
+    const text = `🟠 לטיפול היום · בוטים\nשומר הזמינות של האתר לא דיווח מאז ${ilTime(new Date(tick > 0 ? tick : t0(s.hb.uptimeSeenAt)))}\nבינתיים אף אחד לא יתריע אם האתר ייפול, והבוטים רצים רק כש-GitHub מפעיל אותם, באיחור של שעות.\n👉 מה לעשות: לכתוב בשרשור "תפעול, בוטים ומייל".`;
     if (dry) IO.out("would alert meta:uptime"); else await alert("day", "meta:uptime", text, "", { today: "loud", plain: true, legacy: () => tg(text, { plain: true }) });
   }
   return seen;
@@ -1248,7 +1251,7 @@ async function selftest() {
       "infra:quota-cf+site", "checker:data-health", "mag:pub:2026-10-18-new-cars", "infra-branches:2026-10", "x:v1.2.3"]) ok(validKey(k), "validKey accepts " + k);
     for (const f of FAMILIES_IN_USE) ok(family(f) !== null, "label for family " + f);
     for (const [f, ids] of [["smoke", "home lookup magazine applinks privacy model sitemap cert domain certcheck"], ["expiry", "cert domain certcheck"],
-      ["infra", "site api sitemap quota-cf quota-brevo ssl edge read"], ["vitals", "crash anr"], ["listing:fail", "access files play"], ["prod:fail", "access promote auto"], ["safety:fail", "access files play"],
+      ["infra", "site api mail store sitemap quota-cf quota-kv quota-brevo ssl edge read"], ["vitals", "crash anr"], ["listing:fail", "access files play"], ["prod:fail", "access promote auto"], ["safety:fail", "access files play"],
       ["truth", "page identity status test road owners km recalls settlements tow specs mods fee price value tag insight counts message buyer stats"],
       ["truth:inv", "fresh tests renewal dates reuse owners km hook price wltp recalls pubcancel lend instr first words filled"], ["pipe", "web app errors ga"],
       ["truth:deep", "identity status test road owners km recalls settlements tow specs mods fee price value insight message other"],

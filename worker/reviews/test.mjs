@@ -124,6 +124,7 @@ for (const [k, t] of Object.entries(W.TEMPLATES)) {
   ok(W.chars(t) <= 350 && t.trim().endsWith("צוות לוחית") && !W.PLATE.test(t) && !BANNED.test(t) && !W.invalid(t), `template ${k}: ${W.chars(t)} chars, signed, clean`);
 }
 ok(Object.keys(W.TEMPLATES).sort().join() === "crash,data,dealer,feature,other,praise,price", "one template per class");
+ok(!/PRO|פרימיום/.test(Object.values(W.TEMPLATES).join(" ")) && /אין באפליקציה תשלום או מנוי/.test(W.TEMPLATES.price), "no reply names a paid plan: there is none (strategy, 24.12.2026)");
 for (const p of ["7654321", "12345678", "76-543-21", "123-45-678", "76 543 21", "123.45.678", "רכב 8212345 נבדק", "76–543–21",
   "דגם 2019 76-543-21", "שנת 2021 7654321", "רכב מס' 1 12345678", "76 - 543 - 21", "76/543/21", "76—543—21", "76\u00a0543\u00a021", "76_543_21",
   "7654321 3 פעמים", "12345678 2"]) ok(W.PLATE.test(p) && W.invalid(p + "\nצוות לוחית").includes("מספר רכב"), "plate " + JSON.stringify(p));
@@ -372,6 +373,7 @@ ok(W.aiCheck(A + ". צוות לוחית.", "crash").text === A + "." + S && W.ai
   "the signature goes on its own line, a missing one is added, bidi marks and blank tails go");
 const inA = t => A + ". " + t + S;   // a rule break inside an otherwise clean draft
 for (const [why, t] of [["digits", inA("נשמח לעזור תוך 2 ימים")], ["digits", inA("זה קרה בגרסה ١٫٣")], ["words", inA("נתקן את זה בהקדם")], ["words", inA("זה יגיע בגרסה הבאה")],
+  ["words", inA("אתם זכאים לתיקון בחינם")], ["words", inA("המידע אינו ייעוץ משפטי")],
   ["words", inA("הרכב הזה ממש מציאה")], ["words", inA("רכב מומלץ ומשתלם")], ["words", inA("אנחנו מבטיחים לבדוק")], ["words", inA("מצטערים שהסוחר שיקר לכם")],
   ["words", inA("מצטערים על המוכר ושהסתיר מכם את זה")], ["words", inA("הסוחרים האלה רמאים")], ["contact", inA("כתבו גם ל-help@example.com")], ["contact", inA("עוד ב-luchit.app/help")],
   ["contact", inA("מידע נוסף ב-www.gov.il")], ["language", "Thanks for the review, we are sorry about the crash and would love to hear more about it" + S], ["language", "תודה רבה" + S],
@@ -379,6 +381,8 @@ for (const [why, t] of [["digits", inA("נשמח לעזור תוך 2 ימים")]
   ["signature", "תודה, צוות לוחית, נשמח לשמוע עוד מכם ב-support@luchit.app ותודה שכתבתם" + S], ["template", W.TEMPLATES.crash]])
   ok(W.aiCheck(t, "crash").why === why, `aiCheck ${why}: ${JSON.stringify(t.slice(-40))} -> ${W.aiCheck(t, "crash").why || "passes"}`);
 ok(W.aiCheck("תודה, ממליצים לבדוק כל רכב גם במכון בדיקה מורשה. נוכל לעזור אם תכתבו ל-support@luchit.app" + S, "dealer").why === "", "advice to check a car, and נוכל = we can: allowed");
+ok(W.aiCheck("תודה שכתבתם. ייתכן שיש לדגם ריקול פתוח, והיבואן הוא מי שיכול לומר אם הרכב נכלל. נשמח לעזור ב-support@luchit.app" + S, "data").why === "" && /ייתכן/.test(W.AI_SYSTEM) && /importer/.test(W.AI_SYSTEM),
+  "a recall: ייתכן and the importer, in one sentence, is allowed and asked for");
 ok(W.aiCheck(W.TEMPLATES.dealer, "crash").why === "", "another category's template word for word is still an approved text");
 ok(W.chars(W.AI_SYSTEM) < 20000 && W.AI_SYSTEM.includes("support@luchit.app") && W.AI_SYSTEM.includes("צוות לוחית"), "the system text names the contact and the signature");
 

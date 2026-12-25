@@ -17,6 +17,7 @@
     "luchit.app/magazine/posts.json*",
     "luchit.app/manifest.json*",
     "luchit.app/sw.js*",
+    "luchit.app/favicon.ico*",
     "luchit.app/icon-*",
     "luchit.app/apple-touch-icon.png*",
     "luchit.app/og*"

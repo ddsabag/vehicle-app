@@ -23,6 +23,7 @@ permissions:
 concurrency:
   group: ${{ inputs.dry && 'magazine-unpublish-practice' || 'main-writer' }}   # writes main, like the magazine's own runs; a practice run writes nothing
   cancel-in-progress: false
+  queue: max   # every waiting run gets its turn; without it GitHub keeps one and drops the others
 jobs:
   unpublish:
     runs-on: ubuntu-24.04
