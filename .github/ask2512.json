@@ -1,95 +1,23 @@
 {
- "rg_users": {
+ "dev_1.38.4_d7": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-05",
-     "endDate": "2026-12-24"
+     "startDate": "2026-10-21",
+     "endDate": "2026-11-03"
     }
    ],
    "dimensions": [
-    {
-     "name": "date"
-    },
-    {
-     "name": "appVersion"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "activeUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "filter": {
-     "fieldName": "platform",
-     "stringFilter": {
-      "value": "Android"
-     }
-    }
-   },
-   "limit": 10000
-  }
- },
- "rg_events": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-05",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "date"
-    },
-    {
-     "name": "appVersion"
-    },
     {
      "name": "eventName"
     }
    ],
    "metrics": [
     {
-     "name": "eventCount"
+     "name": "totalUsers"
     }
    ],
-   "dimensionFilter": {
-    "filter": {
-     "fieldName": "platform",
-     "stringFilter": {
-      "value": "Android"
-     }
-    }
-   },
-   "limit": 50000
-  }
- },
- "rg_compare": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-10-05",
-     "endDate": "2026-12-24"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "date"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "customEvent:from"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    }
-   ],
+   "limit": 500,
    "dimensionFilter": {
     "andGroup": {
      "expressions": [
@@ -103,24 +31,140 @@
       },
       {
        "filter": {
-        "fieldName": "eventName",
+        "fieldName": "appVersion",
         "stringFilter": {
-         "value": "compare_open"
+         "value": "1.38.3"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "cars_mode"
+         ]
         }
        }
       }
      ]
     }
-   },
-   "limit": 10000
+   }
   }
  },
- "rg_saves": {
+ "dev_1.40.0_d7": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-05",
-     "endDate": "2026-12-24"
+     "startDate": "2026-11-17",
+     "endDate": "2026-11-30"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 500,
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "platform",
+        "stringFilter": {
+         "value": "Android"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "appVersion",
+        "stringFilter": {
+         "value": "1.39.0"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "alerts_toggle",
+          "bulk_check"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "dev_1.41.0_d3": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-06",
+     "endDate": "2026-12-19"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "limit": 500,
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "platform",
+        "stringFilter": {
+         "value": "Android"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "appVersion",
+        "stringFilter": {
+         "value": "1.40.0"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "notif_sent"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "notif_day": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-15",
+     "endDate": "2026-12-25"
     }
    ],
    "dimensions": [
@@ -131,15 +175,15 @@
      "name": "appVersion"
     },
     {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:from"
+     "name": "customEvent:kind"
     }
    ],
    "metrics": [
     {
      "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
     }
    ],
    "dimensionFilter": {
@@ -158,8 +202,7 @@
         "fieldName": "eventName",
         "inListFilter": {
          "values": [
-          "car_save",
-          "car_unsave"
+          "notif_sent"
          ]
         }
        }
@@ -167,7 +210,93 @@
      ]
     }
    },
-   "limit": 50000
+   "limit": 5000
+  }
+ },
+ "notif_ver": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-01",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "appVersion"
+    },
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "platform",
+        "stringFilter": {
+         "value": "Android"
+        }
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "notif_sent",
+          "notif_open",
+          "car_save",
+          "car_lookup"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 500
+  }
+ },
+ "ver_active": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-20",
+     "endDate": "2026-12-25"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "appVersion"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "totalUsers"
+    },
+    {
+     "name": "activeUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "platform",
+     "stringFilter": {
+      "value": "Android"
+     }
+    }
+   },
+   "limit": 100
   }
  }
 }
