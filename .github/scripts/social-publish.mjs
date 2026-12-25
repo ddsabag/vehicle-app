@@ -207,10 +207,11 @@ const HINT = {
 export const aiLabel = item => item.type === "reel" && item.ai !== false ? { is_ai_generated: "true" } : {};
 // a label Meta refuses never costs the post: the same call goes once more without it. Code 100 is Meta's "a parameter it does not take", and its text
 // does not always name the parameter; nothing was published by such a call, so asking again cannot post twice
-async function labelled(label, call) {
+async function labelled(label, call, A) {
   try { return await call(label); } catch (e) {
     if (!Object.keys(label).length || !(e?.code === 100 || /is_ai_generated/.test(String(e?.message || "")))) throw e;
     IO.log("::warning::Meta refused the AI label: the reel goes out without it, add it by hand (Edit > Add AI label)");
+    A.notes?.push("ai");   // said in the "went up" message too: a warning in the log of a green run is read by nobody
     return call({});
   }
 }
@@ -263,7 +264,7 @@ async function fbReel(A, file, caption, label = {}, cover = "") {
     headers: { Authorization: `OAuth ${A.page.token}`, offset: "0", file_size: String(bytes.length) } });
   const uj = await up.json().catch(() => ({}));
   if (!up.ok || uj.success === false) throw new GraphError(`reel upload to Facebook failed: HTTP ${up.status} ${scrub(JSON.stringify(uj.debug_info || uj.error || ""))}`, { transient: up.status >= 500 });
-  await labelled(label, l => graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description: caption, ...l }, { token: A.page.token }));
+  await labelled(label, l => graph("POST", `/${A.page.id}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description: caption, ...l }, { token: A.page.token }), A);
   let link = "";
   for (let i = 0; i < 20 && !link; i++) {   // the permalink appears once processing ends; the post is live either way
     await IO.sleep(15000);
@@ -271,7 +272,7 @@ async function fbReel(A, file, caption, label = {}, cover = "") {
     if (s.status?.video_status === "error") throw new GraphError(`Facebook could not process the reel: ${scrub(JSON.stringify(s.status))}`);
     if (s.permalink_url) link = s.permalink_url.startsWith("http") ? s.permalink_url : "https://www.facebook.com" + s.permalink_url;
   }
-  if (cover) await fbCover(A, start.video_id, cover);
+  if (cover && !await fbCover(A, start.video_id, cover)) A.notes?.push("cover");
   return { id: start.video_id, link: link || `https://www.facebook.com/${A.page.id}/videos/${start.video_id}` };
 }
 export async function publishFacebook(A, item, dir) {
@@ -340,13 +341,13 @@ export async function publishInstagram(A, item, dir) {
   if (item.type === "reel" && A.ig.login) {   // Instagram login has no resumable upload: Instagram fetches the file from the public queue
     const p = { media_type: "REELS", video_url: rawUrl(kit, item.files[0]), caption: item.caption, share_to_feed: "true" };
     if (item.cover) p.cover_url = await imgUrl(path.join(dir, item.cover));
-    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }));
+    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }), A);
     await igReady(A, c.id, 15 * 6e4); return igFinish(A, c.id);
   }
   if (item.type === "reel") {
     const p = { media_type: "REELS", upload_type: "resumable", caption: item.caption, share_to_feed: "true" };
     if (item.cover) p.cover_url = await cdnUrl(A, path.join(dir, item.cover));
-    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }));
+    const c = await labelled(aiLabel(item), l => igContainer(A, { ...p, ...l }), A);
     const bytes = fs.readFileSync(files[0]);
     const up = await IO.fetch(c.uri || `https://rupload.facebook.com/ig-api-upload/${VERSION}/${c.id}`, {
       method: "POST", body: bytes, signal: AbortSignal.timeout(300000),
@@ -629,11 +630,11 @@ export async function run(qdir) {
       await closeAlerts([`social:fail:link-${k.name}-${it.id}`, `social:fail:${k.name}-${it.id}`]);
       continue;
     }
-    st.tries++; st.last = new Date(IO.now()).toISOString(); Q.save();
+    st.tries++; st.last = new Date(IO.now()).toISOString(); Q.save(); A.notes = [];
     try {
       const r = t === "facebook" ? await publishFacebook(A, it, k.dir) : await publishInstagram(A, it, k.dir);
       Object.assign(st, { status: "done", id: r.id, link: r.link, at: new Date(IO.now()).toISOString() }); delete st.err; Q.save();
-      published++; summary.push(`done ${key} ${r.link}`); posted.push({ k, it, t, link: r.link });
+      published++; summary.push(`done ${key} ${r.link}`); posted.push({ k, it, t, link: r.link, notes: A.notes });
       IO.log(`published ${key}: ${r.link}`);
       await closeAlerts([`social:fail:link-${k.name}-${it.id}`, `social:fail:${k.name}-${it.id}`], { told: true });   // the "עלה" message below says it
     } catch (e) {
@@ -659,8 +660,11 @@ export async function run(qdir) {
   for (const id of [...new Set(posted.map(p => `${p.k.name}/${p.it.id}`))]) {
     const ps = posted.filter(p => `${p.k.name}/${p.it.id}` === id), { k, it } = ps[0];
     const dk = `social:done:${k.name}-${it.id}-${ps.map(p => p.t).join("+")}`;
+    const no = n => ps.filter(p => p.notes?.includes(n)).map(p => "ב" + NAMES[p.t]).join(" ו"), ai = no("ai");   // where Meta refused the label, or the cover
     await tell("day", dk,
-      msg({ kind: "done", area: "marketing", title: `${UP[it.type]} (${esc(it.id)})`, text: ps.map(p => `${NAMES[p.t]}: ${esc(p.link)}`).join("\n") }), "", "silent", "self");
+      msg({ kind: "done", area: "marketing", title: `${UP[it.type]} (${esc(it.id)})`, text: [...ps.map(p => `${NAMES[p.t]}: ${esc(p.link)}`),
+        ...(ai ? [`Meta לא קיבלה את סימון ה-AI ${ai}, והסרטון עלה שם בלעדיו.`] : []), ...(no("cover") ? ["פייסבוק לא קיבל את תמונת השער, ולכן מוצג שם הפריים הראשון."] : [])].join("\n"),
+        what: ai ? 'להוסיף את הסימון ביד: לפתוח את הסרטון, עריכה, "הוספת תווית AI".' : "" }), "", "silent", "self");
     await closeAlerts([dk], { told: true });   // a note with nothing left to do: closed at once, so it does not stay open in the ledger (noise review 22.11)
   }
   IO.log(`published ${published}, recorded ${done}`);
@@ -785,6 +789,8 @@ async function selftest() {
   ck(st()["2026-10-28/noai/facebook"].status === "done" && st()["2026-10-28/noai/instagram"].status === "done"
     && calls.filter(c => c === "POST /222/media_publish").length === 1 && logs.filter(l => l.includes("refused the AI label")).length === 2, "a refused AI label: each reel still goes out once, with a warning");
   ck(logs.filter(l => l.includes("refused the cover of reel v1")).length === 1, "a refused cover: the reel stays up and done, with a warning");
+  { const m = logs.filter(l => l.includes("[tell day social:done:2026-10-28-noai")).join("\n");
+    ck(/סימון ה-AI בפייסבוק ובאינסטגרם/.test(m) && /להוסיף את הסימון ביד/.test(m) && /תמונת השער/.test(m), "and the message that it went up says both, with what to do\n" + m); }
   // covers of reels that are already up: only the listed ones, and a file outside the queue or a missing one is never sent
   fs.mkdirSync(path.join(tmp, "covers")); fs.writeFileSync(path.join(tmp, "covers", "a.jpg"), "x");
   fs.writeFileSync(path.join(tmp, "covers.json"), JSON.stringify([{ video: "901", file: "covers/a.jpg" }, { video: "902", file: "../secret.jpg" }, { video: "903", file: "covers/none.jpg" }]));

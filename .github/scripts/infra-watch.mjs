@@ -160,8 +160,11 @@ async function edge() {
   } catch (e) { if (!e.refused) throw e; unread(`ההגדרות ב-Cloudflare לא נבדקו: ${he(e.message)}`, "Cloudflare zone settings: " + e.message); }
 }
 
-// how big the repository is: GitHub asks to keep it under 1 GB, and a bigger one makes every run and every restore slower
-export const repoSays = mb => mb >= REPO_MB ? { id: "repo", he: `מאגר הקוד הגיע ל-${mb} מגה, ו-GitHub מבקש להישאר מתחת ל-1,000. צריך לתכנן ניקוי של קבצי נתונים ישנים`, raw: "repository size" } : null;
+// how big the repository is: GitHub asks to keep it under 1 GB, and a bigger one makes every run and every restore slower. A cleanup is planned for
+// weeks, so this is not one of the problems, which ring every morning while they last: a key of its own (infra-repo), told quietly once a week, on
+// Sunday, and closed on the first day it is small again
+export const repoSays = (mb, sunday = true) => mb >= REPO_MB && sunday ? msg({ kind: "info", area: "bots", title: `מאגר הקוד גדל: ${mb} מגה מתוך 1,000`,
+  text: "GitHub מבקש להישאר מתחת ל-1,000 מגה. עדיין לא קורה כלום, וצריך לתכנן ניקוי של ענפים וקובצי נתונים ישנים. את הניקוי מתכנן שרשור התפעול, והוא נעשה רק אחרי אישור.", raw: "repository size" }) : null;
 let repoMb = 0;
 async function repoSize() {
   if (!E.GITHUB_TOKEN || !E.GITHUB_REPOSITORY) return unread("גודל מאגר הקוד לא נבדק (חסר מפתח)", "GitHub: no GITHUB_TOKEN/GITHUB_REPOSITORY");
@@ -170,7 +173,6 @@ async function repoSize() {
   repoMb = Math.round(kb / 1024);
   console.log(`repository: ${repoMb} MB`);
   read.add("repo");
-  const p = repoSays(repoMb); if (p) problems.push(p);
 }
 
 // how many branches are old: every branch with the date of its last commit, 100 a call (24.12.2026: 565 branches, and the list read the first 100).
@@ -213,7 +215,8 @@ const noticeText = () => msg({ kind: "info", area: "bots", title: "🧹 תחזו
   text: `${stale.old} מתוך ${stale.all} ענפים בלי שינוי יותר מ-30 יום. הם לא מפריעים לכלום. ניקוי נעשה בשרשור התפעול, ורק אחרי אישור.${repoMb ? ` גודל המאגר: ${repoMb} מגה מתוך 1,000 ש-GitHub ממליץ עליהם.` : ""}` });
 
 // send what was found, through the alert router (alert.mjs) with the direct send as its fallback: the alert (infra:<ids>, critical when a
-// service is down, else day) rings; the monthly branch list (infra-branches) is a silent notice for the Sunday summary
+// service is down, else day) rings; the monthly branch list (infra-branches) is a silent notice for the Sunday summary, and a repository that grew
+// too big (infra-repo) a quiet message on Sundays
 async function route(level, key, text, silent) {
   await toLive(text, silent);
   let router = null; try { router = await import("./alert.mjs"); } catch { /* direct below */ }
@@ -226,7 +229,7 @@ async function deliver({ alert, notice, key, level }) {
     const sent = await route(level || "day", key || "infra:site", alert, false);
     process.exit(sent ? 0 : 1);   // alert delivered: finish green so GitHub does not also mail "workflow failed"
   }
-  if (notice) await route("summary", "infra-branches", notice, true);
+  if (notice) await route(level || "summary", key || "infra-branches", notice, true);
   console.log("all clear");
 }
 
@@ -253,13 +256,13 @@ async function selftest() {
   ok(storeSays(404, "") === "gone" && storeSays(200, "x " + PKG + " y") === "up" && storeSays(200, "consent page") === "unclear" && storeSays(429, "") === "unclear" && storeSays(503, PKG) === "unclear", "the store page: gone only by a 404, and a page that is not ours is not read as gone");
   const g = (date, actionType, requests) => ({ dimensions: { date, actionType }, sum: { requests } });
   ok(kvPeak([g("d1", "read", 50000), g("d1", "write", 300), g("d1", "write", 250), g("d2", "write", 100), g("d2", "list", 540)]).join() === "550,1000" && kvPeak([g("d1", "read", 90000), g("d1", "write", 100)]).join() === "90000,100000" && /^under/.test(line(...kvPeak([]))) && /^under/.test(line(...kvPeak([g("d1", "other", 9e9)]))), "storage: each kind against its own limit, per day, and the fullest is told");
-  ok(repoSays(391) === null && repoSays(700).id === "repo" && /700 מגה/.test(repoSays(700).he), "the repository: told from 700 MB");
+  ok(repoSays(391) === null && /700 מגה/.test(repoSays(700)) && /^<b>🔵/.test(repoSays(700)) && repoSays(900, false) === null, "the repository: told from 700 MB, once a week and quietly");
   const src = fs.readFileSync(new URL("../../worker/api/worker.js", import.meta.url), "utf8"), words = [...src.slice(src.indexOf("async function mailHealth"), src.indexOf("async function health")).matchAll(/"(\w+)"(?=[;: ])/g)].map(m => m[1]);
   ok(["refused", "list", "off", "ok", "unreachable"].every(w => words.includes(w)) && Object.keys(MAIL_HE).every(w => words.includes(w)), "the sign-up Worker's own words are the ones read here: " + words.join());
   const now = Date.parse("2026-12-24T00:00:00Z"), at = d => new Date(now - d * 86400e3).toISOString();
   ok(oldBranches([{ name: "main", at: at(90) }, { name: "a", at: at(31) }, { name: "b", at: at(29) }, { name: "c", at: undefined }], now).map(b => b.name).join() === "a", "old: over 30 days, not a branch the bots keep, not one with no date");
   const { LABELS } = await import("./alert.mjs");
-  ok([...READS, "read"].every(id => LABELS.infra.ids[id]), "every finding here has its Hebrew name in the router");
+  ok([...READS.filter(id => id !== "repo"), "read"].every(id => LABELS.infra.ids[id]) && LABELS["infra-repo"], "every finding here has its Hebrew name in the router");
   console.log(bad ? `infra-watch selftest: ${bad} of ${n} checks FAILED` : `infra-watch selftest ok (${n} checks)`);
   process.exit(bad ? 1 : 0);
 }
@@ -272,14 +275,17 @@ if (E.INFRA_REPORT) {   // fallback in Site smoke test: the report the infra job
   for (const [step, name] of [[liveness, "שירות ההרשמה"], [mailKey, "המפתח של שירות ההרשמה"], [store, "דף האפליקציה ב-Google Play"], [cloudflareQuota, "המכסות היומיות ב-Cloudflare"], [brevoQuota, "מכסת המיילים היומית"], [repoSize, "גודל מאגר הקוד"], [edge, "ההגדרות ב-Cloudflare"], [staleBranches, "ספירת הענפים"]]) {
     try { await retry(step); } catch (e) { unread(`בדיקה אחת לא רצה עד הסוף, גם בניסיון שני (${name}): ${he(e.message)}`, `${step.name}: ${String(e.message).slice(0, 100)}`); }
   }
+  const big = repoSays(repoMb, new Date().getUTCDay() === 0);
   const report = problems.length ? { alert: alertText(), key: "infra:" + [...new Set(problems.map(p => p.id))].sort().join("+"), level: problems.some(p => p.urgent) ? "critical" : "day" }
-    : stale?.old ? { notice: noticeText(), key: "infra-branches", level: "summary" } : {};
+    : big ? { notice: big, key: "infra-repo", level: "summary" } : stale?.old ? { notice: noticeText(), key: "infra-branches", level: "summary" } : {};
   // everything was read and is fine: the open infra items close (the router tells each announced one "חזר לתקין"); a reading that failed is a
   // finding of its own and leaves them open, since this run cannot say they ended
-  if (!problems.length && READS.every(x => read.has(x))) {
+  const done = [...(!problems.length && READS.every(x => read.has(x)) ? ["infra:"] : []), ...(read.has("repo") && repoMb < REPO_MB ? ["infra-repo"] : [])];
+  if (done.length) {
     let router = null; try { router = await import("./alert.mjs"); } catch { /* nothing to close without it */ }
-    if (router?.resolve) try { await router.resolve(["infra:"]); } catch { /* the morning ledger still shows them open */ }
-  } else console.log(`open infra alerts stay open${READS.every(x => read.has(x)) ? "" : ": not read this run: " + READS.filter(x => !read.has(x)).join(", ")}`);
+    if (router?.resolve) try { await router.resolve(done); } catch { /* the morning ledger still shows them open */ }
+  }
+  if (!done.includes("infra:")) console.log(`open infra alerts stay open${READS.every(x => read.has(x)) ? "" : ": not read this run: " + READS.filter(x => !read.has(x)).join(", ")}`);
   if (E.INFRA_HANDOFF === "1") {
     console.log(report.alert || report.notice || "all clear: nothing to hand over");
     const line = report.alert || report.notice ? `report=${JSON.stringify(report)}\n` : "";   // one line: JSON escapes the newlines
