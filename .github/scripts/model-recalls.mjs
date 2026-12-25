@@ -115,7 +115,9 @@ export const CAP = 119;
 export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); return b >= 0 && a > b && s.split("(").length === s.split(")").length ? s.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : s; };
 // spaces the way they are written: none before a full stop or a comma, one on the outer side of a bracket ("התנגשות(FCM)המערכת")
 const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
-const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(raw)); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
+// a letter the register could not read is the control character U+001A ("ML34-18504-" and two of them), and a browser draws it as a box: left out, with brackets that held nothing else
+const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim();
+const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return s; const sp = s.lastIndexOf(" "); return (sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…"; };
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;
 

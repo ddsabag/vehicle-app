@@ -1549,7 +1549,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // parts of one line that mix Hebrew with English or digits (year · trim · colour): each part is its own bidi island, so two English parts side by side keep their order
 const joinIsolated = (parts, sep = " · ") => parts.filter(x => !empty(x)).map(x => `<bdi>${esc(x)}</bdi>`).join(sep);
-const empty = v => v === null || v === undefined || String(v).trim() === "" || String(v).trim().startsWith("0000-00-00");   // the registers write a missing date as 0000-00-00, also with a time
+const empty = v => v === null || v === undefined || /^[\s\x1a]*$/.test(String(v)) || String(v).trim().startsWith("0000-00-00");   // the registers write a missing date as 0000-00-00, also with a time, and a letter they could not read as the control character U+001A
 const digits = s => String(s || "").replace(/\D/g, "");
 const num = v => Number(String(v).replace(/,/g, ""));
 const isNum = v => !empty(v) && !isNaN(num(v));
@@ -3175,10 +3175,10 @@ const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הי�
 /* A recall's description as it is shown. The ministry's field holds 120 characters, so a long one (774 of 3,541 recalls) arrives cut in the
    middle of a word: it ends at the last whole word with "…". The same text as the static pages' (model-recalls.mjs, cut) */
 const recText = x => {
-  const raw = String(x || "").replace(/\s+/g, " ").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
+  const all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
   const s = (b >= 0 && a > b && raw.split("(").length === raw.split(")").length ? raw.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : raw)
     .replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
-  if (raw.length < 119 || /[.!?)]$/.test(s)) return s;
+  if (all.length < 119 || /[.!?)]$/.test(s)) return s;
   const sp = s.lastIndexOf(" "); return (sp > 71 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "") + "…";
 };
 const recallKey = r => [String(r.TEUR_TAKALA || "").replace(/\s+/g, " ").trim() || "#" + r.RECALL_ID, r.BUILD_BEGIN_A || "", r.BUILD_END_A || ""].join("|");
@@ -3375,7 +3375,7 @@ const ID_FIELDS = new Set(["tozeret_cd", "tozeret_nm", "tozeret_eretz_nm", "toza
   "sranim", "zmig_kidmi", "zmig_ahori", "mida_zmig_kidmi", "mida_zmig_ahori"]);
 /* a register's slips of the pen, mended once for every screen (24.12.2026, 20,000 real cars): LPG is typed גפמ", and one tyre size in many ways
    ("205\55 R16", "205/55R/16", "205/55/R16"). A size that is not of that form stays as it is typed */
-const tyreSize = x => String(x).trim().replace(/\\/g, "/").replace(/\s+/g, " ").replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase());
+const tyreSize = x => String(x).replace(/[\\\x1a]/g, "/").replace(/\/\/+/g, "/").replace(/\s+/g, " ").replace(/^[ /]+|[ /]+$/g, "").replace(/^(P?\d{3}) ?\/ ?(\d{2}) ?[/-]? ?(Z?R) ?[/-]? ?(\d{2})(?!\d)/i, (m, w, h, r, d) => `${w}/${h}${r}${d}`.toUpperCase());
 const tidy = (k, x) => k === "sug_delek_nm" && /^גפ"?מ"?$/.test(String(x).trim()) ? "גפ״מ" : /^(mida_)?zmig_(kidmi|ahori)$/.test(k) ? tyreSize(x) : x;
 const sameNum = (a, b, k) => isNum(a[k]) && isNum(b[k]) && num(a[k]) === num(b[k]);
 const vinOf = r => String(r.misgeret || r.mispar_shilda || r.shilda || "").trim().toUpperCase();

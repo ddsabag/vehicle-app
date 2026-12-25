@@ -93,7 +93,8 @@ const T0 = Date.now(), BUDGET = Number(OPTS.minutes || 52) * 60000;
 const optNum = (k, d) => OPTS[k] === undefined || OPTS[k] === "" ? d : Number(OPTS[k]);   // n=0 means none, not the default
 const SEED = String(OPTS.seed || "7"), NACT = optNum("n", 100), NRARE = optNum("rare", 15);
 const ONLY = OPTS.only ? new Set(OPTS.only.split(/[ |+,]/).filter(Boolean)) : null;
-const E = v => v === null || v === undefined || String(v).trim() === "" || String(v).trim().startsWith("0000-00-00");
+const SUBC = String.fromCharCode(26);   // U+001A: a letter the register could not read (25.12.2026: the slash of a tyre size in 1 car of 1,700, and in seven recalls)
+const E = v => v === null || v === undefined || String(v).split(SUBC).join("").trim() === "" || String(v).trim().startsWith("0000-00-00");
 const N = v => Number(String(v).replace(/,/g, "").trim());
 const isN = v => !E(v) && !isNaN(N(v));
 const dig = s => String(s || "").replace(/[^\d]/g, "");
@@ -105,14 +106,17 @@ const pickOf = (label, n) => n > 0 ? fnv(SEED + "|" + label) % n : 0;
 const unkR = x => /^\s*לא ידוע/.test(String(x ?? ""));   // "לא ידוע", "לא ידוע קוד 0": no value
 const fuelR = x => /^גפ.{0,2}מ.?$/.test(sp(x)) ? "גפ״מ" : x;   // the register types LPG as גפמ"
 // "205\55 R16", "205/55R/16", "205/55/R16" and "205/55-R16" are one size; a size without an R, or of another form, stays as it is typed
-function tyreR(x) { const t = sp(x).split("\\").join("/").toUpperCase(), m = t.match(/^(P?[0-9]{3})\s?\/\s?([0-9]{2})\s?[-/]?\s?(ZR|R)\s?[-/]?\s?([0-9]{2})(|[^0-9].*)$/); return m ? m[1] + "/" + m[2] + m[3] + m[4] + m[5] : t; }
+function tyreR(x) { const t = sp(sp(x).split("\\").join("/").split(SUBC).join("/").split("/").filter((p, i, a) => p.trim() !== "" || a.length === 1).join("/")).toUpperCase(), m = t.match(/^(P?[0-9]{3})\s?\/\s?([0-9]{2})\s?[-/]?\s?(ZR|R)\s?[-/]?\s?([0-9]{2})(|[^0-9].*)$/); return m ? m[1] + "/" + m[2] + m[3] + m[4] + m[5] : t; }
 // the price register keeps a company's name in screen order, the digits and the brackets reversed ("4002" for 2004), and cuts it at 30 letters inside בע"מ
 const nameR = x => [...sp(x)].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").split(/([0-9]+)/).map((p, i) => i % 2 ? [...p].reverse().join("") : p).join("").replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
 const nameEq = x => sp(x).replace(/[\s"'׳״]/g, "");   // the quotes and the spaces are typography
 const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a");   // a small importer is a private person: a log line shows the shape of the name only
 // the recall list's description holds 120 characters: one that fills them was cut inside a word, and ends at its last whole word with "…"
 function recR(x) {
-  let t = sp(x); const full = t.length >= 119, o = t.indexOf("("), c = t.indexOf(")"), many = ch => t.split(ch).length;
+  let t = sp(x); const full = t.length >= 119;
+  if (t.includes(SUBC)) t = sp(t.split(SUBC).join(" "));
+  t = sp(t.split(/\( ?\)/).map(q => q.trimEnd()).join(""));
+  const o = t.indexOf("("), c = t.indexOf(")"), many = ch => t.split(ch).length;
   if (c > -1 && o > c && many("(") === many(")")) t = [...t].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
   t = t.replace(/\s+(?=[.,])/g, "").replace(/([א-ת])(?=\()/g, "$1 ").replace(/\)(?=[א-ת])/g, ") ");
   if (!full || ".!?)".includes(t.slice(-1))) return t;
