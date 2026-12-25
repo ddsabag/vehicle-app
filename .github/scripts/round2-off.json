@@ -1,91 +1,210 @@
 [
-{
-"slug": "rio-885",
-"on": 25893,
-"off": 7871,
-"keys": [
-"305|RIO",
-"885|RI0",
-"885|RIO"
-]
-},
-{
-"slug": "astra-188",
-"on": 8094,
-"off": 8111,
-"keys": [
-"104|ASTRA",
-"188|ASTRA",
-"188|ASTRA BERLINA",
-"188|ASTRA GTC",
-"188|ASTRA SEDAN",
-"188|BERLINA",
-"188|TRA BERLINA",
-"33|ASTRA",
-"76|ASTRA",
-"76|ASTRA ST"
-]
-},
-{
-"slug": "land-cruiser-413",
-"on": 31608,
-"off": 719,
-"keys": [
-"413|LAND CRISER",
-"413|LAND CRIUSER",
-"413|LAND CRUISER",
-"413|PRADO",
-"413|פראדו"
-]
-},
-{
-"slug": "rapid-676",
-"on": 17346,
-"off": 3655,
-"keys": [
-"676|RAPID",
-"676|S.BACK SCOUT",
-"676|SPACEBACK"
-]
-},
-{
-"slug": "ignis-683",
-"on": 13743,
-"off": 3348,
-"keys": [
-"683|IGNIS",
-"683|איגניס"
-]
-},
-{
-"slug": "trail-blazer-751",
-"on": 5185,
-"off": 337,
-"keys": [
-"751|TRAIL BLAZER",
-"961|TRAIBLAZER",
-"961|TRAILBLAZER",
-"961|TRALBLAZER EXT"
-]
-},
-{
-"slug": "a3-sportback-19",
-"on": 3097,
-"off": 241,
-"keys": [
-"19|A3 SPORTBACK",
-"19|A3 SPORTBACK 40",
-"19|SPORTBACK A3"
-]
-},
-{
-"slug": "caravelle-724",
-"on": 4498,
-"off": 385,
-"keys": [
-"301|CARAVELLE",
-"724|CARAVEL",
-"724|CARAVELLE"
-]
-}
+ {
+  "slug": "corolla-413",
+  "on": 191830,
+  "off": 40874,
+  "keys": [
+   "413|COROLLA",
+   "413|COROLLA SDN HSD",
+   "413|טויוטה קורולה ILG +",
+   "413|קורולה טרה אוטו'",
+   "430|COROLLA",
+   "430|COROLLA HB HSD",
+   "430|COROLLA HSD HB",
+   "430|COROLLA TS",
+   "430|COROLLA TS HSD",
+   "839|COROLLA",
+   "839|COROLLA HEV",
+   "839|COROLLA HSD SDN",
+   "839|COROLLA HYBRID",
+   "839|COROLLA SDN",
+   "839|COROLLA SDN HSD",
+   "839|COROLLA SDN HV",
+   "839|COROLLA SEDAN",
+   "839|TOYOTA COROLLA"
+  ]
+ },
+ {
+  "slug": "rav4-413",
+  "on": 62244,
+  "off": 1673,
+  "keys": [
+   "413|4-VAR 3דלתות",
+   "413|RAV 4",
+   "413|RAV 4 HYBRID",
+   "413|RAV 4 PLUG IN",
+   "413|RAV-4",
+   "413|RAV-4 HYBRID",
+   "413|RAV4",
+   "413|RAV4 HSD",
+   "413|RAV4 HYBRID",
+   "413|טויוטה 4 VAR",
+   "432|RAV4",
+   "432|RAV4 HYBRID"
+  ]
+ },
+ {
+  "slug": "ibiza-778",
+  "on": 49911,
+  "off": 8712,
+  "keys": [
+   "778|IBIZA",
+   "778|IBIZA FLOW",
+   "778|IBIZA ST",
+   "778|IBIZAA"
+  ]
+ },
+ {
+  "slug": "berlingo-496",
+  "on": 38344,
+  "off": 12069,
+  "keys": [
+   "279|BERLINGO",
+   "496|BERLINGO",
+   "862|BERLINGO",
+   "862|GRAND BERLING0"
+  ]
+ },
+ {
+  "slug": "land-cruiser-413",
+  "on": 31643,
+  "off": 720,
+  "keys": [
+   "413|LAND CRISER",
+   "413|LAND CRIUSER",
+   "413|LAND CRUISER",
+   "413|PRADO",
+   "413|לנד קרוזר_קצר",
+   "413|פראדו"
+  ]
+ },
+ {
+  "slug": "hilux-187",
+  "on": 26727,
+  "off": 2718,
+  "keys": [
+   "187|HILUX",
+   "187|HILUX VIGO",
+   "187|HILUX VIGO S",
+   "413|HILUX",
+   "413|היילקס C\\D 2X4",
+   "413|היילקס C\\D 2X4 מהודר",
+   "863|D/F HILUX VIGO",
+   "863|HILUX",
+   "863|HILUX VIGO"
+  ]
+ },
+ {
+  "slug": "forester-650",
+  "on": 24733,
+  "off": 1258,
+  "keys": [
+   "650|F0RESTER",
+   "650|FORESTER",
+   "650|FORESTER TORB0",
+   "650|FORESTER TURBO"
+  ]
+ },
+ {
+  "slug": "sorento-885",
+  "on": 11840,
+  "off": 910,
+  "keys": [
+   "885|SORENT0",
+   "885|SORENTO",
+   "885|TORENTO"
+  ]
+ },
+ {
+  "slug": "impreza-650",
+  "on": 9513,
+  "off": 18164,
+  "keys": [
+   "650|IMPREZA",
+   "650|IMPREZA NEW",
+   "650|IMPREZA TUR NEW",
+   "650|IMPREZA TURBO",
+   "650|אימפרזה 0061 TA"
+  ]
+ },
+ {
+  "slug": "grand-cherokee-869",
+  "on": 8217,
+  "off": 473,
+  "keys": [
+   "239|G CHEROKEE L",
+   "239|GRAND CHEROKE L",
+   "239|GRAND CHEROKEE",
+   "869|GRAND CHEROKE L",
+   "869|GRAND CHEROKEE",
+   "869|GRAND CHRROKEE",
+   "869|JEEP GRAND CHER",
+   "907|GRADN CHEROKEE",
+   "907|GRAND CHEROKEE",
+   "907|גרנד צרוקי 5 דלת'"
+  ]
+ },
+ {
+  "slug": "astra-188",
+  "on": 8173,
+  "off": 8641,
+  "keys": [
+   "104|ASTRA",
+   "104|ASTRA H",
+   "188|ASTRA",
+   "188|ASTRA BERLINA",
+   "188|ASTRA GTC",
+   "188|ASTRA SEDAN",
+   "188|BERLINA",
+   "188|TRA BERLINA",
+   "33|ASTRA",
+   "33|ASTRA H",
+   "76|ASTRA",
+   "76|ASTRA ST"
+  ]
+ },
+ {
+  "slug": "cruze-751",
+  "on": 7583,
+  "off": 11272,
+  "keys": [
+   "751|CRUZE",
+   "751|CRUZE 1.6 L.S",
+   "751|CRUZE 1.6 LS",
+   "751|CRUZE 1.6 LT",
+   "751|CRUZE 1.8 LT",
+   "751|CRUZE I.6 LS",
+   "751|CURZE",
+   "961|CRUZE",
+   "981|CRUZE"
+  ]
+ },
+ {
+  "slug": "impreza-b3-650",
+  "on": 4818,
+  "off": 4803,
+  "keys": [
+   "650|EMPREZA B3",
+   "650|IMPREZA B3"
+  ]
+ },
+ {
+  "slug": "trail-blazer-751",
+  "on": 4667,
+  "off": 88,
+  "keys": [
+   "751|TRAIL BLAZER"
+  ]
+ },
+ {
+  "slug": "a3-sportback-19",
+  "on": 3138,
+  "off": 272,
+  "keys": [
+   "19|A3 SPORTBACK",
+   "19|A3 SPORTBACK 40",
+   "19|SPORTBACK",
+   "19|SPORTBACK A3"
+  ]
+ }
 ]
