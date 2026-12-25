@@ -7846,8 +7846,13 @@ function regSave(it, key, add){
   if (/^inactive/.test(key) && it.reg && !/^(inactive|cancel)/.test(it.reg)) add("status", "הרכב רשום כלא פעיל");
   it.reg = key; it.active = !off;
 }
+/* A saved car that no register holds any more: the list kept its last dates and a green dot (data thread, 25.12.2026). gone: the first check that found it
+   nowhere; it is told only when a later one, at least an hour on, found it nowhere too, like a recall that stops showing (recallStep): a register that is
+   being loaded answers short. 1: the car's own page, a full read, has said it (told), so the list says it at once */
+const goneStep = (it, here, told) => { if (here) delete it.gone; else it.gone = told ? 1 : it.gone || Date.now(); };
+const goneNow = it => it.gone === 1 || !!it.gone && (it.checked || 0) - it.gone >= RECALL_MISS_GAP;
 // what the lists show of a saved car: when it differs after a check the screen is drawn again
-const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
+const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", goneNow(it), it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
 /* what only a full read of a car says, kept with the saved one: its name (one the page has mended since stayed old in the list and in the phone's alerts), a
    licence the ministry or the police holds, a recall of the model that its own list does not show yet, the month of its first test, the asked price's range
    and the day it was worked out, the settlement summary for the phone's daily check. D: a lookup that has its main registers */
@@ -7939,6 +7944,7 @@ async function checkSaved(){
           regSave(it, at.key, add); if (it.active) licSave(it, main[0], add);
           if (main[0] && !empty(main[0].tzeva_rechev) && !/^\s*לא ידוע/.test(String(main[0].tzeva_rechev))) it.color = String(main[0].tzeva_rechev);
         }
+        if (known) goneStep(it, !!at);
         // a held licence stands in the public register: read for a car from it, and asked for a car that had one, so an old state does not stay for ever
         const pubR = set("public"), pub = at === pubR ? main : it.hold ? await byPlate(pubR, s.plate).catch(() => null) : null;
         if (pub && (pub.length || (await sourceEmpty(undefined, pubR.id).catch(() => null)) === false)) it.hold = (pub[0] && pubState(pub[0]) || {}).status || "";
@@ -7957,9 +7963,9 @@ async function checkSaved(){
           }
         }
         if (ev.length) it.events = [...ev, ...(it.events || [])].slice(0, 30);
-        if (savedSig(it) !== before) changed = true;
         // a check that failed is asked again in an hour, not tomorrow, and does not move the time the screen says
         const now0 = Date.now(); if (rec && known) it.checked = now0; it.next = rec && known && own ? 0 : now0 + 36e5;
+        if (savedSig(it) !== before) changed = true;
         // the checks above wait on the network: write onto the list as it is now, so what the owner changed meanwhile (a nickname, the
         // bell, the asking price) stays, and a car removed meanwhile does not come back
         // (the item is replaced, not merged: a key the check dropped, like a recall's first miss that ended, stayed on and counted at the next one)
@@ -7984,6 +7990,7 @@ function savedSync(D){
   const was = JSON.stringify(it), ev = [], add = (k, x) => { if (plan() === "free" && (k === "owner" || k === "status")) return; ev.push({t: Date.now(), k, x}); };
   if (!D.recallUnknown) for (const x of recallStep(it, D.recalls)) add("recall", x);
   // the register and the test dates only from a full answer of the registers (a car off the road keeps the last dates, as in the daily check)
+  if (!(D.errs || []).some(s => s.role === "main")) goneStep(it, !!D.primary, true);
   if (D.primary && !(D.errs || []).some(s => s.role === "main")) { regSave(it, D.primary.key, add); if (!D.isCancelled) licSave(it, D.v, add); }
   // the asking price is measured against today's range, as on the car page, not the one from the day it was typed (data, D8)
   savedFull(it, D);
@@ -8134,8 +8141,8 @@ function nickInline(){
 /* ---------- a saved car's state, for the list, the table, the alerts and the badge ---------- */
 const testWords = L => L.k === "bad" ? `${licNm(L)} פג` : L.k !== "ok" ? `לא ברור אם ${licNm(L)} חודש` : L.days === 0 ? `${licNm(L)} מסתיים היום` : L.days === 1 ? `${licNm(L)} מסתיים מחר` : `${L.fee ? "חידוש רישיון" : "טסט"} בעוד ${aheadWord(L.days)}`;
 const testLevel = L => !L ? "ok" : L.k === "bad" ? "bad" : L.k !== "ok" || L.days <= 30 ? "warn" : "ok";
-// a car that is not simply on the road, in the page's words: off it, not active, or its licence held by the ministry or the police
-const carState = s => s.active === false ? {lv: "bad", t: "הרכב ירד מהכביש", w: "ירד מהכביש"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
+// a car that is not simply on the road, in the page's words: off it, in no register now, not active, or its licence held by the ministry or the police
+const carState = s => s.active === false ? {lv: "bad", t: "הרכב ירד מהכביש", w: "ירד מהכביש"} : goneNow(s) ? {lv: "warn", t: "הרכב לא מופיע כרגע במאגר הרכבים", w: "לא במאגר הרכבים"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
 // everything a saved car asks for, the worst first: the level (its dot) and the words of the table's legend
 const carWhy = s => { const st = carState(s), L = licSaved(s), lv = testLevel(L);
   return [st && [st.lv, st.w], s.active !== false && s.recalls > 0 && ["bad", "ריקול"], lv === "bad" && ["bad", L.fee ? "רישיון שפג" : "טסט שפג"], lv === "warn" && ["warn", L.k !== "ok" ? "טסט לא ברור" : L.fee ? "חידוש רישיון קרוב" : "טסט קרוב"], pendOf(s) && ["warn", "ריקול אפשרי"]].filter(Boolean).sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1)); };

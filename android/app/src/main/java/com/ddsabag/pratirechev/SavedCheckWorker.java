@@ -503,7 +503,7 @@ public class SavedCheckWorker extends Worker {
                 notify(c, plate, "stl", ("stl" + plate).hashCode(),
                         "ייתכן שמגיעה הטבה לרכב " + fmtPlate(plate),
                         (name.isEmpty() ? "" : name + ": ") + (fresh == 1 ? "נוסף הסדר פשרה שעשוי לחול על הרכב: " : "נוספו " + fresh + " הסדרי פשרה שעשויים לחול על הרכב, ביניהם: ")
-                                + first.title + ". הפרטים בלשונית ריקולים.");
+                                + first.title + ". הפרטים בדף הרכב.");
             }
         }
         // every id that ever applied stays known, so an entry that drops out for a while and comes back does not alert twice
