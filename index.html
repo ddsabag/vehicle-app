@@ -3490,8 +3490,8 @@ async function fetchVehicle(plate, signal, onProgress, list){
   }
 
   const v = {}, top = mains[0] && res[mains[0].key].rows[0], lent = new Set(); let datesFrom = null;
-  // fills v's empty fields from r (only those in keys, when given) and returns the fields it filled; "לא ידוע" is no value, and another register may hold the real one
-  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x) && !/^לא ידוע/.test(String(x))).map(([k, x]) => (v[k] = tidy(k, x), k));
+  // fills v's empty fields from r (only those in keys, when given) and returns the fields it filled; "לא ידוע" is no value (" לא ידוע" in the two old cancel registers), and another register may hold the real one
+  const fill = (r, keys) => Object.entries(r).filter(([k, x]) => (!keys || keys.has(k)) && empty(v[k]) && !empty(x) && !/^\s*לא ידוע/.test(String(x))).map(([k, x]) => (v[k] = tidy(k, x), k));
   if (top) fill(top);
   for (const s of mains.slice(1)) {
     const r = res[s.key].rows[0];
@@ -7860,7 +7860,7 @@ async function checkSaved(){
         }
         if (at) {
           regSave(it, at.key, add); if (it.active) licSave(it, main[0], add);
-          if (main[0] && !empty(main[0].tzeva_rechev) && !/^לא ידוע/.test(String(main[0].tzeva_rechev))) it.color = String(main[0].tzeva_rechev);
+          if (main[0] && !empty(main[0].tzeva_rechev) && !/^\s*לא ידוע/.test(String(main[0].tzeva_rechev))) it.color = String(main[0].tzeva_rechev);
         }
         // a held licence stands in the public register: read for a car from it, and asked for a car that had one, so an old state does not stay for ever
         const pubR = set("public"), pub = at === pubR ? main : it.hold ? await byPlate(pubR, s.plate).catch(() => null) : null;

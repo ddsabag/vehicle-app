@@ -27,6 +27,7 @@ const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", RECALL = "36bf1404-0be4-4
 const CMP_KEYS = ["tozeret_cd", "degem_cd", "shnat_yitzur", "ramat_gimur", "kinuy_mishari", "tozeret_nm", "degem_nm", "sug_degem"];
 
 const clean = s => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+const known = s => (t => /^לא ידוע/.test(t) ? "" : t)(clean(s));   // the registers' "unknown" is no colour and no fuel, as on the page
 /* The page's own names of the makers, word for word from index.html (COUNTRIES to makeOf): the first word of the register's name read "ב X3" for a BMW
    and "בי ATTO 3" for a BYD (24.12.2026). After a change there, copy the lines again: test.mjs fails while they differ */
 const COUNTRIES = ["יפן", "בריטניה", "אנגליה", "צרפת", "גרמניה", "קוריאה", "ספרד", "צ'כיה", "צכיה", "טורקיה", "סין", 'ארה"ב', "ארהב", "איטליה", "תאילנד", "הודו", "מקסיקו", "הונגריה", "סלובקיה", "פולין", "רומניה", "בלגיה", "שבדיה", "אוסטריה", "פורטוגל", "דרום אפריקה", "ברזיל", "קנדה", "הולנד", "סלובניה", "רוסיה", "מרוקו", "אינדונזיה", "טייוואן", "טאיוואן", "טאיוון", "מלזיה", "ארגנטינה", "סרביה", "פינלנד", "אוזבקיסטן", "וייטנאם"];
@@ -117,7 +118,7 @@ async function plateInfo(plate) {
   else if (lic === "lag" || lic === "renew") { verdict = `לא ברור אם ה${nm} חודש` + recs; tone = "warn"; }
   else if (nRec) { verdict = nRec === 1 ? "ריקול פתוח אחד" : `${nRec} ריקולים פתוחים`; tone = "warn"; if (lic === "ok") verdict = `${nm} בתוקף, ` + verdict; }
   else if (lic === "ok") { const m = String(v.tokef_dt || "").match(/^(\d{4})-?(\d{2})/); verdict = `${nm} בתוקף` + (m ? ` עד ${m[2]}/${m[1].slice(2)}` : ""); }
-  return {label: label(v), fuel: clean(v.sug_delek_nm), color: clean(v.tzeva_rechev), verdict, tone};
+  return {label: label(v), fuel: known(v.sug_delek_nm), color: known(v.tzeva_rechev), verdict, tone};
 }
 /* a compare link: ?cmp=<base64 JSON> (items {p: plate} or {m: model fields}) or ?compare=<plate or model token, comma separated>. A plate is named
    by its car (the first 3, in parallel, inside the same 2.5 s budget) and never printed; a model token is "דגם". */

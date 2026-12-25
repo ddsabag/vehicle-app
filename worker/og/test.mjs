@@ -2,13 +2,13 @@
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log("FAIL " + m); } else console.log("ok   " + m); };
 const page = '<html><head><meta property="og:title" content="x"></head><body>hi</body></html>';
-let car = null, title = "";   // the made-up register row a preview reads, and the title it writes
+let car = null, title = "", desc = "";   // the made-up register row a preview reads, and the title and the line it writes
 globalThis.fetch = async req => { const u = new URL(req.url || req);
   if (u.hostname === "data.gov.il") return new Response(JSON.stringify({ success: true, result: { records: car && /053cea08/.test(u.href) ? [car] : [] } }), { headers: { "content-type": "application/json" } });
   if (u.pathname.endsWith(".json")) return new Response("{}", { headers: { "content-type": "application/json" } });
   if (u.pathname === "/hsts") return new Response(page, { headers: { "content-type": "text/html", "strict-transport-security": "max-age=1" } });
   return new Response(page, { status: u.pathname === "/missing" ? 404 : 200, headers: { "content-type": "text/html; charset=utf-8" } }); };
-globalThis.HTMLRewriter = class { on(sel, h) { if (sel === 'meta[property="og:title"]') h.element({ setAttribute: (k, v) => { title = v; } }); return this; } transform(r) { return r; } };
+globalThis.HTMLRewriter = class { on(sel, h) { if (sel === 'meta[property="og:title"]') h.element({ setAttribute: (k, v) => { title = v; } }); if (sel === 'meta[property="og:description"]') h.element({ setAttribute: (k, v) => { desc = v; } }); return this; } transform(r) { return r; } };
 const W = await import("./worker.js"), go = (path, ua = "Mozilla/5.0") => W.default.fetch(new Request("https://luchit.app" + path, { headers: { "user-agent": ua } }), {}, {});
 let r = await go("/");
 ok(r.status === 200 && (await r.text()) === page, "the page passes through unchanged");
@@ -32,4 +32,7 @@ const from = page0.indexOf("const COUNTRIES = ["), to = page0.indexOf("\n", page
 ok(from > 0 && to - from > 3000 && read("./worker.js").includes(page0.slice(from, to)), "the makers' names are index.html's, word for word (COUNTRIES to makeOf)");
 for (const [mk, md, want] of [["ב מ וו גרמניה", "X3 XDRIVE 30E", "BMW X3 XDRIVE 30E 2021"], ["בי ווי די סין", "ATTO 3", "BYD ATTO 3 2021"], ["בי ווי די סין", "BYD SEAL", "BYD SEAL 2021"], ["מרצדס בנץ גרמנ", "E200", "מרצדס-בנץ E200 2021"], ["טויוטה יפן", "COROLLA", "טויוטה COROLLA 2021"], ["לינק אנד קו סין", "02", "לינק אנד קו 02 2021"]]) {
   car = { mispar_rechev: 1, tozeret_nm: mk, kinuy_mishari: md, shnat_yitzur: 2021, sug_degem: "P", tokef_dt: day(100) }; title = ""; await go("/?plate=1111111", "WhatsApp/2.23"); ok(title.split(" · ")[0] === want, `preview: ${mk} ${md} -> ${title}`); }
+// "unknown" in a register is no colour and no fuel
+for (const [o, want] of [[{ tzeva_rechev: "לבן", sug_delek_nm: "בנזין" }, "בנזין · לבן"], [{ tzeva_rechev: "לא ידוע", sug_delek_nm: "בנזין" }, "בנזין"], [{ tzeva_rechev: " לא ידוע", sug_delek_nm: "לא ידוע קוד 0" }, "בעלויות, טסט, ריקולים, ק״מ ושווי משוער ממאגרי משרד התחבורה"]]) {
+  desc = ""; await says({ tokef_dt: day(100), ...o }); ok(desc.split(". ")[0] === want, `preview line: ${JSON.stringify(o)} -> ${desc.split(". ")[0]}`); }
 console.log(bad ? `og test: ${bad} of ${n} checks FAILED` : `og test ok (${n} checks)`); process.exit(bad ? 1 : 0);
