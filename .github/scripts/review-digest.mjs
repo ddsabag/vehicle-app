@@ -2,8 +2,8 @@
 // Claude Code task to a bot on the monthly API credit). Once a week reviews-monitor.mjs hands it the week's reviews (all stars, no author
 // names) and one claude-sonnet-5-5 call tags every review with one to three themes from THEMES (fixed keys, so the counts compare week to
 // week) and writes one short Hebrew line per theme. The counts, the versions and the text are put together here, not by Claude.
-// The digest goes to Dudu on Telegram (quiet) and, encrypted, to branch feedback-data (digest.enc.json, beside the snapshot); its one public
-// field, flag, tells the morning triage that product should see it this week (the triage then forwards it to the product thread).
+// The digest goes, encrypted, to branch feedback-data (digest.enc.json, beside the snapshot); its one public field, flag, tells the morning
+// triage that product should see it this week (the triage then forwards it to the product thread). Until 25.12.2026 it also went to Telegram.
 // Through claude.mjs: no key, no SDK or an API error gives no digest and the week's snapshot goes out as before (the triage reads the texts
 // itself), never a failed run. Nothing here prints a review, a theme, a line or a count.
 //   digest(reviews, {api, env})   reviews [{stars, text, version}] -> {tags, gists, flag, flagWhy, called: true, why: ""} |
