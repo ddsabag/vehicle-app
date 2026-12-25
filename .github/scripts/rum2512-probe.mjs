@@ -15,9 +15,16 @@ const out = { generated: new Date().toISOString(), parts: {} };
 const part = async (k, f) => { try { out.parts[k] = await f(); } catch (e) { out.parts[k] = { error: String(e.message || e).slice(0, 300) }; } console.log(k, Array.isArray(out.parts[k]) ? "ok" : "error"); };
 const M = "datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost";
 const site = { requestPath_notlike: "/live%" };
-// is the page load a machine by Cloudflare's own mark, and how did the page open (a new page, a reload, the back button)
-for (const d of ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]) { const a = new Date(Date.parse(d + "T00:00:00Z") - 2 * 36e5).toISOString().slice(0, 19) + "Z", b = new Date(Date.parse(d + "T22:00:00Z")).toISOString().slice(0, 19) + "Z";
-  await part("bot" + d, () => ask("datetimeMinute countryName userAgentOS userAgentBrowser deviceType bot navigationType", a, b, site, 9000)); }
+// who opens the main page: every load of 18 to 24.12 by minute with its country, system, browser and where it came from (exact rows), and the two
+// windows of 28 days by the same kinds (a sample of one in ten there). The page's path is only "the main page" or "another page"; no address, no plate.
+const J = "datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost";
+const home = { AND: [site, { requestPath: "/" }] }, rest = { AND: [site, { requestPath_neq: "/" }] };
+const z = (d, h) => new Date(Date.parse(d + "T00:00:00Z") + h * 36e5).toISOString().slice(0, 19) + "Z";
+for (const d of ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]) {
+  await part("home" + d, () => ask(J, z(d, -2), z(d, 22), home, 9000)); await part("rest" + d, () => ask(J, z(d, -2), z(d, 22), rest, 9000)); }
+const K = "date countryName userAgentOS userAgentBrowser deviceType refererHost";
+const week = async (k, from) => { for (let i = 0; i < 4; i++) await part(k + i, () => ask(K, z(from, 24 * 7 * i - 2), z(from, 24 * 7 * (i + 1) - 2), home, 9000)); };
+await week("now", "2026-11-26"); await week("before", "2026-10-29");
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/rum.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: enc.toString("base64") }));
