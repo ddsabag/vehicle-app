@@ -5,6 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import tls from "node:tls";
 const DIR = process.env.WORLD_DIR, P = JSON.parse(process.env.WORLD || "{}"), REAL = process.env.WORLD_BASE === "real", real = globalThis.fetch;
+// the trial's days are ahead of the true ones, and Brevo refuses a date that has not come: a true request goes out with the true dates
+const TRUE = Date, OFF = process.env.WORLD_NOW ? TRUE.parse(process.env.WORLD_NOW) - TRUE.now() : 0;
+const days = s => String(s).replace(/\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?Z)?/g, d => { const x = new TRUE(TRUE.parse(d) - OFF).toISOString(); return d.length > 10 ? x : x.slice(0, 10); });
+const out = (u, o = {}) => real(days(u), typeof o.body === "string" ? { ...o, body: days(o.body) } : o);
 const f = n => path.join(DIR, n), note = (n, o) => fs.appendFileSync(f(n), JSON.stringify(o) + "\n");
 if (process.env.WORLD_NOW) {
   const R = Date, off = R.parse(process.env.WORLD_NOW) - R.now();
@@ -38,7 +42,7 @@ async function healthy(u, m) {
   if (u.includes(".workers.dev/health") || u.includes("uptime")) return J({ ok: true, tick: new Date().toISOString(), clock: { on: true, ok: true } });
   return null;
 }
-const base = (u, m, o) => REAL ? real(u, o) : healthy(u, m);
+const base = (u, m, o) => REAL ? out(u, o) : healthy(u, m);
 // ---- what the scenario plants ----
 async function planted(u, m, o) {
   if (u.startsWith("https://luchit.app/api/health")) {   // the sign-up Worker's own code, asked for real: only its key or its list is wrong
@@ -86,6 +90,6 @@ globalThis.fetch = async (url, o = {}) => {
   const readPost = u.includes("/client/v4/graphql") || u.endsWith("api.github.com/graphql");
   if (m !== "GET" && m !== "HEAD" && !readPost) { note("blocked.jsonl", { m, u: u.replace(/bot[^/]+/, "bot#"), body: body ? Object.keys(body) : null }); if (u.includes("api.brevo.com/v3/smtp/email")) note("mails.jsonl", { subject: body?.subject }); return J({ ok: true }, 201); }
   if (REAL && u.includes("uptime.example")) return healthy(u, m);
-  return (await planted(u, m, o)) || (REAL ? real(url, o) : (await healthy(u, m)) || (() => { note("unknown.jsonl", { m, u }); throw new TypeError("fetch failed"); })());
+  return (await planted(u, m, o)) || (REAL ? out(u, o) : (await healthy(u, m)) || (() => { note("unknown.jsonl", { m, u }); throw new TypeError("fetch failed"); })());
 };
 if (!REAL) tls.connect = (o, cb) => { const s = { authorized: true, getPeerCertificate: () => ({ valid_to: new Date(Date.now() + 200 * 864e5).toUTCString() }), end() {}, destroy() {}, on() { return s; }, setTimeout() { return s; } }; setTimeout(cb, 1); return s; };
