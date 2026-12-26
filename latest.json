@@ -1,7 +1,7 @@
 {
  "v": 1,
- "d": "2026-12-25",
- "seed": "20261225",
+ "d": "2026-12-26",
+ "seed": "20261226",
  "cars": 40,
  "sampled": 40,
  "mism": 0,
@@ -9,19 +9,19 @@
  "refused": 0,
  "fields": {
   "buyer.no_red_flags": [
-   37,
+   36,
    0
   ],
   "buyer.no_red_flags_tag": [
-   15,
+   13,
    0
   ],
   "counts.model_year_active": [
-   8,
+   7,
    0
   ],
   "fee.borrowed_note": [
-   28,
+   27,
    0
   ],
   "fee.licence": [
@@ -29,7 +29,7 @@
    0
   ],
   "identity.buy_steps": [
-   37,
+   36,
    0
   ],
   "identity.colour": [
@@ -77,7 +77,7 @@
    0
   ],
   "insight.age_cancelled": [
-   3,
+   4,
    0
   ],
   "insight.safety_low": [
@@ -117,11 +117,11 @@
    0
   ],
   "owners.current_no_log": [
-   27,
+   28,
    0
   ],
   "owners.durations": [
-   10,
+   9,
    0
   ],
   "owners.first_owner": [
@@ -137,7 +137,7 @@
    0
   ],
   "owners.insight_company_now": [
-   10,
+   9,
    0
   ],
   "owners.insight_dealer_now": [
@@ -145,27 +145,27 @@
    0
   ],
   "owners.insight_lease": [
-   10,
+   9,
    0
   ],
   "owners.insight_new_dealer": [
-   10,
+   9,
    0
   ],
   "owners.insight_rental": [
-   10,
+   9,
    0
   ],
   "owners.insight_short_lease": [
-   10,
+   9,
    0
   ],
   "owners.insight_was_dealer": [
-   10,
+   9,
    0
   ],
   "owners.now_line": [
-   10,
+   9,
    0
   ],
   "owners.timeline": [
@@ -173,7 +173,7 @@
    0
   ],
   "price.borrowed_note": [
-   31,
+   32,
    0
   ],
   "price.list": [
@@ -181,7 +181,7 @@
    0
   ],
   "recalls.buyer_unlisted": [
-   2,
+   4,
    0
   ],
   "recalls.check_line": [
@@ -189,35 +189,35 @@
    0
   ],
   "recalls.checked_unlisted": [
-   27,
+   25,
    0
   ],
   "recalls.checks_unlisted": [
-   2,
+   4,
    0
   ],
   "recalls.hv_on_plain": [
-   23,
+   25,
    0
   ],
   "recalls.line_honest": [
-   33,
+   29,
    0
   ],
   "recalls.model_count": [
-   32,
+   34,
    0
   ],
   "recalls.model_extra": [
-   32,
+   34,
    0
   ],
   "recalls.model_fits": [
-   22,
+   17,
    0
   ],
   "recalls.model_missing": [
-   31,
+   33,
    0
   ],
   "recalls.open": [
@@ -228,16 +228,20 @@
    40,
    0
   ],
+  "recalls.open_date": [
+   2,
+   0
+  ],
   "recalls.pending_after_road": [
-   19,
+   11,
    0
   ],
   "recalls.pending_banner": [
-   32,
+   34,
    0
   ],
   "recalls.pending_listed": [
-   22,
+   17,
    0
   ],
   "recalls.tab_shown": [
@@ -245,19 +249,19 @@
    0
   ],
   "recalls.thin_check": [
-   40,
+   38,
    0
   ],
   "recalls.thin_line": [
-   30,
+   21,
    0
   ],
   "recalls.thin_rows": [
-   33,
+   29,
    0
   ],
   "recalls.transfer_possible": [
-   7,
+   14,
    0
   ],
   "road.first_date": [
@@ -273,7 +277,7 @@
    0
   ],
   "settlements.import_line": [
-   2,
+   1,
    0
   ],
   "settlements.scope": [
@@ -365,7 +369,7 @@
    0
   ],
   "specs.wltp_note": [
-   18,
+   20,
    0
   ],
   "status.buy_checklist": [
@@ -373,11 +377,11 @@
    0
   ],
   "status.buy_plan": [
-   37,
+   36,
    0
   ],
   "status.cancel_date": [
-   3,
+   4,
    0
   ],
   "status.cancel_pill": [
@@ -385,19 +389,15 @@
    0
   ],
   "status.cancel_reason": [
-   3,
+   4,
    0
   ],
   "status.cancelled_buy": [
-   3,
+   4,
    0
   ],
   "status.heavy_note": [
-   2,
-   0
-  ],
-  "status.heavy_weight": [
-   2,
+   1,
    0
   ],
   "status.hold_insight": [
@@ -413,7 +413,7 @@
    0
   ],
   "status.import_type": [
-   2,
+   1,
    0
   ],
   "status.inactive_pill": [
@@ -433,7 +433,7 @@
    0
   ],
   "status.transfer_count": [
-   37,
+   36,
    0
   ],
   "status.transfer_inactive": [
@@ -441,7 +441,7 @@
    0
   ],
   "tag.insight": [
-   18,
+   17,
    0
   ],
   "test.insight": [
@@ -469,7 +469,7 @@
    0
   ],
   "tow.hook": [
-   25,
+   24,
    0
   ],
   "tow.limits": [
@@ -481,7 +481,7 @@
    0
   ],
   "value.fallback": [
-   9,
+   8,
    0
   ],
   "value.inactive_note": [
@@ -489,7 +489,11 @@
    0
   ],
   "value.labelled_estimate": [
-   31,
+   32,
+   0
+  ],
+  "value.public_note": [
+   1,
    0
   ]
  },
