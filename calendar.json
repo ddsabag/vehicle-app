@@ -1,5 +1,5 @@
 {
- "at": "2026-12-25T11:08:33Z",
+ "at": "2026-12-26T18:31:37Z",
  "open": [
   {
    "id": "wait-marketing-igstep-2412",
@@ -2223,27 +2223,6 @@
   }
  ],
  "pubs": [
-  {
-   "d": "2026-12-24",
-   "t": "20:30",
-   "ch": [
-    "facebook",
-    "instagram"
-   ],
-   "what": "ריל מהערכה השבועית",
-   "src": "auto",
-   "st": {
-    "facebook": "done",
-    "instagram": "done"
-   },
-   "link": {
-    "facebook": "https://www.facebook.com/reel/29744476948541801/",
-    "instagram": "https://www.instagram.com/reel/DhV2ldSBP6w/"
-   },
-   "q": [
-    "2026-12-17/k11-reel"
-   ]
-  },
   {
    "d": "2026-12-27",
    "t": "21:05",
