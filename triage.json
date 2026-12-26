@@ -1,0 +1,29 @@
+{
+ "at": "2026-12-26T12:49:39.750Z",
+ "clean": false,
+ "items": [],
+ "notes": [],
+ "failed": [],
+ "checks": {
+  "Alert daily": "success",
+  "Site smoke test": "success",
+  "Release guard": "success",
+  "Data truth": "success",
+  "Web watch": "success",
+  "App guardian (real app)": "success"
+ },
+ "posts": {},
+ "digest": {
+  "at": "2026-12-19T17:31:20.648Z",
+  "flag": false,
+  "forward": false
+ },
+ "watch": [
+  {
+   "id": "stuck",
+   "he": "5 הרצות תקועות, הוותיקה מ-07.12: התראת כשל, בדיקת האתר החי, הפרסום האוטומטי לפייסבוק ואינסטגרם, שומר הדשבורד, דופק משרד התחבורה"
+  }
+ ],
+ "unread": [],
+ "row": ""
+}

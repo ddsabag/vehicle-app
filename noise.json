@@ -1,0 +1,41 @@
+{
+ "at": "2026-12-20T07:32:04.295Z",
+ "by": "claude-sonnet-5-5",
+ "suggestions": [
+  {
+   "about": "truth:deep",
+   "change": "Treat the 12-18 loud, 12-18 deduped, 12-19 remind and 12-19 summary alerts as one episode. Send one loud alert and then a single quiet update on how it ended. Drop the remind while nothing has changed.",
+   "why": "The same key hit him 4 times in 2 days at different levels (day loud, deduped, remind loud, summary queued) and is still open since 12-18."
+  },
+  {
+   "about": "seo:daily",
+   "change": "Send one rolling daily line in the morning ledger, not a new queued item each time. Close the previous entry when a new one arrives.",
+   "why": "It was queued 7 times in the week, 2-3 times on some days (12-16, 12-17), and the open entry has been there since 12-16 with no change."
+  },
+  {
+   "about": "catalog:info and recalls:info",
+   "change": "Merge them into one morning info line, and close the older entry each time a new one arrives.",
+   "why": "They fire together at the same minute (12-15 06:48, 12-17 11:28). catalog:info repeated 5 times and is still open."
+  },
+  {
+   "about": "ministry:pulse",
+   "change": "Keep a night failure at summary level if the bot fixes it within an hour. Page only if the fix fails. Send one combined line: failed at 23:28, fixed at 00:31.",
+   "why": "It failed at night and fixed itself an hour later, so the night alert was not needed and the failure and fix came as two separate alerts."
+  },
+  {
+   "about": "Open items: stl:update, copy, walk, comp, infra-branches, mag:launch, ceo:weekly",
+   "change": "Auto-close summary items older than 7 days, or roll them into one weekly 'still open' line. For ceo:weekly:2026-11-29 and comp:2026-12 (day level), ask once whether they still need action.",
+   "why": "17 items are open, some since 11-29, with no run or reminder showing any change. Old dated keys like stl:update:2026-11-29 clutter the ledger."
+  },
+  {
+   "about": "ceo:weekly",
+   "change": "Close the previous week's ceo:weekly when the new one is sent, and use summary level instead of day/loud unless a decision is needed.",
+   "why": "The 12-13 report rang loud as FYI, and the 11-29 and 12-13 reports are both still open."
+  },
+  {
+   "about": "wf:Site smoke test (after deploy)",
+   "change": "Add a closing line on how the failure ended (passed on rerun or still failing). Let the bot rerun the test once before alerting.",
+   "why": "The 12-15 failure was sent quietly with no follow-up, so Dudu cannot tell whether the site recovered."
+  }
+ ]
+}
