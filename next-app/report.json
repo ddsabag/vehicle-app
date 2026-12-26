@@ -1,0 +1,42 @@
+{
+ "v": 5,
+ "at": "2026-12-24T07:10:16.165Z",
+ "source": "app",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51532122013",
+ "code": "77821f24097f.02616ab56e1c",
+ "mode": "batch",
+ "counts": {
+  "shots": 77,
+  "kept": 0,
+  "first": 77,
+  "second": 1,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 25,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 1,
+  "misreads": 3
+ },
+ "month": {
+  "first": 853,
+  "second": 34,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "api31/360-f130__light__home__tour-home",
+   "claim": "The typed plate digits are a muted olive-yellow on the yellow plate background, so they are hard to read compared with the rest of the screen.",
+   "why": "The input is empty and 76-543-21 is its placeholder, which is meant to be dimmer than typed text. The digits are still legible, so this is not a defect."
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,54 @@
+{
+ "v": 5,
+ "at": "2026-12-26T07:47:55.153Z",
+ "source": "app",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51890750714",
+ "code": "a4ad93d33c57.02616ab56e1c",
+ "mode": "batch",
+ "counts": {
+  "shots": 78,
+  "kept": 69,
+  "first": 9,
+  "second": 1,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 31,
+  "errors": 0,
+  "findings": 1,
+  "new": 0,
+  "rejected": 1,
+  "misreads": 2
+ },
+ "month": {
+  "first": 1265,
+  "second": 57,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [
+  {
+   "shot": "api35/411-f200__light__car__check-check",
+   "kind": "cut_text",
+   "part": 1,
+   "where": "top app bar, yellow plate chip right of the share button",
+   "text": "12-345-67",
+   "what": "The plate text \"12-345-67\" is wider than its yellow box: the final digit \"7\" extends past the right border of the chip, so it is drawn over the border and outside the yellow fill.",
+   "severity": "medium",
+   "since": "2026-12-25",
+   "new": false
+  }
+ ],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "api31/411-extra__auto-light",
+   "claim": "The attribution sentence is cut off by the bottom navigation bar; its line is partly hidden under the tab bar, so the sentence is clipped and cannot be read in ",
+   "why": "The page scrolls, and content running under the fixed bottom bar, even mid-sentence, is expected scrolling behaviour and not a defect."
+  }
+ ],
+ "errors": []
+}

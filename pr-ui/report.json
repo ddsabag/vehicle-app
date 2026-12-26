@@ -1,0 +1,52 @@
+{
+ "v": 5,
+ "at": "2026-12-22T15:49:43.014Z",
+ "source": "ui",
+ "dir": "pr-ui",
+ "pr": "146",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51093601454",
+ "code": "e102ad1ef05a",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 249,
+  "main": 245,
+  "first": 135,
+  "second": 1,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 187,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 2,
+  "misreads": 19,
+  "left": 0
+ },
+ "month": {
+  "first": 515,
+  "second": 2,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400,
+   "prFirst": 420
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-ask-above-buy-390-dark",
+   "claim": "The toast notification sits on top of the bulleted question list, covering the end of the first bullet (the text ending in 'קולה?' is partly hidden behind it) a",
+   "why": "A toast is a temporary floating message fixed to the screen. Content that scrolls under a fixed element is not a defect, and the toast disappears on its own."
+  },
+  {
+   "shot": "screen-cars-empty-320-dark",
+   "claim": "The word \"עד\" (until) is wrong here. The intended phrase is \"עוד לא שמרתם רכב\" (you have not saved a car yet), so the ו is missing.",
+   "why": "The heading is clearly legible and reads \"עוד לא שמרתם רכב\", a correct phrase, so there is no typo."
+  }
+ ],
+ "errors": []
+}

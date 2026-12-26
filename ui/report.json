@@ -1,0 +1,62 @@
+{
+ "v": 5,
+ "at": "2026-12-26T08:37:43.559Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51897054091",
+ "code": "a4ad93d33c57",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 0,
+  "first": 0,
+  "second": 0,
+  "waitingFirst": 384,
+  "waitingSecond": 0,
+  "unsure": 154,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 5,
+  "misreads": 25
+ },
+ "month": {
+  "first": 4000,
+  "second": 27,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-ask-above-buy-320-dark",
+   "claim": "A white speech bubble sits on top of the bullet text beneath it, hiding the line of text that starts with \"על\" (partly visible as \"על הסול לזה\"), so that text c",
+   "why": "This is a temporary toast, the kind of floating element that sits on top of scrolling content. It is not a defect, and the covered text continues on the page and can be read after the toast goes away."
+  },
+  {
+   "shot": "buy-ask-above-buy-390-dark",
+   "claim": "The toast notification covers the first question bullets ('עד מ...' and 'אפשר...') so their words are hidden behind it; the toast sits over scrolling content ra",
+   "why": "The toast is a temporary floating notification (a snackbar) drawn over the content on purpose. It is a fixed element over scrolling content, and the hidden words are not a defect."
+  },
+  {
+   "shot": "buy-ask-above-overview-390-dark",
+   "claim": "A toast message sits over the collapsed card below the two warning cards, covering its text and icon; the card's words are hidden behind the toast.",
+   "why": "The toast is a temporary floating message drawn over scrolling content, which is expected behaviour and not a defect. The card is still partly visible, with its chevron on the left and its info icon o"
+  },
+  {
+   "shot": "buy-km-low-overview-390-dark",
+   "claim": "The toast 'נשמר ברכבים שלי, בסינון לקנייה' covers the right part of the date shown in the card below (the date is cut so only '12/2025' is visible behind the to",
+   "why": "The toast is a temporary floating message, drawn on purpose over content that scrolls beneath it. The hidden label and date are not cut by their own box, so this is not a defect."
+  },
+  {
+   "shot": "screen-cars-empty-320-dark",
+   "claim": "The word \"עד\" (until) is wrong here. The intended phrase is \"עוד לא שמרתם רכב\" (you have not saved a car yet), so the ו is missing.",
+   "why": "The heading is clearly legible and reads \"עוד לא שמרתם רכב\", a correct phrase, so there is no typo."
+  }
+ ],
+ "errors": []
+}
