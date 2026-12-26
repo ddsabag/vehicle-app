@@ -40,7 +40,7 @@ input,select,textarea{font:inherit;font-weight:400;color:var(--fg);background:va
 input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:1px}
 textarea{min-height:92px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:520px){.two{grid-template-columns:1fr}}
-.chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;font-size:.875rem;color:var(--muted)}.chk input{width:auto;margin-top:5px}
+.chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;font-size:.875rem;color:var(--muted)}.chk input{width:auto;margin-top:5px}.chk a{color:var(--ac)}
 button{font:inherit;font-weight:700;color:#fff;background:var(--ac);border:0;border-radius:10px;padding:13px 20px;cursor:pointer}
 @media (prefers-color-scheme:dark){button{color:#0e121a}}
 button:disabled{opacity:.6;cursor:default}
@@ -51,7 +51,7 @@ footer{font-size:.875rem;color:var(--muted)}footer a,.muted a{color:inherit}
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן הראשי</a><style>.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:10;background:#fff;color:#151a24;border:2px solid #2457c5;border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}.skip:focus{top:8px}</style>
-<style>header.top{background:linear-gradient(180deg,#e2ecfd,#ffffff);border-bottom:1px solid #e3e7ee}header.top .in{max-width:720px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}header.top .brand{display:flex;align-items:center;gap:10px;color:#151a24;text-decoration:none}header.top img{border-radius:22%}header.top .nm{display:flex;flex-direction:column;line-height:1.15}header.top b{font-size:1.375rem;font-weight:800}header.top small{font-size:.8125rem;font-weight:700;color:#5d6676}header.top .chk{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;background:#2457c5;color:#ffffff;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.875rem;text-decoration:none;white-space:nowrap}header.top a:focus-visible{outline:3px solid #2457c5;outline-offset:2px}
+<style>header.top{background:linear-gradient(180deg,#e2ecfd,#ffffff);border-bottom:1px solid #e3e7ee}header.top .in{max-width:720px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}header.top .brand{flex:1 1 9rem;min-width:0;display:flex;align-items:center;gap:10px;color:#151a24;text-decoration:none}header.top img{border-radius:22%}header.top .nm{display:flex;flex-direction:column;line-height:1.15}header.top b{font-size:1.375rem;font-weight:800}header.top small{font-size:.8125rem;font-weight:700;color:#5d6676}header.top .chk{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;background:#2457c5;color:#ffffff;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.875rem;text-decoration:none;white-space:nowrap}header.top a:focus-visible{outline:3px solid #2457c5;outline-offset:2px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) header.top{background:linear-gradient(180deg,#182338,#121722);border-color:#2b3444}:root:not([data-theme="light"]) header.top .brand{color:#ffffff}:root:not([data-theme="light"]) header.top small{color:#8d98ad}:root:not([data-theme="light"]) header.top a:focus-visible{outline-color:#7ea3f2}}
 :root[data-theme="dark"] header.top{background:linear-gradient(180deg,#182338,#121722);border-color:#2b3444}:root[data-theme="dark"] header.top .brand{color:#ffffff}:root[data-theme="dark"] header.top small{color:#8d98ad}:root[data-theme="dark"] header.top a:focus-visible{outline-color:#7ea3f2}</style><header class="top"><div class="in"><a class="brand" href="/"><img src="/icon-512.png" alt="" width="44" height="44"><span class="nm"><b>לוחית</b><small>בדיקת רכב לפי מספר רישוי</small></span></a><a class="chk" href="/">לבדיקת רכב</a></div></header>
 <main id="main" tabindex="-1">
@@ -88,7 +88,7 @@ footer{font-size:.875rem;color:var(--muted)}footer a,.muted a{color:inherit}
       </label>
       <label>במה נוכל לעזור <small>(לא חובה)</small><textarea name="notes" maxlength="600"></textarea></label>
       <div class="hp" aria-hidden="true"><label>אל תמלאו שדה זה<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-      <label class="chk"><input type="checkbox" name="consent" required> אני מאשר/ת ליצור איתי קשר בנוגע לפנייה זו. הפרטים ישמשו רק לכך, ולא יצורפו לרשימת הדיוור של המגזין. <a href="/privacy.html">מדיניות הפרטיות</a></label>
+      <label class="chk"><input type="checkbox" name="consent" required> <span>אני מאשר/ת ליצור איתי קשר בנוגע לפנייה זו. הפרטים ישמשו רק לכך, ולא יצורפו לרשימת הדיוור של המגזין. <a href="/privacy.html">מדיניות הפרטיות</a></span></label>
       <button type="submit">הצטרפות לרשימה</button>
       <p class="st" id="st" role="status" aria-live="polite"></p>
     </form>

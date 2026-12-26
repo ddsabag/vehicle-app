@@ -44,5 +44,19 @@ for (let i = 0; i < 1000; i++) {
   plates += m.size; const txt = out.join("\n"); bytes += txt.length;
   writeFileSync(`${OUT}/o/${key}.txt`, txt);
 }
-writeFileSync(OUT + "/meta.json", JSON.stringify({ updated: new Date().toISOString(), rows: n - 1, plates, types }));
+// the ministry's licence lets anyone copy the file and asks that its source is named (24.12.2026): in meta.json, and in a README for whoever opens the branch
+const SOURCE = { source: "משרד התחבורה והבטיחות בדרכים, data.gov.il", file: `https://data.gov.il/dataset/${PKG}/resource/${ID}`, licence: "https://data.gov.il/he/terms-of-use" };
+writeFileSync(OUT + "/meta.json", JSON.stringify({ updated: new Date().toISOString(), rows: n - 1, plates, types, ...SOURCE }));
+writeFileSync(OUT + "/README.md", `# own-data
+
+A daily copy of one open file of the Israeli Ministry of Transport and Road Safety: the ownership history of vehicles.
+
+- מקור המידע: ${SOURCE.source}
+- The file: ${SOURCE.file}
+- Licence: ${SOURCE.licence} (copying is allowed when the source is named)
+- What is in it: the vehicle's number, the month of each change of ownership and the kind of owner (private, dealer, leasing, rental, company), as the ministry publishes them. No names and nothing from any other source.
+- Why it is here: the app reads one small file of it, only when the ministry's own service gives no answer.
+
+Built by \`.github/workflows/own-data.yml\` of the main branch. It is not an official copy, and this project is not connected with the ministry.
+`);
 console.log(JSON.stringify({ lines: n, bad, plates, types, bytes, mb: Math.round(bytes / 1048576) }));

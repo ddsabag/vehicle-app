@@ -5,17 +5,18 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * The page's settlement matching (stlCompile and settlementsFor in index.html), for the daily check that runs without the page.
  * The car is the page's own summary of it (stlCar in index.html: normalised maker and model, year, colour, fuel, trim text, engine
- * size, the maker's name with its country), so both sides read the same values. A car the page never matches (off the road, a personal
+ * size, the maker's name with its country, the month it went on the road), so both sides read the same values. A car the page never matches (off the road, a personal
  * import) has no summary. An entry with a pattern that does not compile is left out, never the whole list.
  * Keep in step with index.html: .github/scripts/stl-parity.mjs runs both on every entry whenever the list or this file changes.
  */
 final class SettlementMatch {
-    private static final Pattern DAY = Pattern.compile("^\\d{4}-\\d\\d-\\d\\d$");
+    private static final Pattern DAY = Pattern.compile("^\\d{4}-\\d\\d-\\d\\d$"), MONTH = Pattern.compile("^(\\d{4})-?(\\d{1,2})");
 
     static final class Entry {
         final String id, title, until;
@@ -102,10 +103,21 @@ final class SettlementMatch {
             if (s.made != null && !made.isEmpty() && !s.made.matcher(made).find()) continue;   // a car saved without the maker's name passes
             if (s.txt != null && !s.txt.matcher(txt).find()) continue;
             if (s.cc != null && !(cc != 0 && !Double.isNaN(cc) ? cc >= s.cc[0] && cc <= s.cc[1] : s.ccAny)) continue;   // no engine size passes only with ccAny
-            if (s.age != 0 && !(y >= year - s.age)) continue;
+            if (s.age != 0 && !young(str(car, "on"), y, s.age, today, year)) continue;
             out.add(s);
         }
         return out;
+    }
+
+    /** stlYoung in index.html: at most n years since the month the car went on the road; whole years from its model year when that month is missing */
+    private static boolean young(String road, double y, double n, String today, int year) {
+        Matcher r = MONTH.matcher(road);
+        if (r.find()) {
+            int ry = Integer.parseInt(r.group(1)), rm = Integer.parseInt(r.group(2));
+            if (ry >= y - 1 && rm >= 1 && rm <= 12)
+                return (Integer.parseInt(today.substring(0, 4)) - ry) * 12 + Integer.parseInt(today.substring(5, 7)) - rm <= n * 12;
+        }
+        return y >= year - n;
     }
 
     private static Pattern rx(String s, int flags) {

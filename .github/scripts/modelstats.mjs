@@ -4,6 +4,7 @@
 // value-table.mjs left in out/val.json before it; without that file the published ones stay.
 // A failed or short scan, or a big drop against the published modelstats.json, writes nothing and exits 1 (SKIP_GATE=1 writes anyway).
 import fs from "node:fs";
+import {loadNames} from "./value-table.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const ID = {
   active: "053cea08-09bc-40ec-8f7a-156f0677aff3", cancel: ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"],
@@ -78,11 +79,16 @@ const rc = new Set();
 try { log("recall: " + await scan(ID.recall, "MISPAR_RECHEV", rows => { for (const r of rows) rc.add(Number(r.MISPAR_RECHEV)); })); } catch (e) { log("recall FAILED " + e.message); failed.push("recall"); }
 for (const p of rc) { const i = plate.get(p); if (i !== undefined) cohorts[i].rec++; }
 
-// output: models with >= 500 active cars, cohorts with >= 100
-const models = {};
-for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name, total: 0, y: {}}); m.total += c.n; if (c.n >= 100 || c.c >= 100) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
-const keep = Object.fromEntries(Object.entries(models).filter(([, m]) => m.total >= 500 && Object.keys(m.y).length));
-const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep};
+// output: every spelling (50+ active cars) of a model that has 500 of them, by the app's own folding (A3 and AUDI A3 are one), and model years of 10+ cars.
+// Until 1/2027 a spelling needed 500 cars and a year 100, and 25 model pages missed 5% of their cars or more
+const models = {}, makers = {};
+// every car of a maker's code, also of the names left out below: the brand pages say how many cars of the brand there are
+for (const c of cohorts) { const t = (makers[c.cd] ||= ["", 0, 0]); t[0] ||= c.name; t[1] += c.n; t[2] += c.c; }
+for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name, total: 0, y: {}}); m.total += c.n; if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
+const base = loadNames().base, famOf = k => { const i = k.indexOf("|"); return ((makers[k.slice(0, i)] || [])[0] || k).split(/[\s-]/)[0] + "|" + base(k.slice(i + 1)); }, fam = new Map();
+for (const [k, m] of Object.entries(models)) fam.set(famOf(k), (fam.get(famOf(k)) || 0) + m.total);
+const keep = Object.fromEntries(Object.entries(models).filter(([k, m]) => (m.total >= 500 || m.total >= 50 && fam.get(famOf(k)) >= 500) && Object.keys(m.y).length));
+const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, mk: makers};
 
 // sanity gate, as catalog-build.mjs does: a failed stage left zeros or nulls (0 open recalls for every model in the app, the model pages and the magazine).
 // Compared with the published file by column name. Thresholds are loose on purpose: between the published versions (2026-10-05, 10-06, 10-15)
