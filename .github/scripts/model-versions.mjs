@@ -112,11 +112,12 @@ export const sameOf = (m, base, labelOf) => sameNames(Object.entries(m).map(([k,
 
 /* the registers of struck-off vehicles hold every kind of vehicle, and the register that the pages count on the road holds private and commercial cars up to 3,500 kg.
    A struck-off vehicle stands beside them only when it could have stood in that register: kinds (sug_rechev_cd) 100 to 399 without the taxis (120 to 124 and 150), and
-   640, a private minibus. Taxis and public buses have a register of their own, and a taxi's number does not end when the car does: one that is sold for private use
-   gets a new number, and the old one is struck off. On 27.12.2026 28,293 of the 73,095 struck-off taxis stood in the registers of private cars under another number
-   (three of every four that are ten years old or less), and 2,925 of 1,385,516 private cars. Until then half of the "scrapped" Octavias were taxis, and most of them drove.
+   640, a private minibus. The taxis and the public buses have a register of their own, and a taxi's number does not end when the car does: one that is sold for private
+   use gets a new number, and the old one is struck off. On 27.12.2026 28,293 of the 73,095 struck-off taxis stood in the registers of private cars under another number
+   (three of every four that are ten years old or less), and 2,925 of 1,385,516 private cars. Until then half of the "scrapped" Octavias were taxis, and most of them
+   drove, and the brands' totals held trucks, buses and motorcycles too: Volvo 38,054 struck-off "cars" of which 18,990 were cars.
    kind, kg: as the register writes them, numbers or text; a commercial car with no weight is counted */
-export const isCar = (kind, kg) => { const k = Number(String(kind ?? "").trim()) || 0; return k === 640 || k >= 100 && k < 400 && !(k >= 120 && k < 130) && k !== 150 && !(k >= 200 && Number(String(kg ?? "").trim()) > 3500); };
+export const isCar = (kind, kg) => { const k = Number(String(kind ?? "").trim()) || 0, small = !(Number(String(kg ?? "").trim()) > 3500); return k >= 100 && k < 200 && !(k >= 120 && k < 130) && k !== 150 || (k >= 200 && k < 400 || k === 640) && small; };
 
 function selftest() {
   const fail = m => { console.log("selftest FAILED " + m); process.exit(1); };
@@ -147,7 +148,7 @@ function selftest() {
     ...L("ג'יפ", "GRAND CHEROKEE", "GRAND CHEROKE L"), ...L("קרייזלר", "GRAND CHEROKE L", "JEEP GRAND CHER"), ...L("אופל", "ASTRA", "BERLINA"), ...L("פיאט", "BERLINA")], base);
   if (JSON.stringify(same) !== '{"FABIASPACE":"FABIA","GRANDCHEROKEL":"GRAND CHEROKEE","JEEPGRANDCHER":"GRAND CHEROKEE","SPACEBACK":"RAPID","TOCSON":"TUCSON"}') fail("the car page's table: " + JSON.stringify(same));
   // kinds of vehicles: private, commercial and a private minibus are cars; a taxi, a public bus, a truck over 3,500 kg, a motorcycle, a trailer, a tractor and a row with no kind are not
-  for (const [kind, kg, want] of [[112, 1500, true], ["0112", "", true], [341, 2800, true], [212, "3500", true], [214, 7500, false], [204, null, true], [640, 5000, true], [121, 1700, false], ["124", 0, false], [150, 3000, false],
+  for (const [kind, kg, want] of [[112, 1500, true], ["0112", "", true], [341, 2800, true], [212, "3500", true], [214, 7500, false], [204, null, true], [640, 3500, true], [640, 5000, false], [174, 5000, true], [121, 1700, false], ["124", 0, false], [150, 3000, false],
     [622, 5000, false], [611, 18000, false], [10, 200, false], ["", 1500, false], [null, null, false], [430, 750, false], [810, 3000, false]]) if (isCar(kind, kg) !== want) fail(`kind ${kind} of ${kg} kg is ${want ? "" : "not "}a car`);
   console.log("selftest ok");
 }
