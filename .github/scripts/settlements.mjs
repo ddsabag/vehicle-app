@@ -322,7 +322,8 @@ function selftest(){
     ok(has("honda-oil", "הונדה", civic) && !has("honda-oil-typer", "הונדה", civic), "a Civic 1.5 takes honda-oil only");
   }
   if (live("audi-etron")) ok(has("audi-etron", "אאודי", {kinuy_mishari: "ETRON", shnat_yitzur: 2020}) && !has("audi-etron", "אאודי", {kinuy_mishari: "E-TRON GT", shnat_yitzur: 2021}) && !has("audi-etron", "אאודי", {kinuy_mishari: "20I VALVETRONIC", shnat_yitzur: 2020}), "e-tron: not the GT, not a 20I VALVETRONIC engine name");
-  if (live("mazda-screen")) for (const k of ["MAZDA 3", "MAZDA3", "MAZDA3-SPORT", "MAZDA3 SPORT", "MAZDA 3 SPORT"]) ok(has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2018}) && !has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2016}), `mazda-screen reads "${k}" as a Mazda 3 (2017 on)`);
+  if (live("mazda-screen")) { for (const k of ["MAZDA 3", "MAZDA3", "MAZDA3-SPORT", "MAZDA3 SPORT", "MAZDA 3 SPORT"]) ok(!has("mazda-screen", "מזדה", {kinuy_mishari: k, shnat_yitzur: 2022}), `mazda-screen reads "${k}" as a Mazda 3, which is no longer in it`);
+    ok(has("mazda-screen", "מזדה", {kinuy_mishari: "CX-3", shnat_yitzur: 2022}) && !has("mazda-screen", "מזדה", {kinuy_mishari: "CX-3", shnat_yitzur: 2018}), "mazda-screen: a CX-3 of 2022, not one past its six years"); }
   if (live("kia-sport-lamp")) ok(has("kia-sport-lamp", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2017, tozeret_nm: "קיה סלובקיה"}) && !has("kia-sport-lamp", "קיה", {kinuy_mishari: "SPORTAGE", shnat_yitzur: 2017, tozeret_nm: "קיה ד. קוריאה"}), "kia-sport-lamp: a Sportage built in Slovakia only");
   if (live("sub-cvt")) ok(!has("sub-cvt", "סובארו", {kinuy_mishari: "FORESTER", shnat_yitzur: 2012}), "sub-cvt: a 2012 Subaru is past the 10 years");
   const rows = [["מאזדה יפן", "CX-5", 2017, 2026], ["מאזדה יפן", "CX-50", 2023, 2026], ["מאזדה יפן", "CX-30", 2020, 2026], ["יונדאי קוריאה", "I30", 2010, 2020], ["ב.מ.וו גרמניה", "X5 3.0D", 2008, 2012], ["מאזדה יפן", "מאזדה 323", 1995, 2003]];
