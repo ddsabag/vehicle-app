@@ -5,7 +5,7 @@
   "customDimensions": [
     { "parameterName": "efile", "description": "js_error: where the failing script lives (own, site, lib, x, none), never a URL (product 5.11)" },
     { "parameterName": "uacl", "description": "js_error: browser class (fb, fb_lite, messenger, ig, tiktok, and_wv, ios_wv, ios_safari, ios_app, android, desktop), never the user agent (product 5.11)" },
-    { "parameterName": "kind", "description": "car_lookup, lookup_failed, share, search_no_result, link_landing, plate_try (typed, empty, length): what kind (weekly report, /live)" },
+    { "parameterName": "kind", "description": "car_lookup, lookup_failed, share, share_open (cmp: a comparison; none: a report), share_other (app, market, bulk), compare_view, compare_save, search_no_result, link_landing, plate_try (typed, empty, length): what kind (weekly report, /live)" },
     { "parameterName": "dur", "description": "car_lookup, lookup_failed: duration bucket (weekly report)" },
     { "parameterName": "partial", "description": "car_lookup: 1 when a source failed (weekly report)" },
     { "parameterName": "make", "description": "car_lookup: brand, never the plate (weekly report)" },

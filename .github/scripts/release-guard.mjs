@@ -126,7 +126,7 @@ export function queries(start, end) {
   };
 }
 // the save paths in plain words (customEvent:from of car_save and car_unsave; the save button on a car sends its tab's name)
-const PATHS = { add: 'ה-"+" ברשימת הרכבים', file: "תיק הרכב", buy_ask: "המחיר המבוקש בלשונית הקנייה", menu: "תפריט הרכב", home: "כפתור השמירה" };
+const PATHS = { add: 'ה-"+" ברשימת הרכבים', file: "תיק הרכב", buy_ask: "המחיר המבוקש בלשונית הקנייה", menu: "תפריט הרכב", home: "כפתור השמירה", end: "הכפתור בסוף הדף", buy_end: "הכפתור בסוף לשונית הקנייה" };
 const TAB_HE = { overview: "סקירה", recalls: "ריקולים", buy: "קנייה", specs: "מפרט", maint: "טיפולים" };
 const pathHe = f => PATHS[f] || (TAB_HE[f] ? `כפתור השמירה בלשונית "${TAB_HE[f]}"` : `"${f}"`);
 // tabs a newer UI removed or made rare, by the version that did it: against a base from before that version their saves stop by design

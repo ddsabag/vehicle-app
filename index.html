@@ -11141,7 +11141,7 @@ function shareMarket(){
   if (!MK_LAST) return; const {M, P} = MK_LAST, total = sumM(M.months, P.ms), ch = chgOf(total, P.prevMs.length ? sumM(M.months, P.prevMs) : 0);
   const best = (o, name) => Object.entries(o).map(([k, v]) => [k, sumM(v, P.ms)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => name(x[0])).join(", "), when = mkWhen(P);
   const text = `שוק הרכב בישראל: ${fmtN(total)} רכבים פרטיים חדשים נמסרו ${when}${ch ? `, ${Math.abs(ch)}% ${ch > 0 ? "יותר" : "פחות"} מאשתקד` : ""}.\nהיצרנים המובילים: ${best(M.makers, mkMake)}\nהדגמים המובילים: ${best(M.models, mkModelName)}\n\nכל הנתונים בלוחית:\n${shareLink("", "market")}#market`;
-  track("share", {kind: "market"}); sendText("שוק הרכב", text, "ההודעה");
+  track("share_other", {kind: "market"}); sendText("שוק הרכב", text, "ההודעה");   // "share" counts a car's report or a comparison, as it always did
 }
 function marketCsv(){
   if (!MK_LAST) return; const {M, P} = MK_LAST, q = x => `"${String(x).replace(/"/g, '""')}"`;
@@ -11608,7 +11608,7 @@ async function checklistPdf(btn){
 }
 /* «שיתוף» of a list is its table as a PDF, with the business's own head when one is set */
 async function bulkPdf(){
-  track("share", {kind: "bulk"});
+  track("share_other", {kind: "bulk"});
   const t = setTimeout(() => toast("הקובץ בהכנה…"), 350);
   try {
     const b = bizProfile(), has = !!b.name, today = dmy(Date.now()), y = window.scrollY, el = document.createElement("div"); el.className = "report p-many";
@@ -11986,10 +11986,10 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape") { if (!hel
 $("#clearRecent").addEventListener("click", () => { const was = store.get("recentPlates"), more = ["recentNames", "recentPaint", "recentArt"].map(k => [k, localStorage.getItem(k)]); store.set("recentPlates", []); more.forEach(([k]) => localStorage.removeItem(k)); refreshView(); snack("היסטוריית החיפושים נמחקה", "ביטול", () => { store.set("recentPlates", was); more.forEach(([k, v]) => { if (v) localStorage.setItem(k, v); }); refreshView(); }); });
 $("#clearSaved").addEventListener("click", () => { const was = store.get("savedVehicles"); if (!was.length) { toast("אין רכבים ברשימת הרכבים שלי"); return; } store.set("savedVehicles", []); refreshView(); snack("הרכבים שלי נמחקו", "ביטול", () => { store.set("savedVehicles", was); refreshView(); }); });
 $("#ver").textContent = APP_VERSION;
-// telling a friend about the app, and rating it: the two standard rows a person looks for here (design pass 23.12). share {kind: app}, link_out {kind: rate}
+// telling a friend about the app, and rating it: the two standard rows a person looks for here (design pass 23.12). share_other {kind: app}, link_out {kind: rate}
 $("#shareApp").addEventListener("click", () => {
   const text = `לוחית: בדיקת רכב לפי מספר הלוחית, בחינם. ריקולים, בעלויות, טסט והערכת שווי, מהמאגרים של משרד התחבורה.\n${shareLink("", "app")}`;
-  track("share", {kind: "app"}); sendText("לוחית", text, "ההודעה");
+  track("share_other", {kind: "app"}); sendText("לוחית", text, "ההודעה");
 });
 if (window.AndroidApp) { $("#rateApp").hidden = false; $("#rateApp").addEventListener("click", () => { track("link_out", {kind: "rate"}); openExternal(PLAY_URL); }); }
 /* in-app update (Google Play installs only): one quiet offer per version, plus a manual check in settings */
