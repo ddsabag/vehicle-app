@@ -12,19 +12,22 @@ const ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3", GONE = {"2016 on": "851ec
 const wait = ms => new Promise(r => setTimeout(r, ms)), up = v => String(v ?? "").trim().toUpperCase();
 async function call(p) { for (let i = 1; i <= 8; i++) { try { const j = await (await fetch(U + "?" + new URLSearchParams(p), {signal: AbortSignal.timeout(120000)})).json(); if (j.success) return j.result; } catch {} await wait(3000 * i); } throw new Error("no answer " + JSON.stringify(p).slice(0, 90)); }
 async function all(id, fields, f) { let n = 0; for (;;) { const r = (await call({resource_id: id, limit: String(PAGE), offset: String(n), sort: "_id", fields})).records; r.forEach(f); n += r.length; if (r.length < PAGE && !(await call({resource_id: id, limit: "1", offset: String(n), sort: "_id", fields: "_id"})).records.length) return n; } }
+// 27.12.2026: private and commercial cars alone. The pages tell them by the CODE of the kind (isCar in model-versions.mjs); here by the WORDS the register writes for it, so the two share no key
+const CARS = /^(פרטי|משא|מרכב אחוד|אמבולנס|רכב מדברי|רכב סיור|סיור|אוטובוס זעיר פרטי)/, LIGHT = /^(משא|מרכב אחוד|אמבולנס|אוטובוס זעיר פרטי)/, isCarByWords = r => { const w = String(r.sug_rechev_nm ?? "").trim(); return CARS.test(w) && !(LIGHT.test(w) && Number(r.mishkal_kolel) > 3500); };
 const memo = new Map(), label = nm => { if (!memo.has(nm)) { let l = ""; try { l = brandLabel(makeOf(nm.replace(/-/g, " ")));   // the old registers write the maker and its country with a hyphen («דייהטסו-יפן»)
    } catch {} memo.set(nm, l); } return memo.get(nm); };
 const cnt = new Map(), once = new Map(), seen = new Map(), forms = {}, info = [];   // key "label|NAME|year" => rows per register; plate => its key
 for (const [reg, id] of Object.entries(GONE)) {
   const fields = (await call({resource_id: id, limit: "0"})).fields.map(x => x.id); console.log(reg, "columns:", fields.join(" "));
-  const want = ["mispar_rechev", "tozeret_cd", "tozeret_nm", "kinuy_mishari", "shnat_yitzur"].filter(x => fields.includes(x)); let noName = 0, twice = 0; forms[reg] = {};
+  const want = ["mispar_rechev", "tozeret_cd", "tozeret_nm", "kinuy_mishari", "shnat_yitzur", "sug_rechev_nm", "mishkal_kolel"].filter(x => fields.includes(x)); let noName = 0, twice = 0, others = 0; forms[reg] = {};
   const n = await all(id, want.join(","), r => {
+    if (!isCarByWords(r)) { others++; return; }
     const f = typeof r.tozeret_cd === "number" ? "number" : /^0\d+$/.test(String(r.tozeret_cd).trim()) ? "text with a zero" : "text"; forms[reg][f] = (forms[reg][f] || 0) + 1;
     const l = label(String(r.tozeret_nm || "").trim()); if (!l) noName++;
     const k = l + "|" + up(r.kinuy_mishari) + "|" + r.shnat_yitzur, c = cnt.get(k) || {}; c[reg] = (c[reg] || 0) + 1; cnt.set(k, c);
     const p = Number(r.mispar_rechev); if (seen.has(p)) twice++; else { seen.set(p, k); once.set(k, (once.get(k) || 0) + 1); }
   });
-  console.log(`${reg}: ${n} rows, code written as ${JSON.stringify(forms[reg])}, without a maker's name ${noName}, already in an earlier register ${twice}, ${Math.round((Date.now() - T0) / 1000)} s`);
+  console.log(`${reg}: ${n} rows, code written as ${JSON.stringify(forms[reg])}, without a maker's name ${noName}, already in an earlier register ${twice}, not a car by its words ${others}, ${Math.round((Date.now() - T0) / 1000)} s`);
 }
 let back = 0; const again = new Map();
 console.log("on the road:", await all(ACTIVE, "mispar_rechev", r => { const k = seen.get(Number(r.mispar_rechev)); if (k !== undefined) { back++; again.set(k, (again.get(k) || 0) + 1); } }), "of them also struck off once:", back, Math.round((Date.now() - T0) / 1000) + " s");
