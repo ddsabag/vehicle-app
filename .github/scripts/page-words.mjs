@@ -32,6 +32,8 @@ export const STL_WHO = "מי נכלל נקבע בתנאי ההסדר, לפעמי
 // a number written with hyphens (a plate, a range of years, a court file) stays on one line: broken at the hyphen, its second part drops to the next line and reads
 // as another number. For text that is already escaped and holds no tags
 export const oneLine = t => String(t).replace(/\d+(?:-\d+)+/g, '<span style="white-space:nowrap">$&</span>');
+// the same for a name that holds a hyphen: «ו-CC», «CX-30» and «טייפ-R» do not break after it
+export const oneName = t => String(t).replace(/[א-תA-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g, '<span style="white-space:nowrap">$&</span>');
 
 // beside the figure of all model years, the one of the years most of the model's cars on the road are of, when the two say different things (offRate in model-versions.mjs)
 export const offLate = (r, rel) => r.apart ? `ברכבים משנתון ${r.late.from} ואילך, שהם ${Math.round(r.late.share * 100)}% מהפעילים, הוא ${rel(r.late.rate).trim()}.` : "";

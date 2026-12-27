@@ -6,7 +6,8 @@ import {brandLabel, brandKey, makeOf} from "./brands.mjs";
 import {plateForm} from "./site-footer.mjs";
 import {topicTile, iconTile} from "./app-art.mjs";
 import {recallsByMaker, recallItem, recallModels} from "./model-recalls.mjs";
-import {REC_RULE, REC_COUNT, recRate, STL_WHO, PAST_CAR, offLate, OFF_LIST, oneLine, dmy} from "./page-words.mjs";
+import {REC_RULE, REC_COUNT, recRate, STL_WHO, PAST_CAR, offLate, OFF_LIST, oneLine, oneName, dmy} from "./page-words.mjs";
+import {stlCars, stlCount, stlMakers, stlState, stlUnique, stlUntil, stlVerdict, heList} from "./stl-words.mjs";   // what a card of a class-action settlement says
 import {FIRST, brandFigures, offRate, offTop} from "./model-versions.mjs";
 
 export const BRAND_SLUG = {"טויוטה": "toyota", "קיה": "kia", "מזדה": "mazda", "סקודה": "skoda", "יונדאי": "hyundai", "מיצובישי": "mitsubishi", "סיאט": "seat", "פורד": "ford", "הונדה": "honda", "ניסאן": "nissan", "סיטרואן": "citroen", "BYD": "byd", "סוזוקי": "suzuki", "פולקסווגן": "volkswagen", "סובארו": "subaru", "שברולט": "chevrolet", "JAECOO": "jaecoo", "פיג'ו": "peugeot", "טסלה": "tesla", "רנו": "renault", "גילי": "geely", "ג'ילי": "geely", "איסוזו": "isuzu", "דייהטסו": "daihatsu", "צ'רי": "chery", "דאצ'יה": "dacia", "אופל": "opel", "MG": "mg", "אאודי": "audi"};
@@ -39,56 +40,6 @@ const PLATE = {asOf: "24.12.2026", eight: 58, taxi26: 99.8,
     ["60", 2006, 2008], ["61", 2006, 2008], ["62", 2007, 2008], ["63", 2007, 2008], ["64", 2008, 2014], ["65", 2008, 2009], ["66", 2008, 2009], ["67", 2008, 2010], ["68", 2008, 2010], ["69", 2009, 2010], ["70", 2009, 2011],
     ["71", 2010, 2011], ["72", 2009, 2011], ["73", 2010, 2011], ["74", 2010, 2011], ["75", 2011, 2013], ["76", 2011, 2013], ["78", 2011, 2012], ["79", 2012, 2013], ["80", 2016, 2017], ["81", 2016, 2017], ["84", 2016, 2017],
     ["85", 2016, 2017], ["86", 2017, 2017], ["87", 2017, 2017]]};
-
-// --- class-action settlements: what a page may say about one compiled entry of settlements.json ---
-// The entries match cars by patterns (SANTAFE|ACCENT|I25); a reader gets names and model years. A Latin name with no line here is shown as it is.
-const STL_NAME = {SANTAFE: "סנטה פה", ACCENT: "אקסנט", I25: "i25", ELANTRA: "אלנטרה", I35: "i35", SONATA: "סונטה", I30: "i30", TUCSON: "טוסון", OUTLANDER: "אאוטלנדר", CEED: "סיד", SPORTAGE: "ספורטאז׳", NIRO: "נירו",
-  SORENTO: "סורנטו", FORTE: "פורטה", RIO: "ריו", AVENSIS: "אוונסיס", COROLLA: "קורולה", CAMRY: "קאמרי", LANDCRUISER: "לנד קרוזר", GS: "לקסוס GS", IS: "לקסוס IS", LS: "לקסוס LS", RX: "לקסוס RX", FORESTER: "פורסטר", LEGACY: "לגאסי",
-  OUTBACK: "אאוטבק", IMPREZA: "אימפרזה", LEVORG: "לבורג", EVOLTIS: "אבולטיס", KAMIQ: "קאמיק", SCALA: "סקאלה", OCTAVIA: "אוקטביה", SUPERB: "סופרב", KODIAQ: "קודיאק", KAROQ: "קארוק", YETI: "יטי", RAPID: "ראפיד", SPACEBACK: "ספייסבק", FABIA: "פביה",
-  CX3: "CX-3", CX5: "CX-5", CX9: "CX-9", CX30: "CX-30", MAZDA3: "מאזדה 3", MAZDA6: "מאזדה 6", SWIFT: "סוויפט", IGNIS: "איגניס", VITARA: "ויטרה", SCROSS: "אס-קרוס", CROSS: "", BALENO: "בלנו", SILVERADO: "סילברדו", SAVANA: "סוואנה",
-  CIVIC: "סיוויק", CRV: "CR-V", TYPER: "סיוויק טייפ-R", GOLF: "גולף", JETTA: "ג׳טה", PASSAT: "פאסאט", POLO: "פולו", SCIROCCO: "שירוקו", TIGUAN: "טיגואן", TOURAN: "טוראן", CADDY: "קאדי", CRAFTER: "קראפטר", LEON: "לאון", IBIZA: "איביזה", ARONA: "ארונה",
-  ATECA: "אטקה", TOLEDO: "טולדו", ALHAMBRA: "אלהמברה", KUGA: "קוגה", ETRON: "e-tron", SANDERO: "סנדרו", LOGAN: "לוגאן"};
-// entries whose pattern does not read as a list of names: the words come from the entry's own conditions
-const STL_CARS = {"honda-oil": "סיוויק ו-CR-V טורבו (2017 עד 2021), סיוויק טייפ-R (2022 עד 2023)", "mazda-screen": "מאזדה 3 (2017 עד 2018), ושאר הדגמים (2015 עד 2022) חוץ מ-CX-30 ו-CX-9",
-  "vag-tiguan-airbag": "טיגואן אולספייס (2021 עד 2023)", "fiat-500e": "500 חשמלית (2021 עד 2023)"};
-const stlNames = (src, told) => { const r = []; for (const tk of String(src || "").replace(/\(\?<?[!=][^)]*\)|\(\?:\^\|\[\^[^\]]*\]\)/g, "").replace(/[()^$]/g, "").split("|")) {
-  if (told && tk && !told(tk)) continue;
-  const n = tk in STL_NAME ? STL_NAME[tk] : /[א-ת\\.\[\]?*+{}]/.test(tk) ? "" : tk;   // a Hebrew spelling only repeats the Latin one beside it
-  if (n && !r.includes(n)) r.push(n); } return r; };
-const heList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " ו" + (/^[A-Za-z0-9]/.test(a[a.length - 1]) ? "-" : "") + a[a.length - 1];
-const yrsOf = y => !y ? "" : y[0] === y[1] ? String(y[0]) : `${y[0]} עד ${y[1]}`;
-// the first line of a settlement's card, "דגמים ושנתונים: טוסון (2015 עד 2020)": the models and model years the entry is about; the years alone when it names no model
-const srcOf = r => r && r.source !== undefined ? r.source : r;
-// An exception is told to a reader only when cars of that name are on the road. The weekly review of the settlements also leaves out a name that is one slip in the register (a Volkswagen van filed
-// as 12CILINDRI, which is a Ferrari): the car page needs it, and a reader of "all the models except 12CILINDRI" does not
-const LIST = JSON.parse(fs.readFileSync("models.json", "utf8")).rows.filter(r => r[10] > 0);
-const onRoad = mk => tk => LIST.some(r => new RegExp(mk).test(r[0]) && new RegExp(tk).test(String(r[1]).toUpperCase().replace(/[^A-Z0-9א-ת]/g, "")));
-export const stlCars = s => {
-  const parts = [], sub = s.m && s.m.length ? s.m : [{md: s.md, y: s.y}];
-  const text = STL_CARS[s.id] && (s.id !== "mazda-screen" || s.m && s.m.length) ? STL_CARS[s.id] : "";
-  if (text) parts.push(text);
-  else for (const a of sub) { const md = srcOf(a.md) || srcOf(s.md), but = md ? [] : stlNames(srcOf(a.not) || srcOf(s.not), onRoad(srcOf(s.mk))), n = md ? heList(stlNames(md)) : but.length ? "כל הדגמים" : "", y = yrsOf(a.y || s.y);
-    if (n) parts.push(n + (y ? ` (${y})` : "") + (but.length ? ` חוץ מ${/^[A-Za-z0-9]/.test(but[0]) ? "-" : ""}${heList(but)}` : "")); }
-  const years = parts.length ? "" : yrsOf(s.y);
-  return parts.length ? `דגמים${/\d{4}/.test(parts.join(" ")) ? " ושנתונים" : ""}: ${parts.join(", ")}.` : years ? `שנתונים: ${years}.` : "";
-};
-// the years of one model inside an entry, for that model's own page (key: the name as stlCompile compares it, "TIGUAN")
-export const stlYearsFor = (s, key) => {
-  const sub = (s.m || []).filter(a => a.md && new RegExp(srcOf(a.md)).test(key) && !(a.not && new RegExp(srcOf(a.not)).test(key)))[0] || (s.m || []).filter(a => !a.md && !(a.not && new RegExp(srcOf(a.not)).test(key)))[0];
-  return yrsOf(sub && sub.y || s.y);
-};
-// "until" is the day the app stops showing an entry. A page prints it only when it is a day from a notice or a ruling: while an entry waits for the
-// court it has no end date yet, and a month's first or last day is an estimate (the review writes one when the notice names none), like an entry marked est
-export const stlUntil = s => {
-  if (s.st !== "ok" || s.est) return "";
-  const [y, m, d] = String(s.until).split("-").map(Number);
-  return d === 1 || d === new Date(Date.UTC(y, m, 0)).getUTCDate() ? "" : `${d}.${m}.${y}`;
-};
-const STL_MAKER = {"מזדה": "מאזדה", "וולבו": "וולוו", "פולקסוואגן": "פולקסווגן", "שברולה": "שברולט", "במוו": "BMW", "FIAT": "פיאט", "DACIA": "דאצ'יה", "דאציה": "דאצ'יה"};   // the patterns list spellings; a card names each maker once
-export const stlMakers = s => [...new Set(s.mk.source.split("|").filter(tk => !/[\\.\[\]()?]/.test(tk)).map(tk => STL_MAKER[tk] || brandLabel(tk)))];
-// one settlement kept as two entries (another car, the same words) is one card; two tracks of one court case count as one settlement
-export const stlUnique = a => a.filter((s, i) => a.findIndex(o => o.t === s.t && o.b === s.b && o.cond === s.cond) === i);
-export const stlCount = a => new Set(a.map(s => (String(s.cond).match(/ת["״]צ\s*[\d-]+/) || [s.id])[0])).size;
 
 export function buildLanding(x) {
   const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED = "", KM_MAX = 9999, urls, lastmod, MOD, slugOf, withBrand, brandCars = () => null, MB_CSS = "", mbTiles = () => "", mbMore = t => t, mbBar = () => "", pills = a => `<p>${a.join(" ")}</p>`, artOf = () => ""} = x;
@@ -248,13 +199,13 @@ export function buildLanding(x) {
   // 6. class-action settlements, listed from the app's own data
   {
     const now = new Date();
-    const act = stlUnique(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)));
-    const okN = stlCount(act.filter(s => s.st === "ok")), waitN = stlCount(act.filter(s => s.st !== "ok"));   // only approved settlements count as active ones; pending ones are listed but not counted
+    const act0 = SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)), act = stlUnique(act0);
+    const okN = stlCount(act.filter(s => s.st === "ok" && !stlVerdict(s))), waitN = stlCount(act.filter(s => s.st !== "ok")), courtN = stlCount(act.filter(s => s.st === "ok" && stlVerdict(s)));   // only approved settlements count as active ones; pending ones, and a court's verdict, are listed and counted apart
     const rows = act.map(s => ({b: stlMakers(s).join(", "), s})).sort((a, b) => a.b.localeCompare(b.b, "he"));
     page("check/settlements/", "הסדרי פשרה לרכב: רשימה מעודכנת ובדיקה לפי מספר | לוחית", `${okN} הסדרי פשרה מאושרים של יבואני רכב בישראל, ועוד ${waitN} שממתינים לאישור: מה ההטבה, לאילו דגמים ושנתונים, ועד מתי. בודקים לפי מספר רישוי אם הסדר עשוי לחול על הרכב.`,
       [["הסדרי פשרה לרכב"]], "הסדרי פשרה לרכב",
       `<p>הסדר פשרה בתובענה ייצוגית מחייב לפעמים את היבואן לתקן את הרכב, להאריך אחריות או לתת זיכוי לבעלי דגמים מסוימים. רוב הבעלים לא יודעים שההסדר קיים. בלוחית מקלידים מספר רישוי ורואים אילו הסדרים עשויים לחול על הרכב.</p>${form("בדיקת הסדרי פשרה לפי מספר רישוי", true)}`,
-      [[`ההסדרים: ${okN} מאושרים, ${waitN} ממתינים לאישור`, `<p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} תאריך סיום מופיע רק כשהוא ידוע: בהסדר שממתין לאישור הוא עוד לא נקבע, ובחלק מההסדרים הוא תלוי ברכב עצמו.</p>${rows.map(({b, s}) => `<div class="card"><b>${esc(b)}: ${esc(s.t)}</b> <span class="muted">${s.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}${stlUntil(s) ? ` · עד ${stlUntil(s)}` : ""}</span>${stlCars(s) ? `<p style="margin:6px 0 0">${esc(stlCars(s))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(s.cond))}${s.url ? ` <a href="${esc(s.url)}" rel="noopener nofollow">לפרטים</a>` : ""}</p></div>`).join("")}`],
+      [[`ההסדרים: ${okN} מאושרים, ${waitN} ממתינים לאישור${courtN ? `, ${courtN === 1 ? "ופסק דין אחד" : `ו-${courtN} פסקי דין`}` : ""}`, `<p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} תאריך סיום מופיע רק כשהוא ידוע: בהסדר שממתין לאישור הוא עוד לא נקבע, ובחלק מההסדרים הוא תלוי ברכב עצמו.</p>${rows.map(({b, s}) => `<div class="card"><b>${esc(b)}: ${esc(s.t)}</b> <span class="muted">${stlState(s)}${stlUntil(s) ? ` · עד ${stlUntil(s)}` : ""}</span>${stlCars(s, act0) ? `<p style="margin:6px 0 0">${oneName(esc(stlCars(s, act0)))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(s.cond))}${s.url ? ` <a href="${esc(s.url)}" rel="noopener nofollow">לפרטים</a>` : ""}</p></div>`).join("")}`],
        ["מה עושים אם הסדר עשוי לחול על הרכב", "<p>פונים ליבואן או למרכז שירות מורשה עם מספר הרישוי והשלדה, ושואלים אם הרכב נכלל בהסדר. שימו לב למועד הסיום: חלק מההסדרים מוגבלים בזמן, ומי שלא פנה בתקופה מאבד את ההטבה.</p>"],
        ["עוד בדיקות", others("settlements").replace(/^<h2>[^<]*<\/h2>/, "")]],
       [["איך יודעים אם יש הסדר פשרה לרכב שלי?", "מקלידים את מספר הרישוי בלוחית ורואים אילו הסדרים עשויים לחול לפי היצרן, הדגם והשנתון. אם הרכב שלכם נכלל בהסדר בודקים מול היבואן, לפי תנאי ההסדר."],
@@ -348,7 +299,7 @@ export function buildLanding(x) {
       [[`הדגמים של ${label}`, mbMore(st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m) + mbBar(s.act, st[0].act), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m) + mbBar(s.act, st[0].act), fmt(s.act)])), st.length, "הדגמים")],
        [`${label} במספרים`, ul([`${fmt(act)} רכבים פעילים.`, off ? `${fmt(off)} רכבים משנתון ${FIRST} ואילך ירדו מהכביש סופית.` : "", fig.rate === null ? "" : `שיעור הירידה מהכביש הוא ${rel(fig.rate)} בשנתונים המקבילים. ${offLate(fig, rel)}`.trim(), recall >= 0.5 ? recRate(recall.toFixed(0)) : ""].filter(Boolean))],
        ...makerRecalls(label),
-       ...(stl.length ? [[`הסדרי פשרה שעשויים לחול על ${label}`, `<p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO}</p>` + stlUnique(stl).map(s => `<div class="card"><b>${esc(s.t)}</b> <span class="muted">${s.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlCars(s) ? `<p style="margin:6px 0 0">${esc(stlCars(s))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(s.cond))}</p></div>`).join("") + `<p><a href="${SITE}check/settlements/">כל הסדרי הפשרה</a></p>`]] : []),
+       ...(stl.length ? [[`הסדרי פשרה שעשויים לחול על ${label}`, `<p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO}</p>` + stlUnique(stl).map(s => `<div class="card"><b>${esc(s.t)}</b> <span class="muted">${stlState(s)}</span>${stlCars(s, stl, label) ? `<p style="margin:6px 0 0">${oneName(esc(stlCars(s, stl, label)))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(s.cond))}</p></div>`).join("") + `<p><a href="${SITE}check/settlements/">כל הסדרי הפשרה</a></p>`]] : []),
        ["בדיקות לפי מספר רישוי", pills(TOPICS.map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`))]],
       [[`כמה רכבים של ${label} יש בישראל?`, `לפי מאגרי משרד התחבורה${asOf}${asOf && ","} כ-${fmt(act)} רכבים פעילים${whole ? "" : " בדגמים הנפוצים"}.`],
        [`מה הדגם הנפוץ של ${label}?`, `${withBrand(st[0].m)}, עם כ-${fmt(st[0].act)} רכבים פעילים.`]], [], artOf(st[0].m));

@@ -4,7 +4,7 @@ name: SEO check
 on:
   push:
     branches: [main, next, seo-auto]
-    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/seo-check.mjs", ".github/scripts/pages.mjs", ".github/scripts/landing.mjs", ".github/scripts/brands.mjs", ".github/scripts/model-recalls.mjs", ".github/scripts/index-guard.mjs", ".github/scripts/magazine-ai.mjs", ".github/scripts/model-answers.mjs", "model-answers.json", ".github/scripts/seo-weekly.mjs", ".github/scripts/claude.mjs", ".github/workflows/seo-check.yml"]
+    paths: ["**.html", "sitemap.xml", "robots.txt", "manifest.json", "model/**", "magazine/**", "guide/**", ".github/scripts/seo-check.mjs", ".github/scripts/pages.mjs", ".github/scripts/landing.mjs", ".github/scripts/stl-words.mjs", "settlements.json", ".github/scripts/brands.mjs", ".github/scripts/model-recalls.mjs", ".github/scripts/index-guard.mjs", ".github/scripts/magazine-ai.mjs", ".github/scripts/model-answers.mjs", "model-answers.json", ".github/scripts/seo-weekly.mjs", ".github/scripts/claude.mjs", ".github/workflows/seo-check.yml"]
   pull_request:
   schedule:
     - cron: "30 5 * * 1"   # Mondays: also probe the live site

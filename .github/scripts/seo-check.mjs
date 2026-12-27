@@ -7,6 +7,7 @@ import fs0 from "node:fs";
 import path from "node:path";
 import {israelDay} from "./release-dates.mjs";
 import {WHAT_IS} from "./page-words.mjs";
+import {stlNotes, stlRead} from "./stl-words.mjs";
 const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const PAGE = argOf("--page"), AS = PAGE ? String(argOf("--as") || "").replace(/^\.\//, "") : null;
 if (PAGE && !AS) { console.error("--page needs --as <path>"); process.exit(2); }
@@ -149,6 +150,8 @@ try {
     else if (f.checkBy <= today) W(".github/dated-facts.json", `check again since ${f.checkBy}: ${f.what} (${f.where}), source ${f.source}`);
   }
 } catch (e) { E(".github/dated-facts.json", "unreadable: " + e.message); }
+// the weekly review writes the rules of the settlements without a person, and the cards on the pages tell the models from them (stl-words.mjs)
+try { for (const n of stlNotes(stlRead().items)) W("settlements.json", n); } catch (e) { E("settlements.json", "the pages cannot be built from it: " + e.message); }
 // what לוחית is, one sentence for the whole site (WHAT_IS): these pages say it to a reader, and no page, description or data block says it in other words
 { const flat = f => fs.readFileSync(f, "utf8").replace(/<\/?(a|b|bdi)\b[^>]*>/g, ""), HAND = ["llms.txt", "README.md", ".github/store-listing/full-description.txt"].filter(f => fs.existsSync(f));
   for (const f of ["index.html", "about/index.html", "terms/index.html", "magazine/about/index.html", "llms.txt"]) if (!flat(f).replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").includes(WHAT_IS)) E(f, "does not say what לוחית is (WHAT_IS in page-words.mjs)");
