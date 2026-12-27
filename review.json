@@ -1,0 +1,20 @@
+{
+ "v": 1,
+ "ran": "2026-12-27",
+ "model": "claude-opus-5-5",
+ "ok": true,
+ "why": "",
+ "removed": [],
+ "done": [
+  {
+   "ref": "c1",
+   "action": "update",
+   "id": "vag-evap-goodwill",
+   "why": "12CILINDRI הוא שם דגם של פרארי ולא של סקודה, סיאט, קופרה או פולקסווגן, ולכן כנראה הגיע לקטלוג בטעות. הכלל של vag-evap-goodwill מכסה כל דגם של יצרנים אלה בשנים 2023 עד 2026, כך שהדגם מוחרג בשדה not בלי",
+   "sources": []
+  }
+ ],
+ "held": [],
+ "searches": 1,
+ "fetches": 1
+}
