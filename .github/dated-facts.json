@@ -6,7 +6,7 @@
    "where": "TEST_PRICE in .github/scripts/landing.mjs (check/test/)",
    "source": "https://www.gov.il/he/pages/2027-licensing-institute-rates",
    "renewed": "1 June and 1 December",
-   "checked": "2026-12-24",
+   "checked": "2026-12-27",
    "checkBy": "2027-06-01"
   },
   {
@@ -14,7 +14,7 @@
    "where": "FEE_GROUPS in .github/scripts/landing.mjs (check/license-fee/)",
    "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=2",
    "renewed": "1 January",
-   "checked": "2026-12-24",
+   "checked": "2026-12-27",
    "checkBy": "2027-01-10"
   },
   {
@@ -22,7 +22,7 @@
    "where": "FEE_TABLE and FEE_SOURCE in index.html (product), and the license-fee section of .github/scripts/landing.mjs",
    "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=2",
    "renewed": "1 April",
-   "checked": "2026-12-24",
+   "checked": "2026-12-27",
    "checkBy": "2027-04-01"
   },
   {
@@ -30,7 +30,7 @@
    "where": "guide/buy-used-car/ in .github/scripts/pages.mjs",
    "source": "https://www.gov.il/he/pages/drivers-car-license-fee-boards?chapterIndex=3",
    "renewed": "1 April",
-   "checked": "2026-12-24",
+   "checked": "2026-12-27",
    "checkBy": "2027-04-01"
   },
   {

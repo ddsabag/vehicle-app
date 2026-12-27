@@ -79,6 +79,7 @@ jobs:
       - name: Page generators run
         run: |
           node .github/scripts/model-recalls.mjs selftest
+          node .github/scripts/model-count.mjs --selftest
           node .github/scripts/pages.mjs
           node .github/scripts/seo-check.mjs
   live:

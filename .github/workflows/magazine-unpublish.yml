@@ -40,15 +40,20 @@ jobs:
         env:
           SLUG: ${{ inputs.slug }}
         run: node .github/scripts/magazine-unpublish.mjs "$SLUG"
+      # the model pages list the articles that name the model, headline and all: without this build a headline taken off stayed on them until the monthly run, on 5 to 202 pages (27.12.2026)
+      - name: Recall lists for the model pages
+        run: bash .github/scripts/recall-lists.sh
+      - name: Take its headline off the other pages
+        run: node .github/scripts/pages.mjs
       - name: Practice run, what would change
         if: inputs.dry
         env:
           SLUG: ${{ inputs.slug }}
         run: |
           node .github/scripts/seo-check.mjs
-          git status --short magazine sitemap.xml | head -40
+          git status --short magazine sitemap.xml model brand check guide | head -60
           grep -q 'name="robots" content="noindex' "magazine/$SLUG/index.html" || { echo "::error::the article's page is still open to search engines"; exit 1; }
-          if grep -l "magazine/$SLUG/" sitemap.xml magazine/feed.json magazine/index.html; then echo "::error::the article is still listed in the files above"; exit 1; fi
+          if grep -rl "magazine/$SLUG/" sitemap.xml magazine/feed.json magazine/index.html index.html about brand check guide model; then echo "::error::the article is still listed in the files above"; exit 1; fi
           echo "practice run ok: nothing was pushed"
       - name: Check and push
         if: ${{ !inputs.dry }}
@@ -64,7 +69,7 @@ jobs:
           node .github/scripts/seo-check.mjs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add magazine sitemap.xml
+          git add magazine sitemap.xml model brand check guide 404.html
           git commit -m "Magazine: unpublish $SLUG (by hand)"
           git push origin HEAD:main || { git pull --rebase -q origin main && git push origin HEAD:main; }
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
