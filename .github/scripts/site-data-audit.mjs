@@ -1746,7 +1746,7 @@ function compare(c, X, P) {
     if (n) check(c, "fee.borrowed_note", exps.some(e => e ? n.includes(e + ",") : !n.includes(B)), n.includes(B) ? n.slice(n.indexOf(B), n.indexOf(B) + 70) : "(the fee's own model row)", exps.map(e => e || "(the fee's own model row)").join(" or "),
       `car ${R.sug_degem || ""}/${R.shnat_yitzur || ""}/${sp(R.ramat_gimur)}; first model row ${W0.map(w => `${w.sug_degem || ""}/${w.shnat_yitzur || ""}/${sp(w.ramat_gimur)}`).join(" | ")}`); }
   // list price and the value estimate: none for a personal import or a car off the road
-  { const card = cardOf(P, "buy", /^(שווי משוער|המחיר)$/) || {grid: [], notes: [], text: ""}, g = card.grid, sh = N(dig((g.find(x => /^(מחיר )?מחירון כחדש$/.test(x.k)) || {}).v));
+  { const card = cardOf(P, "buy", /^(שווי משוער|המחיר)$/) || {grid: [], notes: [], text: ""}, g = card.grid, sh = N(dig((g.find(x => /^((מחיר )?מחירון כחדש|מחיר כשהיה חדש)$/.test(x.k)) || {}).v));
     const cand = imp || cancelled || isNaN(N(R.shnat_yitzur)) ? [] : priceMine(ofTypeR(X.price || [], R), R), ex = [...new Set(cand.map(x => N(x.r.mehir)))];
     check(c, "price.list", ex.length ? ex.includes(sh) : !sh, sh || "(none)", ex.join(" / ") || (imp ? "(none: a personal import)" : cancelled ? "(none: off the road)" : "(none)"), `price rows for model=${(X.price || []).length}, years=${[...new Set((X.price || []).map(r => r.shnat_yitzur))].sort().join(",")}`);
     if (sh) { const note = card.notes.some(t => /^מחיר המחירון לפי/.test(t)), expN = [...new Set(cand.filter(x => N(x.r.mehir) === sh).map(x => !x.own))];
@@ -1783,9 +1783,9 @@ function compare(c, X, P) {
     if (LOOK) { const f4 = rg((P.head.facts4.find(f => /^שווי \(הערכה\)$/.test(f.k)) || {}).v); check(c, "value.fact", f4 === b, f4 || "(no fact)", b || "(no fact)", "the fact under the name beside the buy tab");
       // the bar: the range as a part of the price as new, only where it ends under that price. The page draws it from the estimate itself and I read it in whole
       // thousands, so half a thousand each way is allowed
-      const bc = cardOf(P, "buy", /^המחיר$/) || {grid: [], fig: null}, list = N(dig((bc.grid.find(x => /^(מחיר )?מחירון כחדש$/.test(x.k)) || {}).v)), [lo, hi] = b ? b.split("–").map(x => N(dig(x)) * 1000) : [0, 0];
+      const bc = cardOf(P, "buy", /^המחיר$/) || {grid: [], fig: null}, list = N(dig((bc.grid.find(x => /^((מחיר )?מחירון כחדש|מחיר כשהיה חדש)$/.test(x.k)) || {}).v)), [lo, hi] = b ? b.split("–").map(x => N(dig(x)) * 1000) : [0, 0];
       const pc = x => x / list * 100, tol = list ? 500 / list * 100 + 0.1 : 0, wrong = g => { if (!b || !list) return g ? "a bar with no range or no price" : ""; if (!g) return hi + 500 < list ? "(no bar)" : ""; if (hi - 500 >= list) return "a bar for a range that does not end under the price as new";
-        const n = N((g.t[0].match(/^כ-(\d+)% מהמחיר כחדש$/) || [])[1]), mid = pc((lo + hi) / 2); return !(Math.abs(n - mid) <= 0.5 + tol) || N(dig(g.t[1])) !== list || Math.abs(g.w[0] - Math.max(1.5, pc(lo))) > tol || Math.abs(g.w[0] + (g.w[1] || 0) - pc(hi)) > 2 * tol ? `${g.t.join(" | ")} [${g.w.join(" ")}]` : ""; };
+        const n = N((g.t[0].match(/^(?:נשארו כ-|כ-)(\d+)%(?: מהמחיר כחדש)?$/) || [])[1]), mid = pc((lo + hi) / 2); return !(Math.abs(n - mid) <= 0.5 + tol) || N(dig(g.t[1])) !== list || Math.abs(g.w[0] - Math.max(1.5, pc(lo))) > tol || Math.abs(g.w[0] + (g.w[1] || 0) - pc(hi)) > 2 * tol ? `${g.t.join(" | ")} [${g.w.join(" ")}]` : ""; };
       const bad = [wrong((row || {}).fig), wrong(bc.fig)]; check(c, "value.fig", !bad.some(Boolean), bad.map((x, i) => x && `${i ? "buy tab" : "overview"}: ${x}`).filter(Boolean).join("; "), b && list ? `about ${pc((lo + hi) / 2).toFixed(1)}% of ${list} [${pc(lo).toFixed(1)} ${pc(hi - lo).toFixed(1)}]` : "(no bar)", ""); } }
   // cars of this model and year (modelstats, monthly: on the road and off it) vs a live count of the active register
   { const ms = cardOf(P, "buy", MS_T), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;

@@ -3163,7 +3163,7 @@ async function sendText(title, text, label){
   if (navigator.share) { try { await navigator.share({title, text}); return; } catch (err) { if (err && err.name === "AbortError") return; } }
   copyText(text, label);
 }
-const shareText = (title, text, plate) => sendText(title, text + (plate ? `\n\nהדוח המלא והמעודכן בלוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית"), "הסיכום");
+const shareText = (title, text, plate) => sendText(title, text + (plate ? `\n\nהדוח המלא והמעודכן באתר לוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית"), "הסיכום");
 function openExternal(url){
   if (!/^(https?:|tel:|mailto:|geo:)/i.test(String(url))) return;
   try { if (bridge() && bridge().openUrl) { bridge().openUrl(url); return; } } catch {}
@@ -6410,7 +6410,7 @@ const moreRow = (t, val, inner, attrs = "", fig = "", k = "") => inner ? `<detai
 /* the value beside the price as new, and the test beside its year: only where both ends are known */
 function valueFig(D, whole){
   const c = D.cost || {}, n = c.newPrice; if (!n || !c.valueLow || c.valueHigh >= n) return "";
-  return leftFig(c.valueLow / n, c.valueHigh / n, `כ-${Math.max(1, Math.round((c.valueLow + c.valueHigh) / 2 / n * 100))}% מהמחיר כחדש`, whole || `<bdi dir="ltr">${fmtN(n)}</bdi> ₪ כחדש`);
+  return leftFig(c.valueLow / n, c.valueHigh / n, `נשארו כ-${Math.max(1, Math.round((c.valueLow + c.valueHigh) / 2 / n * 100))}%`, whole || `<bdi dir="ltr">${fmtN(n)}</bdi> ₪ כשהיה חדש`);
 }
 function testFig(D){
   const L = licOf(D); if (!L || L.k !== "ok" || L.days < 1) return "";
@@ -6547,14 +6547,18 @@ function importerBtn(D){
     <p class="note">${[copy && !reportBuild && `מספר ${imp.vin ? "השלדה" : "הרישוי"} יועתק, ותדביקו אותו באתר.`, imp.gov ? `ל${esc(imp.name || "יבואן הזה")} לא מצאנו עמוד בדיקה לפי מספר רישוי, ובמאגר של משרד התחבורה מחפשים לפי יצרן ודגם.` : "באתר הזה מופיעות גם קריאות שירות שאינן ריקול בטיחותי.", !imp.gov && imp.note && esc(imp.note)].filter(Boolean).join(" ")}</p>`;
 }
 /* where in the car an open recall is, by the ministry's own list of systems: a close-up of its drawing with the place marked. Nothing for «אחר» and
-   «אביזרים», nor for a model with no drawing. The name of the system is written beside it (fixRows) */
+   «אביזרים», nor for a model with no drawing. The name of the system is written beside it (fixRows). An alert opens this tab before the drawing came: its
+   place is kept for it, and given back when it does not come */
 function faultAt(a, sys){
   const t = String(sys || ""), [f, b, r] = a.w, L = a.l * .3, w = 602 - r, mid = (f + b) / 2, at = k => Math.round(602 - a.h * .3 * k);
   return /בלמ|יציבות/.test(t) ? [f, w] : /היגוי|מתל/.test(t) ? [f, w - r - 30] : /מנוע/.test(t) ? [f - 40, at(.5)] : /דלק/.test(t) ? [Math.min(b + 120, L - 70), at(.55)] : /פליטה/.test(t) ? [Math.min(b + 190, L - 50), at(.22)]
     : /כרי|חגורות|הבטיחות/.test(t) ? [mid - 60, at(.72)] : /חשמל|קטרוניקה|מיזוג/.test(t) ? [f + 170, at(.55)] : /כוח|כח/.test(t) ? [mid - 180, at(.27)] : /מרכב|שי?לדה/.test(t) ? [mid + 40, at(.42)] : null;
 }
 function faultArt(D, r){
-  const a = CARS.art.get(artId(carKey(D))), at = a && faultAt(a, D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA)); if (!at) return "";
+  const id = artId(carKey(D)), a = CARS.art.get(id), at = id && (a || !reportBuild) && faultAt(a || {w: [1, 2, 3], l: 1, h: 1}, D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA)); if (!at) return "";
+  if (!a) { const n = D.recalls.indexOf(r);
+    artFile(id).then(x => { const el = current === D && document.querySelector(`#out .rc-at[data-rc="${n}"]`); if (el && x) el.outerHTML = faultArt(D, r); else if (el) { el.parentNode.classList.remove("at"); el.remove(); } });
+    return `<span class="rc-at" data-rc="${n}" aria-hidden="true"><svg class="bart" viewBox="0 0 680 500"></svg></span>`; }
   const [X, Y] = at, W = 680, H = 500, box = [Math.max(-30, Math.min(a.l * .3 + 30 - W, X - W / 2)), Y < 602 - a.h * .18 ? Math.max(10, 560 - a.h * .3) : 142, W, H].map(Math.round).join(" ");
   const dot = `<circle cx="${X}" cy="${Y}" r="95" fill="#d3352b" fill-opacity=".26"/><circle cx="${X}" cy="${Y}" r="48" fill="#c3281e" stroke="#fff" stroke-width="16"/>`;
   return `<span class="rc-at" data-paint="${paintOf(D.v.tzeva_rechev)}" aria-hidden="true">${modelArt(a).replace(/viewBox="[^"]+"/, `viewBox="${box}"`).replace("</svg>", dot + "</svg>")}</span>`;
@@ -6615,7 +6619,7 @@ function tabRecalls(D){
         <span class="note">${[recType(r.SUG_RECALL), !empty(r.TAARICH_PTICHA) && "נפתח ב-" + fmtDate(r.TAARICH_PTICHA), !empty(r.RECALL_ID) && "מספר " + r.RECALL_ID].filter(Boolean).map(x => `<bdi>${esc(x)}</bdi>`).join(", ")}</span>
         ${fixRows(r, d)}
         ${contact ? `<p class="note">${contact}</p>` : ""}</div>`;
-    }).join("") + `<p>${openRecallWhy(D)} ${RECALL_FIX}.</p>${btn}${D.isCancelled ? "" : `<details class="more-d"><summary>תוקן כבר ועדיין מופיע כאן?</summary><p>משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם.</p></details>`}`, "", "ריקולים פתוחים לרכב הזה", "r"));
+    }).join("") + `<p>${openRecallWhy(D)}${D.isCancelled ? ` ${RECALL_FIX}.` : ""}</p>${D.isCancelled ? "" : `<p><strong>מה לעשות:</strong> לפנות ליבואן ולתאם תיקון, בדרך כלל ללא עלות.</p>`}${btn}${D.isCancelled ? "" : `<details class="more-d"><summary>תוקן כבר ועדיין מופיע כאן?</summary><p>משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם.</p></details>`}`, "", "ריקולים פתוחים לרכב הזה", "r"));
   }
   html.push(settlementCard(D));
   if (check) {
@@ -6730,7 +6734,7 @@ function priceCard(D){
     ${f.fair ? askGauge(ask, f.fair) : ""}${vd ? `<p class="vd n">${esc(vd.t)}</p>` : ""}` : "";
   // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it (deep audit 12/2026: two taxis
   // of 2026 valued as private cars)
-  const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר מחירון כחדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${kRange(c)}</span><span class="u">אלף ₪</span></div></div></div>
+  const value = c.valueLow ? `<div class="tow-grid"><div><div class="k">מחיר כשהיה חדש</div><div class="v">${fmtN(c.newPrice)}<span class="u">₪</span></div></div><div><div class="k">שווי היום (הערכה)</div><div class="v"><span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">${kRange(c)}</span><span class="u">אלף ₪</span></div></div></div>
      ${priceFrom(D)}${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב פעיל עם רישיון בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}
      ${[pastWas(D), pastOff(D)].filter(Boolean).map(t => `<p class="note">${t}</p>`).join("")}
@@ -7056,7 +7060,7 @@ function valueCard(D){
   const it = plate ? savedItem(plate) : null, ask = it && it.ask || null;
   // the estimate is a private car's on the road: an inactive car and a public registration that stands are said beside it
   const val = c && c.valueLow ? `<p class="bv-n"><bdi dir="ltr">${kRange(c)}</bdi> <small>אלף ₪</small></p>
-      ${valueFig(D, `<span class="bv-new">מחירון כחדש: <bdi dir="ltr">${fmtN(c.newPrice)}</bdi> ₪</span>`) || `<p class="bv-new">מחירון כחדש: <bdi dir="ltr">${fmtN(c.newPrice)}</bdi> ₪</p>`}${priceFrom(D)}
+      ${valueFig(D, `<span class="bv-new">מחיר כשהיה חדש: <bdi dir="ltr">${fmtN(c.newPrice)}</bdi> ₪</span>`) || `<p class="bv-new">מחיר כשהיה חדש: <bdi dir="ltr">${fmtN(c.newPrice)}</bdi> ₪</p>`}${priceFrom(D)}
       ${D.primary && /^inactive/.test(D.primary.key) ? `<p class="note">הרכב רשום כלא פעיל. ההערכה היא לרכב פעיל עם רישיון בתוקף, ורכב לא פעיל שווה בדרך כלל פחות, לפי מה שנדרש כדי להחזיר אותו לכביש.</p>` : ""}
       ${D.pubUse ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}${[pastWas(D), pastOff(D)].filter(Boolean).map(t => `<p class="note">${t}</p>`).join("")}`
     : `<p class="bv-none">${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
@@ -7725,7 +7729,7 @@ const cmpMax = () => Math.min(isPro() ? PRO_CMP : FREE_CMP, matchMedia("(max-wid
 let cmp = [], inCompare = false, mResults = [], mCtrl = null, cmpLoad = 0, cmpSent = "",
   cmpBack = null;   // {D: the car on screen, was: the page's car before the comparison, y: scroll}
 const cmpOpen = new Set();   // the comparison's sections open only on a tap (Dudu 25.10: all folded by default, each opens what interests them)
-let cmpFolds = null;   // the sections that were open before «רק הבדלים» opened the ones with a difference
+cmpOpen.was = null;   // the sections that were open before «רק הבדלים» opened the ones with a difference
 /* ---------- choosing what to compare ----------
    One sheet. At its top two places, «X מול Y», and under them what can fill the next one: before the first pick ready pairs, after it the models most
    like it; then the cars at hand, a type and a budget, a maker, or a name (or a plate) in the field. A model is picked by its name alone: the comparison
@@ -8632,7 +8636,7 @@ const verOther = () => `<button type="button" class="arow ver-o" data-mother><sp
 /* one version to choose: its name, engine and list price; a tick beside the one in the comparison */
 const verRow = (l, i, name, parts) => { const D = cmp[mSwap], r = l[0], on = !!D && l.some(x => rowKey(x) === D.key);
   return `<button type="button" class="arow add" data-mi="${i}"${on ? ` aria-current="true"` : ""}><span class="t"><b><bdi>${esc(name)}</bdi></b>${parts.some(Boolean) ? `<small>${joinIsolated(parts)}</small>` : ""}</span>${posN(r.mehir) ? `<span class="mv">${fmtN(r.mehir)} ₪</span>` : ""}${ico(on ? "check" : "chev")}</button>`; };
-const verNote = (parts, rows) => { const t = [...parts, rows.some(l => posN(l[0].mehir)) ? "המחיר הוא מחירון כחדש" : ""].filter(Boolean).join(". "); return t ? `<p class="note">${esc(t)}.</p>` : ""; };
+const verNote = (parts, rows) => { const t = [...parts, rows.some(l => posN(l[0].mehir)) ? "המחירים הם מחירון היבואן לרכב חדש" : ""].filter(Boolean).join(". "); return t ? `<p class="note">${esc(t)}.</p>` : ""; };
 const impName = x => String(x || "").replace(/\s*בע['"׳״]{0,2}מ\.?\s*$|\s*בעמ\s*$/, "").replace(/\s+/g, " ").trim();
 let mParYear = "", mShowPar = false;
 /* the four most recent years as chips and every other year in one list (Dudu 1.11, sheet approved 29.11): a long sideways row of 20 years hid the older ones */
@@ -8716,6 +8720,10 @@ const cmpHyb = D => /^(hybrid|phev)$/.test((driveType(D) || {}).k);
 const accGap = L => { const by = L.map(specOf).some(s => s.a && !s.am) ? 1 : .3; return (a, b) => Math.abs(a - b) > by - .001; };
 const cmpFuelGap = L => { const f = L.filter(D => D.cost && D.cost.l100), old = f.filter(D => D.cost.oldTest).length, by = old && old < f.length ? .12 : f.some(D => D.co2) ? .1 : 0; return by ? (a, b) => Math.abs(a - b) >= by * Math.max(a, b) : null; };
 const cmpPaid = (a, b) => Math.abs(a - b) >= .03 * Math.max(a, b);   // a price that is known and not estimated: a few thousand shekels already count
+// the safety systems come from the row the level comes from, and only when it marks any as fitted (old rows write 0 for "not recorded")
+const sysOf = D => { const r = safetyOf(D).row; return r && sysKnown(r) ? r : null; }, sysCount = D => { const r = sysOf(D); return r ? Object.keys(SYSTEMS).filter(k => yes(r[k])).length : null; };
+// the ministry's level counts only the newest systems: between cars that all stand at 2 of 8 or lower, how many systems each has says more, in the figures and in the advantages
+const lowLevel = L => L.every(D => sysCount(D) !== null && !(safetyLevel(D) > 2));
 const cmpGap = (a, b) => { const hi = Math.max(a, b), d = Math.abs(a - b); return hi <= 20 ? d >= 1 : d / hi >= .1; };
 const cmpSub = D => [String(D.v.shnat_yitzur || ""), D.kind === "model" ? trimLabel(D.v) : String(D.v.ramat_gimur || "").trim()];
 const cmpYear = D => num(D.v.shnat_yitzur) || null;
@@ -8826,14 +8834,12 @@ function cmpData(pdf){
   const fuelOf = D => D.co2 && D.co2.y !== cmpYear(D) ? `לפי שנתון ${D.co2.y}` : "", noFuel = D => D.cost.plugIn ? "אין נתון לפלאג-אין" : D.cost.gas ? "אין נתון לגפ״מ" : "אין נתון", plugTip = (OK.some(D => D.cost.plugIn) ? " לפלאג-אין אין הערכה: הצריכה תלויה בכמה טוענים את הרכב." : "") + (OK.some(D => D.cost.gas) ? " " + GAS_FUEL : "");
   const N = x => x === null || x === undefined || x === "" || (typeof x === "number" && isNaN(x)) ? null : x;
   const nf = (o, k) => o && isNum(o[k]) && num(o[k]) > 0 ? num(o[k]) : null, pos = x => num(x) || null;
-  const sameYear = new Set(OK.map(cmpYear)).size === 1, valYears = anyCar || pdf ? [] : cmpYears().filter(y => y < NEW_Y && OK.some(D => famValue(D, y))).slice(0, 8);
+  const sameYear = new Set(OK.map(cmpYear)).size === 1, allNew = OK.every(D => cmpYear(D) >= NEW_Y), valYears = anyCar || pdf ? [] : cmpYears().filter(y => y < NEW_Y && OK.some(D => famValue(D, y))).slice(0, 8);
   const dips = OK.some(D => valYears.some((y, i) => { const a = famValue(D, y), b = valYears[i + 1] && famValue(D, valYears[i + 1]); return a && b && a[0] + a[1] < b[0] + b[1]; }));
   // the car page's readings: towing from another model year carries its year (a string, so it is never the better one); 0 for both is the model data's, which the term says
   const tow = (D, k) => { const t = towInfo(D), x = t[k]; return t.ban ? 0 : x === null ? null : t.year ? `${fmtN(x)} (לפי\u00a0${t.year})` : x; };
   const towTip = OK.some(D => towInfo(D).ban) ? ` ${CMP_TOW0}` : "";
   const gear = D => empty(D.w.automatic_ind) ? "" : yes(D.w.automatic_ind) ? "אוטומטית" : "ידנית";
-  // the safety systems come from the row the level comes from, and only when it marks any as fitted (old rows write 0 for "not recorded")
-  const sysOf = D => { const r = safetyOf(D).row; return r && sysKnown(r) ? r : null; };
   // a list price of another model year carries its year
   const listP = D => !D.cost.newPrice ? null : D.price && !empty(D.price.shnat_yitzur) && num(D.price.shnat_yitzur) !== num(D.v.shnat_yitzur) ? `${fmtN(D.cost.newPrice)}\u00a0₪ (לפי\u00a0${D.price.shnat_yitzur})` : D.cost.newPrice;
   // how each car stands in the registers, in its own page's words (audit 24.12.2026: a deposited licence was told nowhere here): a row only when one of
@@ -8853,10 +8859,10 @@ function cmpData(pdf){
       {k: "טסט בתוקף עד", f: D => { const L = licOf(D); return !L ? "" : L.k === "ok" ? L.next ? `הטסט הראשון לקראת ${L.next}` : L.none ? licLine(L) : L.date : L.k === "bad" ? `${L.none ? "הרישיון " : ""}פג ב-${L.date}` : licLine(L); }, car: true}] : []),
     "מחיר ועלויות",
     {k: "מחיר מבוקש", f: cmpAsk, dir: "lo", u: "₪", car: true},
-    {id: "list", k: "מחיר מחירון כחדש", f: listP, dir: !anyCar && sameYear ? "lo" : null, u: "₪", tip: "מחיר המחירון של היבואן כשהרכב היה חדש."},
+    {id: "list", k: allNew ? "מחיר מחירון" : "מחיר כשהיה חדש", f: listP, dir: !anyCar && sameYear ? "lo" : null, u: "₪", tip: `מחיר המחירון של היבואן${allNew ? ", לפי משרד התחבורה" : " כשהרכב היה חדש"}.`},
     // est: the figure is an estimate (cmpK, cmpTable)
     {id: "value", k: "שווי היום", est: 1, f: D => D.cost.valueLow ? [D.cost.valueLow, D.cost.valueHigh] : null, dir: "lo", u: "אלף ₪", tip: `לפי מחירון, שנה וכמה הדגם נפוץ, וגם ק״מ וידיים כשהם במאגר, בלי מצב הרכב ותאונות.${anyModel ? " לדגם: רכב פרטי אופייני מאותה שנה." : ""}`},
-    ...(anyCar ? [] : [{id: "keep", k: "נשאר ממחיר המחירון", est: 1, f: D => { const x = cmpKeep(D); return x === null ? null : keepSay(x); }, n: cmpKeep, of: 100, gap: keepGap(OK[0]), dir: sameYear ? "hi" : null, tip: "כמה ממחיר המחירון כחדש נשאר בשווי של היום."}]),
+    ...(anyCar ? [] : [{id: "keep", k: "נשאר מהמחיר", est: 1, f: D => { const x = cmpKeep(D); return x === null ? null : keepSay(x); }, n: cmpKeep, of: 100, gap: keepGap(OK[0]), dir: sameYear ? "hi" : null, tip: "כמה מהמחיר כשהיה חדש נשאר בשווי של היום."}]),
     // a plug-in has neither figure (its official one weighs in electric driving)
     {more: OK.some(D => D.cost.kwhOwn), id: "use", k: anyEv ? "צריכת דלק או חשמל" : "צריכת דלק", est: 1, f: consumption, n: D => !anyEv && D.cost.l100 || null, dir: "lo", gap: useGap, s: fuelOf, no: noFuel, tip: "לפי נתוני הדגם. נסיעה אמיתית צורכת בדרך כלל יותר." + plugTip},
     {id: "month", k: anyEv ? "דלק או חשמל לחודש" : "דלק לחודש", est: 1, f: cmpMonth, dir: "lo", gap: useGap, u: "₪", s: fuelOf, no: noFuel, tip: `לפי ${fmtN(AVG_KM_YEAR)} ק״מ בשנה לכל רכב ובאותם מחירים, כדי שההפרש יראה רק כמה הרכב צורך.${OK.some(D => fuelOf(D)) ? " כשהנתון של השנתון עוד לא פורסם, הוא לפי השנתון הקרוב עם אותו מנוע." : ""}${plugTip}`},
@@ -8890,7 +8896,7 @@ function cmpData(pdf){
     "בטיחות ואבזור",
     {id: "safety", k: "רמת אבזור בטיחותי", f: D => safetyLevel(D), dir: "hi", of: 8, u: "מתוך 8", tip: "משרד התחבורה נותן ניקוד רק למערכות החדשות ביותר, ולכן רכב ותיק מקבל רמה נמוכה גם אם היה מאובזר היטב בזמנו. זה לא ציון של מבחן ריסוק."},
     {k: "כריות אוויר", f: D => pos(specAirbags(D)), dir: "hi"},
-    {id: "systems", k: "מערכות בטיחות מתקדמות", f: D => { const r = sysOf(D); return r ? Object.keys(SYSTEMS).filter(k => yes(r[k])).length : null; }, dir: "hi"},
+    {id: "systems", k: "מערכות בטיחות מתקדמות", f: sysCount, dir: "hi"},
     ...[SYSTEMS, EQUIP].flatMap(set => { const has = Object.entries(set).filter(([k]) => OK.some(D => !empty(D.w[k]) && num(D.w[k]) > 0))
       .map(([k, t]) => ({k: t, f: D => { const r = set === SYSTEMS ? sysOf(D) : D.w; return !r || empty(r[k]) ? null : num(r[k]) > 0; }, dir: "yes"}));
       // what all of them have is one line with the names; a row of its own is for what only some of them have
@@ -8951,12 +8957,14 @@ function cmpWins(C){
   if (cars.length > 1 && cars.every(x => cmpAsk(x.D))) add("tag", cars, cmpAsk, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי המחיר המבוקש", cmpPaid);
   else if (cars.length || all.every(x => x.D.cost.valueLow)) add("tag", all.every(x => x.D.cost.valueLow) ? all : cars, D => D.cost.valueLow ? (D.cost.valueLow + D.cost.valueHigh) / 2 : null, true, (w, o) => o ? `זול יותר בכ-${fmtN(Math.max(1, Math.round((o.x - w.x) / 1000)))}\u00a0אלף\u00a0₪` : "זול יותר", () => "לפי שווי היום (הערכה)", cmpGap, true);
   else if (C.sameYear) add("tag", all, D => D.cost.newPrice || null, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי מחיר המחירון", cmpPaid);
-  if (!cars.length && C.sameYear) add("chart", all, cmpKeep, false, () => "שומר יותר על הערך", (w, o) => vs(`${keepSay(w.x)} ממחיר המחירון`, o && keepSay(o.x)) + " (הערכה)", keepGap(all[0].D), true);
+  if (!cars.length && C.sameYear) add("chart", all, cmpKeep, false, () => "שומר יותר על הערך", (w, o) => vs(`${keepSay(w.x)} מהמחיר כשהיה חדש`, o && keepSay(o.x)) + " (הערכה)", keepGap(all[0].D), true);
   add("gauge", cars, D => D.km || null, true, () => "פחות ק״מ", (w, o) => vs(fmtN(w.x), o && fmtN(o.x)));
   add("users", cars, D => handsOf(D) || null, true, w => handsFloor(w.D) ? "" : w.x === 1 ? "יד ראשונה" : "פחות בעלים", (w, o) => w.x === 1 ? (o ? `לעומת יד ${o.x}` : "") : vs(`יד ${w.x}`, o && `יד ${o.x}`));
   if (cars.length) add("clock", all, cmpYear, false, () => "חדש יותר", (w, o) => vs(w.x, o && o.x), (a, b) => a !== b);
   add(C.anyEv ? "bolt" : "fuel", all, cmpMonth, true, () => C.anyEv ? "חסכוני יותר בנסיעה" : "חסכוני יותר בדלק", (w, o) => o ? `כ-${fmtN(o.x - w.x)} ₪ פחות בחודש (הערכה)` : `כ-${fmtN(w.x)} ₪ בחודש (הערכה)`, (a, b) => cmpGap(a, b) && (cmpFuelGap(C.OK) || cmpGap)(a, b), true);
-  add("shield", all, safetyLevel, false, () => "יותר אבזור בטיחותי", (w, o) => o ? `רמה ${w.x}, לעומת ${o.x}` : `רמה ${w.x} מתוך 8`);
+  // a level higher by one is told only where the list of systems does not say the opposite; at low levels the list itself decides, from three systems on
+  if (lowLevel(C.OK)) add("shield", all, D => sysCount(D), false, () => "יותר אבזור בטיחותי", (w, o) => vs(`${w.x} מערכות`, o && o.x), (a, b) => Math.abs(a - b) >= 3);
+  else add("shield", all, safetyLevel, false, w => sysCount(w.D) !== null && all.some(x => w.x - safetyLevel(x.D) === 1 && sysCount(x.D) > sysCount(w.D)) ? "" : "יותר אבזור בטיחותי", (w, o) => o ? `רמה ${w.x}, לעומת ${o.x}` : `רמה ${w.x} מתוך 8`);
   add("users", all, D => num(specSeats(D)) || null, false, w => w.x >= 6 ? "יותר מושבים" : "", (w, o) => vs(w.x, o && o.x));
   if (all.every(x => specOf(x.D).a)) add("timer", all, D => specOf(D).a, true, () => "מאיץ מהר יותר", (w, o) => vs(`0-100 ב${accSay(specOf(w.D)).startsWith("כ") ? "" : "-"}${accSay(specOf(w.D))}`, o && accSay(specOf(o.D)).replace(" שניות", "")) + " (הערכה)", (a, b) => Math.abs(a - b) >= 1, true);
   else if (!all.some(x => cmpHyb(x.D))) add("engine", all, D => num(D.w.koah_sus) || null, false, () => "מנוע חזק יותר", (w, o) => vs(`${fmtN(w.x)} כ״ס`, o && fmtN(o.x)));
@@ -8996,9 +9004,7 @@ const cmpBars = (C, r) => { const m = r.of || Math.max(...r.keys.filter(x => x !
 /* the rows that are open from the start. Between cars of a plate only what each of them has a figure for, without what belongs to the model alone */
 const cmpOther = C => C.secs.some(s => s.rows.some(r => r.more && r.vals.some(x => x !== null)));   // a figure that is not the ministry's (moreSrc)
 function cmpMain(C){
-  const all = C.secs.flatMap(s => s.rows), {OK, one} = C, lvl = all.find(r => r.id === "safety"), sys = all.find(r => r.id === "systems");
-  // the ministry's level counts only the newest systems: between cars that all stand at 1 or 2 of 8, how many systems each has says more
-  const low = !one && lvl && sys && lvl.keys.every(x => x === null || x <= 2) && sys.keys.every(x => x !== null);
+  const all = C.secs.flatMap(s => s.rows), {OK, one} = C, low = !one && lowLevel(OK);
   return (one ? CMP_ONE : CMP_KEY).map(k => all.find(r => r.id === (k === "safety" && low ? "systems" : k))).filter(r => r && (one || !OK.every(D => cmpPriceId(D) === r.id)) && (r.id !== "seats" || one || new Set(OK.map(r.f)).size > 1)
     && (one || !C.anyCar || r.keys.every(x => x !== null) && r.id !== "road" && r.id !== "list"));
 }
@@ -9014,7 +9020,7 @@ const cmpPriceId = D => D.isCancelled ? "" : cmpAsk(D) ? "ask" : (D.cost || {}).
 function cmpPrice(D){
   if (D.kind === "fail" || D.isCancelled) return "";
   const c = D.cost || {}, a = cmpAsk(D), v = c.valueLow ? cmpRng(c.valueLow, c.valueHigh) : "";
-  const [x, t] = a ? [`${fmtN(a)} ₪`, `מחיר מבוקש${v ? `, השווי ${v} אלף (הערכה)` : ""}`] : v ? [`${v} אלף\u00a0₪`, "שווי היום (הערכה)"] : c.newPrice ? [`${fmtN(c.newPrice)} ₪`, "מחיר מחירון כחדש"] : ["", "אין הערכת שווי"];
+  const [x, t] = a ? [`${fmtN(a)} ₪`, `מחיר מבוקש${v ? `, השווי ${v} אלף (הערכה)` : ""}`] : v ? [`${v} אלף\u00a0₪`, "שווי היום (הערכה)"] : c.newPrice ? [`${fmtN(c.newPrice)} ₪`, cmpYear(D) >= NEW_Y ? "מחיר מחירון" : "מחיר כשהיה חדש"] : ["", "אין הערכת שווי"];
   return `${x ? `<b>${x}</b>` : ""}<small>${t}</small>`;
 }
 /* the cars at the top, each drawn in its colour on one band, two of them facing each other. Under a car its plate, which opens the car's own report as every plate
@@ -9064,7 +9070,7 @@ const cmpBlock = (C, id, title, cols) => `<section class="cmp-b" aria-labelledby
    one of them is listed with (an advantage's shape: words, second line, estimate, icon, over whom) */
 function cmpSmall(C){
   const out = C.L.map(() => []), all = C.secs.flatMap(s => s.rows), list = all.find(r => r.id === "list"), has = C.L.map(() => []);
-  if (C.n === 2 && list && list.best !== null) { const i = list.win.indexOf(true); if (i >= 0) out[i].push([`מחיר המחירון נמוך ב-${fmtN(Math.abs(list.keys[1 - i] - list.keys[i]))}\u00a0₪`, "", false, "tag", ""]); }
+  if (C.n === 2 && list && list.best !== null) { const i = list.win.indexOf(true); if (i >= 0) out[i].push([`${list.k === "מחיר מחירון" ? "מחיר המחירון" : "המחיר כשהיה חדש"} נמוך ב-${fmtN(Math.abs(list.keys[1 - i] - list.keys[i]))}\u00a0₪`, "", false, "tag", ""]); }
   for (const r of all) if (r.dir === "yes" && r.vals.every(x => x !== null) && r.win.filter(Boolean).length === 1) has[r.win.indexOf(true)].push(r.k);
   has.forEach((l, i) => { if (l.length) out[i].push(["אבזור שרשום רק לו", esc(l.length > 4 ? `${l.slice(0, 3).join(", ")} ועוד ${l.length - 3}` : l.join(", ")), false, "shield", "1"]); });
   return out;
@@ -9242,8 +9248,8 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.cy) { if (b.getAttribute("aria-pressed") !== "true") cmpSetYear(+b.dataset.cy, b); return; }
   if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {}
     // the press shows the differences themselves: the chapters that hold them open (not the table of values by year, where every row differs), and switched off the page is as it was
-    if (diffOnly) { cmpFolds = [...cmpOpen]; for (const s of cmpShown(cmpData(), true)) if (!s.sub) cmpOpen.add(s.title); }
-    else if (cmpFolds) { cmpOpen.clear(); for (const t of cmpFolds) cmpOpen.add(t); cmpFolds = null; }
+    if (diffOnly) { cmpOpen.was = [...cmpOpen]; for (const s of cmpShown(cmpData(), true)) if (!s.sub) cmpOpen.add(s.title); }
+    else if (cmpOpen.was) { cmpOpen.clear(); for (const t of cmpOpen.was) cmpOpen.add(t); cmpOpen.was = null; }
     cmpStay(b, "[data-act=diffOnly]"); return; }
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
@@ -9965,7 +9971,7 @@ async function drawCarPic(D, cover){
   if (worth) { const n = C.newPrice > C.valueHigh ? C.newPrice : 0; put(28, n ? 206 : 134, Y => { band(P, Y, CW, n ? 206 : 134, 28); const r = R - 30, l = P + 30, w = r - l;
     f(28); text("שווי היום (הערכה)", r, Y + 44, MUT); f(66, 500, T.num); const s = kRange(C); text(s, r, Y + 108, INK, "right", "ltr"); const sw = width(s); f(34); text("אלף ₪", r - sw - 14, Y + 108, INK);
     if (n) { boxPath(x, l, Y + 130, w, 16, 8); x.fillStyle = "#fff"; x.fill(); x.save(); x.clip(); x.fillStyle = T.k; const a = w * C.valueLow / n, b = w * C.valueHigh / n; x.fillRect(r - a, Y + 130, a, 16); x.globalAlpha = .42; x.fillRect(r - b, Y + 130, b - a, 16); x.restore();
-      f(27); text(`כ-${Math.max(1, Math.round((C.valueLow + C.valueHigh) / 2 / n * 100))}% מהמחיר כחדש`, r, Y + 183, MUT); text(`מחירון כחדש: \u2066${fmtN(n)}\u2069 ₪`, l, Y + 183, MUT, "left"); } }); }
+      f(27); text(`נשארו כ-${Math.max(1, Math.round((C.valueLow + C.valueHigh) / 2 / n * 100))}%`, r, Y + 183, MUT); text(`מחיר כשהיה חדש: \u2066${fmtN(n)}\u2069 ₪`, l, Y + 183, MUT, "left"); } }); }
   else if (specs.length) { const lines = Math.ceil(specs.length / 3), h = lines * 84 + 36, cw = (CW - 52) / 3; put(28, h, Y => { band(P, Y, CW, h, 28); specs.forEach(([k, val, code], i) => { const X = R - 26 - cw * (i % 3), y = Y + 18 + Math.floor(i / 3) * 84;
     icon(SPEC_ICO[k] || "info", T.k, X - 40, y + 22, 40); f(25); text(k, X - 54, y + 33, MUT); text(shrink(val, cw - 68, 33, 24, 500), X - 54, y + 70, INK, "right", code ? "ltr" : "rtl"); }); }); }
   if (cover) { f(26); const note = wrap("מה הדוח לא בודק: תאונות, מצב מכני וקילומטראז׳ בין טסטים. לפני קנייה מומלץ לבדוק את הרכב במכון מורשה.", CW - 54);
@@ -10083,18 +10089,19 @@ async function sharePicture({blob, name, title, text, alone, kind, from}){   // 
   } catch (e) { clearTimeout(t); reportErr("share_image"); toast("התמונה לא הוכנה. כדאי לנסות שוב."); }
   finally { sharePicture.busy = false; }
 }
-/* "בדקתי את טויוטה קורולה 2021 בלוחית: טסט בתוקף עד 27/07/2027, לא נמצא ריקול פתוח. שימו לב: היה רכב השכרה. הדוח המלא: <link>".
+/* "בדקתי את טויוטה קורולה 2021 באפליקציית לוחית: טסט בתוקף עד 27/07/2027, לא נמצא ריקול פתוח. שימו לב: היה רכב השכרה. הדוח המלא: <link>".
    What is fine comes first, up to three facts, or two when there is something to look at. Then the findings: up to three, or two and how many more
    there are, so none is left out in silence. Data that did not load is said in a sentence of its own */
+const IN_US = () => window.AndroidApp ? "באפליקציית לוחית" : "באתר לוחית";   // «בלוחית» alone reads as "on the plate" to someone who does not know the app
 function shareCaption(D){
   const yr = empty(D.v.shnat_yitzur) || String(D.title).includes(String(D.v.shnat_yitzur)) ? "" : " " + D.v.shnat_yitzur, end = `\nהדוח המלא: ${shareLink(D.plate, "img")}`;
-  if (isDemo(D)) return `${DEMO_NOTE}: ${D.title} בלוחית.\nהדוח לדוגמה: ${shareLink(D.plate, "img")}`;
+  if (isDemo(D)) return `${DEMO_NOTE}: ${D.title} ${IN_US()}.\nהדוח לדוגמה: ${shareLink(D.plate, "img")}`;
   const rows = shareRows(D), say = l => l.map(r => (r[5] || r[1]).replace(/^(נרשמו? שינוי(?:ים)? ברכב): (.+)$/, "$1 ($2)")).join(", "), flags = rows.filter(r => (r[0] === "bad" || r[0] === "warn") && !(D.recallUnknown && r[2] === "recall")).sort((a, b) => rowRank(a) - rowRank(b));
-  if (D.isCancelled) return `בדקתי את ${D.title}${yr} בלוחית: ${say(flags)}.${end}`;
+  if (D.isCancelled) return `בדקתי את ${D.title}${yr} ${IN_US()}: ${say(flags)}.${end}`;
   const all = flags.length + (shareVerdict(D, rows)[2] || 0), top = flags.slice(0, all > 3 ? 2 : 3), left = all - top.length;
   const fine = rows.filter(r => r[0] === "ok" || r[0] === "info").sort((a, b) => (b[2] === "ask") - (a[2] === "ask")).slice(0, top.length ? 2 : 3);
   const miss = D.recallUnknown ? `מידע על ריקולים${partialData(D) ? " ועל עוד פרטים" : ""} לא זמין כרגע` : sharePart(D) ? "חלק מהנתונים לא נטענו" : "";
-  return `בדקתי את ${D.title}${yr} בלוחית${fine.length ? ": " + say(fine) : ""}.${top.length ? ` שימו לב: ${say(top)}${left ? ` ועוד ${left === 1 ? "דבר אחד" : left + " דברים"} לברר` : ""}.` : ""}${miss ? ` ${miss}.` : ""}${end}`;
+  return `בדקתי את ${D.title}${yr} ${IN_US()}${fine.length ? ": " + say(fine) : ""}.${top.length ? ` שימו לב: ${say(top)}${left ? ` ועוד ${left === 1 ? "דבר אחד" : left + " דברים"} לברר` : ""}.` : ""}${miss ? ` ${miss}.` : ""}${end}`;
 }
 /* the full report as a PDF, from the car's menu (it left the share button) */
 async function sharePdf(D, branded){
@@ -10103,7 +10110,7 @@ async function sharePdf(D, branded){
   if (branded && !biz.name) { toast("כדי לקבל דוח ממותג, הוסיפו את פרטי העסק בהגדרות."); return; }
   track("share", {kind: branded ? "bizpdf" : "pdf", from: "menu"});
   const t = setTimeout(() => toast("הקובץ בהכנה…"), 350);
-  try { await shareFile(await makePdf(D, biz || undefined), `Luchit-${D.plate}.pdf`, D.title, biz ? undefined : `${D.title}\nהדוח המלא והמעודכן בלוחית:\n${shareLink(D.plate, "pdf")}`); }
+  try { await shareFile(await makePdf(D, biz || undefined), `Luchit-${D.plate}.pdf`, D.title, biz ? undefined : `${D.title}\nהדוח המלא והמעודכן באתר לוחית:\n${shareLink(D.plate, "pdf")}`); }
   catch { toast("הקובץ לא הוכן. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."); }
   finally { clearTimeout(t); }
 }
@@ -11249,13 +11256,13 @@ function cmpText(live, one){
   const C = cmpData(), told = cmpTold(C.L, {yr: true}), name = D => one ? `${D.title} ${D.v.shnat_yitzur || ""}`.trim() : told[C.L.indexOf(D)];
   const lines = one ? [`${name(one)}${trimLabel(one.v) ? ", " + trimLabel(one.v) : ""}`, ...["list", "use", "hp"].map(k => C.secs.flatMap(s => s.rows).find(r => r.id === k)).filter(r => r && r.vals[0] !== null).map(r => `${cmpK(r)}: ${typeof r.vals[0] === "number" ? fmtN(r.vals[0]) : r.vals[0]}${r.u ? " " + r.u : ""}`)]
     : ["השוואת רכבים", ...(w => C.L.map((D, i) => D.kind === "fail" ? "" : name(D) + (w[i].length ? ": " + w[i].slice(0, 3).map(([t, , est, , than]) => t + (than ? " " + than : "") + (est ? " (הערכה)" : "")).join(", ") : "")))(cmpWins(C)).filter(Boolean)];
-  return lines.map(x => "\u200f" + x).join("\n") + `\n\n\u200f${one ? "כל הנתונים" : "ההשוואה המלאה"} בלוחית:\n${cmpLink()}&s=txt`;
+  return lines.map(x => "\u200f" + x).join("\n") + `\n\n\u200f${one ? "כל הנתונים" : "ההשוואה המלאה"} באתר לוחית:\n${cmpLink()}&s=txt`;
 }
 async function shareCompare(from){
   const live = cmp.filter(D => D.kind !== "fail"); if (!live.length) return;
   const one = live.length === 1 ? live[0] : null, name = D => `${D.title} ${D.v.shnat_yitzur || ""}`.trim(), head = one ? name(one) : cmpTold(live).join(" מול ");
   await sharePicture({blob: async () => canvasToBlob(await drawCmpPic(), "image/jpeg", 0.9), name: `Luchit-compare-${new Date().toISOString().slice(0, 10)}.jpg`, title: head, alone: cmpText(live, one), kind: "cmp", from,
-    text: `${one ? `בדקתי את הדגם ${name(one)} בלוחית.` : `השוויתי בלוחית: ${cmpTold(live, {yr: true}).join(" מול ")}.`}\n${one ? "כל הנתונים" : "ההשוואה המלאה"}: ${cmpLink()}&s=img`});
+    text: `${one ? `בדקתי את הדגם ${name(one)} ${IN_US()}.` : `השוויתי ${IN_US()}: ${cmpTold(live, {yr: true}).join(" מול ")}.`}\n${one ? "כל הנתונים" : "ההשוואה המלאה"}: ${cmpLink()}&s=img`});
 }
 /* a comparison on its way: what is known already stands in its place (the cars as they are drawn, the plates, the names), with strips where the rest comes */
 function cmpSkeleton(items){
