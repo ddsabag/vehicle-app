@@ -3,8 +3,8 @@
 //   still open) and one line on the week's problems. Until 25.12.2026 it also listed the threads' to-dos, open PRs, what did not run, news and
 //   counts: about 3,000 characters, of which only the first part was his. The rest reaches its owner through the morning triage, and problems and
 //   news are in the morning message (alert.mjs). Plain text (notify.py sends without parse_mode), at most 1,800 characters.
-// 2 the dead-man (deadmanNow, every morning for the triage, triage-prep.mjs): workflows, what the bots write, stuck runs, data files, the router
-//   itself and luchit-uptime's /health.
+// 2 the dead-man (deadmanNow, every morning for the triage, triage-prep.mjs): workflows, what the bots write, stuck runs, points of the report-only
+//   bots that nobody answered (findings.mjs), data files, the router itself and luchit-uptime's /health.
 // Every source is fetched in parallel with its own timeout; a failing source gives one line, the rest stays.
 //   node .github/scripts/waiting.mjs <out file>   writes the block to the file, never to stdout (the public job log gets no numbers)
 //   node .github/scripts/waiting.mjs --selftest   offline (mocked fetch, fixtures, fixed clock)
@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LABELS, label, his, ilTime, readState } from "./alert.mjs";
 import { SETS } from "./datasets.mjs";
+import { load as findingsList, tally } from "./findings.mjs";
 import { lastFire } from "./slot-done.mjs";
 import { botName } from "./tg-text.mjs";
 
@@ -41,18 +42,24 @@ export const FILES = [
 // what each bot leaves behind: the branch it writes and how many hours old its last commit may be. A bot that runs green and writes nothing
 // looks healthy to every other check (ops review 22.12.2026). A daily bot has two days and 6 hours (one missed day passes; the visual review
 // three days, it waits for a guardian), a weekly one nine days, a monthly one 34. The vanished-cars detector (Sunday and Wednesday) six days:
-// its state is in a cache GitHub drops after 7 days without a run (data 22.12.2026). Not here: a bot that commits only when something changed
-// (Copy audit), the files in FILES, and the back-on-road detector, whose history is in the private repository (zombie.yml)
+// its state is in a cache GitHub drops after 7 days without a run (data 22.12.2026). The diff review runs with a pull request, and the longest
+// time without one that touches the app or a Worker was 14 days (autumn 2026): 21. `f`: a branch that other runs write too, so the bot's own
+// date is the `at` of its file: the look at a pull request's screens must not hide a night that did not come. Not here: a bot that commits only
+// when something changed (Copy audit), the files in FILES, and the back-on-road detector, whose history is in the private repository (zombie.yml)
 export const OUT = [
   { b: "data-truth", wf: "Data truth", h: 54 }, { b: "seo-data", wf: "SEO data snapshot", h: 54 }, { b: "own-data", wf: "Ownership data mirror", h: 54 },
   { b: "app-guard-out", wf: "App guardian (real app)", h: 54 }, { b: "triage-out", wf: "Alert daily", h: 54 }, { b: "web-watch", wf: "Web watch", h: 54 },
-  { b: "feedback-data", wf: "Reviews monitor", h: 54 }, { b: "visual-review-out", wf: "Visual review", h: 72 },
+  { b: "feedback-data", wf: "Reviews monitor", h: 54 }, { b: "visual-review-out", f: "ui/report.json", wf: "Visual review", h: 72, part: "מסכי האתר" },
+  { b: "visual-review-out", f: "app/report.json", wf: "Visual review", h: 72, part: "מסכי האפליקציה" }, { b: "diff-review-out", wf: "Diff review", h: 21 * 24 },
   { b: "explore-out", wf: "Exploratory walk", h: 216 }, { b: "settlements-watch", wf: "Settlements", h: 216 }, { b: "seo-track", wf: "SEO daily digest", h: 216 },
   { b: "seo-weekly", wf: "SEO data snapshot", h: 216, part: "הטיוטה השבועית" }, { b: "camp-data", wf: "Campaign data snapshot", h: 216 },
   { b: "weekly-review", wf: "Weekly analytics report", h: 216, part: "סקירת החריגות" }, { b: "competitor-check", wf: "Competitor check", h: 34 * 24 },
   { b: "vanished-data", wf: "Vanished cars", h: 144 },
+  { b: "findings", wf: "Alert daily", h: 96, part: "רשימת הממצאים" },   // written whenever a report is newer, and the look at the screens is nightly
 ];
+const outId = o => (o.f ? o.b + "/" + o.f.split("/")[0] : o.b);
 const STUCK_H = 12;   // a run that waits or runs this long is stuck: GitHub ends a job after 6 hours, and the longest queue here is under an hour
+const LOST_H = 8 * 24;   // and an older one is lost: GitHub refuses to cancel it (409 to cancel and to force-cancel, 22.12.2026) and closes it by itself after 35 days, so it is told for a week and not for five
 const OFF_HE = { disabled_inactivity: "כבה אחרי 60 יום בלי פעילות במאגר", disabled_manually: "כובה ידנית", disabled_fork: "כבוי בפורק" };
 const dm = t => ilTime(new Date(t)).slice(0, 5);                      // DD.MM, Jerusalem
 const day = t => Math.floor(t / D);                                  // UTC day number (the files' dates are UTC dates)
@@ -117,11 +124,11 @@ async function workflows(env, now, dl, list, late) {
   }));
   return { off: off.sort((x, y) => x.name.localeCompare(y.name)), late: lateL.sort((x, y) => x.t - y.t), unchecked };
 }
-// runs that wait in a queue or run for more than STUCK_H hours, oldest first (22.12.2026: five of 7.12 were "queued" for 15 days and no bot saw it)
+// runs that wait in a queue or run for more than STUCK_H hours, oldest first (22.12.2026: five of 7.12 were "queued" for 15 days and no bot saw it), up to LOST_H
 async function stuckRuns(api, now, dl, tok) {
   const lists = await Promise.all(["queued", "pending", "waiting", "in_progress"].map(s => getJSON(`${api}/actions/runs?status=${s}&per_page=100`, dl, tok)));
   return lists.flatMap(r => r.workflow_runs || []).map(r => ({ id: r.id, name: r.name || "", t: Date.parse(r.run_started_at || r.created_at) }))
-    .filter(r => now - r.t > STUCK_H * H).sort((x, y) => x.t - y.t);
+    .filter(r => now - r.t > STUCK_H * H && now - r.t < LOST_H * H).sort((x, y) => x.t - y.t);
 }
 // a set of sources in parallel, all bounded by one deadline; one(p) = its value, or null when it failed or came late. Never throws
 async function together(run) {
@@ -138,15 +145,16 @@ export const sources = (env = process.env, now = Date.now()) => together(async (
 // the dead-man's (files and output branches: each its own)
 export const collect = (env = process.env, now = Date.now(), wfs = null) => together(async (one, dl, late) => {
   const tok = env.GITHUB_TOKEN || "", api = `https://api.github.com/repos/${repo(env)}`, up = String(env.ALERT_UPTIME_URL || "").replace(/\/+$/, "");
-  const [state, wf, files, outs, stuck, health] = await Promise.all([
+  const [state, wf, files, outs, stuck, finds, health] = await Promise.all([
     one(() => readState(dl)),
     Promise.resolve().then(() => workflows(env, now, dl, wfs || wfFiles(), late)).catch(() => null),   // bounded by dl inside, keeps partial results
     Promise.all(FILES.map(F => one(() => getJSON(F.url + "?w=" + now, dl)).then(j => ({ F, j })))),
-    Promise.all(OUT.map(o => one(async () => Date.parse((await getJSON(`${api}/branches/${o.b}`, dl, tok)).commit.commit.committer.date) || null).then(t => ({ o, t })))),
+    Promise.all(OUT.map(o => one(async () => Date.parse(o.f ? (await getJSON(`${RAW}${o.b}/${o.f}?w=${now}`, dl)).at : (await getJSON(`${api}/branches/${o.b}`, dl, tok)).commit.commit.committer.date) || null).then(t => ({ o, t })))),
     one(() => stuckRuns(api, now, dl, tok)),
+    one(async () => tally((await findingsList({ ...env, GITHUB_REPOSITORY: repo(env) })).list, new Date(now).toISOString())),
     up ? one(() => getJSON(up + "/health", dl)) : undefined,
   ]);
-  return { state, wf, files, outs, stuck, health };
+  return { state, wf, files, outs, stuck, finds, health };
 });
 
 // ---- layout (pure) ----
@@ -185,14 +193,17 @@ function deadman(src, now) {
     if (wf.unchecked) bad.push(`בדיקת התהליכים: ${plural(wf.unchecked, "תהליך אחד לא נבדק", "תהליכים לא נבדקו")}`);
   }
   // a bot that did run and left nothing behind (one that did not run, or is off, has its own line above)
-  const told = new Set(wf ? [...wf.late, ...wf.off].map(w => w.name) : []), ol = src.outs || [], dark = ol.filter(x => !x.t).map(x => x.o.b);
-  for (const { o, t } of ol) if (t && now - t > o.h * H && !told.has(o.wf)) add("out:" + o.b, `הבוט "${botName(o.wf)}"${o.part ? ` (${o.part})` : ""} לא כתב תוצאה מאז ${ilTime(new Date(t))}`);
+  const told = new Set(wf ? [...wf.late, ...wf.off].map(w => w.name) : []), ol = src.outs || [], dark = ol.filter(x => !x.t).map(x => outId(x.o));
+  for (const { o, t } of ol) if (t && now - t > o.h * H && !told.has(o.wf)) add("out:" + outId(o), `הבוט "${botName(o.wf)}"${o.part ? ` (${o.part})` : ""} לא כתב תוצאה מאז ${ilTime(new Date(t))}`);
   if (dark.length) bad.push(dark.length === ol.length ? "התוצאות של הבוטים: לא נקראו" : `תוצאות של בוטים לא נקראו: ${dark.join(", ")}`);
   if (src.stuck === null) bad.push("הרצות תקועות: לא נבדק");
   else if (src.stuck?.length) {
     const names = [...new Set(src.stuck.map(r => botName(r.name)))], since = dm(src.stuck[0].t);
     add("stuck", (src.stuck.length === 1 ? `הרצה אחת תקועה מאז ${since}: ` : `${src.stuck.length} הרצות תקועות, הוותיקה מ-${since}: `) + names.slice(0, 5).join(", ") + (names.length > 5 ? ` ועוד ${names.length - 5}` : ""));
   }
+  // points of the report-only bots that nobody answered for two weeks (the product thread answers them once a week)
+  if (src.finds === null) bad.push("רשימת הממצאים של הבוטים: לא נקראה");
+  else if (src.finds?.old) add("findings", `${plural(src.finds.old, "ממצא אחד מהדוחות של הבוטים מחכה", "ממצאים מהדוחות של הבוטים מחכים")} לתשובה של שרשור המוצר יותר משבועיים`);
   const fl = src.files || [], unread = fl.filter(x => !x.j).map(x => x.F.name);
   if (unread.length) bad.push(unread.length === fl.length ? "קובצי הנתונים של האפליקציה: לא נקראו" : `קובצי נתונים לא נקראו: ${unread.join(", ")}`);
   for (const { F, j } of fl) { const l = j && fileStale(F, j, now); if (l) add("file:" + F.name.split(" ")[0], l); }
@@ -286,11 +297,15 @@ async function selftest() {
   // the /live board: one thing waits now, one has a day in the coming week, one is further away, one is a thread's own
   const BOARD = { open: [{ id: "wait-x", what: "להחליט אם לשחרר את התיקון", me: 1, since: "2026-10-16T09:00:00Z" }, { id: "own", what: "עבודה של שרשור", me: 0 }],
     items: [{ id: "a", d: "2026-10-20", what: "לחדש את המפתח", me: 1 }, { id: "b", d: "2026-11-20", what: "רחוק", me: 1 }, { id: "c", d: "2026-10-19", what: "בדיקה של בוט", me: 0 }] };
+  // the findings list: one new point, one that waits for three weeks, one to be fixed, one that is so on purpose
+  const FIND = (id, first, st = "open", x = {}) => ({ id, st, src: ["walk"], sev: "low", where: "w", what: "w", pic: "", first, last: "2026-10-12", n: 1, keys: ["w:" + id], ...x });
+  const FINDS = { v: 1, next: 5, read: { walk: "2026-10-12" }, folds: [], items: [FIND("f1", "2026-10-12"), FIND("f2", "2026-09-28"), FIND("f3", "2026-09-21", "fix", { why: "x", on: "2026-10-12" }), FIND("f4", "2026-09-21", "meant", { why: "x", on: "2026-10-12" })] };
   let calls = [];
   // mocked network: o[source] = "500" | "hang" | value
   const net = (o = {}) => async (u, init = {}) => {
     const res = (v, status = 200) => new Response(JSON.stringify(v), { status });
     const pick = (k, v) => (o[k] === "hang" ? new Promise((_, no) => init.signal?.addEventListener("abort", () => no(new Error("aborted")))) : o[k] === "500" ? res({}, 500) : res(o[k] ?? v));
+    if (u.includes("/contents/findings.json")) return o.finds === undefined ? res({}, 404) : pick("finds", null);   // 404: no list yet
     if (u.includes("/contents/state.json")) return o.state === "404" ? res({}, 404) : pick("state", null);
     if (o.pages && /\/actions\/workflows\?/.test(u)) return res({ workflows: o.pages[Number(new URL(u).searchParams.get("page")) - 1] || [] });
     if (/\/actions\/workflows\?/.test(u)) return pick("list", { workflows: [{ path: ".github/workflows/fuel.yml", name: "Fuel price", state: "active" },
@@ -302,6 +317,8 @@ async function selftest() {
       calls.push(m[1] + (hand ? " hand" : ""));
       return hand ? pick("hand:" + m[1], { workflow_runs: [] }) : pick("runs:" + m[1], { workflow_runs: [{ created_at: m[1] === "fuel.yml" ? daily(1)[0] : iso(NOW - 13 * D + 3 * H) }] });
     }
+    const of = OUT.find(o => o.f && u.includes(`/${o.b}/${o.f}?`));
+    if (of) return pick("file:" + of.f, { at: ago(20) });
     const br = /\/branches\/([\w-]+)$/.exec(u), st = /\/actions\/runs\?status=(\w+)/.exec(u);
     if (br) return pick("branch:" + br[1], branchAt(20));
     if (st) return pick("status:" + st[1], { workflow_runs: [{ id: 1, name: "Social publish", created_at: ago(1) }] });
@@ -348,6 +365,7 @@ async function selftest() {
     ok(crons("weekly-analytics.yml").includes("20 6 * * 0") && !crons("alert-check.yml").length && !crons("seo-publish.yml").length && real.every(w => w.crons.every(c => Array.from({ length: 13 }, (_, i) => NOW + 40 * D * (i + 1)).some(t => lastFire(c, t)))), "workflow files read from disk: every line has a slot (a yearly one within the year), a commented one is off");
     // every output branch names a workflow that exists and writes it, and has a Hebrew name
     const srcs = real.map(w => ({ ...w, src: fs.readFileSync(path.join(WF_DIR, w.file), "utf8") }));
+    ok(new Set(OUT.map(outId)).size === OUT.length, "every output has an id of its own");
     for (const o of OUT) ok(srcs.some(w => w.name === o.wf && w.src.includes(o.b)) && botName(o.wf) !== o.wf, `output branch ${o.b}: its workflow exists, names the branch and has a Hebrew name`);
 
     // the Sunday block: what waits for him, and the week's problems in one line
@@ -407,10 +425,19 @@ async function selftest() {
     ok(d.out.some(o => o.id === "out:data-truth" && o.he === `הבוט "בדיקת אמת מול משרד התחבורה" לא כתב תוצאה מאז ${ilTime(new Date(NOW - 60 * H))}`) && d.out.some(o => o.id === "out:seo-weekly" && o.he.includes("(הטיוטה השבועית)"))
       && !d.out.some(o => o.id === "out:explore-out") && d.bad.includes("תוצאות של בוטים לא נקראו: web-watch"), "output branches: " + JSON.stringify(d.out));
     ok(!deadman({ ...d.src, wf: { off: [], late: [{ name: "Data truth", file: "data-truth.yml", t: NOW - 60 * H }], unchecked: 0 } }, NOW).out.some(o => o.id === "out:data-truth"), "a bot that did not run: one line, not two");
+    d = await dead({ "branch:visual-review-out": branchAt(1), "file:ui/report.json": { at: ago(80) }, "file:app/report.json": "500" });
+    ok(d.out.some(o => o.id === "out:visual-review-out/ui" && o.he === `הבוט "עין שנייה על צילומי המסך" (מסכי האתר) לא כתב תוצאה מאז ${ilTime(new Date(NOW - 80 * H))}`)
+      && d.bad.join() === "תוצאות של בוטים לא נקראו: visual-review-out/app", "a pull request's review does not hide a night that did not come: " + JSON.stringify(d.out) + d.bad);
+    // what the report-only bots found: the morning check hears of it only when nobody answers, and the Sunday block never does
+    d = await dead({ finds: stateRes(FINDS) });
+    ok(d.out.some(o => o.id === "findings" && o.he === "ממצא אחד מהדוחות של הבוטים מחכה לתשובה של שרשור המוצר יותר משבועיים") && !d.bad.length, "a point that waits for three weeks is told: " + JSON.stringify(d.out));
+    ok(!(await run({ finds: stateRes(FINDS) })).includes("ממצא"), "and not to Dudu on Sunday");
+    d = await dead({ finds: stateRes({ ...FINDS, items: [FINDS.items[0], FINDS.items[2], FINDS.items[3]] }) });
+    ok(!d.out.some(o => o.id === "findings") && !d.bad.length, "a new point waits quietly, and an answered one is nobody's wait");
     // runs stuck in the queue
     const q = (name, h) => ({ id: 7, name, created_at: ago(h) });
-    d = await dead({ "status:queued": { workflow_runs: [q("Social publish", 2), q("Failure alert", 360), q("Site smoke test (12,42 * * * *)", 361), q("Failure alert", 359)] } });
-    ok(d.out.some(o => o.id === "stuck" && o.he === "3 הרצות תקועות, הוותיקה מ-03.10: בדיקת האתר החי, התראת כשל"), "stuck runs: one line, each bot once " + JSON.stringify(d.out));
+    d = await dead({ "status:queued": { workflow_runs: [q("Social publish", 2), q("Failure alert", 160), q("Site smoke test (12,42 * * * *)", 161), q("Failure alert", 159), q("Ministry pulse", 361)] } });
+    ok(d.out.some(o => o.id === "stuck" && o.he === "3 הרצות תקועות, הוותיקה מ-11.10: בדיקת האתר החי, התראת כשל"), "stuck runs: one line, each bot once, not one that GitHub lost two weeks ago " + JSON.stringify(d.out));
     d = await dead({ "status:in_progress": { workflow_runs: [{ ...q("Model statistics", 300), run_started_at: ago(13) }] } });
     ok(d.out.some(o => o.he === "הרצה אחת תקועה מאז 17.10: סטטיסטיקת הדגמים"), "one stuck run, by the start of its last attempt");
     on({}, ENV);
@@ -418,13 +445,13 @@ async function selftest() {
     // each source that fails is said once and leaves the others intact
     const UP = { ...ENV, ALERT_UPTIME_URL: "https://up.example" }, OFF = "off:android.yml,off:zombie.yml";
     for (const [o, line, ids, env] of [[{ list: "500" }, "בדיקת התהליכים: לא מחובר", ""], [{ "runs:fuel.yml": "500" }, "בדיקת התהליכים: תהליך אחד לא נבדק", OFF], [{ "fuel.json": "500" }, "קובצי נתונים לא נקראו: fuel.json", OFF],
-      [{ "status.json": "hang", "meta.json": "500" }, "קובצי נתונים לא נקראו: status.json (מצב המאגרים), meta.json (הקטלוג)", OFF], [{ "status:pending": "500" }, "הרצות תקועות: לא נבדק", OFF], [{ health: "500" }, "בדיקת הזמינות לא עונה", OFF, UP]]) {
+      [{ "status.json": "hang", "meta.json": "500" }, "קובצי נתונים לא נקראו: status.json (מצב המאגרים), meta.json (הקטלוג)", OFF], [{ "status:pending": "500" }, "הרצות תקועות: לא נבדק", OFF], [{ finds: "500" }, "רשימת הממצאים של הבוטים: לא נקראה", OFF], [{ health: "500" }, "בדיקת הזמינות לא עונה", OFF, UP]]) {
       d = await dead(o, env);
       ok(d.bad.join() === line && d.out.map(z => z.id).join() === ids, `source failure ${Object.keys(o)[0]}: ${d.bad.join()} / ${d.out.map(z => z.id).join()}`);
     }
     // every source hangs: bounded by the deadline, each one says so
     const t1 = Date.now();
-    d = await dead(Object.fromEntries(["state", "list", "health", "status:queued", ...OUT.map(o => "branch:" + o.b), ...Object.keys(fresh)].map(k => [k, "hang"])), UP);
+    d = await dead(Object.fromEntries(["state", "list", "health", "status:queued", ...OUT.map(o => (o.f ? "file:" + o.f : "branch:" + o.b)), ...Object.keys(fresh)].map(k => [k, "hang"])), UP);
     ok(Date.now() - t1 < T.all + 200 && !d.out.length && ["בדיקת התהליכים: לא מחובר", "התוצאות של הבוטים: לא נקראו", "הרצות תקועות: לא נבדק", "קובצי הנתונים של האפליקציה: לא נקראו", "בדיקת הזמינות לא עונה"].every(l => d.bad.includes(l)),
       `all sources hang: ${Date.now() - t1} ms ${JSON.stringify(d.bad)}`);
     T.req = 5000;   // a request that ignores nothing but outlives the whole deadline: the deadline still ends the collect

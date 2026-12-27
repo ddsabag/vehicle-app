@@ -1,6 +1,6 @@
 name: Exploratory walk
 run-name: Exploratory walk${{ (github.event.schedule || inputs.schedule) && format(' ({0})', github.event.schedule || inputs.schedule) || '' }}
-# Once a week Claude Sonnet uses the page on next like a curious person, off the guardians' scripted paths (.github/scripts/explore.cjs;
+# Once a week Claude Sonnet uses the page on main like a curious person, off the guardians' scripted paths (.github/scripts/explore.cjs;
 # owner: product, built by the QA thread; Dudu 1.11.2026 21:16 UTC, monthly API credit, package B): a buyer on an iPhone, an owner with
 # many cars in the app in dark mode, a first visitor on a desktop. The page is served from the checkout, every request off the machine is
 # aborted (the registry answers from ui-flows.cjs's mock with the example plates), so nothing it types or presses can send anything.
@@ -8,13 +8,13 @@ run-name: Exploratory walk${{ (github.event.schedule || inputs.schedule) && form
 # (walk:<date>, summary). Red only when the script itself crashes (Failure alert, summary). Off: repo variable EXPLORE=off.
 on:
   schedule:
-    - cron: "7 3 * * 1"   # Monday 03:07 UTC, after the nightly guardians, on what next holds
+    - cron: "7 3 * * 1"   # Monday 03:07 UTC, after the nightly guardians, on what people have (branch next until 22.12.2026: a copy of main)
   workflow_dispatch:
     inputs:
       ref:
         description: "The branch to walk"
         type: string
-        default: next
+        default: main
       walks:
         description: "Which walks (buyer, owner, visitor; comma-separated)"
         type: string
@@ -45,13 +45,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SLOT: ${{ github.event.schedule || inputs.schedule }}
         run: node slot/.github/scripts/slot-done.mjs
-      # the page walked is next's (or the branch asked for); the scripts that walk it are this workflow's own, so a next that lags behind
+      # the page walked is main's (or the branch asked for); the scripts that walk it are this workflow's own, so a branch that lags behind
       # main still walks with the current bot
       - if: ${{ steps.slot.outputs.done != '1' }}
         uses: actions/checkout@v7
         # refs/heads/: only a branch of this repository. The walk runs that branch's ui-flows.cjs in the step that holds the keys, and a bare
         # name would also take a commit or a pull request's ref, which a stranger can bring (security check 24.12.2026)
-        with: { ref: "refs/heads/${{ inputs.ref || 'next' }}", path: page }
+        with: { ref: "refs/heads/${{ inputs.ref || 'main' }}", path: page }
       - if: ${{ steps.slot.outputs.done != '1' }}
         uses: actions/checkout@v7
         with: { path: bot }

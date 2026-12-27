@@ -13,7 +13,7 @@ on:
   pull_request:
     paths: ["index.html", "android/**", ".github/scripts/app-real.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/app-wiring.mjs", ".github/workflows/app-guardian.yml"]
   push:
-    branches: [next, qa-e2e]
+    branches: [qa-e2e]
     paths: ["index.html", "android/**", ".github/scripts/app-real.cjs", ".github/scripts/ui-flows.cjs", ".github/scripts/app-wiring.mjs", ".github/workflows/app-guardian.yml"]
   schedule:
     - cron: "37 1 * * *"   # every night on main: a new emulator image or WebView can move the page without a commit

@@ -7,10 +7,10 @@ updates:
       interval: "monthly"
     open-pull-requests-limit: 3
   # Android libraries and the analytics Python packages: weekly, one pull request per ecosystem, so CI (incl. seo-check) runs on each.
-  # Gradle goes to next, where app releases are built; major versions (AGP, billing, Firebase BoM) need code changes and are done by hand.
+  # Major versions of the Android libraries (AGP, billing, Firebase BoM) need code changes and are done by hand. To main, where the app is built
+  # (until 22.12.2026 they went to branch next, and none of the five was merged there).
   - package-ecosystem: "gradle"
     directory: "/android"
-    target-branch: "next"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2

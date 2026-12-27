@@ -7,7 +7,7 @@
 // Node 20, node: builtins only. Commands:
 //   node play-data-safety.mjs           SHIP_SA_JSON, MODE (on|dry), CHANGED, SEND, EVENT, RUN_URL -> code (sent|same|dry|none|nosecret|error);
 //                                       one Telegram (alert.mjs) when it was sent or failed
-//   node play-data-safety.mjs check     the file only, offline (the Alert router check runs it on next before a release)
+//   node play-data-safety.mjs check     the file only, offline (the Alert router check runs it on the pull request before a release)
 //   node play-data-safety.mjs selftest  offline (mocked fetch, temporary files)
 import fs from "node:fs";
 import path from "node:path";

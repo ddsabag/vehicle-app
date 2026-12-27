@@ -10,7 +10,7 @@
 //   node play-listing.mjs gate       SHIP_TAIL, EVENT, REF, INPUT_MODE -> output mode (on|dry|off)
 //   node play-listing.mjs            SHIP_SA_JSON, MODE (on|dry), EVENT, RUN_URL -> output code; one Telegram (alert.mjs) for a change sent,
 //                                    a dry push or an error. A manual dry run only writes the job summary.
-//   node play-listing.mjs check      the files only (Play's limits), offline: the Alert router check runs it on next before a release
+//   node play-listing.mjs check      the files only (Play's limits), offline: the Alert router check runs it on the pull request before a release
 //   node play-listing.mjs selftest   offline (mocked fetch, temporary files)
 import fs from "node:fs";
 import path from "node:path";

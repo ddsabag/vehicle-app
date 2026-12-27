@@ -71,14 +71,14 @@ export const WF_LEVELS = {
   "CEO notify": "day",   // started by the ops thread: a failed one means the message about the CEO's page did not go out
   "App guardian (real app)": "day", "UI guardian (browser)": "day",   // red = blocking findings on the real app / site (owner: product)
   "Diff review": "summary",   // Claude Opus reads a change before release (owner: product, QA built it): suggestions only, so red is its own crash
-  "Exploratory walk": "summary",   // Claude Sonnet uses the page on next once a week (owner: product, QA built it): report only, so red is its own crash
+  "Exploratory walk": "summary",   // Claude Sonnet uses the page on main once a week (owner: product, QA built it): report only, so red is its own crash
   "Visual review": "summary",   // Claude's look at the guardians' screenshots (owner: product): report only, so red is its own crash, never a finding
   "Alert router check": "summary", "ASO check": "summary",   // checks of a push to main: whoever released it fixes it; the morning message and the triage
   "Live watch": "summary",   // the /live dashboard's own watch (owner: measurement); its findings alert by themselves (live:*)
   "Kit draft": "summary", "Kit visual QA": "summary",   // Claude API packages A5 and B (owner: marketing): drafts and reports only, so red is their own crash
   "Competitor check": "summary",   // monthly, paid call: a crash is in the morning message; the strategy thread checks by hand that month
   "Copy audit": "summary",   // weekly, paid call (product): a crash is in the morning message; the product thread checks the wording by hand that week
-  "Release notes draft": "summary",   // on a release-* push, paid call (product): a crash is in the morning message; the notes are written by hand as before
+  "Release notes draft": "summary",   // on a pull request that brings a new version, paid call (product): a crash is in the morning message; the notes are written by hand as before
 };
 // a slot run's name ends with its cron line ("Weekly analytics report (20 6 * * 0)", the backup clock's slot check, 3.11.2026): without it
 export const noSlot = name => String(name ?? "").replace(/ \((?:[\d*,\/-]+ ){4}[\d*,\/-]+\)$/, "");
@@ -253,7 +253,7 @@ export const LABELS = {
   "ai:spend95":          { he: "הבוטים השתמשו ב-95% מקרדיט ה-Claude API של המחזור", sect: "fyi", news: true },   // data's credit plan, Dudu 20.11.2026 "כן, שחרר"
   // diff review (Dudu 1.11, credit package A): a review of a branch found a high point; product reads the report and decides, nothing waits on it
   "code":                { he: "בדיקת הקוד לפני שחרור מצאה נקודות לבדוק: {id}", sect: "fyi" },
-  // exploratory walk (Dudu 1.11, credit package B): the week's walk on next noted something high; the QA thread checks it before anything changes
+  // exploratory walk (Dudu 1.11, credit package B): the week's walk noted something high; the QA thread checks it before anything changes
   "walk":                { he: "הסיור השבועי באפליקציה מצא דברים לבדוק ({id})", sect: "fyi" },
   // ceo-notify.yml (ops, Dudu 1.11.2026 22:38 UTC via the CEO thread): the CEO page has a new monthly report or weekly review; key ceo:<kind>:<date>.
   // He asked for the message itself, not for a sound: it can be read any time that day (it rang until 25.12.2026)
@@ -1400,11 +1400,12 @@ async function selftest() {
     const silentWf = unwatched(ROOT), noLevel = watchList(ROOT).filter(n => !(n in WF_LEVELS));
     ok(silentWf.length === 0, "workflows that run on main but failure-alert does not watch: " + silentWf.join(", "));
     ok(noLevel.length === 0 && watchList(ROOT).length >= 30, "failure-alert names without a WF_LEVELS level: " + noLevel.join(", "));
+    ok(unheard(ROOT).length === 0, "failure-alert names whose crash nobody hears: " + unheard(ROOT).join(", "));
     {
       const tmp = fs.mkdtempSync(path.join((await import("node:os")).tmpdir(), "wf-")), w = `${tmp}/.github/workflows`;
       fs.mkdirSync(w, { recursive: true });
       const put = (f, t) => fs.writeFileSync(`${w}/${f}`, t);
-      put("failure-alert.yml", 'name: Failure alert\non:\n  workflow_run:\n    branches: [main]\n    workflows:\n      - "Watched"\n    types: [completed]\n');
+      put("failure-alert.yml", 'name: Failure alert\non:\n  workflow_run:\n    branches: [main]\n    workflows:\n      - "Watched"\n      - "Renamed"\n      - "Aside"\n      - "Aside, told"\n      - "Aside, wrong name"\n      - "By hand"\n    types: [completed]\n');
       put("a.yml", "name: Watched\non:\n  schedule:\n    - cron: \"1 1 * * *\"\njobs: {}\n");
       put("b.yml", "name: Nightly\non:\n  schedule:\n    - cron: \"1 1 * * *\"\n  workflow_dispatch:\njobs: {}\n");
       put("c.yml", "name: Next only\non:\n  push:\n    branches: [next]\n  pull_request:\njobs: {}\n");
@@ -1413,6 +1414,13 @@ async function selftest() {
       put("f.yml", "name: Manual\non:\n  workflow_dispatch:\njobs: {}\n");
       put("g.yml", "name: Maintenance\non:\n  push:\n    branches: [maintenance]\njobs: {}\n");
       put("h.yml", "name: Inspect datasets\non:\n  workflow_dispatch:\n    inputs:\n      script:\n        type: string\njobs: {}\n");
+      const aside = (name, tell) => `name: ${name}\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [next]\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - run: x\n      - name: Tell\n        if: \${{ failure() }}\n        run: node alert.mjs wf "${tell}"\n`;
+      put("i.yml", aside("Aside", "").replace("failure()", "success()"));
+      put("j.yml", aside("Aside, told", "Aside, told"));
+      put("k.yml", aside("Aside, wrong name", "Aside"));
+      put("l.yml", "name: By hand\non:\n  workflow_dispatch:\njobs: {}\n");
+      const deaf = unheard(tmp).join();
+      ok(deaf === "Renamed,Aside,Aside, wrong name", "watched in words only: no such workflow, or a bot off main that does not tell its own crash: " + deaf);
       const u = unwatched(tmp).map(x => x.replace(/ \(.*$/, "")).sort().join();
       fs.rmSync(tmp, { recursive: true, force: true });
       ok(u === "Any push,Main push,Manual,Nightly", "unwatched: schedules, pushes that reach main and starts by hand, nothing else: " + u);
@@ -1714,20 +1722,39 @@ function watchList(root) {
   const fa = fs.readFileSync(`${root}/.github/workflows/failure-alert.yml`, "utf8"), list = fa.slice(fa.indexOf("workflows:"), fa.indexOf("types:"));
   return [...list.matchAll(/^\s+- "([^"]+)"/gm)].map(m => m[1]);
 }
-function unwatched(root) {
-  const dir = `${root}/.github/workflows`, watched = new Set(watchList(root)), out = [];
-  for (const f of fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f))) {
+// the workflow files: name, text, has(event), and onMain(event) = the event is listed and has no branch filter, or its filter names main
+function workflowsOf(root) {
+  const dir = `${root}/.github/workflows`;
+  return fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f)).map(f => {
     const src = fs.readFileSync(`${dir}/${f}`, "utf8"), name = ((/^name:[ \t]*(.+?)[ \t]*$/m.exec(src) || [])[1] || "").replace(/^["']|["']$/g, "");
     const on = (/^on:[ \t]*\n([\s\S]*?)^\S/m.exec(src) || [])[1] || "";
     const block = key => (new RegExp(`^  ${key}:[^\\n]*\\n((?:(?:    [^\\n]*)?\\n)*)`, "m").exec(on) || [])[1];
-    const onMain = key => {   // the event is listed and has no branch filter, or its filter names main
-      if (!new RegExp(`^  ${key}:`, "m").test(on)) return false;
+    const has = key => new RegExp(`^  ${key}:`, "m").test(on);
+    const onMain = key => {
+      if (!has(key)) return false;
       const b = block(key) || "", br = /branches:[ \t]*\[([^\]]*)\]/.exec(b) || /branches:[ \t]*\n((?:[ \t]+- .*\n)+)/.exec(b);
       return !br || /(^|[\s,"'\[-])main([\s,"'\]]|$)/m.test(br[1]);
     };
-    if (name && name !== "Failure alert" && (onMain("schedule") || onMain("push") || onMain("workflow_run") || (onMain("workflow_dispatch") && !BY_HAND.has(name))) && !watched.has(name)) out.push(`${name} (${f})`);
-  }
-  return out;
+    return { f, src, name, has, onMain };
+  });
+}
+const OWN_START = ["schedule", "push", "workflow_run"];   // starts by itself on a branch; a run of a pull request is never on main
+function unwatched(root) {
+  const watched = new Set(watchList(root));
+  return workflowsOf(root).filter(w => w.name && w.name !== "Failure alert" && !watched.has(w.name)
+    && (OWN_START.some(w.onMain) || (w.onMain("workflow_dispatch") && !BY_HAND.has(w.name)))).map(w => `${w.name} (${w.f})`);
+}
+// the other way round: a name on the list that is watched in words only. No workflow has it (GitHub says nothing about such a name), or the workflow
+// starts by itself only where Failure alert does not look (a pull request, a push to another branch) and has no step that tells its own crash
+// (Diff review and Release notes draft until 25.12.2026, SEO auto-publish until 27.12.2026)
+function unheard(root) {
+  const all = workflowsOf(root);
+  return watchList(root).filter(n => {
+    const w = all.find(x => x.name === n);
+    if (!w) return true;
+    const tells = w.src.split(/^ {6}- /m).some(step => /^ *if:.*failure\(\)/m.test(step) && step.includes(`alert.mjs wf "${n}"`));
+    return [...OWN_START, "pull_request"].some(w.has) && !OWN_START.some(w.onMain) && !tells;
+  });
 }
 
 if (process.argv[1] && process.argv[1].endsWith("alert.mjs")) process.exit(await cli(process.argv.slice(2)));

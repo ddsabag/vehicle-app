@@ -1,7 +1,7 @@
-// Release-notes drafter (product thread; monthly API credit, Dudu 1.11.2026 21:16 "נלך על 2 החבילות"). When a release-* branch is pushed and
-// android/release-notes.txt does not yet carry that branch's APP_VERSION, one Claude call (Sonnet 5.5, structured output) turns the branch's
-// commits since main into a Hebrew draft of the Google Play release notes, plus suggested lines for the store's full description. It only
-// drafts: nothing here edits the release branch. The draft goes to the branch release-drafts (notes-<version>.txt, the exact file to copy)
+// Release-notes drafter (product thread; monthly API credit, Dudu 1.11.2026 21:16 "נלך על 2 החבילות"). When a pull request to main brings an
+// APP_VERSION that android/release-notes.txt does not yet carry, one Claude call (Sonnet 5.5, structured output) turns the branch's commits
+// since main into a Hebrew draft of the Google Play release notes, plus suggested lines for the store's full description. It only drafts:
+// nothing here edits the branch. The draft goes to the branch release-drafts (notes-<version>.txt, the exact file to copy)
 // and through the router as one quiet item notes:<version> (owner: product), which edits it before "שחרר".
 // Machine check (the same rules Ship tail applies, parseNotes of play-alpha.mjs, plus the house rules): "# <version>" then bullets that start
 // with "• ", at most 500 characters, Hebrew, no internal names (threads, bots, branches, files, tools), no plate-like number, no Latin word
