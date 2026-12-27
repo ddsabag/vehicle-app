@@ -2,7 +2,7 @@
 // 3,500 kg, and private minibuses), against all of them: by brand (the totals of the brand pages) and by model year, with the share that the counted names cover.
 // Decides two things: what the brand totals count that is no car (motorcycles, trucks, buses), and whether the average of the counted names stands for all cars.
 import fs from "node:fs";
-import {brandLabel, makeOf} from "./round2-tree/brands.mjs";
+import {brandLabel, makeOf} from "./brands.mjs";
 const U = "https://data.gov.il/api/3/action/datastore_search", PAGE = 30000, T0 = Date.now(), sec = () => Math.round((Date.now() - T0) / 1000) + " s";
 const GONE = ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"];
 const wait = ms => new Promise(r => setTimeout(r, ms)), up = v => String(v ?? "").trim().toUpperCase(), cd0 = x => String(Number(String(x ?? "").trim()) || "");
