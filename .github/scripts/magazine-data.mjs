@@ -8,7 +8,8 @@ import fs from "node:fs";
 import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
 import {pretty, styleCheck} from "./magazine-style.mjs";
-import {REC_COUNT} from "./page-words.mjs";
+import {REC_COUNT, OFF_LIST} from "./page-words.mjs";
+import {offTop} from "./model-versions.mjs";
 import {cut, toldCut} from "./model-recalls.mjs";
 const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
@@ -22,12 +23,12 @@ if (TYPE === "offroad" && !NM && !process.env.PREVIEW && ![1, 4, 7, 10].includes
 let posts = []; try { posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); } catch {}
 if (!process.env.PREVIEW && posts.some(p => p.slug === slug)) { console.error("already published:", slug); process.exit(2); }
 const fmt = n => Math.round(n).toLocaleString("en-US");
-const nameOf = m => { const d = pretty(m.disp); return /^[A-Za-z]/.test(m.label) && String(m.disp).toUpperCase().startsWith(String(m.label).toUpperCase()) ? d : `${m.label} ${d}`; };
+const nameOf = m => pretty(m.name);   // the name of its model page (withBrand in pages.mjs)
 const big = S.models.filter(m => m.act >= 3000);
 const published = new Date().toISOString().slice(0, 10);
 
 // ---- content per type
-let title, lead, tag, rows, unit, tldr, faq, sections, intro, listTitle, listHtml, recallTo = 0;
+let title, lead, tag, rows, unit, tldr, faq, sections, intro, listTitle, listHtml, listNote = "", recallTo = 0;
 // ---- the recalls newly in the ministry's register: CAT_DIR/r/<maker code>.json (catalog-data branch, as the model pages read them). The
 // register gives no opening date, so "new" is by RECALL_ID: above the highest id of the last recalls article (posts.json recall_to); the
 // first time, the newest of this year. One entry per campaign wording (the same recall under two importers is one entry), at most 12 in full.
@@ -116,8 +117,12 @@ if (TYPE === "recalls") {
   sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>"], ["לפני קנייה", `<p>את המחיר בפועל בודקים מול היבואנית או הסוכנות, ואת הרכב עצמו לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
   faq = [[`אילו דגמים חדשים נמסרו ברבעון ${qtxt}?`, (fresh.length ? fresh.map(nm).join(", ") : "אף דגם חדש לגמרי עם לפחות 25 מסירות") + (vers.length ? `. בנוסף גרסאות חדשות של דגמים קיימים: ${vers.map(nm).join(", ")}.` : ".")], ["מה זה מחיר מחירון?", "המחיר שהיבואנית הצהירה עליו למשרד התחבורה. מחיר העסקה בפועל יכול להיות שונה."]];
 } else {
-  rows = big.filter(m => m.offRel !== null).sort((a, b) => b.offRel - a.offRel).slice(0, 10);
-  const low = big.filter(m => m.offRel !== null).sort((a, b) => a.offRel - b.offRel)[0];
+  rows = offTop(S.models);
+  const low = big.filter(m => m.offRel !== null && m.late && m.late.rate < 1).sort((a, b) => a.offRel - b.offRel)[0];
+  // where the newer model years read otherwise than all of them together, a line under the list says it (offRate in model-versions.mjs)
+  const two = rows.filter(m => Math.abs(m.late.rate - m.offRel) >= .25), bb = n => /^[A-Za-z0-9]/.test(n) ? "ב-" + n : "ב" + n;
+  const said = two.map(m => `${bb(nameOf(m))} פי ${m.late.rate.toFixed(1)} ברכבים משנתון ${m.late.from} ואילך`), last = said.pop();
+  listNote = last ? `כשסופרים רק את השנתונים החדשים יותר, היחס שונה ${["", "בדגם אחד", "בשני דגמים", "בשלושה דגמים", "בארבעה דגמים"][two.length] || `ב-${two.length} דגמים`}: ${said.length ? said.join(", ") + ", ו" : ""}${last}.` : "";
   tag = "נתוני צי"; unit = "יחס לממוצע השנתון";
   // the page title (with " | לוחית") at most 60 characters, where Google cuts it: the headline gets 52. The full form when it fits, else
   // shorter forms that keep the model and the month
@@ -127,15 +132,14 @@ if (TYPE === "recalls") {
   // docs/magazine-writing-rules.md, section 8: no article when the list is the one already published; the caveat stands before the list
   const lastOff = posts.filter(p => /^offroad-/.test(p.slug)).sort(byNewest)[0];
   if (!process.env.PREVIEW && lastOff && JSON.stringify(lastOff.models || []) === JSON.stringify(rows.map(m => m.slug).sort())) { console.error("offroad: the same ten models as the last article, nothing new to publish"); process.exit(2); }
-  lead = `ב${nameOf(rows[0])} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה. בקצה השני נמצא ${nameOf(low)}, עם פי ${low.offRel.toFixed(1)}.`;
-  tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שדגם ותיק לא נראה גרוע רק בגלל גילו.", "ברשימה דגמים עם לפחות 3,000 רכבים פעילים."];
+  lead = `ב${nameOf(rows[0])} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה ב${label}. בקצה השני נמצא ${nameOf(low)}, עם פי ${low.offRel.toFixed(1)}.`;
+  tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שגיל הרכבים לא משפיע על היחס.", OFF_LIST];
   intro = "רכב שירד מהכביש הוא רכב שרישומו בוטל סופית. היחס משווה כמה רכבים מהדגם ירדו מהכביש לכמה היו יורדים אילו הדגם התנהג כמו הממוצע של הרכבים הפרטיים והמסחריים מאותם שנתונים. מוניות לא נספרות. יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מדד לאמינות: הוא לא מסביר למה הרכבים ירדו, ומשקף גם החלטות של בעלים, של חברות ביטוח ושל משווקים.";
-  sections = [["לפני קנייה", `<p>גם כשדגם נראה טוב ברשימה, כדאי לבדוק את הרכב עצמו לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
+  sections = [["לפני קנייה", `<p>הנתון הוא על הדגם, ולא על רכב מסוים. לפני קנייה כדאי לבדוק את הרכב עצמו לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
   faq = [[`איזה דגם יורד מהכביש הכי הרבה?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים (דגמים עם לפחות 3,000 רכבים פעילים).`], [`מה זה רכב שירד מהכביש?`, "רכב שרישומו בוטל ואינו יכול לנסוע. בדרך כלל זה סופי, ורק במקרים מסוימים משרד התחבורה מאפשר להחזיר אותו לכביש אחרי בדיקת כשירות."], [`איך בודקים אם רכב ירד מהכביש?`, "מקלידים את מספר הרישוי בלוחית, והתוצאה מסמנת רכב לא פעיל בראש הדף."]];
 }
 const fmtVal = m => TYPE === "recalls" ? m.rcPer.toFixed(0) : "פי " + m.offRel.toFixed(1);
-const max = !rows.length ? 1 : TYPE === "recalls" ? rows[0].rcPer : rows[0].offRel;
-const val = m => TYPE === "recalls" ? m.rcPer : m.offRel;
+const val = m => TYPE === "recalls" ? m.rcPer : Number(m.offRel.toFixed(1)), max = rows.length ? val(rows[0]) : 1;   // the bar is as long as the figure beside it says
 
 // ---- the page: the shared magazine template (magazine-page.mjs)
 const url = `${SITE}magazine/${slug}/`, desc = lead.length <= 200 ? lead : lead.slice(0, 200).replace(/[^.:]*$/, "") || lead.slice(0, 200);
@@ -145,7 +149,7 @@ const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity:
 const bars = rows.map((m, i) => `<div class="rk"><i>${i + 1}</i><div><a href="${SITE}model/${m.slug}/">${esc(nameOf(m))}</a><span class="bar" style="width:${Math.max(4, Math.round(val(m) / max * 100))}%"></span></div><span>${fmtVal(m)}</span></div>`).join("");
 const body = `
 <p>${prPlain(lead)}</p>${intro ? `<p>${prPlain(intro)}</p>` : ""}
-${TYPE === "newmodels" ? listHtml : `${listHtml || ""}<h2>עשרת הדגמים הראשונים (${esc(unit)})</h2><div class="card">${bars}</div>`}
+${TYPE === "newmodels" ? listHtml : `${listHtml || ""}<h2>עשרת הדגמים הראשונים (${esc(unit)})</h2><div class="card">${bars}</div>${listNote ? `<p>${prPlain(listNote)}</p>` : ""}`}
 ${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("")}
 <h2>שאלות ותשובות</h2><div class="faq">${faq.map(([q, a]) => `<h3>${prPlain(q)}</h3><p>${prPlain(a)}</p>`).join("")}</div>
 `;

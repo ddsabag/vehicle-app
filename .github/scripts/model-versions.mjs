@@ -120,6 +120,24 @@ export const sameOf = (m, base, labelOf) => sameNames(Object.entries(m).map(([k,
    day, and six of every seven are cars; when more than 1% stop saying it, modelstats.mjs stops) */
 export const isCar = (kind, kg) => { const k = Number(String(kind ?? "").trim()) || 0, small = !(Number(String(kg ?? "").trim()) > 3500); return k >= 100 && k < 200 && !(k >= 120 && k < 130) && k !== 150 || (k >= 200 && k < 400 || k === 640 || k === 0) && small; };
 
+/* How often the cars of a model (or of a maker) left the road, against the average of the same model years: the figure of the model pages, the makers' pages, check/off-road and
+   the quarterly article. years: {2019: {act, off}}, cars on the road and off it; nat: the same of all cars. rate: 1 is the average, null when under 30 cars were expected off it.
+   All years together can speak for cars that are hardly met any more. An old year weighs the most, because most of its cars are off the road already: the Peugeot 5008 read
+   2.3 times the average, and from model year 2019 on, 81% of the 5008s on the road, it stands a tenth below it (found by the strategy thread, 27.12.2026). So the same is
+   reckoned over the newest years that together hold 80% of its cars on the road (late: from, share, rate; null when under 20 were expected off the road in them), and a page
+   says both when they are a quarter apart or more */
+export function offRate(years, nat) {
+  const exp = y => { const n = nat[y], t = years[y]; return n && n.act + n.off ? (t.act + t.off) * n.off / (n.act + n.off) : 0; }, ys = Object.keys(years).sort((a, b) => b - a);
+  const act = ys.reduce((s, y) => s + years[y].act, 0), off = ys.reduce((s, y) => s + years[y].off, 0), all = ys.reduce((s, y) => s + exp(y), 0), rate = all >= 30 ? off / all : null;
+  let a = 0, o = 0, e = 0, from = 0; for (const y of ys) { if (a >= .8 * act) break; a += years[y].act; o += years[y].off; e += exp(y); from = Number(y); }
+  const late = rate !== null && e >= 20 ? {from, share: a / act, rate: o / e} : null;
+  return {act, off, rate, late, apart: !!late && Math.abs(late.rate - rate) >= .25};
+}
+/* the ten models of check/off-road and of the quarterly article: 3,000 cars or more on the road, the highest figure first. A model stands there only when its newer years
+   too are a tenth or more above the average: whoever reads such a list is about to buy a car of those years. Two that read the same (2.5 and 2.5) stand by their newer
+   years, so a model whose figure comes from its former generation does not lead the list and give the article its headline. rows: {act, offRel, late} */
+export const offTop = rows => rows.filter(r => r.act >= 3000 && r.offRel > 1 && r.late && r.late.rate >= 1.1).sort((a, b) => b.offRel.toFixed(1) - a.offRel.toFixed(1) || b.late.rate - a.late.rate).slice(0, 10);
+
 function selftest() {
   const fail = m => { console.log("selftest FAILED " + m); process.exit(1); };
   for (const [label, name, want] of [["שברולט", "CRUZE1.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE I.6 LS", "שברולט|CRUZE"], ["שברולט", "CRUZE", null], ["אופל", "MOKKA-X", "אופל|MOKKA"], ["אופל", "CORSA-D", "אופל|CORSA"],
@@ -151,6 +169,12 @@ function selftest() {
   // kinds of vehicles: private, commercial, a private minibus and a row with no kind are cars; a taxi, a public bus, a truck over 3,500 kg, a motorcycle, a trailer and a tractor are not
   for (const [kind, kg, want] of [[112, 1500, true], ["0112", "", true], [341, 2800, true], [212, "3500", true], [214, 7500, false], [204, null, true], [640, 3500, true], [640, 5000, false], [174, 5000, true], [121, 1700, false], ["124", 0, false], [150, 3000, false],
     [622, 5000, false], [611, 18000, false], [10, 200, false], ["", 1500, true], [null, null, true], [null, 9000, false], [430, 750, false], [810, 3000, false]]) if (isCar(kind, kg) !== want) fail(`kind ${kind} of ${kg} kg is ${want ? "" : "not "}a car`);
+  // the average: 50 of every 100 cars of 2010 are off the road, and 5 of every 100 of 2020. A: a bad old generation and a common new one; B: common in all years; C: too few cars
+  { const nat = {2010: {act: 500, off: 500}, 2020: {act: 950, off: 50}}, r = (a, b) => offRate({2010: a, 2020: b}, nat), A = r({act: 100, off: 300}, {act: 950, off: 50}), B = r({act: 100, off: 100}, {act: 475, off: 25}), C = r({act: 10, off: 30}, {act: 95, off: 5});
+    if (A.rate !== 1.4 || A.late.rate !== 1 || A.late.from !== 2020 || A.late.share.toFixed(2) !== "0.90" || !A.apart) fail("the figure of the newer years: " + JSON.stringify(A));
+    if (B.rate !== 1 || B.apart) fail("a model like the average: " + JSON.stringify(B)); if (C.rate !== null || C.late || C.apart) fail("too few cars: " + JSON.stringify(C)); if (offRate({}, nat).rate !== null) fail("no cars");
+    const list = offTop([{n: 1, act: 5000, offRel: 1.5, late: {rate: 1.2}}, {n: 2, act: 5000, offRel: 2.3, late: {rate: .9}}, {n: 3, act: 5000, offRel: 1.6, late: {rate: 1.6}}, {n: 4, act: 2000, offRel: 3, late: {rate: 3}}, {n: 5, act: 5000, offRel: 2, late: null}, {n: 6, act: 5000, offRel: null, late: null}, {n: 7, act: 5000, offRel: 1.62, late: {rate: 1.3}}]);
+    if (list.map(r => r.n).join() !== "3,7,1") fail("the ten models: " + list.map(r => r.n).join()); }
   console.log("selftest ok");
 }
 const has = x => process.argv.includes(x);

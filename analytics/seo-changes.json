@@ -2,7 +2,7 @@
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
     "date": "2026-12-24",
-    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing), from model year 2000, and since 27.12 private and commercial cars alone (taxis, trucks and buses were counted among them); titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869"
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing), from model year 2000, and since 27.12 private and commercial cars alone (taxis, trucks and buses were counted among them); titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869 and, 27.12, a factual fix (exempt) on the 43 pages that hold no km figure at all: their title and description promised one"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -123,7 +123,7 @@
   },
   "https://luchit.app/check/off-road/": {
     "date": "2026-12-27",
-    "what": "new internal links (check/test/, check/license-fee/, check/plate/); factual fix (exempt, 27.12): the table by year and the ten models without taxis, trucks, buses and motorcycles, so one of the ten model links changed (C5 Aircross out, Attrage in), and one line on a taxi that is sold for private use; title and description unchanged since 2026-10-15"
+    "what": "new internal links (check/test/, check/license-fee/, check/plate/); factual fix (exempt, 27.12): the table by year and the ten models without taxis, trucks, buses and motorcycles, and only models whose newer years too are above the average, so three of the ten model links changed (C5 Aircross, Astra and 5008 out; MG3, Attrage and Sentra in), and one line on a taxi that is sold for private use; title and description unchanged since 2026-10-15"
   },
   "https://luchit.app/about/": {
     "date": "2026-12-25",
@@ -135,10 +135,10 @@
   },
   "https://luchit.app/magazine/offroad-2026-10/": {
     "date": "2026-12-27",
-    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (CRUZE at its head, C4 Spacetourer eighth; C5 Aircross and Astra out), and one line tells of the correction"
+    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (CRUZE at its head, C4 Spacetourer seventh; C5 Aircross, Astra and 5008 out, the last because its newer years are below the average), and one line tells of the correction"
   },
   "https://luchit.app/magazine/offroad-2026-11/": {
     "date": "2026-12-27",
-    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (MG3 at its head, C4 Spacetourer eighth; C5 Aircross and Astra out), and one line tells of the correction"
+    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (CRUZE at its head, C4 Spacetourer seventh; C5 Aircross, Astra and 5008 out, the last because its newer years are below the average), and one line tells of the correction"
   }
 }
