@@ -3903,17 +3903,28 @@ function syncHist(){
    hand, or a link to luchit.app/#... was pressed while the page is open, and it loads nothing by itself. What the address names is loaded here; read as
    Back, it opened nothing and sent a visitor who had come to the car from another page back to that page (25.12.2026) */
 function addrStep(){
-  const h = location.hash.slice(1), s = document.body.dataset.screen;
+  const h = location.hash.slice(1);
   if (cmpOf(h) || /^(cars|alerts)$/.test(h) || digits(h).length > 4) { try { history.replaceState(null, "", location.pathname + location.hash); } catch {} location.reload(); return; }   // without a ?compare= or ?plate= of before
-  syncHist(); if (inCompare) cmpUrl(); else screenUrl(s === "car" && current && current.plate ? current.plate : /^(cars|alerts)$/.test(s) ? s : "");   // a word that is nothing of ours: the screen stays, with its own address
+  syncHist(); sayUrl();   // a word that is nothing of ours: the screen stays, with its own address
+}
+/* The address says what is on the screen. A Back that only closed a sheet, or led from a tab to the overview, lands on the entry of the home page, whose address is
+   bare: a reload then, or a tab that the phone had put to sleep, opened the home page and not the car or the comparison (26.12.2026) */
+function sayUrl(){
+  const s = document.body.dataset.screen;
+  if (inCompare) cmpUrl(); else if (s === "car" && current && current.plate) screenUrl(current.plate);
+  else if ($("#go").disabled) screenUrl(digits($("#plate").value));   // a check on its way
+  else if (/^(cars|alerts)$/.test(s)) screenUrl(s); else homeUrl();
 }
 /* Back finds each screen where it was left. The place is kept at the press that leaves the screen, by the screen's name. The browser keeps one place
    only, the home page's (all that is not the home page is one entry), and put it on whatever was come back to: a checked list of 50 cars stood at its
    top after every car, and a car's overview in its middle. So on the website the place is said once more after the browser said its own (25.12.2026) */
 const PLACE = {}, SCREEN_MARK = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead", sub: "#chead"};   // the mark of each screen: missing while a check, or the message it ended with, stands in its place
-const placeKey = () => { const s = document.body.dataset.screen || ""; return inCompare ? "cmp" : s === "car" && current ? `${current.plate || current.title}|${currentTab}` : s === "sub" ? "sub|" + (($("#out h2") || {}).textContent || "") : s; };
+const placeKey = () => { const s = document.body.dataset.screen || ""; return inCompare ? "cmp" : s === "car" && current ? `${current.plate || current.title}|${currentTab}` : s === "sub" ? "sub|" + (($("#chead b") || {}).textContent || "") : s; };
 const placeKeep = () => { const h = SCREEN_MARK[document.body.dataset.screen]; if (!h || $(h)) PLACE[placeKey()] = window.scrollY; };   // not of a check on its way, which stands in the screen's place
 for (const t of ["click", "submit"]) document.addEventListener(t, placeKeep, true);
+/* An answer that comes late must not take over a screen that was opened meanwhile. Until 26.12.2026 the market page, a saved comparison, a model on its way to a comparison
+   and the number of a photo came up by themselves over the car that was being read. Taken at the press, it says later whether the same screen still stands, with no check begun since */
+const stayed = () => { const k = placeKey(), c = current, t = ctrl; return () => k === placeKey() && c === current && t === ctrl; };
 const placeAgain = (y, n = 3) => { window.scrollTo(0, y); if (n) requestAnimationFrame(() => placeAgain(y, n - 1)); };   // three frames: an older Chrome says its own only while it draws the first
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
@@ -3921,10 +3932,10 @@ addEventListener("popstate", () => {
   const shown = ARRIVED.at === entryNow(); ARRIVED.at = "";
   if (shown && !(skipPop && !(history.state || {}).lu)) return;   // the page was only shown again; a step of our own that has already arrived is read below
   if (!skipPop && !history.state && location.hash.length > 1) { addrStep(); return; }
-  if (skipPop) { skipPop = false; syncHist(); placeAgain(y); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
+  if (skipPop) { skipPop = false; syncHist(); sayUrl(); placeAgain(y); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
   if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
   window.appBack();
-  syncHist(); placeAgain(window.scrollY);
+  syncHist(); sayUrl(); placeAgain(window.scrollY);
 });
 // the recalls tab is there only when there is something to act on (recTab); otherwise the "checked" line above the tabs says so (checkLine)
 // a car marked as the owner's ("הרכב שלי", isMine) shows "תיק הרכב" where any other car shows "קנייה"
@@ -3999,7 +4010,7 @@ async function lookup(raw){
   if (fileIntent && D.plate && D.kind !== "model") { fileIntent = false; if (fileOk(D)) openFile(D, "home"); else if (isMine(D)) { currentTab = "file"; renderResult(); } }
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
-  if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
 }
 // What the recall fixes, from the MoT fields: the affected system and the repair method
 // generic words say nothing about what is repaired, so they are left out
@@ -4594,7 +4605,7 @@ async function docExpHeal(){
     const have = docExpAll().slice().sort((a, b) => a.id - b.id);
     if (JSON.stringify(want) === JSON.stringify(have)) return;
     docExpSave(want);
-    if (typeof current !== "undefined" && current) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
+    if (current && !inCompare && document.body.dataset.screen === "car") { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
   } catch {}
 }
 setTimeout(docExpHeal, 1500);
@@ -6749,8 +6760,8 @@ function showModelByEngine(y){
 function stepBack(){ mGroup = null; mYear = null; showGroups(); }
 async function pickModel(i, j = 0, at = -1){
   const l = mResults[i]; if (!l) return;
-  const msg = $("#compareMsg"); msg.textContent = `טוענים את ${rowLabel(l[j])} ${l[j].shnat_yitzur || ""}…`;
-  try { const D = await fetchModel(l[j]); D.alts = mMode === "trim" ? mResults.map(x => x[0]) : l; addToCompare(D); }
+  const msg = $("#compareMsg"), still = stayed(); msg.textContent = `טוענים את ${rowLabel(l[j])} ${l[j].shnat_yitzur || ""}…`;
+  try { const D = await fetchModel(l[j]); D.alts = mMode === "trim" ? mResults.map(x => x[0]) : l; if (still()) addToCompare(D); }
   catch (err) { msg.textContent = "הטעינה נכשלה. נסו שוב."; }
 }
 /* Similar models: same body and drive technology, same year, close in power and weight.
@@ -6799,25 +6810,27 @@ async function loadSimilar(D){
 }
 async function addSimilar(i){
   const g = simList[i]; if (!g) return;
-  const btn = document.querySelector(`[data-sim="${i}"] span`); if (btn) btn.textContent = "טוען…";
-  try { const D = await fetchModel(g.alts[0]); D.alts = g.alts; addToCompare(D); }
-  catch { toast("הטעינה נכשלה. נסו שוב."); }
+  const btn = document.querySelector(`[data-sim="${i}"] span`), still = stayed(); if (btn) btn.textContent = "טוען…";
+  try { const D = await fetchModel(g.alts[0]); D.alts = g.alts; if (still()) addToCompare(D); }
+  catch { if (still()) toast("הטעינה נכשלה. נסו שוב."); }
 }
 /* switching trim inside the comparison keeps the column in place */
 async function switchTrim(i, j){
   const D = cmp[i]; if (!D || !D.alts || !D.alts[j]) return;
   if (cmp.some((x, k) => k !== i && x.kind === "model" && x.key === rowKey(D.alts[j]))) { toast("הדגם הזה כבר מופיע בהשוואה"); renderCompare(); return; }
-  try { const N = await fetchModel(D.alts[j]); N.alts = D.alts; cmp[i] = N; renderCompare(); }
-  catch { toast("הטעינה נכשלה. נסו שוב."); }
+  const still = stayed();
+  try { const N = await fetchModel(D.alts[j]), k = cmp.indexOf(D); N.alts = D.alts; if (still() && k >= 0) { cmp[k] = N; renderCompare(); } }
+  catch { if (still()) toast("הטעינה נכשלה. נסו שוב."); }
 }
 async function runCompare(raw){
   const plate = digits(raw).replace(/^0+(?=\d{5})/, "");
   const msg = $("#compareMsg");
   if (plate.length < 5 || plate.length > 8) { msg.textContent = "מספר רישוי צריך להכיל 5 עד 8 ספרות."; return; }
   if (cmp.some(x => x.plate === plate && x.kind !== "fail")) { msg.textContent = "הרכב הזה כבר בהשוואה."; toast("הרכב הזה כבר בהשוואה"); return; }
-  msg.textContent = "מחפשים…";
+  msg.textContent = "מחפשים…"; const still = stayed();
   try {
     const D = await fetchVehicle(plate, timeoutSignal(30000));
+    if (!still()) return;
     if (D.offline) { msg.textContent = navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב." : "מאגרי משרד התחבורה לא עונים כרגע. נסו שוב בעוד כמה דקות."; return; }
     if (D.notFound) { msg.textContent = "לא נמצא רכב עם המספר הזה."; return; }
     addToCompare(D);
@@ -7982,6 +7995,7 @@ const PLATE_TEXT = /^(\d{3}-?\d{2}-?\d{3}|\d{2}-?\d{3}-?\d{2})$/;   // the whole
 async function plateFromPhoto(file){
   const btn = $("#camBtn"); btn.setAttribute("aria-busy", "true");
   inMsg("מזהה את המספר בתמונה…");
+  const there = stayed(), typed = $("#plate").value, still = () => there() && $("#plate").value === typed;   // a number typed meanwhile, and a car opened meanwhile, win over the photo
   let worker = null;
   try {
     const [img] = await Promise.all([loadImage(file), loadScript(LIBS.ocr)]);
@@ -7997,12 +8011,13 @@ async function plateFromPhoto(file){
       if (plate) break;
     }
     if (!plate && !guess) [guess] = await read(whole(), "11");
+    if (!still()) { inMsg(""); return; }
     if (!plate && guess) { $("#plate").value = fmtPlate(guess); syncClr(); inMsg(`נראה שהמספר הוא ${fmtPlate(guess)}. אם הוא נכון, לחצו על «בדיקה».`); return; }
     if (!plate) { inMsg("לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."); return; }
     inMsg(`זוהה המספר ${fmtPlate(plate)}. אם הוא לא נכון, תקנו אותו וחפשו שוב.`);
     $("#plate").value = fmtPlate(plate); run(plate);
   } catch (err) {
-    inMsg("זיהוי מתמונה דורש חיבור לאינטרנט. נסו שוב.");
+    inMsg(still() ? "זיהוי מתמונה דורש חיבור לאינטרנט. נסו שוב." : "");
   } finally { btn.removeAttribute("aria-busy"); if (worker) worker.terminate().catch(() => {}); }
 }
 $("#camBtn").addEventListener("click", () => { track("camera_scan"); $("#camFile").value = ""; $("#camFile").click(); });
@@ -8477,13 +8492,13 @@ function checkedLine(all){
   if (failed.length) return `<p class="vh-c">${ico("rotate")}<span>${failed.length < all.length ? again : `נבדקו לאחרונה מול משרד התחבורה ${when}. ${again}`}</span></p>`;
   return `<p class="vh-c">${ico("check")}נבדקו מול משרד התחבורה ${when}</p>`;
 }
-let cmpLoad = 0;
-function compareSaved(plates){
-  track("compare_open", {from: "cars"});
+const compareSaved = plates => { track("compare_open", {from: "cars"}); openSet(plates.map(p => ({plate: p})), renderCars); };
+/* cars of "הרכבים שלי", or a saved comparison: the comparison's screen stands at once, with its skeleton. undo: the screen it was opened from */
+function openSet(items, undo){
   carsSel = null; current = null; cmp = [];
-  const tok = ++cmpLoad, still = () => tok === cmpLoad && !!$(`#out [data-load="${tok}"]`);
-  setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + `<div data-load="${tok}">${cmpSkeleton(Math.min(plates.length, 3))}</div>`; window.scrollTo({top: 0});
-  loadCompareSet(plates.map(p => ({plate: p}))).then(() => { if (still()) { renderCompare(); window.scrollTo({top: 0}); } }).catch(() => { if (still()) { toast("לא הצלחנו לטעון את ההשוואה"); renderCars(); } });
+  setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + cmpSkeleton(Math.min(items.length, 3)); window.scrollTo({top: 0});
+  const still = stayed();
+  loadCompareSet(items).then(n => { if (n !== null) { renderCompare(); window.scrollTo({top: 0}); } }).catch(() => { if (still()) { toast("לא הצלחנו לטעון את ההשוואה"); undo(); } });
 }
 
 /* ---------- "התראות": what needs action now, what changed lately, and what to be alerted about ---------- */
@@ -8784,8 +8799,9 @@ const inc2 = (o, k, n) => { o[k] = (o[k] || 0) + Number(n || 0); };
 async function openMarket(){
   track("market_open");   // the red-team read had no count of market opens (19.11)
   setScreen("sub"); $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>טוען נתוני שוק…</p></div></section>`;
-  try { renderMarket(await loadMarket()); window.scrollTo({top: 0}); }
-  catch { $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>לא הצלחנו לטעון את נתוני השוק כרגע. נסו שוב מאוחר יותר.</p></div></section>`; }
+  const still = stayed();
+  try { const M = await loadMarket(); if (still()) { renderMarket(M); window.scrollTo({top: 0}); } }
+  catch { if (still()) $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>לא הצלחנו לטעון את נתוני השוק כרגע. נסו שוב מאוחר יותר.</p></div></section>`; }
 }
 function saveCompare(){
   if (cmp.length < 2) { toast("הוסיפו לפחות שני רכבים"); return; }
@@ -8819,19 +8835,23 @@ const cmpSkeleton = n => `<section class="card blue" aria-busy="true"><div class
    retry button, while the others render in full. Returns the number of vehicles that loaded. */
 const cmpItemId = it => it.plate ? "p:" + it.plate : "m:" + CMP_KEYS.map(k => (it.model || {})[k] ?? "").join("|");
 const cmpEntryId = D => D.kind === "fail" ? cmpItemId(D.item) : D.plate ? "p:" + D.plate : "m:" + CMP_KEYS.map(k => D.v[k] ?? "").join("|");
+/* null: the screen was left while it loaded, or another set was asked for, and the comparison in hand stays as it is */
+let cmpLoad = 0;
 async function loadCompareSet(items, {replace = true, at = null} = {}){
+  const tok = replace ? ++cmpLoad : cmpLoad, still = stayed();
   const seen = new Set(replace ? [] : cmp.filter(D => D.kind !== "fail").map(cmpEntryId)), todo = [];
   for (const it of items) { const id = cmpItemId(it); if (seen.has(id)) { if (!replace) toast("הרכב הזה כבר בהשוואה"); continue; } seen.add(id); todo.push(it); }
   const room = cmpMax() - (replace ? 0 : cmp.length) + (at !== null ? 1 : 0);
   const list = todo.slice(0, Math.max(0, room));
   const settled = await Promise.all([Promise.allSettled(list.map(it => it.plate ? fetchVehicle(it.plate, timeoutSignal(30000)) : fetchModel(it.model, timeoutSignal(30000)))), loadModelStats().catch(() => null)]).then(r => r[0]);
+  if (tok !== cmpLoad || !still()) return null;
   const entries = settled.map((r, i) => {
     const it = list[i], D = r.status === "fulfilled" ? r.value : null;
     if (D && !D.notFound && !D.offline) return D;
     const why = D && D.notFound ? "לא נמצא רכב עם המספר הזה" : navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב" : "המאגרים לא ענו בזמן. נסו שוב";
     return {kind: "fail", item: it, plate: it.plate || null, why, retry: !(D && D.notFound), title: it.plate ? fmtPlate(it.plate) : "דגם"};
   });
-  if (replace) cmp = entries; else if (at !== null) cmp.splice(at, 1, ...entries); else cmp.push(...entries);
+  if (replace) cmp = entries; else if (at === null) cmp.push(...entries); else { const i = cmp.indexOf(at); if (i >= 0) cmp.splice(i, 1, ...entries); }   // at: the column that is asked again
   return entries.filter(D => D.kind !== "fail").length;
 }
 async function loadCompareLink(code){
@@ -8846,22 +8866,19 @@ async function loadCompareLink(code){
   items = items.slice(0, cmpMax());
   setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + cmpSkeleton(Math.min(items.length, 3));
   try {
-    const ok = await loadCompareSet(items);
+    const ok = await loadCompareSet(items); if (ok === null) return true;   // the visitor went on meanwhile
     if (!ok && !cmp.some(D => D.kind === "fail" && D.retry)) return false;
     renderCompare(); window.scrollTo({top: 0}); return true;
   } catch { return false; }
 }
-async function loadCompare(i){
-  const e = store.get("savedCompares")[i]; if (!e) return;
-  toast("טוען השוואה…");
-  try { await loadCompareSet(e.items.map(it => it.plate ? {plate: it.plate} : {model: it.model})); renderCompare(); window.scrollTo({top: 0}); }
-  catch { toast("לא הצלחנו לטעון את ההשוואה"); }
+function loadCompare(i){
+  const e = store.get("savedCompares")[i]; if (e) openSet(e.items.map(it => it.plate ? {plate: it.plate} : {model: it.model}), goHome);
 }
 async function retryCompare(i){
   const D = cmp[i]; if (!D || D.kind !== "fail") return;
   const b = document.querySelector(`[data-retry-cmp="${i}"]`); if (b) { b.disabled = true; b.textContent = "טוען…"; }
-  try { await loadCompareSet([D.item], {replace: false, at: i}); } catch {}
-  renderCompare();
+  const still = stayed(); try { await loadCompareSet([D.item], {replace: false, at: D}); } catch {}
+  if (still()) renderCompare();
 }
 /* ---------- buying companion (PRO / buyer pack) ---------- */
 const savedItem = p => store.get("savedVehicles").find(x => x.plate === p);
@@ -9060,9 +9077,9 @@ async function runBulk(btn){
   // the list's size in steps, so the lists longer than the free check can be counted ("100+" is 100 to 499: the Worker drops a value with five digits or more)
   const n = !L ? "0" : L <= 10 ? "1-10" : L <= 50 ? "11-50" : L < 100 ? "51-99" : L < 500 ? "100+" : "500+";
   if (!plates.length) { track("bulk_check", {n}); toast("לא מצאנו מספרי רישוי ברשימה"); return; }
-  BULK = []; BULK_D = {}; BULK_ALL = L; BULK_SKIP = skip; btn.disabled = true;
+  const mine = BULK = []; BULK_D = {}; BULK_ALL = L; BULK_SKIP = skip; btn.disabled = true;   // mine: the check goes on while a car of it is read, and stops when another list is asked
   const ac = new AbortController(), queue = plates.map(p => ({p, again: 0, at: 0}));
-  const add = D => { BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
+  const add = D => { if (BULK !== mine) return; BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
   let miss = 0;   // cars in a row that came out «לא נבדק»
   { const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); }   // at once: the first car can take a minute when the last minute was busy
   try {
@@ -9070,7 +9087,7 @@ async function runBulk(btn){
     // a car starts only when the last minute leaves room for its requests (dsRoom). A car that came out «לא נבדק» goes once more to the end of the list;
     // after five such cars in a row the ministry is not answering now and the rest are not asked, nor any car when no list answered (down)
     if (down) miss = 5;
-    const worker = async () => { while (queue.length) {
+    const worker = async () => { while (queue.length && BULK === mine) {
       const it = queue.shift();
       if (miss >= 5) { add({plate: it.p, offline: true}); continue; }
       if (it.at > Date.now()) await new Promise(r => setTimeout(r, it.at - Date.now()));
@@ -9084,7 +9101,8 @@ async function runBulk(btn){
       else add(D);
     } };
     await Promise.all([worker(), worker(), worker()]);
-  } finally { DS_PRE.clear(); btn.disabled = false; }
+  } finally { if (BULK === mine) DS_PRE.clear(); btn.disabled = false; }
+  if (BULK !== mine) return;
   const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(false);
   // and how many came out «לא נבדק», in steps: from a GitHub address 26 of 50 at the old pace, from a home address not known (data thread 21.12)
   const off = BULK.filter(r => r.nf === "לא נבדק").length;
@@ -9738,7 +9756,7 @@ syncSaved(store.get("savedVehicles"));
     if (!n) return;
     track("storage_restored", {n, from: "keep"});
     syncSaved(store.get("savedVehicles")); if (navReady) syncNav();
-    if (typeof current !== "undefined" && current) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
+    if (current && !inCompare && document.body.dataset.screen === "car") { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
   }).catch(() => { KEEP.ready = true; });
 })();
 try { if (window.AndroidApp && window.AndroidApp.setAnalytics) window.AndroidApp.setAnalytics(analyticsOn()); } catch {}

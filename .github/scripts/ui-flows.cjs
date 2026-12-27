@@ -555,6 +555,16 @@ const JOURNEYS = [
         localStorage.setItem("savedVehicles", JSON.stringify(JSON.parse(localStorage.getItem("savedVehicles")).filter((s) => s.plate !== first || first === want))); last.querySelector("[data-aitem]").click(); return want; }); await settle(p); },
       (m, c) => m.screen === "car" && m.carPlate === c.want || `the alert of ${c.want} should open that car, got ${m.screen} ${m.carPlate || ""}`],
   ] },
+  // an answer that comes late opens nothing over the screen the visitor went on to. Until 26.12.2026 the market page came up by itself over the home page after a Back, and
+  // a saved comparison over the list or the car that was opened meanwhile
+  { name: "late-answers", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedCompares: JSON.stringify([{ name: "שני רכבים", items: [{ plate: "1234567" }, { plate: "4444444" }], at: Date.now() }]), savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
+    ["market-left", async (p, c) => { await p.route(/\/market\.json/, (r) => new Promise((ok) => setTimeout(ok, 1000)).then(() => r.fallback()).catch(() => {})); await tap("#out [data-act=market]")(p); await p.waitForTimeout(300); c.mid = await p.evaluate(() => document.body.dataset.screen); await back(p, c); await p.waitForTimeout(2600); },
+      (m, c) => c.mid === "sub" && m.screen === "home" && m.home || `the market page that came late should not open over the home page, got ${c.mid}, and then ${m.screen}`],
+    ["market", async (p) => { await tap("#out [data-act=market]")(p); await p.waitForSelector("#out [data-mkmode]", { timeout: 9000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.locator("#out [data-mkmode]").count() > 0 || `the market page should open for someone who waits for it, got ${m.screen}`],
+    ["compare-left", async (p, c) => { await nav("search")(p); c.net.hold = 1200; await tap("#out [data-loadcmp]")(p); await p.waitForTimeout(300); await nav("cars")(p); await p.waitForTimeout(5200); c.net.hold = 0; },
+      (m) => m.screen === "cars" || `a saved comparison that came late should not open over הרכבים שלי, got ${m.screen}`],
+    ["compare", async (p) => { await nav("search")(p); await tap("#out [data-loadcmp]")(p); await p.waitForSelector(".cmp-h ~ .cmp-h, .cmpx", { timeout: 15000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.evaluate(() => cmp.length) === 2 || `a saved comparison should open for someone who waits for it, got ${m.screen}`],
+  ] },
   // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
   // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)
   { name: "recall-words", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }]) }, steps: [
@@ -644,6 +654,18 @@ const JOURNEYS = [
     ["one-left", async (p) => { await p.locator("#out [data-rm]").last().click(); await p.waitForTimeout(150); }, (m, c) => m.screen === "sub" && m.url.endsWith("#" + c.plate) || `a comparison with one car left should have that car's address, got ${m.url}`],
     ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
     ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+  ] },
+  // web: the address says what is on the screen also after a Back that only closed a sheet, or led from a tab to the overview. Such a Back lands on the home page's entry: until
+  // 26.12.2026 a reload after it opened the home page, and not the comparison, or הרכבים שלי, that was on the screen
+  { name: "address-back", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["tab", tap(".tabs [data-tab=specs]"), (m) => m.screen === "car" || "specs"],
+    ["tab-back", back, (m, c) => m.screen === "car" && m.tab === "overview" && m.url.endsWith("#" + c.plate) || `Back from a tab should leave the car and its address, got ${m.screen} ${m.tab} ${m.url}`],
+    ["settings", async (p) => { await p.evaluate(() => { document.getElementById("settings").hidden = false; }); await p.waitForTimeout(200); }, (m) => m.sheet === "settings" || "settings"],
+    ["settings-back", back, (m, c) => m.screen === "car" && !m.sheet && m.url.endsWith("#" + c.plate) || `Back from the settings should leave the car and its address, got ${m.screen} ${m.sheet || ""} ${m.url}`],
+    ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+    ["cars", nav("cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) || `cars ${m.url}`],
+    ["cars-settings", async (p, c) => { await p.evaluate(() => { document.getElementById("settings").hidden = false; }); await p.waitForTimeout(200); await back(p, c); }, (m) => m.screen === "cars" && !m.sheet && /#cars$/.test(m.url) || `Back from the settings should leave הרכבים שלי and its address, got ${m.screen} ${m.sheet || ""} ${m.url}`],
   ] },
   // web: the address changed by hand while לוחית is open (another car's number, a screen of ours, a word that is nothing): what it names opens, and the address
   // says what is on the screen. Until 25.12.2026 the first car stayed, or the home page came, under the other car's number
@@ -960,7 +982,7 @@ async function runPhoto(browser, dev) {
     // the marks in a cut: runs of columns that hold ink. A sliver of the strip or of the frame touches the edge, a digit does not
     window.marks = (c) => { const pad = 24, w = c.width - pad * 2, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, runs = []; let from = -1; for (let x = 0; x <= c.width; x++) { let k = 0; if (x < c.width) for (let y = 0; y < c.height; y++) if (!d[(y * c.width + x) * 4]) k++; if (k > 1 && from < 0) from = x; if (k <= 1 && from >= 0) { runs.push([from - pad, x - pad]); from = -1; } } const edge = runs.filter(([a, b]) => a < 3 || b > w - 3).length; return { cut: c.cut, digits: runs.length - edge, edge }; };
     scriptCache[LIBS.ocr] = Promise.resolve(); for (const u of [OCR_WORKER, OCR_CORE, OCR_CORE_SIMD]) sealedFiles[u] = Promise.resolve("blob:none");   // the reader is a stand-in, and so are the files it brings
-    window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => ({ data: window.said.length > 1 ? window.said.shift() : window.said[0] }) }) };
+    window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => { await new Promise((ok) => setTimeout(ok, window.readMs || 0)); return { data: window.said.length > 1 ? window.said.shift() : window.said[0] }; } }) };
   });
   // the cut of a plate holds its seven digits and two dashes, and nothing of the blue strip or the frame
   for (const [step, light, tilt] of [["by day", 1, 0], ["in the shade", 0.55, 0], ["in the dark", 0.3, 0], ["tilted", 1, 5]]) {
@@ -977,6 +999,12 @@ async function runPhoto(browser, dev) {
     if (got.car !== opens) add("block", "logic", run, step, `a photo (${step}) opened ${got.car || "no car"}, and it should open ${opens || "none"}`);
     if (!opens && f !== (waits || "").replace(/\D/g, "")) add("block", "logic", run, step, `a photo (${step}) left "${got.field}" in the field, and it should leave "${waits || ""}"`);
     if (!opens && !got.msg) add("block", "logic", run, step, `a photo (${step}) opened nothing and says nothing`);
+  }
+  // what was typed, or opened, while the photo was read wins over it (26.12.2026)
+  for (const step of ["typed meanwhile", "went to the saved cars"]) {
+    const got = await page.evaluate(async (step) => { goHome(); window.said = [{ text: "44-444-44", confidence: 93 }]; window.readMs = 500; const blob = await new Promise((ok) => draw(1, 0).toBlob(ok)); let car = null; const was = run; run = (n) => { car = n; };
+      try { const read = plateFromPhoto(new File([blob], "p.png", { type: "image/png" })); await new Promise((ok) => setTimeout(ok, 200)); if (step === "typed meanwhile") $("#plate").value = "55-5"; else renderCars(); await read; } finally { run = was; window.readMs = 0; } return { car, field: $("#plate").value, screen: document.body.dataset.screen, msg: $("#inMsg").textContent }; }, step);
+    if (got.car || got.msg || got.field !== (step === "typed meanwhile" ? "55-5" : "") || got.screen !== (step === "typed meanwhile" ? "home" : "cars")) add("block", "logic", run, step, `a photo that was read after the person ${step} should change nothing: ${JSON.stringify(got)}`);
   }
   await ctx.close();
 }
