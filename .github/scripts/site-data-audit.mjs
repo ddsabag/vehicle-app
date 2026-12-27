@@ -719,7 +719,7 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   if (quiet) return;   // a personal fact (the disability tag): only the totals are printed
   STAT[field].cases.push(c.id);
   // the tag stays out of the other checks' lines too: they list the findings, the pills and the transfer check's rows by name
-  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
+  const pub = t => String(t).replace(/(?:(?:bad|warn):)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
   const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${pub(shown).slice(0, 140)}" | expected="${pub(expected).slice(0, 140)}"${evidence ? " | evidence: " + pub(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
@@ -1825,7 +1825,7 @@ function compare(c, X, P) {
     if (b) { const id = r => `${r.k} ${hold && r.t.startsWith(hold.status) ? "hold" : (ID.find(([, re]) => re.test(r.t)) || ["?"])[0]}`, sh = b.rows.map(id).filter(x => !/ tag$/.test(x)), rc = sh.includes("unk recall"), lostC = P.head.lost.includes("catalog");
       const ex = [inactive && "bad inactive", !LIC ? "unk test" : LIC.k === "ok" ? "" : `${LIC.k === "bad" ? "bad" : "warn"} test`, hold && "warn hold", recUnknown ? "unk recall" : openIds.length ? "warn recall" : recRow.must || lostC || rc && recRow.may ? "unk recall" : "", imp && "unk import", pubUse && "warn public"].filter(Boolean);
       check(c, "buyer.transfer_rows", sh.join(", ") === ex.join(", "), sh.join(", ") || "(no rows)", ex.join(", ") || "(no rows)", b.rows.filter(r => !/תג/.test(r.t)).map(r => r.t.slice(0, 30)).join(" / ")); } }
-  if (!FX && !cancelled && whole) { const xs = (P.tabs.buy || {cards: []}).cards.flatMap(x => x.xfer || []), ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["lien", /^שעבוד/], ["partners", /^רכב שרשום על כמה בעלים/], ["heirs", /^אם הבעלים נפטר/], ["recall", /ריקול/]];
+  if (!FX && !cancelled && whole) { const xs = (P.tabs.buy || {cards: []}).cards.flatMap(x => x.xfer || []), ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["lien", /^שעבוד/], ["partners", /^(?:רכב שרשום|כשהרכב רשום) על כמה בעלים/], ["heirs", /^אם הבעלים נפטר/], ["recall", /ריקול/]];
     const id = r => `${r.k} ${hold && r.t.startsWith(hold.status) ? "hold" : (ID.find(([, re]) => re.test(r.t)) || ["?"])[0]}`, gone = P.head.lost.includes("catalog");
     if (xs.length) { const want = (full, rc) => [inactive && "bad inactive", !LIC ? "unk test" : LIC.k === "ok" ? full && "ok test" : `${LIC.k === "bad" ? "bad" : "warn"} test`, hold && "warn hold", recUnknown ? "unk recall" : openIds.length ? "warn recall" : recRow.must || gone || rc && recRow.may ? "unk recall" : "", imp && "unk import", pubUse && "warn public", ...(full ? ["unk lien", "unk partners", !(EYE3 && ownerX) && "unk heirs"] : [])].filter(Boolean).join(", ");
       const off = xs.map(b => { const sh = b.rows.map(id).filter(x => !/ tag$/.test(x)), ex = want(sh.includes("unk lien"), sh.includes("unk recall")); return sh.join(", ") === ex ? null : [sh.join(", ") || "(no rows)", ex || "(no rows)"]; }).filter(Boolean);

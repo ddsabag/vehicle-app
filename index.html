@@ -60,6 +60,23 @@ function textFit(){
   }); }
 }
 /* /text-fit */
+/* old-css: Chrome and WebView below 88 know no :is(), inset or margin-inline, and drop the whole rule that has one. The new look, which is full of them, was wider than the
+   phone there and lost its way back (27.12.2026). In those alone the styles are written out in words they know, before anything is drawn */
+function oldCss(){
+  if (window.CSS && CSS.supports && CSS.supports("selector(:is(a))")) return;
+  var L = document.getElementsByTagName("style"), n, side = {"inset": "top right bottom left", "inset-inline": "right left", "inset-block": "top bottom", "inset-inline-start": "right", "inset-inline-end": "left", "inset-block-start": "top",
+    "margin-inline": "margin-inline-start margin-inline-end", "padding-inline": "padding-inline-start padding-inline-end", "margin-block": "margin-top margin-bottom", "padding-block": "padding-top padding-bottom", "border-block": "border-top border-bottom"};
+  // cuts at every "sep" that stands outside brackets
+  function cut(t, sep){ var d = 0, a = [""], c, i; for (i = 0; i < t.length; i++) { c = t.charAt(i); if (c === "(") d++; if (c === ")") d--; if (c === sep && !d) a.push(""); else a[a.length - 1] += c; } return a; }
+  function open(t){
+    var i = t.indexOf(":is("), j = i + 4, d = 1; if (i < 0) return t; for (; d && j < t.length; j++) { if (t.charAt(j) === "(") d++; if (t.charAt(j) === ")") d--; }
+    return cut(t.slice(i + 4, j - 1), ",").map(function(x){ return open(t.slice(0, i) + x.trim() + t.slice(j)); }).join(",");
+  }
+  for (n = 0; n < L.length; n++) if (!L[n].old) { L[n].old = 1; L[n].textContent = L[n].textContent.replace(/\/\*[\s\S]*?\*\//g, "").replace(/([^{};]*:is\([^{}]*)\{/g, function(x, t){ return cut(t, ",").map(open).join(",") + "{"; })
+    .replace(/([{;]\s*)(inset(?:-inline|-block)?(?:-start|-end)?|(?:margin|padding)-(?:inline|block)|border-block):([^;}]+)/g, function(x, pre, k, v){
+      var to = side[k].split(" "), w = /^border/.test(k) ? [v] : cut(v.trim(), " "); return pre + to.map(function(t, i){ return t + ":" + (w[i] || w[i - 2] || w[0]); }).join(";"); }); }
+}
+/* /old-css */
 /* Background choice: light (default), dark, or follow the phone. Kept in this browser only. */
 (function(){
   var c = "light"; try { c = localStorage.getItem("theme") || "light"; } catch (e) {}
@@ -285,7 +302,7 @@ html.big .mst .stw{grid-area:auto/1/auto/-1;margin-top:2px}
 .dims{border-radius:20px;background:linear-gradient(180deg,var(--stage),var(--stage2));padding:14px max(14px,calc((100% - 450px)/2)) 16px max(10px,calc((100% - 450px)/2 - 20px));direction:ltr;--dm:3.5rem}
 .dm-c{position:relative;margin-inline-start:var(--dm)}.dm-c .bart{display:block;width:100%;height:auto;max-width:none;margin:0}
 .dims dl{margin:0}.dims dl>div{display:flex;align-items:center;gap:8px;direction:rtl;text-align:center}.dims dt{color:var(--muted);font-size:.875rem}.dims dd{margin:0;font-weight:500}
-.dm-c dl{position:absolute;inset-inline-start:calc(-1*var(--dm));width:calc(var(--dm) - 4px);display:flex}.dm-c dl>div{flex:1;flex-direction:column;gap:2px}
+.dm-c dl{position:absolute;left:calc(-1*var(--dm));width:calc(var(--dm) - 4px);display:flex}.dm-c dl>div{flex:1;flex-direction:column;gap:2px}
 .dims dl>div::before,.dims dl>div::after{content:"";flex:1 1 0;min-width:10px;height:11px;background:linear-gradient(var(--fg),var(--fg)) center/100% 1.5px no-repeat;border:0 solid var(--fg)}
 .dims .dm-r>div::before{border-inline-start-width:1.5px}.dims .dm-r>div::after{border-inline-end-width:1.5px}.dims .dm-r>.dm-w{justify-content:center;margin-top:4px}.dims .dm-r>.dm-w::before,.dims .dm-r>.dm-w::after{display:none}.dm-w svg.i{width:22px;height:22px;stroke-width:1.5;color:var(--muted);vertical-align:-5px;margin-inline-end:7px}
 .dm-c dl>div::before,.dm-c dl>div::after{min-width:0;min-height:8px;width:11px;height:auto;background-size:1.5px 100%}.dm-c dl>div::before{border-top-width:1.5px}.dm-c dl>div::after{border-bottom-width:1.5px}
@@ -1191,10 +1208,10 @@ div.fnd.fnd-open{align-items:flex-start}
 .life>span:first-child i{border-start-start-radius:4px;border-end-start-radius:4px}
 .life>span:last-child i{border-start-end-radius:4px;border-end-end-radius:4px;opacity:1}
 .life .y i{background:var(--warn-dot);opacity:1}
-.life em,.life s{position:absolute;inset-inline-start:0;font-size:.8125rem;font-style:normal;line-height:1;white-space:nowrap}
+.life em,.life s{position:absolute;font-size:.8125rem;font-style:normal;line-height:1;white-space:nowrap}
 .life [hidden]{display:none}
-.life em{bottom:15px}
-.life s{bottom:calc(-.8125rem - 7px);font-family:var(--f-num);color:var(--muted);text-decoration:none;direction:ltr}
+.life em{bottom:15px;right:0}
+.life s{bottom:calc(-.8125rem - 7px);left:0;font-family:var(--f-num);color:var(--muted);text-decoration:none;direction:ltr}
 .life>span:last-child em{font-weight:500}
 .life .y em{color:var(--warn)}
 .report :is(.fnd-chev,.ckl .chev){display:none}
@@ -1668,6 +1685,9 @@ select.inp,.pills select{appearance:none;-webkit-appearance:none;padding-inline-
 .pl-ex small{font-size:min(1rem,calc(var(--h)*.25))}.hero .get{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr))}
 .ctable .dtab{display:table;overflow:visible}.ctable .dtab>tbody{display:table-row-group}.ctable .dtab td{vertical-align:middle}.bk-t .bk-w{display:none}@media (min-width:700px){.bk-t .bk-w{display:table-cell}}
 @container (max-width:19.4rem){.ctable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ctable .dtab,.ctable .dtab>tbody{display:block}.ctable tr{display:flex;flex-wrap:wrap;gap:3px 16px;padding:12px 15px 12px 0;padding-inline:15px 0;border-top:1px solid var(--line)}.ctable tr:first-child{border-top:0}.ctable .dtab td{display:block;padding:0;border:0;text-align:start}.ctable .dtab td:first-child{flex:1 0 100%;margin-inline-start:-15px}.ctable .dtab td:is(:empty,.nv,.bk-w){display:none}.ctable td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-weight:400}.ctable .dtab td.svl small{display:inline;margin-inline-start:6px}}
+/* an older WebView has no @container (Chrome below 105), and at a larger text the page was wider than the phone there, which pushed the bottom bar half out of the
+   screen (Android 12, 130% and 200%, 27.12.2026): the table of cars scrolls inside its own box, and the car's four facts and its buttons take the narrow form */
+@supports not (container-type:inline-size){.ctable{overflow-x:auto}html.big .fx4{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}html.big .fx4 dd{font-size:min(1.375rem,11.2vw)}html.big .fx4 dd.w{font-size:min(1.125rem,9.2vw)}html.big .ch-w svg.i{display:none}}
 .bk-end .link-btn{padding-inline:15px}
 .bk-wait{margin:8px 0 0;color:var(--fg)}.bk-wait:empty{display:none}
 .dtab .mini-plate{--h:clamp(21px,1.1rem + 3px,34px)}.report .cr .mini-plate{--h:1.3125rem}.dtab .mini-plate,.report .cr .mini-plate{margin-bottom:5px;padding:0 6px 0 calc(var(--h)*.47);font-size:calc(var(--h)*.79)}
@@ -1709,7 +1729,7 @@ html.big .cst .bart{width:min(176px,46vw)}html.big .cst{padding-bottom:34px}
 @media (hover:hover) and (pointer:fine){html.web :is(.appbox .btn,.link-btn.bl-main,.snack button):hover{filter:brightness(1.12)}}
 @media (min-width:600px) and (max-width:999px){.sb-f{max-width:636px;grid-template-columns:minmax(0,1fr) 346px;align-items:center;gap:20px}.sb-f label span{display:block;margin:0}}
 .mods-sum{margin:0}
-.ev-l{margin:0;padding:0;list-style:none}.ev-l li{display:flex;gap:16px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.ev-l li:first-child{border-top:0;padding-top:0}.ev-l small{flex:none;color:var(--muted);font-size:.875rem}
+.ev-l{margin:0;padding:0;list-style:none}.ev-l li{display:flex;gap:16px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.ev-l li:first-child{border-top:0;padding-top:0}.ev-l small{flex:none;color:var(--muted);font-size:.875rem}html.big .ev-l li{flex-wrap:wrap;gap:2px 16px}
 .mgz-l a{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}.mgz-l a:first-child{padding-top:4px}.mgz-l .t{display:grid;gap:3px;min-width:0}
 .mgz-l b{font-weight:500;line-height:1.4}.mgz-l small{color:var(--muted);font-size:.875rem}.mgz-l img{flex:none;width:92px;height:62px;object-fit:cover;border-radius:12px;background:var(--soft)}
 @media (max-width:359px){.mgz-l img{width:64px;height:48px}}@media (hover:hover) and (pointer:fine){.mgz-l a:hover b{text-decoration:underline;text-underline-offset:3px}}
@@ -1913,7 +1933,7 @@ body.land .cmp-n{top:0}
 .report .cmp-sec .cmp-tb{padding-bottom:.625rem}.report .cmpx .cmp-sec+.note{margin-top:.875rem}.report .cmp-v small:first-child{padding-top:.1875rem}.report .bk-bar{gap:.125rem;margin:.375rem 0 .625rem}.report .bk-bar i{min-width:.5rem;height:.625rem}.report .bk-sum li{column-gap:.625rem}.report .rep-car .bart{max-width:10.5rem;margin-bottom:.3125rem}.report .cr .mini-plate{margin-bottom:.3125rem;padding:0 .375rem 0 calc(var(--h)*.47)}.report .bq,.report .mrows li{gap:.5rem}.report .mchk{gap:.75rem}.report .mrows{gap:1rem}
 .report :is(.fig>i,.vs2 i,.pm-bar,.cmp-g>i,.cmp-g b){border-radius:.25rem}.report .bv{gap:.5rem}.report .bv .note{margin-top:.75rem}.report .bv .bv-how{margin-top:.625rem}.report .bv-n{gap:.5rem}.report .recall.at{gap:0 .875rem}.report.report .fold-body>.qsec:not(:first-child){margin-top:1.125rem}
 </style>
-<script>textFit()</script>
+<script>textFit();oldCss()</script>
 </head>
 <body>
 <a class="skip" id="skipMain" href="#out">דילוג לתוכן הראשי</a>
@@ -6059,7 +6079,10 @@ async function roadDocs(D){
 }
 /* a small dialog for one short thing: the car's nickname, the papers for the road. The shared dialog code moves the focus in, holds Tab and gives the focus back */
 function miniOpen(title, html){ $("#miniTitle").textContent = title; $("#miniBody").innerHTML = html; $("#miniSheet").hidden = false; }
-function miniClose(){ const m = $("#miniSheet"); if (m.hidden) return false; m.hidden = true; return true; }
+function miniClose(){ const m = $("#miniSheet"); if (m.hidden) return false; shut(m); return true; }
+/* a dialog that closes gives the page behind it back at once, not only when the shared dialog code hears of it: what was drawn in between, while the page
+   was still inert, stayed dead to a press in the Safari of iOS 15 (after a nickname was kept, the car's share, save and menu buttons; 27.12.2026) */
+function shut(d){ d.hidden = true; if (!document.querySelector(".sheet:not([hidden]),.doc-view")) for (const el of document.body.children) if (el.inert) el.inert = false; }
 $("#miniSheet").addEventListener("click", ev => { if (ev.target.id === "miniSheet" || ev.target.closest("[data-mini=x]")) miniClose(); });
 /* the documents section opened in place; with a kind: to its saved document that still has no date, else to the section */
 function openDocsFold(cat){
@@ -7792,7 +7815,7 @@ async function pickAdd(p, via){
   const at = cmp.length - 1, D = cmp[at]; if (cmp.length === n) return;
   const twin = cmp.findIndex((x, i) => i < at && x.kind !== "fail" && D.kind !== "fail" && sameCol(x, D));
   if (twin >= 0) { cmp.pop(); toast(D.plate ? "הרכב הזה כבר בהשוואה" : "הגרסה הזו כבר בהשוואה. אפשר לבחור שנה או גרסה אחרת"); return; }
-  $("#compareSheet").hidden = true; if (cmp.length === 2) track("compare_view", {kind: cmpKind(), from: via}); renderCompare(); window.scrollTo({top: 0});
+  shut($("#compareSheet")); if (cmp.length === 2) track("compare_view", {kind: cmpKind(), from: via}); renderCompare(); window.scrollTo({top: 0});
 }
 /* another model in the place of one of the columns */
 async function pickSwap(p){
@@ -7801,7 +7824,7 @@ async function pickSwap(p){
   const D = await loadItem(pickItem(p)); if (tok !== cmpLoad || !still()) return; msg.textContent = "";
   if (D.kind === "fail") { msg.textContent = `${D.why}. כדאי לנסות שוב.`; return; }
   if (cmp.some((x, j) => j !== i && x.kind !== "fail" && sameCol(x, D))) { toast(D.plate ? "הרכב הזה כבר בהשוואה" : "הגרסה הזו כבר בהשוואה"); return; }
-  cmp[i] = D; $("#compareSheet").hidden = true; renderCompare(); window.scrollTo({top: 0});
+  cmp[i] = D; shut($("#compareSheet")); renderCompare(); window.scrollTo({top: 0});
 }
 /* one step back inside the sheet; false when there is none and the sheet closes */
 function pickBack(){
@@ -8616,7 +8639,7 @@ async function pickModel(i){
   try {
     const D = await famCar(mGroup, mGroup.all, l[0]._alias ? {...r, _alias: l[0]._alias} : r, true); if (tok !== cmpLoad || !still()) return; msg.textContent = "";
     if (cmp.some((x, j) => j !== at && x.kind === "model" && x.key === D.key)) { toast("הגרסה הזו כבר בהשוואה"); return; }
-    cmp[at] = D; $("#compareSheet").hidden = true; { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); }
+    cmp[at] = D; shut($("#compareSheet")); { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); }
   } catch { if (tok === cmpLoad) msg.textContent = "הנתונים לא נטענו. כדאי לנסות שוב."; }
 }
 /* every model on screen in another model year; a version chosen by hand stays when that year has it too */
@@ -10767,7 +10790,7 @@ function checkedLine(all){
 /* a comparison opens: its bar and the outline of it at once, the figures as they come. from: where the set came from (the event only) */
 async function openSet(items, from){
   const tok = ++cmpLoad, still = () => tok === cmpLoad && !!$(`#out [data-load="${tok}"]`);
-  $("#compareSheet").hidden = true; inCompare = true; cmp = []; cmpSent = ""; setScreen("sub");
+  shut($("#compareSheet")); inCompare = true; cmp = []; cmpSent = ""; setScreen("sub");
   $("#out").innerHTML = toolHead(items.length > 1 ? "השוואה" : "פרטי הדגם", null, null, " on-st") + `<div data-load="${tok}">${cmpSkeleton(items)}</div>`; window.scrollTo({top: 0});
   try { await loadCompareSet(items); } catch {}
   if (!still()) return;
@@ -11948,7 +11971,7 @@ document.addEventListener("click", ev => {
 })();
 
 $("#openSettings").addEventListener("click", () => { fillAnalytics(); syncPlanUi(); { const el = $("#toAlertsSt"), st = alertsNow(); el.textContent = st === "on" ? "פועלות. על אילו רכבים ועל מה" : st === "blocked" ? "הטלפון חוסם התראות מלוחית" : st ? "כבויות" : "על אילו רכבים ועל מה"; } $("#faqBox").innerHTML = faqRows(); sheet.hidden = false; $("#closeSettings").focus(); });
-$("#toAlerts").addEventListener("click", () => { sheet.hidden = true; navTo("alerts", {via: "settings"}); });
+$("#toAlerts").addEventListener("click", () => { shut(sheet); navTo("alerts", {via: "settings"}); });
 const helpSheet = $("#helpSheet");
 $("#openHelp").addEventListener("click", () => { helpSheet.hidden = false; $("#closeHelp").focus(); });
 $("#closeHelp").addEventListener("click", () => { helpSheet.hidden = true; $("#openHelp").focus(); });
@@ -12209,7 +12232,7 @@ window.onSharedImage = async dataUrl => {
 /* launcher shortcuts */
 window.appAction = what => {
   const from = /^link:/.test(what) ? "link" : "shortcut"; what = what.replace("link:", "");   // a link to one of the screens (MainActivity), or a launcher shortcut
-  if (!$("#compareSheet").hidden) $("#compareSheet").hidden = true;
+  if (!$("#compareSheet").hidden) shut($("#compareSheet"));
   if (what === "compare") { if (document.body.dataset.screen !== "home") goHome(); openDuo(from); }
   else if (what === "camera") { renderHome(); $("#camBtn").click(); }
   else if (what === "saved") navTo("cars", {via: "shortcut"});
