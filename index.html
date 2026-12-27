@@ -6707,7 +6707,9 @@ function checksBody(D){
   if (mods) row(!mods.length, mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
   if (D.kind !== "model" && !D.isCancelled && !D.importKind) { const L = settlementsFor(D); row(!L.length && !!SETTLEMENTS.length, !SETTLEMENTS.length ? "הסדרי פשרה: מידע לא זמין כרגע" : L.length ? `ייתכן שהרכב נכלל ב${L.every(stlByCourt) ? "פסק דין" : "הסדר פשרה"} מול היבואן` : "לא נמצא הסדר פשרה מוכר לדגם ולשנתון"); }
-  return {n: rows.length, ok: n.ok, warn: n.warn, html: `<ul class="insights plain">${rows.join("")}</ul>
+  // "none found" stands beside what the ministry's list shows, once on this screen (the CEO's map of notices, row 1). On paper the recalls' own row says it
+  const rule = !reportBuild && !D.recallUnknown && !D.recalls.length ? `<p class="note">${REC_RULE}</p>` : "";
+  return {n: rows.length, ok: n.ok, warn: n.warn, html: `<ul class="insights plain">${rows.join("")}</ul>${rule}
     <p class="note"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות${D.hold && D.hold.crash ? " אחרות" : ""}, אובדן גמור וירידת ערך מביטוח, וגניבה.${D.isCancelled ? "" : ` ${reportBuild ? "שעבוד בודקים ברשם המשכונות ורכב גנוב באתר משטרת ישראל, בחינם." : `שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים".`} דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.`}</p>`};   // a car off the road for good is not bought
 }
 function checksCard(D){ const b = checksBody(D); return card(`מה נבדק (${b.n} בדיקות)`, "check", "green", b.html); }
