@@ -7509,7 +7509,7 @@ function aliasWords(toks){
   const near = (t, least) => { const n = brandWords.has(aliasKey(t)) ? null : nearest(t); return n && !n.brand && n.s >= least && ALIAS.get(n.v); };
   for (let i = 0; i < toks.length;) {
     let n = Math.min(3, toks.length - i), al = null;
-    for (; n; n--) { const t = toks.slice(i, i + n).join(""); if ((al = ALIAS.get(aliasKey(t)) || near(t, n > 1 ? 2 : 1))) break; }   // «סונטה פה» is a Santa Fe before it is a Sonata
+    for (; n; n--) { const t = toks.slice(i, i + n).join(""); if ((al = ALIAS.get(aliasKey(t)) || (n < 2 || !/[a-z]/i.test(t)) && near(t, n > 1 ? 2 : 1))) break; }   // «סונטה פה» is a Santa Fe before it is a Sonata
     if (al) { out.push(...al); hit = true; i += n; } else out.push(toks[i++]);
   }
   return hit ? out : null;
@@ -8199,10 +8199,10 @@ function famSearch(text){
   const L = [...hits].filter(([, h]) => searchFuzzy || h.avg >= Math.min(2, top - .4)).map(([f, h]) => ({make: f.make, model: f.model, base: f.model, fam: f, fromFilter: true, price: f.pr, from: f.y0, to: f.y1, ...h, pop: f.cars, sold: soldOf(f.make, f.model)})).filter(x => !famSlip(x.fam));
   /* the whole name was typed, or whole words of it: what only sounds like them is noise beside it (a KONA is no CAYENNE, and «i30» no BMW X4 30I). Its maker's
      longer names stay, and so do the old ones the register holds in Hebrew letters. A name that hardly any car carries hides nothing, unless it stands in the
-     names table. Letters and a number typed as one word («X3») stand together in the name too: an X5 3.0D is none */
+     names table, and one that no car carries hides nothing at all (the register holds an EVOQUE of Mercedes). Letters and a number typed as one word («X3») stand together in the name too: an X5 3.0D is none */
   const glued = (String(text).toUpperCase().match(/[A-Z]+\d+|\d+[A-Z]+/g) || []).filter(w => !LATIN_MAKERS.has(w.replace(/\d+/, ""))).map(w => new RegExp(`(^|[^A-Z\\d])${w.replace(/([A-Z])(?=\d)|(\d)(?=[A-Z])/g, "$&[\\s.\\-]*")}(?![\\d.])`));
   const exact = x => x.avg >= 2.9 && !isHeb(x.model) && glued.every(re => re.test(x.fam.title)), near = Math.max(0, ...L.filter(x => x.avg >= 2.5).map(x => x.pop)), cut = is => {
-    const W = L.filter(is); if (!(sq.known ? W.length : W.some(x => x.fam.now || x.pop >= .01 * near))) return null;
+    const W = L.filter(is); if (!W.some(x => x.fam.now || (sq.known ? x.pop : x.pop >= .01 * near))) return null;
     return L.filter(x => is(x) || W.some(w => w.make === x.make && (isHeb(x.model) || exact(x) && (!/^\d+$/.test(w.model) || new RegExp(`^(?:E[ -]?)?${w.model}(?!\\d)`).test(x.model)))));   // a CX-3 is no kind of a MAZDA 3
   }, K = sq && (cut(x => exact(x) && !x.left) || cut(exact)) || L;
   /* old: a record of the nineties, typed in Hebrew letters with its doors and gearbox («אסטרה 4 דלתות»). It comes after the models of its maker, behind a button of its own (showGroups) */
