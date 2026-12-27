@@ -83,7 +83,7 @@ export const RETRY_SAME = new Set(["App guardian (real app)", "UI guardian (brow
 // what failure-alert.yml may do for a workflow: "1" = re-run once, "0" = never, else the conditions that allow it, separated by a space
 export const retryKind = wf => (RETRY.has(wf) ? "1" : [RETRY_INFRA.has(wf) && "infra", RETRY_SAME.has(wf) && "same"].filter(Boolean).join(" ") || "0");
 // (a phone setting lost on every Android version fails the publish job, whose re-run would read the same results again: not listed)
-const INFRA = [/"verdict": "ERROR",?\s[^]*?"error": "[^"]*\b(adb|ETIMEDOUT)\b/, /Timeout waiting for emulator to boot/];
+const INFRA = [/"verdict": "ERROR",?\s[^]*?"error": "[^"]*\b(adb|ETIMEDOUT)\b/, /Timeout waiting for emulator to boot/, /"verdict": "CLOCK_DID_NOT_MOVE"/];
 const FINDING = /"verdict": "(NO_ALERT|NO_RUN_AFTER_REBOOT|ASKING_BROKEN|YES_NO_BROKEN|ALERT_SHOWN)"|blocking findings|no result \(app-real\.cjs/;
 // log = `gh run view <id> --attempt <n> --log-failed` ("job<TAB>step<TAB>line" lines): true when it names at least one job and every job's
 // failed steps show an emulator failure and no finding
@@ -166,6 +166,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ok(infraOnly(L("alerts (35)", "Error: Timeout waiting for emulator to boot.")), "infra: the emulator did not boot");
     ok(!infraOnly(L("publish", "::error::(real app) 411-f100: the emulator stopped or did not start on every Android version ( api31 api35 ), so this phone setting was not checked at all")), "lost on every version: a failed-jobs re-run would not help");
     ok(infraOnly(adbErr + "\n" + L("alerts (35)", "Error: Timeout waiting for emulator to boot.")), "infra: two jobs, both on the emulator");
+    ok(infraOnly(L("alerts (35)", ' "verdict": "CLOCK_DID_NOT_MOVE",')), "infra: the test phone's clock did not move to the day of the check (27.12)");
     ok(!infraOnly(L("alerts (31)", ' "verdict": "NO_ALERT",')), "finding: no alert");
     ok(!infraOnly(L("alerts (31)", ' "verdict": "NO_RUN_AFTER_REBOOT",', "adb ETIMEDOUT")), "finding: no run after a restart, even with an adb line");
     ok(!infraOnly(L("alerts (35)", ' "verdict": "ASKING_BROKEN",', "adb ETIMEDOUT")), "finding: the phone's question about alerts, even with an adb line");
