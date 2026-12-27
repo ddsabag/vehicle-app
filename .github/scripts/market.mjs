@@ -40,6 +40,20 @@ async function scan(id, extra, onRows) {
   return n;
 }
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+// The drive in the words of the car page (driveType in index.html). The catalogue's drive technology decides: the registers write a regular hybrid as
+// plain petrol and keep "חשמל/בנזין" for plug-ins, so a count by the registers' fuel alone calls every regular hybrid a petrol car (27.12.2026)
+const driveName = (fuel, tech) => fuel === "חשמל" || /חשמלי/.test(tech) ? "חשמלי" : /PLUG|פלאג|נטען/.test(tech) ? "פלאג-אין" : /היברידי/.test(tech) ? "היברידי" : /דיזל|סולר/.test(fuel) ? "דיזל" : /בנזין/.test(fuel) ? "בנזין" : "";
+
+// node .github/scripts/market.mjs --selftest: no network. Every pair of fuel and drive technology in the catalogue of 27.12.2026, and the words the market screen reads
+if (process.argv.includes("--selftest")) {
+  const bad = [["בנזין", "הנעה רגילה", "בנזין"], ["דיזל", "הנעה רגילה", "דיזל"], ["חשמל/בנזין", "PLUG IN", "פלאג-אין"], ["חשמל", "רכב חשמלי", "חשמלי"], ["בנזין", "היברידי רגיל", "היברידי"], ["דיזל", "היברידי רגיל", "היברידי"],
+    ["חשמל/דיזל", "PLUG IN", "פלאג-אין"], ["לא ידוע קוד", "הנעה רגילה", ""], ['גפמ"', "הנעה רגילה", ""], ["", "", ""]].filter(([f, t, w]) => driveName(f, t) !== w).map(([f, t, w]) => `${f} + ${t}: "${driveName(f, t)}", not "${w}"`);
+  const page = fs.readFileSync("index.html", "utf8"), at = page.indexOf("function renderMarket("), screen = at < 0 ? "" : page.slice(at, page.indexOf("\n}\n", at));
+  if (!screen.includes("M.drives")) bad.push("the market screen does not read `drives`");
+  for (const w of ["היברידי", "בנזין", "פלאג-אין", "חשמלי", "דיזל"]) if (!screen.includes(`"${w}"`)) bad.push(`the market screen has no "${w}"`);
+  for (const b of bad) console.log("::error::market.mjs: " + b); console.log(bad.length ? "market selftest: failed" : "market selftest: ok"); process.exit(bad.length ? 1 : 0);
+}
+
 const out = {updated: new Date().toISOString().slice(0, 10), notes: {}};
 const failed = [];   // stages that did not finish: the gate below refuses to publish
 
@@ -49,14 +63,15 @@ try { await scan(COUNTS, {fields: "tozeret_cd,tozar"}, rows => { for (const r of
 catch (e) { console.log("brands", e.message); failed.push("brands: " + e.message); }
 console.log("brands", Object.keys(brand).length);
 
-// body type (merkav) per factory code + model code, newest catalogue year wins
-const bodyOf = {}, bodyYear = {};
-try { await scan(WLTP, {fields: "tozeret_cd,degem_cd,merkav,shnat_yitzur"}, rows => { for (const r of rows) { const k = r.tozeret_cd + "|" + r.degem_cd, y = Number(r.shnat_yitzur) || 0, b = String(r.merkav || "").trim(); if (b && y >= (bodyYear[k] || 0)) { bodyOf[k] = b; bodyYear[k] = y; } } }); }
+// body type (merkav) and drive per factory code + model code, newest catalogue year wins
+const bodyOf = {}, bodyYear = {}, driveOf = {}, driveYear = {};
+try { await scan(WLTP, {fields: "tozeret_cd,degem_cd,merkav,shnat_yitzur,delek_nm,technologiat_hanaa_nm"}, rows => { for (const r of rows) { const k = r.tozeret_cd + "|" + r.degem_cd, y = Number(r.shnat_yitzur) || 0, b = String(r.merkav || "").trim(), d = driveName(String(r.delek_nm || "").trim(), String(r.technologiat_hanaa_nm || "").toUpperCase());
+  if (b && y >= (bodyYear[k] || 0)) { bodyOf[k] = b; bodyYear[k] = y; } if (d && y >= (driveYear[k] || 0)) { driveOf[k] = d; driveYear[k] = y; } } }); }
 catch (e) { console.log("body types", e.message); failed.push("body types: " + e.message); }
-console.log("body keys", Object.keys(bodyOf).length);
+console.log("body keys", Object.keys(bodyOf).length, "drive keys", Object.keys(driveOf).length);
 
 // 1. deliveries of new private cars per month, 2022 on
-const months = {}, makers = {}, models = {}, bodies = {}; let bodyHit = 0, bodyAll = 0;
+const months = {}, makers = {}, models = {}, bodies = {}, drives = {}; let bodyHit = 0, bodyAll = 0, driveHit = 0;
 await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({sug_degem: "P"}), fields: "sgira_month,tozeret_cd,degem_cd,tozeret_nm,kinuy_mishari,car_num"}, rows => {
   let go = true;
   for (const r of rows) {
@@ -65,6 +80,7 @@ await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({s
     const mk = brand[r.tozeret_cd] || String(r.tozeret_nm).split(" ")[0];
     inc(months, m, n);
     { const bd = bodyOf[r.tozeret_cd + "|" + r.degem_cd]; bodyAll += n; if (bd) { bodyHit += n; (bodies[bd] ||= {})[m] = (bodies[bd][m] || 0) + n; } }
+    { const dr = driveOf[r.tozeret_cd + "|" + r.degem_cd]; if (dr) { driveHit += n; (drives[dr] ||= {})[m] = (drives[dr][m] || 0) + n; } }
     (makers[mk] ||= {})[m] = (makers[mk][m] || 0) + n;
     const key = mk + "|" + String(r.kinuy_mishari || "").trim();
     (models[key] ||= {})[m] = (models[key][m] || 0) + n;
@@ -72,6 +88,7 @@ await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({s
   return go;
 });
 out.months = months; out.makers = makers; out.bodies = bodies; out.bodyCover = bodyAll ? bodyHit / bodyAll : 0; console.log("body coverage", out.bodyCover);
+out.drives = drives; out.driveCover = bodyAll ? driveHit / bodyAll : 0; console.log("drive coverage", out.driveCover, JSON.stringify(Object.fromEntries(Object.entries(drives).map(([k, v]) => [k, Object.values(v).reduce((a, x) => a + x, 0)]))));
 // every name's sales of the last 12 closed months and of the 12 before, for the model pages: the list below holds 150 names, and a model that stands under
 // several (a Duster, an Aygo X, a Corolla) was summed in part
 { const ks = Object.keys(months).sort(), A = new Set(ks.slice(-12)), B = new Set(ks.slice(-24, -12)), s = (v, set) => Object.entries(v).reduce((a, [k, n]) => a + (set.has(k) ? n : 0), 0);
@@ -115,6 +132,7 @@ out.import = imp; out.importYear = impYear; delete out.importSample; console.log
 const problems = [...failed], sum = o => Object.values(o || {}).reduce((s, x) => s + x, 0);
 for (const [y, a] of Object.entries(out.aging)) if (!a.n) problems.push(`no active cars of production year ${y}`);
 if (!sum(imp)) problems.push("no personal-import rows");
+if (out.driveCover < 0.9) problems.push(`deliveries with a drive: ${(out.driveCover * 100).toFixed(1)}%`);
 let prev = null; try { prev = JSON.parse(fs.readFileSync("market.json", "utf8")); } catch {}
 if (prev && prev.months) {
   const pm = Object.keys(prev.months), common = pm.filter(m => m in months), was = common.reduce((s, m) => s + prev.months[m], 0), now = common.reduce((s, m) => s + months[m], 0);
@@ -123,6 +141,7 @@ if (prev && prev.months) {
   if (Object.keys(makers).length < 0.8 * Object.keys(prev.makers || {}).length) problems.push(`${Object.keys(makers).length} makers, ${Object.keys(prev.makers).length} before`);
   for (const [y, a] of Object.entries(out.aging)) { const p = prev.aging && prev.aging[y] && prev.aging[y].n; if (p && a.n < 0.9 * p) problems.push(`production year ${y}: ${a.n} active cars, ${p} before`); }
   if (prev.bodyCover && out.bodyCover < 0.8 * prev.bodyCover) problems.push(`deliveries with a body type: ${(out.bodyCover * 100).toFixed(1)}%, ${(prev.bodyCover * 100).toFixed(1)}% before`);
+  if (prev.driveCover && out.driveCover < 0.8 * prev.driveCover) problems.push(`deliveries with a drive: ${(out.driveCover * 100).toFixed(1)}%, ${(prev.driveCover * 100).toFixed(1)}% before`);
   if (sum(prev.import) && sum(imp) < 0.9 * sum(prev.import)) problems.push(`personal import: ${sum(imp)} cars, ${sum(prev.import)} before`);
 }
 if (problems.length) {
