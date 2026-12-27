@@ -136,6 +136,13 @@ export function offRate(years, nat) {
   const late = rate !== null && e >= 20 ? {from, share: a / act, rate: o / e} : null;
   return {act, off, rate, late, apart: !!late && Math.abs(late.rate - rate) >= .25};
 }
+/* the figures of a maker's page (br in modelstats.json), of every car of the maker, also those whose model is rare or is not named in the registers. years: {2019: {act, off, rec}},
+   cars on the road, off it, and on it with an open recall; nat: the same years of all makers. off and same (on the road) are of model year FIRST on, one base for a share */
+export function brandFigures(years, nat) {
+  const sum = k => Object.values(years).reduce((s, t) => s + (t[k] || 0), 0), dec = x => +x.toFixed(4);
+  const r = offRate(Object.fromEntries(Object.entries(years).filter(([y]) => Number(y) >= FIRST)), nat), top = Object.entries(years).sort((a, b) => b[1].act - a[1].act)[0];
+  return {act: sum("act"), rec: sum("rec"), off: r.off, same: r.act, peak: top ? [Number(top[0]), top[1].act] : null, rate: r.rate === null ? null : dec(r.rate), late: r.late && {from: r.late.from, share: dec(r.late.share), rate: dec(r.late.rate)}, apart: r.apart};
+}
 /* the ten models of check/off-road and of the quarterly article: 3,000 cars or more on the road, the highest figure first. A model stands there only when its newer years
    too are a tenth or more above the average: whoever reads such a list is about to buy a car of those years. Two that read the same (2.5 and 2.5) stand by their newer
    years, so a model whose figure comes from its former generation does not lead the list and give the article its headline. rows: {act, offRel, late} */
@@ -176,6 +183,8 @@ function selftest() {
   { const nat = {2010: {act: 500, off: 500}, 2020: {act: 950, off: 50}}, r = (a, b) => offRate({2010: a, 2020: b}, nat), A = r({act: 100, off: 300}, {act: 950, off: 50}), B = r({act: 100, off: 100}, {act: 475, off: 25}), C = r({act: 10, off: 30}, {act: 95, off: 5});
     if (A.rate !== 1.4 || A.late.rate !== 1 || A.late.from !== 2020 || A.late.share.toFixed(2) !== "0.90" || !A.apart) fail("the figure of the newer years: " + JSON.stringify(A));
     if (B.rate !== 1 || B.apart) fail("a model like the average: " + JSON.stringify(B)); if (C.rate !== null || C.late || C.apart) fail("too few cars: " + JSON.stringify(C)); if (offRate({}, nat).rate !== null) fail("no cars");
+    const b = brandFigures({1998: {act: 7, off: 900}, 2010: {act: 100, off: 300, rec: 10}, 2020: {act: 950, off: 50, rec: 32}}, {1998: {act: 1, off: 99}, ...nat});
+    if (JSON.stringify(b) !== '{"act":1057,"rec":42,"off":350,"same":1050,"peak":[2020,950],"rate":1.4,"late":{"from":2020,"share":0.9048,"rate":1},"apart":true}') fail("the figures of a maker's page: " + JSON.stringify(b));
     const list = offTop([{n: 1, act: 5000, offRel: 1.5, late: {rate: 1.2}}, {n: 2, act: 5000, offRel: 2.3, late: {rate: .9}}, {n: 3, act: 5000, offRel: 1.6, late: {rate: 1.6}}, {n: 4, act: 2000, offRel: 3, late: {rate: 3}}, {n: 5, act: 5000, offRel: 2, late: null}, {n: 6, act: 5000, offRel: null, late: null}, {n: 7, act: 5000, offRel: 1.62, late: {rate: 1.3}}]);
     if (list.map(r => r.n).join() !== "3,7,1") fail("the ten models: " + list.map(r => r.n).join()); }
   console.log("selftest ok");
