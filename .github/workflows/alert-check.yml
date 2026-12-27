@@ -94,6 +94,8 @@ jobs:
         run: node .github/scripts/name-match.mjs --selftest
       - name: Model versions self-test (which names of the registry are one model, and which rare names the monthly count keeps)
         run: node .github/scripts/model-versions.mjs --selftest
+      - name: Settlement words self-test (every entry of the list tells a reader names of models and years, never a type code, and never stops the build of the pages)
+        run: node .github/scripts/stl-words.mjs --selftest
       - name: Release dates self-test (a branch that waited gets the day on which it goes up, in the sitemap, the corrected articles and the ledger of titles)
         run: node .github/scripts/release-dates.mjs --selftest
       - name: Outside code has a fingerprint (every jsDelivr file that index.html runs, also in a worker)
