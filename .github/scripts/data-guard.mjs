@@ -99,7 +99,8 @@ function selftest() {
 }
 
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-// through the alert router (alert.mjs): a breaking change rings today, a harmless one waits for the Sunday summary; the direct send stays the fallback
+// through the alert router (alert.mjs): a breaking change of a column the check reads rings (guard:core), another breaking one is in the
+// morning message (guard:break), a harmless one goes to the data thread only (guard:warn); the direct send stays the fallback
 async function telegram(text, silent = false, key = silent ? "guard:warn" : "guard:break") {
   let router = null; try { router = await import("./alert.mjs"); } catch { /* direct below */ }
   if (router) return !!(await router.alert(silent ? "summary" : "day", key, text, process.env.RUN_URL || "", { today: silent ? "silent" : "loud", legacy: () => direct(text, silent) })).delivered;

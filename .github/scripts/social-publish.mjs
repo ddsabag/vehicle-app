@@ -461,10 +461,10 @@ async function telegram(text, silent = false) {
     IO.log("telegram " + r.status); return r.ok;
   } catch (x) { IO.log("telegram failed " + x.message); return false; }
 }
-// outcome "self": a notice of work already done (a post that went up): the router sends it once, quietly, and records it closed,
-// so it neither rings nor stays open (8.11.2026, the weekly noise review: 13 posts rang at level day in one week, while their legacy send was silent)
+// outcome "self": a notice of work already done (a post that went up): the router records it closed and tells it once, quietly, so it neither
+// rings nor stays open (8.11.2026, the weekly noise review: 13 posts rang at level day in one week, while their legacy send was silent)
 async function tell(level, key, text, link = "", today = "loud", outcome = null) {
-  if (IO.env.SOCIAL_SELFTEST) { IO.log(`[tell ${level} ${key}]${outcome ? ` (${outcome})` : ""} ${text}`); return; }
+  if (IO.env.SOCIAL_SELFTEST) { IO.log(`[tell ${level} ${key}]${outcome ? ` (${outcome})` : ""} ${text}${[].concat(link).filter(Boolean).map(u => ` <${u}>`).join("")}`); return; }
   if (!IO.env.TELEGRAM_BOT_TOKEN) { IO.log("no Telegram credentials:\n" + text); return; }
   let router = null; try { router = await import("./alert.mjs"); } catch {}
   if (router) await router.alert(level, key, text, link, { today, ...(outcome ? { outcome } : {}), legacy: () => telegram(text, today === "silent") });
@@ -569,7 +569,7 @@ export async function run(qdir) {
     }
     if (it.type === "story" && st.tries > 0) {   // no caption to look for: a story that may already be up is not posted again
       Object.assign(st, { status: "unsure" }); Q.save(); summary.push(`unsure ${key}`);
-      await tell("day", `social:unsure:${k.name}-${it.id}`, say("today", `לא ברור אם ה${label} עלה`, "הניסיון הקודם נקטע באמצע.", `להציץ בחשבון ב${NAMES[t]}. אם הוא לא שם, לכתוב בשרשור הערכה השבועית.`, ref) + link(runUrl()), runUrl());
+      await tell("day", `social:unsure:${k.name}-${it.id}`, say("info", `לא ברור אם ה${label} עלה`, `הניסיון הקודם נקטע באמצע. השרשור "שיווק ותוכן" בודק בחשבון ב${NAMES[t]}, ומעלה שוב אם צריך.`, "", ref) + link(runUrl()), runUrl(), "silent");
       continue;
     }
     if (dry) { summary.push(`would publish ${key}`); IO.log(`dry: would publish ${key} (${it.files.join(", ")})`); continue; }
@@ -614,13 +614,13 @@ export async function run(qdir) {
     }
   }
   const done = summary.filter(s => s.startsWith("done ")).length;
-  // one Telegram line per item that went up in this run, with its links
+  // one note per item that went up in this run, with its links: the router makes them one line of the morning message
   const UP = { image: "עלה פוסט", carousel: "עלתה קרוסלה", reel: "עלה סרטון (ריל)", story: "עלה סטורי" };
   for (const id of [...new Set(posted.map(p => `${p.k.name}/${p.it.id}`))]) {
     const ps = posted.filter(p => `${p.k.name}/${p.it.id}` === id), { k, it } = ps[0];
     const dk = `social:done:${k.name}-${it.id}-${ps.map(p => p.t).join("+")}`;
     await tell("day", dk,
-      msg({ kind: "done", area: "marketing", title: `${UP[it.type]} (${esc(it.id)})`, text: ps.map(p => `${NAMES[p.t]}: ${esc(p.link)}`).join("\n") }), "", "silent", "self");
+      msg({ kind: "done", area: "marketing", title: `${UP[it.type]} (${esc(it.id)})`, text: ps.map(p => `${NAMES[p.t]}: ${esc(p.link)}`).join("\n") }), ps.map(p => p.link), "silent", "self");
     await closeAlerts([dk], { told: true });   // a note with nothing left to do: closed at once, so it does not stay open in the ledger (noise review 22.11)
   }
   IO.log(`published ${published}, recorded ${done}`);
@@ -703,7 +703,7 @@ async function selftest() {
 
   let r = await run(tmp);
   ck(r.published === 2, `first run publishes the dealer post twice (FB + IG), got ${r.published}`);
-  ck(logs.filter(l => l.includes("[tell day social:done:2026-10-22-dealer-facebook+instagram] (self)") && l.includes("עלה פוסט (dealer)") && l.includes("פייסבוק: https://") && l.includes("אינסטגרם: https://")).length === 1, "one Telegram line for the item, with both links");
+  ck(logs.filter(l => l.includes("[tell day social:done:2026-10-22-dealer-facebook+instagram] (self)") && l.includes("עלה פוסט (dealer)") && l.includes("פייסבוק: https://") && l.includes("אינסטגרם: https://") && (l.match(/ <https:\/\/[^>]+>/g) || []).length === 2).length === 1, "one note for the item, with both links, also for the router");
   ck(logs.filter(l => l.includes("[closed social:done:2026-10-22-dealer-facebook+instagram (told)]")).length === 1, "the done note is closed at once, with no second message");
   ck(logs.some(l => l.includes("[tell day social:remind:2026-10-22-tiktok]") && l.includes("פרומפט הטיקטוק")) && st()["2026-10-22/tiktok/telegram"]?.status === "done", "the TikTok reminder goes out once at its time");
   ck(calls.includes("GET /go/fb"), "the link in the Facebook caption was checked before the post");

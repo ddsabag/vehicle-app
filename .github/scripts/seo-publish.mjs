@@ -14,7 +14,7 @@ const sh = c => execSync(c, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"
 const trysh = c => { try { return sh(c); } catch { return null; } };
 
 // m = msg() fields (tg-text.mjs, HTML); 🔵 and ✅ are silent, a message that asks for something rings.
-// key = the alert router family (alert.mjs, Dudu 25.10): a message that needs Dudu is "day", the rest "summary" (Sunday summary).
+// key = the alert router family (alert.mjs, Dudu 25.10): a message that needs Dudu is "day", the rest "summary"; alert.mjs where() says where each goes.
 async function tg(m, key) {
   const text = msg({ area: "seo", ...m }), silent = m.kind === "info" || m.kind === "done";
   console.log("TG:", text);

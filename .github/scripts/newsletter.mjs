@@ -1,7 +1,8 @@
 // Creates (and optionally sends) the Brevo campaign for the newest monthly magazine issue (slug YYYY-MM).
 // Env: BREVO_KEY, BREVO_LIST_ID; MODE = preview (default, writes out/newsletter.html) | draft (campaign saved in Brevo, not sent) | send
 // A campaign is named "magazine-<slug>"; if one already exists the script stops, so a re-run never mails twice.
-// After a draft or a send, one Telegram line (alert router, day) tells Dudu, so a draft never waits in Brevo unseen.
+// Through the alert router: a draft rings by day (nl:draft:<slug>), since only Dudu presses Send in Brevo, and the router's daily job closes it once
+// Brevo no longer holds it as a draft. A newsletter that went out by itself (nl:sent:<slug>) is a line of the morning message.
 import fs from "node:fs";
 import { msg } from "./tg-text.mjs";
 const MODE = process.env.MODE || "preview", KEY = process.env.BREVO_KEY, LIST = Number(process.env.BREVO_LIST_ID);
@@ -32,11 +33,10 @@ fs.writeFileSync("out/newsletter.json", JSON.stringify({ slug: post.slug, ...iss
 console.log(`rendered newsletter for ${post.slug}: ${post.title}\nsubject: ${issue.subject}\npreheader: ${issue.preheader}`);
 if (MODE === "preview") process.exit(0);
 // an issue older than 3 days is never mailed by a run that was not asked for it: an unrelated edit to posts.json started a push run on
-// 29.11.2026 that drafted the October issue 23 days late. A hand run (FORCE=1) still can. Its alert key, if one is open, closes quietly.
+// 29.11.2026 that drafted the October issue 23 days late. A hand run (FORCE=1) still can.
 const ageDays = (Date.now() - Date.parse(post.date + "T00:00:00Z")) / 864e5;
 if (!(ageDays <= 3) && process.env.FORCE !== "1") {
   console.log(`${post.slug} came out ${post.date}, more than 3 days ago: no campaign (FORCE=1 to make one anyway)`);
-  if (process.env.TELEGRAM_BOT_TOKEN) try { const r = await import("./alert.mjs"); await r.resolve([`magazine-${post.slug}`], { tell: false }); } catch {}
   process.exit(0);
 }
 if (!KEY || !LIST) { console.error("BREVO_KEY / BREVO_LIST_ID missing"); process.exit(1); }
@@ -54,10 +54,10 @@ if (MODE === "send") {
   const s = await api(`/emailCampaigns/${j.id}/sendNow`, { method: "POST" });
   if (!s.ok) { console.error("send failed", s.status, (await s.text()).slice(0, 300)); process.exit(1); }
   console.log("sent");
-  await tell(msg({ kind: "done", area: "marketing", title: `הניוזלטר של ${esc(post.month)} נשלח לרשימה`, text: esc(post.title) }), true);
+  await tell("summary", `nl:sent:${post.slug}`, msg({ kind: "done", area: "marketing", title: `הניוזלטר של ${esc(post.month)} נשלח לרשימה`, text: esc(post.title) }), "");
 } else {
   console.log("left as a draft in Brevo: review it there and press Send");
-  await tell(msg({ kind: "today", area: "marketing", title: `טיוטת הניוזלטר של ${esc(post.month)} מחכה לך`, text: esc(post.title), what: `ב-Brevo, Campaigns, לפתוח את ${esc(name)}, לקרוא וללחוץ Send.` }));
+  await tell("day", `nl:draft:${post.slug}`, msg({ kind: "today", area: "marketing", title: `טיוטת הניוזלטר של ${esc(post.month)} מחכה לך`, text: esc(post.title), what: `ב-Brevo, Campaigns, לפתוח את ${esc(name)}, לקרוא וללחוץ Send.` }));
 }
 
 async function telegram(text, silent = false){
@@ -67,11 +67,12 @@ async function telegram(text, silent = false){
     console.log("telegram " + r.status); return r.ok;
   } catch (x) { console.log("telegram failed " + x.message); return false; }
 }
-// text is HTML (tg-text.mjs msg); silent for a newsletter that went out (✅), loud for a draft that waits for Dudu
-async function tell(text, silent = false){
+// text is HTML (tg-text.mjs msg); level summary: it went out (✅, quiet), day: a draft that waits for Dudu
+async function tell(level, key, text, link = "https://app.brevo.com/"){
+  const silent = level === "summary";
   if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) { console.log("no Telegram credentials:\n" + text); return; }
   let router = null; try { router = await import("./alert.mjs"); } catch {}
   const legacy = () => telegram(text, silent);
-  if (router) await router.alert("day", name, text, "https://app.brevo.com/", { today: silent ? "silent" : "loud", legacy });
+  if (router) await router.alert(level, key, text, link, { today: silent ? "silent" : "loud", legacy });
   else await legacy();
 }

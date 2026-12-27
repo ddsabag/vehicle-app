@@ -362,9 +362,10 @@ export function compose(R, env = {}) {
   const pc = dev && app ? `https://play.google.com/console/developers/${dev}/app/${app}/tracks/production` : "https://play.google.com/console";
   const v = `לוחית ${escH(R.vn)}`, vc = R.vc || "x", A = (u, t) => `<a href="${escH(u)}">${t}</a>`;
   const tech = [R.vc ? `versionCode ${R.vc}` : ""];
-  // kind: done/info are quiet, today rings by day, urgent (a halt) rings at once; prod:sent is level summary (bot review 1.11.2026, product
-  // agreed: it confirms the owner's own "פרסם", so at night it never joins the morning ring); prod:live stays day
-  const out = (key, link, kind, title, text, what = "") => ({ key, link, kind, level: kind === "urgent" ? "critical" : key.startsWith("prod:sent:") ? "summary" : "day", today: kind === "done" || kind === "info" ? "silent" : "loud",
+  // kind: today = something for the owner to do, level day, so its family rings by day and in the morning message after a night (a halt too: the
+  // rollout is already stopped, and nothing is left to do before the morning); done and info are quiet, and alert.mjs where() says when they
+  // are told: at once (approved and out, or why a "פרסם" was not sent) or in the morning message (sent, at 100%, Google is only slow)
+  const out = (key, link, kind, title, text, what = "") => ({ key, link, kind, level: kind === "info" || key.startsWith("prod:sent:") ? "summary" : "day", today: kind === "today" ? "loud" : "silent",
     // a notice of finished work (sent, approved, at 100%) is told once, quietly, and recorded closed (weekly noise review 8.11.2026)
     ...(kind === "done" ? { outcome: "self" } : {}),
     text: msg({ kind, area: "app", title, text, what, raw: tech.filter(Boolean).join(" · ") }) });
@@ -398,10 +399,10 @@ export function compose(R, env = {}) {
     }[R.life];
     if (t) return out(key, po, t[0], t[1], t[2], t[3]);
     tech.push(`state ${R.life}`);
-    return out(key, po, "info", `${v} ב-Production: ${escH(LIFE_HE[R.life] || "מצב לא מוכר")}`, "", `לבדוק ב-${P}.`);
+    return out(key, po, "info", `${v} ב-Production: ${escH(LIFE_HE[R.life] || "מצב לא מוכר")}`, `השרשור "מוצר ושחרורים" בודק את זה ב-${P}.`);
   }
   if (R.code === "full") return out(`prod:full:${vc}`, pc, "done", `${v} הגיעה ל-100% מהמשתמשים ב-Production`, `${FULL_AFTER_H} שעות בלי קריסה חדשה.`);
-  if (R.code === "halted") return out(`prod:halt:${vc}`, pc, "urgent", `עצרתי את ההפצה של ${v} ב-Production (${Math.round((R.fraction || 0) * 100)}% מהמשתמשים)`,
+  if (R.code === "halted") return out(`prod:halt:${vc}`, pc, "today", `עצרתי את ההפצה של ${v} ב-Production (${Math.round((R.fraction || 0) * 100)}% מהמשתמשים)`,
     `${R.n === 1 ? "קריסה חדשה אחת" : `${R.n} קריסות חדשות`} שלא היו בגרסאות הקודמות (הפרטים בהודעה מהמעקב). מי שכבר עדכן נשאר עם ${escH(R.vn)}, וכל השאר נשארים עם הגרסה הקודמת.`,
     `לכתוב בשרשור "מוצר ושחרורים": מתקנים ומשחררים גרסה חדשה. אם זו לא בעיה אמיתית: Play Console ← Production ← Resume rollout. ${A(pc, "Play Console")}`);
   if (R.code === "error") {
@@ -409,9 +410,10 @@ export function compose(R, env = {}) {
     return out(`prod:fail:${R.access ? "access" : R.cmd}`, run, "today", `${R.cmd === "promote" ? "הפרסום ל-Production" : "הבדיקה של ההפצה ב-Production"} נכשל${R.cmd === "promote" ? "" : "ה"}`,
       `${w.he}.${R.unsure ? " ייתכן שהשינוי כן נקלט." : " שום דבר ב-Production לא השתנה."}`, `${R.next ? escH(R.next) + "." : 'לכתוב בשרשור "מוצר ושחרורים".'}${run ? ` ${A(run, "הלוג")}` : ""}`);
   }
-  // promote stood down (same, busy, running, paused, notes, rejected, other, no-alpha): the owner asked, so the owner hears why
+  // promote stood down (same, busy, running, paused, notes, rejected, other, no-alpha): the owner asked, so the owner hears why, at once and
+  // quietly; whoever started the run for the owner (the product thread) reads the same and goes on from there
   { const w = whyHe(R.why); if (w.raw) tech.push(w.raw);
-    return out(`prod:stop:${tag(R.code + R.vn)}`, run, "today", "לא נשלח ל-Production", `${w.he}.`, run ? A(run, "הלוג") : ""); }
+    return out(`prod:stop:${tag(R.code + R.vn)}`, run, "info", "לא נשלח ל-Production", `${w.he}. השרשור "מוצר ושחרורים" ממשיך מכאן.${run ? ` ${A(run, "הלוג")}` : ""}`); }
 }
 async function telegram(text) {
   const r = await call("POST", `https://api.telegram.org/bot${IO.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { headers: { "content-type": "application/json" },
@@ -431,8 +433,9 @@ export async function tell(R) {
   if (!router) try { router = await import("./alert.mjs"); } catch { /* legacy below */ }
   const r = router ? await router.alert(m.level, m.key, m.text, m.link, { today: m.today, fresh: R.cmd === "promote", ...(m.outcome ? { outcome: m.outcome } : {}), legacy: () => telegram(m.text) })
     : { delivered: await telegram(m.text) };
-  // a build on its way to Production settles every Alpha upload notice before it (the Sunday summary's "waiting for you" list)
-  if (router?.resolve && ["sent", "live", "full"].includes(R.code)) try { await router.resolve(["ship:done:"]); } catch { /* the summary hides it anyway */ }
+  // a build on its way to Production settles every notice before it: an Alpha upload, a wait for Google or for a press, a halted rollout (it is
+  // resumed, or replaced). This message says it, so the router does not tell their end again
+  if (router?.resolve && ["sent", "live", "full"].includes(R.code)) try { await router.resolve(["ship:done:", "prod:wait:", "prod:halt:"], { tell: false }); } catch { /* they stay open until the next step */ }
   return !!r.delivered;
 }
 // a run that worked ends the failures it proves over (the router tells each announced one "חזר לתקין"): a send to Production its own
@@ -813,14 +816,16 @@ async function selftest() {
   await group("router and secrets", async () => {
     const seen = [], settled = [], router = { alert: async (lv, key, text, link, o) => { seen.push({ lv, key, o }); return { delivered: true }; },
       resolve: async p => { settled.push(`${seen.at(-1)?.key}>${p.join("|")}`); return 1; } };
-    const { validKey } = await import("./alert.mjs");
+    const { validKey, where } = await import("./alert.mjs");
     await run({ router });
     await run({ router, tracks: T([A("1.33", 110)], [A("1.33", 110)]) });
     await run({ router, fail: { put: [403] } });
     await run({ router, tracks: T([A("1.34", 115)], [A("1.34", 115, "inProgress", { userFraction: 0.2 }), A("1.33", 110)]), state: { seen: { "production:115": T0 - 49 * HOUR }, live: { "production:115": T0 - 49 * HOUR }, issues: { "115:a": T0 } } }, { EVENT: "schedule" }, ["auto"]);
-    ok(seen.map(s => s.key.replace(/:[0-9a-f]{12}$/, ":H")).join() === "prod:sent:115,prod:stop:H,prod:fail:access,prod:halt:115" && seen.every(s => s.lv === (s.key.startsWith("prod:halt") ? "critical" : s.key.startsWith("prod:sent") ? "summary" : "day") && validKey(s.key)), "router: keys " + seen.map(s => s.key));
-    ok(settled.filter(x => x.endsWith(">ship:done:")).join() === "prod:sent:115>ship:done:", "router: only a send to Production settles the Alpha upload notices " + settled);
-    ok(settled.filter(x => !x.endsWith(">ship:done:")).join() === "prod:sent:115>prod:fail:promote|prod:fail:access,prod:halt:115>prod:fail:auto|prod:fail:access",
+    ok(seen.map(s => s.key.replace(/:[0-9a-f]{12}$/, ":H")).join() === "prod:sent:115,prod:stop:H,prod:fail:access,prod:halt:115" && seen.every(s => s.lv === (/^prod:(sent|stop)/.test(s.key) ? "summary" : "day") && validKey(s.key)), "router: keys " + seen.map(s => s.key + " " + s.lv));
+    ok(seen.map(s => s.o.today).join() === "silent,silent,loud,loud" && seen.map(s => where(s.key, s.lv)).join() === "morning,now,ring,ring", "router: only what needs the owner rings " + seen.map(s => where(s.key, s.lv)));
+    const OPEN = ">ship:done:|prod:wait:|prod:halt:";
+    ok(settled.filter(x => x.endsWith(OPEN)).join() === "prod:sent:115" + OPEN, "router: only a send to Production settles the notices before it " + settled);
+    ok(settled.filter(x => !x.endsWith(OPEN)).join() === "prod:sent:115>prod:fail:promote|prod:fail:access,prod:halt:115>prod:fail:auto|prod:fail:access",
       "router: a send closes its failures and access, a halt the rollout check's and access " + settled);
     const S = (cmd, code, mode = "on") => settles({ cmd, code, mode }).join();
     ok(S("auto", "idle") === "prod:fail:auto" && S("auto", "wait") === "prod:fail:auto" && S("auto", "live") === "prod:fail:auto" && S("auto", "stuck") === "prod:fail:auto"
@@ -829,8 +834,13 @@ async function selftest() {
       "settles: what each result proves over");
     const told = [], settled2 = [], quiet = { alert: async (lv, key, text, link, o) => { told.push({ lv, key, o }); return { delivered: true }; }, resolve: async p => { settled2.push(p.join("|")); return 1; } };
     await run({ router: quiet, tracks: T([A("1.34", 115)], [A("1.34", 115)]), state: { seen: { "production:115": T0 - HOUR } } }, { EVENT: "schedule" }, ["auto"]);
-    ok(told.length === 1 && told[0].key === "prod:live:115" && told[0].lv === "day" && told[0].o.today === "silent" && told[0].o.outcome === "self" && validKey(told[0].key) && settled2.join() === "ship:done:,prod:fail:auto",
+    ok(told.length === 1 && told[0].key === "prod:live:115" && told[0].lv === "day" && told[0].o.today === "silent" && told[0].o.outcome === "self" && validKey(told[0].key) && where(told[0].key, told[0].lv) === "now" && settled2.join() === "ship:done:|prod:wait:|prod:halt:,prod:fail:auto",
       "router: a release to all users published = prod:live, quiet, settles the Alpha notices " + JSON.stringify(told) + settled2);
+    // what waits: a press or a fix rings, Google's own slowness and a state the bot does not know do not
+    const wait = l => compose({ cmd: "auto", mode: "on", code: "stuck", vn: "1.34", vc: 115, life: l });
+    ok(["NOT_APPROVED", "APPROVED_NOT_PUBLISHED", "NOT_SENT_FOR_REVIEW", "DRAFT"].every(l => where(wait(l).key, wait(l).level) === "ring" && wait(l).text.includes("👉")) && ["SLOW", "SOMETHING_NEW"].every(l => where(wait(l).key, wait(l).level) === "morning" && wait(l).text.includes("👌")),
+      "what waits for the owner rings, the rest is in the morning message");
+    ok(["sent", "live", "full", "halted"].map(c => where(compose({ code: c, vn: "1.34", vc: 115 }).key, compose({ code: c, vn: "1.34", vc: 115 }).level)).join() === "morning,now,morning,ring", "one release: sent and 100% in the morning, live at once, a halt rings");
     W = await run();
     const all = [...W.printed, ...W.sums, ...Object.values(W.outputs), ...W.tg.map(x => x.text)].join("\n");
     ok(![TOKEN, TG, "PRIVATE KEY", SA.client_email].some(x => all.includes(x)), "secrets stay out of the output");
