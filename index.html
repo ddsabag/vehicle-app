@@ -5298,7 +5298,7 @@ function renderResult(){
 
   // Off the road: the one banner that stays above the tabs. The simple view keeps its banners (a test that ended, the recalls, the settlement); on
   // the car page they are rows of the findings in the overview, and the other tabs keep a thin line for an open recall (findCard, flagLines)
-  if (D.isCancelled) html.push(`<div class="alert-banner" role="alert">${ico("alert")}<span><b>הרכב ירד מהכביש</b>הרכב בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + esc(fmtDate(v.bitul_dt))} ואינו יכול לנסוע.</span></div>`);
+  if (D.isCancelled) html.push(`<div class="alert-banner" role="alert">${ico("alert")}<span><b>${goneSay(D)}</b>${exTaxi(D) ? "המספר היה של מונית ו" : "הרכב "}בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + esc(fmtDate(v.bitul_dt))}${exTaxi(D) ? ". מונית שנמכרת לשימוש פרטי מקבלת מספר חדש, ולכן ייתכן שהרכב נוסע היום עם מספר אחר." : " ואינו יכול לנסוע."}</span></div>`);
   html.push(`<div class="mainc">`);
   if (!B) html.push(simpleBody(D));
   else {
@@ -5442,6 +5442,12 @@ const ownersLabel = D => {
      with the car, as its page and its value read it. The registers write leasing as "החכר"
    pastWord: a car that looks like a former taxi (wasPublic)
    maybeWord: a recall of its model that the per-car list cannot answer for, a new one or an older one, short as in the words sent with a shared car */
+/* A taxi's number dies with its licence, not with the car: sold for private use the car is registered again under a new number. Of the struck-off taxis of model years
+   1996 on 39 in 100 stand today in a register under another number (from 2010: 61), of struck-off private cars 0.2 (SEO thread's count of all the registers,
+   27.12.2026). So a struck-off taxi's page speaks of the number, and never says that the car cannot be driven; unless the register says why it was struck off, and
+   it is not a sale (dismantled, a total loss, sent abroad). The new number is not named on purpose: nothing here leads from an old number to a new one */
+const exTaxi = D => !!(D && D.isCancelled && D.v) && (/^1(?:2[0-4]|50)$/.test(String(D.v.sug_rechev_cd ?? "").trim()) || /מונית/.test(D.v.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(String(D.v.bitul_nm ?? "").trim());
+const goneSay = D => exTaxi(D) ? "המספר הזה בוטל" : "הרכב ירד מהכביש";
 const standOf = D => D.isCancelled ? ["r", "ירד מהכביש"] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
 const handsWord = D => { const n = handsOf(D); return !n ? "" : handsFloor(D) ? `לפחות ${n}` : n === 1 && !isFirstHand(D) ? "1 במאגר" : n; };
 const FIRST_WORD = {rental: "השכרה", lease: "ליסינג", company: "חברה", private: "פרטי"};
@@ -6677,7 +6683,7 @@ function checksBody(D){
   const v = D.v, L = licOf(D), rows = [], n = {ok: 0, warn: 0};
   const row = (ok, t) => { n[ok ? "ok" : "warn"]++; rows.push(`<li class="ins ${ok ? "ok" : "warn"}">${ico(ok ? "check" : "alert")}<div><b>${esc(t)}</b></div></li>`); };
   const off = D.primary && /^inactive/.test(D.primary.key);   // found only in the inactive registers: not "active", as the insights already say
-  row(!D.isCancelled && !off && !D.hold && !!D.primary, D.isCancelled ? "הרכב ירד מהכביש" : off ? "הרכב רשום כלא פעיל" : D.hold ? D.hold.status : !D.primary ? "הרכב לא מופיע כרגע במאגר הרכבים הפעילים" : "הרכב פעיל ולא בוטל");
+  row(!D.isCancelled && !off && !D.hold && !!D.primary, D.isCancelled ? goneSay(D) : off ? "הרכב רשום כלא פעיל" : D.hold ? D.hold.status : !D.primary ? "הרכב לא מופיע כרגע במאגר הרכבים הפעילים" : "הרכב פעיל ולא בוטל");
   if (L) row(L.k === "ok", licLine(L));
   if (D.recallUnknown) row(false, "ריקולים: מידע לא זמין כרגע"); else row(!D.recalls.length, D.recalls.length ? `${pl(D.recalls.length, "ריקול פתוח אחד", "ריקולים פתוחים")}` : noOpenRecall(true));   // by the list alone: what else is known of the model's recalls stands in the overview
   const pr = pendingRecalls(D); if (pr.length) row(false, pendingWords(pr).line);
@@ -6767,7 +6773,7 @@ const XFER_IN = new Set([...PLATE_SETS.filter(s => s.role === "main").map(s => s
 const xferSide = D => !!D.modelErr || (D.errs || []).some(s => !XFER_IN.has(s.key));
 function transferCheck(D, pub){
   const rows = [], add = (k, t, o) => rows.push({k, t, ...o}), failed = key => (D.errs || []).some(s => s.key === key);
-  if (D.isCancelled) { add("bad", "הרכב ירד מהכביש. אי אפשר לקנות אותו כרכב לנסיעה.", {id: "off"}); return rows; }
+  if (D.isCancelled) { add("bad", exTaxi(D) ? "המספר הזה בוטל, ואי אפשר להעביר בעלות לפיו." : "הרכב ירד מהכביש. אי אפשר לקנות אותו כרכב לנסיעה.", {id: "off"}); return rows; }
   // a car in the inactive registers is settled before the test is (deep audit 12/2026: "one thing to settle", the test, on an inactive car)
   if (D.primary && /^inactive/.test(D.primary.key)) add("bad", "הרכב רשום כלא פעיל. לא משלמים לפני שהרכב חוזר למעמד פעיל במשרד הרישוי ועובר טסט.", {id: "inactive"});
   const L = licOf(D);
@@ -6808,7 +6814,7 @@ const xferFix = rows => rows.filter(r => r.k === "bad" || r.k === "warn").length
    checklist PDF, with no buttons and no tag */
 function transferBlock(D, full, print, bare){
   const rows = transferCheck(D, print), fix = xferFix(rows), regs = rows.filter(r => r.reg).length;
-  if (D.isCancelled) return `<div class="xfer tofix"><h4 class="qsec">אפשר להעביר בעלות?<small>הרכב ירד מהכביש</small></h4><p class="xsum">${esc(rows[0].t)}</p></div>`;
+  if (D.isCancelled) return `<div class="xfer tofix"><h4 class="qsec">אפשר להעביר בעלות?<small>${goneSay(D)}</small></h4><p class="xsum">${esc(rows[0].t)}</p></div>`;
   // a register that publishes no test date (two-wheelers, heavy vehicles) answered: only a register that did not answer is named as one (data thread 23.12)
   const sum = fix ? `${fix === 1 ? "יש דבר אחד להסדיר לפני העברה. בלעדיו" : `יש ${fix} דברים להסדיר לפני העברה. בלעדיהם`} ייתכן שלא תוכלו להעביר בעלות ביום העסקה.`
     : regs ? `${rows.some(r => r.reg && r.id !== "test") ? "לא כל המאגרים ענו עכשיו" : "תוקף הטסט לא מתפרסם לרכב הזה"}, ולכן הבדיקה חלקית. שעבוד ושותפים נבדקים ברשם ובמשרד הרישוי.`
@@ -7147,7 +7153,8 @@ function tabBuyOld(D){
   if (entitled) html.push(paid);
   // a car off the road for good cannot be driven: no price, no plan for buying it to drive, which ends with "start driving" (data thread's audit, 28.10),
   // and the transfer check is its one red row
-  if (D.isCancelled) html.push(card("לפני שקונים", "alert", "amber", `<p>הרכב ירד מהכביש ואינו יכול לנסוע, ולכן אין כאן שלבים לקניית רכב לנסיעה. אם מציעים לכם אותו כרכב לנסיעה, בררו במשרד הרישוי לפני שמשלמים.</p>${transferBlock(D, true)}`));
+  if (D.isCancelled) html.push(card("לפני שקונים", "alert", "amber", `<p>${exTaxi(D) ? "המספר הזה היה של מונית ובוטל, ולכן אין כאן שלבים לקניית רכב לנסיעה. אם מציעים לכם את הרכב היום, בקשו את המספר החדש ובדקו אותו כאן. אין מספר חדש? בררו במשרד הרישוי לפני שמשלמים."
+    : "הרכב ירד מהכביש ואינו יכול לנסוע, ולכן אין כאן שלבים לקניית רכב לנסיעה. אם מציעים לכם אותו כרכב לנסיעה, בררו במשרד הרישוי לפני שמשלמים."}</p>${transferBlock(D, true)}`));
   else {
     html.push(priceCard(D));
     // the stage chips sit in the buyer card; a model check has none, so they open the steps' card
@@ -8936,7 +8943,7 @@ function cmpWins(C){
       else out[w.i].push([v.length > 2 && CMP_TOP[t] || t, sub(w, o), !!est, icon, "", both]); }
   };
   const vs = (a, b) => b === null ? a : `${a}, לעומת ${b}`;
-  if (C.OK.some(D => D.isCancelled)) for (const {D, i} of cars) out[i].push(["הרכב על הכביש", C.n === 2 ? "לעומת רכב שירד מהכביש" : "", false, "car"]);
+  if (C.OK.some(D => D.isCancelled && !exTaxi(D))) for (const {D, i} of cars) out[i].push(["הרכב על הכביש", C.n === 2 ? "לעומת רכב שירד מהכביש" : "", false, "car"]);
   add("check", cars, D => D.recallUnknown ? null : D.recalls.length, true, w => pendingRecalls(w.D).length || !w.x && w.D.modelRecallsUnknown ? "" : w.x ? "פחות ריקולים פתוחים" : "אין ריקול פתוח", (w, o) => w.x ? vs(w.x, o && o.x) : o ? `לעומת ${pl(o.x, "ריקול אחד", "ריקולים")}` : "");
   add("doc", cars, D => { const L = licOf(D); return !L || L.k !== "ok" && L.k !== "bad" ? null : L.k === "ok" ? 1 : 0; }, false, w => `${licNm(licOf(w.D))} בתוקף`, w => `עד ${licOf(w.D).date}`);
   if (cars.length > 1 && cars.every(x => cmpAsk(x.D))) add("tag", cars, cmpAsk, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי המחיר המבוקש", cmpPaid);
@@ -8959,7 +8966,7 @@ function cmpWins(C){
 /* what a car's check brought up: the red and amber rows of its own page by name alone, in the same order (findCard), and what a buyer has to settle or to
    ask about. pub: for a file that is passed on, without what is personal */
 function cmpFinds(D, pub){
-  if (D.isCancelled) return [["bad", "הרכב ירד מהכביש"]];
+  if (D.isCancelled) return [["bad", goneSay(D)]];
   const bad = D.zombie ? [ZOMBIE_T] : [], warn = [], fr = pendingRecalls(D);
   if (D.recalls.length) bad.push(pl(D.recalls.length, "ריקול פתוח", "ריקולים פתוחים"));
   if (D.recallUnknown) warn.push("מידע על ריקולים לא זמין כרגע");
@@ -9135,7 +9142,7 @@ function cmpMenu(b){
 function summaryText(D){
   const v = D.v, lines = [`${D.title}${empty(v.shnat_yitzur) ? "" : " " + v.shnat_yitzur} · ${fmtPlate(D.plate)}`];
   const L = licOf(D);
-  if (D.isCancelled) lines.push(`הרכב ירד מהכביש${empty(v.bitul_dt) ? "" : " (" + fmtDate(v.bitul_dt) + ")"}`);
+  if (D.isCancelled) lines.push(`${goneSay(D)}${empty(v.bitul_dt) ? "" : " (" + fmtDate(v.bitul_dt) + ")"}`);
   else if (L) lines.push(licLine(L));
   if (D.km) lines.push(`ק״מ בטסט האחרון: ${fmtN(D.km)}${empty(v.mivchan_acharon_dt) ? "" : " (" + fmtDate(v.mivchan_acharon_dt) + ")"}`);
   if (D.own.length) lines.push(ownersLabel(D));
@@ -9792,7 +9799,7 @@ function shareRows(D, cover){
   const rows = [], add = (tone, t, key, pic, word, alone) => rows.push([tone, t, key, pic || t, word, alone]), L = licOf(D), flag = i => i.level === "bad" || i.level === "warn";
   const ins = buildInsights(D).filter(i => !i.priv);
   // sent on, a car off the road says that alone; the cover of its own PDF has the rest of its page too
-  if (D.isCancelled) { add("bad", "הרכב ירד מהכביש", "off"); if (cover) for (const i of ins) if (flag(i)) add("info", i.title, "flag", "", findKey(i, true)[1]); return rows; }
+  if (D.isCancelled) { add("bad", goneSay(D), "off"); if (cover) for (const i of ins) if (flag(i)) add("info", i.title, "flag", "", findKey(i, true)[1]); return rows; }
   if (D.zombie && D.kind !== "model") add("bad", ZOMBIE_T, "flag", "", "לברר");
   for (const i of ins) if (flag(i) && i.state) add(i.level, i.title, "flag", "", findKey(i)[1]);   // how it stands in the registers (inactive, a deposited licence, a taxi) comes first
   if (L) { const i = ins.find(i => flag(i) && !i.state && LIC_T.test(i.title)); add(i ? i.level : "ok", licLine(L), "test", i && i.title, i && findKey(i)[1], i && L.k === "ok" && licLine(L).replace("בתוקף עד", "בתוקף רק עד")); }
@@ -9821,7 +9828,7 @@ const rowRank = r => r[0] === "bad" ? 0 : r[2] === "pending" ? 2 : r[0] === "war
    something that the picture leaves out: then the line is only a title */
 const sharePart = D => D.recallUnknown || partialData(D) || !!D.modelRecallsUnknown;
 function shareVerdict(D, rows, cover){
-  if (D.isCancelled) return ["bad", "הרכב ירד מהכביש"];
+  if (D.isCancelled) return ["bad", goneSay(D)];
   const n = rows.filter(r => r[0] === "bad" || r[0] === "warn").length;
   if (sharePart(D)) return ["warn", "חלק מהנתונים לא נטענו כרגע"];
   if (!n && ((!cover && settlementsFor(D).length) || buildInsights(D).some(i => i.ask || i.priv))) return ["info", FX_FIND];
@@ -9933,7 +9940,7 @@ async function drawCarPic(D, cover){
   const all = shareRows(D, cover), [calm, say, kept = 0] = shareVerdict(D, all, cover), rows = all.filter(r => r[2] !== "own" && r[2] !== "off" && !(r[2] === "test" && r[0] === "ok"));
   if (calm === "ok" && lackSay(D)) rows.push(["info", "", "lack", lackSay(D, 1), "לידיעה"]);
   const byTone = ["bad", "warn", "info", "ok"], order = [...rows].sort((a, b) => byTone.indexOf(a[0]) - byTone.indexOf(b[0]));   // as on the page: what needs an answer first
-  if (D.isCancelled) put(0, 96, Y => { tile("alert", "bad", Y, 84); f(44, 500); text(say, R - 106, Y + 37, T.bad); f(32); text(`הרכב בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + fmtDate(v.bitul_dt)} ואינו יכול לנסוע.`, R - 106, Y + 80, MUT); });
+  if (D.isCancelled) put(0, 96, Y => { tile("alert", "bad", Y, 84); f(44, 500); text(say, R - 106, Y + 37, T.bad); f(32); text(exTaxi(D) ? "המספר היה של מונית. ייתכן שהרכב נוסע היום עם מספר אחר." : `הרכב בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + fmtDate(v.bitul_dt)} ואינו יכול לנסוע.`, R - 106, Y + 80, MUT); });
   else put(0, 50, Y => { text(shrink(say, CW, 44, 30, 500), R, Y + 38, INK); });
   const at = parts.length;
   // the place under the findings: the six spec facts, or on the cover the value beside the price as new

@@ -574,6 +574,8 @@ const EYE = html.includes("const rentAsLease = D =>");
 const EYE2 = html.includes("const svcTime = (D, info) =>");
 // the same finding in shorter words since the look's last round (27.12.2026): the service first, then why
 const SLOW2 = html.includes("כי הרכב נוסע רק כ-");
+// a struck-off taxi's number is dead while the car may drive under a new one, so its page speaks of the number, unless the register gives another reason than a sale (SEO thread's count of the registers, 27.12.2026)
+const TAXI_GONE = html.includes("const exTaxi = D =>");
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
@@ -740,7 +742,7 @@ const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.t
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
 function compare(c, X, P) {
-  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
+  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, exTaxi = TAXI_GONE && cancelled && (/^1(2[0-4]|50)$/.test(sp(R.sug_rechev_cd ?? "")) || /מונית/.test(R.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(sp(R.bitul_nm ?? "")), GONE = exTaxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
   const now = new Date(), td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const W = pool(X.wltp, R), PR = pool(X.price, R, {filter: r => posV(r.mehir)});
   const MT = ofTypeR(X.wltp || [], R), W0 = topRows(MT, R), Ws = W0.length ? W0 : [{}];   // the rows the app can read as the car's model row
@@ -814,7 +816,7 @@ function compare(c, X, P) {
     check(c, "identity.plate_shown", [P.head.plate, ...P.head.plates].every(x => N(x) === N(c.plate)), "(number hidden)", "(number hidden)", P.head.plate ? `${P.head.plates.length} places, ${P.head.plate.length} digits in the first` : "(no number shown)"); }
   if (!FX) { const exS = [R.ramat_gimur, R.tzeva_rechev].filter(x => !E(x)).map(sp).join(" · "); check(c, "identity.sub_line", sp(P.head.sub) === exS, P.head.sub || "(nothing)", exS || "(nothing)", ""); }
   check(c, "status.inactive_pill", inactive === (FX ? ins.includes("הרכב לא פעיל") : P.head.pills.includes("לא פעיל")), pills, inactive ? "לא פעיל" : "(not said to be inactive)", regs);
-  check(c, "status.cancel_pill", (FX || cancelled === P.head.pills.includes("ירד מהכביש")) && cancelled === P.head.banners.some(b => /הרכב ירד מהכביש/.test(b)), pills + " || " + P.head.banners.join(" | ").slice(0, 80), cancelled ? "pill+banner ירד מהכביש" : "(none)", regs + (X.gone ? " public=permanent" : ""));
+  check(c, "status.cancel_pill", (FX || cancelled === P.head.pills.includes("ירד מהכביש")) && cancelled === P.head.banners.some(b => b.includes(GONE)) && (!exTaxi || P.head.banners.some(b => b.includes("ייתכן שהרכב נוסע היום עם מספר אחר") && !/אינו יכול לנסוע/.test(b))), pills + " || " + P.head.banners.join(" | ").slice(0, 80), cancelled ? "pill+banner ירד מהכביש" : "(none)", regs + (X.gone ? " public=permanent" : ""));
   { const pub = (X.sets.public || [])[0], st = pub ? `public bitul_cd=${pub.bitul_cd ?? ""} bitul_nm=${pub.bitul_nm || ""}` : "no public row";
     if (!FX) check(c, "status.hold_pill", hold ? P.head.pills.includes(hold.status) : !P.head.pills.some(p => /^הרישיון מופקד$|^הורד מהכביש/.test(p)), pills, hold ? hold.status : "(no hold pill)", `${regs}; ${st}`);
     check(c, "status.hold_insight", hold ? ins.includes(hold.status) : !ins.some(t => /^הרישיון מופקד$|^הורד מהכביש/.test(t)), ins.join(" | ").slice(0, 120), hold ? hold.status : "(none)", st);
@@ -930,14 +932,14 @@ function compare(c, X, P) {
     if (N(R.shnat_yitzur) > lim) check(c, "stats.typical_km", !k, k ? `typical km ${k[1] || k[2]}` : "(none)", "(none: most cars of this year had no yearly test yet)", `shnat_yitzur=${R.shnat_yitzur}, last year with a figure ${lim}`); }
   const noBuy = cancelled && !P.head.tabs.includes("buy");   // since 1.42.0 a car off the road has no buy tab at all (index.html renderResult)
   if (!noBuy) { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
-    const want = cancelled ? "הרכב ירד מהכביש" : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : X.primary ? "הרכב פעיל ולא בוטל" : "הרכב לא מופיע כרגע במאגר הרכבים הפעילים";
+    const want = cancelled ? GONE : inactive ? "הרכב רשום כלא פעיל" : hold ? hold.status : X.primary ? "הרכב פעיל ולא בוטל" : "הרכב לא מופיע כרגע במאגר הרכבים הפעילים";
     check(c, "status.buy_checklist", first === want, first || "(no checks card)", want, regs);
     if (FX) { const ok = ck ? ck.marks.filter(m => m === "ok").length : 0, no = ck ? ck.marks.length - ok : 0, exV = [ok === 1 ? "תקינה אחת" : ok ? `${ok} תקינות` : "", no ? `${no} לתשומת לב` : ""].filter(Boolean).join(", ");
       check(c, "status.checks_value", !!exV && ck.val === exV, ck ? ck.val : "(no row)", exV || "(checks)", ck ? ck.items.join(" | ").slice(0, 160) : ""); } }
   // the buy plan follows what the vehicle is (index.html tabBuy, 28.10): an electric one is checked for its battery, charging port and range
   // instead of its engine and exhaust, a plug-in for both, a two-wheeler has no air conditioner; a car off the road gets no tab, or one line and no plan
   { const bc = cardOf(P, "buy", /^לפני שקונים$/), st = bc ? bc.steps : [], svc = (P.tabs.buy || {cards: []}).cards.some(x => /^מרווח/.test(x.title));
-    if (cancelled) check(c, "status.cancelled_buy", noBuy || !!bc && !st.length && /^הרכב ירד מהכביש ואינו יכול לנסוע/.test(sp(bc.text)) && !svc,
+    if (cancelled) check(c, "status.cancelled_buy", noBuy || !!bc && !st.length && (exTaxi ? /^המספר הזה היה של מונית ובוטל/ : /^הרכב ירד מהכביש ואינו יכול לנסוע/).test(sp(bc.text)) && !svc,
       !bc ? "(no card)" : (st.length ? `${st.length} steps` : sp(bc.text).slice(0, 50)) + (svc ? " + the service card" : ""), "no buy tab, or one line that the car cannot be driven, no steps, no service card", regs);
     else {
       check(c, "status.buy_plan", st.length === 6, bc ? `${st.length} steps` : "(no card)", "6 steps", regs);
@@ -1820,7 +1822,7 @@ function compare(c, X, P) {
   // "מה נבדק": the whole list with its ticks, in its order. A row that sends to the importer about a model recall is held against the recall list apart
   { const ck = noBuy ? null : cardOf(P, "buy", /^מה נבדק/), rec = t => /^ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(t), MK = ["shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"], thin = imp || E(R.tozeret_cd) || E(R.degem_cd), stL = (cardOf(P, "recalls", /הסדר פשרה/) || {stl: []}).stl, st = stL.length;
     if (ck && whole && stl) { const sh = ck.items.map((t, i) => (ck.marks[i] === "ok" ? "✓ " : "! ") + t).filter(t => !rec(t.slice(2)));
-      const ex = [cancelled ? "! הרכב ירד מהכביש" : inactive ? "! הרכב רשום כלא פעיל" : hold ? "! " + hold.status : X.primary ? "✓ הרכב פעיל ולא בוטל" : "! הרכב לא מופיע כרגע במאגר הרכבים הפעילים", LIC && (LIC.k === "ok" ? "✓ " : "! ") + licSay(LIC, !!feeMine(R, pubUse, LIC)),
+      const ex = [cancelled ? "! " + GONE : inactive ? "! הרכב רשום כלא פעיל" : hold ? "! " + hold.status : X.primary ? "✓ הרכב פעיל ולא בוטל" : "! הרכב לא מופיע כרגע במאגר הרכבים הפעילים", LIC && (LIC.k === "ok" ? "✓ " : "! ") + licSay(LIC, !!feeMine(R, pubUse, LIC)),
         recUnknown ? "! ריקולים: מידע לא זמין כרגע" : openIds.length ? `! ${openIds.length === 1 ? "ריקול פתוח אחד" : `${openIds.length} ריקולים פתוחים`}` : `✓ לא נמצא ריקול פתוח${thin || LOOK ? " ברשימה לפי מספר רישוי" : ""}`,
         (P.head.ownMirror || (X.sets.owners || []).some(r => !E(r.baalut))) && "✓ נבדקה היסטוריית הבעלות",
         ...(CHK4 ? ins.filter(t => !HAS_ROW(t) && FIND_K[1][1].test(t) && !/^הרכב לא (?:פעיל|מופיע כרגע)|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון/.test(t) && !(hold && t === hold.status)).map(t => "! " + t) : []), MK.some(k => !E(R[k])) && (MK.some(flag) ? "! נרשמו שינויים ברכב" : "✓ לא נרשמו שינויי מבנה, גפ״מ או צבע"),
@@ -1903,7 +1905,7 @@ function compare(c, X, P) {
     const flags = f.tells.filter(x => (x.k === "bad" || x.k === "warn") && !x.line && !x.open && !x.fold && !LIC_W.test(x.t) && !/ריקול|הסדר|פשרה|פסקי? דין|שינוי מבנה|גפ״מ|תג חניה/.test(x.t)).length;
     const base = (LIC && (LIC.k !== "ok" || LIC.days <= 60) ? 1 : 0) + (r ? 1 : 0) + (wait ? 1 : 0) + (flag("shinui_mivne_ind") || flag("gapam_ind") ? 1 : 0) + flags;
     // the picture counts what it leaves out too (a possible benefit is the owner's own): the number of the page behind its link. With anything not loaded both say only that
-    const say = cover => { const n = cover ? base + (!imp && st ? 1 : 0) : base && Math.max(base, f.flagged), rest = n - (r ? 1 : 0); if (cancelled) return ["הרכב ירד מהכביש"];
+    const say = cover => { const n = cover ? base + (!imp && st ? 1 : 0) : base && Math.max(base, f.flagged), rest = n - (r ? 1 : 0); if (cancelled) return [GONE];
       if (recUnknown || P.head.lost.length) return [LOST]; if (!n && !cover && st) return [T0];
       return r ? [(r === 1 ? "ריקול אחד פתוח" : `${r} ריקולים פתוחים`) + (rest ? `, ועוד ${more(rest)}` : "")] : rest ? [more(rest)] : ["לא עלה דבר לברר במאגרים שנבדקו", ...(P.head.lost.length ? ["לא עלה דבר לברר במאגרים שענו"] : []), ...(imp || tagged ? [T0] : [])]; };
     const sh = P.head.pics, okS = sh.length === 2 && say(false).includes(sh[0]) && say(true).includes(sh[1]);
