@@ -1528,8 +1528,9 @@ function compare(c, X, P) {
     // (the new look has the line beside a settlement too; a recall that may include the car is there a row of its own, which leads to the tab)
     const ln = P.head.line, rowUp = P.head.toTab.some(x => /ריקול/.test(x.t) && /לדגם$/.test(x.t)), wantLine = !cancelled && known && (LOOK ? !openIds.length && !(hasTab && rowUp) : !hasTab);
     check(c, "recalls.check_line", !!ln === wantLine, ln ? ln.title.slice(0, 50) : "(no line)", wantLine ? "the checked line" : "(no line)", "");
-    if (LOOK && ln) { const got = !!P.raw && P.raw.stl.to.length > 0, st = ln.state, [b, sub, w] = ln.said, nP = ln.rlist.length, pT = nP === 1 ? /^ריקול(?: חדש)? לדגם$/ : new RegExp(`^${nP} ריקולים(?: חדשים)? לדגם$`);
-      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: ["ריקולים לדגם", "כדאי לבדוק מול היבואן", "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
+    // (one unlisted recall or more: by the row inside the line, whose number is held against the register above)
+    if (LOOK && ln) { const got = !!P.raw && P.raw.stl.to.length > 0, st = ln.state, [b, sub, w] = ln.said, nP = ln.rlist.length, pT = nP === 1 ? /^ריקול(?: חדש)? לדגם$/ : new RegExp(`^${nP} ריקולים(?: חדשים)? לדגם$`), oneUnl = ln.rows.some(r => r.startsWith("info: ריקול אחד משנים קודמות"));
+      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: [oneUnl ? "ריקול לדגם" : "ריקולים לדגם", "כדאי לבדוק מול היבואן", "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
         ok: ["אין ריקול פתוח", got && !imp && !list.length ? "וגם לא הסדר פשרה מוכר" : "ברשימה לפי מספר רישוי", "נבדק"]}[st] || (/^(?:partial|thin)$/.test(st) ? ["אין ריקול פתוח", "ברשימה לפי מספר רישוי", "חלקי"] : ["", "", ""]);
       check(c, "recalls.line_title", [b, sub, w].every((x, i) => ex[i] instanceof RegExp ? ex[i].test(x) : x === ex[i]), `${b} / ${sub} / ${w}`, ex.map(x => x instanceof RegExp ? String(x).slice(1, -1) : x).join(" / "), st); }
     // "checked" is a claim that every check ran on a live answer: never with a part that did not load

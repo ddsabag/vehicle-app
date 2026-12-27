@@ -4851,7 +4851,7 @@ function buildInsights(D){
     else add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון והיסטוריית בעלויות."
       : `במאגר של משרד התחבורה לרכבים כבדים (מעל 3.5 טון) יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים.`); }
   src = "tag";
-  if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}. לפני העברת בעלות המוכר משלם הפרשי אגרה, אם הייתה הנחה, ומסיר את הרכב מהתג.`, true, "צריך להסדיר לפני העברת בעלות");   // personal: shown on the screen, never printed or shared
+  if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}. צריך להסדיר לפני העברת בעלות: המוכר משלם הפרשי אגרה, אם הייתה הנחה, ומסיר את הרכב מהתג.`, true, "צריך להסדיר לפני העברת בעלות");   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
   src = "model";
