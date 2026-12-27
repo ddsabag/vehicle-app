@@ -15,7 +15,7 @@ const STL_NAME = {SANTAFE: "סנטה פה", ACCENT: "אקסנט", I20: "i20", I2
   OUTBACK: "אאוטבק", IMPREZA: "אימפרזה", LEVORG: "לבורג", EVOLTIS: "אבולטיס", TRIBECA: "טרייבקה", STI: "STI", KAMIQ: "קאמיק", SCALA: "סקאלה", OCTAVIA: "אוקטביה", SUPERB: "סופרב", KODIAQ: "קודיאק", KAROQ: "קארוק", YETI: "יטי", RAPID: "ראפיד", SPACEBACK: "ספייסבק",
   FABIA: "פביה", ENYAQ: "אניאק", CITIGO: "סיטיגו", CX3: "CX-3", CX5: "CX-5", CX9: "CX-9", CX30: "CX-30", MAZDA3: "מאזדה 3", MAZDA6: "מאזדה 6", SWIFT: "סוויפט", IGNIS: "איגניס", VITARA: "ויטרה", SCROSS: "אס-קרוס", CROSS: "", BALENO: "בלנו",
   SILVERADO: "סילברדו", SAVANA: "סוואנה", CIVIC: "סיוויק", CRV: "CR-V", TYPER: "סיוויק טייפ-R", GOLF: "גולף", JETTA: "ג׳טה", PASSAT: "פאסאט", POLO: "פולו", SCIROCCO: "שירוקו", TIGUAN: "טיגואן", TOURAN: "טוראן", TOUAREG: "טוארג", TCROSS: "טי-קרוס",
-  BEETLE: "ביטל", UP: "up!", CADDY: "קאדי", CRAFTER: "קראפטר", LEON: "לאון", IBIZA: "איביזה", ARONA: "ארונה", ATECA: "אטקה", TOLEDO: "טולדו", ALHAMBRA: "אלהמברה", MII: "Mii", FORMENTOR: "פורמנטור", KUGA: "קוגה", EDGE: "אדג׳", ETRON: "e-tron",
+  BEETLE: "ביטל", UP: "UP", CADDY: "קאדי", CRAFTER: "קראפטר", LEON: "לאון", IBIZA: "איביזה", ARONA: "ארונה", ATECA: "אטקה", TOLEDO: "טולדו", ALHAMBRA: "אלהמברה", MII: "Mii", FORMENTOR: "פורמנטור", KUGA: "קוגה", EDGE: "אדג׳", ETRON: "e-tron",
   SANDERO: "סנדרו", LOGAN: "לוגאן"};
 // Entries whose rule does not read as a list of names: the words come from the entry's own terms. Each stands beside the mark of the rule it was written for
 // (stlMark). When the list changes the rule, the words fall away by themselves and the rule is read like any other; seo-check then asks for new words
