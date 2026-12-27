@@ -105,6 +105,7 @@ function compare(a, b) {
   for (const k of Object.keys(a.ls)) if (!(k in b.ls)) out.gone.push(`ls.${k} = ${a.ls[k].slice(0, 90)}`); else walk(val(a.ls[k]), val(b.ls[k]), `ls.${k}`);
   for (const k of Object.keys(b.ls)) if (!(k in a.ls)) out.added.push(`ls.${k} = ${b.ls[k].slice(0, 90)}`);
   walk(a.idb, b.idb, "idb");
+  out.gone = out.gone.filter((x) => !/\.D\.cost\.wltp = /.test(x));   // a mark of the last check, worked out again at every check and left out when the model has no figure
   return out;
 }
 // ---- the new version: is each thing on its screen, by its words. Returns [what, true or what is there instead]
@@ -118,7 +119,7 @@ async function find(p, { t0, shot = async () => {} }) {
   say("dark, as chosen", await p.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return c[0] + c[1] + c[2] < 200; }), await p.evaluate(() => getComputedStyle(document.body).backgroundColor));
   await act("my cars open", async () => { await nav(p, "cars"); await wait(900); }); t = await words("my cars"); await shot("2-cars"); await wait(2500); await shot("2-cars-3s-later");
   say("the nickname is in my cars", t.includes(NICK), t); say("both saved cars are there, and the one only checked is not among them", t.includes("111-22-233") && /44-444-44/.test(t), t);
-  say("the licence that is about to end is told in my cars", /26 ימים|24 ימים|25 ימים|23 ימים|22 ימים|21 ימים|20 ימים|\d+ ימים|חודש/.test(t), t);
+  say("the licence that is about to end is told in my cars", /\d+ (?:ימים|יום)|חודש/.test(t), t);
   if (await act("the first car opens from my cars", async () => { await p.locator(`#out [data-open="${A}"]`).filter({ visible: true }).first().click(); await until(async () => p.locator("#chead").isVisible()); await wait(2500); })) {
     t = await words("the car's page"); await shot("3-car"); say("the nickname is on the car's page", t.includes(NICK), t.slice(0, 200));
     await act("the car's file opens", async () => { await p.click(".tabs [data-tab=file]"); await wait(1500); await open(); await wait(700); }); t = await words("the car's file"); await shot("4-file");
@@ -129,7 +130,7 @@ async function find(p, { t0, shot = async () => {} }) {
   }
   if (await act("the third car opens", async () => { await check(p, C); await p.click(".tabs [data-tab=buy]"); await wait(700); await open(); await wait(400); })) {
     await words("the purchase tab"); await shot("5-buy");
-    t = await seen(p, "#out"); say("the purchase list keeps the step that was marked", /בוצע/.test(t) && await p.evaluate(() => !!document.querySelector('#out [data-ck][aria-pressed="true"]')), "nothing is marked: " + t.slice(0, 160));
+    t = await seen(p, "#out"); say("the purchase list keeps the step that was marked", await p.evaluate(() => [...document.querySelectorAll('#out [data-ck][aria-pressed="true"]')].some((b) => /בוצע/.test((b.getAttribute("aria-label") || "") + b.textContent))), "nothing is marked: " + t.slice(0, 160));
   }
   await act("the settings open", async () => { await nav(p, "search"); await wait(300); await nav(p, "search"); await vis(p, "#openSettings, #bnSet").click(); await wait(500); }); await words("the settings"); await shot("6-settings");
   const set = await p.evaluate(() => ({ dark: (document.querySelector('[data-theme-choice="dark"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), kml: (document.querySelector('[data-unit="kml"]') || { getAttribute: () => "?" }).getAttribute("aria-pressed"), fuel: (document.getElementById("fuelPrice") || {}).value, stats: (([...document.querySelectorAll("label")].find((l) => l.textContent.includes("שיתוף נתוני שימוש אנונימיים")) || { querySelector: () => null }).querySelector("input") || {}).checked }));
