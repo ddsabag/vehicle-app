@@ -1,11 +1,11 @@
 // Where a typed plate goes on the live site, seen from a real browser (25.12.2026, the privacy page checked against the site itself, not the
 // code): the address each page opens, every host it calls and which of them see the number, what the page counter sends, cookies, and whether
 // the live legal pages say what main says. Nothing is counted: every statistics message is caught in the page and thrown away.
-// Example plates only (datasets.mjs); opens three pages, once.
+// The made-up plate only (76-543-21, in no register); opens three pages, once. What is read here is the address and the calls, and they do not
+// depend on whether the car exists.
 import { chromium } from "playwright";
 import fs from "node:fs";
-import { EXAMPLE_PLATES } from "./datasets.mjs";
-const [PLATE, DEMO] = EXAMPLE_PLATES, SITE = "https://luchit.app";
+const PLATE = "7654321", DEMO = PLATE, SITE = "https://luchit.app";
 const UA = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
 const text = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
@@ -19,7 +19,7 @@ for (const [path, file] of [["/terms/", "terms/index.html"], ["/privacy.html", "
   } catch (e) { console.log(`${path} not read: ${String(e.message).slice(0, 90)}`); }
 }
 
-const has = (s, p) => { const d = String(s || ""); return d.includes(p) || d.includes(p.replace(/^(\d{3})(\d{2})(\d{3})$/, "$1-$2-$3")); };
+const has = (s, p) => { const d = String(s || ""); return d.includes(p) || d.includes(p.replace(/^(\d{2})(\d{3})(\d{2})$/, "$1-$2-$3")); };
 const b = await chromium.launch(), reqs = [], sent = [], cookies = new Set();
 let step = "";
 const ctx = await b.newContext({ userAgent: UA, viewport: { width: 390, height: 844 }, isMobile: true, locale: "he-IL" });
