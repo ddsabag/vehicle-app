@@ -4709,7 +4709,7 @@ const INSIGHT_TODO = [
   [/גפ״מ/, "בקשו את אישור ההתקנה ואישור בדיקת גפ״מ בתוקף."],
   [/הצבע שונה/, "בדקו במכון אם יש סימני פחחות."],
   [/יבוא אישי/, "בררו זמינות חלפים ושירות לפני הקנייה."],
-  [/תג חניה לנכה/, "ההסרה נעשית במשרד הרישוי, על ידי הבעלים."],
+  [/תג חניה לנכה/, "ההסרה נעשית בטופס באתר משרד התחבורה, על ידי מי שהתג על שמו, אחרי תשלום הפרשי האגרה אם הייתה הנחה."],
   [/החליף בעלים לאחרונה/, "שאלו למה הרכב נמכר שוב כל כך מהר."],
   [/אחרי תאונה$/, "בקשו את דוח השמאי ואת חשבוניות התיקון, ואל תשלמו לפני שהרכב חוזר לכביש."],
   [/^הרישיון מופקד|^הורד מהכביש/, "בררו מתי ואיך הרכב חוזר לכביש, ואל תשלמו לפני כן."],
@@ -4851,7 +4851,7 @@ function buildInsights(D){
     else add("info", tr ? "גרור: מידע חלקי" : "רכב כבד: מידע חלקי", tr ? "הגרור רשום במאגר של משרד התחבורה לרכבים כבדים ולגרורים, ובו יש פחות פרטים: אין תאריך טסט אחרון והיסטוריית בעלויות."
       : `במאגר של משרד התחבורה לרכבים כבדים (מעל 3.5 טון) יש פחות פרטים: אין תאריך טסט אחרון, ק״מ בטסט, היסטוריית בעלויות ונתוני דגם כמו מערכות בטיחות וריקולים.`); }
   src = "tag";
-  if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}. צריך להסיר אותו לפני העברת בעלות.`, true, "צריך להסיר אותו לפני העברת בעלות");   // personal: shown on the screen, never printed or shared
+  if (D.tag) add("info", "לרכב יש תג חניה לנכה", `התג הונפק${empty(D.tag["TAARICH HAFAKAT TAG"]) ? "" : " ב-" + fmtDate(D.tag["TAARICH HAFAKAT TAG"])}. לפני העברת בעלות המוכר משלם הפרשי אגרה, אם הייתה הנחה, ומסיר את הרכב מהתג.`, true, "צריך להסדיר לפני העברת בעלות");   // personal: shown on the screen, never printed or shared
   // the ministry's level counts only this year's newest systems, so a low one is no warning (1.1M active cars, mostly not new, sit at
   // 1-2, and a better-equipped trim often scores higher than a bare one at 0); a high one still says the car has most of them
   src = "model";
@@ -6755,7 +6755,7 @@ function transferCheck(D, pub){
   // the car found in one register while another main register did not answer: its standing (off the road, inactive) is checked in part
   if ((D.errs || []).some(isRare)) add("unk", "חלק ממאגרי הרכב לא ענו עכשיו, ולכן לא נבדק אם הרכב ירד מהכביש או רשום כלא פעיל.", {id: "status", reg: 1});
   if (!pub && !reportBuild) {
-    if (D.tag) add("bad", "לרכב יש תג חניה לנכה. העברה באינטרנט לא אפשרית עד שהבעלים מסיר את התג במשרד הרישוי.", {id: "tag"});
+    if (D.tag) add("warn", "לרכב יש תג חניה לנכה. לפני ההעברה המוכר משלם הפרשי אגרה, אם הייתה הנחה, ומסיר את הרכב מהתג בטופס באתר משרד התחבורה.", {id: "tag"});
     else if (failed("tag")) add("unk", "מאגר תגי החניה לנכה לא ענה עכשיו, ולכן תג לא נבדק.", {id: "tag", reg: 1});
   }
   const pr = pendingRecalls(D), unl = unlistedRecalls(D);
@@ -6774,7 +6774,7 @@ function transferCheck(D, pub){
     : `לפי מאגר הרכב הציבורי, הרכב עדיין רשום כרכב ציבורי (${D.pubUse}). בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, לפני העסקה.`, {id: "public"});
   else if (failed("public")) add("unk", "מאגר הרכב הציבורי לא ענה עכשיו, ולכן רישום ציבורי לא נבדק.", {id: "public", reg: 1});
   add("unk", "שעבוד לא מופיע במאגרי משרד התחבורה. בודקים ברשם המשכונות, בתשלום סמלי.", {id: "lien", link: ["https://www.gov.il/he/service/pawn_perusal", "lien", "בדיקה ברשם המשכונות"]});
-  add("unk", "רכב שרשום על כמה בעלים לא עובר באינטרנט. שואלים את המוכר ובודקים ברישיון הרכב.", {id: "partners"});
+  add("unk", "כשהרכב רשום על כמה בעלים, כל השותפים חותמים על ייפוי כוח לפני ההעברה. שואלים את המוכר ובודקים ברישיון הרכב.", {id: "partners"});
   if (!soldBy(D)) add("unk", "אם הבעלים נפטר, צריך לרשום קודם את היורשים.", {id: "heirs", late: 1});
   return rows;
 }
@@ -6966,7 +6966,7 @@ function buySteps(D, print){
       "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : [])];
   // with a plate the registers' side of the transfer is checked above it, so the day's step is the order of the day; a model keeps the general list
   const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
-    : `<p class="note">מה לוודא לפני העברת בעלות:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
+    : `<p class="note">מה לוודא לפני העברת בעלות:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>תשלום הפרשי האגרה והסרת הרכב מתג חניה לנכה, כשרשום.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
   return {
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "ext", "בדיקת שעבוד, רשם המשכונות", true, "lien")}
        ${lk("https://www.gov.il/apps/police/stolencar/", "ext", "בדיקת רכב גנוב, משטרת ישראל", true, "police")}
@@ -11316,7 +11316,7 @@ function buyerCard(D){
   if (learnt(D)) qs.push("עד מתי לימדו ברכב נהיגה, וכמה ק״מ היו לו אז?");
   if (D.hold && D.hold.crash) qs.push("מה נפגע בתאונה, ויש דוח שמאי וחשבוניות על התיקון?");
   if (wasPublic(D)) qs.push("האם הרכב היה מונית או רכב ציבורי אחר, ויש תיעוד של הק״מ והטיפולים?");
-  if (D.tag && !reportBuild) flags.push(["warn", "יש לרכב תג חניה לנכה, שצריך להסיר לפני העברת בעלות"]);   // personal: on the screen only, never in a report
+  if (D.tag && !reportBuild) flags.push(["warn", "יש לרכב תג חניה לנכה, שצריך להסדיר לפני העברת בעלות"]);   // personal: on the screen only, never in a report
   // "no red flags" only when every register answered: a recall register that did not load hides open recalls
   const none = !D.recallUnknown && !D.modelErr && !D.modelRecallsUnknown && !(D.errs || []).length ? noFlags(D) : "חלק מהנתונים לא נטענו כרגע, ולכן אין כאן סיכום.";
   const dtk = driveType(D);

@@ -75,7 +75,7 @@ const FIXTURES = [
   // buy version 1: an expired test names the test as a blocker, a disabled-parking tag stays on the screen, a personal import has no price gauge,
   // a dashboard km far under the car's pace, an asking price above the range (the gauge's dot at its edge)
   { name: "buy-expired", rec: { ...BASE, tokef_dt: iso(-30) }, buy: { transfer: /^bad:הטסט פג .*העברה באינטרנט לא אפשרית/ } },
-  { name: "buy-tag", rec: BASE, sets: { "c8b9f9c8": [{ _id: 1, "MISPAR RECHEV": 12345678, "TAARICH HAFAKAT TAG": "20240115" }] }, buy: { transfer: /^bad:לרכב יש תג חניה לנכה/ } },
+  { name: "buy-tag", rec: BASE, sets: { "c8b9f9c8": [{ _id: 1, "MISPAR RECHEV": 12345678, "TAARICH HAFAKAT TAG": "20240115" }] }, buy: { transfer: /^warn:לרכב יש תג חניה לנכה/ } },
   { name: "buy-km-low", rec: { ...BASE, kilometer_test_aharon: 60000, mivchan_acharon_dt: iso(-365), misgeret: "JTDKB3FU503124417" }, model: { price: { mehir: 150000 }, modelRecalls: [] }, buy: { km: [61000, "low"], ask: [(f) => Math.round(f[1] * 1.6 / 1000) * 1000, "above", true], odd: 400000 } },   // off the scale, and then a price nobody asks: a digit too many
   { name: "buy-import", rec: BASE, sets: { "03adc637": [{ _id: 1, mispar_rechev: 12345678, tozeret_nm: "טויוטה יפן", kinuy_mishari: "COROLLA", shnat_yitzur: 2021, sug_yevu: "יבוא אישי משומש", tozeret_cd: 1, degem_cd: 1 }] }, buy: { transfer: /^unk:רכב ביבוא אישי/, noGauge: true } },
   { name: "buy-bought", rec: BASE, buy: { bought: true } },
