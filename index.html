@@ -3664,7 +3664,7 @@ function stlSoon(s){
   return left >= 0 && left <= 60 ? `<p class="stl-soon">כדאי לפנות בהקדם: לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(s.until)}, ${inDays(left)}.</p>` : "";
 }
 /* where the card's button leads: the deal's own page, an importer's home page when the notice has none of its own, or an article */
-const stlLink = (u, court) => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : court ? "לפרטים אצל היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? "לכתבה על ההסדר" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
+const stlLink = (u, court) => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? court ? "לכתבה על פסק הדין" : "לכתבה על ההסדר" : court ? "לפרטים אצל היבואן" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
 /* a benefit by a court's verdict in a class action is not one from a settlement, and every line says which. stlWords: how many, and from what;
    stlMaybe: the same as a sentence of its own */
 const stlByCourt = s => /^פסק דין/.test(s.cond);
