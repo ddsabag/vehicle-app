@@ -27,9 +27,9 @@ const USED = {
 const EXTRA = [
   { key: "deliveries", id: "602ac32d-19c0-4b41-88e0-e3ce8a7e80b7", title: "מסירות רכבים חדשים", impact: "סטטיסטיקות השוק והתגיות החודשיות לא יתעדכנו", use: ["sgira_month", "tozeret_cd", "degem_cd", "tozeret_nm", "kinuy_mishari", "car_num", "sug_degem"] },
   { key: "counts", id: "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6", title: "ספירת רכבים לפי דגם", impact: "שמות היצרנים בסטטיסטיקות השוק לא יתקבלו", use: ["tozeret_cd", "tozar"] },
-  { key: "cancel1", id: "851ecab1-0622-4dbe-a6c7-f950cf82abf9", title: "רכבים שירדו מהכביש (1)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur"] },
-  { key: "cancel2", id: "4e6b9724-4c1e-43f0-909a-154d4cc4e046", title: "רכבים שירדו מהכביש (2)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur"] },
-  { key: "cancel3", id: "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c", title: "רכבים שירדו מהכביש (3)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur"] },
+  { key: "cancel1", id: "851ecab1-0622-4dbe-a6c7-f950cf82abf9", title: "רכבים שירדו מהכביש (1)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur", "sug_rechev_cd", "mishkal_kolel"] },
+  { key: "cancel2", id: "4e6b9724-4c1e-43f0-909a-154d4cc4e046", title: "רכבים שירדו מהכביש (2)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur", "sug_rechev_cd", "mishkal_kolel"] },
+  { key: "cancel3", id: "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c", title: "רכבים שירדו מהכביש (3)", impact: "שיעור הירידה מהכביש לדגם לא יתעדכן", use: ["tozeret_cd", "kinuy_mishari", "shnat_yitzur", "sug_rechev_cd", "mishkal_kolel"] },
   { key: "disabled", id: "c8b9f9c8-4612-4068-934f-d4acd2e3c06e", title: "תו נכה", impact: "חיווי תו נכה לא יוצג", use: ["MISPAR RECHEV", "TAARICH HAFAKAT TAG"] },
   // the other registers the app asks by plate (index.html PLATE_SETS) and the price list: added 24.10.2026, until then no schema watch at all
   { key: "moto", id: "bf9df4e2-d90d-4c0a-a400-19e15af8e95f", title: "דו-גלגלי", impact: "בדיקת אופנוע לפי מספר תציג ״הרכב לא נמצא״", use: ["mispar_rechev", "tozeret_cd", "shnat_yitzur"] },

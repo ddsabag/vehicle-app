@@ -95,7 +95,7 @@ export function shareRow({slug, title, dek, url}, end = false) {
   const c = cCode(slug), hook = String(dek || "").split(/(?<=[.:])\s/)[0];
   const wa = "https://wa.me/?text=" + encodeURIComponent(`${title}\n${hook}\n${tagged(url, "whatsapp", c)}`);
   const fb = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(tagged(url, "facebook", c));
-  return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><span class="lbl">${IC.share}שיתוף הכתבה</span><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף בוואטסאפ">${IC.wa}וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף בפייסבוק">${IC.fb}פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">${IC.cp}<span>העתקת קישור</span></button></div>`;
+  return `<div class="share${end ? " end" : ""}" role="group" aria-label="שיתוף הכתבה"><span class="lbl">${IC.share}שיתוף הכתבה</span><a class="wa" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="שיתוף: וואטסאפ">${IC.wa}וואטסאפ</a><a class="fb" href="${esc(fb)}" target="_blank" rel="noopener" aria-label="שיתוף: פייסבוק">${IC.fb}פייסבוק</a><button type="button" class="cp" data-url="${esc(url)}" aria-live="polite">${IC.cp}<span>העתקת קישור</span></button></div>`;
 }
 
 // ---- data cards: the article's lead number (the home cards use them when an article has no photo in magazine/images-ledger.json)
@@ -198,7 +198,7 @@ export function home(posts) {
   const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${pic(p)}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
   const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover, true)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
   const latest = SECTIONS.map(s => [s, posts.find(p => sectionOf(p).id === s.id)]).filter(([, p]) => p && stats.get(p.slug));
-  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.home)}: ${st.n} ${st.l}${st.m ? ", " + st.m : ""}. ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small>${st.m ? `<small>${st.m}</small>` : ""}</div></a>`; }).join("")}</div>` : "";
+  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.home)}: ${st.n} ${st.l}${st.m ? ", " + st.m : ""}. ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i> <b>${st.n}</b> <small>${st.l}</small>${st.m ? ` <small>${st.m}</small>` : ""}</div></a>`; }).join("")}</div>` : "";
   const secs = SECTIONS.map(s => [s, rest.filter(p => sectionOf(p).id === s.id)]).filter(([, l]) => l.length)
     .map(([s, l]) => `<section id="${s.id}"><h2>${esc(s.home)}</h2><div class="grid">${l.map(card).join("")}</div></section>`).join("");
   // the cover's own section still gets its anchor, so the section link on that article lands on the home page

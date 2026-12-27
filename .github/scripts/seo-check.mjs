@@ -153,6 +153,13 @@ try {
 { const flat = f => fs.readFileSync(f, "utf8").replace(/<\/?(a|b|bdi)\b[^>]*>/g, ""), HAND = ["llms.txt", "README.md", ".github/store-listing/full-description.txt"].filter(f => fs.existsSync(f));
   for (const f of ["index.html", "about/index.html", "terms/index.html", "magazine/about/index.html", "llms.txt"]) if (!flat(f).replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").includes(WHAT_IS)) E(f, "does not say what לוחית is (WHAT_IS in page-words.mjs)");
   for (const f of [...pages, ...HAND]) for (const m of flat(f).match(/(?<![א-ת])לוחית(?: \([^)<]*\))? היא (?:אתר|אפליקצי|שירות ל)[^.<"]*(?:\.app[^.<"]*)*/g) || []) if (m + "." !== WHAT_IS) E(f, `says what לוחית is in other words than WHAT_IS: ${m.slice(0, 90)}`); }
+// the ministry publishes the km of the last test, the changes made to a car and its past owners only for private cars that went on the road from January 2017 on (PAST_CAR in
+// page-words.mjs; on 27.12.2026 37% of the cars on the road were older). A page that says the check shows them says for which cars. A model whose cars are all newer needs no word
+{ const SHOWS = /(?:ק״מ|קילומטראז׳)[^.<]{0,30}בטסט|היסטוריית ה?בעלויות|רשומות ה?בעלות|בעלים קודמים|מספר הידיים/, WHICH = /רכב(?:ים)? פרטי(?:ים)? שעל[הו] לכביש (?:מ-|מינואר )2017/;
+  for (const f of [...pages.filter(p => !/^(magazine|brand|terms|check\/settlements)\//.test(p)), "llms.txt"]) {   // the terms name the sources, and a settlement its own terms
+    const t = fs.readFileSync(f, "utf8").replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").replace(/<a [^>]*\/check\/[^>]*>[^<]*<\/a>/g, "").replace(/<\/?(b|bdi)\b[^>]*>/g, ""), from = /^model\/./.test(f) && Number((t.match(/בשנתו(?:ן|נים) (\d{4})/) || [])[1]);
+    if (SHOWS.test(t) && !WHICH.test(t) && !(from >= 2017)) E(f, `says that km or past owners are shown, and not that it is only for private cars from 2017 on: "${t.match(SHOWS)[0]}"`);
+  } }
 // the owner's name in every text file of the repository, the mails and the templates too. The spelling was corrected on 25.12.2026 («דודו סבאג»), and an older branch or a
 // template would bring the old one back (written here in codes, so this file does not find itself)
 const OLD_NAME = "\u05e1\u05d1\u05d2", texts = d => fs0.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? (["node_modules", ".git", "out"].includes(e.name) ? [] : texts(path.join(d, e.name))) : /\.(html|[mc]?js|json|md|txt|py|ya?ml|xml|kts?|java|csv)$/.test(e.name) ? [path.join(d, e.name)] : []);
