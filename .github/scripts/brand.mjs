@@ -6,17 +6,20 @@
 
 // Colours. These are the home page's own values (the app's), so the home stays as it is and the other pages come to it.
 export const COLOR = {
-  light: {bg: "#f2f4f8", card: "#ffffff", fg: "#151a24", muted: "#4a5465", line: "#e3e7ee", soft: "#f5f7fa", accent: "#2457c5", accentFg: "#ffffff", tint: "#e2ecfd", band: "#ffffff", bandFg: "#151a24", bandMuted: "#5d6676"},
-  dark: {bg: "#0e121a", card: "#1c2330", fg: "#e9edf3", muted: "#aab3c3", line: "#2b3444", soft: "#262f3e", accent: "#7ea3f2", accentFg: "#0e121a", tint: "#182338", band: "#121722", bandFg: "#ffffff", bandMuted: "#8d98ad"},
+  light: {bg: "#ffffff", card: "#ffffff", fg: "#1c1c1a", muted: "#66655f", line: "#e8e8e5", soft: "#f5f5f3", accent: "#1c1c1a", accentFg: "#ffffff", tint: "#ffe48c", band: "#ffffff", bandFg: "#1c1c1a", bandMuted: "#66655f", stage: "#dbe5ee", stage2: "#ebf1f5", mark: "#2b5a94"},
+  dark: {bg: "#141413", card: "#141413", fg: "#f1f0ec", muted: "#a9a79e", line: "#353533", soft: "#20201e", accent: "#f1f0ec", accentFg: "#1c1c1a", tint: "#141413", band: "#141413", bandFg: "#f1f0ec", bandMuted: "#a9a79e", stage: "#1d2833", stage2: "#25323e", mark: "#79a7e0"},
   logo: "#FFC400",      // the logo tile only
-  plate: "#f6c500",     // the plate and the short yellow lines, the same in both themes
-  plateInk: "#111111",  // the digits on the plate
-  plateEdge: "#0b0b0b", // the plate's black rim
-  il: "#1d4ea8",        // the plate's IL strip only
+  plate: "#ffcb2f",     // the plate, and the wash of the first screen: yellow means the plate and nothing else
+  plateDark: "#f3bd26", // the same plate on the dark theme
+  plateHi: "#ffd655", plateLo: "#f8bd1c",   // its upper and lower edge: a real plate is not one flat yellow
+  plateInk: "#1d1c18",  // the digits on the plate and its thin inner line
+  plateEdge: "#1d1c18", // a page that draws the plate with a rim uses the digits' ink
+  il: "#1a5099",        // the plate's IL strip only
 };
-// One card style for every page: the home's card (no border; a soft shadow in light, a faint ring in dark), corners of 16 px.
-export const SHADOW = {light: "0 1px 2px rgba(20,30,50,.06),0 2px 8px rgba(20,30,50,.04)", dark: "0 0 0 1px rgba(255,255,255,.05)"};
-export const RADIUS = {card: "16px"};
+// stage, stage2: the pale band under a drawn car and the panel of a main figure, a gradient from the first to the second. mark: icons and bars.
+// No cards and no shadows: a section is white space, a title and a hairline (COLOR.line). Corners of 16 px where a box is needed, 20 for a panel.
+export const SHADOW = {light: "none", dark: "none"};
+export const RADIUS = {card: "16px", panel: "20px", pill: "999px"};
 
 // Six text sizes, in px at the browser's default 16 px: a note or source line, a small label, body text, a card title, a section
 // title and a page title. Pages write them in rem (SIZE), so a reader's larger default text grows them too. The plate and the
@@ -24,22 +27,26 @@ export const RADIUS = {card: "16px"};
 export const SIZE_PX = {note: 13, label: 14, body: 16, card: 18, section: 22, page: 28};
 export const SIZE = Object.fromEntries(Object.entries(SIZE_PX).map(([k, v]) => [k, `${v / 16}rem`]));
 
-// Fonts: Assistant for text, IBM Plex Mono for the plate and numbers. Only the weights below are loaded; ask for one of them, because
-// a weight that is not loaded is drawn by the browser (smeared) or swapped for another. Plex Mono 600 is the plate's digits and the
-// tiles' numbers, 500 is running monospace text (dates, chassis numbers). Open Font License, from @fontsource.
+// Fonts: Google Sans for text, Barlow for the plate and for figures. Two weights, 400 and 500; ask for one of them, because a weight
+// that is not loaded is drawn by the browser (smeared) or swapped for another. Barlow's file holds figures, capitals and signs only
+// ("figures"), every digit on the same width (tnum), as on a real plate. Both under the Open Font License.
 export const FONT = {
-  body: '"Assistant",system-ui,"Segoe UI",Arial,sans-serif',
-  num: '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace',
+  body: '"Google Sans",system-ui,"Segoe UI",Arial,sans-serif',
+  num: '"Barlow","Figures","Google Sans",system-ui,sans-serif',
 };
-export const WEIGHTS = {Assistant: [400, 700, 800], "IBM Plex Mono": [500, 600]};
+export const WEIGHTS = {"Google Sans": [400, 500], Barlow: [400, 500]};
 const RANGE = {
   hebrew: "U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F",
   latin: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  figures: "U+0020-005A,U+00A0,U+00D7,U+2013-2014,U+2022,U+2212",
 };
-const SUBSETS = {Assistant: ["hebrew", "latin"], "IBM Plex Mono": ["latin"]};
-const SLUG = {Assistant: "assistant", "IBM Plex Mono": "ibm-plex-mono"};
+const SUBSETS = {"Google Sans": ["hebrew", "latin"], Barlow: ["figures"]};
+const SLUG = {"Google Sans": "google-sans", Barlow: "barlow"};
 // every font file, in the order index.html declares them: [family, weight, subset, file name]
 export const FONT_FILES = Object.entries(WEIGHTS).flatMap(([family, ws]) => ws.flatMap((w) => SUBSETS[family].map((sub) => [family, w, sub, `${SLUG[family]}-${sub}-${w}-normal.woff2`])));
+// "Figures" draws the plate and the numbers until Barlow is there, or when font-display:optional skips it on a first visit over a slow line:
+// Arial, narrowed to Barlow's width and set on its line. The system figures of an iPhone or a Mac are a fifth wider and run off the plate.
+export const LOCAL_FACE = `@font-face{font-family:"Figures";font-style:normal;font-weight:400 500;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("Roboto");size-adjust:96%;ascent-override:104%;descent-override:21%;line-gap-override:0%;unicode-range:${RANGE.figures}}`;
 // The text sizes in a page's css that are off the six, as a Map from size to count. componentRem: sizes a page may keep for a component
 // (index.html: the plate and the numbers in the plate's typeface, ui-contract.json scales.componentRem). Sizes inside clamp() or calc() are
 // not read. brand-check.mjs runs it on index.html and the pages kept by hand; a generator can run it on what it writes.
@@ -57,15 +64,15 @@ export function offScale(css, componentRem = []) {
 export function fontFaces({base = "https://luchit.app/lib/fonts/", only} = {}) {
   return FONT_FILES.filter(([f, w]) => !only || only.includes(`${f} ${w}`))
     .map(([f, w, sub, file]) => `@font-face{font-family:"${f}";font-style:normal;font-weight:${w};font-display:optional;src:url(${base}${file}) format("woff2");unicode-range:${RANGE[sub]}}`)
-    .join("");
+    .join("") + (!only || only.some((f) => f.startsWith("Barlow ")) ? LOCAL_FACE : "");
 }
 
 // The colour tokens as CSS custom properties, under the same names index.html uses: light in :root, dark for the system setting
 // and for the page's own switch (data-theme), as index.html does.
 export function themeCss() {
-  const v = (t) => `--bg:${t.bg};--card:${t.card};--fg:${t.fg};--muted:${t.muted};--line:${t.line};--soft:${t.soft};--accent:${t.accent};--accent-fg:${t.accentFg};--band-tint:${t.tint};--band:${t.band};--band-fg:${t.bandFg};--band-muted:${t.bandMuted}`;
+  const v = (t) => `--bg:${t.bg};--card:${t.card};--fg:${t.fg};--muted:${t.muted};--line:${t.line};--soft:${t.soft};--accent:${t.accent};--accent-fg:${t.accentFg};--band-tint:${t.tint};--band:${t.band};--band-fg:${t.bandFg};--band-muted:${t.bandMuted};--stage:${t.stage};--stage2:${t.stage2};--k:${t.mark}`;
   const common = `--plate:${COLOR.plate};--plate-ink:${COLOR.plateInk};--il:${COLOR.il};--f-body:${FONT.body};--f-num:${FONT.num}`;
-  const dark = `${v(COLOR.dark)};--shadow:${SHADOW.dark};color-scheme:dark`;
+  const dark = `${v(COLOR.dark)};--plate:${COLOR.plateDark};--shadow:${SHADOW.dark};color-scheme:dark`;
   return `:root{${v(COLOR.light)};${common};--shadow:${SHADOW.light};color-scheme:light}`
     + `@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${dark}}}:root[data-theme="dark"]{${dark}}`;
 }

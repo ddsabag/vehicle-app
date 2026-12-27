@@ -76,8 +76,8 @@ public class MainActivity extends Activity {
 
     // the page's colours (index.html's tokens; app-wiring.mjs keeps them equal): --bg, --band-tint at the top of home, and the bottom bar
     // (--card at 90% over --bg). The window shows them from the first frame, until the page sends the colours of its own edges (setBars)
-    static final int PAGE_LIGHT = 0xFFF2F4F8, TOP_LIGHT = 0xFFE2ECFD, BOTTOM_LIGHT = 0xFFFEFEFE;
-    static final int PAGE_DARK = 0xFF0E121A, TOP_DARK = 0xFF182338, BOTTOM_DARK = 0xFF1B212E;
+    static final int PAGE_LIGHT = 0xFFFFFFFF, TOP_LIGHT = 0xFFFFE48C, BOTTOM_LIGHT = 0xFFFFFFFF;
+    static final int PAGE_DARK = 0xFF141413, TOP_DARK = 0xFF141413, BOTTOM_DARK = 0xFF141413;
     private final BarsDrawable bars = new BarsDrawable();
     private volatile boolean systemNight;   // the phone's dark mode, which the page's "לפי המכשיר" follows
     private boolean dark;                   // the page is dark: its choice, or the phone's under "לפי המכשיר"
@@ -129,6 +129,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true); // lets the page read the plate photo picked from the camera or gallery
+        // The page takes the phone's font size itself, as its root font size (fontScale below). The WebView's own text zoom grew only the letters: rem lengths and
+        // container rules kept the size of a 100% font, so at 130% the digits ran out of the plate and the facts under the car's name overlapped
+        s.setTextZoom(100);
 
         // Serve the bundled page from an https origin so API calls to data.gov.il pass CORS
         webView.addJavascriptInterface(new Object() {
@@ -137,6 +140,12 @@ public class MainActivity extends Activity {
             public void setTheme(String mode) {
                 if (!"light".equals(mode) && !"dark".equals(mode) && !"auto".equals(mode)) return;
                 runOnUiThread(() -> themeChosen(mode));
+            }
+
+            /** The phone's font size (1.0 = 100%). The page reads it before its first line is drawn; a change restarts the activity, and the page with it */
+            @JavascriptInterface
+            public float fontScale() {
+                return getResources().getConfiguration().fontScale;
             }
 
             /** The phone's dark mode now: the page's "לפי המכשיר" (the WebView's prefers-color-scheme keeps the mode it opened with) */
@@ -264,7 +273,7 @@ public class MainActivity extends Activity {
                         startActivity(Intent.createChooser(send, "שיתוף"));
                     });
                 } catch (Exception e) {
-                    runOnUiThread(() -> pageJs("window.toast && toast('השיתוף לא הצליח. נסו שוב.')"));
+                    runOnUiThread(() -> pageJs("window.toast && toast('השיתוף לא נפתח. כדאי לנסות שוב.')"));
                 }
             }
 
@@ -376,9 +385,9 @@ public class MainActivity extends Activity {
                             if (info.installStatus() == InstallStatus.DOWNLOADED) runJs("window.onUpdateState && onUpdateState('downloaded')");
                             else if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) runJs("window.onUpdateState && onUpdateState('available')");
                             else runJs("window.onUpdateState && onUpdateState('none')");
-                        }).addOnFailureListener(e -> runJs("window.onUpdateState && onUpdateState('none')"));
+                        }).addOnFailureListener(e -> runJs("window.onUpdateState && onUpdateState('fail')"));
                     } catch (Exception e) {
-                        runJs("window.onUpdateState && onUpdateState('none')");
+                        runJs("window.onUpdateState && onUpdateState('fail')");
                     }
                 });
             }
@@ -679,7 +688,7 @@ public class MainActivity extends Activity {
             }
             i.setAction(null);
         } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "https".equals(i.getData().getScheme()) && i.getData().isHierarchical()) {
-            // an App Link from luchit.app: ?plate=, #plate, ?cmp= or ?compare= (the readable form the site shares: 7654321,m413.20.2019.SUN), #compare=
+            // an App Link from luchit.app: ?plate=, #plate, ?cmp= or ?compare= (the readable form the site shares: 7654321,m413.20.2019.SUN), #compare=, or a screen: #market, #bulk, #compare
             Uri d = i.getData();
             String cmp = d.getQueryParameter("cmp");
             String compare = d.getQueryParameter("compare");
@@ -698,6 +707,10 @@ public class MainActivity extends Activity {
             else if (compare != null && !compare.trim().isEmpty() && compare.length() <= 2000) runJs("window.loadCompareLink && loadCompareLink(" + JSONObject.quote(compare.trim()) + ");" + seen + "cmp'});");
             else if (plate != null && plate.length() >= 5 && plate.length() <= 8) runJs("window.run && run(" + JSONObject.quote(plate) + ");" + seen + "plate'});");
             else {
+                // a link to one of the tools opens it; until now the app stayed on its first screen
+                String screen = d.getFragment();
+                boolean tool = screen != null && screen.matches("market|bulk|compare");
+                if (tool) runJs("window.appAction && appAction('link:" + screen + "')");
                 // a campaign link (luchit.app/go/fb?c=market answers luchit.app/?utm_source=...&utm_campaign=market): counted as the site's link_landing kind campaign, with its topic
                 String src = d.getQueryParameter("utm_source");
                 src = src == null ? "" : src.toLowerCase().replaceAll("[^a-z]", "");
@@ -707,6 +720,7 @@ public class MainActivity extends Activity {
                 if (camp.length() > 24) camp = camp.substring(0, 24);
                 if (!src.isEmpty() && !"share".equals(src) && !"luchitapp".equals(src))
                     runJs("typeof track==='function'&&track('link_open',{kind:'campaign',via:(typeof srcName==='function'?srcName('" + src + "'):'" + src + "')" + (camp.isEmpty() ? "" : ",camp:'" + camp + "'") + "});");
+                else if (tool) runJs(seen + screen + "'});");
             }
             i.setAction(null);
         } else if (Intent.ACTION_VIEW.equals(action) && i.getData() != null && "luchit".equals(i.getData().getScheme())) {
@@ -754,7 +768,7 @@ public class MainActivity extends Activity {
                 String data = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                 runOnUiThread(() -> runJs("window.onSharedImage && onSharedImage(" + JSONObject.quote(data) + ")"));
             } catch (Exception e) {
-                runOnUiThread(() -> runJs("window.toast && toast('לא הצלחנו לפתוח את התמונה.')"));
+                runOnUiThread(() -> runJs("window.toast && toast('התמונה לא נפתחה. כדאי לנסות תמונה אחרת.')"));
             }
         }).start();
     }

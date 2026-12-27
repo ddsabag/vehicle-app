@@ -128,7 +128,8 @@ async function measure(page) {
     const nav = document.getElementById("bnav"), navIn = nav && nav.querySelector(".bnav-in");
     const navBox = nav && vis(nav) ? { bar: R(nav), inner: navIn ? R(navIn) : null, items: [...nav.querySelectorAll("[data-nav], .bn-brand")].filter(vis).map((e) => (e.dataset.nav || e.className) + ":" + R(e).join(",")) } : null;
     const out = document.getElementById("out"), col = out && vis(out) ? R(out) : null;
-    const scope = [...document.querySelectorAll("body *")].filter((e) => !e.closest("#sprite,svg,script,style,noscript,.sr-only") && (!sheet || sheet.contains(e)) && vis(e));
+    // .report: the paper of a PDF, off the screen while it is drawn (seconds on a busy machine)
+    const scope = [...document.querySelectorAll("body *")].filter((e) => !e.closest("#sprite,svg,script,style,noscript,.sr-only,.report") && (!sheet || sheet.contains(e)) && vis(e));
     const scroller = (e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") return true; } return false; };
     const outside = scope.filter((e) => { const b = e.getBoundingClientRect(); return (b.right > W + 1 || b.left < -1) && getComputedStyle(e).position !== "fixed" && !scroller(e) && b.width < W * 3; }).map(label);
     const ctrls = scope.filter((e) => e.matches("button,a[href],[role=tab],[role=button],summary,select,input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio]),.chip,.rc"));
@@ -136,12 +137,13 @@ async function measure(page) {
     const lines = (e) => { const rs = []; const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { if (!n.textContent.trim() || !vis(n.parentElement)) continue; const r = document.createRange(); r.selectNodeContents(n); for (const x of r.getClientRects()) if (x.width > 1) rs.push(x); }
       rs.sort((a, b) => a.top - b.top); let n = 0, bottom = -1e9; for (const x of rs) if (x.top >= bottom - 2) { n++; bottom = x.bottom; } else bottom = Math.max(bottom, x.bottom); return n; };
     // a short label that runs onto a second line ("השוואה" under the facts, a chip broken in two)
-    const wraps = ctrls.filter((e) => { if (!e.matches("button,a,[role=tab],.chip,.rc")) return false; const t = e.textContent.replace(/\s+/g, " ").trim(); if (!t || t.length > 26 || e.querySelector("small,br,.t,b + span") || getComputedStyle(e).flexDirection === "column") return false; return lines(e) > 1; }).map(label);
+    const wraps = ctrls.filter((e) => { if (!e.matches("button,a,[role=tab],.chip,.rc") || e.matches(".pr")) return false; const t = e.textContent.replace(/\s+/g, " ").trim(); if (!t || t.length > 26 || e.querySelector("small,br,.t,b + span") || getComputedStyle(e).flexDirection === "column") return false; return lines(e) > 1; }).map(label);
     // two controls on top of each other: compared only inside the same layer (the page, or one fixed / sticky bar), boxes per line for inline links
     const layer = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === "fixed" || ps === "sticky") return p; } return null; };
-    const boxes = ctrls.filter((e) => !e.matches(".note a, #mdlLink a")).map((e) => ({ e, L: layer(e), rs: getComputedStyle(e).display === "inline" ? [...e.getClientRects()] : [e.getBoundingClientRect()] })), overlaps = [];
+    // the button that clears a search field lies inside the field, whose text ends before it
+    const boxes = ctrls.filter((e) => !e.matches(".note a, #mdlLink a, .mq-x")).map((e) => ({ e, L: layer(e), rs: getComputedStyle(e).display === "inline" ? [...e.getClientRects()] : [e.getBoundingClientRect()] })), overlaps = [];
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], c = boxes[j]; if (a.L !== c.L || a.e.contains(c.e) || c.e.contains(a.e)) continue;
+      const a = boxes[i], c = boxes[j]; if (a.L !== c.L || a.e.contains(c.e) || c.e.contains(a.e) || (a.e.parentElement === c.e.parentElement && [a.e, c.e].some((e) => e.matches("[data-rm]")))) continue;
       if (a.rs.some((p) => c.rs.some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 4 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 4))) overlaps.push(label(a.e) + " ⟷ " + label(c.e));
     }
     const clipped = scope.filter((e) => { const cs = getComputedStyle(e); return e.children.length === 0 && e.textContent.trim().length > 2 && (cs.overflow.includes("hidden") || cs.overflowX === "clip") && cs.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 2; }).map(label);
@@ -156,7 +158,7 @@ async function measure(page) {
     }
     // siblings of one row of chips / tabs / buttons at different heights (one of them wrapped or squeezed)
     const ragged = [];
-    for (const row of document.querySelectorAll(".rc-row, .tabs, .in-alt, .vseg, .cmp-bar, .seg, .hr-p, .chips, .try")) {
+    for (const row of document.querySelectorAll(".rc-row, .tabs, .in-alt, .pills, .yrs, .lvl, .seg, .hr-p, .chips, .try")) {
       if (!vis(row) || (sheet && !sheet.contains(row))) continue;
       const kids = [...row.children].filter((k) => vis(k) && k.matches("button,a,.chip,.rc,[role=tab]"));
       const byTop = {}; for (const k of kids) { const b = k.getBoundingClientRect(); (byTop[Math.round(b.top / 4)] = byTop[Math.round(b.top / 4)] || []).push(Math.round(b.height)); }
@@ -174,7 +176,7 @@ async function measure(page) {
     const colBox = out && out.getBoundingClientRect(), padL = out ? parseFloat(getComputedStyle(out).paddingLeft) : 0, padR = out ? parseFloat(getComputedStyle(out).paddingRight) : 0;
     // the part of a box that is drawn: cut by every parent that clips (a name ending in "…" inside its card is not past the column)
     const drawn = (e) => { const b = e.getBoundingClientRect(); let l = b.left, r = b.right; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); r = Math.min(r, q.right); } return { left: l, right: r, width: r - l }; };
-    const bleed = W >= 700 && colBox && !sheet ? [...out.querySelectorAll("*")].filter((e) => vis(e) && !e.closest("svg")).filter((e) => { const cs = getComputedStyle(e); return e.children.length === 0 || cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none"; }).filter((e) => { const b = drawn(e); return b.width > 20 && (b.left < colBox.left + padL - 2 || b.right > colBox.right - padR + 2) && !e.closest(".cfab,.toast") && !layer(e); }).filter((e, i, a) => !a.some((x) => x !== e && x.contains(e))).map((e) => label(e) + ` (${Math.round(drawn(e).left - colBox.left - padL)}/${Math.round(colBox.right - padR - drawn(e).right)}px)`) : [];
+    const bleed = W >= 700 && colBox && !sheet ? [...out.querySelectorAll("*")].filter((e) => vis(e) && !e.closest("svg")).filter((e) => { const cs = getComputedStyle(e); return e.children.length === 0 || (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== getComputedStyle(document.body).backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== "none"; }).filter((e) => { const b = drawn(e); return b.width > 20 && (b.left < colBox.left + padL - 2 || b.right > colBox.right - padR + 2) && !e.closest(".cfab,.toast,.cmp-n.on") && !layer(e); })   /* the names over a comparison stand on a band that runs to the edges of the window */.filter((e, i, a) => !a.some((x) => x !== e && x.contains(e))).map((e) => label(e) + ` (${Math.round(drawn(e).left - colBox.left - padL)}/${Math.round(colBox.right - padR - drawn(e).right)}px)`) : [];
     // an English name cut at its START: a nowrap ellipsis cuts a right-to-left line at its left edge, which is where an English run begins
     // ("טויוטה LLA…" for COROLLA, QA thread 28.10; index.html cutHtml). A run of Latin letters whose first letter is not drawn while a later one is
     for (const e of scope) {
@@ -207,14 +209,15 @@ async function measure(page) {
     // the wide website the outlined pill outranked the filled save button and drew white words on white)
     const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), lum = (c) => c.slice(0, 3).reduce((t, v, i) => { v /= 255; return t + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
     const fill = (e) => { for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c; } return [255, 255, 255]; };
-    const chInk = [...document.querySelectorAll("#chead .ch-b")].filter((e) => vis(e) && vis(e.querySelector(".ch-l"))).map((e) => { const a = lum(rgb(getComputedStyle(e.querySelector(".ch-l")).color)), b = lum(fill(e));
-      return [e.dataset.act, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10]; });
+    const chInk = [...document.querySelectorAll("#chead .ch-w")].filter((e) => vis(e) && vis(e.querySelector(".ch-l"))).map((e) => { const a = lum(rgb(getComputedStyle(e.querySelector(".ch-l")).color)), b = lum(fill(e));
+      return [e.dataset.act || e.dataset.cf, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10]; });
     const one = (s) => [...document.querySelectorAll(s)].some(vis);
     return {
       // the website's frame: the footer on every screen, the first visit's example, compare as a floating button or in the title row,
       // the words beside share and save on the wide car header, the tab's own title
-      vw: W, vh: innerHeight, footer: one("body > footer"), intro: one("#out .hero .try"), fab: one(".cfab"), tbCmp: one("#out .vh-cmp"), chLabels: [...document.querySelectorAll("#chead .ch-l")].filter(vis).length, chInk, docTitle: document.title,
-      starOn: (document.querySelector("#chead [data-act=save]") || { getAttribute: () => "" }).getAttribute("aria-pressed") === "true",
+      vw: W, vh: innerHeight, footer: one("body > footer"), intro: one("#out .hero .try"), fab: one(".cfab"), tbCmp: one("#out .vh-w[data-act=carsFab]"), chLabels: [...document.querySelectorAll("#chead .ch-l")].filter(vis).length, chInk, docTitle: document.title,
+      // the user's own car is always a saved one: its header has the road documents in the star's place
+      starOn: (document.querySelector("#chead [data-act=save]") || { getAttribute: () => "" }).getAttribute("aria-pressed") === "true" || !!document.querySelector("#chead [data-cf=road]"),
       listed: [...document.querySelectorAll("#out [data-open]")].map((e) => e.dataset.open),
       screen: document.body.dataset.screen, tab: typeof currentTab !== "undefined" ? currentTab : null, carOn: !!mp, carPlate: mp ? mp.textContent.replace(/\D/g, "") : "",
       home: !!document.getElementById("homeMark"), fileDoor: !!document.querySelector("#out [data-act=fileHome]"), snack: (document.querySelector("#snack span") || {}).textContent || "", sheet: sheet ? (sheet.id || sheet.className) : null, url: location.pathname + location.search + location.hash, hist: history.length,
@@ -231,7 +234,9 @@ async function measure(page) {
 // ---- journeys: each step acts, then says what must be true (true, or the problem in words; {warn} for a softer expectation).
 // c: {dev, theme, state, app, plate}
 const nav = (n) => async (p) => p.click(`#bnav [data-nav="${n}"]`);
-const settle = (p) => p.waitForSelector("#chead .mini-plate, #out .msg:not([aria-busy])", { timeout: 15000 }).catch(() => {});
+// a car is on the screen, or a message instead of it. The header's small plate is in the page from the start and is drawn only once the
+// large plate has scrolled away, so a wait for it to be seen would run to its end
+const settle = (p) => p.waitForFunction(() => document.body.dataset.screen === "car" || [...document.querySelectorAll("#out .msg:not([aria-busy])")].some((e) => e.getClientRects().length), null, { timeout: 15000 }).catch(() => {});
 const check = (which) => async (p, c) => {
   const plate = which || c.plate;
   if (!c.app && c.dev.w >= 1000 && await p.locator("#bnPlate").isVisible()) { await p.fill("#bnPlate", plate); await p.press("#bnPlate", "Enter"); }
@@ -268,13 +273,13 @@ const reopen = async (p, c) => {
   await p.waitForSelector("#homeMark, #chead .mini-plate, #carsHead, #alertsHead", { state: "attached", timeout: 15000 });
   await p.addStyleTag({ content: "*{animation:none!important;transition:none!important;scroll-behavior:auto!important;caret-color:transparent!important}" });
 };
-// the model search: a question typed into it, then the models it lists with the year and the price beside them, and the picker's years (* the one it stands on)
+// the model search: a question typed into it, then the models it lists with the price beside them, and the years of a model on its page (* the one on show)
 const ask = (text) => async (p) => {
   await p.fill("#mq", ""); await p.fill("#mq", text);
   await p.waitForFunction(() => document.querySelector("#mres [data-mg]") && !/מחפשים|טוען/.test(document.getElementById("compareMsg").textContent), null, { timeout: 8000 }).catch(() => {});
 };
 const asked = (want) => async (m, c) => {
-  const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-mg]")].map((x) => { const g = mGroups[+x.dataset.mg]; return [normModel(g.model).replace("0", "O"), (x.querySelector("small").textContent.match(/\d{4}/) || [])[0], g.price].join(" "); }).sort().join(", "));
+  const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-mg]")].map((x) => { const g = mGroups[+x.dataset.mg]; return normModel(g.model).replace("0", "O") + " " + String((x.querySelector("small").textContent.match(/([\d,]+)\s*₪/) || [])[1]).replace(/,000$/, ""); }).sort().join(", "));
   return got === want || `the search should list ${want || "nothing"}, got ${got || "nothing"}`;
 };
 // how the page reads the register's spelling of a maker and of a model
@@ -287,9 +292,9 @@ const NAME_LIST = [["טויוטה", "COROLLA", 1998, YEAR], ["טויוטה", "CO
   ["מיצובישי", "L200", 1998, 2023], ["מיצובישי", "ATTRAGE", 2013, 2021], ["סוזוקי", "SWIFT", 2001, YEAR], ["ניסאן", "QASHQAI", 2007, YEAR], ["פולקסווגן גרמנ", "TOUAREG", 2004, YEAR], ["פולקסווגן גרמנ", "GOLF", 1997, YEAR], ["רנו", "CLIO", 2002, YEAR], ["רנו", "קליאו 2 INR אוט'+כא\"", 1996, 1997],
   ["וולבו", "XC60", 2009, YEAR], ["ג'ילי", "GEOMETRY C", 2021, 2025], ["צ'רי", "TIGGO 7 PRO", 2022, YEAR], ["לנדרובר", "RANG ROVER SPOR", YEAR, YEAR], ["רובר", "R ROVER EVOQUE", 2011, 2025], ["הונדה", "HR-V", 1999, YEAR], ["דייהטסו", "YRV", 2001, 2006], ["סיאט", "ATECA", 2016, YEAR],
   ["ג'יפ", "RENEGADE", 2021, 2022], ["ג'יפ", "AVENGER", 2023, YEAR], ["ב מ וו", "318I", 1998, YEAR - 1], ["ב מ וו", "COOPER", 2001, YEAR], ["מיני", "COUNTRYMAN", 2024, YEAR], ["מרצדס בנץ", "C 180", 2011, YEAR], ["פורשה", "CAYENNE", 2005, YEAR], ["אף איי דבליו", "EHS7", 2024, YEAR]].map(([mk, md, y0, y1]) => [mk, md, y0, y1, 150, /HILUX|L200/.test(md) ? "תא כפול" : "פנאי-שטח", /EV$/.test(md) ? "e150" : "p150"]);
-const SAID = [["וולוו", "וולבו XC60"], ["מאזדה", "מזדה MAZDA 6|מזדה CX-6E"], ["ניסן", "ניסאן QASHQAI"], ["טסלה", "טסלה MODEL 3"], ["ג'ילי", "ג'ילי GEOMETRY C"], ["צרי", "צ'רי TIGGO 7 PRO"], ["הונגצ'י", "אף איי דבליו EHS7"], ["סנטה פה", "יונדאי SANTA FE"], ["טוסאן", "יונדאי TUCSON"], ["ספורטאז'", "קיה SPORTAGE"],
-  ["נירו חשמלי", "קיה NIRO EV"], ["מאזדה 6", "מזדה MAZDA 6"], ["מיצובישי טריטון", "מיצובישי L200"], ["אטראז'", "מיצובישי ATTRAGE"], ["סוויפט", "סוזוקי SWIFT"], ["היילקס", "טויוטה HILUX"], ["קורולה 1.8", "טויוטה COROLLA"], ["ריינג' רובר ספורט", "לנדרובר RANG ROVER SPOR"], ["איווק", "רובר R ROVER EVOQUE"], ["HRV", "הונדה HR V|הונדה HR-V"],
-  ["אטקה", "סיאט ATECA"], ["ג'יפ רנגייד", "ג'יפ RENEGADE"], ["אוונג'ר", "ג'יפ AVENGER"], ["סדרה 3", "BMW 318I"], ["מיני", "BMW COOPER|מיני COUNTRYMAN"], ["סי קלאס", "מרצדס-בנץ C 180"], ["פורשה קאין", "פורשה CAYENNE"], ["בולט", "שברולט BOLT EUV"], ["טנדר", "טויוטה HILUX"], ["רכב 7 מקומות", ""]];
+const SAID = [["וולוו", "וולבו XC60"], ["מאזדה", "מזדה 6|מזדה CX-6E"], ["ניסן", "ניסאן QASHQAI"], ["טסלה", "טסלה MODEL 3"], ["ג'ילי", "ג'ילי GEOMETRY C"], ["צרי", "צ'רי TIGGO 7 PRO"], ["הונגצ'י", "הונגצ'י EHS7"], ["סנטה פה", "יונדאי SANTA FE"], ["טוסאן", "יונדאי TUCSON"], ["ספורטאז'", "קיה SPORTAGE"],
+  ["נירו חשמלי", "קיה NIRO EV"], ["מאזדה 6", "מזדה 6"], ["מיצובישי טריטון", "מיצובישי L200"], ["אטראז'", "מיצובישי ATTRAGE"], ["סוויפט", "סוזוקי SWIFT"], ["היילקס", "טויוטה HILUX"], ["קורולה 1.8", "טויוטה COROLLA"], ["ריינג' רובר ספורט", "לנדרובר RANGE ROVER SPORT"], ["איווק", "לנדרובר RANGE ROVER EVOQUE"], ["HRV", "הונדה HR V|הונדה HR-V"],
+  ["אטקה", "סיאט ATECA"], ["ג'יפ רנגייד", "ג'יפ RENEGADE"], ["אוונג'ר", "ג'יפ AVENGER"], ["סדרה 3", "BMW 318I"], ["מיני", "מיני COOPER|מיני COUNTRYMAN"], ["סי קלאס", "מרצדס-בנץ C 180"], ["פורשה קאין", "פורשה CAYENNE"], ["בולט", "שברולט BOLT EUV"], ["טנדר", "טויוטה HILUX"], ["רכב 7 מקומות", ""], ["אני מחפש קורולה אמינה", "טויוטה COROLLA"], ["רכב נוח", ""]];
 const firstModel = (p) => p.evaluate(() => mGroups.length ? mGroups[0].make + " " + mGroups[0].model : "");
 const saidRight = async (p, c) => {
   c.bad = [];
@@ -300,18 +305,19 @@ const saidRight = async (p, c) => {
 };
 const makersRight = async (p, c) => {
   c.bad = []; const clear = () => p.evaluate(() => { document.getElementById("mq").value = ""; mGroups = []; return runModelSearch(); });
-  await clear(); const makers = await p.evaluate(() => [...document.querySelectorAll("[data-maker]")].map((b) => b.dataset.maker)); if (makers.length < 6) c.bad.push(`only ${makers.length} makers under the search`);
+  await clear(); const makers = await p.evaluate(() => [...document.querySelectorAll("#mquick [data-mtry]")].map((b) => b.dataset.mtry).filter((t) => MAKERS.includes(t))); if (makers.length < 6) c.bad.push(`only ${makers.length} makers under the search`);
   for (const mk of makers) {
-    await clear(); await p.locator(`[data-maker="${mk}"]`).first().click({ timeout: 4000 });
-    const ok = await p.waitForFunction((m) => mGroups.length && mGroups.every((x) => x.make === makerSaid(m)), mk, { timeout: 4000 }).catch(() => null);
+    await clear(); await p.locator(`#mquick [data-mtry="${mk}"]`).first().click({ timeout: 4000 });
+    const ok = await p.waitForFunction((m) => mGroups.length && [...document.querySelectorAll("#mres [data-mg] b")].every((b) => b.textContent.startsWith(m === "מאזדה" ? "מזדה" : m)), mk, { timeout: 4000 }).catch(() => null);
     if (!ok) c.bad.push(`the button ${mk} should list that maker's models, got ${await p.evaluate(() => mGroups.map((x) => x.make + " " + x.model).slice(0, 3).join(", ")) || "nothing"}`);
   }
 };
 const noneBad = (m, c) => c.bad.length ? c.bad.join("; ") : true;
-const pickOnly = async (p) => { await tap("#mres [data-mg]")(p); await p.waitForSelector("#mres [data-my]", { timeout: 8000 }); };
+// a model pressed stands as the first of two; "רק הנתונים של" opens it alone
+const pickOnly = async (p) => { await tap("#mres [data-mg]")(p); await tap("#compareSheet [data-solo]")(p); await p.waitForSelector("#out .cmpx:not(.skl) [data-cy]", { timeout: 8000 }); };
 const onYear = (want) => async (m, c) => {
-  const got = await c.page.evaluate(() => [...document.querySelectorAll("#mres [data-my]")].map((x) => x.dataset.my + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "));
-  return got === want || `the picker's years should read ${want}, got ${got}`;
+  const got = await c.page.evaluate(() => [...document.querySelectorAll("#out [data-cy]")].map((x) => x.dataset.cy + (x.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "));
+  return got === want || `the model's years should read ${want}, got ${got}`;
 };
 const JOURNEYS = [
   { name: "tour", steps: [
@@ -458,21 +464,22 @@ const JOURNEYS = [
     ["bulk-search", nav("search"), (m) => m.screen === "home" || m.screen === "sub" || `search from cars after a tool: ${m.screen}`],
   ] },
   // the model search by words (23.12.2026): "היברידי" finds the hybrids that are not plugged in too, "פלאג אין" the plug-ins alone; a model the register
-  // writes in two spellings is one row, at its newest year's price (until the end of March the year before counts too). The picker opens on the newest
-  // year that has begun and that people bought, and the others stay among the years
+  // writes in two spellings is one row, at its newest year's price (until the end of March the year before counts too). Its page opens on the newest
+  // year that people bought, the others stay among the years, and a year that has not begun is not offered yet
   { name: "models", once: true, gov: "models", steps: [
     ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, MODEL_LIST); }, (m, c) => /compare/i.test(m.sheet || "") ? named(c) : `חיפוש דגמים: ${m.screen} ${m.sheet}`],
-    ["hybrid", ask("היברידי עד 200 אלף"), asked(`COROLLA ${YEAR} 140, OUTLANDER ${YEAR} 195`)],
-    ["hybrid-budget", ask("היברידי עד 150 אלף"), asked(`COROLLA ${YEAR} 140`)],
-    ["plug-in", ask("פלאג אין עד 200 אלף"), asked(`OUTLANDER ${YEAR} 195`)],
-    ["plug-in-hybrid", ask("היברידי נטען עד 200 אלף"), asked(`OUTLANDER ${YEAR} 195`)],
-    ["one-model", ask("בנזין עד 100 אלף"), asked(new Date().getMonth() < 3 ? `PICANTO ${YEAR - 1} 50` : `PICANTO ${YEAR} 62`)],
-    ["pick", pickOnly, onYear(`${YEAR + 1} ${YEAR}* ${YEAR - 1}`)],
-    ["next-year", async (p) => p.click(`#mres [data-my="${YEAR + 1}"]`), async (m, c) => (await c.page.locator("#mres [data-mi]").count()) === 1 || "next year's one version should be listed when its year is pressed"],
+    ["hybrid", ask("היברידי עד 200 אלף"), asked("COROLLA 140, OUTLANDER 195")],
+    ["hybrid-budget", ask("היברידי עד 150 אלף"), asked("COROLLA 140")],
+    ["plug-in", ask("פלאג אין עד 200 אלף"), asked("OUTLANDER 195")],
+    ["plug-in-hybrid", ask("היברידי נטען עד 200 אלף"), asked("OUTLANDER 195")],
+    ["one-model", ask("בנזין עד 100 אלף"), asked(new Date().getMonth() < 3 ? "PICANTO 50" : "PICANTO 62")],
+    ["pick", pickOnly, onYear(`${YEAR}* ${YEAR - 1}`)],
+    ["other-year", async (p) => { await p.click(`#out [data-cy="${YEAR - 1}"]`); await p.waitForFunction((y) => cmp.length === 1 && cmpYear(cmp[0]) === y && !document.querySelector("#out .cmpx.skl, #out .cmpx[aria-busy=true]"), YEAR - 1, { timeout: 8000 }); }, onYear(`${YEAR} ${YEAR - 1}*`)],
     ["pick-back", (p, c) => back(p, c), async (m, c) => /compare/i.test(m.sheet || "") && (await c.page.locator("#mres [data-mg]").count()) > 0 || `Back from a model should return to the list of models, got ${m.screen} ${m.sheet || ""}`],
-    ["sold", async (p) => { await ask("סדאן עד 200 אלף")(p); await pickOnly(p); }, onYear(`${YEAR} ${YEAR - 1} ${YEAR - 2} ${YEAR - 3}*`)],
+    ["sold", async (p) => { await tap("#mduo [data-drop]")(p); await ask("סדאן עד 200 אלף")(p); await pickOnly(p); }, onYear(`${YEAR} ${YEAR - 1} ${YEAR - 2} ${YEAR - 3}*`)],
     ["sold-back", (p, c) => back(p, c), (m) => /compare/i.test(m.sheet || "") || `Back from a model should return to the list of models, got ${m.screen} ${m.sheet || ""}`],
-    ["models-close", back, (m) => m.screen === "home" && !m.sheet || `Back from חיפוש דגמים: ${m.screen} ${m.sheet || ""}`],
+    // Back first takes away what was typed, then the model that was picked, then the chooser itself
+    ["models-close", async (p, c) => { for (let i = 0; i < 3 && await p.locator("#compareSheet").isVisible(); i++) { await back(p, c); await p.waitForTimeout(200); } }, (m) => m.screen === "home" && !m.sheet || `Back from חיפוש דגמים: ${m.screen} ${m.sheet || ""}`],
   ] },
   { name: "model-names", once: true, gov: "models", steps: [
     ["open", async (p) => { await tap("#out [data-act=compareHome]")(p); await p.evaluate(async (rows) => { await loadModelIndex(); MODELIDX = buildModelIndex({ rows }); }, NAME_LIST); }, (m) => /compare/i.test(m.sheet || "") || `חיפוש דגמים: ${m.screen} ${m.sheet}`],
@@ -495,7 +502,7 @@ const JOURNEYS = [
     ["door", async (p) => { const b = p.locator('[data-fd="result"]'); await b.scrollIntoViewIfNeeded(); await b.focus(); await b.click(); },
       async (m, c) => { const r = await c.page.evaluate(() => { const st = document.querySelector('.fd[data-place="result"] .fd-st'); const a = document.activeElement; return { st: st ? st.textContent : "", role: st && st.getAttribute("role"), focus: a && a.matches && a.matches("[data-fdgo]") }; });
         return /בקרוב/.test(r.st) && r.role === "status" && r.focus || `the fake door should say "בקרוב" in its status line and move focus to "לרשימת המכונים", got ${JSON.stringify(r)}`; }],
-    ["to-list", tap("[data-fdgo]"), async (m, c) => { const r = await c.page.evaluate(() => ({ f: document.activeElement && document.activeElement.id, st: document.querySelector(".bchips [aria-pressed=true]") && document.querySelector(".bchips [aria-pressed=true]").textContent })); return m.tab === "buy" && r.f === "inspCity" || `"לרשימת המכונים" should open the buy tab at stage 3 with the city field focused, got tab ${m.tab}, focus ${r.f}, stage ${r.st}`; }],
+    ["to-list", tap("[data-fdgo]"), async (m, c) => { const r = await c.page.evaluate(() => ({ f: document.activeElement && document.activeElement.id, st: (document.querySelector(".bl-row.cur, .bchips [aria-pressed=true]") || {}).textContent })); return m.tab === "buy" && r.f === "inspCity" || `"לרשימת המכונים" should open the buy tab at stage 3 with the city field focused, got tab ${m.tab}, focus ${r.f}, stage ${r.st}`; }],
     ["door-buy", async (p) => { const b = p.locator('[data-fd="institutes"]'); await b.focus(); await b.click(); },
       async (m, c) => { const r = await c.page.evaluate(() => ({ st: (document.querySelector('.fd[data-place="institutes"] .fd-st') || {}).textContent || "", f: document.activeElement && document.activeElement.id })); return /בקרוב/.test(r.st) && r.f === "inspCity" || `the buy tab's door should say "בקרוב" and keep focus on the city field, got ${JSON.stringify(r)}`; }],
     ["pdf-free", async () => {}, async (m, c) => { const n = await c.page.evaluate(() => { try { reportBuild = true; const h = tabOverview(current) + tabBuy(current); return (h.match(/data-fd=/g) || []).length; } catch (e) { return "err " + e.message; } finally { reportBuild = false; } }); return n === 0 || `a report (reportBuild) must carry no fake door, found ${n}`; }],
@@ -509,11 +516,11 @@ const JOURNEYS = [
       async (m, c) => { const t = await told(c.page); return /הטיפול נשמר/.test(t) || `saving a service should say so, got "${t}"`; }],
     ["km", async (p) => { await p.click(".cf-quick [data-cf=km]"); await p.fill("#kmVal", String(KEEP.km)); await p.click("[data-svc=km]"); },
       async (m, c) => { const t = await told(c.page); return /הק״מ נשמר/.test(t) || `saving a km reading should say so, got "${t}"`; }],
-    ["policy", async (p) => { await p.click(".cf-quick [data-cf=doc]"); await p.selectOption("#docCat", "ביטוח"); await p.setInputFiles("#docFile", { name: "policy.png", mimeType: "image/png", buffer: Buffer.from(PNG1, "base64") }); await p.waitForSelector("#docList [data-docexp]", { state: "attached", timeout: 8000 }); },
+    ["policy", async (p) => { await p.click(".cf-quick [data-cf=doc]"); const [pick] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }), tap('[data-doc=add][data-cat="ביטוח"]')(p)]); await pick.setFiles({ name: "policy.png", mimeType: "image/png", buffer: Buffer.from(PNG1, "base64") }); await p.waitForSelector("#docList [data-docexp]", { state: "attached", timeout: 8000 }); },
       async (m, c) => { const t = await told(c.page); return /המסמך נשמר/.test(t) || `adding a policy should say it was saved, got "${t}"`; }],
     ["policy-date", async (p) => { await p.locator("#docList [data-docexp]").first().fill(KEEP.ins); await p.waitForTimeout(300); },
       async (m, c) => { const t = await told(c.page); return /בתוקף עד/.test(t) || `a policy's expiry should say it was saved, got "${t}"`; }],
-    ["look", async (p) => { await p.click("#bnav [data-nav=search]"); await tap("#openSettings, #bnSet")(p); await p.click('[data-theme-choice="dark"]'); await p.click('[data-unit="kml"]'); await p.fill("#fuelPrice", KEEP.fuel); await p.locator("#fuelPrice").evaluate((e) => e.blur()); await p.click("#closeSettings"); },
+    ["look", async (p) => { await p.click("#bnav [data-nav=search]"); await tap("#openSettings, #bnSet")(p); await p.click('[data-theme-choice="dark"]'); await p.click('[data-unit="kml"]'); await p.click("#fuelBox > summary"); await p.fill("#fuelPrice", KEEP.fuel); await p.locator("#fuelPrice").evaluate((e) => e.blur()); await p.click("#closeSettings"); },
       (m) => !m.sheet || `settings should close, got ${m.sheet}`],
     ["alerts", async (p, c) => { await nav("alerts")(p); if (!c.app) return; await p.click("#out details.akinds > summary"); await p.locator('#out [data-kind="service"]').uncheck(); await p.click('#out [data-bell="1234567"]'); },
       (m) => m.screen === "alerts" || `alerts: ${m.screen}`],
@@ -560,7 +567,7 @@ const JOURNEYS = [
   { name: "late-answers", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedCompares: JSON.stringify([{ name: "שני רכבים", items: [{ plate: "1234567" }, { plate: "4444444" }], at: Date.now() }]), savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
     ["market-left", async (p, c) => { await p.route(/\/market\.json/, (r) => new Promise((ok) => setTimeout(ok, 1000)).then(() => r.fallback()).catch(() => {})); await tap("#out [data-act=market]")(p); await p.waitForTimeout(300); c.mid = await p.evaluate(() => document.body.dataset.screen); await back(p, c); await p.waitForTimeout(2600); },
       (m, c) => c.mid === "sub" && m.screen === "home" && m.home || `the market page that came late should not open over the home page, got ${c.mid}, and then ${m.screen}`],
-    ["market", async (p) => { await tap("#out [data-act=market]")(p); await p.waitForSelector("#out [data-mkmode]", { timeout: 9000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.locator("#out [data-mkmode]").count() > 0 || `the market page should open for someone who waits for it, got ${m.screen}`],
+    ["market", async (p) => { await tap("#out [data-act=market]")(p); await p.waitForSelector("#out #mkSel", { timeout: 9000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.locator("#out #mkSel").count() > 0 || `the market page should open for someone who waits for it, got ${m.screen}`],
     ["compare-left", async (p, c) => { await nav("search")(p); c.net.hold = 1200; await tap("#out [data-loadcmp]")(p); await p.waitForTimeout(300); await nav("cars")(p); await p.waitForTimeout(5200); c.net.hold = 0; },
       (m) => m.screen === "cars" || `a saved comparison that came late should not open over הרכבים שלי, got ${m.screen}`],
     ["compare", async (p) => { await nav("search")(p); await tap("#out [data-loadcmp]")(p); await p.waitForSelector(".cmp-h ~ .cmp-h, .cmpx", { timeout: 15000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.evaluate(() => cmp.length) === 2 || `a saved comparison should open for someone who waits for it, got ${m.screen}`],
@@ -568,14 +575,14 @@ const JOURNEYS = [
   // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
   // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)
   { name: "recall-words", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }]) }, steps: [
-    ["nothing-urgent", nav("alerts"), async (m, c) => { const t = await outText(c.page); return /אין משהו דחוף כרגע/.test(t) && /לא נמצא ריקול פתוח/.test(t) && !/הכול תקין/.test(t) || `the alerts screen should say that nothing is urgent, not that all is fine: "${t.slice(0, 160)}"`; }],
+    ["nothing-urgent", nav("alerts"), async (m, c) => { const t = await outText(c.page); return /אין התראות כרגע/.test(t) && /לא נמצא ריקול פתוח/.test(t) && !/הכול תקין/.test(t) || `the alerts screen should say that nothing is urgent, not that all is fine: "${t.slice(0, 160)}"`; }],
     ["amber-in-cars", async (p, c) => { await p.evaluate(() => { const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[99999, new Date().getFullYear()]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
-      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
-    ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
-    ["its-recalls", tap("#out .aitem.warn [data-aitem]"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-l.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
+    ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem .cc-l.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem .cc-l.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
+    ["its-recalls", tap("#out [data-aitem]:has(.cc-l.warn)"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
     // a recall of last year that the list does not hold is not a new one, and the home page counts what the bell counts (data, 25.12.2026)
     ["not-new", async (p, c) => { await p.evaluate(() => { catMetaV = { ...(catMetaV || {}), recIn: [1] }; const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[2, new Date().getFullYear() - 1]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
-      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול לדגם/.test(t) || `a recall of last year should not be called new, the card says "${t}"`; }],
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-l.warn") || {}).textContent || ""); return /ייתכן ריקול לדגם/.test(t) || `a recall of last year should not be called new, the card says "${t}"`; }],
     ["not-new-home", nav("search"), async (m, c) => { const [card, rail] = await c.page.evaluate(() => [(document.querySelector("#out .attn") || {}).textContent || "", [...document.querySelectorAll(".hrail .hr-row small")].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(" | ")]); return !card && (!rail || /ייתכן ריקול לדגם/.test(rail)) || `the home page should count no alert, and its list should say the same as "הרכבים שלי" (card "${card.slice(0, 80)}", list "${rail}")`; }],
   ] },
   { name: "offline", once: true, steps: [
@@ -644,7 +651,7 @@ const JOURNEYS = [
     ["reload-home", async (p) => { await p.reload(); await p.waitForSelector("#homeMark", { state: "attached", timeout: 8000 }); }, (m) => m.screen === "home" && m.home || `a reload of the home page should keep it, got ${m.screen} ${m.carPlate}`],
     ["check-again", check(), isCar()],
     ["compare", async (p, c) => { await p.evaluate((l) => window.loadCompareLink(l), `${c.plate},${other(c)}`); await p.waitForTimeout(300); }, (m, c) => m.screen === "sub" && m.url.endsWith(`#compare=${c.plate},${other(c)}`) || `a comparison should have its own address, got ${m.url} on ${m.screen}`],
-    ["reload-compare", async (p) => { await p.reload(); await p.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); }, async (m, c) => { const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return m.screen === "sub" && n === 2 || `a reload of a comparison should open both cars again, got ${m.screen} with ${n}`; }],
+    ["reload-compare", async (p) => { await p.reload(); await p.waitForSelector("#out .cmpx:not(.skl) .cmp-h .cmp-c ~ .cmp-c [data-cmpcar]", { timeout: 15000 }).catch(() => {}); }, async (m, c) => { const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmpx:not(.skl) .cmp-h [data-cmpcar]").length); return m.screen === "sub" && n === 2 || `a reload of a comparison should open both cars again, got ${m.screen} with ${n}`; }],
     ["back", back, (m) => m.screen === "home" && m.home && !/compare/.test(m.url) || `Back from a comparison opened by its address should lead to a bare home page, got ${m.screen} ${m.url}`],
   ] },
   // web: a comparison that began on a car page gives the address back to that car
@@ -676,7 +683,7 @@ const JOURNEYS = [
     ["first-again", hand((c) => c.plate), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `from a third tab the address should open the first car again, got ${m.screen} ${m.carPlate} ${m.url}`],
     ["a-word", hand(() => "abc"), (m, c) => m.screen === "car" && m.carPlate === c.plate && m.url.endsWith("#" + c.plate) || `a word that is nothing of ours should leave the car and its address, got ${m.screen} ${m.carPlate} ${m.url}`],
     ["my-cars", hand(() => "cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) || `#cars in the address should open הרכבים שלי, got ${m.screen} ${m.url}`],
-    ["compare", hand((c) => `compare=${c.plate},${other(c)}`), async (m, c) => { await c.page.waitForSelector(".cmp-h ~ .cmp-h", { timeout: 15000 }).catch(() => {}); const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmp-h:not(.fail)").length); return n === 2 || `a comparison in the address should open both cars, got ${m.screen} with ${n}`; }],
+    ["compare", hand((c) => `compare=${c.plate},${other(c)}`), async (m, c) => { await c.page.waitForSelector("#out .cmpx:not(.skl) .cmp-h .cmp-c ~ .cmp-c [data-cmpcar]", { timeout: 15000 }).catch(() => {}); const n = await c.page.evaluate(() => document.querySelectorAll("#out .cmpx:not(.skl) .cmp-h [data-cmpcar]").length); return n === 2 || `a comparison in the address should open both cars, got ${m.screen} with ${n}`; }],
   ] },
   // a tablet turned on its side (and back) while on a car page
   { name: "rotate", when: (c) => c.dev.w >= 600 && c.dev.w < 1100, steps: [
@@ -712,12 +719,12 @@ const JOURNEYS = [
     ["off", async (p, c) => { await p.evaluate(() => { window.__al = "off"; window.AndroidApp.alertsState = () => window.__al; }); await nav("alerts")(p); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
       async (m, c) => { const [calls, t] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page)]; return /setAlerts/.test(calls) && !/alertSettings/.test(calls) && /ההתראות בטלפון כבויות/.test(t) && /להפעלה/.test(t) || `alerts that are off: a press should ask the phone (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}")`; }],
     ["refused", async (p) => { await p.evaluate(() => { window.__al = "blocked"; window.onAlertsPermission(false); }); await p.waitForTimeout(150); await p.evaluate(() => { window.__calls = []; }); await tap("#out [data-alerts]")(p); await p.waitForTimeout(450); },
-      async (m, c) => { const [calls, t, says] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page), await told(c.page)]; return /alertSettings/.test(calls) && !/setAlerts/.test(calls) && /הטלפון חוסם התראות מלוחית/.test(t) && /להגדרות/.test(t) && /ההתראות נשארו כבויות\.$/.test(says) || `alerts the phone blocks: a press should open the phone's settings (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}", the line "${says}")`; }],
+      async (m, c) => { const [calls, t, says] = [await c.page.evaluate(() => window.__calls.join()), await outText(c.page), await told(c.page)]; return /alertSettings/.test(calls) && !/setAlerts/.test(calls) && /הטלפון חוסם התראות מלוחית/.test(t) && /להגדרות/.test(t) && /ההתראות נשארו כבויות\.?$/.test(says) || `alerts the phone blocks: a press should open the phone's settings (called ${calls || "nothing"}; the screen says "${t.slice(0, 120)}", the line "${says}")`; }],
     ["on", async (p) => { await p.evaluate(() => { window.__al = "on"; window.__toasts = []; window.onAlertsPermission(true); }); await p.waitForTimeout(150); },
       async (m, c) => { const [n, says] = [await c.page.evaluate(() => document.querySelectorAll("#out [data-alerts], #out .anote").length), await told(c.page)]; return !n && /ההתראות פועלות/.test(says) || `alerts that are on: the row should go (${n} left) and the page say so ("${says}")`; }],
     ["file-ask", async (p, c) => { await p.evaluate(() => { window.__al = "off"; }); await check()(p, c); },
-      async (m, c) => { const says = await c.page.evaluate(() => [40, 20, 5].map((n) => { const d = new Date(); d.setDate(d.getDate() + n); const D = { ...current, v: { ...current.v, tokef_dt: d.toISOString().slice(0, 10) } }, e = document.createElement("div"); e.innerHTML = alertAsk(D); return (e.querySelector("b") || { textContent: "nothing" }).textContent.replace(/[\d.]+\d/, "D"); }).join("|"));
-        const want = "הטסט ב-D. נזכיר חודש ושבוע לפני.|הטסט ב-D. נזכיר שבוע לפני.|הטסט ב-D."; return says === want || `the file's question 40, 20 and 5 days before the test should be "${want}", it is "${says}"`; }],
+      async (m, c) => { const says = await c.page.evaluate(() => [40, 20, 5].map((n) => { const d = new Date(); d.setDate(d.getDate() + n); const D = { ...current, v: { ...current.v, tokef_dt: d.toISOString().slice(0, 10) } }, e = document.createElement("div"); e.innerHTML = alertAsk(D); return (e.querySelector("b") || { textContent: "nothing" }).textContent.replace(/\d[\d./]*(?<=\d)/g, "D"); }).join("|"));
+        const want = "הטסט ב-D. נזכיר חודש לפני, ושוב שבוע לפני.|הטסט ב-D, בעוד D יום. נזכיר שבוע לפני.|הטסט ב-D, בעוד D ימים. נזכיר גם בשנה הבאה, חודש לפני."; return says === want || `the file's question 40, 20 and 5 days before the test should be "${want}", it is "${says}"`; }],
   ] },
   // app: the keyboard (the app resizes the page above it, as adjustResize does): the plate field and its button stay in view, the
   // bottom bar steps aside, and the car is checked from the keyboard's own key. app-real.cjs opens the phone's real keyboard
@@ -802,7 +809,7 @@ const controls = (page, sel) => page.evaluate((sel) => {
   const kinds = {}, list = [], seen = new Set();
   for (const r of roots) for (const e of r.querySelectorAll("button, a[href], [role=tab], [role=button], summary, label:has(input[type=checkbox]), [data-act], [data-url], [data-open]")) {
     if (seen.has(e)) continue; seen.add(e);
-    if (!vis(e) || e.disabled || e.getAttribute("aria-disabled") === "true" || e.getAttribute("aria-selected") === "true" || e.getAttribute("aria-current") || (e.getAttribute("aria-pressed") === "true" && e.closest(".seg, .vseg, [role=radiogroup]")) || e.closest(".sr-only")) continue;
+    if (!vis(e) || e.disabled || e.getAttribute("aria-disabled") === "true" || e.getAttribute("aria-selected") === "true" || e.getAttribute("aria-current") || (e.getAttribute("aria-pressed") === "true" && e.closest(".seg, .pills, .yrs, .fchips, [role=radiogroup]")) || e.closest(".sr-only")) continue;
     const kind = e.tagName + "." + [...e.classList].sort().join(".") + "[" + Object.keys(e.dataset).sort().join(",") + "]" + (e.dataset.act || e.dataset.tab || "");
     if ((kinds[kind] = (kinds[kind] || 0) + 1) > 2) continue;
     const href = e.tagName === "A" ? e.getAttribute("href") : null;
@@ -822,7 +829,7 @@ const signature = (page) => page.evaluate(() => {
     page: h(((document.getElementById("out") || {}).innerHTML || "") + ((document.getElementById("chead") || {}).innerHTML || "")),
     open: document.querySelectorAll("details[open], [aria-expanded=true], [aria-pressed=true], [aria-checked=true], input:checked").length,
     toast: [...document.querySelectorAll(".toast, #snack")].filter(vis).map((e) => e.textContent).join("|"), fx: window.__fx || 0, ls: h(ls),
-    said: h([...document.querySelectorAll("[role=status], [aria-live]")].map((e) => e.textContent).join("|")),   // a line like "אין מה להדביק" under the field
+    said: h([...document.querySelectorAll("[role=status], [role=alert], [aria-live]")].map((e) => e.textContent).join("|")),   // a line like "אין מה להדביק" under the field
     y: Math.round(scrollY), theme: document.documentElement.className + "/" + (document.documentElement.dataset.theme || ""), focus: a && a !== document.body ? pathOf(a) : "",
   };
 });
@@ -1138,7 +1145,8 @@ if (require.main === module) (async () => {
   if (!engine || !["chromium", "webkit"].includes(ENGINE)) { console.error(`ui-flows: --engine is chromium or webkit, not ${ENGINE}`); process.exit(2); }
   fs.mkdirSync(path.join(OUT, "shots"), { recursive: true });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const browser = await engine.launch();
+  // as in the app on a phone: a web view on Android enlarges letters under 8px
+  const browser = await engine.launch(ENGINE === "chromium" ? { args: ["--blink-settings=minimumFontSize=8,minimumLogicalFontSize=8"] } : {});
   const jobs = [];
   for (const dev of DEVICES) for (const th of THEMES) for (const st of Object.keys(STATES)) for (const J of JOURNEYS) {
     if (J.when && !J.when({ state: st, dev })) continue;

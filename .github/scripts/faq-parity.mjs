@@ -18,7 +18,7 @@ if (page.length !== ld.length) bad.push(`static FAQ has ${page.length} questions
 page.forEach(([q, a], i) => { if (!ld[i] || ld[i][0] !== q) bad.push(`question ${i + 1} differs: "${q}" vs "${ld[i] && ld[i][0]}"`); else if (ld[i][1] !== a) bad.push(`answer ${i + 1} differs (${q})`); });
 const first = (html.match(/<div class="hmain" id="first">[\s\S]*?<\/aside>/) || [""])[0], drawn = html.slice(html.indexOf("function renderHome(){"), html.indexOf("/* web only: the latest magazine articles"));
 const phrases = first.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, "\n").split("\n").map(x => x.trim()).filter(x => /[\u0590-\u05FF]/.test(x));
-const lines = (first.match(/<li>/g) || []).length, want = ((drawn.match(/<ul class="get">\$\{\[([\s\S]*?)\]\.map/) || ["", ""])[1].match(/\["/g) || []).length + ((drawn.match(/hr-app"[\s\S]*?<\/section>/) || [""])[0].match(/<li>/g) || []).length;
+const lines = (first.match(/<li>/g) || []).length, want = ((drawn.match(/<ul class="get">\$\{\[([\s\S]*?)\]\.map/) || ["", ""])[1].match(/\["/g) || []).length + ((drawn.match(/hr-app"[\s\S]*?<\/section>/) || [""])[0].match(/<li>|\bappLi\(/g) || []).length;
 if (!phrases.length) bad.push("no static first screen (#first, #firstRail) in <main>");
 for (const x of phrases) if (!drawn.includes(x)) bad.push(`first screen: "${x}" is not in renderHome() or homeRail()`);
 if (phrases.length && lines !== want) bad.push(`first screen: ${lines} lines in the static copy, ${want} in the script`);

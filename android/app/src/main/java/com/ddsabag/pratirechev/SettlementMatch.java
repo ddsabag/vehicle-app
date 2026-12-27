@@ -22,7 +22,7 @@ final class SettlementMatch {
         final String id, title, until;
         final Pattern mk, md, not, color, fuel, nofuel, txt, made;
         final double[] y, cc;
-        final boolean ccAny;
+        final boolean ccAny, court;   // court: a verdict of a court, which is not called a settlement
         final double age;
         final List<Alt> m = new ArrayList<>();
 
@@ -30,6 +30,7 @@ final class SettlementMatch {
             id = str(e, "id");
             title = str(e, "t");
             until = str(e, "until");
+            court = str(e, "cond").startsWith("פסק דין");
             mk = rx(str(e, "mk"), 0);
             md = rx(str(e, "md"), 0);
             not = rx(str(e, "not"), 0);

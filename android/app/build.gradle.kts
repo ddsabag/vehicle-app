@@ -56,6 +56,7 @@ val copyWebApp by tasks.registering(Copy::class) {
     from(rootProject.file("../settlements.json"))   // the settlements list; the app reads the site copy first, so a weekly update needs no release
     from(rootProject.file("../service.bin"))   // the private service table, sealed at build time (seal-service.mjs)
     from(rootProject.file("../lib")) { into("lib") }   // libraries the page loads from its own origin (jsPDF)
+    from(rootProject.file("../cars")) { into("cars") }   // the drawn cars and the list that says which car each is of; the app reads the site's list too, for those drawn later
     into(layout.buildDirectory.dir("generated/webassets"))
 }
 tasks.named("preBuild") { dependsOn(copyWebApp) }

@@ -20,6 +20,14 @@ const wantShots = args.includes("--shots");
 const errors = [], warnings = [];
 const fail = (m) => { errors.push(m); console.log(`::error::${m}`); };
 const warn = (m) => { warnings.push(m); console.log(`::warning::${m}`); };
+// A web view on Android draws no letters under 8px: it enlarges them, and the country's name came out of the plate's blue strip (25.12.2026). A word that has
+// to be as small as that is drawn, not written (index.html, i-il)
+const TINY = () => {
+  const out = [], w = document.createTreeWalker(document.body, 4);
+  while (w.nextNode()) { const s = w.currentNode.data.trim(), e = w.currentNode.parentElement; if (!s || e.closest("script,style,noscript,option,svg,.sr-only") || !e.getClientRects().length) continue; const c = getComputedStyle(e); if (c.visibility !== "hidden" && parseFloat(c.fontSize) < 8) out.push(s.slice(0, 20)); }
+  return [...new Set(out)];
+};
+const noTiny = async (page, L) => { const l = await page.evaluate(TINY); if (l.length) fail(`[${L}] letters under 8px, which a phone's web view enlarges: ${l.slice(0, 4).join(", ")}`); };
 
 // ---- tiny static server for the repo root
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
@@ -68,7 +76,7 @@ const FIXTURES = [
   // a dashboard km far under the car's pace, an asking price above the range (the gauge's dot at its edge)
   { name: "buy-expired", rec: { ...BASE, tokef_dt: iso(-30) }, buy: { transfer: /^bad:הטסט פג .*העברה באינטרנט לא אפשרית/ } },
   { name: "buy-tag", rec: BASE, sets: { "c8b9f9c8": [{ _id: 1, "MISPAR RECHEV": 12345678, "TAARICH HAFAKAT TAG": "20240115" }] }, buy: { transfer: /^bad:לרכב יש תג חניה לנכה/ } },
-  { name: "buy-km-low", rec: { ...BASE, kilometer_test_aharon: 60000, mivchan_acharon_dt: iso(-365), misgeret: "JTDKB3FU503124417" }, model: { price: { mehir: 150000 }, modelRecalls: [] }, buy: { km: [61000, "low"], ask: [400000, "above", true] } },
+  { name: "buy-km-low", rec: { ...BASE, kilometer_test_aharon: 60000, mivchan_acharon_dt: iso(-365), misgeret: "JTDKB3FU503124417" }, model: { price: { mehir: 150000 }, modelRecalls: [] }, buy: { km: [61000, "low"], ask: [(f) => Math.round(f[1] * 1.6 / 1000) * 1000, "above", true], odd: 400000 } },   // off the scale, and then a price nobody asks: a digit too many
   { name: "buy-import", rec: BASE, sets: { "03adc637": [{ _id: 1, mispar_rechev: 12345678, tozeret_nm: "טויוטה יפן", kinuy_mishari: "COROLLA", shnat_yitzur: 2021, sug_yevu: "יבוא אישי משומש", tozeret_cd: 1, degem_cd: 1 }] }, buy: { transfer: /^unk:רכב ביבוא אישי/, noGauge: true } },
   { name: "buy-bought", rec: BASE, buy: { bought: true } },
   { name: "app-buy", rec: { ...BASE, tokef_dt: iso(-30) }, app: true, buy: { transfer: /^bad:הטסט פג/ } },
@@ -87,6 +95,7 @@ const dynamicBase = contract.dynamicCards.map((t) => t.replace(/\s*\(.*\)\s*$/, 
 const isDynamic = (t) => dynamicBase.includes(t.replace(/\s*\(.*\)\s*$/, "")) || contract.dynamicCards.some((d) => t.startsWith(d.slice(0, 8)));
 const baseline = fs.existsSync(BASE_FILE) ? JSON.parse(fs.readFileSync(BASE_FILE, "utf8")) : null;
 const totals = { tapSmall: 0, fontSmall: 0, axe: {} };
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];   // WCAG 2.1 AA, what the accessibility statement says
 const shotResults = [];
 
 async function runPage(browser, fx, theme, width) {
@@ -125,7 +134,7 @@ async function runPage(browser, fx, theme, width) {
   if (live && !fx.model.modelRecalls.length && (!line || line.state !== "ok")) fail(`[${label}] every check ran clean, but the line is "${line ? line.title : "missing"}"`);
   if (fx.savedDaysAgo && line && line.state !== "cached") fail(`[${label}] a saved copy shows the line as "${line.state}", not "cached"`);
   // the buyer card's flags and its "no red flags" line: that line only when every register answered and nothing was flagged
-  const bc = await page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = buyerCard(current); return { flags: [...d.querySelectorAll(".bflags li")].map((l) => l.textContent), none: /לא עלו דגלים אדומים/.test(d.textContent), partial: /לא כל הנתונים נטענו/.test(d.textContent), ins: buildInsights(current).map((i) => i.title), hands: ownersLabel(current), drive: (driveType(current) || {}).label || "", msg: /המידע על הרכב חלקי/.test(document.getElementById("out").textContent) }; }).catch((e) => ({ err: e.message }));
+  const bc = await page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = buyerCard(current); return { flags: [...d.querySelectorAll(".bflags li")].map((l) => l.textContent), none: /לא עלה דבר לברר/.test(d.textContent), partial: /חלק מהנתונים לא נטענו/.test(d.textContent), ins: buildInsights(current).map((i) => i.title), hands: ownersLabel(current), drive: (driveType(current) || {}).label || "", msg: /המידע על הרכב חלקי/.test(document.getElementById("out").textContent) }; }).catch((e) => ({ err: e.message }));
   if (bc.err) fail(`[${label}] the buyer card did not build: ${bc.err}`);
   else {
     if (bc.none && bc.flags.length) fail(`[${label}] the buyer card says "no red flags" beside ${bc.flags.length} flags`);
@@ -144,7 +153,7 @@ async function runPage(browser, fx, theme, width) {
   {
     // UG_SHARE_OUT=<dir> also saves each fixture's picture there, to look at
     if (process.env.UG_SHARE_OUT && theme === "light" && width === 390) { const u = await page.evaluate(async () => (await drawShareImage(current)).toDataURL("image/png")).catch(() => ""); if (u) fs.writeFileSync(path.join(process.env.UG_SHARE_OUT, fx.name + ".png"), Buffer.from(u.split(",")[1], "base64")); }
-    const sh = await page.evaluate(async () => { const c = await drawShareImage(current), rows = shareRows(current), v = shareVerdict(current, rows); return { w: c.width, h: c.height, specs: shareSpecs(current).length, empty: shareSpecs(current).some((t) => !String(t[1]).trim()), verdict: v, sheet: !!document.querySelector("#shareSheet"), end: !!document.querySelector(".share-end [data-act=share]"), mine: isMine(current) }; }).catch((e) => ({ err: e.message }));
+    const sh = await page.evaluate(async () => { const c = await drawShareImage(current), rows = shareRows(current), v = shareVerdict(current, rows); return { w: c.width, h: c.height, specs: shareSpecs(current).length, empty: shareSpecs(current).some((t) => !String(t[1]).trim()), verdict: v, sheet: !!document.querySelector("#shareSheet"), end: !!document.querySelector("#tabpanel .end [data-act=share]"), mine: isMine(current) }; }).catch((e) => ({ err: e.message }));
     if (sh.err) fail(`[${label}] the share picture did not draw: ${sh.err}`);
     else {
       if (sh.w !== 1080 || sh.h !== 1350) fail(`[${label}] the share picture is ${sh.w}x${sh.h}, not 1080x1350`);
@@ -156,7 +165,7 @@ async function runPage(browser, fx, theme, width) {
     }
   }
   if (fx.recv) {
-    const rv = await page.evaluate(() => ({ top: (document.querySelector(".shared-top b") || {}).textContent || "", line: !!document.querySelector(".shared-top .kl"), form: !!document.querySelector(".sharebar form[data-recv] input"), install: !!document.querySelector(".sharebar [data-act=openapp], .sharebar [data-act=openplay]") }));
+    const rv = await page.evaluate(() => ({ top: (document.querySelector(".shared-top b") || {}).textContent || "", line: !!document.querySelector("#tabpanel .say, #tabpanel .fnd"), form: !!document.querySelector(".sharebar form[data-recv] input"), install: !!document.querySelector(".sharebar [data-act=openapp], .sharebar [data-act=openplay]") }));
     if (!/קיבלתם בדיקה של/.test(rv.top) || !rv.line || !rv.form || rv.install) fail(`[${label}] the shared report: ${JSON.stringify(rv)} (want the "received" title with the found line, a plate field, no install button before the recipient's own check)`);
   }
   // the buy tab of buy version 1 (buy-and-file spec 20.11): the transfer check, the seller message, the km check, the price gauge.
@@ -203,6 +212,7 @@ async function runPage(browser, fx, theme, width) {
       if (i < last) fail(`[${L}] card "${t}" renders after "${order[last]}", but ui-contract.json puts it before`);
       last = Math.max(last, i);
     }
+    await noTiny(page, L);
     totals.tapSmall += r.small.length; totals.fontSmall += r.fonts.length;
     if (r.small.length) console.log(`  tap<40 [${L}] ${[...new Set(r.small)].slice(0, 4).join(", ")}`);
     if (r.fonts.length) console.log(`  font<12 [${L}] ${[...new Set(r.fonts)].slice(0, 4).join(", ")}`);
@@ -210,7 +220,7 @@ async function runPage(browser, fx, theme, width) {
     // axe (warning vs baseline)
     try {
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-      const ax = await page.evaluate(async () => (await axe.run(document.getElementById("out"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map((v) => ({ id: v.id, n: v.nodes.length })));
+      const ax = await page.evaluate(async (tags) => (await axe.run(document.getElementById("out"), { runOnly: { type: "tag", values: tags } })).violations.map((v) => ({ id: v.id, n: v.nodes.length })), WCAG);
       for (const v of ax) totals.axe[v.id] = (totals.axe[v.id] || 0) + v.n;
     } catch (e) { warn(`[${L}] axe did not run: ${e.message.slice(0, 80)}`); }
 
@@ -229,7 +239,7 @@ async function runPage(browser, fx, theme, width) {
 async function appFileChecks(page, label) {
   await page.click(".tabs [data-tab=file]"); await page.waitForTimeout(300);
   const c = await page.evaluate(() => ({ tab: currentTab, ask: (document.querySelector("#tabpanel .cf-ask b") || {}).textContent || "" }));
-  if (c.tab !== "file" || !/^הטסט ב-\d{1,2}\.\d{1,2}\.\d{2}\. נזכיר חודש ושבוע לפני\.$/.test(c.ask)) { fail(`[${label}] the owner's file does not ask for the alerts with the test date: ${JSON.stringify(c)}`); return; }
+  if (c.tab !== "file" || !/^הטסט ב-\d{2}\/\d{2}\/\d{4}\. נזכיר חודש לפני, ושוב שבוע לפני\.$/.test(c.ask)) { fail(`[${label}] the owner's file does not ask for the alerts with the test date: ${JSON.stringify(c)}`); return; }
   await page.click("#tabpanel .cf-ask [data-bm=askOn]"); await page.waitForTimeout(900);
   const a = await page.evaluate(() => ({ on: window.__app.alerts, card: !!document.querySelector("#tabpanel .cf-ask"), kept: JSON.parse(localStorage.getItem("alertAsk") || "{}")[current.plate] }));
   if (a.on.join() !== "true" || a.card || a.kept !== "granted") fail(`[${label}] "הפעלת תזכורות": ${JSON.stringify(a)}`);
@@ -239,16 +249,16 @@ async function buyChecks(page, fx, label, out) {
   const ex = fx.buy, shot = async (sel, name) => { if (!out) return; const el = await page.$(sel); if (el) await el.screenshot({ path: path.join(out, `${fx.name}-${name}.png`) }); };
   if (out) await page.addStyleTag({ content: "#bnav,.skip,#toast{display:none!important}.chead,.tabs{position:static!important}" });   // the bottom bar and the sticky head would cover the card in its picture
   await page.click(".tabs [data-tab=buy]"); await page.waitForTimeout(300);
-  await shot("#tabpanel .buyer-card", "stages");
-  const b = await page.evaluate(() => ({ rows: transferCheck(current).map((r) => r.k + ":" + r.t), pub: transferCheck(current, true).map((r) => r.t), msg: sellerText(current), chips: document.querySelectorAll(".bchips [data-bstage]").length }));
-  if (b.chips !== 4) fail(`[${label}] the buy tab shows ${b.chips} stage chips, not 4`);
+  await shot("#tabpanel .buyer-card, #tabpanel section.bl", "stages");   // the four stages: in the buyer guide's chips, or since version B2 in the one list
+  const b = await page.evaluate(() => ({ rows: transferCheck(current).map((r) => r.k + ":" + r.t), pub: transferCheck(current, true).map((r) => r.t), msg: sellerText(current), chips: document.querySelectorAll("#tabpanel [data-bstage]").length }));
+  if (b.chips !== 4) fail(`[${label}] the buy tab shows ${b.chips} stages, not 4`);
   if (ex.transfer && !b.rows.some((r) => ex.transfer.test(r))) fail(`[${label}] no transfer row matches ${ex.transfer}: ${b.rows.join(" | ")}`);
   if (/תג חניה לנכה|לרכב יש תג/.test(await page.evaluate(() => buyPrint(current)))) fail(`[${label}] the disabled-parking tag reaches the checklist PDF`);
   if (b.pub.some((t) => /נכה/.test(t)) || /נכה/.test(b.msg)) fail(`[${label}] the disabled-parking tag reaches a report or the seller message`);
   if (/לוחית/.test(b.msg)) fail(`[${label}] the seller message names לוחית without the buyer ticking it`);
   await page.click("[data-bm=msg]"); await page.waitForTimeout(150);
   if (!(await page.$("#smsg:not([hidden]) #smPrev"))) fail(`[${label}] the seller message did not open`);
-  await shot("#tabpanel .buyer-card", "seller-msg");
+  await shot("#tabpanel .buyer-card, #tabpanel section.bl", "seller-msg");
   if (fx.app) { await page.click("[data-bm=wa]"); const sh = await page.evaluate(() => window.__app.shared); if (sh.length !== 1 || !/^היי, ראיתי את המודעה/.test(sh[0])) fail(`[${label}] in the app the seller message did not reach the share menu: ${JSON.stringify(sh)}`); }
   await page.click("[data-bm=msg]");
   if (ex.km) {
@@ -266,15 +276,22 @@ async function buyChecks(page, fx, label, out) {
     await page.click("[data-bstage='1']"); await page.waitForTimeout(150);
   }
   if (ex.ask) {
-    await page.fill("#askIn", String(ex.ask[0])); await page.click("[data-act=candSave]"); await page.waitForTimeout(250);
+    const askN = typeof ex.ask[0] === "function" ? ex.ask[0](await page.evaluate(() => candFields(current).fair)) : ex.ask[0];
+    await page.fill("#askIn", String(askN)); await page.click("[data-act=candSave]"); await page.waitForTimeout(250);
     const g = await page.evaluate(() => { const e = document.querySelector(".bgauge"); return e ? { pos: e.dataset.pos || "", edge: !!e.querySelector(".pm-dot.edge"), vd: (document.querySelector(".bgauge + .vd") || {}).textContent || "" } : null; });
     if (!g) fail(`[${label}] the price card has no gauge`);
     else {
-      if (g.pos !== ex.ask[1]) fail(`[${label}] an asking price of ${ex.ask[0]} reads "${g.pos}", not "${ex.ask[1]}"`);
+      if (g.pos !== ex.ask[1]) fail(`[${label}] an asking price of ${askN} reads "${g.pos}", not "${ex.ask[1]}"`);
       if (ex.ask[2] && !g.edge) fail(`[${label}] a price off the scale does not sit at its edge`);
       if (/מציאה|עסקה טובה|מומלץ|יקר מדי/.test(g.vd)) fail(`[${label}] the price sentence judges the deal: ${g.vd}`);
     }
     await shot("#tabpanel section.card:has(.bgauge)", "price-gauge");
+    // a price far from any car of this value is most likely a typing slip: the page asks to look at the number, and draws no gauge for it
+    if (ex.odd) {
+      await page.fill("#askIn", String(ex.odd)); await page.waitForTimeout(700);
+      const o = await page.evaluate(() => ({ g: !!document.querySelector(".bgauge"), t: (document.querySelector("#askV") || {}).textContent || "" }));
+      if (o.g || !/בודקים שהמספר הוקלד נכון/.test(o.t)) fail(`[${label}] an asking price of ${ex.odd} is not questioned: ${JSON.stringify(o)}`);
+    }
   }
   if (ex.noGauge && (await page.$(".bgauge"))) fail(`[${label}] a car with no list price shows a price gauge`);
   // "קניתי אותו" at the end of the day of the transfer: the candidate becomes the owner's car and opens in its file
@@ -285,7 +302,7 @@ async function buyChecks(page, fx, label, out) {
     if (!btn) fail(`[${label}] the day of the transfer has no "קניתי אותו"`);
     else {
       await btn.click(); await page.waitForTimeout(400);
-      const f = await page.evaluate(() => ({ tab: currentTab, mine: isMine(current), buy: !!document.querySelector(".tabs [data-tab=buy]"), top: (document.querySelector("#tabpanel .cf-top") || {}).textContent || "" }));
+      const f = await page.evaluate(() => ({ tab: currentTab, mine: isMine(current), buy: !!document.querySelector(".tabs [data-tab=buy]"), top: (document.querySelector("#tabpanel .cf-end") || {}).textContent || "" }));
       if (f.tab !== "file" || !f.mine || f.buy) fail(`[${label}] "קניתי אותו" did not open the car's file: ${JSON.stringify(f)}`);
       if (/הכול נשמר|לא אצלנו/.test(f.top)) fail(`[${label}] the file's storage line still promises more than is kept: ${f.top}`);
     }
@@ -331,12 +348,13 @@ async function runScreen(browser, sc, theme, width) {
   if (!r.bar) fail(`[${L}] the bottom bar is hidden`);
   if (r.band !== (r.screen === "home")) fail(`[${L}] the search band ${r.band ? "shows" : "is missing"} on the "${r.screen}" screen`);
   if (r.over[0] > r.over[1]) fail(`[${L}] horizontal overflow: page ${r.over[0]}px wide in a ${r.over[1]}px viewport`);
+  await noTiny(page, L);
   totals.tapSmall += r.small.length; totals.fontSmall += r.fonts.length;
   if (r.small.length) console.log(`  tap<40 [${L}] ${[...new Set(r.small)].slice(0, 4).join(", ")}`);
   if (r.fonts.length) console.log(`  font<12 [${L}] ${[...new Set(r.fonts)].slice(0, 4).join(", ")}`);
   try {
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-    const ax = await page.evaluate(async () => (await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map((v) => ({ id: v.id, n: v.nodes.length })));
+    const ax = await page.evaluate(async (tags) => (await axe.run(document.body, { runOnly: { type: "tag", values: tags } })).violations.map((v) => ({ id: v.id, n: v.nodes.length })), WCAG);
     for (const v of ax) totals.axe[v.id] = (totals.axe[v.id] || 0) + v.n;
   } catch (e) { warn(`[${L}] axe did not run: ${e.message.slice(0, 80)}`); }
   if (wantShots) {
@@ -347,6 +365,38 @@ async function runScreen(browser, sc, theme, width) {
     shotResults.push(name);
   }
   await ctx.close();
+}
+
+// the site's other pages, one or two of each kind (of a folder of generated pages: the lightest and the fullest; a page that only forwards to a new address is not one). The accessibility statement says
+// that every kind of page was tested with axe, on a phone and a computer, light and dark: this is that test, and it runs again with every change
+function sitePages() {
+  const has = (p) => fs.existsSync(path.join(ROOT, p)), size = (p) => fs.statSync(path.join(ROOT, p)).size, dirs = (d) => (has(d) ? fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `${d}/${e.name}/`) : []).filter((x) => has(x + "index.html"));
+  const ends = (d) => { const L = dirs(d).filter((x) => fs.readFileSync(path.join(ROOT, x + "index.html"), "utf8").includes("<h1")).sort((a, b) => size(a + "index.html") - size(b + "index.html")); return L.length > 2 ? [L[0], L[L.length - 1]] : L; };
+  const mag = dirs("magazine").length ? ["magazine/", ...dirs("magazine"), ...fs.readdirSync(path.join(ROOT, "magazine")).filter((x) => /^\d{4}-\d{2}$/.test(x)).sort().slice(-1).flatMap((m) => ends("magazine/" + m)), ...ends("magazine/tag")] : [];
+  return [...new Set(["about/", "accessibility/", "business/", "terms/", "sources/", "privacy.html", "404.html", "embed/box/", "check/", ...dirs("check"), ...dirs("guide"), "model/", ...ends("model"), "brand/", ...ends("brand"), ...mag])].filter((p) => has(p.endsWith("/") ? p + "index.html" : p));
+}
+async function runSite(browser) {
+  const found = {}, pages = sitePages();
+  for (const width of [390, 1280]) for (const theme of THEMES) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: "reduce", locale: "he-IL" });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
+    await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); } catch {} });
+    const page = await ctx.newPage();
+    for (const p of pages) {
+      const L = `${p} ${theme}/${width}px`;
+      await page.goto(`http://127.0.0.1:${server.address().port}/${p}`, { waitUntil: "load" }); await page.waitForTimeout(120);
+      const over = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (over[0] > over[1]) fail(`[${L}] horizontal overflow: page ${over[0]}px wide in a ${over[1]}px viewport`);
+      await noTiny(page, L);
+      try {
+        await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+        const ax = await page.evaluate(async (tags) => (await axe.run(document, { runOnly: { type: "tag", values: tags } })).violations.map((v) => ({ id: v.id, n: v.nodes.length, at: v.nodes[0].target.join(" ").slice(0, 80) })), WCAG);
+        for (const v of ax) { const f = found[v.id] = found[v.id] || { n: 0, at: `${L}: ${v.at}` }; f.n += v.n; }
+      } catch (e) { warn(`[${L}] axe did not run: ${e.message.slice(0, 80)}`); break; }
+    }
+    await ctx.close();
+  }
+  for (const [id, f] of Object.entries(found)) warn(`site pages, axe "${id}": ${f.n} nodes, first at ${f.at}`);
+  return `Site pages: ${pages.length} pages of every kind x 2 widths x ${THEMES.length} themes; axe: ${Object.entries(found).map(([k, f]) => `${k} ${f.n}`).join(", ") || "none"}`;
 }
 
 function compareShots() {
@@ -370,7 +420,8 @@ function compareShots() {
   let browser;
   try { browser = await chromium.launch(); } catch { browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || "/opt/pw-browsers/chromium" }); }
   for (const fx of FIXTURES.filter((f) => !process.env.UG_ONLY || process.env.UG_ONLY.split(",").includes(f.name))) for (const theme of THEMES) for (const w of WIDTHS) await runPage(browser, fx, theme, w);
-  for (const sc of SCREENS) for (const theme of THEMES) for (const w of WIDTHS) await runScreen(browser, sc, theme, w);
+  if (process.env.UG_ONLY !== "site") for (const sc of SCREENS) for (const theme of THEMES) for (const w of WIDTHS) await runScreen(browser, sc, theme, w);
+  const site = !process.env.UG_ONLY || process.env.UG_ONLY === "site" ? await runSite(browser) : "";   // UG_ONLY=site: these pages alone
   await browser.close(); server.close();
 
   if (updateBaseline) { fs.writeFileSync(BASE_FILE, JSON.stringify({ tapSmall: totals.tapSmall, fontSmall: totals.fontSmall, axe: totals.axe }, null, 2) + "\n"); console.log("baseline written", totals); }
@@ -387,7 +438,7 @@ function compareShots() {
     `**Blocking problems: ${errors.length}** | warnings: ${warnings.length}`, "",
     ...(errors.length ? ["#### Blocking", ...[...new Set(errors)].slice(0, 30).map((e) => `- ${e}`), ""] : []),
     ...(warnings.length ? ["#### Warnings", ...[...new Set(warnings)].slice(0, 30).map((e) => `- ${e}`), ""] : []),
-    `Tap targets under 40px: ${totals.tapSmall}; text under 12px: ${totals.fontSmall}; axe: ${Object.entries(totals.axe).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`].join("\n");
+    `Tap targets under 40px: ${totals.tapSmall}; text under 12px: ${totals.fontSmall}; axe: ${Object.entries(totals.axe).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`, site].join("\n");
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
   process.exit(errors.length ? 1 : 0);

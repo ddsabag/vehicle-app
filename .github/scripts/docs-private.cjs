@@ -26,7 +26,7 @@ const fails = [], ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if 
   await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); localStorage.setItem("homeSheet", "1"); } catch {} });
   const page = await ctx.newPage(), errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForSelector("#homeMark", { state: "attached", timeout: 20000 });
-  await page.fill("#plate", "1234567"); await page.press("#plate", "Enter"); await page.waitForSelector("#chead .mini-plate", { timeout: 20000 });
+  await page.fill("#plate", "1234567"); await page.press("#plate", "Enter"); await page.waitForFunction(() => document.body.dataset.screen === "car", null, { timeout: 20000 });
 
   // does this context refuse a file in IndexedDB, as a private window does? (if not, the fallback below is not what is being tested)
   const refuses = await page.evaluate(() => new Promise((done) => { const r = indexedDB.open("blobProbe", 1); r.onupgradeneeded = () => r.result.createObjectStore("s", { autoIncrement: true });
@@ -51,7 +51,7 @@ const fails = [], ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if 
     out.left = (await DocDB.byPlate(current.plate)).length;
     return out;
   }, pdf.toString("base64"));
-  ok(r.n === 2 && r.toasts.some((s) => /נשמר/.test(s)) && !r.toasts.some((s) => /לא הצלחנו/.test(s)), `a PDF and a photo saved (${r.n} in the car's file; the toasts said: ${r.toasts.join(" | ")})`);
+  ok(r.n === 2 && r.toasts.some((s) => /נשמר/.test(s)) && !r.toasts.some((s) => /לא הצלחנו|לא נשמר/.test(s)), `a PDF and a photo saved (${r.n} in the car's file; the toasts said: ${r.toasts.join(" | ")})`);
   ok(r.pdf && r.pdf.size === pdf.length && r.pdf.head === "%PDF-", `the PDF came back whole (${JSON.stringify(r.pdf)})`);
   ok(r.dated === true, `the PDF kept its expiry date (${r.dated})`);
   ok(r.viewer === true, "the photo opened in the viewer");

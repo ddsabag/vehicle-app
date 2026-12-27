@@ -25,8 +25,10 @@ export function page(shell, src) {
   swap(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex,follow">');   // a page of credits: for whoever follows the link to it, not for a search
   swap(/<a class="skip" href="#terms">/, '<a class="skip" href="#sources">');
   return head + `<main id="sources">
-  <nav class="muted" aria-label="מיקום"><a href="/">לוחית</a> › ${NAME}</nav>
-  <h1>${NAME}</h1>
+  <div class="stg">
+    <nav class="muted" aria-label="מיקום"><a href="/">לוחית</a> › ${NAME}</nav>
+    <h1>${NAME}</h1>
+  </div>
   <p>רוב מה שמופיע בדף הרכב מגיע מהמאגרים הפתוחים של משרד התחבורה, כמו שכתוב ב<a href="/terms/">תנאי השימוש</a>. מידות, משקל עצמי, מהירות מרבית, מספר הבוכנות, טווח וצריכה של רכב חשמלי והזמן מ-0 ל-100 קמ״ש לא נמצאים שם, והם מגיעים מהמקורות שכאן.</p>
 
   <h2>מידות, משקל, מהירות וטווח חשמלי</h2>

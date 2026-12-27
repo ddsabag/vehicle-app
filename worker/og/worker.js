@@ -42,7 +42,7 @@ const MAKE_FIX = [[/^אודי(?=$|[\s_\-\/])/, "אאודי"], [/^ג'יי\.אמ\.
 /* The register holds the importer's legal spelling ("קיי גי מוביליטי", "ב מ וו"); buyers know the brand: acronym brands are shown in Latin letters.
    [key of the registry spelling (letters only), exact?, shown name, extra words that must still find it in search]. Matching of data keeps using the registry spelling. */
 const BRAND_LABELS = [
-  ["קייגימוביליט", 0, "KGM", "קיי גי אם קיי ג'י מוביליטי סאנגיונג ssangyong kgm"], ["במוו", 0, "BMW", "ב מ וו במוו ביימוו"], ["ביווידי", 0, "BYD", "בי ווי די"],
+  ["קייגימוביל", 0, "KGM", "קיי גי אם קיי ג'י מוביליטי סאנגיונג ssangyong kgm"], ["במוו", 0, "BMW", "ב מ וו במוו ביימוו"], ["ביווידי", 0, "BYD", "בי ווי די"],
   ["מג", 1, "MG", "אם ג'י מ.ג"], ["אםגי", 1, "MG", "אם ג'י מ.ג"], ["מגי", 1, "MG", "אם ג'י מ.ג"], ["דיאס", 1, "DS", "די אס"], ["אסדאבליואמ", 0, "SWM", "אס דאבל יו אם"],
   ["אלאיויסי", 0, "LEVC", "אל אי וי סי"], ["אקסאיוי", 1, "XEV", "אקס אי וי"], ["אקספנג", 1, "XPeng", "אקספנג שיאופנג"],
   ["גיאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גיאםסי", 0, "GMC", "ג'י אם סי גמס"], ["גייאמסי", 0, "GMC", "ג'י אם סי גמס"], ["גמס", 1, "GMC", "ג'י אם סי גמס"],
@@ -63,8 +63,7 @@ const canonMake = raw => {
   for (const b of MAKE_BASES) if (n === b || (n.startsWith(b) && /[\s\-\/]/.test(n[b.length]))) return brandLabel(b);
   return brandLabel(n);
 };
-/* one reading of a maker's name wherever it stands: a register, the catalogue's index or the model list. Until 12/2026 only the car page cut the short
-   country names, so the Lexus TX ("לקסוס ארהב"") stood under a maker of its own in the search and could not be opened from the catalogue */
+/* one name for a maker, wherever it is read: a register, the catalogue's index, the model list ("לקסוס ארהב"", "קיה ד. קוריאה") */
 const makeOf = n => canonMake(cutCountry(String(n || "").trim()).replace(/\s+ד\.?$/, ""));
 // maker, model and year as in the page's title: a maker in Latin letters is not said twice ("BYD ATTO 3")
 const label = v => {

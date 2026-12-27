@@ -147,7 +147,7 @@ class BillingManager implements PurchasesUpdatedListener {
 
     void purchase(Activity activity, String sku) {
         if (!ready || !details.containsKey(sku)) {
-            error("הרכישה עדיין לא זמינה. נסו שוב מאוחר יותר.");
+            error("הרכישה עדיין לא זמינה. כדאי לנסות שוב מאוחר יותר.");
             return;
         }
         ProductDetails d = details.get(sku);
@@ -170,9 +170,9 @@ class BillingManager implements PurchasesUpdatedListener {
         // Play can answer without a purchase window (a null PendingIntent inside the library): a toast, never a crash
         try {
             BillingResult r = client.launchBillingFlow(activity, BillingFlowParams.newBuilder().setProductDetailsParamsList(l).build());
-            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) error("לא הצלחנו לפתוח את חלון הרכישה.");
+            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) error("חלון הרכישה לא נפתח. כדאי לנסות שוב.");
         } catch (RuntimeException e) {
-            error("לא הצלחנו לפתוח את חלון הרכישה.");
+            error("חלון הרכישה לא נפתח. כדאי לנסות שוב.");
         }
     }
 

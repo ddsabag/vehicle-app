@@ -208,20 +208,19 @@ public class SavedCheckWorker extends Worker {
         String key = "svc_" + plate, mark = due.substring(0, 10) + "|" + stage;
         Set<String> sent = new HashSet<>(p.getStringSet(key, new HashSet<>()));
         if (sent.contains(mark)) return;
-        String when = new SimpleDateFormat("d.M.yyyy", Locale.US).format(end);
-        String prefix = name.isEmpty() ? "" : name + ": ";
-        String title, text;
+        String when = new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(end);
+        String what, text;
         if (stage == 30) {
-            title = "טיפול לרכב " + fmtPlate(plate) + " בעוד כחודש";
-            text = prefix + "מועד הטיפול הבא לפי תיק הרכב: " + when + ". כדאי לתאם מראש.";
+            what = "טיפול בעוד כחודש";
+            text = "מועד הטיפול הבא לפי תיק הרכב: " + when + ". כדאי לתאם מראש.";
         } else if (stage == 7) {
-            title = "טיפול לרכב " + fmtPlate(plate) + " " + AlertRules.inDays(days);
-            text = prefix + "מועד הטיפול הבא לפי תיק הרכב: " + when + ".";
+            what = "טיפול " + AlertRules.inDays(days);
+            text = "מועד הטיפול הבא לפי תיק הרכב: " + when + ".";
         } else {
-            title = "הטיפול לרכב " + fmtPlate(plate) + " מתעכב";
-            text = prefix + "עבר שבוע מהמועד המשוער לטיפול (" + when + "). אם כבר טיפלתם, רשמו את זה בתיק הרכב.";
+            what = "הטיפול מתעכב";
+            text = "עבר שבוע מהמועד המשוער לטיפול (" + when + "). אם הטיפול כבר נעשה, כדאי לרשום אותו בתיק הרכב.";
         }
-        notify(c, plate, "svc", ("svc" + plate).hashCode(), title, text);
+        notify(c, plate, "svc", ("svc" + plate).hashCode(), title(what, plate, name), text(text, plate, name));
         sent.add(mark);
         p.edit().putStringSet(key, sent).apply();
     }
@@ -254,10 +253,10 @@ public class SavedCheckWorker extends Worker {
         if (!now.isEmpty()) p.edit().remove("miss_" + key).apply();
         if (r.alert) {
             notify(c, plate, "recall", ("recall" + plate).hashCode(),
-                    "ריקול שלא תוקן ברכב " + fmtPlate(plate),
-                    (name.isEmpty() ? "" : name + ": ") + "עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח."
+                    title("ריקול שלא תוקן", plate, name),
+                    text("עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח."
                             + (safety ? " עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות." : "")
-                            + " כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.");
+                            + " כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.", plate, name));
         }
         // recalls_ keeps the last answer for checkTest; an empty answer for a car that had recalls replaces it only when it repeats
         boolean hold = known != null && !known.isEmpty() && now.isEmpty() && !repeated(p, key);
@@ -275,8 +274,8 @@ public class SavedCheckWorker extends Worker {
         AlertRules.Count r = AlertRules.owners(p.contains(key) ? p.getInt(key, 0) : null, now);
         if (r.alert) {
             notify(c, plate, "owner", ("owner" + plate).hashCode(),
-                    "בעלות חדשה לרכב " + fmtPlate(plate),
-                    (name.isEmpty() ? "" : name + ": ") + "נרשמה בעלות חדשה ברכב.");
+                    title("בעלות חדשה", plate, name),
+                    text("במאגר נרשמה לרכב בעלות חדשה.", plate, name));
         }
         p.edit().putInt(key, r.store).apply();
     }
@@ -297,8 +296,8 @@ public class SavedCheckWorker extends Worker {
         if (s.unknown) return;   // the first empty answer, or an empty or unreachable register: unknown
         if (s.alert) {
             notify(c, plate, "status", ("status" + plate).hashCode(),
-                    "הרכב " + fmtPlate(plate) + " כבר לא במאגר הרכבים הפעילים",
-                    (name.isEmpty() ? "" : name + ": ") + "ייתכן שירד מהכביש, וייתכן שנרשם כלא פעיל. פתחו את הרכב באפליקציה כדי לראות מה רשום.");
+                    title("לא במאגר הרכבים הפעילים", plate, name),
+                    text("ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל. מה שרשום עכשיו מופיע בדוח הרכב.", plate, name));
         }
         p.edit().putBoolean(key, s.store).apply();
     }
@@ -333,25 +332,25 @@ public class SavedCheckWorker extends Worker {
         String key = "test_" + plate;
         String mark = tokef.substring(0, 10) + "|" + stage;
         if (mark.equals(p.getString(key, ""))) return;
-        SimpleDateFormat dm = new SimpleDateFormat("d.M.yyyy", Locale.US);
+        SimpleDateFormat dm = new SimpleDateFormat("dd/MM/yyyy", Locale.US);
         String when = dm.format(end);
         String own = r.optString("baalut", "");
         boolean fleet = own.contains("ליסינג") || own.contains("השכרה");
         int kind = days < 0 && near ? AlertRules.TEST : AlertRules.licence(t1, AlertRules.month(tokef), AlertRules.month(r.optString("moed_aliya_lakvish", "")),
                 "P".equalsIgnoreCase(r.optString("sug_degem", "").trim()), fleet);
         if (kind == AlertRules.TEST && !near && AlertRules.firstTest(t1, AlertRules.month(tokef), AlertRules.month(r.optString("moed_aliya_lakvish", "")), test == null ? -1 : AlertRules.month(r.optString("mivchan_acharon_dt", "")))) kind = AlertRules.FIRST;
-        String what = kind == AlertRules.TEST ? "הטסט לרכב " : "הרישיון של רכב ";   // before the first test only the licence ends, as on the car's page
+        String what = kind == AlertRules.TEST ? "הטסט" : "הרישיון";   // before the first test only the licence ends, as on the car's page
         boolean shown;
         if (days < 0) {
             shown = notify(c, plate, "test", ("test" + plate).hashCode(),
-                    what + fmtPlate(plate) + " פג",
-                    (name.isEmpty() ? "" : name + ": ") + "לפי מאגר משרד התחבורה, תוקף הרישיון הסתיים ב-" + when + "."
+                    title(what + " פג", plate, name),
+                    text("לפי מאגר משרד התחבורה, תוקף הרישיון הסתיים ב-" + when + "."
                             + (near ? " במאגר רשום טסט מ-" + dm.format(test) + ", אבל הרישיון לא חודש בו." : "")
-                            + " נסיעה בלי רישיון בתוקף עלולה לסכן את הביטוח ולגרור קנס.");
+                            + " נסיעה בלי רישיון בתוקף עלולה לסכן את הביטוח ולגרור קנס.", plate, name));
         } else {
             shown = notify(c, plate, "test", ("test" + plate).hashCode(),
-                    what + fmtPlate(plate) + " פג " + AlertRules.inDays(days),
-                    (name.isEmpty() ? "" : name + ": ") + "תוקף הרישיון עד " + when + ". " + renewal(kind, fleet, recall, old, stage));
+                    title(what + " פג " + AlertRules.inDays(days), plate, name),
+                    text("תוקף הרישיון עד " + when + ". " + renewal(kind, fleet, recall, old, stage), plate, name));
         }
         if (shown) p.edit().putString(key, mark).apply();   // a reminder the phone did not show (weekly budget, notifications off) is tried again the next day
     }
@@ -443,13 +442,10 @@ public class SavedCheckWorker extends Worker {
             else continue;
             String mark = cat + "|" + exp.substring(0, 10) + "|" + stage;
             if (sent.contains(mark)) continue;
-            String when = new SimpleDateFormat("d.M.yyyy", Locale.US).format(end);
-            String prefix = name.isEmpty() ? "" : name + ": ";
-            String title;
-            if (stage == -1) title = cat + " לרכב " + fmtPlate(plate) + " פג";
-            else title = cat + " לרכב " + fmtPlate(plate) + " פג " + AlertRules.inDays(days);
-            String text = prefix + "התוקף שרשמתם בתיק הרכב: " + when + (stage == -1 ? ". כדאי לחדש בהקדם." : ". כדאי לחדש מראש.");
-            notify(c, plate, "doc", ("doc" + plate + cat).hashCode(), title, text);
+            String when = new SimpleDateFormat("dd/MM/yyyy", Locale.US).format(end);
+            String text = "התוקף שנרשם בתיק הרכב: " + when + (stage == -1 ? ". כדאי לחדש בהקדם." : ". כדאי לחדש מראש.");
+            notify(c, plate, "doc", ("doc" + plate + cat).hashCode(),
+                    title(cat + " פג" + (stage == -1 ? "" : " " + AlertRules.inDays(days)), plate, name), text(text, plate, name));
             sent.add(mark);
             dirty = true;
         }
@@ -472,8 +468,8 @@ public class SavedCheckWorker extends Worker {
         String old = p.getString(key, null);
         if (AlertRules.modsAlert(old, sig)) {
             notify(c, plate, "mods", ("mods" + plate).hashCode(),
-                    "נרשם שינוי ברכב " + fmtPlate(plate),
-                    (name.isEmpty() ? "" : name + ": ") + "במאגר הרכבים נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים.");
+                    title("נרשם שינוי ברכב", plate, name),
+                    text("במאגר נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים.", plate, name));
         }
         p.edit().putString(key, sig).apply();
     }
@@ -495,17 +491,20 @@ public class SavedCheckWorker extends Worker {
         Set<String> seen = new HashSet<>(p.getStringSet(key, new HashSet<>()));
         if (p.contains(key)) {
             SettlementMatch.Entry first = null;
-            int fresh = 0;
+            int fresh = 0, courts = 0;
             for (SettlementMatch.Entry e : hits) {
                 if (seen.contains(e.id)) continue;
                 if (first == null) first = e;
                 fresh++;
+                if (e.court) courts++;
             }
             if (first != null) {
                 notify(c, plate, "stl", ("stl" + plate).hashCode(),
-                        "ייתכן שמגיעה הטבה לרכב " + fmtPlate(plate),
-                        (name.isEmpty() ? "" : name + ": ") + (fresh == 1 ? "נוסף הסדר פשרה שעשוי לחול על הרכב: " : "נוספו " + fresh + " הסדרי פשרה שעשויים לחול על הרכב, ביניהם: ")
-                                + first.title + ". הפרטים בדף הרכב.");
+                        title("ייתכן שמגיעה הטבה", plate, name),
+                        text((fresh == 1 ? (courts == 1 ? "ניתן פסק דין, וייתכן שהוא חל על הרכב: " : "נוסף הסדר פשרה, וייתכן שהוא חל על הרכב: ")
+                                : courts > 0 ? "נוספו " + fresh + " הטבות, וייתכן שהן מגיעות לרכב, ביניהן: "
+                                : "נוספו " + fresh + " הסדרי פשרה, וייתכן שהם חלים על הרכב, ביניהם: ")
+                                + first.title + ". הפרטים בדף הרכב.", plate, name));
             }
         }
         // every id that ever applied stays known, so an entry that drops out for a while and comes back does not alert twice
@@ -628,6 +627,16 @@ public class SavedCheckWorker extends Worker {
         }
     }
 
+    /** What happened, then to which car: by its nickname or model, and by its number only when it has neither */
+    static String title(String what, String plate, String name) {
+        return what + ": " + (name.isEmpty() ? fmtPlate(plate) : name);
+    }
+
+    /** The number stands in the text, since two saved cars can be the same model */
+    static String text(String text, String plate, String name) {
+        return name.isEmpty() ? text : "רכב " + fmtPlate(plate) + ". " + text;
+    }
+
     static String fmtPlate(String p) {
         if (p.length() == 7) return p.substring(0, 2) + "-" + p.substring(2, 5) + "-" + p.substring(5);
         if (p.length() == 8) return p.substring(0, 3) + "-" + p.substring(3, 5) + "-" + p.substring(5);
@@ -663,7 +672,7 @@ public class SavedCheckWorker extends Worker {
                 // on a locked screen: no plate and no nickname, only that a saved car has news
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notify).setColor(0xFFFFC400)
-                        .setContentTitle("עדכון לרכב שמור").setContentText("פתחו את לוחית לפרטים").build());
+                        .setContentTitle("עדכון לרכב שמור").setContentText("הפרטים באפליקציה").build());
         if (!budget(c) || !allowed(c)) return false;   // at most 4 a week, and a blocked notification does not spend the budget
         try {
             NotificationManagerCompat.from(c).notify(id, b.build());

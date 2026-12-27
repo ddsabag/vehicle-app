@@ -4,7 +4,7 @@
 // differ, when the page asks for a font weight that is not loaded (the browser then smears or swaps the letters), or when a text size
 // is off the six-size scale. Run from the repo root: node .github/scripts/brand-check.mjs. The UI guardian runs it on every change.
 import fs from "node:fs";
-import {COLOR, SHADOW, SIZE, FONT, FONT_FILES, WEIGHTS, offScale} from "./brand.mjs";
+import {COLOR, SHADOW, SIZE, FONT, FONT_FILES, LOCAL_FACE, WEIGHTS, offScale} from "./brand.mjs";
 
 const html = fs.readFileSync("index.html", "utf8");
 const contract = JSON.parse(fs.readFileSync("ui-contract.json", "utf8"));
@@ -12,7 +12,7 @@ const errors = [];
 const fail = (msg) => { errors.push(msg); console.log(`::error file=index.html::${msg}`); };
 const hex = (v) => { const m = String(v).trim().toLowerCase().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/); return m ? (m[1].length === 3 ? "#" + [...m[1]].map((c) => c + c).join("") : "#" + m[1]) : String(v).trim().replace(/\s+/g, " "); };
 const vars = (block) => Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
-const NAME = {bg: "--bg", card: "--card", fg: "--fg", muted: "--muted", line: "--line", soft: "--soft", accent: "--accent", accentFg: "--accent-fg", tint: "--band-tint", band: "--band", bandFg: "--band-fg", bandMuted: "--band-muted"};
+const NAME = {bg: "--bg", card: "--card", fg: "--fg", muted: "--muted", line: "--line", soft: "--soft", accent: "--accent", accentFg: "--accent-fg", tint: "--band-tint", band: "--band", bandFg: "--band-fg", bandMuted: "--band-muted", stage: "--stage", stage2: "--stage2", mark: "--k"};
 const compare = (where, got, want) => { for (const [k, v] of Object.entries(want)) if (!(k in got)) fail(`${where}: ${k} is missing (brand.mjs has ${v})`); else if (hex(got[k]) !== hex(v)) fail(`${where}: ${k} is ${got[k]}, brand.mjs has ${v}`); };
 const themed = (t) => Object.fromEntries(Object.entries(NAME).map(([k, n]) => [n, t[k]]));
 
@@ -31,6 +31,7 @@ if (report) { const r = vars(report[1]), want = {...themed(COLOR.light), "--plat
 const faces = [...html.matchAll(/@font-face\{font-family:"([^"]+)";[^}]*?font-weight:(\d+);[^}]*?src:url\(lib\/fonts\/([^)]+)\)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
 const want = FONT_FILES.map(([f, w, , file]) => `${f} ${w} ${file}`);
 if (faces.join("|") !== want.join("|")) fail(`@font-face rules differ from brand.mjs. Page: ${faces.join(", ")} | brand.mjs: ${want.join(", ")}`);
+if (!html.includes(LOCAL_FACE)) fail("the face that stands in for Barlow (brand.mjs LOCAL_FACE) is missing from the page or differs: without it the system's wider figures run off the plate on a slow first visit");
 const preloads = [...html.matchAll(/<link rel="preload" href="lib\/fonts\/([^"]+)"/g)].map((m) => m[1]).sort();
 const files = FONT_FILES.map((f) => f[3]).sort();
 if (preloads.join("|") !== files.join("|")) fail(`font preloads differ from brand.mjs's files. Preloaded: ${preloads.join(", ")}`);
@@ -40,25 +41,26 @@ for (const f of files) {
   if (!sw.includes(`"/lib/fonts/${f}"`)) fail(`sw.js does not precache /lib/fonts/${f} (the website would not draw it offline)`);
 }
 
-// --- 3. every weight the page asks for is loaded: Plex Mono where a rule names it, Assistant everywhere else
+// --- 3. every weight the page asks for is loaded: the figures family where a rule names it, the text family everywhere else
+const [TEXT, NUM] = Object.keys(WEIGHTS);   // brand.mjs lists the text family first
 const styleOf = (page) => [...page.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
 // the inline style="..." values, which the size check reads too (business/index.html kept two headings at 1.05rem there, 20.12)
 const inlineOf = (page) => [...page.matchAll(/\sstyle="([^"]*)"/g)].map((m) => m[1]).join(";\n");
 const css = styleOf(html);
-const isNum = (body) => /(?<![-\w])font\s*:[^;]*(?:f-num|Plex|monospace)|font-family\s*:[^;]*(?:f-num|Plex|monospace)/.test(body);
-const isOther = (body) => /font-family\s*:[^;]*\b(?:Arial|serif)\b/.test(body) && !/f-body|Assistant/.test(body);
+const isNum = (body) => new RegExp(`(?<![-\\w])font\\s*:[^;]*(?:f-num|${NUM}|monospace)|font-family\\s*:[^;]*(?:f-num|${NUM}|monospace)`).test(body);
+const isOther = (body) => /font-family\s*:[^;]*\b(?:Arial|serif)\b/.test(body) && !new RegExp(`f-body|${TEXT}`).test(body);
 // the rules (and inline styles) asking a weight that loaded does not have; loaded: {family: [weights]}
 function unloadedWeights(page, pageCss, loaded) {
   const bad = new Map();
   for (const m of pageCss.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const [sel, body] = [m[1].trim().split("\n").pop(), m[2]];
     if (/@font-face/.test(sel) || isOther(body)) continue;
-    const family = isNum(body) ? "IBM Plex Mono" : "Assistant";
+    const family = isNum(body) ? NUM : TEXT;
     for (const w of [...body.matchAll(/font-weight\s*:\s*(\d{3})/g), ...body.matchAll(/(?<![-\w])font\s*:\s*(?:italic\s+)?(\d{3})\b/g)].map((x) => +x[1])) {
       if (!(loaded[family] || []).includes(w)) bad.set(`${sel} (${family} ${w})`, 1);
     }
   }
-  for (const m of page.matchAll(/style="[^"]*font-weight\s*:\s*(\d{3})/g)) if (!(loaded.Assistant || []).includes(+m[1])) bad.set(`an inline style (Assistant ${m[1]})`, 1);
+  for (const m of page.matchAll(/style="[^"]*font-weight\s*:\s*(\d{3})/g)) if (!(loaded[TEXT] || []).includes(+m[1])) bad.set(`an inline style (${TEXT} ${m[1]})`, 1);
   return [...bad.keys()];
 }
 for (const k of unloadedWeights(html, css, WEIGHTS)) fail(`a font weight that is not loaded: ${k}. Loaded: ${Object.entries(WEIGHTS).map(([f, ws]) => `${f} ${ws.join("/")}`).join(", ")}`);

@@ -42,7 +42,7 @@ export function mapDates(xml, live, changed, day) {
 /* privacy.html and terms/: "עודכן ב-" and "מה השתנה ב-" say the day their words changed, and the settings (index.html) repeat it. now, live: path => text or null.
    wrong: what says another day; parts: where the settings and a page say two days (whatever the day is); files: the texts as they should be */
 const LONG = "\\d{1,2} ב[א-ת]+ \\d{4}", UPD = new RegExp(`(עודכן ב-)(${LONG})`), WHAT = /(מה השתנה ב-)(\d{1,2}\.\d{1,2}\.\d{4})/;
-const LEGAL = [["privacy.html", new RegExp(`(מדיניות פרטיות</b><small>עודכנה ב-)(${LONG})`)], ["terms/index.html", new RegExp(`(תנאי שימוש</b><small>עודכנו ב-)(${LONG})`)]];
+const LEGAL = [["privacy.html", new RegExp(`(מדיניות פרטיות(?:</b>)?<small>עודכנה ב-)(${LONG})`)], ["terms/index.html", new RegExp(`(תנאי שימוש(?:</b>)?<small>עודכנו ב-)(${LONG})`)]];
 const wordsOf = h => (h.match(/<main\b[\s\S]*<\/main>/) || [h])[0].replace(UPD, "$1").replace(WHAT, "$1").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 export function legalDates(now, live, day) {
   const wrong = [], parts = [], files = {}; let home = now("index.html") || "";

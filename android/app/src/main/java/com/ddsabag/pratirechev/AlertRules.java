@@ -98,8 +98,8 @@ final class AlertRules {
         return y >= 1950 && m >= 1 && m <= 12 ? y * 12 + m - 1 : -1;
     }
 
-    /** "היום", "מחר" or "בעוד 5 ימים" */
-    static String inDays(long d) { return d == 0 ? "היום" : d == 1 ? "מחר" : "בעוד " + d + " ימים"; }
+    /** "היום", "מחר", "בעוד יומיים", "בעוד 7 ימים", "בעוד 28 יום": as the page says it (daysWord in index.html) */
+    static String inDays(long n) { return n == 0 ? "היום" : n == 1 ? "מחר" : n == 2 ? "בעוד יומיים" : "בעוד " + n + (n <= 10 ? " ימים" : " יום"); }
 
     /** The signature of the four change flags, or null (unknown) when the row lacks any of them */
     static String modsSig(boolean[] has, String[] vals) {

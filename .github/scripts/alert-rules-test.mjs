@@ -49,7 +49,7 @@ public class AlertRulesRun {
     ok(AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, -1) && AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, road) && AlertRules.firstTest("2029-01", AlertRules.month("2029-03"), road, road + 1), "first test: the licence after the fee-only ones, no test yet, or the registration day written as one");
     ok(!AlertRules.firstTest("2029-01", AlertRules.month("2028-12"), road, -1) && !AlertRules.firstTest("2029-01", AlertRules.month("2030-02"), road, -1) && AlertRules.firstTest("2029-01", AlertRules.month("2030-01"), road, -1), "first test: not before its month, and not a year after it");
     ok(!AlertRules.firstTest("2029-01", AlertRules.month("2030-01"), road, AlertRules.month("2029-01")) && !AlertRules.firstTest("", road + 40, road, -1) && !AlertRules.firstTest(null, road + 40, road, -1), "first test: a car that has been tested, or whose first test is not known, is told of a test");
-    ok(AlertRules.inDays(0).equals("היום") && AlertRules.inDays(1).equals("מחר") && AlertRules.inDays(5).equals("בעוד 5 ימים"), "inDays: today, tomorrow, in 5 days");
+    ok(AlertRules.inDays(0).equals("היום") && AlertRules.inDays(1).equals("מחר") && AlertRules.inDays(2).equals("בעוד יומיים") && AlertRules.inDays(5).equals("בעוד 5 ימים") && AlertRules.inDays(28).equals("בעוד 28 יום"), "inDays: today, tomorrow, in 2, 5 and 28 days, as the page says them");
     System.exit(fails == 0 ? 0 : 1);
   }
 }

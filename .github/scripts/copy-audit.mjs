@@ -28,10 +28,12 @@ export const FILES = ["index.html", "privacy.html", "404.html", ".github/store-l
 const HEB = /[֐-׿]/;
 const PLATE = /\b\d{2,3}-\d{2,3}-\d{2,3}\b|\b\d{7,8}\b/;
 
+// the comments of the page's code quote its words too. They are blanked in their place, so that a line keeps its number (compared with a parser: nothing else goes)
+const bare = src => String(src).replace(/(^|[\s;{}(,>])(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)/g, (_, a, c) => a + c.replace(/[^\n]/g, " ")).replace(/(^|[\s;{},)])(\/\/ [^\n]*)/g, (_, a, c) => a + " ".repeat(c.length));
 // the Hebrew text pieces of one file, by line: code and markup stay out, so the call reads the words only
 export function pieces(src) {
   const out = [];
-  String(src).split("\n").forEach((l, i) => {
+  bare(src).split("\n").forEach((l, i) => {
     if (!HEB.test(l)) return;
     const parts = (l.match(/[^"`<>{}=;()[\]]*[֐-׿][^"`<>{}=;()[\]]*/g) || []).map(s => s.replace(/\$$/, "").replace(/\s+/g, " ").trim()).filter(s => s.length > 1);
     if (parts.length) out.push({ line: i + 1, text: [...new Set(parts)].join(" | ") });
@@ -126,6 +128,8 @@ if (process.argv[1] && process.argv[1].endsWith("copy-audit.mjs")) {
   else {
     const os = await import("node:os");
     let bad = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
+    { const p = pieces('<!-- הערה --><b accept="image/*">שלום</b>\nconst a = "מילה"; // הערה עם «מילה»\n/* שתי\n שורות */ const b = "https://luchit.app/ כאן";');
+      ok(p.map(x => x.line).join() === "1,2,4" && p[0].text === "שלום" && p[1].text === "מילה" && /כאן$/.test(p[2].text), "the code's comments are not read, and a line keeps its number"); }
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "copy-"));
     const root = path.join(tmp, "repo"); fs.mkdirSync(path.join(root, ".github/store-listing"), { recursive: true });
     fs.writeFileSync(path.join(root, "index.html"), ['<div class="t">בדוק את הרכב</div>', 'const a = "הבדיקה תמצא את כל הריקולים", b = `נבדק ${n} פעמים`;', "const x = 1;", '<p>הסוחר מסתיר ממך מידע</p>'].join("\n"));
