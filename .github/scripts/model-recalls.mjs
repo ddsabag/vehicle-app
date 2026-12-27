@@ -193,6 +193,10 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
     ok(recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}) === "CX-3, COROLLA, A, B ועוד 1", "model names: " + recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}));
     fs.rmSync(dir, {recursive: true, force: true});
   }
+  if (M.extra) { const vw = (id, degem) => ({...R(id, degem, 2026, 2013, 2024), TOZAR_TEUR: "VOLKSWAGEN"}), list = [vw(30, "TOURAN,GOLF VARIANT,GOLF SPORTVAN,CADDY"), vw(31, "GOLF"), vw(32, "PASSAT VARIANT")];
+    const of = (name, code) => M.match(list, {kinuy_mishari: name, degem_nm: code, shnat_yitzur: 2015, tozeret_nm: "פולקסווגן גרמנ"}, new Set(["GOLF", "PASSAT", "TOURAN", "CADDY"]), null).filter(r => r.fits !== false).map(r => r.RECALL_ID).sort().join();
+    ok(of("GOLF", "AU-5G12HZ") === "31" && of("GOLF GTI", "AU5G1CZB") === "31" && of("GOLF", "CD11BZ") === "31" && of("GOLF", "AUVF14XZ") === "30,31" && of("GOLF", "") === "30,31" && of("PASSAT", "3C22XZ") === "32",
+      "a recall of the Golf Variant is not a hatchback's, by the type code: " + [of("GOLF", "AU-5G12HZ"), of("GOLF", "AUVF14XZ"), of("GOLF", ""), of("PASSAT", "3C22XZ")].join(" | ")); }
   const html = recallSection(rows, "טויוטה קורולה (COROLLA)");
   ok(html.includes("<h2>ריקולים שפורסמו לטויוטה קורולה (COROLLA)</h2>") && html.includes("3 ריקולים") && html.includes("2018 עד 2022"), "heading and summary");
   ok(!html.includes("<a ") && !/href=/.test(html), "no links (21-day rule)");

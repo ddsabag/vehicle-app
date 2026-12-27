@@ -3969,6 +3969,7 @@ function recallParse(rows, models){
         if (tk.length > 1 && tk[tk.length - 1] === "ETRON") it.ev.add(norm(tk.slice(0, -1).join("")));   // Q4 E-TRON registered as Q4 40: the electric one
         for (const n of it.names) { it.gen.delete(n); it.sub.delete(n); }
         it.sport = tk.slice(1).find(t => RECALL_SPORT.has(t));
+        it.estate = kind === "vw" && tk.length > 1 && tk[tk.length - 1] === "VARIANT";
       }
       list.push(it);
     }
@@ -4013,6 +4014,9 @@ function recallGlued(t, p){
   }
   return null;
 }
+/* The register names every Golf GOLF and calls each of them a hatchback; only the type code tells. AUV is the Variant and the Sportsvan (84 cars of 2014 to 2016),
+   and these are the hatchbacks. A recall of the GOLF VARIANT is not theirs: 16895 stood on 16,545 of them (27.12.2026). A code that is on neither list keeps the line */
+const GOLF_HATCH = /^(?:1[JK]1|5[GK]1|AU[5B]|CD1|DA1)/;
 /* the car's names, read the same ways */
 function recallCar(v, w, p){
   const tech = String((w && w.technologiat_hanaa_nm) || v.technologiat_hanaa_nm || "").toUpperCase(), reg = String(v.sug_delek_nm || ""), fuelNm = String(reg || (w && w.delek_nm) || "").trim();
@@ -4067,12 +4071,13 @@ function recallCar(v, w, p){
   const tgen = vw && (m = kin.match(/\bT([4-7])\b/)) ? "T" + m[1] : vwVan;
   if (vwVan || (vw && /^T[4-6]$/.test(tgen || ""))) names.add("TRANSPORTER");   // a CARAVELLE, MULTIVAN or "T5" of those vans is a Transporter (TRANSPORTER recalls hold them)
   if (vw && names.has("CC")) names.add("PASSAT");   // the CC is the Passat CC renamed
+  const hatch = vw && core[0] === "GOLF" && GOLF_HATCH.test(norm(dg));
   const lex = (m = t0.match(LEX_NUM)) ? {fam: m[1], num: m[1] + m[2]} : LEX_FAM.test(t0) ? {fam: t0, num: /^\d{3}/.test(bare[1] || "") ? t0 + bare[1].slice(0, 3) : null} : null;
   // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
   const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
   const trims = new Set(recWords(String((w && w.ramat_gimur) || v.ramat_gimur || "").toUpperCase()));
   const engine = /וולבו/.test(String(v.tozeret_nm || "")) && (m = kin.match(/(?:\s|RECHARGE)([TBD][2-8])(?!\d)/)) ? m[1] : null;   // XC40 B4, XC60 RECHARGET8
-  return {drive, fuel, engine, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  return {drive, fuel, engine, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, hatch, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -4110,7 +4115,7 @@ function recallItemFits(it, car, p){
   if (!ptOk(it.q, car.drive) || (it.fu && car.fuel && it.fu !== car.fuel) || (it.mq && car.mq && it.mq !== car.mq)) return false;
   for (const n of it.names) if (car.names.has(n)) return true;
   if (recallGenOk(it, car)) for (const n of it.gen) if (car.names.has(n)) return true;
-  if (!it.sport || !car.trims.size || car.trims.has(it.sport)) for (const n of it.sub) if (car.names.has(n)) return true;
+  if ((!it.sport || !car.trims.size || car.trims.has(it.sport)) && !(it.estate && car.hatch)) for (const n of it.sub) if (car.names.has(n)) return true;
   if (car.drive === "ev") for (const n of it.ev) if (car.names.has(n)) return true;
   // a name the register cut at 15 letters is the start of the row's name, cut inside a word: JEEP GRAND CHER is a GRAND CHEROKEE, GRANDE CHEROKEE is not a GRAND CHEROKEE L
   if (car.cut) for (const t of it.txts) if (t.length > car.cut.length && t.startsWith(car.cut) && t[car.cut.length] !== " " && /^[A-Z]{1,8}$/.test(t.slice(car.cut.length).replace(/ /g, ""))) return true;
