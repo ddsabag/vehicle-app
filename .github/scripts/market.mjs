@@ -43,6 +43,11 @@ const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 // The drive in the words of the car page (driveType in index.html). The catalogue's drive technology decides: the registers write a regular hybrid as
 // plain petrol and keep "חשמל/בנזין" for plug-ins, so a count by the registers' fuel alone calls every regular hybrid a petrol car (27.12.2026)
 const driveName = (fuel, tech) => fuel === "חשמל" || /חשמלי/.test(tech) ? "חשמלי" : /PLUG|פלאג|נטען/.test(tech) ? "פלאג-אין" : /היברידי/.test(tech) ? "היברידי" : /דיזל|סולר/.test(fuel) ? "דיזל" : /בנזין/.test(fuel) ? "בנזין" : "";
+// `fuel` keeps the four names of the app that people already have (1.41.0 and before): it puts "חשמל/בנזין" under «היברידי ופלאג-אין», so every hybrid goes there
+// and a phone that was not updated shows the true split too. The page itself reads `drives`
+const OLD_FUEL = {"היברידי": "חשמל/בנזין", "פלאג-אין": "חשמל/בנזין", "חשמלי": "חשמל", "דיזל": "דיזל", "בנזין": "בנזין"};
+// the ministry numbers private (P) and commercial (M) models apart, so one code can be two cars: the type is part of the key, as in models.mjs
+const codeOf = (r, type = r.sug_degem) => [r.tozeret_cd, r.degem_cd, String(type || "").trim().toUpperCase()].join("|");
 
 // node .github/scripts/market.mjs --selftest: no network. Every pair of fuel and drive technology in the catalogue of 27.12.2026, and the words the market screen reads
 if (process.argv.includes("--selftest")) {
@@ -50,7 +55,11 @@ if (process.argv.includes("--selftest")) {
     ["חשמל/דיזל", "PLUG IN", "פלאג-אין"], ["לא ידוע קוד", "הנעה רגילה", ""], ['גפמ"', "הנעה רגילה", ""], ["", "", ""]].filter(([f, t, w]) => driveName(f, t) !== w).map(([f, t, w]) => `${f} + ${t}: "${driveName(f, t)}", not "${w}"`);
   const page = fs.readFileSync("index.html", "utf8"), at = page.indexOf("function renderMarket("), screen = at < 0 ? "" : page.slice(at, page.indexOf("\n}\n", at));
   if (!screen.includes("M.drives")) bad.push("the market screen does not read `drives`");
-  for (const w of ["היברידי", "בנזין", "פלאג-אין", "חשמלי", "דיזל"]) if (!screen.includes(`"${w}"`)) bad.push(`the market screen has no "${w}"`);
+  for (const w of ["היברידי", "בנזין", "פלאג-אין", "חשמלי", "דיזל"]) {
+    if (!screen.includes(`"${w}"`)) bad.push(`the market screen has no "${w}"`);
+    if (!["בנזין", "דיזל", "חשמל", "חשמל/בנזין"].includes(OLD_FUEL[w])) bad.push(`"${w}" has no name that the installed app reads`);
+  }
+  if (codeOf({tozeret_cd: 5, degem_cd: 7, sug_degem: "M"}) === codeOf({tozeret_cd: 5, degem_cd: 7}, "P")) bad.push("a commercial model and a private one share a key");
   for (const b of bad) console.log("::error::market.mjs: " + b); console.log(bad.length ? "market selftest: failed" : "market selftest: ok"); process.exit(bad.length ? 1 : 0);
 }
 
@@ -63,10 +72,10 @@ try { await scan(COUNTS, {fields: "tozeret_cd,tozar"}, rows => { for (const r of
 catch (e) { console.log("brands", e.message); failed.push("brands: " + e.message); }
 console.log("brands", Object.keys(brand).length);
 
-// body type (merkav) and drive per factory code + model code, newest catalogue year wins
-const bodyOf = {}, bodyYear = {}, driveOf = {}, driveYear = {};
-try { await scan(WLTP, {fields: "tozeret_cd,degem_cd,merkav,shnat_yitzur,delek_nm,technologiat_hanaa_nm"}, rows => { for (const r of rows) { const k = r.tozeret_cd + "|" + r.degem_cd, y = Number(r.shnat_yitzur) || 0, b = String(r.merkav || "").trim(), d = driveName(String(r.delek_nm || "").trim(), String(r.technologiat_hanaa_nm || "").toUpperCase());
-  if (b && y >= (bodyYear[k] || 0)) { bodyOf[k] = b; bodyYear[k] = y; } if (d && y >= (driveYear[k] || 0)) { driveOf[k] = d; driveYear[k] = y; } } }); }
+// body type (merkav) and drive per factory code, model code and type (P private, M commercial), newest catalogue year wins
+const bodyOf = {}, bodyYear = {}, driveOf = {}, driveYear = {}; const B0 = {}, B0y = {}, D0 = {}, D0y = {}, recent = {}; let chB = 0, chD = 0;
+try { await scan(WLTP, {fields: "tozeret_cd,degem_cd,sug_degem,merkav,shnat_yitzur,delek_nm,technologiat_hanaa_nm"}, rows => { for (const r of rows) { const k = codeOf(r), y = Number(r.shnat_yitzur) || 0, b = String(r.merkav || "").trim(), d = driveName(String(r.delek_nm || "").trim(), String(r.technologiat_hanaa_nm || "").toUpperCase());
+  if (b && y >= (bodyYear[k] || 0)) { bodyOf[k] = b; bodyYear[k] = y; } if (d && y >= (driveYear[k] || 0)) { driveOf[k] = d; driveYear[k] = y; } { const k0 = r.tozeret_cd + "|" + r.degem_cd; if (b && y >= (B0y[k0] || 0)) { B0[k0] = b; B0y[k0] = y; } if (d && y >= (D0y[k0] || 0)) { D0[k0] = d; D0y[k0] = y; } } } }); }
 catch (e) { console.log("body types", e.message); failed.push("body types: " + e.message); }
 console.log("body keys", Object.keys(bodyOf).length, "drive keys", Object.keys(driveOf).length);
 
@@ -79,8 +88,9 @@ await scan(DELIV, {sort: "sgira_month desc, _id asc", filters: JSON.stringify({s
     const m = String(r.sgira_month), y = m.slice(0, 4), n = Number(r.car_num) || 0;
     const mk = brand[r.tozeret_cd] || String(r.tozeret_nm).split(" ")[0];
     inc(months, m, n);
-    { const bd = bodyOf[r.tozeret_cd + "|" + r.degem_cd]; bodyAll += n; if (bd) { bodyHit += n; (bodies[bd] ||= {})[m] = (bodies[bd][m] || 0) + n; } }
-    { const dr = driveOf[r.tozeret_cd + "|" + r.degem_cd]; if (dr) { driveHit += n; (drives[dr] ||= {})[m] = (drives[dr][m] || 0) + n; } }
+    { const bd = bodyOf[codeOf(r, "P")]; bodyAll += n; if (bd) { bodyHit += n; (bodies[bd] ||= {})[m] = (bodies[bd][m] || 0) + n; } }
+    { const dr = driveOf[codeOf(r, "P")]; if (dr) { driveHit += n; (drives[dr] ||= {})[m] = (drives[dr][m] || 0) + n; } }
+    { const k0 = r.tozeret_cd + "|" + r.degem_cd; if (B0[k0] !== bodyOf[codeOf(r, "P")]) chB += n; if (D0[k0] !== driveOf[codeOf(r, "P")]) chD += n; if (r.sgira_month >= 202501) { const q = [r.tozeret_cd, r.tozeret_nm, String(r.kinuy_mishari || "").trim()].join("|"); (recent[q] ||= {})[m] = (recent[q][m] || 0) + n; } }
     (makers[mk] ||= {})[m] = (makers[mk][m] || 0) + n;
     const key = mk + "|" + String(r.kinuy_mishari || "").trim();
     (models[key] ||= {})[m] = (models[key][m] || 0) + n;
@@ -102,9 +112,9 @@ out.ownership = {}; out.fuel = {}; out.ownershipMakers = {}; out.aging = {}; out
 for (let y = 2022; y <= new Date().getUTCFullYear(); y++) {   // 22.11 audit: was capped at 2026
   const own = {}, fuel = {}, om = {}, ag = {}; let n = 0, late = 0, dealer = 0;
   try {
-    await scan(ACTIVE, {filters: JSON.stringify({shnat_yitzur: y}), fields: "baalut,sug_delek_nm,tozeret_cd,tozeret_nm,moed_aliya_lakvish"}, rows => {
+    await scan(ACTIVE, {filters: JSON.stringify({shnat_yitzur: y}), fields: "baalut,sug_delek_nm,tozeret_cd,degem_cd,sug_degem,tozeret_nm,moed_aliya_lakvish"}, rows => {
       for (const r of rows) {
-        n++; const b = r.baalut || "אחר"; inc(own, b); inc(fuel, r.sug_delek_nm || "אחר");
+        n++; const b = r.baalut || "אחר"; inc(own, b); inc(fuel, OLD_FUEL[driveOf[codeOf(r)]] || r.sug_delek_nm || "אחר");
         const mk = brand[r.tozeret_cd] || String(r.tozeret_nm || "").split(" ")[0]; (om[mk] ||= {}); inc(om[mk], b);
         // aged ("גיול") signals: first registered in a later year than the production year, or held by a dealer
         const ay = Number(String(r.moed_aliya_lakvish || "").slice(0, 4)), isLate = ay > y ? 1 : 0, isDealer = b === "סוחר" ? 1 : 0;
@@ -149,7 +159,7 @@ if (problems.length) {
   if (process.env.SKIP_GATE !== "1") { console.log("not written: the published market.json stays. If the change is real, re-run with skip_gate."); process.exit(1); }
 }
 fs.mkdirSync("out", {recursive: true});
-fs.writeFileSync("out/market.json", JSON.stringify(out));
+fs.writeFileSync("out/market.json", JSON.stringify(out)); fs.writeFileSync("out/recent.json", JSON.stringify(recent)); console.log("typed key changes deliveries: body", chB, "drive", chD, "of", bodyAll, "names", Object.keys(recent).length);
 const ms = Object.keys(months).sort();
 console.log("size", JSON.stringify(out).length, "range", ms[0], ms[ms.length - 1]);
 console.log("last 6 months", ms.slice(-6).map(m => m + ":" + months[m]).join(" "));
