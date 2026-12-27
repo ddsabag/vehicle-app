@@ -4284,12 +4284,14 @@ const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הי�
 // three abbreviations lost their sign on the way to the list ("עי בדיקה", "עג המנוע"): 18 of 3,549 descriptions. The same words as the static pages' (model-recalls.mjs, words)
 const REC_ABBR = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"}, recAbbr = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + REC_ABBR[w]);
 /* A recall's description as it is shown. The ministry's field holds 120 characters, so a long one (774 of 3,541 recalls) arrives cut in the
-   middle of a word: it ends at the last whole word with "…". The same text as the static pages' (model-recalls.mjs, cut) */
+   middle of a word: it ends at the last whole word with "…". One that fills the field only with the double spaces it holds (54 of 3,549) keeps its last
+   word, mostly a whole one, and gets the "…" too. The same text as the static pages' (model-recalls.mjs, cut) */
 const recText = x => {
-  const all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
+  const field = String(x || "").length, all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
   const s = (b >= 0 && a > b && raw.split("(").length === raw.split(")").length ? raw.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : raw)
     .replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
-  if (all.length < 119 || /[.!?)]$/.test(s)) return recAbbr(s);
+  if (field < 118 || /[.!?)]$/.test(s)) return recAbbr(s);
+  if (all.length < 119) return recAbbr(s) + "…";
   const sp = s.lastIndexOf(" "); return recAbbr((sp > 71 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…";
 };
 /* and where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", of a fire risk; six recalls of 3,549), the reader is told that the words go on */
