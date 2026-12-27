@@ -256,6 +256,9 @@ ok(x.tg.length === 1 && x.tg[0].disable_notification === false && /^<b>🟠 לט
 ok(!env.ALERTS.m.has("p:1") && !env.ALERTS.m.has("p:2") && U(env).morning === "2026-10-20" && U(env).tg === true && x.puts === 1 && chk === 0, "keys deleted, getChat once a day, one KV write");
 x = await tick(env, T("2026-10-20T05:30:00Z"));
 ok(x.tg.length === 0 && chk === 0, "ring done: nothing more");
+reset(); env = { ...PAGE(), ALERTS: seeded({ "p:1": { c: "mail:legal", at: "2026-10-19T23:05:00Z" } }) };   // a legal letter that came at night (27.12.2026)
+x = await tick(env, T("2026-10-20T05:20:00Z"));
+ok(x.tg.length === 1 && x.tg[0].text.includes("• פנייה בנושא מכתב משפטי (לא לענות) התקבלה ב-02:05"), "a legal letter in the morning ring " + JSON.stringify(x.tg));
 reset(); env = { ...PAGE(), ALERTS: seeded() };
 x = await tick(env, T("2026-10-20T05:20:00Z"));
 ok(x.tg.length === 0 && U(env).morning === "2026-10-20" && U(env).tg === true && chk === 1, "no pointers: no message, the check ran");

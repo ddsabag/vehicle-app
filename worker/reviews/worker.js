@@ -49,14 +49,20 @@ const RX = {
 const APP = /אפליקצי|יישומון|\bapp\b|application/i;
 const NEG = /רמאי|עקץ|עוקץ|(?<![א-ת])נוכל(?:ים|ת)?(?![א-ת])|שיקר|שקר|הסתיר|הונא|רימה|\bscam|\blied\b|\bliar|cheat|fraud|rip-?off/i;
 const PRICE_BAD = new RegExp(`${HE("יקר(?:ה|ים)?")}|החזר כספי|זיכוי|חויבתי|חייבו|גבו (?:ממני|כסף)|\\bexpensive|overpriced|refund|\\bcharged\\b|too much`, "i");
+// "how much does it cost" is about the app, also when the words "לא מצאתי" stand next to it; a car's own price (מחירון, "מחיר של הרכב") is never
+// about paying for the app (the proof round of 25.12.2026: three of nine new texts were sorted wrong)
+const COST = /כמה (?:(?:זה|היא|זו|האפליקציה|הבדיקה|הדוח|השירות) )?(?:עולה|עולים|תעלה|יעלה)|מה (?:העלות|המחיר)|\bhow much (?:is|does|do i|to)\b/i;
+const CAR_PRICE = /מחירון|מחיר(?:י|ים|ו)? (?:של )?(?:ה|ל)?(?:רכב|אוטו|מכונית|דגם)|(?:רכב|אוטו|מכונית|דגם)(?: [א-ת]+)? (?:עולה|עולים|שווה)|שווי|הערכת מחיר|\b(?:car|vehicle)(?:'?s)? (?:price|value|worth)|\bvaluation\b/i;
 function classify(text, stars) {
-  const t = String(text || "");
+  const t = String(text || ""), carPrice = CAR_PRICE.test(t);
   if (RX.crash.test(t) && APP.test(t)) return "crash";   // the app itself failed, even when a seller is mentioned
   if (RX.dealer.test(t) && (stars <= 3 || NEG.test(t))) return "dealer";   // before crash: "the seller hid a fault (תקלה)"; a happy review naming a seller is praise
   if (RX.crash.test(t)) return "crash";
+  if (!carPrice && COST.test(t) && stars <= 3) return "price";   // before data: "כמה זה עולה? לא מצאתי מחיר בשום מקום"
   if (RX.data.test(t)) return "data";   // before bug: "שגיאה בשנת הייצור", "data error"
+  if (carPrice && stars <= 3 && new RegExp(HE("אין|חסרה?|בלי")).test(t)) return "data";   // "אין מחירון ואין מחיר של הרכב"
   if (RX.bug.test(t)) return "crash";
-  if (RX.price.test(t) && (stars <= 3 || PRICE_BAD.test(t))) return "price";   // a happy review that says "בלי תשלום" or "worth the money" is praise (strategy audit 22.11)
+  if (!carPrice && RX.price.test(t) && (stars <= 3 || PRICE_BAD.test(t))) return "price";   // a happy review that says "בלי תשלום" or "worth the money" is praise (strategy audit 22.11)
   if (RX.feature.test(t)) return "feature";
   if (stars >= 4 || (stars === 3 && RX.praise.test(t))) return "praise";
   return "other";
