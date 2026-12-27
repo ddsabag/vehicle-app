@@ -19,6 +19,7 @@ def telegram(text, html_path, silent=True):
         b = uuid.uuid4().hex; body = bytearray()
         def field(n, v): body.extend(f'--{b}\r\nContent-Disposition: form-data; name="{n}"\r\n\r\n{v}\r\n'.encode())
         field("chat_id", chat)
+        if silent: field("disable_notification", "true")   # the file is a message of its own: it rang every Sunday until 25.12.2026
         name = os.path.basename(html_path)
         body.extend(f'--{b}\r\nContent-Disposition: form-data; name="document"; filename="{name}"\r\nContent-Type: text/html\r\n\r\n'.encode())
         body.extend(open(html_path, "rb").read()); body.extend(f"\r\n--{b}--\r\n".encode())

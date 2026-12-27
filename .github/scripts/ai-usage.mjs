@@ -9,15 +9,16 @@
 // The repo is public: no cost, count or model ever reaches a log. A bot without GITHUB_TOKEN/GITHUB_REPOSITORY or without write access,
 // a write that loses five races, or a rotated key (the old total cannot be read: the cycle starts again from zero) leaves the count low,
 // never the bot broken: record() never throws. Workers (luchit-reviews) are not counted here: well under $1 a month, inside the 20% margin.
-// Prices per million tokens (platform docs, 1.11.2026): cache writes 1.25x input, cache reads as listed, a batch request half price.
-// Server web search: $10 per 1,000 searches (usage.server_tool_use.web_search_requests; a batch's summed usage carries it flat as
-// web_search_requests), never halved, so the count is not low (credits thread 7.11.2026: competitor check, settlements, the specs pilot).
+// Prices per million tokens (platform docs, checked 24.12.2026): cache writes 1.25x input, cache reads as listed, a batch request half price;
+// Haiku 5.5 costs five times more once a prompt is over 100,000 tokens, so each request is priced by itself, never a batch's sum.
+// Server web search: $10 per 1,000 searches (usage.server_tool_use.web_search_requests, or flat as web_search_requests), never halved,
+// so the count is not low (credits thread 7.11.2026: competitor check, settlements, the specs pilot).
 //   price(model, usage, {batch})   USD of one reply
 //   cycle(now)                     the credit cycle's id: a grant's id while it runs, else "YYYY-MM-20" (monthly from the 20th)
 //   budget(now, env)               {cycle, cap, until, grant}: a grant's dollars from AI_GRANTS (null when the variable lacks it), else
 //                                  AI_CAP_USD (null when unset or not above 0: then open is false)
 //   open(now, env)                 true when a grant runs or AI_CAP_USD is set: the only times a bot may call Claude
-//   record(model, usage, opt)      add one reply to the total; at 80% and 95% of the cycle's cap the router gets ai:spend and ai:spend95, once each a cycle
+//   record(model, usage, opt)      add one reply to the total (opt.usd: a cost already summed, for a batch); at 80% and 95% of the cycle's cap the router gets ai:spend and ai:spend95, once each a cycle
 //   remaining(opt)                 {cycle, used, cap, left, until} read back with the key (for a bot sizing a big run, e.g. data's last deep
 //                                  audit on 18.11), or null; never print it in a public log
 //   node ai-usage.mjs --selftest   offline
@@ -25,12 +26,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 
 export const PRICES = {   // input, output, cache read
-  "claude-opus-5-5": [4, 20, 0.2], "claude-sonnet-5-5": [2, 10, 0.2], "claude-haiku-5-5": [0.1, 0.5, 0.01],
+  "claude-opus-5-6": [4, 20, 0.2], "claude-opus-5-5": [4, 20, 0.2], "claude-sonnet-5-6": [2, 10, 0.1], "claude-sonnet-5-5": [2, 10, 0.1], "claude-haiku-5-5": [0.1, 0.5, 0.01],
 };
+const LONG = { "claude-haiku-5-5": { over: 1e5, prices: [0.5, 2.5, 0.05] } };   // by the whole prompt: new, cache-read and cache-written tokens together
 export const SEARCH_USD = 0.01;   // one server web search
 const FALLBACK = PRICES["claude-opus-5-5"];   // an unknown model counts at the highest price, so the alert never comes late
 export function price(model, u = {}, { batch = false } = {}) {
-  const [i, o, r] = PRICES[String(model || "").replace(/\[.*\]$/, "")] || FALLBACK;
+  const id = String(model || "").replace(/\[.*\]$/, ""), prompt = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+  const [i, o, r] = (LONG[id] && prompt > LONG[id].over && LONG[id].prices) || PRICES[id] || FALLBACK;
   const usd = ((u.input_tokens || 0) * i + (u.cache_creation_input_tokens || 0) * i * 1.25 + (u.cache_read_input_tokens || 0) * r + (u.output_tokens || 0) * o) / 1e6;
   const search = ((u.server_tool_use && u.server_tool_use.web_search_requests) || u.web_search_requests || 0) * SEARCH_USD;
   return (batch ? usd / 2 : usd) + search;
@@ -110,9 +113,9 @@ export async function remaining({ env = process.env, fetcher = fetch, now = new 
     return { cycle: b.cycle, used, cap: b.cap, left: b.cap === null ? null : Math.round((b.cap - used) * 100) / 100, until: b.until };
   } catch { return null; }
 }
-export async function record(model, u, { batch = false, env = process.env, fetcher = fetch, now = new Date() } = {}) {
+export async function record(model, u, { batch = false, usd = price(model, u || {}, { batch }), env = process.env, fetcher = fetch, now = new Date() } = {}) {
   try {
-    const usd = price(model, u, { batch }), tok = env.GITHUB_TOKEN, repo = env.GITHUB_REPOSITORY, key = env.ANTHROPIC_API_KEY;
+    const tok = env.GITHUB_TOKEN, repo = env.GITHUB_REPOSITORY, key = env.ANTHROPIC_API_KEY;
     if (!usd || !tok || !repo || !key) return { ok: false, why: "not counted here" };
     const api = `https://api.github.com/repos/${repo}`, H = { authorization: "Bearer " + tok, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
     const { cap, until } = budget(now, env), bot = String(env.GITHUB_WORKFLOW || "local").slice(0, 60);
@@ -147,8 +150,11 @@ export async function record(model, u, { batch = false, env = process.env, fetch
 
 if (process.argv[1] && process.argv[1].endsWith("ai-usage.mjs") && process.argv.includes("--selftest")) {
   let bad = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) bad++; };
-  ok(Math.abs(price("claude-haiku-5-5", { input_tokens: 1e6, output_tokens: 1e6 }) - 0.6) < 1e-9 && Math.abs(price("claude-opus-5-5", { input_tokens: 1e6 }, { batch: true }) - 2) < 1e-9
-    && Math.abs(price("claude-sonnet-5-5", { cache_creation_input_tokens: 1e6, cache_read_input_tokens: 1e6 }) - 2.7) < 1e-9, "prices: input, output, cache write and read, batch at half");
+  ok(Math.abs(price("claude-haiku-5-5", { input_tokens: 1e5, output_tokens: 1e6 }) - 0.51) < 1e-9 && Math.abs(price("claude-opus-5-5", { input_tokens: 1e6 }, { batch: true }) - 2) < 1e-9
+    && Math.abs(price("claude-sonnet-5-5", { cache_creation_input_tokens: 1e6, cache_read_input_tokens: 1e6 }) - 2.6) < 1e-9, "prices: input, output, cache write and read, batch at half");
+  ok(Math.abs(price("claude-haiku-5-5", { input_tokens: 1000, cache_read_input_tokens: 99001, output_tokens: 1000 }) - (0.0005 + 0.00495005 + 0.0025)) < 1e-9
+    && Math.abs(price("claude-sonnet-5-5", { input_tokens: 5e5 }) - 1) < 1e-9, "Haiku over 100,000 prompt tokens, cached ones too: the long price; the other models have one price");
+  ok(["opus", "sonnet"].every(m => String(PRICES[`claude-${m}-5-6`]) === String(PRICES[`claude-${m}-5-5`])), "the 5.6 models cost what the 5.5 ones do");
   ok(price("claude-new-x", { input_tokens: 1e6 }) === 4 && price("claude-opus-5-5[1m]", { output_tokens: 1e6 }) === 20, "an unknown model counts at the top price");
   ok(Math.abs(price("claude-sonnet-5-5", { input_tokens: 1e6, server_tool_use: { web_search_requests: 5 } }) - 2.05) < 1e-9
     && Math.abs(price("claude-sonnet-5-5", { input_tokens: 1e6, web_search_requests: 5 }, { batch: true }) - 1.05) < 1e-9
@@ -202,6 +208,8 @@ if (process.argv[1] && process.argv[1].endsWith("ai-usage.mjs") && process.argv.
   const t = unlock(JSON.parse(files.f).s, "sk-test");
   ok(t && Math.abs(t.usd - 0.007) < 1e-9 && t.by["Reviews monitor"] > 0 && JSON.parse(files.f).p && !/0\.007|Reviews/.test(files.f), "the total is stored locked, with a sealed copy for the threads, nothing readable");
   x = await record("claude-haiku-5-5", { input_tokens: 1000 }, { env, fetcher: fake, now: NOW }); ok(x.ok && unlock(JSON.parse(files.f).s, "sk-test").calls === 2, "the next reply adds to it");
+  { const was = unlock(JSON.parse(files.f).s, "sk-test").usd; x = await record("claude-haiku-5-5", null, { usd: 0.25, env, fetcher: fake, now: NOW }); const is = unlock(JSON.parse(files.f).s, "sk-test").usd;
+    ok(x.ok && Math.abs(is - was - 0.25) < 1e-9, "a batch's cost, already summed by request, is added as it is"); }
   const left = await remaining({ env, fetcher: fake, now: NOW });
   ok(left && left.cycle === "g-2026-11-01" && left.cap === 70 && left.left === Math.round((70 - left.used) * 100) / 100 && left.used > 0, "remaining reads the cycle back " + JSON.stringify(left));
   ok(await remaining({ env: { ...env, ANTHROPIC_API_KEY: "another-key" }, fetcher: fake, now: NOW }) === null, "a counter that will not open with this key: unknown (null), not nothing spent");

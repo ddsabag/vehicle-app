@@ -80,7 +80,8 @@ jobs:
       # downloads, the packages it has stay in apt's cache for the second try), and a dpkg already unpacking is left to finish
       - name: Install test tools (not part of the app)
         run: |
-          npm install --no-save --no-package-lock playwright axe-core pixelmatch@5.3.0 pngjs@7.0.0
+          # exact versions (ops 24.12.2026): what the nights ran with. A new Playwright brings a new browser, and with it changes in every screenshot
+          npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1 pixelmatch@5.3.0 pngjs@7.0.0
           if ! timeout 480 npx playwright install --with-deps chromium webkit; then
             echo "::warning::installing the browsers took over 8 minutes or failed (a slow Ubuntu mirror?): once more from archive.ubuntu.com"
             sudo pkill -x apt-get || true
@@ -118,6 +119,14 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: node .github/scripts/ui-flows.cjs --engine webkit --no-sweep --filter '/web-390/|/web-768/light' --out ui-flows-webkit
+      # the same journeys in the engine of iOS 15.4, where the iPhone 6s, 7 and first SE stay for good: Playwright's own container of July 2022.
+      # Blocking, unlike the pass above: from 11.10 to 24.12.2026 a pattern this engine cannot read stopped the whole page on every iPhone
+      # before iOS 16.4 and nothing told us, since the newest engine reads it (about 3 minutes, 1 of them the download)
+      - name: UI flows in an old Safari's engine (website, iOS 15.4)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p ui-flows-old
+          docker run --rm --ipc=host -v "$PWD:/w:ro" -v /w/node_modules -v "$PWD/ui-flows-old:/o" -w /w mcr.microsoft.com/playwright:v1.23.4-focal bash -c "mkdir /x && cd /x && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.23.4 >/dev/null && cd /w && NODE_PATH=/x/node_modules node .github/scripts/ui-flows.cjs --engine webkit --no-sweep --filter '/web-390/light' --out /o"
       # documents on the website in Safari's private browsing: a private window in WebKit keeps no file in the page's database, so the car
       # file keeps a document's bytes there (DocDB, 27.10). A PDF and a photo saved, read back whole, dated, opened and deleted in a WebKit
       # context that keeps nothing on disk (docs-private.cjs, under a minute). Warning mode, as the Safari pass above
@@ -140,6 +149,7 @@ jobs:
             ui-flows/findings.json
             ui-flows-nofont/findings.json
             ui-flows-webkit/findings.json
+            ui-flows-old/findings.json
             analytics-flows/findings.json
             analytics-flows/events.json
           retention-days: 14

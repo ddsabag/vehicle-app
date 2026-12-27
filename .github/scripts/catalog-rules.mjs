@@ -189,7 +189,7 @@ console.log(lines.join("\n"));
 // a Telegram line only for what needs a human: unknown cuts (rule table) and new model names to eyeball
 if (!first && (found.cutsUnknown.length || found.newModels.length || found.cutsAuto.length)) {
   // the Telegram standard (tg-text.mjs, HTML): the counts in words, the English model names folded
-  // a run whose only news is cuts the bot completed itself is a quiet ✅ line (the workflow sends it with the Sunday summary)
+  // a run whose only news is cuts the bot completed itself is a ✅ line. None of it is for Telegram: the data thread gets it from the morning triage
   const n = found.newModels.length, c = found.cutsUnknown.length, a = found.cutsAuto.length, known = found.cutsKnown.length + found.typoTwins.length + found.specTwins.length;
   const autoLine = a ? `${a === 1 ? "שם גימור קצוץ אחד הושלם" : `${a} שמות גימור קצוצים הושלמו`} אוטומטית, והאפליקציה מציגה ${a === 1 ? "אותו מלא" : "אותם מלאים"} בלי גרסה חדשה.` : "";
   const msg = tgMsg({ kind: c ? "today" : n ? "info" : "done", area: "data", title: c ? `נמצאו ${c} שמות דגם קצוצים שהכללים לא מכירים` : n ? `נמצאו ${n} דגמים חדשים במאגר` : "שמות גימור קצוצים הושלמו אוטומטית",

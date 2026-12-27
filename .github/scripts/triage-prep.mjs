@@ -2,13 +2,16 @@
 // credit, so the Claude Code triage stops early on a clean morning instead of collecting everything itself). Runs in Alert daily, after the
 // morning ring, and writes triage.json on branch triage-out (public: names, links and router keys only, never a business number).
 // What it checks, over the last 26 h on main (the triage task's own list):
-//   - open router items of sections fail and wait (alert-state, the same labels the router uses), and any open prod:halt or zonea item; a
-//     fault of level day or critical stays on the list for three days after it was last seen (since 22.12.2026 such a fault reaches Dudu
-//     quietly and rings only when it is open for more than a day, so this list is what gets its owner to close it);
+//   - open router items of sections fail and wait (alert-state, the same labels the router uses), and any open prod:halt or zonea item. Since
+//     25.12.2026 a thread's to-do is not on Telegram at all, and a fault is one line in the morning message ("אצל השרשור האחראי"), so this
+//     list is what gets it to its owner: each stays on it for three days after it was last seen. What waits for Dudu's own hand rang at his
+//     phone, so it is here for one day only, for its owner to follow;
+//   - notes (25.12.2026): what a bot left for its owner thread to read (LOOK below), once, on the morning after. Until then these lines sat in
+//     Dudu's Sunday summary and no thread got them;
 //   - every failed run, whatever its event, and whether a later run of the same name passed;
 //   - the latest run of Alert daily, Site smoke test, Release guard, Data truth, Web watch and App guardian (real app);
 //   - yesterday's autopost results (social-queue) and whether this week's review digest asks for product (feedback-data, its public flag);
-//   - since 22.12.2026, what looks healthy because it says nothing (waiting.mjs deadmanNow, the Sunday summary's own checks): a bot that did
+//   - since 22.12.2026, what looks healthy because it says nothing (waiting.mjs deadmanNow): a bot that did
 //     not run within a day of its time, a bot that ran and wrote nothing, a run stuck in the queue, a stale data file. "watch" lists them,
 //     "unread" what could not be read this morning (not a finding by itself).
 // clean = nothing to route. Only when it is not clean, one claude-haiku-5-5 call reads the failed jobs' log tails (public already) and
@@ -17,21 +20,27 @@
 //   node triage-prep.mjs            gather and write triage-out/triage.json (DRY=1: print it, write nothing, no Claude call)
 //   node triage-prep.mjs --selftest offline
 import fs from "node:fs";
-import { label, noSlot } from "./alert.mjs";
+import { label, his, noSlot } from "./alert.mjs";
 import { client, ask, answer } from "./claude.mjs";
 
 export const MODEL = "claude-haiku-5-5";
 export const CHECKS = ["Alert daily", "Site smoke test", "Release guard", "Data truth", "Web watch", "App guardian (real app)"];
 const WINDOW = 26 * 36e5, FAULT = 72 * 36e5, BAD = ["failure", "timed_out", "startup_failure"];
+// router families that are a report for one owner thread to read, and whose (capsules/registry.md). Not here: notes nobody has to act on
+// (new models the picker already shows, a version inside its range, a dry run)
+export const LOOK = { copy: "product", walk: "product", code: "product", notes: "product", "truth:deep": "data", "truth:quiet": "data", "guard:warn": "data",
+  comp: "strategy", "mag:launch": "seo", "infra-branches": "ops", "workers:forced": "ops" };
+const owner = k => LOOK[k.split(":").slice(0, 2).join(":")] || LOOK[k.split(":")[0]] || "";
 
 // the facts, from plain inputs (selftest feeds them directly)
 export function facts({ state, runs, social, digest, watch, now = Date.now() }) {
   const since = now - WINDOW, t = s => Date.parse(s || "") || 0;
   const items = Object.entries((state && state.items) || {}).filter(([k, x]) => x && x.open && (
     k === "prod:halt" || k.startsWith("prod:halt:") || k.startsWith("zonea:") ||
-    (["fail", "wait"].includes(label(k).sect) && Math.max(t(x.last), t(x.first)) >= since) ||
-    (label(k).sect === "fail" && ["day", "critical"].includes(x.lv) && t(x.last) >= now - FAULT)))
+    (["fail", "wait"].includes(label(k).sect) && Math.max(t(x.last), t(x.first)) >= (his(k, x.lv) && label(k).sect === "wait" ? since : now - FAULT))))
     .map(([k, x]) => ({ key: k, level: x.lv, src: x.src || "", since: x.first || "", last: x.last || x.first || "", link: (x.u || [])[0] || "" }));
+  const notes = Object.entries((state && state.items) || {}).filter(([k, x]) => x && owner(k) && label(k).sect !== "fail" && t(x.last) >= since)
+    .map(([k, x]) => ({ key: k, owner: owner(k), he: label(k).he, last: x.last, link: (x.u || [])[0] || "" }));
   // a slot run's name ends with its cron line; without it a check is found under its own name and a later run of the same bot counts
   const recent = (runs || []).filter(r => t(r.created_at) >= since).map(r => ({ ...r, name: noSlot(r.name) })).sort((a, b) => t(b.created_at) - t(a.created_at));
   const failed = recent.filter(r => BAD.includes(r.conclusion)).map(r => ({ name: r.name, event: r.event, at: r.created_at, url: r.html_url, id: r.id,
@@ -44,8 +53,8 @@ export function facts({ state, runs, social, digest, watch, now = Date.now() }) 
   const dg = digest && digest.at ? { at: digest.at, flag: !!digest.flag, forward: !!digest.flag && t(digest.at) >= since } : { at: "", flag: false, forward: false };
   // watch null = the check itself crashed: a finding too, or the bots nobody hears would be unheard again
   const silent = watch === undefined ? [] : watch ? watch.out : [{ id: "watch", he: "הבדיקה של בוטים שלא רצו לא רצה בעצמה" }];
-  const clean = !items.length && !failed.some(f => !f.later_ok) && CHECKS.every(n => checks[n] === "success") && !dg.forward && !silent.length;
-  return { at: new Date(now).toISOString(), clean, items, failed, checks, posts, digest: dg, watch: silent, unread: watch?.bad || [] };
+  const clean = !items.length && !notes.length && !failed.some(f => !f.later_ok) && CHECKS.every(n => checks[n] === "success") && !dg.forward && !silent.length;
+  return { at: new Date(now).toISOString(), clean, items, notes, failed, checks, posts, digest: dg, watch: silent, unread: watch?.bad || [] };
 }
 
 // the autopilot-log row of a clean morning (strategy/autopilot-log.md schema), for the triage to append as is
@@ -125,7 +134,7 @@ async function main() {
     if (n.lines) f.note = { by: MODEL, lines: n.lines }; else f.note = { why: n.why };
     console.log(n.lines ? "note: written" : `note: none (${n.why})`);
   }
-  console.log(`clean: ${f.clean}; open items ${f.items.length}, failed runs ${f.failed.length}, checks ${Object.values(f.checks).join("/")}, watch ${f.watch.map(x => x.id).join(" ") || "nothing"}${f.unread.length ? `, not read ${f.unread.length}` : ""}`);
+  console.log(`clean: ${f.clean}; open items ${f.items.length}, notes ${f.notes.length}, failed runs ${f.failed.length}, checks ${Object.values(f.checks).join("/")}, watch ${f.watch.map(x => x.id).join(" ") || "nothing"}${f.unread.length ? `, not read ${f.unread.length}` : ""}`);
   if (process.env.DRY === "1") { console.log(JSON.stringify(f, null, 1)); return; }
   fs.mkdirSync("triage-out", { recursive: true });
   fs.writeFileSync("triage-out/triage.json", JSON.stringify(f, null, 1));
@@ -138,16 +147,25 @@ if (process.argv[1] && process.argv[1].endsWith("triage-prep.mjs")) {
     const now = Date.parse("2026-11-02T06:30:00Z"), h = n => new Date(now - n * 36e5).toISOString();
     const run = (name, concl, hrs, extra = {}) => ({ name, conclusion: concl, status: "completed", created_at: h(hrs), html_url: "https://x/" + name, id: hrs * 10, event: "schedule", ...extra });
     const green = CHECKS.map(n => run(n, "success", 2));
-    let f = facts({ state: { items: { "seo:daily": { open: true, lv: "summary", last: h(1) }, "catalog": { open: true, lv: "day", last: h(60) }, "relguard:ok:1.38.3-d1": { open: true, lv: "silent", last: h(3) } } },
+    let f = facts({ state: { items: { "seo:daily": { open: true, lv: "summary", last: h(1) }, "catalog": { open: true, lv: "day", last: h(80) }, "review:0a1b2c3d4e5f": { open: true, lv: "day", last: h(30) }, "relguard:ok:1.38.3-d1": { open: true, lv: "silent", last: h(3) },
+      "catalog:info": { open: true, lv: "silent", last: h(3) }, "copy:2026-10-25": { open: true, lv: "summary", last: h(30) } } },
       runs: green, social: { posts: { a: { status: "done", at: h(20) }, b: { status: "done", at: h(50) } } }, digest: { at: h(40), flag: true }, now });
-    ok(f.clean === true && f.items.length === 0 && f.posts.done === 1 && f.digest.forward === false, "clean: fyi items, an old wait item and an old digest flag are not news; yesterday's posts counted");
+    ok(f.clean === true && f.items.length === 0 && f.posts.done === 1 && f.digest.forward === false, "clean: notes nobody has to read, old to-dos, one of his that is two days old, last week's report and an old digest flag are not news; yesterday's posts counted");
     ok(/^\| 2026-11-02 \| A \| on \| daily-triage \| nothing changed \| prepared by Triage prep 06:30 UTC/.test(row(f)) && row(f).endsWith("| ok | בדיקת הבוקר: הכול ירוק |") && row(f).split("|").length === 13,
       "the clean row has the log's 11 columns");
     f = facts({ state: { items: { "catalog": { open: true, lv: "day", last: h(5), u: ["https://x/run"] }, "prod:halt": { open: true, lv: "critical", last: h(90) }, "zonea:slow:2026-10-31": { open: true, lv: "summary", last: h(30) },
       "truth:done": { open: true, lv: "summary", last: h(1) }, "closed": { open: false, lv: "day", last: h(1) } } }, runs: green, now });
     ok(!f.clean && f.items.map(i => i.key).join() === "catalog,prod:halt,zonea:slow:2026-10-31" && f.items[0].link === "https://x/run", "a new wait item, any prod:halt and any zonea item; closed and fyi ones left out");
     f = facts({ state: { items: { "wf:Data truth": { open: true, lv: "day", first: h(60), last: h(50) }, "wf:SEO check": { open: true, lv: "summary", last: h(50) }, "truth:km": { open: true, lv: "day", last: h(80) } } }, runs: green, now });
-    ok(!f.clean && f.items.map(i => i.key).join() === "wf:Data truth" && f.items[0].since === h(60), "an open fault stays on the list for three days after it was last seen, with its start; a quiet-level one does not");
+    ok(!f.clean && f.items.map(i => i.key).join() === "wf:Data truth,wf:SEO check" && f.items[0].since === h(60), "an open fault stays on the list for three days after it was last seen, with its start, whatever its level");
+    f = facts({ state: { items: { "stl:review": { open: true, lv: "day", last: h(50) }, "mag:fail:x": { open: true, lv: "day", last: h(20) }, "expiry:domain": { open: true, lv: "day", last: h(50) }, "nl:draft:x": { open: true, lv: "day", last: h(5) },
+      "ai:key": { open: true, lv: "day", last: h(50) }, "truth:tow": { open: false, lv: "day", last: h(5) } } }, runs: green, now });
+    ok(f.items.map(i => i.key).join() === "stl:review,mag:fail:x,nl:draft:x,ai:key", "so does a thread's own to-do; one that waits for Dudu is here for a day " + f.items.map(i => i.key));
+    f = facts({ state: { items: { "copy:2026-11-01": { open: true, lv: "summary", last: h(20), u: ["https://x/copy"] }, "comp:needs:2026-11": { open: true, lv: "summary", last: h(5) }, "truth:deep:km": { open: true, lv: "summary", last: h(9) }, "truth:deep-fail": { open: true, lv: "day", last: h(9) },
+      "guard:warn:0badf00d": { open: true, lv: "summary", last: h(1) }, "guard:break:0badf00d": { open: true, lv: "day", last: h(1) }, "walk:2026-10-25": { open: true, lv: "summary", last: h(100) }, "seo:daily": { open: true, lv: "silent", last: h(1) } } }, runs: green, now });
+    ok(!f.clean && f.notes.map(n => `${n.owner} ${n.key}`).join() === "product copy:2026-11-01,strategy comp:needs:2026-11,data truth:deep:km,data guard:warn:0badf00d" && f.notes[0].link === "https://x/copy" && f.notes[0].he === label("copy").he
+      && f.items.map(i => i.key).join() === "truth:deep-fail,guard:break:0badf00d", "a report that a bot left for a thread goes to its owner, once, on the morning after " + JSON.stringify(f.notes));
+    ok(Object.keys(LOOK).every(k => label(k).sect === "fyi" && !label(k).he.startsWith("התראה: ")), "every report family has a label, and none is a problem");
     f = facts({ state: {}, runs: [...green.filter(r => !["Data truth", "App guardian (real app)"].includes(r.name)), run("App guardian (real app) (37 1 * * *)", "success", 3), run("Data truth (47 4 * * *)", "success", 2),
       run("Data truth", "failure", 5)], now });
     ok(f.clean && f.checks["Data truth"] === "success" && f.checks["App guardian (real app)"] === "success" && f.failed[0].later_ok, "a slot run (its name ends with the cron line) counts for its bot");

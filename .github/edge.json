@@ -1,0 +1,33 @@
+{
+  "about": "Cloudflare settings of the zone that are kept by code. edge-settings.mjs compares them with what is live: every morning (infra-watch.mjs tells a difference), after every Workers deploy (the routes are put back, because a deploy writes them anew), and by hand (Workers deploy, mode on: everything). settings: a zone setting and its value. failOpen: Workers whose routes let visitors through when the free 100,000 requests of the day are used up; without it everyone gets Cloudflare's error 1027 until midnight UTC. noWorker: files that no Worker has to touch, so they do not use up those requests (a first visit to the home page asks for 18 files, and 14 of them are here); a trailing * is needed for an address with a query. Never a page: previews, /go links and the headers come from luchit-og. check: addresses that must answer after a change, or the new noWorker routes are taken off again.",
+  "zone": "luchit.app",
+  "settings": { "ssl_automatic_mode": "custom", "ssl": "full" },
+  "failOpen": ["luchit-og"],
+  "noWorker": [
+    "luchit.app/lib/*",
+    "luchit.app/app.*",
+    "luchit.app/models.json*",
+    "luchit.app/modelstats.json*",
+    "luchit.app/model-answers.json*",
+    "luchit.app/market.json*",
+    "luchit.app/settlements.json*",
+    "luchit.app/fuel.json*",
+    "luchit.app/trim-fix.json*",
+    "luchit.app/experiments.json*",
+    "luchit.app/magazine/posts.json*",
+    "luchit.app/manifest.json*",
+    "luchit.app/sw.js*",
+    "luchit.app/icon-*",
+    "luchit.app/apple-touch-icon.png*",
+    "luchit.app/og*"
+  ],
+  "check": [
+    { "path": "/", "status": 200, "type": "text/html" },
+    { "path": "/models.json", "status": 200, "type": "json" },
+    { "path": "/settlements.json", "status": 200, "type": "json" },
+    { "path": "/lib/qrcode.js", "status": 200, "type": "javascript" },
+    { "path": "/lib/fonts/assistant-hebrew-400-normal.woff2", "status": 200, "type": "font" },
+    { "path": "/icon-192.png", "status": 200, "type": "image/png" },
+    { "path": "/go/fb", "status": 302 }
+  ]
+}

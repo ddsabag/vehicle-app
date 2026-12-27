@@ -1,9 +1,9 @@
 name: Reviews monitor
 # Once a day, by day only (three times until 22.12.2026): new 1-3 star Google Play reviews (last 7 days) and Play vitals crash/ANR thresholds,
-# sent to Telegram. A new version's crashes are watched three times a day by Release watch.
+# through the alert router. A new version's crashes are watched three times a day by Release watch.
 # Also an encrypted snapshot of the week's reviews (branch feedback-data), and once a week the feedback digest written by Claude
-# (review-digest.mjs, the monthly API credit; Dudu 1.11): quietly to Telegram and encrypted as digest.enc.json beside the snapshot, with
-# each review's themes. Without the key or the SDK the snapshot goes out as before and the morning triage reads the texts.
+# (review-digest.mjs, the monthly API credit; Dudu 1.11): encrypted as digest.enc.json beside the snapshot, with each review's themes, for the
+# product thread. Without the key or the SDK the snapshot goes out as before and the morning triage reads the texts.
 # 06:15 UTC = 09:15 Israel summer time (UTC+3), 08:15 winter time (UTC+2). GitHub starts it hours late; the backup clock (luchit-uptime) starts
 # it at about 09:30, and GitHub's own run later in the day is a second, light look.
 on:
@@ -65,9 +65,11 @@ jobs:
       - name: Publish the weekly feedback snapshot on the feedback-data branch (encrypted)
         if: ${{ hashFiles('feedback-out/reviews.enc.json') != '' }}
         run: |
-          # the digest is written once a week: a run without it keeps the last one (the branch is replaced on every push)
-          if [ ! -f feedback-out/digest.enc.json ] && git fetch -q --depth=1 origin feedback-data 2>/dev/null; then
-            git show FETCH_HEAD:digest.enc.json > feedback-out/digest.enc.json 2>/dev/null || rm -f feedback-out/digest.enc.json
+          # the digest is written once a week: a run without it keeps the last one (the branch is replaced on every push). When the branch cannot
+          # be read nothing is pushed: the next run publishes a newer snapshot, and the last digest is still there
+          if [ ! -f feedback-out/digest.enc.json ]; then
+            bash .github/scripts/last-state.sh feedback-data "$RUNNER_TEMP/last" || { echo "::warning::the snapshot waits for the next run"; exit 0; }
+            [ ! -f "$RUNNER_TEMP/last/digest.enc.json" ] || cp "$RUNNER_TEMP/last/digest.enc.json" feedback-out/
           fi
           cd feedback-out && git init -q && git checkout -q -b feedback-data && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Feedback snapshot (encrypted)"
