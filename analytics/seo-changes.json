@@ -18,7 +18,7 @@
   },
   "https://luchit.app/brand/*": {
     "date": "2026-12-25",
-    "what": "new body section \"ריקולים של <יצרן>\" with a link to check/recall/; the meta description says \"הריקולים האחרונים\" instead of \"ריקולים לכל 1,000 רכבים\", and only where the ministry has some; Suzuki's list has the Alto and the Baleno made by Maruti Suzuki; titles unchanged since 2026-10-15"
+    "what": "new body section \"ריקולים של <יצרן>\" with a link to check/recall/; the meta description says \"הריקולים האחרונים\" instead of \"ריקולים לכל 1,000 רכבים\", and only where the ministry has some; Suzuki's list has the Alto and the Baleno made by Maruti Suzuki; titles unchanged since 2026-10-15; the row of checks at the end leads to check/plate/ too"
   },
   "https://luchit.app/magazine/": {
     "date": "2026-11-29",
@@ -98,8 +98,8 @@
     "what": "buying guide rework (PR 110): 4 Canva images (guide/images-ledger.json), facts re-checked, TOC anchors, internal links to check/recall, check/test, check/owners, check/value; title and description unchanged"
   },
   "https://luchit.app/check/settlements/": {
-    "date": "2026-12-25",
-    "what": "factual fix: the description counts the settlements and follows the list (29 approved, 10 pending); title and links unchanged"
+    "date": "2026-12-27",
+    "what": "factual fix: the description counts the settlements and follows the list (33 approved, 11 pending; a court's verdict is counted apart); new internal link to check/plate/ in the \"more checks\" row; title unchanged"
   },
   "https://luchit.app/magazine/fuel-2026/": {
     "date": "2026-12-24",
