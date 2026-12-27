@@ -36,8 +36,13 @@ const jobId = () => { const m = jobs().match(/JOB (?:#|([\w.]+):)u[0-9a-z]+\/(\d
 const notes = () => sh(`dumpsys notification --noredact | grep -A40 "pkg=${PKG}" | grep -E "android.title=|android.text=" `);
 // the check's first run is set for 10:00 the next morning (UTC on this emulator) and every 8 hours after; WorkManager will not run a periodic
 // job before its time even when JobScheduler is forced, so the phone's clock is moved to the day and hour first (root on a google_apis image)
+// The phone's own automatic time can put the clock back a moment later (27.12.2026, API 35: the job was forced at the hour of the test itself, before
+// its time, and the run told of an alert that never came): it is switched off, and the clock is read back until it stands on the day that was asked for
 async function force(res, tag, when) {
-  sh(`date -u ${when}`); await sleep(3000); res[tag + "_clock"] = sh("date -u");
+  sh("settings put global auto_time 0; settings put global auto_time_zone 0");
+  const day = when.slice(0, 4) + when.slice(8, 12), moved = () => sh("date -u +%m%d%Y") === day;
+  for (let i = 0; i < 4; i++) { sh(`date -u ${when}`); await sleep(3000); if (moved()) break; await sleep(3000); }
+  res[tag + "_clock"] = sh("date -u"); if (!moved()) res.clockStuck = tag;
   const j = jobId(); res[tag + "_job"] = j ? (j.ns ? j.ns + "/" : "") + j.id : "none";
   sh("logcat -c");
   if (j) { res[tag + "_run"] = sh(`cmd jobscheduler run -f ${j.ns ? "-n " + j.ns + " " : ""}${PKG} ${j.id}`); await sleep(60000); }
@@ -165,7 +170,7 @@ async function yesNo(p) {
     res.ranAfterReboot = lastRun() !== before && lastRun() !== "";
     res.notesAfterRun2 = notes() || "none";
     res.prefsFile = sh(`run-as ${PKG} sh -c 'cat shared_prefs/saved_alerts.xml' 2>&1 | grep -v '"saved"' | head -30`);
-    res.verdict = !/ביטוח/.test(res.notesAfterRun1) ? "NO_ALERT" : !res.ranAfterReboot ? "NO_RUN_AFTER_REBOOT" : res.asking.bad.length ? "ASKING_BROKEN" : res.yesNo.bad.length ? "YES_NO_BROKEN" : "ALERT_SHOWN";
+    res.verdict = res.clockStuck ? "CLOCK_DID_NOT_MOVE" : !/ביטוח/.test(res.notesAfterRun1) ? "NO_ALERT" : !res.ranAfterReboot ? "NO_RUN_AFTER_REBOOT" : res.asking.bad.length ? "ASKING_BROKEN" : res.yesNo.bad.length ? "YES_NO_BROKEN" : "ALERT_SHOWN";
   } catch (e) { res.verdict = "ERROR"; res.error = String(e && e.stack || e).slice(0, 600); }
   fs.writeFileSync(OUT, JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, null, 1));
   if (device) await device.close().catch(() => {});

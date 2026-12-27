@@ -35,19 +35,23 @@ export const SPELLED = {
   // names of 10 to 49 cars, by the same two ways
   "אאודי|SPORTBACK": "אאודי|A3 SPORTBACK", "אופל|ASTRA H": "אופל|ASTRA", "ג'יפ|G CHEROKEE L": "ג'יפ|GRAND CHEROKEE", "ג'יפ|GRAND CHEROKE L": "ג'יפ|GRAND CHEROKEE", "קרייזלר|GRADN CHEROKEE": "ג'יפ|GRAND CHEROKEE", "קרייזלר|גרנד צרוקי 5 דלת'": "ג'יפ|GRAND CHEROKEE",
   "טויוטה|לנד קרוזר_קצר": "טויוטה|LAND CRUISER", "סובארו|EMPREZA B3": "סובארו|IMPREZA B3", "סובארו|FORESTER TORB0": "סובארו|FORESTER", "סובארו|אימפרזה 0061 TA": "סובארו|IMPREZA", "סוזוקי|SUPER BALENO": "סוזוקי|BALENO",
+  // names whose cars are nearly all off the road: found on 25.12.2026 by reading every name of 30 scrapped cars or more, model year 2000 on, that no page counts. The Clio
+  // read 73% more scrapped cars than the average, and without the CLIO B of 2000 to 2002 that was the figure of the later ones only
+  "רנו|1 KANGOO": "רנו|KANGOO", "רנו|1TRAFIC": "רנו|TRAFIC", "קיה|DEED": "קיה|CEED", "MG|MG 3": "MG|MG3",
+  "סיטרואן|JUMP": "סיטרואן|JUMPY", "סיטרואן|JUMP HDI": "סיטרואן|JUMPY",   // not a Jumper: 374 of the 647 carry the Jumpy's own type number (BERHZB), the rest its next one (BYRHXB)
   "סיאט|IBIZAA": "סיאט|IBIZA", "קיה|TORENTO": "קיה|SORENTO", "שברולט|CURZE": "שברולט|CRUZE",
 };
 const VERSIONS = {
-  "אאודי|A3": /^(DESIGN|CABRIOLET)$/, "אאודי|A3 SPORTBACK": /^40$/, "אאודי|Q2": /^DESIGN$/, "אאודי|Q3": /^(SPORTBACK|SB)?([34][05])?(TFSI)?$/, "אאודי|Q5": /^(DESIGN|(SPORTBACK)?(40)?(TFSI)?)$/,
-  "אופל|ASTRA": /^(ST|BERLINA|GTC)$/, "אופל|CORSA": /^(D|WR)$/, "אופל|MOKKA": /^X$/,
+  "אאודי|A3": /^(DESIGN|CABRIOLET)$/, "אאודי|A3 SPORTBACK": /^40$/, "אאודי|A4": /^TURBO$/, "אאודי|Q2": /^DESIGN$/, "אאודי|Q3": /^(SPORTBACK|SB)?([34][05])?(TFSI)?$/, "אאודי|Q5": /^(DESIGN|(SPORTBACK)?(40)?(TFSI)?)$/,
+  "אופל|ASTRA": /^(ST|BERLINA|GTC|G?TDI)$/, "אופל|CORSA": /^([BCD]|WR)$/, "אופל|MOKKA": /^X$/,
   "BYD|ATTO3": /^EVO$/, "MG|MG4": /^ELECTRIC$/, "דאצ'יה|SANDERO": /^STEPWAY$/,
   "הונדה|CIVIC": /^(TOURER|(5D)?(10|15|20))$/, "הונדה|CR-V": /^(15|20)$/, "הונדה|JAZZ": /^(15|CROSS?TAR)$/,
   "טויוטה|HILUX": /^VIGOS?$/, "טויוטה|TOYOTA CITY": /^VAN$/, "טויוטה|YARIS": /^(STYLE|SPORT)$/,
   "מזדה|MAZDA3": /^SPORT$/, "מיצובישי|LANCER": /^SPORTBACK?$/, "ניסאן|QASHQAI": /^(PLUS)?2$/,
   "סובארו|FORESTER": /^TURBO$/, "סובארו|IMPREZA": /^(TURBO|TURNEW)$/, "סיאט|ATECA": /^(STYLE|FR|XPERIENCE)$/, "סיאט|IBIZA": /^(FLOW|ST)$/, "סיאט|LEON": /^CUPRA$/, "סיטרואן|JUMPY": /^HDI$/,
   "סקודה|FABIA": /^(HATCH|SPACE)$/, "סקודה|OCTAVIA": /^(S|RS|SPACE)$/,
-  "פולקסווגן|GOLF": /^GTI$/, "פולקסווגן|POLO": /^(FL)?GTI$/, "פולקסווגן|T-CROSS": /^LIFE$/, "פולקסווגן|TIGUAN": /^(ALLSPACE?|AS(15E)?|15L?)$/,
-  "רנו|CLIO": /^3$/, "רנו|KANGOO": /^2$/, "שברולט|CRUZE": /^[1I][468]L[ST]$/,
+  "פולקסווגן|GOLF": /^(GTI|TDI|V5)$/, "פולקסווגן|PASSAT": /^(VARIANT|V5)$/, "פולקסווגן|POLO": /^((FL)?GTI|CLASSIC|VARIANT)$/, "פולקסווגן|T-CROSS": /^LIFE$/, "פולקסווגן|TIGUAN": /^(ALLSPACE?|AS(15E)?|15L?)$/,
+  "רנו|CLIO": /^(B|3)$/, "רנו|KANGOO": /^2$/, "שברולט|CRUZE": /^[1I][468]L[ST]$/,
   "קופרה|FORMENTOR": /^(4X4|VZ)$/, "קופרה|CUPRA LEON": /^VZ$/,
 };
 const letters = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -82,14 +86,15 @@ export function follows(label, name, model, of = label) {   // of: the maker of 
 }
 /* the names the monthly count keeps (modelstats.mjs): 500 cars of its own, or 50 of a model that has 500: by the app's folding of names, as a name that
    begins with a common one, or as a name some page says it leaves out. A whole name of SPELLED is kept from 10 cars.
-   rows: [{id, maker, name, total}]; base: the app's folding */
+   The 50 (and the 10) are counted with the cars off the road: of the Berlingos made in France 36 are on the road and 5,834 are not, and by the 36 alone they were left out.
+   rows: [{id, maker, name, total, all}], total: on the road, all: and off it; base: the app's folding */
 const flat = s => String(s).split("|").pop().toUpperCase().replace(/\s/g, ""), WHOLE = new Set(Object.keys(SPELLED).map(flat)), SAID = new Set([...Object.values(ALSO).flat(), ...Object.values(OLDER)].map(flat));
 export function keptNames(rows, base) {
   const first = s => String(s).split(/[\s-]/)[0], fam = new Map(), famOf = r => first(r.maker) + "|" + base(r.name);
   for (const r of rows) fam.set(famOf(r), (fam.get(famOf(r)) || 0) + r.total);
   const common = new Map(); for (const r of rows) if (fam.get(famOf(r)) >= 500) { const k = first(r.maker); (common.get(k) || common.set(k, new Set()).get(k)).add(letters(r.name)); }
   const begins = r => [...common.get(first(r.maker)) || []].some(c => c.length > 1 && letters(r.name).startsWith(c));
-  return new Set(rows.filter(r => r.total >= 500 || r.total >= 50 && (fam.get(famOf(r)) >= 500 || SAID.has(flat(r.name)) || begins(r)) || r.total >= 10 && WHOLE.has(flat(r.name))).map(r => r.id));
+  return new Set(rows.filter(r => { const all = r.all || r.total; return r.total >= 500 || all >= 50 && (fam.get(famOf(r)) >= 500 || SAID.has(flat(r.name)) || begins(r)) || all >= 10 && WHOLE.has(flat(r.name)); }).map(r => r.id));
 }
 
 /* the table as the car page needs it («איך הדגם הזה מחזיק», msSame in index.html): the app's folded name of a car -> the model whose page counts it. A register moves a car from
@@ -111,6 +116,7 @@ function selftest() {
     ["אאודי", "Q3 SB40", "אאודי|Q3"], ["אאודי", "Q3 SBACK ETRON", null], ["אאודי", "A3 SPORTBACK", null], ["אאודי", "A3 SPORTBACK40", "אאודי|A3 SPORTBACK"], ["סיטרואן", "C4 CACTUS", null], ["סיטרואן", "C4X", null], ["סיטרואן", "C4 GD PICASSO", "סיטרואן|C4 PICASSO"],
     ["קיה", "NIRO EV", null], ["קיה", "NIRO PLUS", null], ["פולקסווגן", "TIGUAN ALLSPACE", "פולקסווגן|TIGUAN"], ["פולקסווגן", "GOLF PLUS", null], ["מזדה", "MAZDA3 SPORT", "מזדה|MAZDA3"], ["ניסאן", "QASHQAI2", "ניסאן|QASHQAI"],
     ["קרייזלר", "GRAND CHEROKEE", "ג'יפ|GRAND CHEROKEE"], ["ג'יפ", "GRAND CHEROKEE", null], ["יונדאי", "TOCSON", "יונדאי|TUCSON"], ["סקודה", "OCTAVIA S", "סקודה|OCTAVIA"], ["סקודה", "OCTAVIA", null], ["הונדה", "CIVIC5D1.5", "הונדה|CIVIC"],
+    ["רנו", "CLIO B", "רנו|CLIO"], ["רנו", "1 KANGOO", "רנו|KANGOO"], ["סיטרואן", "JUMP", "סיטרואן|JUMPY"], ["סיטרואן", "JUMPER", null], ["קיה", "DEED", "קיה|CEED"], ["אופל", "CORSA-C", "אופל|CORSA"], ["אופל", "ASTRA-G TDI", "אופל|ASTRA"], ["פולקסווגן", "PASSAT VARIANT", "פולקסווגן|PASSAT"], ["פולקסווגן", "PASSAT CC", null],
     ["קיה", "RI0", "קיה|RIO"], ["אופל", "TRA BERLINA", "אופל|ASTRA"], ["טויוטה", "PRADO", "טויוטה|LAND CRUISER"], ["סקודה", "SPACEBACK", "סקודה|RAPID"], ["פולקסווגן", "POLO FLGTI", "פולקסווגן|POLO"], ["רנו", "GRAND COUPE", null],
     ["שברולט", "TRAIBLAZER", "שברולט|TRAILBLAZER"], ["שברולט", "TRAIL BLAZER", null], ["שברולט", "TRAILBLAZER", null], ["טויוטה", "היילקס C\\D2X4", "טויוטה|HILUX"], ["קופרה", "FORMENTOR4X4", "קופרה|FORMENTOR"], ["קופרה", "CUPRA LEON", null], ["קופרה", "CUPRA", "סיאט|CUPRA"]]) {
     const got = homeOf(label, name); if ((got && got.join("|")) !== want) fail(`${label} ${name}: ${got}, not ${want}`);
@@ -121,12 +127,12 @@ function selftest() {
     ["רנו", "GRAND COUPE", "MEGANE", true], ["רנו", "MEGANE", "GRAND COUPE", true], ["שברולט", "MALIBU", "MALIBU LT", true], ["טויוטה", "COROLLA", "COROLLA CROSS", false], ["איסוזו", "PICK-UP", "D-MAX", true],
     ["סיאט", "FORMENTOR", "CUPRA", true, "קופרה"], ["סיאט", "FORMENTOR", "CUPRA", false], ["סיאט", "CUPRA PLUS", "CUPRA", false, "קופרה"]]) if (follows(label, name, model, of) !== want) fail(`${name} after ${model}: ${!want}`);
   for (const [a, b] of Object.entries(OLDER)) { const [mk, m] = b.split("|"); if (a === b || homeOf(mk, m)) fail(`${b} is another car than ${a}, and it is counted`); }
-  const base = s => letters(s).replace(/HEV$/, ""), row = (id, maker, name, total) => ({id, maker, name, total});
+  const base = s => letters(s).replace(/HEV$/, ""), row = (id, maker, name, total, all) => ({id, maker, name, total, all});
   const kept = keptNames([row(1, "שברולט ארהב", "CRUZE", 4700), row(2, "שברולט קוריאה", "CRUZE I.6 LS", 370), row(3, "יונדאי קוריאה", "TOCSON", 380), row(4, "יונדאי קוריאה", "TUCSON", 70000), row(5, "יונדאי קוריאה", "TUCSON HEV", 60),
     row(6, "סיטרואן צרפת", "CRUZE LT", 90), row(7, "שברולט קוריאה", "CRUZE 1.4", 20), row(8, "שברולט קוריאה", "ALERO", 300),
-    row(9, "סוזוקי יפן", "BALENO", 370), row(10, "טויוטה יפן", "היילקס C\\D 2X4", 33), row(11, "ב מ וו גרמניה", "X1 XDRIVE25E", 40)], base);
-  // 6: another maker's; 7 and 11: under 50 cars; 8: a rare model of its own; 9: a page says that it leaves it out; 10: a name of the table
-  if ([...kept].sort((a, b) => a - b).join() !== "1,2,3,4,5,9,10") fail("kept names " + [...kept].join());
+    row(9, "סוזוקי יפן", "BALENO", 370), row(10, "טויוטה יפן", "היילקס C\\D 2X4", 33), row(11, "ב מ וו גרמניה", "X1 XDRIVE25E", 40), row(12, "שברולט קוריאה", "CRUZE 18 LT", 16, 114), row(13, "שברולט קוריאה", "EVANDA", 5, 712)], base);
+  // 6: another maker's; 7 and 11: under 50 cars; 8 and 13: a rare model of its own; 9: a page says that it leaves it out; 10: a name of the table; 12: 16 cars on the road and 98 off it
+  if ([...kept].sort((a, b) => a - b).join() !== "1,2,3,4,5,9,10,12") fail("kept names " + [...kept].join());
   // the car page's table: a version and a slip go to their model; the model's own name, a car of its own and a name the app folds by itself do not; a name that two makers
   // use goes in only when both send it to one model (GRAND CHEROKE L, not SPACE)
   const L = (label, ...names) => names.map(name => ({label, name})), same = sameNames([...L("סקודה", "FABIA", "FABIA SPACE", "ROOMSTER", "SPACEBACK"), ...L("סיטרואן", "C4", "C4 CACTUS"), ...L("יונדאי", "TUCSON HEV", "TOCSON"),

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-footer.mjs";
 import {themeCss, fontFaces} from "./brand.mjs";
+import {WHAT_IS} from "./page-words.mjs";
 
 export const SITE = "https://luchit.app/";
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -21,7 +22,7 @@ const dmy = d => String(d).slice(0, 10).split("-").reverse().join(".");
 export const ABOUT_URL = SITE + "magazine/about/";
 export const AUTHOR = {"@type": "Organization", name: "מערכת לוחית", url: ABOUT_URL};
 export const PUBLISHER = {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}};
-const ABOUT_UPDATED = "2026-12-24";   // the about page's own "updated" date: change it with its text
+const ABOUT_UPDATED = "2026-12-27";   // the about page's own "updated" date: change it with its text
 
 // the sections of the magazine home, in their order there; an article's section comes from its slug unless posts.json names one
 export const SECTIONS = [
@@ -221,8 +222,9 @@ export function about() {
 <h2>איך נכתבות הכתבות</h2><p>הכתבות מבוססות על המאגרים הרשמיים של משרד התחבורה ועל ההודעות הרשמיות של היצרנים והיבואנים. בכתיבתן אנחנו נעזרים בכלים אוטומטיים, וכל מספר נבדק מול המקור לפני הפרסום. בסוף כל כתבה מופיעה שורת מקור.</p>
 <h2>תיקונים</h2><p>כשמתגלה טעות בכתבה, מתקנים אותה ומוסיפים בראש הכתבה שורת "עודכן" גלויה עם תאריך התיקון. אפשר לדווח על טעות בכתובת <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
 <h2>תוכן ממומן</h2><p>כרגע אין במגזין כתבות ממומנות. אם תהיה כתבה כזו, היא תסומן בראשה במילה "פרסומת" ובשם הגוף המממן. כתבות הנתונים (שוק חודשי, ריקולים, ירדו מהכביש והשקות בנתונים) אינן ממומנות אף פעם.</p>
+<h2>מה זה לוחית</h2><p>${WHAT_IS} <a href="${SITE}about/">עוד על לוחית ומי מפעיל אותה</a>.</p>
 <h2>יצירת קשר</h2><p>שאלות, הערות והצעות לכתבות: <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
-<p class="muted"><a href="${SITE}about/">מה זה לוחית</a>. עודכן לאחרונה: <time datetime="${ABOUT_UPDATED}">${dmy(ABOUT_UPDATED)}</time>.</p>
+<p class="muted">עודכן לאחרונה: <time datetime="${ABOUT_UPDATED}">${dmy(ABOUT_UPDATED)}</time>.</p>
 <p><a href="${SITE}magazine/">לכל הכתבות במגזין</a></p>${foot}`;
 }
 

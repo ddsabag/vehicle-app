@@ -121,7 +121,9 @@ const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "
 // three abbreviations lost their sign on the way to the list ("עי בדיקה", "עג המנוע"): 18 of 3,549 descriptions. The same words as the car page's (index.html recAbbr)
 const WORDS = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"};
 export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]);
-const cut = s => { const raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (raw.length < CAP || /[.!?)]$/.test(s)) return words(s); const sp = s.lastIndexOf(" "); return words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…"; };
+// a text that lost its end without filling the 120 signs, because it holds two spaces somewhere or stands at 118 ("מצלמה אחורית ומערכות בטי", 53 of 3,387), keeps its last word, which is
+// mostly a whole one ("ולהוביל לקצר"), and gets the "…"
+export const cut = s => { const field = String(s ?? "").length, raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (field < CAP - 1 || /[.!?)]$/.test(s)) return words(s); if (raw.length < CAP) return words(s) + "…"; const sp = s.lastIndexOf(" "); return words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…"; };
 // where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", six of 3,549), the line says that the words go on. The same rule as the car page's (index.html recSay)
 const TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$/;
 export const toldCut = t => t.endsWith("…") && TOLD.test(t.slice(t.lastIndexOf(". ") + 1));
@@ -186,6 +188,7 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
     ok((recallsByMaker(dir).get("MG") || []).map(r => r.RECALL_ID).join() === "50" && recallsByMaker(dir).size === 2, "a maker whose rows are only among the extra ones is in the list, and a row with no maker's name is not");
     ok(recallsByMaker("/nonexistent-cat-data").size === 0, "no recall files: an empty list, never a throw");
     ok(cut("הבקרה עלולה להשחיר .") === "הבקרה עלולה להשחיר." && cut("סכנת התנגשות(FCM)המערכת") === "סכנת התנגשות (FCM) המערכת" && cut("א ".repeat(40) + "מילה , " + "ב".repeat(60)).endsWith("מילה…"), "spaces in a description, and a cut one still ends with …");
+    ok(cut("עלול לגרום לשריפה  ולהוביל ".padEnd(116, "אבגד ") + "בטי") === "עלול לגרום לשריפה ולהוביל ".padEnd(115, "אבגד ") + "בטי…" && !cut("תקלה בבלמים").endsWith("…") && cut("תקלה בבלמים. ".repeat(9).trim().padEnd(119, "ם") + ".").endsWith("."), "a description that lost its end and holds two spaces is told to be cut");
     ok(brackets("שיחות חירום ) E-CALL( אשר") === "שיחות חירום (E-CALL) אשר" && brackets("א (ב) ג") === "א (ב) ג" && brackets("1) א (ב) ג") === "1) א (ב) ג", "brackets typed the wrong way round");
     ok(recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}) === "CX-3, COROLLA, A, B ועוד 1", "model names: " + recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}));
     fs.rmSync(dir, {recursive: true, force: true});

@@ -3,6 +3,11 @@
 // asks for one on that page, or where the sentence beside it is wrong without it; the rest is in the terms.
 import fs from "node:fs";
 
+// What לוחית is, in one sentence: the same words on the home page (its questions and its data for search engines), in about/, in the terms, in the magazine's
+// about page, in llms.txt and in the store. Search engines and AI engines repeat what the pages agree on. The pages kept by hand carry it as text, and
+// seo-check.mjs fails when one of them says it in other words.
+export const WHAT_IS = "לוחית (luchit.app) היא אתר ואפליקציית אנדרואיד לבדיקת רכב לפי מספר לוחית הרישוי בישראל.";
+
 // The ministry's list of recalls by plate number. A car enters it only when more than half a year has passed since the importer's letter and the repair
 // was not reported, so a newer recall is not in it by design (until 24.12.2026 the pages said "the list comes late" and gave it a date).
 // REC_RULE is also the app's sentence (REC_RULE in index.html); once on a page, where the check by plate is explained
