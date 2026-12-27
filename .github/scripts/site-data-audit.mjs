@@ -712,7 +712,7 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   if (quiet) return;   // a personal fact (the disability tag): only the totals are printed
   STAT[field].cases.push(c.id);
   // the tag stays out of the other checks' lines too: they list the findings, the pills and the transfer check's rows by name
-  const pub = t => String(t).replace(/(?:bad:)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
+  const pub = t => String(t).replace(/(?:(?:bad|warn):)?(?:(?:לרכב יש|יש לרכב) תג חניה לנכה(?:\. [^|\/]*|, שצריך[^|\/]*)?|תג נכה)(?: [|\/·] |, )?/g, "");
   const line = `MISMATCH ${c.id} ${mask(c.plate)} | ${field} | shown="${pub(shown).slice(0, 140)}" | expected="${pub(expected).slice(0, 140)}"${evidence ? " | evidence: " + pub(evidence).slice(0, 260) : ""}`;
   MIS.push(line); console.log(line);
 }
@@ -722,6 +722,7 @@ const LATIN = {BMW: "ב מ וו", BYD: "בי ווי די", JAC: "ג'אק", DFSK:
 const letters = s => String(s || "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase().replace(/יי/g, "י").replace(/אא/g, "א");
 const saidAs = mk => (LATIN[sp(mk).toUpperCase()] || mk).split("|");
 const makeFits = (mk, reg) => { const w = sp(reg).split(" "); return saidAs(mk).some(x => w.some((_, i) => letters(w.slice(i).join("")).startsWith(letters(x))) || w.length === 1 && letters(w[0]).length > 3 && letters(x).startsWith(letters(w[0]))); };
+const MS_T = /^(?:איך הדגם הזה מחזיק|הדגם הזה מול הממוצע)$/;   // the model's own card: its name of today, and in the new look
 const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.test(c.title));
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
@@ -1747,7 +1748,7 @@ function compare(c, X, P) {
         const n = N((g.t[0].match(/^כ-(\d+)% מהמחיר כחדש$/) || [])[1]), mid = pc((lo + hi) / 2); return !(Math.abs(n - mid) <= 0.5 + tol) || N(dig(g.t[1])) !== list || Math.abs(g.w[0] - Math.max(1.5, pc(lo))) > tol || Math.abs(g.w[0] + (g.w[1] || 0) - pc(hi)) > 2 * tol ? `${g.t.join(" | ")} [${g.w.join(" ")}]` : ""; };
       const bad = [wrong((row || {}).fig), wrong(bc.fig)]; check(c, "value.fig", !bad.some(Boolean), bad.map((x, i) => x && `${i ? "buy tab" : "overview"}: ${x}`).filter(Boolean).join("; "), b && list ? `about ${pc((lo + hi) / 2).toFixed(1)}% of ${list} [${pc(lo).toFixed(1)} ${pc(hi - lo).toFixed(1)}]` : "(no bar)", ""); } }
   // cars of this model and year (modelstats, monthly: on the road and off it) vs a live count of the active register
-  { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;
+  { const ms = cardOf(P, "buy", MS_T), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;
     // version B: the closed row says the verdict in two or three words
     if (FX && ms) { const v = (ms.text.match(/^(?:במדד אחד הדגם הזה|הדגם הזה, בשנתון הזה,|בסך הכול הדגם הזה) [^.]*\./) || [""])[0], exV = !v ? "נתוני הדגם" : /^במדד אחד/.test(v) ? "תלוי במדד" : /פחות טוב מהממוצע/.test(v) ? "פחות טוב מהממוצע" : /טוב מהממוצע/.test(v) ? "טוב מהממוצע" : "קרוב לממוצע";
       check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, v); }
@@ -1835,7 +1836,7 @@ function compare(c, X, P) {
     if (EYE3 && ex) { const t0 = toD(R.mivchan_acharon_dt), days = t0 ? (td - t0) / 864e5 : 0, nextKm = (Math.floor(km / iv) + 1) * iv, at1 = km + kmY / 365 * days, W = "לפי קצב הנסיעה של הרכב הוא כנראה כבר הגיע", at2 = txt.filter(t => t.includes(`הבא סביב ${fmt(nextKm)} ק״מ`) || t.includes(`הבא הוא סביב ${fmt(nextKm)} ק״מ`)), on = at2.filter(t => t.includes(W)).length, past = kmY > 0 && days > 0 && !inactive && at1 >= nextKm, edge = Math.abs(at1 - nextKm) <= kmY / 52;
       check(c, "service.passed", edge && !inactive ? on === 0 || on === at2.length : on === (past ? at2.length : 0), on ? "said" : "(not said)", past ? `said: about ${fmt(Math.round(at1 / 100) * 100)} km by now` : "(not said)", `${fmt(km)} km ${Math.round(days)} days ago, ${fmt(kmY)} a year, next ${fmt(nextKm)}`); } }
   // how the model holds, added up a second time from the monthly statistics' own rows (a model's versions together; below 100 cars, the car's own name alone)
-  { const ms = cardOf(P, "buy", /^איך הדגם הזה מחזיק$/), raw = (P.raw || {}).ms, buy = P.tabs.buy;
+  { const ms = cardOf(P, "buy", MS_T), raw = (P.raw || {}).ms, buy = P.tabs.buy;
     if (buy && raw && buy.ms && !cancelled) { const add = (rows, f) => rows.reduce((a, r) => a + f(r), 0), F = raw.fold, o = raw.own, big = add(F, r => r[0] + r[1]) >= 100, G = big ? F : o && o[0] + o[1] >= 100 ? [o] : [], n = add(G, r => r[0]), off = add(G, r => r[1]), kmR = G.filter(r => r[2] != null), kw = add(kmR, r => r[0]);
       const An = add(raw.all, r => r[0]), Ac = add(raw.all, r => r[1]), av = An ? {off: Ac / (An + Ac), rec: add(raw.all, r => r[4] * r[0]) / An} : null, share = off / (n + off), km = !kmR.length || y > KM_LIM ? 0 : kw ? (x => EYE2 ? Math.round(x / 100) * 100 : Math.round(x))(add(kmR, r => r[2] * r[0]) / kw) : 0, rec = n ? add(G, r => r[4] * r[0]) / n : 0;
       const pc = x => (x * 100).toFixed(x < .1 ? 1 : 0) + "%", d1 = x => x.toFixed(x < 10 ? 1 : 0), hzY = recYear((hzR.id ? hzR : {d: "2026-04-14"}).d), rate = !!av && n >= 100 && !recUnknown && !(hzY && y >= hzY);
@@ -1845,7 +1846,7 @@ function compare(c, X, P) {
       const a = t.match(/(?:רכבים שירדו מהכביש|ירדו מהכביש סופית):? ?([\d.]+%)(?:בממוצע לשנתון: ([\d.]+%))?/) || [], b = t.match(/ק״מ אופייני(?: לדגם,)? בטסט האחרון:? ?([\d,]+)/), r = t.match(/(?:ריקולים פתוחים לכל 1,000 רכבים|רכבים עם ריקול פתוח, מכל 1,000):? ?([\d.]+)בממוצע לשנתון: (\d+(?:\.\d+)?)/), s = t.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || [];
       const sh = !ms ? "(no card)" : [`off the road ${a[1]}${a[2] ? ` beside ${a[2]}` : ""}`, b ? `km ${b[1]}` : "", r ? `recalls ${r[1]} beside ${r[2]}` : "", `${s[1]} cars of ${s[2]}`].filter(Boolean).join(", ");
       check(c, "stats.figures", sh === ex, sh, ex, `${F.length} rows of the model, ${big ? "together" : "the own row alone"}`);
-      if (ms && G.length) check(c, "stats.verdict", t.startsWith(verdict), t.slice(0, 70), verdict, w.join(" "));
+      if (ms && G.length) { const plain = /^הדגם הזה מול/.test(ms.title), ex = plain ? "(no mark for the model)" : verdict; check(c, "stats.verdict", plain ? !/טוב מהממוצע|פחות טוב|לא שונה באופן ברור/.test(t) : t.startsWith(verdict), t.slice(0, 70), ex, w.join(" ")); }
       // more of this model off the road than the average is a question for the seller, only beside the red figure (the statistics may come after the question was drawn: then only a needless one counts)
       if (EYE2) { const on = buy.text.includes("מהדגם הזה, בשנתון הזה, ירדו מהכביש יותר רכבים מהממוצע."), red = G.length > 0 && w[0] < 0; if (on || (P.tabs.overview || {}).ms) check(c, "stats.question", on === red, on ? "asked" : "(not asked)", red ? "asked: more off the road than the average" : "(not asked)", w.join(" ")); } } }
   // the sentence of the picture a check is shared as, and of the PDF's cover, counted here from the findings: an open recall is never left out of it
