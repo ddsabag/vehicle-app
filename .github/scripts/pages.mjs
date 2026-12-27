@@ -7,7 +7,8 @@ import {carArt, appIcon} from "./app-art.mjs";
 // the colours and the fonts come from brand.mjs (product), so every generated page has the app's; Barlow, the figures' face, comes with PLATE_CSS
 const THEME = themeCss(), FACES = fontFaces({only: ["Google Sans 400", "Google Sans 500"]});
 import {brandLabel, makeOf, BRAND_ALT} from "./brands.mjs";
-import {buildLanding, brandPage, stlUnique, stlYearsFor} from "./landing.mjs";
+import {buildLanding, brandPage} from "./landing.mjs";
+import {stlState, stlUnique, stlYearsFor} from "./stl-words.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, oneLine, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
@@ -289,7 +290,7 @@ for (const m of models) {
   ].filter(Boolean);
   const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: m.since, hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
   if (recalls) recallPages++;
-  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(t.cond))}</p></div>`).join("")}` : "";
+  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${stlState(t)}</span>${stlYearsFor(t, normS(m.model), SETTLEMENTS) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model), SETTLEMENTS)}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(t.cond))}</p></div>`).join("")}` : "";
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${stlHtml}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2>${pills(sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`))}` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Dataset", name: `${name}: רכבים פעילים${hasKm ? ", ק״מ" : ""} וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", ...(hasKm ? ["ק״מ טיפוסי בטסט האחרון"] : []), ...(hasOw ? ["רשומות בעלות לרכב"] : [])]},
