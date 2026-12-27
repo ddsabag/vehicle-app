@@ -765,7 +765,7 @@ function compare(c, X, P) {
   // front, a drive word and a hybrid word may be missing or said in Hebrew; a name with Hebrew letters is an old one, cut and coded, and is tidied freely.
   // The page also mends slips of typing (PICANT0, .SIRION, JAECOO8), so both sides are read without spaces and signs, and a zero as the letter O
   { const flat = x => x.replace(/[^A-Z0-9]/g, "").replace(/0/g, "O"), T = flat(sp(P.head.title).toUpperCase()), names = [...new Set(Ws.map(w => sp(pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)).toUpperCase()))];
-    const words = n => n.replace(/^(?:MAZDA|LYNK ?CO)(?=\d)/, "").split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => flat(x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, ""))).filter(Boolean);
+    const words = n => n.replace(/^(?:MAZDA|FIAT|ALFA|POLESTAR|LYNK ?CO)(?=\d)|^(?:LYNK ?CO|ALFA ROMEO|LAND ?ROVER|HUMMER|LINCOLN) /, "").split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => flat(x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, ""))).filter(Boolean);
     check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
