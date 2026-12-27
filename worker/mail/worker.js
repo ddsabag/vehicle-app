@@ -250,9 +250,10 @@ async function alert(env, level, key, text, link = "", { legacy } = {}) {
 }
 // <<< alert-lib v1
 
+// the page with the ready answers opens only for its owner (strategy, 27.12.2026); the 30 days are the access regulations'
 const MAIL_TODO = {
   legal: ["🟠 לטיפול היום", "👉 מה לעשות: לא לענות ולא להבטיח כלום. לכתוב לשרשור המנכ״ל שהגיע מכתב, באיזה תאריך, ועד מתי מבקשים תשובה. את הפרטים לא מעתיקים."],
-  privacy: ["🟠 לטיפול היום", "👉 מה לעשות: לענות מהג'ימייל תוך כמה ימים. בקשת מחיקה או פרטיות מחייבת תשובה לפי החוק. לא להדביק את הפנייה ב-Claude: כך הבטחנו במדיניות הפרטיות."],
+  privacy: ["🟠 לטיפול היום", "👉 מה לעשות: לענות מהג'ימייל תוך 30 יום. תשובה מוכנה להעתקה: https://claude.ai/artifact/ExMqfc4HPUs7SW3aKXjT2t\nלא להדביק את הפנייה ב-Claude: כך הבטחנו במדיניות הפרטיות."],
   crash: ["🟠 לטיפול היום", "👉 מה לעשות: לענות מהג'ימייל ולהעביר את התיאור לשרשור \"מוצר ושחרורים\"."],
   idea: ["🔵 לידיעה", "👉 מה לעשות: לענות מהג'ימייל אם רוצים, ולהעביר את הרעיון לשרשור \"מוצר ושחרורים\"."],
   data: ["🟠 לטיפול היום", "👉 מה לעשות: לענות מהג'ימייל, ולכתוב לשרשור \"נתונים ואמינות\" שהגיע מייל ובאיזה תאריך. את הפרטים לא מעתיקים."],
@@ -260,7 +261,7 @@ const MAIL_TODO = {
   other: ["🔵 לידיעה", "👉 מה לעשות: לענות מהג'ימייל אם צריך."],
   promo: ["🔵 לידיעה", "👌 לא צריך לעשות כלום (נראה כמו דיוור או פרסום)."],
 };
-const MAYBE = "⚠️ ייתכן שזו פנייה אישית או משפטית. מי שמבקש לראות, לתקן או למחוק מידע על עצמו, או שהרכב שלו לא יוצג, צריך לקבל תשובה לפי החוק. על מכתב משפטי לא עונים, וכותבים לשרשור המנכ״ל שהגיע.";
+const MAYBE = "⚠️ ייתכן שזו פנייה אישית או משפטית. מי שמבקש לראות, לתקן או למחוק מידע על עצמו, או שהרכב שלו לא יוצג, צריך לקבל תשובה תוך 30 יום. יש תשובות מוכנות: https://claude.ai/artifact/ExMqfc4HPUs7SW3aKXjT2t\nעל מכתב משפטי לא עונים, וכותבים לשרשור המנכ״ל שהגיע.";
 // ---- Claude: a reply draft (Dudu 1.11.2026 21:16 UTC, credit package A8). For crash, idea, data, biz and other mail that does not read like
 // somebody's own matter (summarise: draft; never legal, privacy, promo or bulk), claude-haiku-5-5 drafts a short Hebrew reply that goes under the Telegram message. Nothing is ever sent from here: Dudu reads it and, if
 // he wants, sends it himself from Gmail. Before the call, mail addresses, phone numbers, links and any run of 5+ digits (plates, ids) are
