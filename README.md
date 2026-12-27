@@ -1,6 +1,6 @@
 # לוחית · בדיקת רכב לפי מספר
 
-איתור פרטי רכב לפי מספר רישוי, ישירות מהמאגרים הפתוחים של משרד התחבורה ב-[data.gov.il](https://data.gov.il/dataset?organization=ministry_of_transport).
+לוחית (luchit.app) היא אתר ואפליקציית אנדרואיד לבדיקת רכב לפי מספר לוחית הרישוי בישראל. המידע מגיע ישירות מהמאגרים הפתוחים של משרד התחבורה ב-[data.gov.il](https://data.gov.il/dataset?organization=ministry_of_transport).
 
 האתר: https://luchit.app/
 

@@ -6,6 +6,7 @@
 import fs0 from "node:fs";
 import path from "node:path";
 import {israelDay} from "./release-dates.mjs";
+import {WHAT_IS} from "./page-words.mjs";
 const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const PAGE = argOf("--page"), AS = PAGE ? String(argOf("--as") || "").replace(/^\.\//, "") : null;
 if (PAGE && !AS) { console.error("--page needs --as <path>"); process.exit(2); }
@@ -148,6 +149,10 @@ try {
     else if (f.checkBy <= today) W(".github/dated-facts.json", `check again since ${f.checkBy}: ${f.what} (${f.where}), source ${f.source}`);
   }
 } catch (e) { E(".github/dated-facts.json", "unreadable: " + e.message); }
+// what לוחית is, one sentence for the whole site (WHAT_IS): these pages say it to a reader, and no page, description or data block says it in other words
+{ const flat = f => fs.readFileSync(f, "utf8").replace(/<\/?(a|b|bdi)\b[^>]*>/g, ""), HAND = ["llms.txt", "README.md", ".github/store-listing/full-description.txt"].filter(f => fs.existsSync(f));
+  for (const f of ["index.html", "about/index.html", "terms/index.html", "magazine/about/index.html", "llms.txt"]) if (!flat(f).replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").includes(WHAT_IS)) E(f, "does not say what לוחית is (WHAT_IS in page-words.mjs)");
+  for (const f of [...pages, ...HAND]) for (const m of flat(f).match(/(?<![א-ת])לוחית(?: \([^)<]*\))? היא (?:אתר|אפליקצי|שירות ל)[^.<"]*(?:\.app[^.<"]*)*/g) || []) if (m + "." !== WHAT_IS) E(f, `says what לוחית is in other words than WHAT_IS: ${m.slice(0, 90)}`); }
 // the owner's name in every text file of the repository, the mails and the templates too. The spelling was corrected on 25.12.2026 («דודו סבאג»), and an older branch or a
 // template would bring the old one back (written here in codes, so this file does not find itself)
 const OLD_NAME = "\u05e1\u05d1\u05d2", texts = d => fs0.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? (["node_modules", ".git", "out"].includes(e.name) ? [] : texts(path.join(d, e.name))) : /\.(html|[mc]?js|json|md|txt|py|ya?ml|xml|kts?|java|csv)$/.test(e.name) ? [path.join(d, e.name)] : []);
