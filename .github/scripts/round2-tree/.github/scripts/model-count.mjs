@@ -4,6 +4,7 @@
 //   on    the cars on the road, against the ministry's own count of each type number (COUNTS), joined to names through its list of types (TYPES)
 //   gone  the cars off the road for good, by the NAME of the maker (the pages go by the maker's code)
 //   type  the same by the type number: every car of a type most of whose cars carry one of the page's names, whatever name it carries itself
+// Both count private and commercial cars alone, by the kind of the vehicle (isCar in model-versions.mjs): the registers of struck-off vehicles hold taxis and trucks too
 // It speaks when a page is more than 1% off and that gap grew by more than 1% since last month, and when a name of 50 cars or more is on no page and was not there
 // last month. A gap that stands as it was is not told again (the Impreza is 1.3% off, and 24 pages are more than 1% off by the type number, for reasons that were
 // read one by one on 25.12.2026). Last month's gaps and names are kept in the state file, which goes into the repository with the pages. Names and counts of
@@ -12,6 +13,7 @@
 //   node .github/scripts/model-count.mjs --selftest
 import fs from "node:fs";
 import {brandLabel, makeOf} from "./brands.mjs";
+import {isCar} from "./model-versions.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search", PAGE = 30000, FIRST = 2000;
 const TYPES = "142afde2-6228-49f9-8a29-9b6c3a0cbe40", COUNTS = "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6";
 const GONE = ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"];
@@ -64,7 +66,8 @@ export async function count(pages, keys, read = call) {
   // 2. off the road, both ways in one read
   const label = nm => { if (!labels.has(nm)) { let l = ""; try { l = brandLabel(makeOf(nm.replace(/-/g, " "))); } catch {} labels.set(nm, l); } return labels.get(nm); };   // the old registers write a maker and its country with a hyphen
   const types = new Map();   // "code|type number" -> name -> cars
-  for (const id of GONE) await all(read, id, "tozeret_cd,tozeret_nm,kinuy_mishari,degem_nm,shnat_yitzur", x => {
+  for (const id of GONE) await all(read, id, "tozeret_cd,tozeret_nm,kinuy_mishari,degem_nm,shnat_yitzur,sug_rechev_cd,mishkal_kolel", x => {
+    if (!isCar(x.sug_rechev_cd, x.mishkal_kolel)) return;
     const y = Number(x.shnat_yitzur), n = up(x.kinuy_mishari), s = byMaker.get(label(String(x.tozeret_nm || "").trim()) + "|" + n); if (!(y >= FIRST)) return;
     if (s && page[s].years[y]) page[s].by.gone++;
     if (up(x.degem_nm)) { const t = cdOf(x.tozeret_cd) + "|" + up(x.degem_nm); add(types.get(t) || types.set(t, new Map()).get(t), n, 1); }
@@ -106,14 +109,14 @@ async function selftest() {
   const pages = [{slug: "corolla-413", label: "טויוטה", cds: ["413"], names: ["COROLLA", "COROLLA HSD"], y: {2010: [1000, 200], 2015: [1000, 100]}}, {slug: "alto-322", label: "מרוטי סוזוקי", cds: ["322"], names: ["ALTO"], y: {2010: [300, 100]}}];
   const keys = ["413|COROLLA", "413|COROLLA HSD", "322|ALTO"], T = (cd, d, n, y) => ({tozeret_cd: cd, degem_cd: d, sug_degem: "P", shnat_yitzur: y, kinuy_mishari: n});
   const C = (cd, d, y, a, b) => ({tozeret_cd: cd, degem_cd: d, sug_degem: "P", shnat_yitzur: y, mispar_rechavim_pailim: a, mispar_rechavim_le_pailim: b});
-  const X = (n, cd, nm, name, t, y) => Array.from({length: n}, () => ({tozeret_cd: cd, tozeret_nm: nm, kinuy_mishari: name, degem_nm: t, shnat_yitzur: y}));
+  const X = (n, cd, nm, name, t, y, kind = 112) => Array.from({length: n}, () => ({tozeret_cd: cd, tozeret_nm: nm, kinuy_mishari: name, degem_nm: t, shnat_yitzur: y, sug_rechev_cd: kind, mishkal_kolel: 1700}));
   const set = (on = 900, more = []) => ({
     [TYPES]: [T(413, 1, "Corolla ", 2010), T(413, 2, "COROLLA HSD", 2015), T(322, 9, "ALTO", 2010), T(413, 7, "COROLLA CROSS", 2024), T(413, 8, "C0ROLLA GT", 2020), T(413, 6, "YARIS", 1998), T(500, 1, "NEW ONE", 2026)],
     [COUNTS]: [C(413, 1, 2010, 1000, 5), C(413, 2, 2015, on, 5), C(322, 9, 2010, 300, 5), C(413, 7, 2024, 4000, 0), C(413, 8, 2020, 30, 25), C(413, 6, 1998, 900, 0), C(500, 1, 2026, 40, 5), ...more],
-    [GONE[0]]: X(100, 413, "טויוטה יפן", "COROLLA", "ZRE1", 2015).concat(X(40, 413, "טויוטה יפן", "", "ZRE1", 2015)), [GONE[1]]: X(200, "0413", "טויוטה-יפן", "COROLLA", "ZRE1", "2010"), [GONE[2]]: X(100, "0322", "סוזוקי-הודו", "ALTO", "LXI", "2010")});
+    [GONE[0]]: X(100, 413, "טויוטה יפן", "COROLLA", "ZRE1", 2015).concat(X(40, 413, "טויוטה יפן", "", "ZRE1", 2015), X(500, 413, "טויוטה יפן", "COROLLA", "ZRE1", 2015, 121)), [GONE[1]]: X(200, "0413", "טויוטה-יפן", "COROLLA", "ZRE1", "2010"), [GONE[2]]: X(100, "0322", "סוזוקי-הודו", "ALTO", "LXI", "2010")});
   const reader = d => async p => { const r = d[p.resource_id]; if (!r) throw new Error("unknown " + p.resource_id); return {records: r.slice(Number(p.offset), Number(p.offset) + Number(p.limit))}; };
   const a = await count(pages, keys, reader(set(1000)));
-  ok(JSON.stringify(a.gaps["corolla-413"]) === "[0,0,13.3]", "a page that agrees on the road and by the maker's name, and cars with no name on its own type: " + JSON.stringify(a.gaps["corolla-413"]));
+  ok(JSON.stringify(a.gaps["corolla-413"]) === "[0,0,13.3]", "a page that agrees on the road and by the maker's name (its struck-off taxis are no cars of it), and cars with no name on its own type: " + JSON.stringify(a.gaps["corolla-413"]));
   ok(JSON.stringify(a.gaps["alto-322"]) === "[0,0,0]", "a brand that the old register files under another maker's name, with zeros in front of its code: " + JSON.stringify(a.gaps["alto-322"]));
   ok(a.names.map(x => x[0]).join() === "413|COROLLA CROSS,413|C0ROLLA GT", "names of 50 cars, on the road and off it, of model years from 2000: " + a.names.map(x => x[0]).join());
   ok(a.names.every(x => x[2] === "corolla-413"), "a name that looks like a version of a page's model, a zero for the letter O too");
