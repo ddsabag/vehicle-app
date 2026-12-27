@@ -1,0 +1,32 @@
+name: Live-81 snapshot (one-off, probe-perf branch)
+# 27.12.2026, measurement thread: the dashboard that waits, run once with the real sources, so 60 of its numbers can be asked of Google from scratch.
+# Read-only everywhere, nothing asks luchit.app, output encrypted on the branch live81-out. Runs on a push to the probe-perf branch only; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/live81-probe.mjs", ".github/workflows/live81.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: The branch that waits beside it
+        run: |
+          git fetch -q --depth=1 origin product/site-fixes-2612 && git worktree add -q "$RUNNER_TEMP/branch" FETCH_HEAD && echo "branch $(git rev-parse --short FETCH_HEAD)"
+      - run: node .github/scripts/live81-probe.mjs
+        env:
+          B_DIR: ${{ runner.temp }}/branch
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Publish on live81-out (encrypted only)
+        run: |
+          cd out && git init -q && git checkout -q -b live81-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Live-81 snapshot (encrypted)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live81-out
