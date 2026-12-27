@@ -1,0 +1,18 @@
+name: Register times (one-off, probe-perf branch)
+# 27.12.2026, measurement thread: how long every register of the Ministry answers for cars picked at random, asked the way a car check asks them.
+# Read-only, times only in the log (no plate, no row), nothing asks luchit.app. Runs on a push to the probe-perf branch only; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/scripts/speed2712-probe.mjs", ".github/workflows/speed2712.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node .github/scripts/speed2712-probe.mjs
