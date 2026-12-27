@@ -576,6 +576,8 @@ const EYE2 = html.includes("const svcTime = (D, info) =>");
 const SLOW2 = html.includes("כי הרכב נוסע רק כ-");
 // a struck-off taxi's number is dead while the car may drive under a new one, so its page speaks of the number, unless the register gives another reason than a sale (SEO thread's count of the registers, 27.12.2026)
 const TAXI_GONE = html.includes("const exTaxi = D =>");
+// and in the closed row, the opened one, the PDF, the comparison and the lists too, not only at the top (CEO thread, the same evening)
+const TAXI_ROW = html.includes("goneW = taxi =>");
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
@@ -742,7 +744,7 @@ const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.t
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
 function compare(c, X, P) {
-  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, exTaxi = TAXI_GONE && cancelled && (/^1(2[0-4]|50)$/.test(sp(R.sug_rechev_cd ?? "")) || /מונית/.test(R.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(sp(R.bitul_nm ?? "")), GONE = exTaxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
+  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, exTaxi = TAXI_GONE && cancelled && (/^1(2[0-4]|50)$/.test(sp(R.sug_rechev_cd ?? "")) || /מונית/.test(R.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(sp(R.bitul_nm ?? "")), GONE = exTaxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", GONE_W = exTaxi && TAXI_ROW ? "המספר בוטל" : "ירד מהכביש", inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
   const now = new Date(), td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const W = pool(X.wltp, R), PR = pool(X.price, R, {filter: r => posV(r.mehir)});
   const MT = ofTypeR(X.wltp || [], R), W0 = topRows(MT, R), Ws = W0.length ? W0 : [{}];   // the rows the app can read as the car's model row
@@ -970,7 +972,7 @@ function compare(c, X, P) {
   check(c, "status.inactive_insight", (inactive && !cancelled) === ins.includes("הרכב לא פעיל"), ins.join(" | ").slice(0, 120), inactive && !cancelled ? "הרכב לא פעיל" : "(none)", regs);
   if (SAID && inactive && !cancelled) { const t = ((cardOf(P, "overview", /^מידע חשוב/) || {}).text || "").includes(EYE2 && toD(R.tokef_dt) ? `הרישיון של הרכב נגמר ב-${fd(R.tokef_dt)} ולא חודש מאז` : "לא חודש יותר מ-13 חודשים"), end = toD(R.tokef_dt), days = end ? Math.round((td - end) / 864e5) : null, what = EYE2 && end ? "the day it ended said" : "13 months said";
     check(c, "status.inactive_text", t && (days === null || days > 395), t ? what : "(not said)", days === null ? what : `${what}: the licence ended ${days} days ago, more than 13 months`, `tokef_dt=${R.tokef_dt || ""}`); }
-  if (cancelled) { const sh = factOf(P, "overview", /^רישוי וטסט$/, "ירד מהכביש"), ex = E(R.bitul_dt) ? "" : fd(R.bitul_dt);
+  if (cancelled) { const sh = factOf(P, "overview", /^רישוי וטסט$/, GONE_W), ex = E(R.bitul_dt) ? "" : fd(R.bitul_dt);
     check(c, "status.cancel_date", sp(sh) === sp(ex), sh, ex, "");
     const why = factOf(P, "overview", /^רישוי וטסט$/, "סיבה"); const code = String(((X.sets.public || [])[0] || {}).bitul_cd ?? ""), says = WHYS && R.bitul_nm && WHY_R[code] || sp(R.bitul_nm || "");   // by the register's code, not by its shorthand
     check(c, "status.cancel_reason", sp(why) === says, why, says || "(none)", regs + ` code ${code}`); }
@@ -996,7 +998,7 @@ function compare(c, X, P) {
     const expPill = !L ? "" : FX ? `${L.k === "bad" ? `${LOOK ? nm : "הטסט"} פג` : `${LOOK ? nm0 : "טסט"} עד`} ${my(L.ex)}${L.k === "bad" ? " [bad]" : L.k !== "ok" || L.days <= 60 ? " [warn]" : ""}`
       : L.k === "ok" ? `${nm0} עד ${my(L.ex)}` : L.k === "bad" ? `${nm0} לא בתוקף` : `לא ברור אם ${nm} חודש`;
     if (FX) { const m = x => fd(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, ""), road = pickE(R.moed_aliya_lakvish, R.rishum_rishon_dt), v = (cardOf(P, "overview", /^רישוי וטסט$/) || {val: ""}).val;
-      const exV = expL ? `טסט אחרון ${m(R.mivchan_acharon_dt)}` : cancelled && !E(R.bitul_dt) ? `ירד מהכביש ${m(R.bitul_dt)}` : !E(road) ? `עלה לכביש ${m(road)}` : "";
+      const exV = expL ? `טסט אחרון ${m(R.mivchan_acharon_dt)}` : cancelled && !E(R.bitul_dt) ? `${GONE_W} ${m(R.bitul_dt)}` : !E(road) ? `עלה לכביש ${m(road)}` : "";
       check(c, "test.row_value", sp(v) === exV, v || "(nothing)", exV || "(nothing)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""} bitul_dt=${R.bitul_dt || ""} road=${road || ""}`);
       // the new look: how much is left of the licence, as a bar between the last test and its end, only while both are known and a day is left
       if (LOOK) { const g = (P.tabs.overview.rows.find(r => r.t === "רישוי וטסט") || {}).fig, a = testMine(R) || (LF && L ? new Date(L.ex.getFullYear() - 1, L.ex.getMonth(), L.ex.getDate()) : null), all = L && a ? (L.ex - a) / 864e5 : 0, on = !!L && L.k === "ok" && L.days >= 1 && all > 0;
@@ -1097,7 +1099,7 @@ function compare(c, X, P) {
       // months held: to the next transfer's month, the current owner to this month (or to the month the car left the road)
       const mon = d => d.getFullYear() * 12 + d.getMonth(), endD = cancelled ? ym(R.bitul_dt) : new Date();
       const expDur = own.map((r, i) => { const a = ym(r.baalut_dt), b = i < own.length - 1 ? ym(own[i + 1].baalut_dt) : inLog ? endD : null;
-        return a && b ? spanText(Math.max(0, mon(b) - mon(a))) + (i < own.length - 1 ? "" : cancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום") : ""; }).reverse().join(" / ");
+        return a && b ? spanText(Math.max(0, mon(b) - mon(a))) + (i < own.length - 1 ? "" : cancelled ? (exTaxi && TAXI_ROW ? ", עד שהמספר בוטל" : ", עד שהרכב ירד מהכביש") : ", עד היום") : ""; }).reverse().join(" / ");
       const shDur = card ? card.timeline.map(t => t.dur).join(" / ") : "";
       if (own.length) check(c, "owners.durations", sp(shDur) === sp(expDur), shDur, expDur, own.map(r => r.baalut_dt).join(">"));
       // the new look draws the owners as one line, each part as long as the months held and a fleet's part marked, only where every month is known
@@ -1811,7 +1813,7 @@ function compare(c, X, P) {
     const rep = (field, res, ex, ev) => { const got = [...new Set(res.flatMap(re => [...all.matchAll(new RegExp(re, "g"))].map(m => m[1])))]; if (got.length) check(c, field, got.every(x => x === ex), got.join(" / "), ex || "(no such date)", ev); };
     rep("dates.licence", ["טסט בתוקף עד ?" + D, "הטסט פג(?: ב-| ?)" + D, "\\(פג ב-" + D, "מופיע עד " + D, "רישיון הרכב בתוקף עד " + D, "הרישיון של הרכב נגמר ב-" + D, "הרישיון (?:בתוקף עד|פג ב-) ?" + D], E(R.tokef_dt) ? "" : fd(R.tokef_dt), `tokef_dt=${R.tokef_dt || ""}`);
     rep("dates.last_test", ["טסט מ-" + D, "לפי הטסט האחרון, " + D, "טסט אחרון ?" + D], E(R.mivchan_acharon_dt) ? "" : fd(R.mivchan_acharon_dt), `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""}`);
-    rep("dates.cancelled", ["בוטל סופית ב-" + D, "ירד מהכביש ?" + D], E(R.bitul_dt) ? "" : fd(R.bitul_dt), `bitul_dt=${R.bitul_dt || ""}`);
+    rep("dates.cancelled", ["בוטל סופית ב-" + D, "(?:ירד מהכביש|המספר בוטל) ?" + D], E(R.bitul_dt) ? "" : fd(R.bitul_dt), `bitul_dt=${R.bitul_dt || ""}`);
     if (X.catMeta) rep("dates.recall_reach", ["שנפתחו? עד " + D], reachTo, "how far the per-car recall list runs");
     if (stl) { rep("dates.settlements", ["(?:עודכן ב-|נכון ל-)(\\d{1,2}/\\d{4})"], /^\d{4}-\d\d/.test(stl.d) ? `${+stl.d.slice(5, 7)}/${stl.d.slice(0, 4)}` : "10/2026", ""); rep("settlements.checked_count", ["נבדקו? מול (\\d+) הסדרים"], String(stlNow), `${stl.to.length} in the list`); }
     // and no date stands on the page that no row of the car, a recall of its maker or a settlement holds

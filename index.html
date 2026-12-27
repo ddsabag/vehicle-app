@@ -5481,8 +5481,8 @@ const ownersLabel = D => {
    27.12.2026). So a struck-off taxi's page speaks of the number, and never says that the car cannot be driven; unless the register says why it was struck off, and
    it is not a sale (dismantled, a total loss, sent abroad). The new number is not named on purpose: nothing here leads from an old number to a new one */
 const exTaxi = D => !!(D && D.isCancelled && D.v) && (/^1(?:2[0-4]|50)$/.test(String(D.v.sug_rechev_cd ?? "").trim()) || /מונית/.test(D.v.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(String(D.v.bitul_nm ?? "").trim());
-const goneSay = D => exTaxi(D) ? "המספר הזה בוטל" : "הרכב ירד מהכביש";
-const standOf = D => D.isCancelled ? ["r", "ירד מהכביש"] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
+const goneSay = D => exTaxi(D) ? "המספר הזה בוטל" : "הרכב ירד מהכביש", goneW = taxi => taxi ? "המספר בוטל" : "ירד מהכביש";   // goneW: the same in a row, a cell or a list
+const standOf = D => D.isCancelled ? ["r", goneW(exTaxi(D))] : !D.primary ? ["w", "לא מופיע כרגע במאגר הרכבים"] : (D.primary.tone || "ok") !== "ok" ? ["w", D.primary.status] : D.pubUse ? ["w", `רשום כ${D.pubUse}`] : ["", "על הכביש"];
 const handsWord = D => { const n = handsOf(D); return !n ? "" : handsFloor(D) ? `לפחות ${n}` : n === 1 && !isFirstHand(D) ? "1 במאגר" : n; };
 const FIRST_WORD = {rental: "השכרה", lease: "ליסינג", company: "חברה", private: "פרטי"};
 const firstWord = D => { const f = firstOwner(D.v) || !D.ownersFloor && D.own[0] && String(D.own[0].baalut || "").trim() || ""; return f && (FIRST_WORD[ownerKind(f).k] || f); };
@@ -6511,7 +6511,7 @@ function tabOverview(D){
     // "השכרה" and the log 43,414 such records, which CKAN's distinct query does not list)
     const regNote = r => { const k = ownKindOf(v.baalut); return k !== "other" && k !== ownKindOf(r.baalut) ? `<small class="reg">, במאגר הרכבים: ${esc(String(v.baalut).trim())}</small>` : ""; };
     const li = (r, i) => { const isNow = i === n - 1 && cur.inLog, m = spans[i];
-      return `<li${isNow ? ' class="cur"' : ""}><span class="dot"></span><time>${esc(fmtDate(r.baalut_dt))}</time><span>${esc(r.baalut || "")}${isNow ? regNote(r) : ""}${isNow ? ` <span class="now">${D.isCancelled ? "אחרון" : "נוכחי"}</span>` : ""}</span>${m === null ? "" : `<small class="dur">${esc(fmtSpan(m) + (i < n - 1 ? "" : D.isCancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום"))}</small>`}</li>`; };
+      return `<li${isNow ? ' class="cur"' : ""}><span class="dot"></span><time>${esc(fmtDate(r.baalut_dt))}</time><span>${esc(r.baalut || "")}${isNow ? regNote(r) : ""}${isNow ? ` <span class="now">${D.isCancelled ? "אחרון" : "נוכחי"}</span>` : ""}</span>${m === null ? "" : `<small class="dur">${esc(fmtSpan(m) + (i < n - 1 ? "" : D.isCancelled ? (exTaxi(D) ? ", עד שהמספר בוטל" : ", עד שהרכב ירד מהכביש") : ", עד היום"))}</small>`}</li>`; };
     const nowLine = cur.inLog ? "" : `<div class="own-now"><b>${ownNowKey(D)}: ${esc(v.baalut)}</b><span>לפי מאגר הרכבים. ההעברה הזו לא מופיעה בהיסטוריית הבעלויות שלמטה.</span></div>`;
     more.push(moreRow("היסטוריית בעלויות", cur.inLog ? `${D.isCancelled ? "האחרון" : "הנוכחי"} מ-${esc(fmtDate(D.own[n - 1].baalut_dt))}` : esc(ownersLabel(D)),
       `${foLine}${nowLine}<ol class="timeline">${D.own.map(li).reverse().join("")}</ol>
@@ -6526,13 +6526,13 @@ function tabOverview(D){
   const ymOf = x => (m => m ? m[1] + m[2].padStart(2, "0") : "")(String(x ?? "").match(/^(\d{4})-?(\d{1,2})/)), dayOf = x => /^\d{4}-?\d{2}-?\d{2}/.test(String(x ?? ""));
   const oneDate = !empty(v.moed_aliya_lakvish) && !empty(v.rishum_rishon_dt) && ymOf(v.moed_aliya_lakvish) === ymOf(v.rishum_rishon_dt), firstOnly = oneDate && dayOf(v.rishum_rishon_dt) && !dayOf(v.moed_aliya_lakvish);
   const lastTest = !noTest && testedOn(v), onRoad = !empty(v.moed_aliya_lakvish) ? v.moed_aliya_lakvish : v.rishum_rishon_dt;
-  more.push(moreRow("רישוי וטסט", lastTest ? `טסט אחרון ${esc(ymShort(v.mivchan_acharon_dt))}` : D.isCancelled && !empty(v.bitul_dt) ? `ירד מהכביש ${esc(ymShort(v.bitul_dt))}` : !empty(onRoad) ? `עלה לכביש ${esc(ymShort(onRoad))}` : "", facts([
+  more.push(moreRow("רישוי וטסט", lastTest ? `טסט אחרון ${esc(ymShort(v.mivchan_acharon_dt))}` : D.isCancelled && !empty(v.bitul_dt) ? `${goneW(exTaxi(D))} ${esc(ymShort(v.bitul_dt))}` : !empty(onRoad) ? `עלה לכביש ${esc(ymShort(onRoad))}` : "", facts([
     !noTest && ["טסט אחרון", e(testedOn(v) && fmtDate(v.mivchan_acharon_dt))],
     !noTest && [licKey(D), e(toDate(v.tokef_dt) && fmtDate(v.tokef_dt))],
     lic && lic.next && ["הטסט הראשון", `לקראת ${lic.next}`],
     !firstOnly && ["עלה לכביש", e(v.moed_aliya_lakvish && fmtDate(v.moed_aliya_lakvish))],
     (!oneDate || firstOnly) && [usedImport(v) ? "רישום ראשון בישראל" : "רישום ראשון", e(v.rishum_rishon_dt && fmtDate(v.rishum_rishon_dt))],
-    D.isCancelled && ["ירד מהכביש", e(v.bitul_dt && fmtDate(v.bitul_dt))],
+    D.isCancelled && [goneW(exTaxi(D)), e(v.bitul_dt && fmtDate(v.bitul_dt))],
     D.isCancelled && ["סיבה", e(GONE_WHY.get(String(v.bitul_nm || "").trim()) || v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
@@ -10419,11 +10419,12 @@ const maybeNew = v => { const f = firstTest({v: {...v, rishum_rishon_dt: "1"}});
 /* a saved car's register (D.primary.key): "ירד מהכביש" is logged only when the car is found in a cancellation register, once.
    Earlier builds read every saved car from the active register and logged a motorcycle, heavy, public, import or inactive car as
    off the road every day: a car that is not in a cancellation register drops those lines */
-const OFF_ROAD = "הרכב ירד מהכביש";
-function regSave(it, key, add){
-  const off = /^cancel/.test(key), had = (it.events || []).some(e => e.k === "status" && e.x === OFF_ROAD);
-  if (!off && had) it.events = it.events.filter(e => !(e.k === "status" && e.x === OFF_ROAD));
-  if (off && it.active === true && !had) add("status", OFF_ROAD);
+const isOffEv = e => e.k === "status" && (e.x === "הרכב ירד מהכביש" || e.x === "המספר הזה בוטל");
+function regSave(it, key, add, v, full){
+  const off = /^cancel/.test(key), had = (it.events || []).some(isOffEv), D = {isCancelled: off, v};
+  if (!off && had) it.events = it.events.filter(e => !isOffEv(e));
+  if (!off) delete it.taxi; else if (full || it.active === true) { if (exTaxi(D)) it.taxi = 1; else delete it.taxi; }
+  if (off && it.active === true && !had) add("status", goneSay(D));
   if (/^inactive/.test(key) && it.reg && !/^(inactive|cancel)/.test(it.reg)) add("status", "הרכב רשום כלא פעיל");
   it.reg = key; it.active = !off;
 }
@@ -10433,7 +10434,7 @@ function regSave(it, key, add){
 const goneStep = (it, here, told) => { if (here) delete it.gone; else it.gone = told ? 1 : it.gone || Date.now(); };
 const goneNow = it => it.gone === 1 || !!it.gone && (it.checked || 0) - it.gone >= RECALL_MISS_GAP;
 // what the lists show of a saved car: when it differs after a check the screen is drawn again
-const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", goneNow(it), it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
+const savedSig = it => JSON.stringify([it.title, it.sub, it.hold || "", goneNow(it), it.recalls, it.recIds, it.tokef, it.mivchan, it.reg, it.active, it.taxi, it.color, it.pend, it.t1, it.fair, (it.events || []).length]);
 /* what only a full read of a car says, kept with the saved one: its name (one the page has mended since stayed old in the list and in the phone's alerts), a
    licence the ministry or the police holds, a recall of the model that its own list does not show yet, the month of its first test, the asked price's range
    and the day it was worked out, the settlement summary for the phone's daily check. D: a lookup that has its main registers */
@@ -10523,7 +10524,7 @@ async function checkSaved(){
           if (!it.ownLast || ownLast >= it.ownLast) { it.owners = ownLast === it.ownLast ? Math.max(it.owners || 0, ownRows.length) : ownRows.length; it.ownLast = ownLast; }
         }
         if (at) {
-          regSave(it, at.key, add); if (it.active) licSave(it, main[0], add);
+          regSave(it, at.key, add, main[0]); if (it.active) licSave(it, main[0], add);
           if (main[0] && !empty(main[0].tzeva_rechev) && !/^\s*לא ידוע/.test(String(main[0].tzeva_rechev))) it.color = String(main[0].tzeva_rechev);
           if (main[0] && !it.ar) { it.ar = keptKey(it.plate) || carKey({make: makeName(main[0]), v: main[0]}); changed = changed || !!artId(it.ar); }
           // a name kept by an older version can carry its maker twice (מזדה MAZDA 3)
@@ -10577,7 +10578,7 @@ function savedSync(D){
   if (!D.recallUnknown) for (const x of recallStep(it, D.recalls)) add("recall", x);
   // the register and the test dates only from a full answer of the registers (a car off the road keeps the last dates, as in the daily check)
   if (!(D.errs || []).some(s => s.role === "main")) goneStep(it, !!D.primary, true);
-  if (D.primary && !(D.errs || []).some(s => s.role === "main")) { regSave(it, D.primary.key, add); if (!D.isCancelled) licSave(it, D.v, add); }
+  if (D.primary && !(D.errs || []).some(s => s.role === "main")) { regSave(it, D.primary.key, add, D.v, true); if (!D.isCancelled) licSave(it, D.v, add); }
   savedFull(it, D);   // the name, the paint, the settlement summary and the range of the asking price, from the same full answer
   if (ev.length) it.events = [...ev, ...(it.events || [])].slice(0, 30);
   if (JSON.stringify(it) !== was) store.set("savedVehicles", list);
@@ -10774,7 +10775,7 @@ function nickForm(){
 const testWords = L => L.k === "bad" ? `${licNm(L)} פג` : L.k !== "ok" ? `לא ברור אם ${licNm(L)} חודש` : L.days === 0 ? `${licNm(L)} מסתיים היום` : L.days === 1 ? `${licNm(L)} מסתיים מחר` : `${L.fee ? "חידוש רישיון" : "טסט"} בעוד ${aheadWord(L.days)}`;
 const testLevel = L => !L ? "ok" : L.k === "bad" ? "bad" : L.k !== "ok" || L.days <= 30 ? "warn" : "ok";
 // a car that is not simply on the road, in the page's words: off it, in no register now, not active, or its licence held by the ministry or the police
-const carState = s => s.active === false ? {lv: "bad", t: "הרכב ירד מהכביש", w: "ירד מהכביש"} : goneNow(s) ? {lv: "warn", t: "הרכב לא מופיע כרגע במאגר הרכבים", w: "לא במאגר הרכבים"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
+const carState = s => s.active === false ? {lv: "bad", t: s.taxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", w: goneW(s.taxi)} : goneNow(s) ? {lv: "warn", t: "הרכב לא מופיע כרגע במאגר הרכבים", w: "לא במאגר הרכבים"} : /^inactive/.test(s.reg || "") ? {lv: "warn", t: "הרכב רשום כלא פעיל", w: "לא פעיל"} : s.hold ? {lv: "warn", t: s.hold, w: s.hold} : null;
 // everything a saved car asks for, the worst first: the level (its dot) and the words of the table's legend
 const carWhy = s => { const st = carState(s), L = licSaved(s), lv = testLevel(L);
   return [st && [st.lv, st.w], s.active !== false && s.recalls > 0 && ["bad", "ריקול"], lv === "bad" && ["bad", L.none ? "רישיון שפג" : "טסט שפג"], lv === "warn" && ["warn", L.k !== "ok" ? `${L.none ? "רישיון" : "טסט"} לא ברור` : L.fee ? "חידוש רישיון קרוב" : "טסט קרוב"], pendOf(s) && ["warn", "ריקול אפשרי"]].filter(Boolean).sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1)); };
@@ -10794,7 +10795,7 @@ const recallsWord = n => n === 1 ? "ריקול פתוח" : `${n} ריקולים 
 const plateTile = (p, more = "") => { const art = carArt(artId(keptKey(p))); return `<span class="tile${art ? " dr" : ""}">${art}<span class="mini-plate"><i></i>${fmtPlate(p)}</span>${more}</span>`; };
 /* the lines under a saved car's name, the urgent first: [level, words]. A plain line (level "") has no dot */
 function carLines(s){
-  const st = carState(s); if (st && st.lv === "bad") return [["bad", "ירד מהכביש לפי המאגר"]];
+  const st = carState(s); if (st && st.lv === "bad") return [["bad", `${st.w} לפי המאגר`]];
   const L = licSaved(s), out = [], rank = {bad: 0, warn: 1, "": 2};
   if (s.recalls > 0) out.push(["bad", recallsWord(s.recalls)]);
   if (st) out.push(["warn", esc(st.t)]);
@@ -10830,7 +10831,7 @@ function carsTable(list){
   store.get("savedVehicles").forEach(s => { const w = carWhy(s)[0]; if (w) why[w[0]].add(w[1]); else if (carUnk(s)) why.unk.add("בלי תשובה על ריקולים"); });
   const rows = list.slice(0, fleetMax()).map(s => {
     const [col, tx] = licCell(licSaved(s), 30), sv = svcLast(s.plate), on = carsSel && carsSel.includes(s.plate), vd = askVerdict(s.ask, fairOf(s)), st = carState(s), lvl = carLevel(s);
-    const third = buy ? `<td data-l="מבוקש">${s.ask ? fmtN(Math.round(s.ask / 1000)) + " אלף" : "—"}${vd ? `<small class="vd" style="display:block;font-weight:500;color:var(--muted)">${esc(vd.s)}</small>` : ""}</td>` : `<td data-l="ריקול" class="${s.recalls > 0 || s.active === false ? "r" : pendOf(s) || carUnk(s) ? "w" : ""}">${s.active === false ? "ירד מהכביש" : s.recalls > 0 ? (s.recalls === 1 ? "פתוח" : `${s.recalls} פתוחים`) : pendOf(s) ? "ייתכן" + pendNew(s) : s.recalls === undefined ? "לא נבדק" : "לא נמצא"}</td>`;
+    const third = buy ? `<td data-l="מבוקש">${s.ask ? fmtN(Math.round(s.ask / 1000)) + " אלף" : "—"}${vd ? `<small class="vd" style="display:block;font-weight:500;color:var(--muted)">${esc(vd.s)}</small>` : ""}</td>` : `<td data-l="ריקול" class="${s.recalls > 0 || s.active === false ? "r" : pendOf(s) || carUnk(s) ? "w" : ""}">${s.active === false ? goneW(s.taxi) : s.recalls > 0 ? (s.recalls === 1 ? "פתוח" : `${s.recalls} פתוחים`) : pendOf(s) ? "ייתכן" + pendNew(s) : s.recalls === undefined ? "לא נבדק" : "לא נמצא"}</td>`;
     return `<tr${on ? ` class="on"` : ""}><td><span class="cr"><span class="dot ${lvl !== "ok" ? lvl : carUnk(s) ? "unk" : "none"}" aria-hidden="true"></span><button type="button" class="lnk" ${carsSel ? `data-pick="${s.plate}" aria-pressed="${!!on}"` : `data-open="${s.plate}"`}>${plateOf(s.plate)}<small style="color:var(--muted)">${esc(s.nick || s.title)}</small>${st && st.lv === "warn" ? `<small class="w">${esc(st.w)}</small>` : ""}</button></span></td><td data-l="טסט" class="${col}">${yy(tx)}</td>${third}<td data-l="טיפול אחרון" class="svl${sv ? "" : " nv"}">${sv ? `${yy(esc(fmtDate(sv.d)))}${sv.km ? `<small>${fmtN(sv.km)} ק״מ</small>` : ""}` : "—"}</td></tr>`;
   }).join("");
   // what the dots say, only for the levels some car is at, in the words of what these cars have
@@ -10909,7 +10910,7 @@ function alertItems(){
   const out = [];
   for (const s of store.get("savedVehicles")) {
     const L = licSaved(s), name = s.nick || s.title;
-    if (s.active === false) { out.push({lv: "bad", s, t: "ירד מהכביש לפי המאגר", b: name, go: "open"}); continue; }
+    if (s.active === false) { out.push({lv: "bad", s, t: `${goneW(s.taxi)} לפי המאגר`, b: name, go: "open"}); continue; }
     if (s.recalls > 0) out.push({lv: "bad", s, k: recallsWord(s.recalls), t: `${recallsWord(s.recalls)} ${/^[\u0590-\u05ff]/.test(s.title) ? "ב" : "ב-"}${s.title}`, b: `${name}. התיקון בדרך כלל ללא עלות אצל היבואן.`, go: "recalls"});
     // stays for months, until the ministry's list has the recall or leaves the car out of it, so it is told here and not counted on the bar
     if (!(s.recalls > 0) && pendOf(s)) out.push({lv: "warn", soft: true, s, t: pendLine(s), b: `${name}. הרשימה לפי מספר רישוי ${pendNew(s) ? "עוד " : ""}לא מראה אם הרכב נכלל. כדאי לבדוק באתר היבואן.`, go: "recalls", g: "פרטים"});
@@ -11395,7 +11396,7 @@ function nickSave(p, v){
   if (current && current.plate === p && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } else refreshView();
 }
 const candFields = D => { const c = recost(D).cost, on = c && c.valueLow; return {fair: on ? [c.valueLow, c.valueHigh] : null, fairAt: on ? ymdOf(new Date(D.fromCache || Date.now())) : undefined}; };
-const newSavedItem = D => ({plate: D.plate, title: D.title, sub: D.sub, at: Date.now(), reg: D.primary ? D.primary.key : undefined, tokef: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.tokef_dt) ? D.v.tokef_dt : "", mivchan: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.mivchan_acharon_dt) ? D.v.mivchan_acharon_dt : "", t1: t1Of(D), recalls: D.recallUnknown ? undefined : D.recalls.length, recIds: D.recallUnknown ? undefined : recallIds(D.recalls), pend: pendKeep(D), hold: D.hold ? D.hold.status : "", checked: D.recallUnknown ? 0 : D.fromCache || Date.now(), next: D.recallUnknown ? Date.now() + 36e5 : 0, owners: D.own.length, ownLast: D.ownMirror ? 0 : D.own.reduce((m, r) => Math.max(m, Number(r.baalut_dt) || 0), 0), active: !D.isCancelled, events: [], stlCar: stlCar(D), color: empty(D.v.tzeva_rechev) ? undefined : String(D.v.tzeva_rechev), ar: carKey(D) || undefined, ...candFields(D)});
+const newSavedItem = D => ({plate: D.plate, title: D.title, sub: D.sub, at: Date.now(), reg: D.primary ? D.primary.key : undefined, tokef: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.tokef_dt) ? D.v.tokef_dt : "", mivchan: !(D.primary && NO_TEST[D.primary.key]) && toDate(D.v.mivchan_acharon_dt) ? D.v.mivchan_acharon_dt : "", t1: t1Of(D), recalls: D.recallUnknown ? undefined : D.recalls.length, recIds: D.recallUnknown ? undefined : recallIds(D.recalls), pend: pendKeep(D), hold: D.hold ? D.hold.status : "", checked: D.recallUnknown ? 0 : D.fromCache || Date.now(), next: D.recallUnknown ? Date.now() + 36e5 : 0, owners: D.own.length, ownLast: D.ownMirror ? 0 : D.own.reduce((m, r) => Math.max(m, Number(r.baalut_dt) || 0), 0), active: !D.isCancelled, taxi: exTaxi(D) ? 1 : undefined, events: [], stlCar: stlCar(D), color: empty(D.v.tzeva_rechev) ? undefined : String(D.v.tzeva_rechev), ar: carKey(D) || undefined, ...candFields(D)});
 function askVerdict(ask, fair){
   if (!ask || !fair) return null;
   const [lo, hi] = fair, r = x => fmtN(Math.round(x / 100) * 100) + " ₪";
@@ -11492,7 +11493,7 @@ function bulkRow(D){
   const back = D.zombie && !D.isCancelled ? "ירד מהכביש וחזר אליו" : "", bad = D.isCancelled || cell[0] === "r" || D.recalls.length > 0 || !!back;
   const pend = maybeWord(D), past = pastWord(D), part = (D.errs || []).some(x => x.role === "main" || /^(owners|tech|public)$/.test(x.key));
   const warn = D.recallUnknown || cell[0] === "w" || !!say || !!pend || !!past || part;
-  return {recallUnknown: !!D.recallUnknown, plate: D.plate, title: D.title, year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, off: !!D.isCancelled, back, say, pend, past, part, status: st[0] ? st[1] : D.primary.status,
+  return {recallUnknown: !!D.recallUnknown, plate: D.plate, title: D.title, year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, off: D.isCancelled ? st[1] : "", back, say, pend, past, part, status: st[0] ? st[1] : D.primary.status,
     test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
 }
 // what needs doing first; inside each level the test that ends first
@@ -11504,7 +11505,7 @@ function bulkTr(r, pdf){
   const why = [r.back, r.say, r.past, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean), more = pdf ? [] : [r.km ? `<span><bdi>${fmtN(r.km)}</bdi> ק״מ</span>` : "", first ? `<span>בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean);
   const car = `${plateOf(r.plate)}<small>${joinIsolated([r.title, r.year], ", ")}</small>${why.length ? `<small class="bk-y">${esc(why.join(", "))}</small>` : ""}${more.length ? `<small class="bk-s">${more.join("")}</small>` : ""}`;
   return `<tr><td><span class="cr"><span class="dot ${r.lvl === 2 ? "bad" : r.lvl === 1 ? "warn" : "none"}" aria-hidden="true"></span>${r.nf || pdf ? `<span class="lnk">${car}</span>` : `<button type="button" class="lnk" data-bulkcar="${r.plate}">${car}</button>`}</span></td>${r.nf ? `<td></td><td></td><td></td><td class="bk-w"></td><td class="bk-w"></td>`
-    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off ? "ירד מהכביש" : d(r.cell[1])}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "—" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
+    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off || d(r.cell[1])}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "—" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
 }
 const bulkTable = (rows, pdf) => `<table class="dtab"><caption class="sr-only">תוצאות הבדיקה</caption><thead><tr><th scope="col">רכב</th><th scope="col">טסט</th><th scope="col">ריקולים</th><th scope="col">יד</th><th scope="col" class="bk-w">ק״מ בטסט האחרון</th><th scope="col" class="bk-w">בעלות ראשונה</th></tr></thead><tbody id="bkRows">${rows.map(r => bulkTr(r, pdf)).join("")}</tbody></table>`;
 /* how many cars are at each level, and what the dots in the table mean: one list for both. A plate the registers do not hold stands apart from one a
@@ -11515,7 +11516,7 @@ function bulkSum(pdf){
   const parts = [["bad", n(2)], ["warn", n(1)], ["ok", n(0)], ["nf", nf + nc]].filter(p => p[1]), all = parts.reduce((s, p) => s + p[1], 0);
   // each level by the reasons its cars have, and no others
   const why = (l, L) => { const t = L.filter(([, f]) => BULK.some(r => !r.nf && r.lvl === l && f(r))).map(x => x[0]); return t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " או " + t[t.length - 1]; };
-  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r"], ["ירידה מהכביש", r => r.off], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
+  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r"], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
   const warn = why(1, [["טסט קרוב", near], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
   return `${all > 1 ? `<span class="bk-bar" aria-hidden="true">${parts.map(([k, c]) => `<i class="${k}" style="flex-grow:${c}"></i>`).join("")}</span>` : ""}<ul class="bk-sum">${li(n(2), "bad", bad)}${li(n(1), "warn", warn)}${li(n(0), "ok", BULK_OK)}${li(nf, "nf", nf === 1 ? "לא נמצא. כדאי לבדוק את המספר" : "לא נמצאו. כדאי לבדוק את המספרים")
     }${li(nc, "nf", `${nc === 1 ? "לא נבדק" : "לא נבדקו"}, ${bulkStopped ? "כי הבדיקה נעצרה" : "כי המאגרים לא ענו"}`, pdf ? "" : `<button type="button" class="tl" data-act="bulkAgain">${bulkStopped ? "המשך הבדיקה" : "ניסיון נוסף"}</button>`)}</ul>`;
