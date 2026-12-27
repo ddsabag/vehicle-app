@@ -11160,8 +11160,12 @@ function renderMarket(M){
   html.push(`<div class="mk-2">${list("יצרנים מובילים", M.makers, "mkMore", mkMake, "יצרנים")}${list("דגמים מובילים", M.models, "mdMore", mkModelName, "דגמים", true)}</div>`);
   const rest = [], own = M.ownership[P.year], fu = M.fuel[P.year], half = [];
   if (M.bodies && Object.keys(M.bodies).length) half.push(`<section><h2 class="qhead">סוג מרכב</h2>${top(M.bodies, 5, k => k)}</section>`);
-  if (fu) {
-    const G = [["בנזין", ["בנזין"]], ["היברידי ופלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"]], ["חשמלי", ["חשמל"]], ["דיזל", ["דיזל"]]], t = Object.values(fu).reduce((a, b) => a + b, 0) || 1;
+  // the drive of the cars delivered in the period, by the catalogue's drive technology (market.mjs, driveName). A file from before 28.12.2026 has only the
+  // registers' fuel by model year, and there a regular hybrid is written as plain petrol: the screen called a third of the new cars petrol cars. It is said so
+  const drs = ["היברידי", "בנזין", "פלאג-אין", "חשמלי", "דיזל"].map(n => [n, sumM((M.drives || {})[n], P.ms)]), dn = drs.reduce((a, r) => a + r[1], 0);
+  if (dn) half.push(`<section><h2 class="qhead">סוג הנעה</h2>${parts(drs.map(([n, x]) => [n, x / dn]))}</section>`);
+  else if (fu) {
+    const G = [["בנזין, כולל היברידי רגיל", ["בנזין"]], ["פלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"]], ["חשמלי", ["חשמל"]], ["דיזל", ["דיזל"]]], t = Object.values(fu).reduce((a, b) => a + b, 0) || 1;
     half.push(`<section><h2 class="qhead">סוג הנעה</h2><p class="note">רכבי שנתון ${P.year}</p>${parts(G.map(([n, ks]) => [n, ks.reduce((a, k) => a + (fu[k] || 0), 0) / t]))}</section>`);
   }
   const OWN = ["פרטי", "ליסינג", "חברה", "השכרה", "סוחר"], pc = x => (x * 100).toFixed(x < .1 ? 1 : 0) + "%";
