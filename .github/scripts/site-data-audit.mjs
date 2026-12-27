@@ -128,14 +128,18 @@ const KM_LIM = (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(
 const endR = x => sp(x).replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
 const nameEq = x => sp(x).replace(/[\s"'׳״]/g, "");   // the quotes and the spaces are typography
 const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a");   // a small importer is a private person: a log line shows the shape of the name only
-// the recall list's description holds 120 characters: one that fills them was cut inside a word, and ends at its last whole word with "…"
+// the recall list's description holds 120 characters: one that fills them was cut inside a word, and ends at its last whole word with "…". One that fills them only with
+// its double spaces (54 of 3,549) keeps its last word and gets the "…" too (CUT2: from the release that has it)
+const STL_ONE = html.includes("new Set(SETTLEMENTS.filter(");   // the page counts the class actions, not our entries (two of them stand in two entries)
+const CUT2 = html.includes('if (all.length < 119) return recAbbr(s) + "…";');
 function recR(x) {
-  let t = sp(x); const full = t.length >= 119;
+  let t = sp(x); const full = t.length >= 119, near = CUT2 && !full && String(x ?? "").length >= 118;
   if (t.includes(SUBC)) t = sp(t.split(SUBC).join(" "));
   t = sp(t.split(/\( ?\)/).map(q => q.trimEnd()).join(""));
   const o = t.indexOf("("), c = t.indexOf(")"), many = ch => t.split(ch).length;
   if (c > -1 && o > c && many("(") === many(")")) t = [...t].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
   t = t.replace(/\s+(?=[.,])/g, "").replace(/([א-ת])(?=\()/g, "$1 ").replace(/\)(?=[א-ת])/g, ") ");
+  if (near && !".!?)".includes(t.slice(-1))) return abbrR(t) + "…";
   if (!full || ".!?)".includes(t.slice(-1))) return abbrR(t);
   const w = t.split(" "), head = w.slice(0, -1).join(" ");
   return abbrR((head.length > 71 ? head : t).replace(/[\s.,;:(-]+$/, "")) + "…";
@@ -869,10 +873,11 @@ function compare(c, X, P) {
     if (!cancelled && buyT && (none || !FX)) check(c, "buyer.no_red_flags", !(none && why.length), none ? "לא עלו דגלים אדומים בנתונים" : "(flags listed)", why.length ? `a flag for: ${why.join(", ")}` : "(either)", `owner="${R.baalut || ""}"`);
     // a disabled parking tag is personal: counted quietly, never printed
     if (!cancelled && buyT && (none || !FX) && X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "buyer.no_red_flags_tag", !(none && (X.sets.tag || []).length > 0), "", "", "", true); }
-  if (EYE && !cancelled && !recUnknown && /לא עלו דגלים אדומים/.test((P.tabs.buy || {}).text || "") && !P.head.ownMirror && ![X.errs.owners, X.errs.tech].some(Boolean)) {
-    const t = sp(P.tabs.buy.text), sh = (t.match(/לא עלו דגלים אדומים בנתונים(?:, אבל (.+?) לא (מופיע(?:ים)?) במאגר ל(רכב|גרור) הזה)?\. זה לא מחליף בדיקה במכון\./) || ["?"]), km = kmMine(R), m = ym(R.moed_aliya_lakvish), tr = isTrailerR(R), L = X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
+  if (EYE && !cancelled && !recUnknown && (LOOK ? !!FC.say : /לא עלו דגלים אדומים/.test((P.tabs.buy || {}).text || "")) && !P.head.ownMirror && ![X.errs.owners, X.errs.tech].some(Boolean)) {
+    const t = sp((P.tabs.buy || {}).text), calm = !LOOK || FC.say === "לא עלה דבר לברר במאגרים שנבדקו";   // the new look: a line of its own under the calm title, and under no other
+    const sh = LOOK ? (FC.notes || []).map(n => n.match(/^(.+?) לא (מופיע(?:ים)?) במאגר ל(רכב|גרור) הזה\.$/)).find(Boolean) || [""] : (t.match(/לא עלו דגלים אדומים בנתונים(?:, אבל (.+?) לא (מופיע(?:ים)?) במאגר ל(רכב|גרור) הזה)?\. זה לא מחליף בדיקה במכון\./) || ["?"]), km = kmMine(R), m = ym(R.moed_aliya_lakvish), tr = isTrailerR(R), L = X.noTest ? null : licMine(R.tokef_dt, R.mivchan_acharon_dt, td);
     const young = !!m && (today.getFullYear() - m.getFullYear()) * 12 + today.getMonth() - m.getMonth() + (today.getDate() - m.getDate()) / 30 < 3, before1 = !!feeMine(R, pubUse, L);
-    const ex = [X.noTest && "תאריכי טסט", !young && !tr && !before1 && !km.km && !km.odd && "ק״מ", !young && !(X.sets.owners || []).some(r => !E(r.baalut)) && "בעלים קודמים"].filter(Boolean), got = sh[0] === "?" ? "?" : (sh[1] || "").replace(/ ו(?=\S+(?: \S+)?$)/, ", ");
+    const ex = !calm ? [] : [X.noTest && "תאריכי טסט", !young && !tr && !before1 && !km.km && !km.odd && "ק״מ", !young && !(X.sets.owners || []).some(r => !E(r.baalut)) && "בעלים קודמים"].filter(Boolean), got = sh[0] === "?" ? "?" : (sh[1] || "").replace(/ ו(?=\S+(?: \S+)?$)/, ", ");
     check(c, "buyer.lacks", got === ex.join(", ") && (!ex.length || sh[2] === (ex.join() === "ק״מ" ? "מופיע" : "מופיעים") && sh[3] === (tr ? "גרור" : "רכב")), got || "(nothing missing)", ex.join(", ") || "(nothing missing)", `km=${R.kilometer_test_aharon ?? ""} owners=${(X.sets.owners || []).length} ${regs}`); }
   // "אפשר להעביר בעלות?" (deep audit 12/2026): what the registers show that stops a transfer is a row to settle (bad or warn: an inactive car, a live
   // public registration), a model recall the per-car list cannot answer is a question (unk), and the summary counts the rows to settle. Every block
@@ -900,7 +905,7 @@ function compare(c, X, P) {
       const maybe = xs.flatMap(b => b.rows).filter(r => /ייתכן ריקול|לא ידוע אם הרכב נכלל/.test(r.t));
       { const KNOWN = [["unk", /^מאגר הריקולים לא ענה עכשיו/], ["warn", /^עם ריקול פתוח משרד התחבורה יכול לחסום/], ["unk", /^ייתכן ריקול(?: חדש)? לדגם\. בודקים באתר היבואן/], ["unk", /^(?:ריקול|\d+ ריקולים) לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל\. בודקים/], ["unk", /^רשימת הריקולים לדגם לא נטענה עכשיו/]],
         off = xs.flatMap(b => b.rows).filter(r => /ריקול/.test(r.t) && !KNOWN.some(([k, re]) => k === r.k && re.test(r.t)));
-        if (!FX) check(c, "recalls.transfer_words", !off.length, off.map(r => `${r.k}:${r.t.slice(0, 60)}`).join(" / ") || "(as they are)", "one of the five sentences on a recall", ""); }
+        if (!FX || LOOK) check(c, "recalls.transfer_words", !off.length, off.map(r => `${r.k}:${r.t.slice(0, 60)}`).join(" / ") || "(as they are)", "one of the five sentences on a recall", ""); }
       if (maybe.length) check(c, "recalls.transfer_possible", maybe.every(r => r.k === "unk"), maybe.map(r => `${r.k}:${r.t.slice(0, 50)}`).join(" / "), "a question to the importer (?), not a thing to settle", "");
       // version B: the closed row says how many, or that nothing was found, and "לא נמצא חסם" is a claim about everything the page knows, as "no red
       // flags" was: never with something the registers show against a transfer, nor when a register that bears on one did not load
@@ -1460,7 +1465,7 @@ function compare(c, X, P) {
         // what the buyer is told to ask: one recall or one of several, and how this maker's recall is looked up (by the plate, by a Tesla's chassis number, or with the importer where
         // there is no page for one car). The button beside it copies what that page takes
         if (EYE2 && hz && knownOpen && !cancelled && P.tabs.buy) { const q = P.tabs.buy.text.match(/האם הרכב נכלל (באחד הריקולים|בריקול)(?: החדשים| החדש)? לדגם(?:, ואם כן, האם תוקן)?\? אפשר לבדוק ([^.]*)\./), mk = String(R.tozeret_nm || ""), vin = /טסלה/.test(mk);
-          const unl = L1.map(t => t.match(/^(?:(\d+) ריקולים|ריקול) לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל/)).filter(Boolean).map(m => N(m[1] || 1))[0] || 0, n = pendN || unl, site = T.includes("בדיקת ריקולים וקמפיינים באתר"), gov = T.includes("חיפוש במאגר הריקולים של משרד התחבורה");
+          const unl = L1.map(t => t.match(/^(?:(\d+) ריקולים|ריקול) לדגם ולשנת הייצור, לא ידוע אם הרכב נכלל/)).filter(Boolean).map(m => N(m[1] || 1))[0] || 0, n = pendN || unl, site = T.includes(LOOK ? "בדיקה באתר " : "בדיקת ריקולים וקמפיינים באתר"), gov = T.includes("חיפוש במאגר הריקולים של משרד התחבורה");
           const byPlate = !vin && !/זיקר/.test(mk) && !gov, where = vin ? "באתר היבואן לפי מספר השלדה" : byPlate ? "באתר היבואן לפי מספר הרישוי" : "מול היבואן", cp = (T.match(/מספר (השלדה|הרישוי) יועתק/) || [])[1] || "";
           if (LOOK) { const A = P.tabs.buy.asks, m1 = A.map(t => t.match(/^הרכב נכלל (באחד הריקולים|בריקול) לדגם\? אם כן, הוא תוקן אצל היבואן\?$/)).find(Boolean), op = A.includes("הריקול הפתוח על הרכב תוקן? אפשר לקבל אישור תיקון מהיבואן?");
             const got = [op && "the open one", m1 && m1[1]].filter(Boolean).join(" + ") || "(no question)", ex = openIds.length ? "the open one" : n ? n > 1 ? "באחד הריקולים" : "בריקול" : "(no question)"; if (n || openIds.length || got !== ex) check(c, "recalls.ask", got === ex, got, ex, `open=${openIds.length} pending=${pendN} of the year with no list=${unl}`); }
@@ -1576,7 +1581,7 @@ function compare(c, X, P) {
       check(c, "settlements.import_line", said, said ? "line shown" : "(none)", "הרכב יובא ביבוא אישי, ולכן לא נבדק מול הסדרי הפשרה", ""); }
     if (list.length) STLS.push(`${c.id} ${sp(R.tozeret_nm)} | ${sp(R.kinuy_mishari)} ${R.degem_nm || ""} | ${y} | ${R.tzeva_rechev || ""} | ${R.sug_delek_nm || ""} | cc=${R.nefach_manoa || ""} => ${list.join(" ; ")}`); }
   // a car off the road for good drives nowhere: no service to plan, no buying steps to point to, no papers to ask a seller for
-  if (KINDS && cancelled) { const t = sp([FC.text, ...["overview", "buy"].flatMap(k => (P.tabs[k] || {cards: []}).cards).map(x => x.text)].join(" ")), off = [["טיפול תקופתי", "a service interval"], ["בשלב הראשון ברשימה", "the buying steps"], ["מבקשים אותו מהמוכר", "a paper to ask for"]].filter(([w]) => t.includes(w)).map(x => x[1]);
+  if (KINDS && cancelled) { const t = sp([FC.text, ...["overview", "buy"].flatMap(k => (P.tabs[k] || {cards: []}).cards).map(x => LOOK ? `${x.title} ${x.text}` : x.text)].join(" ")), off = [["טיפול תקופתי", "a service interval"], ["בשלב הראשון ברשימה", "the buying steps"], ["מבקשים אותו מהמוכר", "a paper to ask for"]].filter(([w]) => t.includes(w)).map(x => x[1]);
     check(c, "status.off_road_lines", !off.length, off.join(", ") || "(none)", "(no line for a car that drives)", regs); }
   // towing: the car's own model row decides, then a row of its year, then the same model name in another year; 0/0 from 2008 is "no towing
   // approved" unless the registration has a hook fitted; the registration's own limits when no model row has any
@@ -1795,7 +1800,7 @@ function compare(c, X, P) {
     if (m && X.cohort != null) { const sh = N(m[1]); check(c, "counts.model_year_active", sh >= X.cohort * 0.85, sh, `>= ~${X.cohort} (active rows with kinuy_mishari="${R.kinuy_mishari}" and year ${y})`, "");
       if (sh > X.cohort * 2.5 + 50) NOTES.push(`${c.id}: "הדגם הזה מול הממוצע" counts ${sh} cars for ${sp(R.kinuy_mishari)} ${y}, of which ${X.cohort} carry this exact model name (variants folded together)`); } }
   // ---- 24.12.2026, from audit-blind.mjs: what stood on the page with nothing held against it
-  const whole = !P.head.lost.some(k => k !== "recall" && k !== "catalog") && !Object.keys(X.errs).length, cardsAll = Object.values(P.tabs).flatMap(t => t.cards), stl = (P.raw || {}).stl || null, stlNow = stl ? stl.to.filter(d => !(new Date(d + "T23:59:59") < now)).length : 0;
+  const whole = !P.head.lost.some(k => k !== "recall" && k !== "catalog") && !Object.keys(X.errs).length, cardsAll = Object.values(P.tabs).flatMap(t => t.cards), stl = (P.raw || {}).stl || null, stlOn = stl ? (stl.all || []).filter(x => !(new Date(x.until + "T23:59:59") < now)) : [], stlNow = STL_ONE ? new Set(stlOn.map(x => (String(x.cond).match(/ת״צ (\d[\d-]+)/) || [])[1] || x.t + x.cond)).size : stlOn.length;   // two entries of one class action, or of the same words, are one settlement
   // a date said again, in the checked rows, the transfer check, the findings, the banner or a note, is the register's own
   { const all = sp([...P.head.banners, ...Object.values(P.tabs).map(t => t.text), (P.head.line || {}).text || ""].join(" ")).replace(/התג הונפק ב-[\d/]+/g, ""), D = "(\\d\\d/\\d\\d/\\d{4})";
     const rep = (field, res, ex, ev) => { const got = [...new Set(res.flatMap(re => [...all.matchAll(new RegExp(re, "g"))].map(m => m[1])))]; if (got.length) check(c, field, got.every(x => x === ex), got.join(" / "), ex || "(no such date)", ev); };
@@ -1803,7 +1808,7 @@ function compare(c, X, P) {
     rep("dates.last_test", ["טסט מ-" + D, "לפי הטסט האחרון, " + D, "טסט אחרון ?" + D], E(R.mivchan_acharon_dt) ? "" : fd(R.mivchan_acharon_dt), `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""}`);
     rep("dates.cancelled", ["בוטל סופית ב-" + D, "ירד מהכביש ?" + D], E(R.bitul_dt) ? "" : fd(R.bitul_dt), `bitul_dt=${R.bitul_dt || ""}`);
     if (X.catMeta) rep("dates.recall_reach", ["שנפתחו? עד " + D], reachTo, "how far the per-car recall list runs");
-    if (stl) { rep("dates.settlements", ["(?:עודכן ב-|נכון ל-)(\\d{1,2}/\\d{4})"], /^\d{4}-\d\d/.test(stl.d) ? `${+stl.d.slice(5, 7)}/${stl.d.slice(0, 4)}` : "10/2026", ""); rep("settlements.checked_count", ["נבדקו? מול (\\d+) הסדרים פעילים"], String(stlNow), `${stl.to.length} in the list`); }
+    if (stl) { rep("dates.settlements", ["(?:עודכן ב-|נכון ל-)(\\d{1,2}/\\d{4})"], /^\d{4}-\d\d/.test(stl.d) ? `${+stl.d.slice(5, 7)}/${stl.d.slice(0, 4)}` : "10/2026", ""); rep("settlements.checked_count", ["נבדקו? מול (\\d+) הסדרים"], String(stlNow), `${stl.to.length} in the list`); }
     // and no date stands on the page that no row of the car, a recall of its maker or a settlement holds
     const on = v => { v = String(v ?? ""); return [...(/^\d{4}-?\d{2}-?\d{2}/.test(v) ? [fd(v)] : []), ...(v.match(/\d\d\/\d\d\/\d{4}/g) || [])]; }, rowsD = [...Object.entries(X.sets).filter(([k]) => k !== "tag").flatMap(([, r]) => r || []), ...((X.catRec || {}).rows || []), ...((X.catRec || {}).x || []), ...(RECALL_LIST || []).filter(r => openIds.includes(String(r.RECALL_ID).trim()))];
     const holds = new Set([...rowsD.flatMap(r => Object.values(r).flatMap(on)), ...(stl ? stl.to.flatMap(on) : []), reachTo, `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`]), lone = [...new Set(all.match(/(?<![\d/])\d\d\/\d\d\/\d{4}/g) || [])].filter(x => !holds.has(x));
@@ -1822,11 +1827,11 @@ function compare(c, X, P) {
       check(c, "buyer.checks_rows", sh.join("|") === ex.join("|"), off.slice(0, off.indexOf("/")).join(" | ") || (sh.length === ex.length ? "(another order)" : "(fewer rows)"), off.slice(off.indexOf("/") + 1).join(" | ") || ex.join(" | "), ""); }
     if (ck && !cancelled && !recUnknown) { const has = ck.items.some(rec); check(c, "recalls.checks_row", has ? recRow.may : !recRow.must, has ? ck.items.filter(rec).join(" | ") : "(no such row)", recRow.must ? "a row that sends to the importer" : recRow.may ? "(either)" : "(no such row)", ""); } }
   // the transfer check's closed row lists what needs settling, what did not answer and what to ask about: each by its subject and its mark
-  if (FX && !cancelled && whole) { const row = cardOf(P, "buy", /^אפשר להעביר בעלות/), b = row && row.xfer[0], ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["recall", /ריקול/]];
+  if (FX && !LOOK && !cancelled && whole) { const row = cardOf(P, "buy", /^אפשר להעביר בעלות/), b = row && row.xfer[0], ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["recall", /ריקול/]];
     if (b) { const id = r => `${r.k} ${hold && r.t.startsWith(hold.status) ? "hold" : (ID.find(([, re]) => re.test(r.t)) || ["?"])[0]}`, sh = b.rows.map(id).filter(x => !/ tag$/.test(x)), rc = sh.includes("unk recall"), lostC = P.head.lost.includes("catalog");
       const ex = [inactive && "bad inactive", !LIC ? "unk test" : LIC.k === "ok" ? "" : `${LIC.k === "bad" ? "bad" : "warn"} test`, hold && "warn hold", recUnknown ? "unk recall" : openIds.length ? "warn recall" : recRow.must || lostC || rc && recRow.may ? "unk recall" : "", imp && "unk import", pubUse && "warn public"].filter(Boolean);
       check(c, "buyer.transfer_rows", sh.join(", ") === ex.join(", "), sh.join(", ") || "(no rows)", ex.join(", ") || "(no rows)", b.rows.filter(r => !/תג/.test(r.t)).map(r => r.t.slice(0, 30)).join(" / ")); } }
-  if (!FX && !cancelled && whole) { const xs = (P.tabs.buy || {cards: []}).cards.flatMap(x => x.xfer || []), ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["lien", /^שעבוד/], ["partners", /^(?:רכב שרשום|כשהרכב רשום) על כמה בעלים/], ["heirs", /^אם הבעלים נפטר/], ["recall", /ריקול/]];
+  if ((!FX || LOOK) && !cancelled && whole) { const xs = (P.tabs.buy || {cards: []}).cards.flatMap(x => x.xfer || []), ID = [["tag", /תג חניה|תגי החניה/], ["inactive", /^הרכב רשום כלא פעיל/], ["test", /^(?:טסט בתוקף|הטסט פג|נמצא טסט|תוקף הטסט|הרישיון (?:בתוקף|פג))/], ["public", /ציבורי/], ["import", /יבוא ה?אישי/], ["lien", /^שעבוד/], ["partners", /^(?:רכב שרשום|כשהרכב רשום) על כמה בעלים/], ["heirs", /^אם הבעלים נפטר/], ["recall", /ריקול/]];
     const id = r => `${r.k} ${hold && r.t.startsWith(hold.status) ? "hold" : (ID.find(([, re]) => re.test(r.t)) || ["?"])[0]}`, gone = P.head.lost.includes("catalog");
     if (xs.length) { const want = (full, rc) => [inactive && "bad inactive", !LIC ? "unk test" : LIC.k === "ok" ? full && "ok test" : `${LIC.k === "bad" ? "bad" : "warn"} test`, hold && "warn hold", recUnknown ? "unk recall" : openIds.length ? "warn recall" : recRow.must || gone || rc && recRow.may ? "unk recall" : "", imp && "unk import", pubUse && "warn public", ...(full ? ["unk lien", "unk partners", !(EYE3 && ownerX) && "unk heirs"] : [])].filter(Boolean).join(", ");
       const off = xs.map(b => { const sh = b.rows.map(id).filter(x => !/ tag$/.test(x)), ex = want(sh.includes("unk lien"), sh.includes("unk recall")); return sh.join(", ") === ex ? null : [sh.join(", ") || "(no rows)", ex || "(no rows)"]; }).filter(Boolean);
