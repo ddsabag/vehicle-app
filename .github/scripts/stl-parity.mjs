@@ -62,6 +62,36 @@ for (const e of items.filter(e => e.cc)) for (const mk of lits(e.mk).slice(0, 2)
     cars.push({make: mk, v: {kinuy_mishari: md, shnat_yitzur: y, sug_delek_nm: "בנזין", nefach_manoa: 1395}, w: {nefah_manoa: cc}});   // the car's own size wins
   }
 }
+// every way through a pattern (a few hundred at most): the names and the type codes a rule itself speaks of, so that each of its branches meets a
+// car, on both sides of its years and engine sizes (27.12.2026: rules by type code, where no name of the catalogue reaches them)
+const MANY = 700;
+const ways = src => {
+  let i = 0; const s = String(src || ""), cut = l => [...new Set(l)].slice(0, MANY), mul = (a, b) => cut(a.flatMap(x => b.map(y => x + y)));
+  const cls = () => { let t = ""; while (s[i] !== "]") t += s[i++]; i++;
+    if (t[0] === "^") return [["Q", "7", "א"].find(c => !t.includes(c))];
+    return [...t.replace(/(.)-(.)/g, "$1$2")]; };
+  const alt = () => { let out = [], seq = [""];
+    while (i < s.length && s[i] !== ")") {
+      let a; const c = s[i++];
+      if (c === "|") { out.push(...seq); seq = [""]; continue; }
+      if (c === "(") { const look = /^\?<?[=!]/.test(s.slice(i)); if (s[i] === "?") i += s[i + 1] === ":" ? 2 : 0; a = alt(); i++; if (look) a = [""]; }
+      else if (c === "[") a = cls();
+      else if (c === "\\") a = [{d: "7", w: "A", b: "", s: " "}[s[i]] ?? s[i]], i++;
+      else a = c === "." ? ["5"] : c === "^" || c === "$" ? [""] : [c];
+      if (s[i] === "?" || s[i] === "*") { i++; a = [...a, ""]; } else if (s[i] === "+") i++;
+      seq = mul(seq, a);
+    }
+    return cut([...out, ...seq]); };
+  return alt().filter(Boolean);
+};
+for (const e of items) for (const a of [{md: e.md, y: e.y}, ...(e.m || [])]) for (const w of ways(a.md)) {
+  const y = a.y || e.y || [2016, 2022], cc = e.cc || [0, 0];
+  for (const [k, [year, size]] of [[y[0] - 1, cc[1]], [y[0], cc[0]], [y[1], cc[1]], [y[1] + 1, cc[0]], [y[1], cc[0] - 1], [y[1], cc[1] + 1], [y[0], undefined]].entries()) {
+    const v = {shnat_yitzur: year, tzeva_rechev: "לבן", sug_delek_nm: "בנזין", ramat_gimur: k % 2 ? "HYBRID" : "TYPE R", tozeret_nm: lits(e.mk)[0] + " סלובקיה", moed_aliya_lakvish: `${year}-7`};
+    cars.push({make: lits(e.mk)[0], v: {...v, kinuy_mishari: k % 2 ? w : "", degem_nm: k % 2 ? "" : w, nefach_manoa: size}});
+    if (k < 3) cars.push({make: lits(e.mk)[0], v: {...v, kinuy_mishari: "X", degem_nm: "-" + w, sug_delek_nm: "דיזל"}, w: {nefah_manoa: size}});
+  }
+}
 // missing fields: no year, no names, nothing but the maker
 for (const [maker, model] of JSON.parse(fs.readFileSync(path.join(ROOT, "models.json"), "utf8")).rows.filter((r, i) => i % 50 === 0)) {
   cars.push({make: maker, v: {kinuy_mishari: model}}, {make: maker, v: {shnat_yitzur: 2020}}, {make: maker, v: {}});
