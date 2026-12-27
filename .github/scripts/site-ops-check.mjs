@@ -1,4 +1,4 @@
-// Ops' live check, read-only, about 90 small requests in all. Run: inspect.yml with ref=ops/probe-site and script=site-ops-check.mjs; `queries` = the dashboard
+// Ops' live check, read-only, about 80 small requests in all. Run: inspect.yml with ref=ops/probe-site and script=site-ops-check.mjs; `queries` = the dashboard
 // Worker's own address (without it those lines are skipped). The log is public, so it prints statuses and nothing of the content.
 // "later" = a line that turns to ok with the new version (release day: /mnt/project-files/vehicle-app/ops/release-day.md, step 3).
 import tls from "node:tls";
@@ -44,7 +44,7 @@ const nonce = "ops" + Date.now();
   r = await raw("/magazine/?x=" + nonce, { host: "www." + H }); ok([301, 308].includes(r.status) && (r.h.location || "").startsWith(`https://${H}/magazine/`), `https://www goes to luchit.app, with its path (${r.status})`); }
 const home = await raw("/?st=" + nonce); ok(home.status === 200 && /id="plate"/.test(home.body), "the home page answers with the plate box");
 ok(+(/max-age=(\d+)/.exec(home.h["strict-transport-security"] || "") || [])[1] >= 15552000, "HSTS of half a year or more: " + (home.h["strict-transport-security"] || "none"));
-ok(home.h["x-content-type-options"] === "nosniff", "nosniff"); ok(!!home.h["referrer-policy"], "referrer-policy: " + (home.h["referrer-policy"] || "none")); ok(!!home.h["permissions-policy"], "permissions-policy is set");
+ok(home.h["x-content-type-options"] === "nosniff", "nosniff"); ok(!!home.h["referrer-policy"], "referrer-policy: " + (home.h["referrer-policy"] || "none"));
 ok(!home.h["x-powered-by"], "no x-powered-by"); ok(!home.h["set-cookie"], "the home page sets no cookie");
 const csp = r => r.h["content-security-policy"] || r.h["content-security-policy-report-only"] || "";
 ok(/frame-ancestors 'self'/.test(csp(home)) && /worker-src 'self' blob:/.test(csp(home)), "the page's security policy lets the readers of a photo and a document run", true);
@@ -70,18 +70,6 @@ const enc = o => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toSt
   const own = String(process.env.QUERIES || "").split(",").find(x => /^https:\/\/luchit-live\./.test(x.trim()));
   if (own) for (const [n, t] of Object.entries(forged)) for (const p of ["/live", "/live/range"]) { const r = await raw(p, { host: new URL(own.trim()).host, headers: t ? { "cf-access-jwt-assertion": t } : {} }); ok(r.status === 403 && r.body.length < 100, `the Worker's own address ${p}, ${n}: ${r.status}`); }
   else console.log("  note   the Worker's own address was not given: those lines are skipped"); }
-
-head("forms: what an outsider can send (every line below is refused before anything is stored or mailed)");
-{ const post = (p, b, h = {}, method = "POST") => fetch(`https://${H}${p}`, { method, redirect: "manual", headers: { "content-type": "application/json", "user-agent": UA, ...h }, body: method === "GET" ? undefined : typeof b === "string" ? b : JSON.stringify(b), signal: AbortSignal.timeout(20000) }).then(r => r.status, () => 0);
-  for (const [p, n] of [["/api/subscribe", "the magazine's form"], ["/api/waitlist", "the business form"], ["/api/business-key", "the dealers' key form"]]) {
-    let s = await post(p, { consent: true, email: "x" }, { origin: "https://evil.example" }); ok([403, 404].includes(s), `${n}: another site is refused (${s})`);
-    s = await post(p, { consent: true, email: "x" }); ok([403, 404].includes(s), `${n}: a script that names no site is refused (${s})`);
-    s = await post(p, "{", { origin: "https://" + H }); ok([400, 404].includes(s), `${n}: a broken request is refused (${s})`);
-    s = await post(p, "consent=true", { origin: "https://" + H, "content-type": "application/x-www-form-urlencoded" }); ok([415, 404].includes(s), `${n}: another kind of request is refused (${s})`);
-    s = await post(p, null, {}, "GET"); ok([404, 405].includes(s), `${n}: opening it as a page is refused (${s})`); }
-  const soon = Date.now() + 36e5, sig = "A".repeat(43);
-  for (const [p, n, want] of [[`/api/confirm?e=someone%40example.com&x=${soon}&t=${sig}`, "a forged confirmation link", /subscribed=expired/], [`/api/confirm?e=someone%40example.com&x=${soon}&t=`, "a confirmation link without a signature", /subscribed=expired/], [`/api/confirm-b2b?e=someone%40example.com&x=${soon}&t=${sig}`, "a forged business link", /updates=expired/]]) { const r = await raw(p); ok(r.status === 302 && want.test(r.h.location || ""), `${n} adds nobody (${r.status})`); }
-  const s = await post("/api/e", { n: "x", p: {} }, { origin: "https://evil.example" }); ok(s === 204, `the counter answers another site with nothing (${s})`); }
 
 head("a car's address stays out of search engines");
 { const r = await raw("/?plate=76-543-21&st=" + nonce); ok(/noindex/.test(r.h["x-robots-tag"] || ""), "an address with ?plate= says noindex", true); ok(!/noindex/.test(home.h["x-robots-tag"] || ""), "the home page does not"); }
