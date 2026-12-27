@@ -49,18 +49,23 @@ const STL_NAME = {SANTAFE: "סנטה פה", ACCENT: "אקסנט", I25: "i25", EL
 // entries whose pattern does not read as a list of names: the words come from the entry's own conditions
 const STL_CARS = {"honda-oil": "סיוויק ו-CR-V טורבו (2017 עד 2021), סיוויק טייפ-R (2022 עד 2023)", "mazda-screen": "מאזדה 3 (2017 עד 2018), ושאר הדגמים (2015 עד 2022) חוץ מ-CX-30 ו-CX-9",
   "vag-tiguan-airbag": "טיגואן אולספייס (2021 עד 2023)", "fiat-500e": "500 חשמלית (2021 עד 2023)"};
-const stlNames = src => { const r = []; for (const tk of String(src || "").replace(/\(\?<?[!=][^)]*\)|\(\?:\^\|\[\^[^\]]*\]\)/g, "").replace(/[()^$]/g, "").split("|")) {
+const stlNames = (src, told) => { const r = []; for (const tk of String(src || "").replace(/\(\?<?[!=][^)]*\)|\(\?:\^\|\[\^[^\]]*\]\)/g, "").replace(/[()^$]/g, "").split("|")) {
+  if (told && tk && !told(tk)) continue;
   const n = tk in STL_NAME ? STL_NAME[tk] : /[א-ת\\.\[\]?*+{}]/.test(tk) ? "" : tk;   // a Hebrew spelling only repeats the Latin one beside it
   if (n && !r.includes(n)) r.push(n); } return r; };
 const heList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " ו" + (/^[A-Za-z0-9]/.test(a[a.length - 1]) ? "-" : "") + a[a.length - 1];
 const yrsOf = y => !y ? "" : y[0] === y[1] ? String(y[0]) : `${y[0]} עד ${y[1]}`;
 // the first line of a settlement's card, "דגמים ושנתונים: טוסון (2015 עד 2020)": the models and model years the entry is about; the years alone when it names no model
 const srcOf = r => r && r.source !== undefined ? r.source : r;
+// An exception is told to a reader only when cars of that name are on the road. The weekly review of the settlements also leaves out a name that is one slip in the register (a Volkswagen van filed
+// as 12CILINDRI, which is a Ferrari): the car page needs it, and a reader of "all the models except 12CILINDRI" does not
+const LIST = JSON.parse(fs.readFileSync("models.json", "utf8")).rows.filter(r => r[10] > 0);
+const onRoad = mk => tk => LIST.some(r => new RegExp(mk).test(r[0]) && new RegExp(tk).test(String(r[1]).toUpperCase().replace(/[^A-Z0-9א-ת]/g, "")));
 export const stlCars = s => {
   const parts = [], sub = s.m && s.m.length ? s.m : [{md: s.md, y: s.y}];
   const text = STL_CARS[s.id] && (s.id !== "mazda-screen" || s.m && s.m.length) ? STL_CARS[s.id] : "";
   if (text) parts.push(text);
-  else for (const a of sub) { const md = srcOf(a.md) || srcOf(s.md), but = md ? [] : stlNames(srcOf(a.not) || srcOf(s.not)), n = md ? heList(stlNames(md)) : but.length ? "כל הדגמים" : "", y = yrsOf(a.y || s.y);
+  else for (const a of sub) { const md = srcOf(a.md) || srcOf(s.md), but = md ? [] : stlNames(srcOf(a.not) || srcOf(s.not), onRoad(srcOf(s.mk))), n = md ? heList(stlNames(md)) : but.length ? "כל הדגמים" : "", y = yrsOf(a.y || s.y);
     if (n) parts.push(n + (y ? ` (${y})` : "") + (but.length ? ` חוץ מ${/^[A-Za-z0-9]/.test(but[0]) ? "-" : ""}${heList(but)}` : "")); }
   const years = parts.length ? "" : yrsOf(s.y);
   return parts.length ? `דגמים${/\d{4}/.test(parts.join(" ")) ? " ושנתונים" : ""}: ${parts.join(", ")}.` : years ? `שנתונים: ${years}.` : "";

@@ -564,6 +564,8 @@ const EYE2 = html.includes("const svcTime = (D, info) =>");
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
+// CHK4: "מה נבדק" has a row for every other warning of the page too, and so have the shared picture and the PDF's cover for a km figure typed wrong (the same evening)
+const CHK4 = html.includes('of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_'), HAS_ROW = t => !(CHK4 && /^הק״מ/.test(t)) && /טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(t);
 const kindOf = t => { t = String(t || ""); return /השכר/.test(t) && !(EYE && t.includes("החכר")) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
 function pool(rows, R, opt = {}) {
   let rs = rows || [];
@@ -1780,7 +1782,8 @@ function compare(c, X, P) {
     if (ck && whole && stl) { const sh = ck.items.map((t, i) => (ck.marks[i] === "ok" ? "✓ " : "! ") + t).filter(t => !rec(t.slice(2)));
       const ex = [cancelled ? "! הרכב ירד מהכביש" : inactive ? "! הרכב רשום כלא פעיל" : hold ? "! " + hold.status : X.primary ? "✓ הרכב פעיל ולא בוטל" : "! הרכב לא מופיע כרגע במאגר הרכבים הפעילים", LIC && (LIC.k === "ok" ? "✓ " : "! ") + licSay(LIC, !!feeMine(R, pubUse, LIC)),
         recUnknown ? "! ריקולים: מידע לא זמין כרגע" : openIds.length ? `! ${openIds.length === 1 ? "ריקול פתוח אחד" : `${openIds.length} ריקולים פתוחים`}` : `✓ לא נמצא ריקול פתוח${thin ? " ברשימה לפי מספר רישוי" : ""}`,
-        (P.head.ownMirror || (X.sets.owners || []).some(r => !E(r.baalut))) && "✓ נבדקה היסטוריית הבעלות", MK.some(k => !E(R[k])) && (MK.some(flag) ? "! נרשמו שינויים ברכב" : "✓ לא נרשמו שינויי מבנה, גפ״מ או צבע"),
+        (P.head.ownMirror || (X.sets.owners || []).some(r => !E(r.baalut))) && "✓ נבדקה היסטוריית הבעלות",
+        ...(CHK4 ? ins.filter(t => !HAS_ROW(t) && FIND_K[1][1].test(t) && !/^הרכב לא (?:פעיל|מופיע כרגע)|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון/.test(t) && !(hold && t === hold.status)).map(t => "! " + t) : []), MK.some(k => !E(R[k])) && (MK.some(flag) ? "! נרשמו שינויים ברכב" : "✓ לא נרשמו שינויי מבנה, גפ״מ או צבע"),
         !cancelled && !imp && (!stl.to.length ? "! הסדרי פשרה: מידע לא זמין כרגע" : st ? "! ייתכן שהרכב נכלל בהסדר פשרה מול היבואן" : "✓ לא נמצא הסדר פשרה מוכר לדגם ולשנתון")].filter(Boolean);
       const off = [...sh.filter(t => !ex.includes(t)), "/", ...ex.filter(t => !sh.includes(t))];
       check(c, "buyer.checks_rows", sh.join("|") === ex.join("|"), off.slice(0, off.indexOf("/")).join(" | ") || (sh.length === ex.length ? "(another order)" : "(fewer rows)"), off.slice(off.indexOf("/") + 1).join(" | ") || ex.join(" | "), ""); }
@@ -1847,7 +1850,7 @@ function compare(c, X, P) {
       if (EYE2) { const on = buy.text.includes("מהדגם הזה, בשנתון הזה, ירדו מהכביש יותר רכבים מהממוצע."), red = G.length > 0 && w[0] < 0; if (on || (P.tabs.overview || {}).ms) check(c, "stats.question", on === red, on ? "asked" : "(not asked)", red ? "asked: more off the road than the average" : "(not asked)", w.join(" ")); } } }
   // the sentence of the picture a check is shared as, and of the PDF's cover, counted here from the findings: an open recall is never left out of it
   if (LOOK) { const f = FC, T0 = "מה עלה בבדיקה", LOST = "חלק מהנתונים לא נטענו כרגע", more = k => k === 1 ? "דבר אחד לברר" : `${k} דברים לברר`, st = (cardOf(P, "recalls", /הסדר פשרה/) || {stl: []}).stl.length, r = recUnknown ? 0 : openIds.length, tagged = (X.sets.tag || []).length > 0 || X.sets.tag === undefined || !!X.errs.tag;
-    const wait = f.tells.some(x => x.line === "warn" || x.k === "warn" && /לדגם$/.test(x.t) && /ריקול/.test(x.t)), flags = f.tells.filter(x => (x.k === "bad" || x.k === "warn") && !x.line && !x.open && !x.fold && !/טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(x.t)).length;
+    const wait = f.tells.some(x => x.line === "warn" || x.k === "warn" && /לדגם$/.test(x.t) && /ריקול/.test(x.t)), flags = f.tells.filter(x => (x.k === "bad" || x.k === "warn") && !x.line && !x.open && !x.fold && !HAS_ROW(x.t)).length;
     const base = (LIC && (LIC.k !== "ok" || LIC.days <= 60) ? 1 : 0) + (r ? 1 : 0) + (wait ? 1 : 0) + (flag("shinui_mivne_ind") || flag("gapam_ind") ? 1 : 0) + flags;
     const say = cover => { const n = base + (cover && !imp ? (st ? 1 : 0) : 0), rest = n - (r ? 1 : 0); if (cancelled) return ["הרכב ירד מהכביש"];
       if (recUnknown || P.head.lost.some(k => k !== "recall" && k !== "catalog") || !n && P.head.lost.includes("catalog")) return [LOST]; if (!n && !cover && st) return [T0];

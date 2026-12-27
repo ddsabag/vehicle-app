@@ -3350,8 +3350,10 @@ const recallThin = D => noModelRecalls(D) || !!D.importKind;
    list, said "הכול תקין" about a car whose own page says it may be in a new recall (audit 24.12.2026). Each is weighed again against the list's reach
    today, so it goes by itself once the list has it. undefined: not known yet */
 const pendKeep = D => D.isCancelled || D.recallUnknown || D.modelRecallsUnknown ? undefined : pendingRecalls(D).map(r => [num(r.RECALL_ID), num(r.SHNAT_RECALL)]);
-const pendOf = s => s.active === false || !s.pend ? 0 : s.pend.filter(([id, y]) => ["fresh", "absent"].includes(recallReach({RECALL_ID: id, SHNAT_RECALL: y}, catMetaV))).length;
-const PEND_LINE = "ייתכן ריקול חדש לדגם";
+const pendReach = s => s.active === false || !s.pend ? [] : s.pend.map(([id, y]) => recallReach({RECALL_ID: id, SHNAT_RECALL: y}, catMetaV)).filter(k => k === "fresh" || k === "absent");
+const pendOf = s => pendReach(s).length;
+const pendNew = s => pendReach(s).every(k => k === "fresh") ? " חדש" : "";   // "new" by the rule of the car's own page (pendingWords): a recall of last year that the list does not hold is not a new one (data, 25.12.2026)
+const pendLine = s => `ייתכן ריקול${pendNew(s)} לדגם`;
 const RECALL_LIST_NOTE = `${REC_RULE} ריקול חדש יותר לדגם מופיע בדף הרכב.`;
 // a screen opened before any car weighs the kept recalls by the list's reach of today: the catalogue's meta is read once, and the screen is drawn again with it
 const askHz = cars => { if (askHz.done || catMetaV || !cars.some(s => (s.pend || []).length)) return; askHz.done = true; catMeta().then(m => { if (m) refreshView(); }).catch(() => {}); };
@@ -3901,19 +3903,39 @@ function syncHist(){
    hand, or a link to luchit.app/#... was pressed while the page is open, and it loads nothing by itself. What the address names is loaded here; read as
    Back, it opened nothing and sent a visitor who had come to the car from another page back to that page (25.12.2026) */
 function addrStep(){
-  const h = location.hash.slice(1), s = document.body.dataset.screen;
+  const h = location.hash.slice(1);
   if (cmpOf(h) || /^(cars|alerts)$/.test(h) || digits(h).length > 4) { try { history.replaceState(null, "", location.pathname + location.hash); } catch {} location.reload(); return; }   // without a ?compare= or ?plate= of before
-  syncHist(); if (inCompare) cmpUrl(); else screenUrl(s === "car" && current && current.plate ? current.plate : /^(cars|alerts)$/.test(s) ? s : "");   // a word that is nothing of ours: the screen stays, with its own address
+  syncHist(); sayUrl();   // a word that is nothing of ours: the screen stays, with its own address
 }
+/* The address says what is on the screen. A Back that only closed a sheet, or led from a tab to the overview, lands on the entry of the home page, whose address is
+   bare: a reload then, or a tab that the phone had put to sleep, opened the home page and not the car or the comparison (26.12.2026) */
+function sayUrl(){
+  const s = document.body.dataset.screen;
+  if (inCompare) cmpUrl(); else if (s === "car" && current && current.plate) screenUrl(current.plate);
+  else if ($("#go").disabled) screenUrl(digits($("#plate").value));   // a check on its way
+  else if (/^(cars|alerts)$/.test(s)) screenUrl(s); else homeUrl();
+}
+/* Back finds each screen where it was left. The place is kept at the press that leaves the screen, by the screen's name. The browser keeps one place
+   only, the home page's (all that is not the home page is one entry), and put it on whatever was come back to: a checked list of 50 cars stood at its
+   top after every car, and a car's overview in its middle. So on the website the place is said once more after the browser said its own (25.12.2026) */
+const PLACE = {}, SCREEN_MARK = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead", sub: "#chead"};   // the mark of each screen: missing while a check, or the message it ended with, stands in its place
+const placeKey = () => { const s = document.body.dataset.screen || ""; return inCompare ? "cmp" : s === "car" && current ? `${current.plate || current.title}|${currentTab}` : s === "sub" ? "sub|" + (($("#chead b") || {}).textContent || "") : s; };
+const placeKeep = () => { const h = SCREEN_MARK[document.body.dataset.screen]; if (!h || $(h)) PLACE[placeKey()] = window.scrollY; };   // not of a check on its way, which stands in the screen's place
+for (const t of ["click", "submit"]) document.addEventListener(t, placeKeep, true);
+/* An answer that comes late must not take over a screen that was opened meanwhile. Until 26.12.2026 the market page, a saved comparison, a model on its way to a comparison
+   and the number of a photo came up by themselves over the car that was being read. Taken at the press, it says later whether the same screen still stands, with no check begun since */
+const stayed = () => { const k = placeKey(), c = current, t = ctrl; return () => k === placeKey() && c === current && t === ctrl; };
+const placeAgain = (y, n = 3) => { window.scrollTo(0, y); if (n) requestAnimationFrame(() => placeAgain(y, n - 1)); };   // three frames: an older Chrome says its own only while it draws the first
 addEventListener("popstate", () => {
   if (!WEB_HIST) return;
+  const y = window.scrollY;
   const shown = ARRIVED.at === entryNow(); ARRIVED.at = "";
   if (shown && !(skipPop && !(history.state || {}).lu)) return;   // the page was only shown again; a step of our own that has already arrived is read below
   if (!skipPop && !history.state && location.hash.length > 1) { addrStep(); return; }
-  if (skipPop) { skipPop = false; syncHist(); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
+  if (skipPop) { skipPop = false; syncHist(); sayUrl(); placeAgain(y); return; }   // the entry under the home page still named the car that was checked from it; a step taken meanwhile gets its entry
   if (atLanding()) { if (history.state && history.state.lu) skipPop = true; history.back(); return; }   // nothing to step back to here: Back goes on to the page before, Forward comes back
   window.appBack();
-  syncHist();
+  syncHist(); sayUrl(); placeAgain(window.scrollY);
 });
 // the recalls tab is there only when there is something to act on (recTab); otherwise the "checked" line above the tabs says so (checkLine)
 // a car marked as the owner's ("הרכב שלי", isMine) shows "תיק הרכב" where any other car shows "קנייה"
@@ -3947,12 +3969,13 @@ async function lookup(raw){
   $("#plate").value = fmtPlate(plate); $("#plate").blur();
   $("#go").disabled = true;
   if (document.body.dataset.screen === "car") setScreen("home");   // a new plate from a car page (shared text, a launcher shortcut): the band shows what is being looked up
+  syncHist();   // on the website the check has its own entry from its first moment: on a slow network Back brings the home page back, and does not leave the site (25.12.2026)
   try { const u = new URL(location.href); u.searchParams.delete("nk"); history.replaceState(history.state, "", u.pathname + u.search + "#" + plate); } catch {}
   out.innerHTML = loadingHtml(plate);
   // a slow ministry server: say so after 5 s instead of leaving a silent bar. Since 1.36 about 1 check in 10 passes 3.5 s and 1 in 25 passes 5 s
   // (GA4, 22-23.10), so 5 s is the line where a check is really slower than usual; it is also the dur bucket edge every version reports
   const t0 = Date.now();
-  const slowT = setTimeout(() => { if (!signal.aborted && $("#skl") && !$("#slowNote")) track("lookup_slow"); if (!signal.aborted && $("#skl") && !$("#slowNote")) out.insertAdjacentHTML("beforeend", `<p class="note" id="slowNote" role="status" style="text-align:center">בודקים, זה לוקח יותר מהרגיל. שרתי משרד התחבורה איטיים כרגע. <button type="button" class="link-btn" id="cancelLook">ביטול</button></p>`); const cb = $("#cancelLook"); if (cb) cb.addEventListener("click", () => { ctrl.abort(); goHome(); }); }, 5000);
+  const slowT = setTimeout(() => { if (!signal.aborted && $("#skl") && !$("#slowNote")) track("lookup_slow"); if (!signal.aborted && $("#skl") && !$("#slowNote")) out.insertAdjacentHTML("beforeend", `<p class="note" id="slowNote" role="status" style="text-align:center">בודקים, זה לוקח יותר מהרגיל. שרתי משרד התחבורה איטיים כרגע. <button type="button" class="link-btn" id="cancelLook">ביטול</button></p>`); const cb = $("#cancelLook"); if (cb) cb.addEventListener("click", () => leaveCheck() || goHome()); }, 5000);
   const side = Promise.race([Promise.all([loadModelStats().catch(() => null), loadService().catch(() => null), loadSettlements()]), new Promise(r => setTimeout(r, 1500))]);
   let D; const hadStats = !!MSTATS;
   try { D = await fetchVehicle(plate, signal, () => {}); }
@@ -3987,7 +4010,7 @@ async function lookup(raw){
   if (fileIntent && D.plate && D.kind !== "model") { fileIntent = false; if (fileOk(D)) openFile(D, "home"); else if (isMine(D)) { currentTab = "file"; renderResult(); } }
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
-  if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
 }
 // What the recall fixes, from the MoT fields: the affected system and the repair method
 // generic words say nothing about what is repaired, so they are left out
@@ -4582,7 +4605,7 @@ async function docExpHeal(){
     const have = docExpAll().slice().sort((a, b) => a.id - b.id);
     if (JSON.stringify(want) === JSON.stringify(have)) return;
     docExpSave(want);
-    if (typeof current !== "undefined" && current) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
+    if (current && !inCompare && document.body.dataset.screen === "car") { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
   } catch {}
 }
 setTimeout(docExpHeal, 1500);
@@ -4717,6 +4740,7 @@ async function docText(rec){
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return {kind: "photo", text: await ocrDigits(c)};
   }
+  listAt();
   const [file] = await Promise.all([sealed(PDFJS_WORKER), loadScript(LIBS.pdfjs)]);
   const lib = window.pdfjsLib, port = pdfPort(file);
   lib.GlobalWorkerOptions.workerPort = port.w;
@@ -5049,6 +5073,17 @@ document.addEventListener("click", ev => {
   if (b.dataset.cfh === "more") cfMore = true; else { cfFilter = b.dataset.cfh; cfMore = false; }
   const el = $("#cfHist"); if (el) el.innerHTML = fileHist(current, cfDocs);
 });
+/* A tab opens at its first line. The row of tabs sticks to the top of the screen, so to the browser it is already in place and scrolling to it did nothing:
+   a press from the middle of one tab landed in the middle of the next (25.12.2026). From below its own place: at once. From above it: a soft scroll, as before.
+   from: where the reader stood at the press, for a short tab in the place of a long one has already moved the page */
+function toTabs(from){
+  const t = $(".tabs"); if (!t) return;
+  const bar = parseFloat(getComputedStyle(t).top) || 0;
+  t.style.position = "static";
+  const to = Math.max(0, window.scrollY + t.getBoundingClientRect().top - bar);
+  t.style.position = "";
+  window.scrollTo({top: to, behavior: from > to ? "auto" : "smooth"});
+}
 /* open the car's file: mark it as the owner's, save it when it is not saved yet, and go to the file tab. from: overview, menu or home */
 function openFile(D, from){
   fileIntent = false;
@@ -5061,8 +5096,7 @@ function openFile(D, from){
   }
   // bought: the car is the owner's now, no longer a candidate with an asking price
   if (from === "bought") { const list = store.get("savedVehicles"), it = list.find(x => x.plate === D.plate); if (it && it.ask) { delete it.ask; store.set("savedVehicles", list); } }
-  currentTab = "file"; renderResult(); focusResult();
-  const t = $(".tabs"); if (t) t.scrollIntoView({block: "start", behavior: "smooth"});
+  const y = window.scrollY; currentTab = "file"; renderResult(); focusResult(); toTabs(y);
   toast("נפתח תיק לרכב. מה שתרשמו נשמר " + KEPT_FILE);
 }
 $("#out").addEventListener("click", ev => {
@@ -5233,7 +5267,7 @@ function checkLine(D, fr){
   const noList = noListRecalls(D);
   // a recall of the production year with no car list: the data cannot say "checked", only the importer can (data truth 11/2026: airbags, timing chain)
   const unl = !pw && !saved && noList.some(r => r.fits === true);
-  const title = pw ? pw.title : unl ? "כדאי לבדוק מול היבואן" : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
+  const title = pw ? pw.title : unl ? `${noList.length === 1 ? "ריקול" : "ריקולים"} לדגם: כדאי לבדוק מול היבואן` : saved ? `בבדיקה מ-${saved}: לא היה ריקול פתוח` : D.modelRecallsUnknown || thin ? "אין ריקול פתוח ברשימה לפי מספר רישוי" : `נבדק: אין ריקול פתוח${stlOn ? " ואין הסדר פשרה" : ""}`;
   // a row that says what the title above it already says keeps its explanation alone (the PDF prints the line opened, and read the same words twice)
   const rows = [], row = (k, t, sub) => rows.push(`<li class="${k}">${ico(k === "ok" ? "check" : "info")}${t === title ? "" : `<b>${esc(t)}</b>`}<span>${esc(sub)}</span></li>`);
   if (saved) row("info", `בבדיקה מ-${saved} לא היה ריקול פתוח לרכב הזה`, D.gone ? "הרכב לא מופיע כרגע במאגרים, ולכן אי אפשר לדעת אם נפתח ריקול מאז" : "משרד התחבורה לא ענה עכשיו, ולכן אי אפשר לדעת אם נפתח ריקול מאז");
@@ -5347,6 +5381,8 @@ function checksCard(D){
   const pr = pendingRecalls(D); if (pr.length) row(false, pendingWords(pr).line);
   const unl = unlistedRecalls(D); if (unl.length) row(false, `${unlistedLine(unl)}: בודקים מול היבואן`);
   if (D.own.length) row(true, "נבדקה היסטוריית הבעלות");
+  // and every other warning of the page (a possible taxi, many hands, high km): until 25.12.2026 the list had ticks alone beside such a finding. The tag is personal and stays where it is told
+  for (const i of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_ROW.test(i.title) && (!i.state || /במאגר הרכב הציבורי/.test(i.title))) row(false, i.title);
   const mods = modsOf(v);
   if (mods) row(!mods.length, mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
@@ -6724,8 +6760,8 @@ function showModelByEngine(y){
 function stepBack(){ mGroup = null; mYear = null; showGroups(); }
 async function pickModel(i, j = 0, at = -1){
   const l = mResults[i]; if (!l) return;
-  const msg = $("#compareMsg"); msg.textContent = `טוענים את ${rowLabel(l[j])} ${l[j].shnat_yitzur || ""}…`;
-  try { const D = await fetchModel(l[j]); D.alts = mMode === "trim" ? mResults.map(x => x[0]) : l; addToCompare(D); }
+  const msg = $("#compareMsg"), still = stayed(); msg.textContent = `טוענים את ${rowLabel(l[j])} ${l[j].shnat_yitzur || ""}…`;
+  try { const D = await fetchModel(l[j]); D.alts = mMode === "trim" ? mResults.map(x => x[0]) : l; if (still()) addToCompare(D); }
   catch (err) { msg.textContent = "הטעינה נכשלה. נסו שוב."; }
 }
 /* Similar models: same body and drive technology, same year, close in power and weight.
@@ -6774,25 +6810,27 @@ async function loadSimilar(D){
 }
 async function addSimilar(i){
   const g = simList[i]; if (!g) return;
-  const btn = document.querySelector(`[data-sim="${i}"] span`); if (btn) btn.textContent = "טוען…";
-  try { const D = await fetchModel(g.alts[0]); D.alts = g.alts; addToCompare(D); }
-  catch { toast("הטעינה נכשלה. נסו שוב."); }
+  const btn = document.querySelector(`[data-sim="${i}"] span`), still = stayed(); if (btn) btn.textContent = "טוען…";
+  try { const D = await fetchModel(g.alts[0]); D.alts = g.alts; if (still()) addToCompare(D); }
+  catch { if (still()) toast("הטעינה נכשלה. נסו שוב."); }
 }
 /* switching trim inside the comparison keeps the column in place */
 async function switchTrim(i, j){
   const D = cmp[i]; if (!D || !D.alts || !D.alts[j]) return;
   if (cmp.some((x, k) => k !== i && x.kind === "model" && x.key === rowKey(D.alts[j]))) { toast("הדגם הזה כבר מופיע בהשוואה"); renderCompare(); return; }
-  try { const N = await fetchModel(D.alts[j]); N.alts = D.alts; cmp[i] = N; renderCompare(); }
-  catch { toast("הטעינה נכשלה. נסו שוב."); }
+  const still = stayed();
+  try { const N = await fetchModel(D.alts[j]), k = cmp.indexOf(D); N.alts = D.alts; if (still() && k >= 0) { cmp[k] = N; renderCompare(); } }
+  catch { if (still()) toast("הטעינה נכשלה. נסו שוב."); }
 }
 async function runCompare(raw){
   const plate = digits(raw).replace(/^0+(?=\d{5})/, "");
   const msg = $("#compareMsg");
   if (plate.length < 5 || plate.length > 8) { msg.textContent = "מספר רישוי צריך להכיל 5 עד 8 ספרות."; return; }
   if (cmp.some(x => x.plate === plate && x.kind !== "fail")) { msg.textContent = "הרכב הזה כבר בהשוואה."; toast("הרכב הזה כבר בהשוואה"); return; }
-  msg.textContent = "מחפשים…";
+  msg.textContent = "מחפשים…"; const still = stayed();
   try {
     const D = await fetchVehicle(plate, timeoutSignal(30000));
+    if (!still()) return;
     if (D.offline) { msg.textContent = navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב." : "מאגרי משרד התחבורה לא עונים כרגע. נסו שוב בעוד כמה דקות."; return; }
     if (D.notFound) { msg.textContent = "לא נמצא רכב עם המספר הזה."; return; }
     addToCompare(D);
@@ -7000,7 +7038,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {} renderCompare(); return; }
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
-  if (b.dataset.tab) { const again = currentTab === b.dataset.tab; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); const t = $(".tabs"); if (t) t.scrollIntoView({block: "start", behavior: "smooth"}); return; }
+  if (b.dataset.tab) { const again = currentTab === b.dataset.tab, y = window.scrollY; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(y); return; }
   const act = b.dataset.act;
   if (act === "share") { shareOne(b.dataset.from || (b.closest(".ch-menu") ? "menu" : "head")); return; }
   if (act === "pdfReport" || act === "bizPdfReport") { closeCarMenu(); sharePdf(current, act === "bizPdfReport"); return; }
@@ -7104,8 +7142,14 @@ const SEALS = {
   [OCR_CORE_SIMD]: "sha384-YM1G+zaWYy9VSRP2C101LCgzh7n3Hqb6OEm9qDoZYgCADsni3nnECskC3WialQB7",
 };
 const sealedFiles = {};
+/* The PDF reader asks a list for its last item with .at(-1), which browsers from before March 2022 do not know (an Android 12 whose browser was never
+   updated, iOS 15.0 to 15.3): it stopped before the first page and the paper's date was never read. Given to the page and to the reader's worker */
+function listAt(){
+  for (const C of [Array, String, Object.getPrototypeOf(Int8Array)])
+    if (!C.prototype.at) Object.defineProperty(C.prototype, "at", {value: function(n){ n = Math.trunc(n) || 0; return this[n < 0 ? n + this.length : n]; }, configurable: true, writable: true});
+}
 const sealed = u => sealedFiles[u] || (sealedFiles[u] = fetch(u, {integrity: SEALS[u]}).then(r => r.ok ? r.blob() : Promise.reject(new Error("load " + u)))
-  .then(b => URL.createObjectURL(new Blob([b], {type: "text/javascript"}))).catch(e => { delete sealedFiles[u]; reportErr("lib_load"); throw e; }));
+  .then(b => URL.createObjectURL(new Blob([u === PDFJS_WORKER ? `(${listAt})();\n` : "", b], {type: "text/javascript"}))).catch(e => { delete sealedFiles[u]; reportErr("lib_load"); throw e; }));
 // the engine's file for this phone, picked the way tesseract.js picks it: with the fast instructions (SIMD) or without
 const simdOk = () => { try { return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); } catch { return false; } };
 async function ocrWorker(){
@@ -7619,7 +7663,7 @@ async function drawShareCard(D, opt = {}){
   return {canvas: c, breaks: []};
 }
 // the findings that already have a row of their own in the picture and on the cover: the licence, recalls, settlements, registered changes
-const LIC_ROW = /טסט|ריקול|הסדר|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון|שינוי מבנה|מערכת גפ״מ/;
+const LIC_ROW = /^(?!הק״מ).*(?:טסט|ריקול|הסדר|הרישיון (?:לא בתוקף|חודש)|חידוש הרישיון|שינוי מבנה|מערכת גפ״מ)/;   // not «הק״מ שנרשם בטסט לא סביר», which has no other row
 /* What a shared car says, one list for the picture, the words sent with it and the cover of the PDF, always in one order: how the car stands in the
    registers (a deposited licence, inactive, a taxi), its licence, open recalls, a recall that may include it, the hands, registered changes, and then
    every other warning of its page. Until 27.12.2026 the picture took the first warning alone and hid the page's word on the hands and on a licence
@@ -7951,6 +7995,7 @@ const PLATE_TEXT = /^(\d{3}-?\d{2}-?\d{3}|\d{2}-?\d{3}-?\d{2})$/;   // the whole
 async function plateFromPhoto(file){
   const btn = $("#camBtn"); btn.setAttribute("aria-busy", "true");
   inMsg("מזהה את המספר בתמונה…");
+  const there = stayed(), typed = $("#plate").value, still = () => there() && $("#plate").value === typed;   // a number typed meanwhile, and a car opened meanwhile, win over the photo
   let worker = null;
   try {
     const [img] = await Promise.all([loadImage(file), loadScript(LIBS.ocr)]);
@@ -7966,12 +8011,13 @@ async function plateFromPhoto(file){
       if (plate) break;
     }
     if (!plate && !guess) [guess] = await read(whole(), "11");
+    if (!still()) { inMsg(""); return; }
     if (!plate && guess) { $("#plate").value = fmtPlate(guess); syncClr(); inMsg(`נראה שהמספר הוא ${fmtPlate(guess)}. אם הוא נכון, לחצו על «בדיקה».`); return; }
     if (!plate) { inMsg("לא הצלחנו לזהות מספר. צלמו את הלוחית מקרוב, ישר ובאור טוב, או הקלידו את המספר."); return; }
     inMsg(`זוהה המספר ${fmtPlate(plate)}. אם הוא לא נכון, תקנו אותו וחפשו שוב.`);
     $("#plate").value = fmtPlate(plate); run(plate);
   } catch (err) {
-    inMsg("זיהוי מתמונה דורש חיבור לאינטרנט. נסו שוב.");
+    inMsg(still() ? "זיהוי מתמונה דורש חיבור לאינטרנט. נסו שוב." : "");
   } finally { btn.removeAttribute("aria-busy"); if (worker) worker.terminate().catch(() => {}); }
 }
 $("#camBtn").addEventListener("click", () => { track("camera_scan"); $("#camFile").value = ""; $("#camFile").click(); });
@@ -8212,7 +8258,7 @@ for (const nm of ["renderResult", "renderCompare", "renderHome"]) {
 /* ---------- screens: the bottom navigation (חיפוש, הרכבים שלי, התראות), the car page's header, "הרכבים שלי" and "התראות" ----------
    view: the tab the user is in; a car opened from "הרכבים שלי" or "התראות" goes back there. body[data-screen] says which screen is
    drawn (home, car, cars, alerts, sub for the tools), and the search band shows only on home and the tools */
-let view = "search", carsFilter = "all", carsSel = null, carsY = 0;
+let view = "search", carsFilter = "all", carsSel = null;
 let openTab = null;   // {p: plate, t: tab}: the tab that car opens on next (an open recall from "התראות" lands on the recalls tab); another car ignores it
 function setScreen(s){ document.body.dataset.screen = s; syncNav(); syncHist(); syncTitle(); }
 function syncNav(){
@@ -8248,7 +8294,7 @@ function navTo(v, opts = {}){
    check on its way, or the message it ended with, which stands in the screen's place: the daily check of the saved cars runs behind, and when it
    ended just then it drew the home page over "אין חיבור לאינטרנט" (23.12.2026). The screen itself is drawn from the store when the user comes back */
 function refreshView(){
-  const s = document.body.dataset.screen, y = window.scrollY, head = {home: "#homeMark", cars: "#carsHead", alerts: "#alertsHead"}[s];
+  const s = document.body.dataset.screen, y = window.scrollY, head = s === "sub" ? "" : SCREEN_MARK[s];
   if (!head || !$(head)) { syncNav(); return; }
   if (s === "home") renderHome(); else if (s === "cars") renderCars(); else renderAlerts();
   window.scrollTo({top: y});
@@ -8259,9 +8305,9 @@ function leaveCar(){
   current = null; currentTab = "overview"; fileIntent = false; addIntent = false; parked = null;
   try { history.replaceState(history.state, "", location.pathname); } catch {}
   if (lb) { renderBulk(); window.scrollTo({top: lb.y}); }
-  else if (view === "cars") { renderCars(); window.scrollTo({top: carsY}); }
-  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: 0}); }
-  else goHome();
+  else if (view === "cars") { renderCars(); window.scrollTo({top: PLACE.cars || 0}); }
+  else if (view === "alerts") { renderAlerts(); window.scrollTo({top: PLACE.alerts || 0}); }
+  else { goHome(); window.scrollTo({top: PLACE.home || 0}); }
 }
 document.getElementById("bnav").addEventListener("click", ev => { const b = ev.target.closest("[data-nav]"); if (b) navTo(b.dataset.nav); });
 document.querySelector("#bnav .bn-brand").addEventListener("click", ev => { ev.preventDefault(); goHome(); });
@@ -8374,7 +8420,7 @@ const recallsWord = n => n === 1 ? "ריקול פתוח" : `${n} ריקולים 
 function carCard(s){
   const L = licSaved(s), sel = carsSel, on = sel && sel.includes(s.plate), hex = paintHex(s.color);
   const st = carState(s), line = (lv, x) => `<span class="cc-strip ${lv}">${ico("alert")}${x}</span>`;
-  const strip = st && st.lv === "bad" ? line("bad", esc(st.t)) : (s.recalls > 0 ? line("bad", `${recallsWord(s.recalls)}. התיקון בדרך כלל ללא עלות אצל היבואן`) : "") + (st ? line("warn", esc(st.t)) : !(s.recalls > 0) && pendOf(s) ? line("warn", PEND_LINE) : "");
+  const strip = st && st.lv === "bad" ? line("bad", esc(st.t)) : (s.recalls > 0 ? line("bad", `${recallsWord(s.recalls)}. התיקון בדרך כלל ללא עלות אצל היבואן`) : "") + (st ? line("warn", esc(st.t)) : !(s.recalls > 0) && pendOf(s) ? line("warn", pendLine(s)) : "");
   const meter = s.ask && s.fair ? priceMeter(s) : L && s.active !== false ? testMeter(L) : "";
   return `<button type="button" class="ccard${on ? " on" : ""}" ${sel ? `data-pick="${s.plate}" aria-pressed="${!!on}"` : `data-open="${s.plate}"`}>
     <span class="cc-top"><span class="mini-plate"><i></i>${fmtPlate(s.plate)}</span>${s.color && !String(s.sub || "").includes(s.color) ? `<span class="cc-col">${hex ? `<i class="pdot" style="background:${hex}"></i>` : ""}${esc(s.color)}</span>` : ""}${sel ? `<span class="cc-chk">${ico("check")}</span>` : `<span class="cc-go">${ico("chev")}</span>`}</span>
@@ -8387,7 +8433,7 @@ function carsTable(list){
   store.get("savedVehicles").forEach(s => { const w = carWhy(s)[0]; lv[w ? w[0] : carUnk(s) ? "unk" : "ok"]++; if (w) why[w[0]].add(w[1]); });
   const rows = list.slice().sort((a, b) => ({bad: 0, warn: 1, ok: 2}[carLevel(a)] - {bad: 0, warn: 1, ok: 2}[carLevel(b)])).slice(0, fleetMax()).map(s => {
     const [col, tx] = licCell(licSaved(s), 30), sv = svcLast(s.plate), on = carsSel && carsSel.includes(s.plate), vd = askVerdict(s.ask, fairOf(s)), st = carState(s), lvl = carLevel(s);
-    const third = buy ? `<td>${s.ask ? fmtN(Math.round(s.ask / 1000)) + " אלף" : "—"}${vd ? `<small class="vd" style="display:block;font-weight:700;color:var(--muted)">${esc(vd.s)}</small>` : ""}</td>` : `<td class="${s.recalls > 0 || s.active === false ? "r" : pendOf(s) || carUnk(s) ? "w" : ""}">${s.active === false ? "ירד מהכביש" : s.recalls > 0 ? (s.recalls === 1 ? "פתוח" : `${s.recalls} פתוחים`) : pendOf(s) ? "ייתכן חדש" : s.recalls === undefined ? "לא נבדק" : "לא נמצא"}</td>`;
+    const third = buy ? `<td>${s.ask ? fmtN(Math.round(s.ask / 1000)) + " אלף" : "—"}${vd ? `<small class="vd" style="display:block;font-weight:700;color:var(--muted)">${esc(vd.s)}</small>` : ""}</td>` : `<td class="${s.recalls > 0 || s.active === false ? "r" : pendOf(s) || carUnk(s) ? "w" : ""}">${s.active === false ? "ירד מהכביש" : s.recalls > 0 ? (s.recalls === 1 ? "פתוח" : `${s.recalls} פתוחים`) : pendOf(s) ? "ייתכן" + pendNew(s) : s.recalls === undefined ? "לא נבדק" : "לא נמצא"}</td>`;
     return `<tr${on ? ` class="on"` : ""}><td><span class="cr"><span class="dot ${lvl === "ok" && carUnk(s) ? "unk" : lvl}" aria-hidden="true"></span><button type="button" class="lnk" ${carsSel ? `data-pick="${s.plate}" aria-pressed="${!!on}"` : `data-open="${s.plate}"`}><b>${fmtPlate(s.plate)}</b><small style="color:var(--muted)">${esc(s.nick || s.title)}</small>${st && st.lv === "warn" ? `<small class="w">${esc(st.w)}</small>` : ""}</button></span></td><td class="${col}">${yy(tx)}</td>${third}<td class="svl">${sv ? `${esc(yy(fmtDate(sv.d)))}${sv.km ? `<small>${fmtN(sv.km)} ק״מ</small>` : ""}` : "—"}</td></tr>`;
   }).join("");
   // the legend names only the levels some car is at: no "0 טסט קרוב"
@@ -8446,13 +8492,13 @@ function checkedLine(all){
   if (failed.length) return `<p class="vh-c">${ico("rotate")}<span>${failed.length < all.length ? again : `נבדקו לאחרונה מול משרד התחבורה ${when}. ${again}`}</span></p>`;
   return `<p class="vh-c">${ico("check")}נבדקו מול משרד התחבורה ${when}</p>`;
 }
-let cmpLoad = 0;
-function compareSaved(plates){
-  track("compare_open", {from: "cars"});
+const compareSaved = plates => { track("compare_open", {from: "cars"}); openSet(plates.map(p => ({plate: p})), renderCars); };
+/* cars of "הרכבים שלי", or a saved comparison: the comparison's screen stands at once, with its skeleton. undo: the screen it was opened from */
+function openSet(items, undo){
   carsSel = null; current = null; cmp = [];
-  const tok = ++cmpLoad, still = () => tok === cmpLoad && !!$(`#out [data-load="${tok}"]`);
-  setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + `<div data-load="${tok}">${cmpSkeleton(Math.min(plates.length, 3))}</div>`; window.scrollTo({top: 0});
-  loadCompareSet(plates.map(p => ({plate: p}))).then(() => { if (still()) { renderCompare(); window.scrollTo({top: 0}); } }).catch(() => { if (still()) { toast("לא הצלחנו לטעון את ההשוואה"); renderCars(); } });
+  setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + cmpSkeleton(Math.min(items.length, 3)); window.scrollTo({top: 0});
+  const still = stayed();
+  loadCompareSet(items).then(n => { if (n !== null) { renderCompare(); window.scrollTo({top: 0}); } }).catch(() => { if (still()) { toast("לא הצלחנו לטעון את ההשוואה"); undo(); } });
 }
 
 /* ---------- "התראות": what needs action now, what changed lately, and what to be alerted about ---------- */
@@ -8465,7 +8511,7 @@ function alertItems(){
     // a state the owner knows of, most often: told here, not counted on the bar (an inactive car whose test date is known to have passed says that instead)
     const st = carState(s); if (st && !(L && L.k === "bad" && !s.hold)) out.push({lv: "warn", soft: true, s, t: st.t, b: `${name}. לפי מאגר משרד התחבורה.`, go: "open", g: "פרטים"});
     // stays for months, until the ministry's list has the recall or leaves the car out of it, so it is told here and not counted on the bar
-    if (!(s.recalls > 0) && pendOf(s)) out.push({lv: "warn", soft: true, s, t: PEND_LINE, b: `${name}. הרשימה לפי מספר רישוי עוד לא מראה אם הרכב נכלל. כדאי לבדוק באתר היבואן.`, go: "recalls", g: "פרטים"});
+    if (!(s.recalls > 0) && pendOf(s)) out.push({lv: "warn", soft: true, s, t: pendLine(s), b: `${name}. הרשימה לפי מספר רישוי ${pendNew(s) ? "עוד " : ""}לא מראה אם הרכב נכלל. כדאי לבדוק באתר היבואן.`, go: "recalls", g: "פרטים"});
     if (L) {
       if (L.k === "bad") out.push({lv: "bad", s, t: testWords(L), b: `${name}. התוקף הסתיים ב-${L.date}.`, go: "open", g: "פרטים"});
       else if (L.k !== "ok") out.push({lv: "warn", s, t: testWords(L), b: name, go: "open", g: "פרטים"});
@@ -8481,7 +8527,7 @@ const savedCalD = s => ({plate: s.plate, title: s.title, kind: "car", v: {tokef_
 function renderAlerts(){
   if (land) setLand(false, false);
   current = null; inCompare = false; view = "alerts"; setScreen("alerts"); screenUrl("alerts");
-  const all = store.get("savedVehicles"), items = alertItems(), html = [];
+  const all = store.get("savedVehicles"), items = renderAlerts.items = alertItems(), html = [];   // kept for the press: the daily check changes the saved cars one by one behind this screen, and a number into a list that is made anew opened another car, or nothing (25.12.2026)
   askHz(all);
   html.push(`<header class="vhead"><h2 class="vh-t" id="alertsHead" tabindex="-1">התראות</h2><p class="vh-s">${!all.length ? "ריקולים וטסט של הרכבים ששמרתם" : alertsSupported() ? "מה דורש פעולה, ועל מה תקבלו התראה לטלפון" : "מה דורש פעולה ברכבים ששמרתם"}</p></header>`);
   if (!all.length) html.push(emptyCard("אין עדיין רכבים לעקוב אחריהם", "bell", "blue", `<p style="margin:0 0 10px">מוסיפים רכב לפי מספר הרישוי שלו, או בכוכב שבראש הדוח של רכב שבודקים, ומכאן רואים ריקול פתוח וטסט שמתקרב${alertsSupported() ? ", ומקבלים התראה לטלפון" : ""}.</p><button type="button" class="link-btn" data-act="addCar">${ico("plus")}הוספת רכב</button>`));
@@ -8528,7 +8574,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.pick) { ev.stopImmediatePropagation(); const p = b.dataset.pick, y = window.scrollY;
     if (!carsSel.includes(p) && carsSel.length >= cmpMax()) { toast(`עד ${cmpMax()} רכבים בהשוואה`); return; }
     carsSel = carsSel.includes(p) ? carsSel.filter(x => x !== p) : [...carsSel, p]; renderCars(); window.scrollTo({top: y}); return; }
-  if (b.dataset.aitem) { ev.stopImmediatePropagation(); const x = alertItems()[+b.dataset.aitem]; if (!x) return;
+  if (b.dataset.aitem) { ev.stopImmediatePropagation(); const x = (renderAlerts.items || [])[+b.dataset.aitem]; if (!x) return;
     track("alert_item", {kind: x.go});
     if (x.go === "cal") { track("calendar_reminder_click", {where: "alerts"}); testReminder(savedCalD(x.s)); }
     else { openTab = x.go === "recalls" ? {p: x.s.plate, t: "recalls"} : null; run(x.s.plate); } return; }
@@ -8537,7 +8583,6 @@ $("#out").addEventListener("click", ev => {
     const m = calSentGet(); m[s.plate] = {d: s.tokef, t: Date.now()}; try { localStorage.setItem("calSent", JSON.stringify(m)); } catch {}
     setTimeout(refreshView, 400); return; }
   if (b.dataset.alerts && document.body.dataset.screen === "alerts") { ev.stopImmediatePropagation(); try { alertsAsk(); } catch {} setTimeout(refreshView, 300); return; }
-  if (b.dataset.open && (document.body.dataset.screen === "cars")) carsY = window.scrollY;
   if (!a) return;
   if (a === "fileHome") { ev.stopImmediatePropagation(); fileIntent = true; addIntent = false; intentAt = Date.now(); window.scrollTo({top: 0, behavior: "smooth"}); $("#plate").focus(); toast("מקלידים את מספר הרישוי של הרכב שלכם, והתיק שלו ייפתח מיד אחרי הבדיקה"); return; }
   // "+" (and "בדיקת רכב" on an empty list) is a new car: an empty plate field with the cursor in it, never the car left on the search tab.
@@ -8754,8 +8799,9 @@ const inc2 = (o, k, n) => { o[k] = (o[k] || 0) + Number(n || 0); };
 async function openMarket(){
   track("market_open");   // the red-team read had no count of market opens (19.11)
   setScreen("sub"); $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>טוען נתוני שוק…</p></div></section>`;
-  try { renderMarket(await loadMarket()); window.scrollTo({top: 0}); }
-  catch { $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>לא הצלחנו לטעון את נתוני השוק כרגע. נסו שוב מאוחר יותר.</p></div></section>`; }
+  const still = stayed();
+  try { const M = await loadMarket(); if (still()) { renderMarket(M); window.scrollTo({top: 0}); } }
+  catch { if (still()) $("#out").innerHTML = toolHead("שוק הרכב") + `<section class="card"><div class="body"><p>לא הצלחנו לטעון את נתוני השוק כרגע. נסו שוב מאוחר יותר.</p></div></section>`; }
 }
 function saveCompare(){
   if (cmp.length < 2) { toast("הוסיפו לפחות שני רכבים"); return; }
@@ -8789,19 +8835,23 @@ const cmpSkeleton = n => `<section class="card blue" aria-busy="true"><div class
    retry button, while the others render in full. Returns the number of vehicles that loaded. */
 const cmpItemId = it => it.plate ? "p:" + it.plate : "m:" + CMP_KEYS.map(k => (it.model || {})[k] ?? "").join("|");
 const cmpEntryId = D => D.kind === "fail" ? cmpItemId(D.item) : D.plate ? "p:" + D.plate : "m:" + CMP_KEYS.map(k => D.v[k] ?? "").join("|");
+/* null: the screen was left while it loaded, or another set was asked for, and the comparison in hand stays as it is */
+let cmpLoad = 0;
 async function loadCompareSet(items, {replace = true, at = null} = {}){
+  const tok = replace ? ++cmpLoad : cmpLoad, still = stayed();
   const seen = new Set(replace ? [] : cmp.filter(D => D.kind !== "fail").map(cmpEntryId)), todo = [];
   for (const it of items) { const id = cmpItemId(it); if (seen.has(id)) { if (!replace) toast("הרכב הזה כבר בהשוואה"); continue; } seen.add(id); todo.push(it); }
   const room = cmpMax() - (replace ? 0 : cmp.length) + (at !== null ? 1 : 0);
   const list = todo.slice(0, Math.max(0, room));
   const settled = await Promise.all([Promise.allSettled(list.map(it => it.plate ? fetchVehicle(it.plate, timeoutSignal(30000)) : fetchModel(it.model, timeoutSignal(30000)))), loadModelStats().catch(() => null)]).then(r => r[0]);
+  if (tok !== cmpLoad || !still()) return null;
   const entries = settled.map((r, i) => {
     const it = list[i], D = r.status === "fulfilled" ? r.value : null;
     if (D && !D.notFound && !D.offline) return D;
     const why = D && D.notFound ? "לא נמצא רכב עם המספר הזה" : navigator.onLine === false ? "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב" : "המאגרים לא ענו בזמן. נסו שוב";
     return {kind: "fail", item: it, plate: it.plate || null, why, retry: !(D && D.notFound), title: it.plate ? fmtPlate(it.plate) : "דגם"};
   });
-  if (replace) cmp = entries; else if (at !== null) cmp.splice(at, 1, ...entries); else cmp.push(...entries);
+  if (replace) cmp = entries; else if (at === null) cmp.push(...entries); else { const i = cmp.indexOf(at); if (i >= 0) cmp.splice(i, 1, ...entries); }   // at: the column that is asked again
   return entries.filter(D => D.kind !== "fail").length;
 }
 async function loadCompareLink(code){
@@ -8816,22 +8866,19 @@ async function loadCompareLink(code){
   items = items.slice(0, cmpMax());
   setScreen("sub"); $("#out").innerHTML = toolHead("השוואת רכבים") + cmpSkeleton(Math.min(items.length, 3));
   try {
-    const ok = await loadCompareSet(items);
+    const ok = await loadCompareSet(items); if (ok === null) return true;   // the visitor went on meanwhile
     if (!ok && !cmp.some(D => D.kind === "fail" && D.retry)) return false;
     renderCompare(); window.scrollTo({top: 0}); return true;
   } catch { return false; }
 }
-async function loadCompare(i){
-  const e = store.get("savedCompares")[i]; if (!e) return;
-  toast("טוען השוואה…");
-  try { await loadCompareSet(e.items.map(it => it.plate ? {plate: it.plate} : {model: it.model})); renderCompare(); window.scrollTo({top: 0}); }
-  catch { toast("לא הצלחנו לטעון את ההשוואה"); }
+function loadCompare(i){
+  const e = store.get("savedCompares")[i]; if (e) openSet(e.items.map(it => it.plate ? {plate: it.plate} : {model: it.model}), goHome);
 }
 async function retryCompare(i){
   const D = cmp[i]; if (!D || D.kind !== "fail") return;
   const b = document.querySelector(`[data-retry-cmp="${i}"]`); if (b) { b.disabled = true; b.textContent = "טוען…"; }
-  try { await loadCompareSet([D.item], {replace: false, at: i}); } catch {}
-  renderCompare();
+  const still = stayed(); try { await loadCompareSet([D.item], {replace: false, at: D}); } catch {}
+  if (still()) renderCompare();
 }
 /* ---------- buying companion (PRO / buyer pack) ---------- */
 const savedItem = p => store.get("savedVehicles").find(x => x.plate === p);
@@ -9030,9 +9077,9 @@ async function runBulk(btn){
   // the list's size in steps, so the lists longer than the free check can be counted ("100+" is 100 to 499: the Worker drops a value with five digits or more)
   const n = !L ? "0" : L <= 10 ? "1-10" : L <= 50 ? "11-50" : L < 100 ? "51-99" : L < 500 ? "100+" : "500+";
   if (!plates.length) { track("bulk_check", {n}); toast("לא מצאנו מספרי רישוי ברשימה"); return; }
-  BULK = []; BULK_D = {}; BULK_ALL = L; BULK_SKIP = skip; btn.disabled = true;
+  const mine = BULK = []; BULK_D = {}; BULK_ALL = L; BULK_SKIP = skip; btn.disabled = true;   // mine: the check goes on while a car of it is read, and stops when another list is asked
   const ac = new AbortController(), queue = plates.map(p => ({p, again: 0, at: 0}));
-  const add = D => { BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
+  const add = D => { if (BULK !== mine) return; BULK.push(bulkRow(D)); if (!D.notFound && !D.offline) BULK_D[D.plate] = D; const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); };
   let miss = 0;   // cars in a row that came out «לא נבדק»
   { const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(true, plates.length); }   // at once: the first car can take a minute when the last minute was busy
   try {
@@ -9040,7 +9087,7 @@ async function runBulk(btn){
     // a car starts only when the last minute leaves room for its requests (dsRoom). A car that came out «לא נבדק» goes once more to the end of the list;
     // after five such cars in a row the ministry is not answering now and the rest are not asked, nor any car when no list answered (down)
     if (down) miss = 5;
-    const worker = async () => { while (queue.length) {
+    const worker = async () => { while (queue.length && BULK === mine) {
       const it = queue.shift();
       if (miss >= 5) { add({plate: it.p, offline: true}); continue; }
       if (it.at > Date.now()) await new Promise(r => setTimeout(r, it.at - Date.now()));
@@ -9054,7 +9101,8 @@ async function runBulk(btn){
       else add(D);
     } };
     await Promise.all([worker(), worker(), worker()]);
-  } finally { DS_PRE.clear(); btn.disabled = false; }
+  } finally { if (BULK === mine) DS_PRE.clear(); btn.disabled = false; }
+  if (BULK !== mine) return;
   const o = $("#bulkOut"); if (o) o.innerHTML = bulkTable(false);
   // and how many came out «לא נבדק», in steps: from a GitHub address 26 of 50 at the old pace, from a home address not known (data thread 21.12)
   const off = BULK.filter(r => r.nf === "לא נבדק").length;
@@ -9171,8 +9219,8 @@ function renderHome(){
     <div class="try"><span>רוצים לראות איך זה נראה?</span><button type="button" class="chip" data-open="${EXAMPLE_PLATE}">נסו לדוגמה <bdi dir="ltr">${fmtPlate(EXAMPLE_PLATE)}</bdi></button></div>
     <ol class="how"><li><b>מקלידים מספר רישוי</b>${window.AndroidApp ? " או מצלמים את הלוחית" : ""}.</li><li><b>מקבלים תמונה מלאה</b> מנתוני משרד התחבורה: ריקולים והסדרי פשרה, טסט, בעלויות ומחיר משוער.</li><li><b>שומרים ומשתפים</b>, ${window.AndroidApp ? "ומקבלים התראה אם נרשם לרכב ריקול, ולפני שהטסט פג." : IS_IOS ? "ומוסיפים ליומן תזכורת לפני שהטסט פג." : "ובאפליקציה מקבלים התראה אם נרשם לרכב ריקול, ולפני שהטסט פג."}</li></ol></section>`);
   const pn = planNotice(); if (pn) html.push(pn);
-  // what needs attention on a saved car opens "התראות", and counts what the bell on "התראות" counts (one item per issue); the cars themselves live in "הרכבים שלי"
-  const items = alertItems(), mine = saved.length === 1 ? "ברכב שלכם" : "ברכבים שלכם";
+  // what needs attention on a saved car opens "התראות", and counts what the bell on "התראות" counts (one item per issue, without the soft ones: they stand there for months); the cars themselves live in "הרכבים שלי"
+  const items = alertItems().filter(x => !x.soft), mine = saved.length === 1 ? "ברכב שלכם" : "ברכבים שלכם";
   if (items.length) html.push(`<button type="button" class="attn${items.some(x => x.lv === "bad") ? "" : " warn"}" data-nav="alerts" data-via="attn"><span class="ai">${ico("alert")}</span><span class="t"><b>${items.length === 1 ? `התראה אחת ${mine}` : `${items.length} התראות ${mine}`}</b><small class="cut">${cutHtml(items.slice(0, 2).map(x => `${x.k || x.t}: ${x.s.nick || x.s.title}`))}</small></span>${ico("chev")}</button>`);
   if ((saved.length || recent.length) && !anyMine()) html.push(`<div class="tlist hfile"><button type="button" class="trow" data-act="fileHome"><i class="tb blue">${ico("car")}</i><span class="t"><b>יש לכם כבר רכב? פתחו לו תיק</b><small>טסט, טיפולים ומסמכים לנסיעה, במקום אחד</small></span>${ico("chev")}</button></div>`);
   // on a wide screen the saved-cars rail beside the page already lists a saved car: its recent chip is hidden there (.inrail), not shown twice
@@ -9193,6 +9241,7 @@ function renderHome(){
   // gets the same two columns as a returning one; below 1000px the rail is not shown and the page is one column
   $("#out").innerHTML = !window.AndroidApp ? `<div class="hmain">${html.join("")}</div>${homeRail(saved)}` : html.join("");
   if (saved.length) checkSaved();
+  if (!window.AndroidApp && innerWidth >= 1000) askHz(saved);   // the rail is on screen, and says of a car what "הרכבים שלי" says of it
   if (!window.AndroidApp) loadMagazine();
 }
 /* the saved cars the rail shows: the ones that need attention first, six at most */
@@ -9204,7 +9253,7 @@ function homeRail(saved){
     if (s.recalls > 0) return ["bad", `${recallsWord(s.recalls)}. התיקון בדרך כלל ללא עלות`];
     if (testLevel(L) !== "ok") return [testLevel(L), testWords(L)];
     if (st) return ["warn", esc(st.t)];
-    if (pendOf(s)) return ["warn", PEND_LINE];
+    if (pendOf(s)) return ["warn", pendLine(s)];
     return ["ok", L ? licLine(L) : esc(s.sub || "")]; };
   const list = railCars(saved);
   // no saved car yet: the panel says how a car gets here. The app card is the site's one place for the app on a wide home page (the line above the
@@ -9231,7 +9280,7 @@ function loadMagazine(){
   }).catch(() => {});
 }
 
-function run(p){ lookup(p).catch(err => {
+function run(p){ placeKeep(); lookup(p).catch(err => {
   reportErr("lookup_failed");
   const net = /HTTP|timeout|Failed to fetch|NetworkError|Load failed|JSON|Unexpected token/i.test(String(err && err.message));
   // a lookup that throws (often while drawing the page) is otherwise missing from every count
@@ -9530,7 +9579,20 @@ $(".brand h1").addEventListener("click", ev => { ev.preventDefault(); goHome(); 
 $("#homeBtn").addEventListener("click", goHome);
 // the checked line above the tabs: opened, calm or amber (checkLine)
 document.addEventListener("toggle", ev => { const d = ev.target; if (d.classList && d.classList.contains("ckl") && d.open) track("check_open", {kind: d.dataset.line}); if (d.dataset && d.dataset.svc && d.open) track("svc_line_open", {role: roleOf(current)}); }, true);
-window.appBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
+/* A check on its way, or the message it ended with, stands in the place of the screen that it was started from: Back stops it and draws that screen again, where it was left.
+   Until 25.12.2026 Back led home from every list, and a car pressed in a checked list on a slow network opened by itself, seconds later, over the home page */
+function leaveCheck(){
+  const s = document.body.dataset.screen, m = SCREEN_MARK[s];
+  if (!m || $(m)) return false;
+  if (ctrl) { ctrl.abort(); ctrl = null; $("#go").disabled = false; }
+  if (inCompare) renderCompare();
+  else if (current) { renderResult(); if (current.plate && current.kind !== "model") try { history.replaceState(history.state, "", location.pathname + "#" + current.plate); } catch {} }   // another number typed over a car that is open
+  else if (s === "sub" && listBack && BULK.length) { listBack = null; renderBulk(); screenUrl(""); }   // the address must not go on naming the car that was given up
+  else if (s === "cars") renderCars(); else if (s === "alerts") renderAlerts(); else goHome();
+  window.scrollTo(0, PLACE[placeKey()] || 0); return true;
+}
+window.appBack = () => { const k = placeKey(), r = oneBack(), to = placeKey(); if (r && to !== k) window.scrollTo(0, PLACE[to] || 0); return r; };
+const oneBack = () => { const dv = document.querySelector(".doc-view"); if (dv) { dv.click(); return true; } { const rs = $("#roadSheet"); if (rs) { rs.remove(); return true; } } if (document.querySelector(".ch-menu")) { closeCarMenu(); return true; } if (!helpSheet.hidden) { helpSheet.hidden = true; return true; } if (!sheet.hidden) { sheet.hidden = true; return true; } if (!$("#compareSheet").hidden) { if (mGroup) stepBack(); else hideCmpSheet(); return true; } if (leaveCheck()) return true; if (inCompare) { closeCompare(); return true; } if (document.body.dataset.screen === "sub") { leaveTool(); return true; } if (document.body.dataset.screen === "cars" && carsSel) { carsSel = null; renderCars(); return true; } if (current && currentTab !== "overview") { currentTab = "overview"; renderResult(); return true; } if (current) { leaveCar(); return true; } if (parked && parked.v !== view) { navTo(parked.v, {via: "back"}); return true; } if (!$("#homeMark")) { goHome(); return true; } return false; };
 
 window.onSharedText = text => {
   dropIntents();
@@ -9694,7 +9756,7 @@ syncSaved(store.get("savedVehicles"));
     if (!n) return;
     track("storage_restored", {n, from: "keep"});
     syncSaved(store.get("savedVehicles")); if (navReady) syncNav();
-    if (typeof current !== "undefined" && current) { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
+    if (current && !inCompare && document.body.dataset.screen === "car") { const y = window.scrollY; renderResult(); window.scrollTo(0, y); } else refreshView();
   }).catch(() => { KEEP.ready = true; });
 })();
 try { if (window.AndroidApp && window.AndroidApp.setAnalytics) window.AndroidApp.setAnalytics(analyticsOn()); } catch {}

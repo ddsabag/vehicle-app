@@ -76,8 +76,8 @@ const govRoute = (r, gov) => {
   if (gov === "slow") return new Promise((ok) => setTimeout(ok, 25000)).then(() => r.abort()).catch(() => {});
   if (/[?&]limit=0\b/.test(u)) return json({ success: true, result: { records: [], total: 120000 } });
   if (gov === "models" && u.includes("142afde2")) { const q = decodeURIComponent(u), got = VERSIONS.filter((v) => q.includes(v.kinuy_mishari)); return json({ success: true, result: { records: got, total: got.length } }); }
-  const m = decodeURIComponent(u).match(/(\d{7,8})/), rec = u.includes("053cea08") && m && RECS[+m[1]];
-  const recs = rec ? [rec] : u.includes("36bf1404") && m && OPEN_RECALLS[+m[1]] || [];
+  const asked = [...new Set((decodeURIComponent(u).match(/\d{7,8}/g) || []).map(Number))];   // one car, or a whole list of them (the list check)
+  const recs = u.includes("053cea08") ? asked.map((p) => RECS[p]).filter(Boolean) : u.includes("36bf1404") ? asked.flatMap((p) => OPEN_RECALLS[p] || []) : [];
   return json({ success: true, result: { records: recs, total: recs.length } });
 };
 const STATES = {
@@ -241,6 +241,10 @@ const check = (which) => async (p, c) => {
 // Back: the app's own handler in the browser, the browser's Back on the web, the phone's Back key on the emulator (c.back)
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
+// the presses that open a car from a list, in this look and in the next one: a car, a row of a checked list, an alert that is a button as a whole; and the check of a list of cars
+const CARS_IN = "#out [data-open], #out [data-bulkcar], #out .ccard[data-aitem]", LISTED = "#bulkOut [data-open], #out [data-bulkcar]";
+const checkList = async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
+  await p.waitForFunction(([sel, k]) => document.querySelectorAll(sel).length === k && !document.querySelector("#bulkOut [role=status]"), [LISTED, MANY.length], { timeout: 20000 }).catch(() => {}); };
 const tapIf = (sel) => async (p) => { const l = p.locator(sel).locator("visible=true").first(); if (await l.count()) await l.click({ timeout: 4000 }); };
 const other = (c) => c.plate === "4444444" ? "1234567" : "4444444";   // a second car for a comparison, not the one the journey is on
 const hand = (to) => async (p, c) => { await p.evaluate((h) => { location.hash = h; }, to(c)); await p.waitForTimeout(250); await p.waitForLoadState("load"); await p.waitForSelector("#chead .mini-plate, #out .msg:not([aria-busy]), #carsHead, #out .cmp-h", { timeout: 9000 }).catch(() => {}); };   // what the address bar does with a changed #
@@ -331,6 +335,52 @@ const JOURNEYS = [
     ["back-to-car", back, isCar()],
     ["arrow", tap("#chead [data-act=back]"), (m) => m.screen === "home" && !m.carOn || `the car's back arrow should lead home, got ${m.screen}`],
   ] },
+  // a tab opens at its first line, also when it is pressed from the middle of another one: the row of tabs sticks to the top, so to the browser it is already in place (25.12.2026)
+  { name: "tab-start", steps: [
+    ["check", check(), isCar()],
+    ...[["from-below", ["specs", "buy", "file"]], ["and-again", ["specs"]]].map(([step, list]) => [step, async (p, c) => {   // a tab once in a step: one press, one event (analytics-flows)
+      c.bad = [];
+      for (const t of list) {
+        const b = p.locator(`.tabs [data-tab=${t}]`); if (!(await b.count())) continue;
+        await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(150); await b.click(); await p.waitForTimeout(600);
+        const r = await p.evaluate(() => { const e = document.querySelector(".tabs"), bar = parseFloat(getComputedStyle(e).top) || 0, y = scrollY; e.style.position = "static"; const at = e.getBoundingClientRect().top + y - bar; e.style.position = ""; return { y: Math.round(y), at: Math.round(Math.max(0, Math.min(at, document.documentElement.scrollHeight - innerHeight))), old: !URL.canParse }; });
+        // Linux's build of the engine of iOS 15.4 loses count of its place when a long page becomes short, and every jump after that, also a plain scrollTo of the test, stops too high. There: not in the tab's middle
+        if (ENGINE === "webkit" && r.old ? r.y > r.at + 3 : Math.abs(r.y - r.at) > 3) c.bad.push(`the tab ${t}, pressed from below, should open at its first line (${r.at}), and the page stands at ${r.y}`);
+      }
+    }, (m, c) => m.screen === "car" ? noneBad(m, c) : `the car should stay, got ${m.screen}`]),
+  ] },
+  // a car opened from the middle of a list, and Back: the list stands where it was left. In the app "התראות" came back at its top, and on the website
+  // every list did, also a checked list of 50 cars, after each car that was opened from it (25.12.2026). A visit for each list: a list that is checked right after
+  // other cars were opened waits for the minute's room at the ministry
+  ...["cars", "alerts", "checked"].map((n) => ({ name: `list-place-${n}`, only: "many", steps: [
+    n === "checked" ? [n, checkList, async (m, c) => { const k = await c.page.locator(LISTED).count(); return m.screen === "sub" && k === MANY.length || `the list of ${MANY.length} cars should be checked, got ${m.screen} with ${k} rows`; }]
+      : [n, nav(n), (m) => m.screen === n || n],
+    [`${n}-open`, async (p, c) => {
+      c.left = await p.evaluate((sel) => { scrollTo(0, 260); const b = [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.top > 100 && r.bottom < innerHeight - 90; }), y = Math.round(scrollY); if (b) b.click(); return b ? y : -1; }, CARS_IN);
+      c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse);   // Linux's build of that engine stops too high (see tab-start)
+      await settle(p);
+    }, (m, c) => c.left < 0 ? `no car to open in the middle of ${n}` : m.screen === "car" || `a car from the middle of ${n}: ${m.screen}`],
+    [`${n}-back`, back, (m, c) => m.screen === (n === "checked" ? "sub" : n) && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left) || `Back should lead to ${n} where it was left (${c.left}), got ${m.screen} at ${m.y}`],
+  ] })),
+  // Back from a check that is still on its way, or from the message that it failed: the screen it was started from comes back, where it was left, and the late
+  // answer opens nothing over it. Until 25.12.2026 Back led home from every list, out of the website from the home page, and a car that was pressed in a checked
+  // list opened by itself seconds
+  // later. The saved cars were read today, so none of them is already in the page's memory, and each screen has a visit of its own for the same reason
+  ...["search", "cars", "alerts", "checked"].map((n) => {
+    const scr = { search: "home", checked: "sub" }[n] || n, stands = (m, c) => m.screen === scr && !m.loading && !m.msg && !m.carOn && (Math.abs(m.y - c.left) < 40 || c.old && m.y < c.left);
+    // each press takes a car that was not pressed yet: the page keeps the answers it already has
+    const press = async (p, c) => { const [y, got] = await p.evaluate(([sel, used]) => { const id = (e) => e.dataset.open || e.dataset.bulkcar || "a" + e.dataset.aitem; scrollTo(0, 160); const b = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && !used.includes(id(e))), y = Math.round(scrollY), got = b && id(b); if (b) b.click(); return [b ? y : -1, got]; }, [CARS_IN, c.used || []]);
+      c.left = y; c.used = [...(c.used || []), got];
+      c.old = ENGINE === "webkit" && await p.evaluate(() => !URL.canParse); };   // as in list-place
+    return { name: `slow-back-${n}`, only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
+      n === "checked" ? [n, checkList, (m) => m.screen === "sub" || n]
+        : [n, nav(n), (m) => m.screen === scr || n],
+      [`${n}-slow`, async (p, c) => { c.net.hold = 1800; await press(p, c); c.mid = await p.waitForSelector("#skl", { state: "attached", timeout: 1500 }).then(() => p.waitForTimeout(500)).then(() => p.evaluate(() => !!document.querySelector("#skl")), () => false); await back(p, c); },
+        (m, c) => c.left >= 0 && c.mid && stands(m, c) || `Back while a car pressed in ${n} is on its way (${c.mid}) should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y}${m.loading ? ", still loading" : ""}`],
+      [`${n}-late`, async (p, c) => { await p.waitForTimeout(3200); c.net.hold = 0; }, (m, c) => stands(m, c) || `the late answer should open nothing over ${n}, got ${m.screen} ${m.carPlate || ""} at ${m.y}`],
+      [`${n}-failed`, async (p, c) => { c.net.gov = "500"; await press(p, c); c.mid = await p.waitForSelector("#out .msg.edge", { timeout: 20000 }).then((e) => e.innerText(), () => ""); c.net.gov = ""; await back(p, c); },
+        (m, c) => /לא עונים כרגע/.test(c.mid) && stands(m, c) || `Back from the message that a check failed ("${String(c.mid).slice(0, 40)}") should bring ${n} back where it was left (${c.left}), got ${m.screen} at ${m.y} "${m.msg.slice(0, 40)}"`],
+    ] }; }),
   // the "+" in "הרכבים שלי": a clean, focused plate field, never the last car
   { name: "plus", steps: [
     ["check", check(), isCar()],
@@ -497,6 +547,24 @@ const JOURNEYS = [
     ["star-off", tap("#chead [data-act=save]"), (m) => !m.starOn && /הוסר/.test(m.snack) || `the star should take the car out and offer ביטול (star ${m.starOn}, snack "${m.snack}")`],
     ["star-on", tap("#chead [data-act=save]"), async (m, c) => { const n = await nickOf(c.page, "4444444"); return m.starOn && /^הרכב של העבודה/.test(n) || `saved again, the car should get its nickname back (star ${m.starOn}, nickname "${n}")`; }],
   ] },
+  // an alert opens the car it shows, also while the daily check of the saved cars changes their list behind it: the press read the list anew by the alert's number,
+  // and opened another car, or nothing (25.12.2026)
+  { name: "alert-press", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), steps: [
+    ["alerts", nav("alerts"), (m) => m.screen === "alerts" || "alerts"],
+    ["press", async (p, c) => { c.want = await p.evaluate(() => { const plate = (e) => e.querySelector(".mini-plate").textContent.replace(/\D/g, ""), L = [...document.querySelectorAll("#out .aitem")].filter((e) => !/יומן/.test(e.querySelector("[data-aitem]").textContent)), last = L[L.length - 1], want = plate(last), first = plate(L[0]);
+        localStorage.setItem("savedVehicles", JSON.stringify(JSON.parse(localStorage.getItem("savedVehicles")).filter((s) => s.plate !== first || first === want))); last.querySelector("[data-aitem]").click(); return want; }); await settle(p); },
+      (m, c) => m.screen === "car" && m.carPlate === c.want || `the alert of ${c.want} should open that car, got ${m.screen} ${m.carPlate || ""}`],
+  ] },
+  // an answer that comes late opens nothing over the screen the visitor went on to. Until 26.12.2026 the market page came up by itself over the home page after a Back, and
+  // a saved comparison over the list or the car that was opened meanwhile
+  { name: "late-answers", only: "many", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedCompares: JSON.stringify([{ name: "שני רכבים", items: [{ plate: "1234567" }, { plate: "4444444" }], at: Date.now() }]), savedVehicles: JSON.stringify(MANY.map((x) => ({ ...x, checked: Date.now() }))) }, steps: [
+    ["market-left", async (p, c) => { await p.route(/\/market\.json/, (r) => new Promise((ok) => setTimeout(ok, 1000)).then(() => r.fallback()).catch(() => {})); await tap("#out [data-act=market]")(p); await p.waitForTimeout(300); c.mid = await p.evaluate(() => document.body.dataset.screen); await back(p, c); await p.waitForTimeout(2600); },
+      (m, c) => c.mid === "sub" && m.screen === "home" && m.home || `the market page that came late should not open over the home page, got ${c.mid}, and then ${m.screen}`],
+    ["market", async (p) => { await tap("#out [data-act=market]")(p); await p.waitForSelector("#out [data-mkmode]", { timeout: 9000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.locator("#out [data-mkmode]").count() > 0 || `the market page should open for someone who waits for it, got ${m.screen}`],
+    ["compare-left", async (p, c) => { await nav("search")(p); c.net.hold = 1200; await tap("#out [data-loadcmp]")(p); await p.waitForTimeout(300); await nav("cars")(p); await p.waitForTimeout(5200); c.net.hold = 0; },
+      (m) => m.screen === "cars" || `a saved comparison that came late should not open over הרכבים שלי, got ${m.screen}`],
+    ["compare", async (p) => { await nav("search")(p); await tap("#out [data-loadcmp]")(p); await p.waitForSelector(".cmp-h ~ .cmp-h, .cmpx", { timeout: 15000 }).catch(() => {}); }, async (m, c) => m.screen === "sub" && await c.page.evaluate(() => cmp.length) === 2 || `a saved comparison should open for someone who waits for it, got ${m.screen}`],
+  ] },
   // the ministry's list by plate holds a car only months after the importer's letter: with nothing urgent the alerts screen never reads as "all fine",
   // and a saved car whose model has a recall that list cannot answer for is told so in amber, uncounted on the bar (audit 24.12.2026)
   { name: "recall-words", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedVehicles: JSON.stringify([{ ...S1, plate: "4444444", title: "מרצדס בנץ GLE", tokef: day(200), checked: Date.now(), pend: [] }]) }, steps: [
@@ -505,6 +573,10 @@ const JOURNEYS = [
       async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול חדש לדגם/.test(t) || `the saved car's card should say in amber that its model may have a new recall, it says "${t}"`; }],
     ["amber-in-alerts", nav("alerts"), async (m, c) => { const [t, bad, badge] = await c.page.evaluate(() => [(document.querySelector("#out .aitem.warn") || {}).textContent || "", document.querySelectorAll("#out .aitem.bad").length, !(document.getElementById("bnBadge") || {hidden: true}).hidden]); return /ייתכן ריקול חדש לדגם/.test(t) && !bad && !badge || `the alerts screen should tell it in amber and not count it on the bar (amber "${t.slice(0, 80)}", red ${bad}, badge ${badge})`; }],
     ["its-recalls", tap("#out .aitem.warn [data-aitem]"), (m) => m.screen === "car" && m.carPlate === "4444444" || `the item should open its car (${m.screen} ${m.carPlate})`],
+    // a recall of last year that the list does not hold is not a new one, and the home page counts what the bell counts (data, 25.12.2026)
+    ["not-new", async (p, c) => { await p.evaluate(() => { catMetaV = { ...(catMetaV || {}), recIn: [1] }; const l = JSON.parse(localStorage.getItem("savedVehicles")); l[0].pend = [[2, new Date().getFullYear() - 1]]; localStorage.setItem("savedVehicles", JSON.stringify(l)); }); await nav("cars")(p, c); },
+      async (m, c) => { const t = await c.page.evaluate(() => (document.querySelector("#out .cc-strip.warn") || {}).textContent || ""); return /ייתכן ריקול לדגם/.test(t) || `a recall of last year should not be called new, the card says "${t}"`; }],
+    ["not-new-home", nav("search"), async (m, c) => { const [card, rail] = await c.page.evaluate(() => [(document.querySelector("#out .attn") || {}).textContent || "", [...document.querySelectorAll(".hrail .hr-row small")].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(" | ")]); return !card && (!rail || /ייתכן ריקול לדגם/.test(rail)) || `the home page should count no alert, and its list should say the same as "הרכבים שלי" (card "${card.slice(0, 80)}", list "${rail}")`; }],
   ] },
   { name: "offline", once: true, steps: [
     ["go-offline", async (p, c) => { c.net.offline = true; await c.ctx.setOffline(true); }, null],
@@ -551,7 +623,7 @@ const JOURNEYS = [
       await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
       // from the car to another page of ours and back. An older Safari then sends a popstate of its own, on the same entry: nobody stepped back, the car stays (25.12.2026)
       await arrive(); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/terms/"; document.body.append(a); a.click(); }); await p.waitForURL(/\/terms\//); await p.goBack(); await settle(p);
-      await p.evaluate(() => dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);
+      await p.evaluate(() => window.__pops || dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);   // the engine of iOS 15.4 has sent its own already
       const on = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (on !== "car overview") c.bad.push(`back from the terms page the car should stand, got ${on}`); else await leaves("after the terms page and back");
       await arrive();
     }, (m, c) => m.screen === "car" && m.carPlate === "4444444" ? noneBad(m, c) : `the link should open 4444444, got ${m.screen} ${m.carPlate}`],
@@ -582,6 +654,18 @@ const JOURNEYS = [
     ["one-left", async (p) => { await p.locator("#out [data-rm]").last().click(); await p.waitForTimeout(150); }, (m, c) => m.screen === "sub" && m.url.endsWith("#" + c.plate) || `a comparison with one car left should have that car's address, got ${m.url}`],
     ["back", back, (m, c) => m.screen === "car" && m.url.endsWith("#" + c.plate) || `Back should return to the car and its address, got ${m.screen} ${m.url}`],
     ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+  ] },
+  // web: the address says what is on the screen also after a Back that only closed a sheet, or led from a tab to the overview. Such a Back lands on the home page's entry: until
+  // 26.12.2026 a reload after it opened the home page, and not the comparison, or הרכבים שלי, that was on the screen
+  { name: "address-back", web: true, once: true, steps: [
+    ["check", check(), isCar()],
+    ["tab", tap(".tabs [data-tab=specs]"), (m) => m.screen === "car" || "specs"],
+    ["tab-back", back, (m, c) => m.screen === "car" && m.tab === "overview" && m.url.endsWith("#" + c.plate) || `Back from a tab should leave the car and its address, got ${m.screen} ${m.tab} ${m.url}`],
+    ["settings", async (p) => { await p.evaluate(() => { document.getElementById("settings").hidden = false; }); await p.waitForTimeout(200); }, (m) => m.sheet === "settings" || "settings"],
+    ["settings-back", back, (m, c) => m.screen === "car" && !m.sheet && m.url.endsWith("#" + c.plate) || `Back from the settings should leave the car and its address, got ${m.screen} ${m.sheet || ""} ${m.url}`],
+    ["reload", async (p) => { await p.reload(); await settle(p); }, isCar()],
+    ["cars", nav("cars"), (m) => m.screen === "cars" && /#cars$/.test(m.url) || `cars ${m.url}`],
+    ["cars-settings", async (p, c) => { await p.evaluate(() => { document.getElementById("settings").hidden = false; }); await p.waitForTimeout(200); await back(p, c); }, (m) => m.screen === "cars" && !m.sheet && /#cars$/.test(m.url) || `Back from the settings should leave הרכבים שלי and its address, got ${m.screen} ${m.sheet || ""} ${m.url}`],
   ] },
   // web: the address changed by hand while לוחית is open (another car's number, a screen of ours, a word that is nothing): what it names opens, and the address
   // says what is on the screen. Until 25.12.2026 the first car stayed, or the home page came, under the other car's number
@@ -766,8 +850,9 @@ async function openCtx(browser, dev, theme, stateName, J) {
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
   // a journey's remote switches (flags branch, flags.json); without J.flags the file is unreachable and every switch is off, as on a failed fetch
   if (J && J.flags) await ctx.route(/raw\.githubusercontent\.com\/ddsabag\/vehicle-app\/flags\/flags\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(J.flags) }));
-  const net = { offline: false };   // a mocked answer would still arrive with the context offline, so the mock stops answering too
-  await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : govRoute(r, J && J.gov)));
+  // a mocked answer would still arrive with the context offline, so the mock stops answering too; hold: a slow line, each answer waits that long; gov: the error journeys' answers, for a part of a journey
+  const net = { offline: false, hold: 0, gov: "" }, answer = (r) => govRoute(r, net.gov || J && J.gov);
+  await ctx.route(/data\.gov\.il/, (r) => (net.offline ? r.abort("internetdisconnected") : net.hold ? new Promise((ok) => setTimeout(ok, net.hold)).then(() => answer(r)).catch(() => {}) : answer(r)));
   // an old browser tool (see --engine webkit above) does not know the serviceWorkers option, so there the page's own call registers nothing
   if (ENGINE === "webkit") await ctx.addInitScript(() => { try { navigator.serviceWorker.register = () => new Promise(() => {}); } catch {} });
   await ctx.addInitScript(({ ls, app, bridge, quiet }) => {
@@ -776,6 +861,7 @@ async function openCtx(browser, dev, theme, stateName, J) {
     // every toast the page shows, for told(): the page clears each one after 2.2 s
     window.__toasts = [];
     document.addEventListener("DOMContentLoaded", () => { const t = document.getElementById("toast"); if (t) new MutationObserver(() => { const s = t.textContent.trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, characterData: true, subtree: true }); });
+    window.__pops = 0; addEventListener("popstate", () => { window.__pops++; });
     window.__fx = 0; const fx = () => { window.__fx++; };
     window.__calls = [];
     if (app) window.AndroidApp = Object.fromEntries(bridge.map((n) => [n, (...a) => { window.__calls.push(n); if (!quiet.includes(n)) fx(); return n === "alertsState" ? "on" : n === "readClipboard" ? "" : n === "systemDark" ? matchMedia("(prefers-color-scheme: dark)").matches : undefined; }]));
@@ -896,7 +982,7 @@ async function runPhoto(browser, dev) {
     // the marks in a cut: runs of columns that hold ink. A sliver of the strip or of the frame touches the edge, a digit does not
     window.marks = (c) => { const pad = 24, w = c.width - pad * 2, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, runs = []; let from = -1; for (let x = 0; x <= c.width; x++) { let k = 0; if (x < c.width) for (let y = 0; y < c.height; y++) if (!d[(y * c.width + x) * 4]) k++; if (k > 1 && from < 0) from = x; if (k <= 1 && from >= 0) { runs.push([from - pad, x - pad]); from = -1; } } const edge = runs.filter(([a, b]) => a < 3 || b > w - 3).length; return { cut: c.cut, digits: runs.length - edge, edge }; };
     scriptCache[LIBS.ocr] = Promise.resolve(); for (const u of [OCR_WORKER, OCR_CORE, OCR_CORE_SIMD]) sealedFiles[u] = Promise.resolve("blob:none");   // the reader is a stand-in, and so are the files it brings
-    window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => ({ data: window.said.length > 1 ? window.said.shift() : window.said[0] }) }) };
+    window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, terminate: async () => {}, recognize: async () => { await new Promise((ok) => setTimeout(ok, window.readMs || 0)); return { data: window.said.length > 1 ? window.said.shift() : window.said[0] }; } }) };
   });
   // the cut of a plate holds its seven digits and two dashes, and nothing of the blue strip or the frame
   for (const [step, light, tilt] of [["by day", 1, 0], ["in the shade", 0.55, 0], ["in the dark", 0.3, 0], ["tilted", 1, 5]]) {
@@ -913,6 +999,12 @@ async function runPhoto(browser, dev) {
     if (got.car !== opens) add("block", "logic", run, step, `a photo (${step}) opened ${got.car || "no car"}, and it should open ${opens || "none"}`);
     if (!opens && f !== (waits || "").replace(/\D/g, "")) add("block", "logic", run, step, `a photo (${step}) left "${got.field}" in the field, and it should leave "${waits || ""}"`);
     if (!opens && !got.msg) add("block", "logic", run, step, `a photo (${step}) opened nothing and says nothing`);
+  }
+  // what was typed, or opened, while the photo was read wins over it (26.12.2026)
+  for (const step of ["typed meanwhile", "went to the saved cars"]) {
+    const got = await page.evaluate(async (step) => { goHome(); window.said = [{ text: "44-444-44", confidence: 93 }]; window.readMs = 500; const blob = await new Promise((ok) => draw(1, 0).toBlob(ok)); let car = null; const was = run; run = (n) => { car = n; };
+      try { const read = plateFromPhoto(new File([blob], "p.png", { type: "image/png" })); await new Promise((ok) => setTimeout(ok, 200)); if (step === "typed meanwhile") $("#plate").value = "55-5"; else renderCars(); await read; } finally { run = was; window.readMs = 0; } return { car, field: $("#plate").value, screen: document.body.dataset.screen, msg: $("#inMsg").textContent }; }, step);
+    if (got.car || got.msg || got.field !== (step === "typed meanwhile" ? "55-5" : "") || got.screen !== (step === "typed meanwhile" ? "home" : "cars")) add("block", "logic", run, step, `a photo that was read after the person ${step} should change nothing: ${JSON.stringify(got)}`);
   }
   await ctx.close();
 }
@@ -967,7 +1059,7 @@ function judgeRun(run, seen, w) {
   }
   // the screen titles of the tabs ("הרכבים שלי", "התראות"): same place and size on both, like the bar
   for (const vw of new Set(seen.map((s) => s.vw))) {
-    const ts = seen.filter((s) => s.vw === vw && s.title && s.title.kind === "vhead" && !s.sheet), ref = ts[0];
+    const ts = seen.filter((s) => s.vw === vw && s.title && s.title.kind === "vhead" && !s.sheet && s.y < 3), ref = ts[0];   // a list come back to in its middle has its title above the screen
     for (const s of ts.slice(1)) if (s.screen !== ref.screen && (Math.abs(s.title.r[1] - ref.title.r[1]) > 2 || s.title.fs !== ref.title.fs || (w < 700 && Math.abs((s.title.r[0] + s.title.r[2]) - (ref.title.r[0] + ref.title.r[2])) > 2)))
       add("warn", "title-moved", run, s.step, `the screen title moves between ${ref.screen} and ${s.screen}: ${JSON.stringify(ref.title.r)} ${ref.title.fs} → ${JSON.stringify(s.title.r)} ${s.title.fs}`);
   }
