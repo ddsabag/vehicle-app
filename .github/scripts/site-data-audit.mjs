@@ -581,6 +581,8 @@ const TAXI_ROW = html.includes("goneW = taxi =>");
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
+// the closed row of a model's recall says first whether the car itself has an open one
+const UNL_SUB = html.includes("אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן") ? "אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן" : "כדאי לבדוק מול היבואן";
 // CHK4: "מה נבדק" has a row for every other warning of the page too, and so have the shared picture and the PDF's cover for a km figure typed wrong (the same evening)
 const CHK4 = html.includes('of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_'), HAS_ROW = t => !(CHK4 && /^הק״מ/.test(t)) && /טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(t);
 const kindOf = t => { t = String(t || ""); return /השכר/.test(t) && !(EYE && t.includes("החכר")) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
@@ -1541,7 +1543,7 @@ function compare(c, X, P) {
     check(c, "recalls.check_line", !!ln === wantLine, ln ? ln.title.slice(0, 50) : "(no line)", wantLine ? "the checked line" : "(no line)", "");
     // (one unlisted recall or more: by the row inside the line, whose number is held against the register above)
     if (LOOK && ln) { const got = !!P.raw && P.raw.stl.to.length > 0, st = ln.state, [b, sub, w] = ln.said, nP = ln.rlist.length, pT = nP === 1 ? /^ריקול(?: חדש)? לדגם$/ : new RegExp(`^${nP} ריקולים(?: חדשים)? לדגם$`), oneUnl = ln.rows.some(r => r.startsWith("info: ריקול אחד משנים קודמות"));
-      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: [oneUnl ? "ריקול לדגם" : "ריקולים לדגם", "כדאי לבדוק מול היבואן", "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
+      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: [oneUnl ? "ריקול לדגם" : "ריקולים לדגם", UNL_SUB, "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
         ok: ["אין ריקול פתוח", got && !imp && !list.length ? "וגם לא הסדר פשרה מוכר" : "ברשימה לפי מספר רישוי", "נבדק"]}[st] || (/^(?:partial|thin)$/.test(st) ? ["אין ריקול פתוח", "ברשימה לפי מספר רישוי", "חלקי"] : ["", "", ""]);
       check(c, "recalls.line_title", [b, sub, w].every((x, i) => ex[i] instanceof RegExp ? ex[i].test(x) : x === ex[i]), `${b} / ${sub} / ${w}`, ex.map(x => x instanceof RegExp ? String(x).slice(1, -1) : x).join(" / "), st); }
     // "checked" is a claim that every check ran on a live answer: never with a part that did not load
