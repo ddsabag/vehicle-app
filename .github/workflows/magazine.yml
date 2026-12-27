@@ -59,7 +59,7 @@ jobs:
     name: ${{ ((github.event.schedule || inputs.schedule) == '30 5 * * 4' || inputs.part == 'data') && 'data-article' || 'article' }}
     if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.part != 'newsletter' && inputs.part != 'ai-test' && inputs.part != 'answers-test') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ ((github.event.schedule || inputs.schedule) == '30 5 * * 4' || inputs.part == 'data') && 10 || 40 }}
+    timeout-minutes: ${{ ((github.event.schedule || inputs.schedule) == '30 5 * * 4' || inputs.part == 'data') && 10 || 45 }}
     env:
       SLOT: ${{ (github.event.schedule || inputs.schedule) }}
       KIND: ${{ ((github.event.schedule || inputs.schedule) == '30 5 * * 4' || inputs.part == 'data') && 'data' || 'monthly' }}
@@ -186,8 +186,20 @@ jobs:
                 && MODEL_ANSWERS_MINUTES=15 timeout 25m node .github/scripts/model-answers.mjs /tmp/model-facts.json .github/model-answers.json model-answers.json \
                 || echo "::warning::model page summaries were not written this month: the pages keep the text they had"
             fi
-            node .github/scripts/pages.mjs
-            paths=(magazine sitemap.xml model brand check guide 404.html)   # everything pages.mjs and landing.mjs write; brand and check pages link to model pages that come and go
+            MODEL_NAMES=/tmp/model-names.json node .github/scripts/pages.mjs
+            # the model pages against counts that go another way (model-count.mjs; about three minutes). A page that moved away from the ministry's own
+            # count, or a new name that is on no page, is a quiet line for the SEO thread in the morning triage. It never holds the article
+            rm -f /tmp/model-count.txt
+            if ! timeout 12m node .github/scripts/model-count.mjs /tmp/model-names.json analytics/model-count.json /tmp/model-count.txt; then
+              echo "::warning::the model pages were not counted against the ministry this month"
+              git checkout -q -- analytics/model-count.json || true
+              echo "ספירת דפי הדגמים מול משרד התחבורה לא רצה החודש" > /tmp/model-count.txt
+            fi
+            if [ -s /tmp/model-count.txt ]; then
+              cat /tmp/model-count.txt
+              timeout 45 node .github/scripts/alert.mjs send summary "seo:count:$(date -u +%Y-%m)" --today none --plain --link "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --text "$(cat /tmp/model-count.txt)" >/dev/null 2>&1 || true
+            fi
+            paths=(magazine sitemap.xml model brand check guide 404.html analytics/model-count.json)   # everything pages.mjs and landing.mjs write; brand and check pages link to model pages that come and go
             [ -e model-answers.json ] && paths+=(model-answers.json)
             if [ -z "$(git status --porcelain "${paths[@]}")" ]; then echo "nothing new"; exit 0; fi
             # the newest monthly article (slug YYYY-MM): on a day a data article also came out, that one can share the date and sort first

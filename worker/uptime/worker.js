@@ -24,7 +24,7 @@ const UP = { probe: 10000, retry: 5000, hb: 5000, stale: 28 * 36e5, remind: 24 *
 // 30 days, so a full GitHub stop is told about a day sooner (weekend audit W1-07)
 const TRIAL = "🧪 (מצב ניסיון) ";
 const WHY = { timeout: "האתר לא ענה בזמן", net: "תקלת רשת בדרך לאתר", marker: "הדף נטען אבל בלי תיבת המספר", redirect: "הפניה לא צפויה" };   // else "השרת החזיר קוד <status>"
-const MAIL_CLS = { privacy: "פרטיות או מחיקה", crash: "תקלה באפליקציה" };
+const MAIL_CLS = { legal: "מכתב משפטי (לא לענות)", privacy: "פרטיות או מחיקה", crash: "תקלה באפליקציה" };
 // the shared message shape of .github/scripts/tg-text.mjs (a Worker is one file, so the few lines it needs are copied): classification line, short text, what to do
 const TAG = { down: "<b>🔴 דחוף · אתר</b>", back: "<b>✅ בוצע · אתר</b>", mail: "<b>🟠 לטיפול היום · מייל</b>", gh: "<b>🟠 לטיפול היום · בוטים</b>", info: "<b>🔵 לידיעה · בוטים</b>" };
 const TODO = { down: '👉 מה לעשות: לפתוח את luchit.app בטלפון, ברשת סלולרית. אם גם שם הוא לא נפתח, לכתוב בשרשור "תפעול, בוטים ומייל". אם הוא נפתח, כנראה תקלה רגעית, וההודעה הבאה תגיד שהוא חזר.',

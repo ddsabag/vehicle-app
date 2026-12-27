@@ -2,6 +2,7 @@
 // "פרסום אוטונומי"): it leaves magazine/posts.json (so the home, magazine/feed.json and the next rebuilds no longer show it), its URL stays as
 // a short "הכתבה הוסרה" page with noindex (a link already shared still opens, and search engines drop it), it leaves sitemap.xml, its
 // launches.json row (if any) is held with the reason "unpublished", and magazine/removed.json keeps a line about it. Nothing is deleted.
+// The model pages that name the article are built again after it (pages.mjs, a step of the workflow).
 // No Cloudflare Worker is touched. A correction is not an unpublish: set "updated" (YYYY-MM-DD) on the post in posts.json and rebuild
 // (magazine.mjs --rebuild-all): the byline then shows "עודכן ב-<date>" and the Article's dateModified follows.
 // run: node .github/scripts/magazine-unpublish.mjs <slug>
@@ -11,7 +12,7 @@ import {load, save} from "./launch-detect.mjs";
 
 export function removedPage(slug) {
   const url = `${SITE}magazine/${slug}/`;
-  return `${head("הכתבה הוסרה | לוחית", "הכתבה הזו הוסרה ממגזין לוחית. כל הכתבות של המגזין נמצאות בעמוד המגזין.", url, "website").replace("<head>", '<head><meta name="robots" content="noindex">')}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
+  return `${head("הכתבה הוסרה | לוחית", "הכתבה הזו הוסרה ממגזין לוחית. כל הכתבות של המגזין נמצאות בעמוד המגזין.", url, "website").replace(/<meta name="robots"[^>]*>/, "").replace("<head>", '<head><meta name="robots" content="noindex">')}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}magazine/">מגזין</a></p>
 <h1>הכתבה הוסרה</h1><p>הכתבה שהייתה בכתובת הזו הוסרה מהמגזין.</p><p><a href="${SITE}magazine/">לכל הכתבות במגזין</a></p>${foot}`;
 }
 

@@ -8,10 +8,10 @@ const THEME = themeCss(), FACES = fontFaces({only: ["Assistant 800", "IBM Plex M
 import {brandLabel, makeOf, BRAND_ALT} from "./brands.mjs";
 import {buildLanding, brandPage, stlUnique, stlYearsFor} from "./landing.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
-import {REC_RULE, recRate, STL_WHO, dmy} from "./page-words.mjs";
+import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, oneLine, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
-import {homeOf, follows, OLDER, NOISE, normModel} from "./model-versions.mjs";
+import {FIRST, homeOf, follows, OLDER, NOISE, normModel, offRate} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 import {fewPrices} from "./price-guard.mjs";
 const DATES = datesBefore();   // before the first page is written
@@ -89,10 +89,7 @@ const foldModel = (make, model) => { const label = brandLabel(make), home = home
   const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
   if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return [make, model];
   return [make, KEEP[slugBase(pre)] ? pre : bare]; };
-// the pages count from model year 2000 on. The registers of cancelled cars hold no model name for 60% of the cars of 1996 and 15% of those of 1998, and write many of the
-// others by hand in Hebrew, so for those years no page can say how many cars of a model are off the road. Of the cars on the road today 0.2% are older.
-// The recalls of the older cars stay on the page (the airbags of the Grand Vitara of 1998)
-const FIRST = 2000;
+// the pages count from model year FIRST on (model-versions.mjs says why). The recalls of the older cars stay on the page (the airbags of the Grand Vitara of 1998)
 const g = new Map(), base = loadNames().base;
 for (const [key, v] of Object.entries(ms.m)) {
   const [cd, raw] = key.split("|"), own = normModel(raw), [make, model] = foldModel(makerName(v.name), own);
@@ -218,14 +215,14 @@ for (const m of models) {
   const cr = catRows(m), bodies = bodiesOf(m);
   const lo = rows[0].yr, hi = rows[rows.length - 1].yr, heb = HEBN[hebKey(m.model)], hebName = heb && (heb.startsWith("מאזדה") ? `מזדה ${heb.slice(6)}` : `${m.label} ${heb}`), name = hebName ? `${hebName} (${m.disp})` : withBrand(m);
   const yrs = lo === hi ? `בשנתון ${lo}` : `בשנתונים ${lo} עד ${hi}`;
-  const url = `${SITE}model/${slugOf(m)}/`, title0 = `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית`;
+  const kmRows = rows.filter(r => r.km), hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
+  const url = `${SITE}model/${slugOf(m)}/`, title0 = hasKm ? `${name}: כמה רכבים על הכביש, ק״מ ושנתונים | לוחית` : `${name}: כמה רכבים על הכביש לפי שנתון | לוחית`;
   // a title past seo-check's 65-character warning gets the first shorter form that fits 60 (Google cuts near 60): a shorter tail, then the name without its Latin twin
-  const short = hebName || withBrand(m), title = title0.length <= 65 ? title0 : [`${name}: רכבים וק״מ לפי שנתון | לוחית`, `${short}: רכבים וק״מ לפי שנתון | לוחית`, `${short} | לוחית`].find(t => t.length <= 60) || `${short} | לוחית`;
+  const short = hebName || withBrand(m), title = title0.length <= 65 ? title0 : [`${name}: רכבים${hasKm ? " וק״מ" : ""} לפי שנתון | לוחית`, `${short}: רכבים${hasKm ? " וק״מ" : ""} לפי שנתון | לוחית`, `${short} | לוחית`].find(t => t.length <= 60) || `${short} | לוחית`;
   const alt = BRAND_ALT[m.label] ? ` (${BRAND_ALT[m.label]})` : "";
-  const desc = `${name}${alt} בישראל לפי נתוני משרד התחבורה: ${fmt(act)} רכבים פעילים ${yrs}, ק״מ טיפוסי לפי שנתון וכמה ירדו מהכביש. בדיקת רכב לפי מספר רישוי.`;
+  const desc = `${name}${alt} בישראל לפי נתוני משרד התחבורה: ${fmt(act)} רכבים פעילים ${yrs}, ${hasKm ? "ק״מ טיפוסי לפי שנתון" : "כמה מכל שנתון"} וכמה ירדו מהכביש. בדיקת רכב לפי מספר רישוי.`;
   const stl = stlFor(m.make, m.model, years.map(Number), carsOf(m));
-  const expOff = rows.reduce((s, r) => { const n = NAT[r.yr]; return s + (n && n.act + n.off ? (r.act + r.off) * n.off / (n.act + n.off) : 0); }, 0);
-  const offRel = expOff >= 30 ? off / expOff : null, offPct = act + off ? off / (act + off) * 100 : 0;
+  const offR = offRate(m.y, NAT), offRel = offR.rate, offPct = act + off ? off / (act + off) * 100 : 0;
   const kmRel = weighted(rows, r => r.km, n => n && n.kmn ? n.kmw / n.kmn : 0), owRel = weighted(rows, r => r.ow, n => n && n.own ? n.ow / n.own : 0);
   const rc = years.reduce((s, y) => s + m.y[y].rc, 0), rcn = years.reduce((s, y) => s + m.y[y].rcn, 0), rcPer = rcn ? rc / rcn * 1000 : 0;
   const [d12, p12] = [keyOf(m), ...[...m.names].map(n => first(m.make) + "|" + n)].map(k => deliv.get(k)).filter(Boolean).reduce((a, t) => [a[0] + t[0], a[1] + t[1]], [0, 0]);
@@ -233,8 +230,7 @@ for (const m of models) {
   // page says "from" and counts nothing (until 1/2027 it said "one version in the catalogue" of a model that is sold in seven)
   const top = Math.max(0, ...rows.filter(r => r.act >= 100).map(r => Number(r.yr)));   // the newest year that was really sold here
   const few = hardlyPaid(m), listed = top >= 2023 && cr.filter(r => priceOf(m, r) > 0 && r[3] >= top - 1).map(r => [plugIn(m) ? r[3] : r[12] || r[3], priceOf(m, r)]).filter(([y, k]) => !few(y, k)).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0];
-  const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
-  const hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
+  const kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
   // against the 12 months before: only when those held 100 cars or more (a new model went "up 10544%"), and from three times on as "פי 4.2"
   const mkPct = Math.abs(Math.round((d12 / p12 - 1) * 100));
@@ -242,7 +238,7 @@ for (const m of models) {
   const mkRel = mkTxt ? `, ${mkTxt} לעומת 12 החודשים שלפניהם` : "";
   const facts = [
     `<b>${fmt(act)}</b> רכבים פעילים ו-<b>${fmt(off)}</b> שירדו מהכביש סופית (${offPct.toFixed(1)}% מסך שניהם) ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr} עם ${fmt(peakRow.act)} רכבים.`,
-    offRel === null ? "" : `שיעור הירידה מהכביש הוא ${relText(offRel, "בשנתונים המקבילים")}. ההשוואה נעשית שנתון מול שנתון, כדי שדגם ותיק לא ייראה גרוע רק בגלל גילו.`,
+    offRel === null ? "" : [`שיעור הירידה מהכביש הוא ${relText(offRel, "בשנתונים המקבילים")}.`, offLate(offR, r => relText(r, "")), "ההשוואה נעשית שנתון מול שנתון, ואינה מסבירה למה הרכבים ירדו מהכביש."].filter(Boolean).join(" "),
     kmRel === null ? "" : `הק״מ הטיפוסי בטסט האחרון הוא ${relText(kmRel, "של רכבים מאותם שנתונים")}.`,
     owRel === null ? "" : `מספר רשומות הבעלות לרכב הוא ${relText(owRel, "בשנתונים המקבילים")}.`,
     rcPer >= 0.5 ? recRate(rcPer.toFixed(0), "מהדגם") : "",
@@ -251,7 +247,7 @@ for (const m of models) {
   ].filter(Boolean);
   const af = {name, years: yrs, active: fmt(act), off_road: fmt(off), off_road_share: offPct.toFixed(1) + "%", peak_year: peakRow.yr, peak_year_active: fmt(peakRow.act),
     body_types: bodies, by_year: rows.slice().reverse().map(r => ({year: r.yr, active: fmt(r.act), off_road: fmt(r.off), ...(r.km ? {typical_km: fmt(r.km)} : {})})),
-    ...(offRel === null ? {} : {off_road_rate_vs_same_years: relText(offRel, "בשנתונים המקבילים")}), ...(kmRel === null ? {} : {km_vs_same_years: relText(kmRel, "של רכבים מאותם שנתונים")}),
+    ...(offRel === null || offR.apart ? {} : {off_road_rate_vs_same_years: relText(offRel, "בשנתונים המקבילים")}), ...(kmRel === null ? {} : {km_vs_same_years: relText(kmRel, "של רכבים מאותם שנתונים")}),
     ...(owRel === null ? {} : {ownership_records_vs_same_years: relText(owRel, "בשנתונים המקבילים")}), ...(rcPer >= 0.5 ? {open_recall_cars_per_1000_active: rcPer.toFixed(0)} : {}),
     ...(d12 >= 50 ? {new_sales_12_months: fmt(d12), new_sales_until: `${MKLAST.slice(4)}/${MKLAST.slice(0, 4)}`, ...(mkTxt ? {new_sales_change: mkTxt} : {})} : {}),
     ...(listed ? {list_price_shekel: `החל מ-${fmt(listed[1] * 1000)}`, list_price_model_year: listed[0]} : {})};
@@ -266,11 +262,11 @@ for (const m of models) {
   const faq = [
     [`כמה רכבים מדגם ${name} יש בישראל?`, `לפי מאגרי משרד התחבורה${AS_OF ? `, ${AS_OF},` : ""} כ-${fmt(act)} רכבים פעילים ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr}.`],
     kmRef ? [`מה הק״מ הטיפוסי של ${name}?`, `בשנתון ${kmRef.yr} הק״מ הטיפוסי בטסט האחרון הוא כ-${fmt(Math.round(kmRef.km / 1000) * 1000)}.`] : null,
-    [`כמה רכבים מדגם ${name} ירדו מהכביש?`, `${fmt(off)} רכבים בוטלו סופית במשרד התחבורה, שהם ${offPct.toFixed(1)}% מסך הפעילים והמבוטלים ${yrs}${offRel === null ? "" : `, ${relText(offRel, "בשנתונים המקבילים")}`}.`]
+    [`כמה רכבים מדגם ${name} ירדו מהכביש?`, `${fmt(off)} רכבים בוטלו סופית במשרד התחבורה, שהם ${offPct.toFixed(1)}% מסך הפעילים והמבוטלים ${yrs}${offRel === null || offR.apart ? "" : `, ${relText(offRel, "בשנתונים המקבילים")}`}.`]
   ].filter(Boolean);
   const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: m.since, hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
   if (recalls) recallPages++;
-  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : "";
+  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(t.cond))}</p></div>`).join("")}` : "";
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${stlHtml}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2><p>${sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`).join(" · ")}</p>` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Dataset", name: `${name}: רכבים פעילים${hasKm ? ", ק״מ" : ""} וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", ...(hasKm ? ["ק״מ טיפוסי בטסט האחרון"] : []), ...(hasOw ? ["רשומות בעלות לרכב"] : [])]},
@@ -283,13 +279,18 @@ for (const m of models) {
   const yearTable = mbMore(`<div class="wrap"><table><thead><tr><th>שנתון</th><th class="n">פעילים</th><th class="n">ירדו מהכביש</th>${hasKm ? `<th class="n">ק״מ טיפוסי</th>` : ""}${hasOw ? `<th class="n">רשומות בעלות לרכב</th>` : ""}</tr></thead><tbody>
 ${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act)}</td><td class="n">${fmt(r.off)}</td>${hasKm ? `<td class="n">${r.km ? fmt(r.km) : "–"}</td>` : ""}${hasOw ? `<td class="n">${r.ow ? r.ow.toFixed(1) : "–"}</td>` : ""}</tr>`).join("\n")}
 </tbody></table></div>`, rows.length, "השנתונים");
-  // the ministry's test register and its ownership log both start with cars of 2017, so older rows are empty by design
-  const from2017 = !(hasKm || hasOw) || Number(lo) >= 2017 ? "" : `${hasKm && hasOw ? "ק״מ ורשומות בעלות מתפרסמים" : hasKm ? "הק״מ מתפרסם" : "רשומות הבעלות מתפרסמות"} במאגרי משרד התחבורה רק לרכבים משנת 2017 ואילך. `;
+  // the ministry's test register and its ownership log hold private cars that went on the road from 2017 on, and no other: a model has cars without them when its pages
+  // begin before 2017, or when a part of its cars are commercial (the catalogue's body says so)
+  const vans = bodies.some(b => /קומבי|משלוח|ואן|משא|תא /.test(b)), mixed = Number(lo) < 2017 || vans;
+  const from2017 = !(hasKm || hasOw) || !mixed ? "" : `${hasKm && hasOw ? "ק״מ ורשומות בעלות מתפרסמים" : hasKm ? "הק״מ מתפרסם" : "רשומות הבעלות מתפרסמות"} במאגרי משרד התחבורה רק לרכבים פרטיים שעלו לכביש מ-2017. `;
+  const buy = !(hasKm || hasOw) ? `ריקול פתוח, תוקף טסט וסוג הבעלות, והשוו למחיר ביד שנייה. ק״מ ובעלים קודמים משרד התחבורה מפרסם רק ל${PAST_CAR}, ולכן מבקשים מהמוכר ספר טיפולים וחשבוניות עם ק״מ.`
+    : mixed ? `ריקול פתוח ותוקף טסט, ול${PAST_CAR} גם ${hasKm ? "הק״מ בטסט האחרון ו" : ""}היסטוריית בעלויות. השוו גם למחיר ביד שנייה.`
+    : `ריקול פתוח, תוקף טסט${hasKm ? ", הק״מ בטסט האחרון" : ""} והיסטוריית בעלויות, והשוו למחיר ביד שנייה.`;
   const body = `${head(title, desc, url).replace("</style>", MB_CSS + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
 <p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}, לפי מאגרי משרד התחבורה.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
 ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
-<h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${apartText(m)}${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
-${extra}${extra2}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, הק״מ בטסט האחרון והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
+<h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${apartText(m)}נספרים רכבים פרטיים ומסחריים, בלי מוניות. ${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
+${extra}${extra2}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ${buy}</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
   fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; m.short = short; slugMap[m.make + "|" + m.model] = m.slug;
@@ -325,7 +326,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
   const L = (u, t) => `<a href="${u}" rel="noopener">${esc(t)}</a>`;
   const I = (p, t) => `<a href="${SITE}${p}">${esc(t)}</a>`;
   const ul = items => `<ul class="g">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  const UPDATED = "2026-12-24", UPDATED_HE = "24 בדצמבר 2026", PUBLISHED = "2026-10-10";   // one date on the page (audit 24.12.2026). The last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it), 24.12 the ownership records (from 2017), the transfer fee and a company as the seller
+  const UPDATED = "2026-12-27", UPDATED_HE = "27 בדצמבר 2026", PUBLISHED = "2026-10-10";   // one date on the page (audit 24.12.2026). The last full check of every claim against its source; 6.12 changed only the insurance-report line (only the owner orders it), 24.12 the ownership records (from 2017), the transfer fee and a company as the seller, 27.12 the disabled badge (an online form, after the difference in the fee is paid)
   let IMG = {};
   try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) if (x && x.key && x.url) IMG[x.key] = x; } catch {}
   // a figure for one ledger image; the first one on the page loads at once, the rest when scrolled to
@@ -335,7 +336,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     return `<figure class="gimg">${s ? `<picture><source media="(max-width: 720px)" srcset="${s}">` : ""}<img src="${p}"${s ? ` srcset="${s} ${x.smallWidth}w, ${p} ${x.width}w" sizes="688px"` : ""} alt="${esc(x.alt)}" width="${x.width}" height="${x.height}"${first ? ` fetchpriority="high"` : ` loading="lazy"`} decoding="async">${s ? "</picture>" : ""}<figcaption>${esc(x.credit)}</figcaption></figure>`; };
   const steps = [
     ["home", "1. בבית, לפני שנפגשים", `<p>שלוש בדיקות שאפשר לעשות מהבית, עם מספר הרישוי בלבד, ודוח אחד שמבקשים מהמוכר:</p>${ul([
-      `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")}, ${I("check/owners/", "היסטוריית בעלויות")} (כולל בעלות של חברת השכרה או ליסינג), הק״מ שנרשם בטסט האחרון ושינויים שנרשמו ברכב. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
+      `<b>מה רשום במשרד התחבורה:</b> בבדיקה לפי מספר רישוי ב${L(SITE, "לוחית")} רואים ${I("check/recall/", "ריקולים פתוחים")}, ${I("check/test/", "תוקף הטסט")} וסוג הבעלות. ל${PAST_CAR} רואים גם ${I("check/owners/", "היסטוריית בעלויות")} (כולל חברת השכרה או ליסינג), את הק״מ שנרשם בטסט האחרון ושינויים שנרשמו ברכב. לרכב ישן יותר, וגם לרכב מסחרי, שואלים על אלה את המוכר ומבקשים מסמכים. השוו לפרטים שבמודעה: דגם, שנתון, רמת גימור ומספר הידיים.`,
       `<b>משכון:</b> ${L("https://www.gov.il/he/service/pawn_perusal", "עיון במרשם המשכונות")} של רשות התאגידים, לפי מספר הרישוי ובתשלום סמלי. כשרשום משכון, הנושה (לרוב בנק או חברת מימון) צריך להסיר אותו לפני העסקה. כשהמוכר הוא חברה, מבקשים גם נסח חברה מרשם החברות: שעבודים של חברה נרשמים שם, ולא לפי מספר הרכב.`,
       `<b>עבר ביטוחי:</b> את דוח העבר הביטוחי של מרכז הסליקה של חברות הביטוח מזמין בעל הרכב, בתשלום, ולכן בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה. הדוח מראה רק תביעות שדווחו לחברות הביטוח: נזק לרכב, אובדן גמור וגניבה. דוח נקי לא מוכיח שלא היו נזקים.`,
       `<b>גניבה:</b> ${L("https://www.gov.il/he/service/licence_plate_stolen_vehicle_identification", "בדיקת רכב שדווח כגנוב")} באתר המשטרה. התשובה מתייחסת רק לדיווחים שהגיעו למשטרה.`
@@ -368,10 +369,10 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
       "רישיון רכב בתוקף: טסט שעבר ואגרה שנתית ששולמה.",
       "ריקול פתוח שטופל. לפי משרד התחבורה, ריקול שלא בוצע תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות.",
       "הסרת שעבוד, משכון או עיקול, עם אישור בכתב מהגורם שרשם אותם.",
-      "הסרת תג חניה לנכה, כשרשום, במשרד הרישוי.",
+      `הסרת הרכב מתג חניה לנכה, כשהוא משויך לתג: המוכר משלם קודם את הפרש האגרה, ואז מסיר אותו ב${L("https://www.gov.il/he/pages/terms_conditions_use_disability_parking_badge?chapterIndex=5", "טופס מקוון של משרד התחבורה")}.`,
       "רישום היורשים, אם הבעלים נפטר."
     ])}<p><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b> העדיפו אמצעי תשלום מתועד, כמו העברה בנקאית, ושמרו את האסמכתה. החוק לצמצום השימוש במזומן מגביל גם תשלום במזומן על רכב.</p>`, "payment"],
-    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. האגרה היא 235 ₪ באזור האישי ו-257 ₪ בדואר (מ-1 באפריל 2026). אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
+    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il, ובמקרים מיוחדים במשרד הרישוי. האגרה היא 235 ₪ באזור האישי ו-257 ₪ בדואר (מ-1 באפריל 2026).</p>${ul(["<b>באזור האישי:</b> המוכר והקונה מחוברים בו בזמן. מהרגע שהמוכר הגיש את הבקשה יש 60 דקות עד תשלום האגרה, ואם הזמן עבר הבקשה מתבטלת.", "<b>רכב של כמה בעלים:</b> כל השותפים חותמים קודם על ייפוי כוח לשותף שמבצע את ההעברה.", "<b>אחרי תשלום האגרה אי אפשר להתחרט.</b> ביטול אפשרי רק כשהועבר בטעות רכב לא נכון, בבקשה תוך 24 שעות. לכן התשלום הוא הצעד האחרון."])}<p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
   ];
   const extra = [
     ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, בדוח העבר הביטוחי שהמוכר מזמין ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p><p>גם ריקול חדש לא מופיע לפי מספר הרכב. " + REC_RULE + " ריקול חדש יותר בודקים באתר היבואן.</p>"],
@@ -385,11 +386,11 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["cost", "כמה הרכב באמת עולה", "<p>מחיר הרכב הוא רק חלק. בעלות של חמש שנים נכללים דלק או חשמל, אגרת רישוי וירידת ערך, וצריך להוסיף ביטוח וטיפולים. השוו בין רכבים לפי העלות הכוללת ולא רק לפי המחיר המבוקש.</p>"]
   ];
   const faq = [
-    ["איך בודקים רכב יד שנייה לפי מספר רישוי?", "מקלידים את מספר הרישוי באפליקציה או באתר ומקבלים נתונים ממאגרי משרד התחבורה: ריקולים פתוחים, תוקף וטסט אחרון, רשומות בעלות, קילומטראז׳ מהטסט האחרון ושינויים שנרשמו ברכב."],
+    ["איך בודקים רכב יד שנייה לפי מספר רישוי?", "מקלידים את מספר הרישוי באפליקציה או באתר ומקבלים נתונים ממאגרי משרד התחבורה: ריקולים פתוחים, תוקף וטסט אחרון וסוג הבעלות, ול" + PAST_CAR + " גם רשומות בעלות, קילומטראז׳ מהטסט האחרון ושינויים שנרשמו ברכב."],
     ["האם בדיקה לפי מספר רישוי מחליפה בדיקה במכון?", "לא. היא מראה מה רשום במאגרים הממשלתיים, אבל לא מצב מכני, תאונות או טיפולים. מומלץ להשלים בבדיקה במכון בדיקה עצמאי."],
     ["מה ההבדל בין שעבוד למשכון?", "שעבוד נרשם במשרד הרישוי ומופיע ברישיון הרכב. משכון נרשם במרשם המשכונות של רשות התאגידים. בנק או חברת מימון רושמים לרוב את שניהם, ולכן בודקים את שני המקומות."],
     ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. היבואן מבצע את התיקון בדרך כלל ללא עלות. ריקול שלא בוצע תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות, ולכן כדאי לבקש מהמוכר לבצע אותו לפני העסקה או להתחשב בכך במחיר."],
-    ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "לרכבים שעלו לכביש מינואר 2017 משרד התחבורה מפרסם את רשומות הבעלות ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי. לרכב ישן יותר מפורסם רק סוג הבעלות הנוכחי, ולכן שואלים את המוכר ומבקשים מסמכים."],
+    ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "לרכבים פרטיים שעלו לכביש מינואר 2017 משרד התחבורה מפרסם את רשומות הבעלות ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי. לרכב ישן יותר, וגם לרכב מסחרי, מפורסם רק סוג הבעלות הנוכחי, ולכן שואלים את המוכר ומבקשים מסמכים."],
     ["אפשר להעביר בעלות על רכב באינטרנט?", "כן, באזור האישי ב-gov.il, כשהמוכר והקונה מחוברים בו בזמן. אפשר גם בסניף הדואר."],
     ["מתי משלמים על רכב יד שנייה?", "רק במעמד העברת הבעלות, אחרי שפעלתם לפי השלבים: טסט בתוקף, ריקול שטופל, הסרת שעבוד ושאר הסדרים."]
   ];
@@ -415,9 +416,9 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
   urls.push(url); lastmod[url] = UPDATED;
 }
-// label -> [active, off the road], every car of the brand (modelstats.json mk), or null in a file without it
-const brandCars = l => { if (!ms.mk) return null; const t = [0, 0]; for (const [n, a, c] of Object.values(ms.mk)) if (n && makeOf(n) === l) { t[0] += a; t[1] += c; } return t[0] ? t : null; };
-buildLanding({brandCars, SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED, KM_MAX, urls, lastmod, MOD, slugOf, MB_CSS, mbTiles, mbMore});
+// the figures of all the cars of a maker (brandFigures in model-versions.mjs); null in a modelstats.json built before 1/2027, and then its page speaks of the common models alone
+const brandCars = l => (ms.br || {})[l] || null;
+buildLanding({brandCars, SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED, KM_MAX, urls, lastmod, MOD, slugOf, withBrand, MB_CSS, mbTiles, mbMore});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.updated || p.date; const newest = posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), ""); if (newest) lastmod[SITE + "magazine/"] = newest; } catch {}
 // the magazine's about page (magazine-page.mjs), with the date on its "updated" line
@@ -425,5 +426,7 @@ try { const ab = fs.readFileSync("magazine/about/index.html", "utf8"), d = (ab.m
 Object.assign(lastmod, datesAfter(DATES, urls.filter(u => !u.startsWith(SITE + "magazine/"))));   // the magazine has its own dates (posts.json)
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
+// which names stand behind every page, with its cars by year: model-count.mjs counts them again another way, once a month (magazine.yml)
+if (process.env.MODEL_NAMES) fs.writeFileSync(process.env.MODEL_NAMES, JSON.stringify({updated: ms.updated, pages: models.map(m => ({slug: slugOf(m), label: m.label, cds: [...m.cds], names: [...m.raws], y: Object.fromEntries(Object.entries(m.y).map(([k, t]) => [k, [t.act, t.off]]))}))}));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);
 if (N >= 200 && recallPages < recallBefore * 0.9) { console.error(`::error::only ${recallPages} model pages have a recall section, ${recallBefore} had one before: the recall lists are missing or cut (bash .github/scripts/recall-lists.sh), so do not publish these pages`); process.exitCode = 1; }
