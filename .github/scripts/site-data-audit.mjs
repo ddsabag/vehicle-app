@@ -578,6 +578,8 @@ const SLOW2 = html.includes("כי הרכב נוסע רק כ-");
 const TAXI_GONE = html.includes("const exTaxi = D =>");
 // and in the closed row, the opened one, the PDF, the comparison and the lists too, not only at the top (CEO thread, the same evening)
 const TAXI_ROW = html.includes("goneW = taxi =>");
+// the system of a recall, with the register's two misspelt names put right in every line that names it
+const SYS_WORD = html.includes("const sysWord = x =>"), sysOfR = k => SYS_WORD && {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}[k] || k;
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
@@ -1227,7 +1229,7 @@ function compare(c, X, P) {
       if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || ""))), whyO = LOOK ? (sp((P.tabs.recalls || {}).text || "").match(/עברה יותר מחצי שנה.{0,160}/) || [""])[0] : ban;   // the new look: the row is short and leads to the tab, which says why
         check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(whyO) && /יכול לחסום/.test(whyO) === safe, whyO.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     // version B names the system of a single open recall in the row itself, as its register row or the recall list says it
-    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
+    if (FX && ids.length === 1) { const sys = sysOfR(sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || ""));
       const said = (ban.match(/^ריקול(?: פתוח)?: (.*)$/) || [])[1]; check(c, "recalls.open_title", !said || !!sys && said.startsWith(sys), ban.slice(0, 60), sys || "(no system named)", ""); }
     // version B keeps the banner's place on the other tabs by a thin line: an open recall, and recall data that did not load, are never missed there
     if (FX) { const has = (t, re) => P.tabs[t].lines.some(x => re.test(x)), want = ids.length === 1 ? /^ריקול פתוח/ : new RegExp("^" + ids.length + " ריקולים פתוחים"), others = P.head.tabs.filter(t => t !== "overview" && t !== "recalls" && P.tabs[t]);
@@ -1795,7 +1797,7 @@ function compare(c, X, P) {
   // cars of this model and year (modelstats, monthly: on the road and off it) vs a live count of the active register
   { const ms = cardOf(P, "buy", MS_T), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;
     // version B: the closed row says the verdict in two or three words
-    if (LOOK && ms) { const p = (ms.text.match(/רכבים שירדו מהכביש סופית: ([\d.]+%)/) || [])[1]; check(c, "stats.row_value", ms.val === `${p} ירדו מהכביש`, ms.val || "(nothing)", `${p} ירדו מהכביש`, ""); }
+    if (LOOK && ms) { const p = (ms.text.match(/רכבים שירדו מהכביש סופית: ([\d.]+%)/) || [])[1]; const exV = `${p} ירדו מהכביש${html.includes("ירדו מהכביש סופית`, html") ? " סופית" : ""}`; check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, ""); }
     else if (FX && ms) { const v = (ms.text.match(/^(?:במדד אחד הדגם הזה|הדגם הזה, בשנתון הזה,|בסך הכול הדגם הזה) [^.]*\./) || [""])[0], exV = !v ? "נתוני הדגם" : /^במדד אחד/.test(v) ? "תלוי במדד" : /פחות טוב מהממוצע/.test(v) ? "פחות טוב מהממוצע" : /טוב מהממוצע/.test(v) ? "טוב מהממוצע" : "קרוב לממוצע";
       check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, v); }
     // the new look: each figure with what it is held against, a word and two bars. The word follows the two figures, the car's km is its own, and the bars are as long as the figures

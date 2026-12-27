@@ -4333,10 +4333,12 @@ const REC_TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|לה
 const recSay = x => { const t = recText(x); return t.endsWith("…") && REC_TOLD.test(t.slice(t.lastIndexOf(". ") + 1)) ? t + " (ההנחיה נקטעה במאגר, שואלים את היבואן)" : t; };
 /* what a row of older recalls is about: the ministry's kind of fault with the years of its recalls. "אחר", a quarter of them, says nothing: there the description begins */
 const FAULT_WORDS = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"};
+// the system a recall is about, as every line of the app prints it: the first of the two stands in a tenth of all the ministry's recalls
+const sysWord = x => FAULT_WORDS[String(x ?? "").replace(/\s+/g, " ").trim()] || x;
 const faultsOf = rows => {
   const m = new Map();
   for (const r of rows) {
-    const k = String(r.SUG_TAKALA || "").replace(/\s+/g, " ").trim(), t = k && k !== "אחר" ? FAULT_WORDS[k] || k : recText(r.TEUR_TAKALA).replace(/[.\s]+$/, ""), n = t.length > 60 ? t.slice(0, Math.max(30, t.lastIndexOf(" ", 58))).replace(/[\s.,;:(-]+$/, "") + "…" : t;
+    const k = String(r.SUG_TAKALA || "").replace(/\s+/g, " ").trim(), t = k && k !== "אחר" ? sysWord(k) : recText(r.TEUR_TAKALA).replace(/[.\s]+$/, ""), n = t.length > 60 ? t.slice(0, Math.max(30, t.lastIndexOf(" ", 58))).replace(/[\s.,;:(-]+$/, "") + "…" : t;
     if (n) m.set(n, (m.get(n) || new Set()).add(empty(r.SHNAT_RECALL) ? "" : String(r.SHNAT_RECALL).trim()));
   }
   return [...m].map(([n, y]) => { const ys = [...y].filter(Boolean).sort(); return n + (ys.length ? ` (${ys.join(", ")})` : ""); }).join(", ");
@@ -5156,7 +5158,7 @@ const VAGUE_FIX = /^(אחר|אחרת|אחרים|לא ידוע|כללי|טיפו�
 const saysSomething = x => !empty(x) && String(x).trim().length > 2 && !VAGUE_FIX.test(String(x).trim());
 function fixRows(r, d) {
   const sys = empty(D_pick(r.TEUR_TAKALA, d.TEUR_TAKALA)) ? "" : D_pick(r.SUG_TAKALA, d.SUG_TAKALA), fix = d.OFEN_TIKUN;
-  const rows = [["מערכת", String(sys || "").replace(/^מערכת\s+/, "")], ["התיקון", fix]].filter(([, x]) => saysSomething(x));
+  const rows = [["מערכת", String(sysWord(sys) || "").replace(/^מערכת\s+/, "")], ["התיקון", fix]].filter(([, x]) => saysSomething(x));
   return rows.length ? `<div class="fix">${rows.map(([k, x]) => `<div><span>${k}</span> ${esc(x)}</div>`).join("")}</div>` : "";
 }
 const D_pick = (...a) => a.find(x => !empty(x));
@@ -6405,7 +6407,7 @@ function findRows(D, ins){
   if (D.recallUnknown) top.push(`<div class="fnd warn fnd-open" role="status">${fic("ריקול", "y")}<span class="t"><b>מידע על ריקולים לא זמין כרגע</b><span class="fnd-txt">${D.recallEmpty ? "רשימת הריקולים של משרד התחבורה מתעדכנת כרגע" : "מאגר הריקולים של משרד התחבורה לא ענה"}, ולכן אי אפשר לדעת אם יש ריקול פתוח לרכב. זה לא אומר שאין. כדאי לנסות שוב ${D.recallEmpty ? "מאוחר יותר" : "בעוד דקה"}, או לבדוק באתר היבואן.</span>${reportBuild ? "" : `<span class="fnd-acts">${D.plate ? `<button type="button" class="link-btn" data-retry="${esc(D.plate)}">ניסיון נוסף</button>` : ""}${D.kind !== "model" && !recTab ? importerBtn(D) : ""}</span>`}</span></div>`);
   if (partialData(D)) top.push(`<div class="fnd plain fnd-open" role="status">${fic("")}<span class="t"><b>חלק ממאגרי משרד התחבורה לא ענו ${reportBuild ? "כשהדוח הופק" : "כרגע"}</b><span class="fnd-txt">המידע על הרכב חלקי.${reportBuild ? "" : " כדאי לנסות שוב בעוד דקה."}</span></span></div>`);
   if (D.recalls.length) {
-    const r = D.recalls[0], sys = D.recalls.length === 1 ? D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA) : "";
+    const r = D.recalls[0], sys = D.recalls.length === 1 ? sysWord(D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA)) : "";
     bad.push(findTab("bad", D.recalls.length === 1 ? (saysSomething(sys) ? `ריקול: ${esc(sys)}` : "ריקול שלא תוקן") : `${D.recalls.length} ריקולים שלא תוקנו`, stw("r", D.recalls.length === 1 ? "פתוח" : "פתוחים"), RECALL_FIX,
       D.recalls.length === 1 ? (saysSomething(sys) ? `ריקול פתוח: ${esc(sys)}` : "לרכב יש ריקול פתוח") : `לרכב ${D.recalls.length} ריקולים פתוחים`, `${openRecallWhy(D)} ${RECALL_FIX}.`));
   }
@@ -9869,7 +9871,7 @@ const PIC_FOOT = 168;   // the foot's height; on the cover it is a link (pdfOf)
 // a line that a canvas draws from right to left keeps the order of a Latin name in it («63 S E PERFORMANCE», «4MATIC+»)
 const ltrRuns = s => /[\u0590-\u05ff]/.test(s) ? s.replace(/[A-Za-z0-9][^\u0590-\u05ff]*[A-Za-z0-9+]/g, "\u2066$&\u2069") : `\u2066${s}\u2069`;
 // an open recall by its name: the system the ministry names when it is one recall, else how many
-const openRecallName = D => { const r = D.recalls[0], sys = D.recalls.length === 1 ? D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA) : ""; return D.recalls.length > 1 ? `${D.recalls.length} ריקולים שלא תוקנו` : saysSomething(sys) ? `ריקול: ${sys}` : "ריקול שלא תוקן"; };
+const openRecallName = D => { const r = D.recalls[0], sys = D.recalls.length === 1 ? sysWord(D_pick(r.SUG_TAKALA, (r.detail || {}).SUG_TAKALA)) : ""; return D.recalls.length > 1 ? `${D.recalls.length} ריקולים שלא תוקנו` : saysSomething(sys) ? `ריקול: ${sys}` : "ריקול שלא תוקן"; };
 /* What the check says about a car, in a fixed order: the test, open recalls, recalls that may include the car, the hands, changes, the flags the page
    raises (the worse first) and a fair pace of km. Each row: [tone, its words in a message, what it is about, its words on the picture, the word at
    its end, its words where it stands without that word]. Settlements stay in the report: their "ייתכן" reads as blame in a public feed; the PDF, the owner's own copy, has them. Personal
