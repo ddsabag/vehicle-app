@@ -1,25 +1,22 @@
 {
- "_note": "questions only, no numbers: the returns by install day, phones beside events (proof round, item 3)",
- "coh_both": {
+ "_note": "questions only, no numbers: how long checks took by hour since 29.11, to lay beside the half-hourly pulse of the ministry",
+ "dur_hour2": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-10-21",
-     "endDate": "2026-12-26"
+     "startDate": "2026-11-29",
+     "endDate": "2026-12-27"
     }
    ],
    "dimensions": [
     {
-     "name": "date"
+     "name": "dateHour"
     },
     {
-     "name": "eventName"
+     "name": "platform"
     },
     {
-     "name": "appVersion"
-    },
-    {
-     "name": "customEvent:n"
+     "name": "customEvent:dur"
     },
     {
      "name": "customEvent:kind"
@@ -28,9 +25,6 @@
    "metrics": [
     {
      "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
     }
    ],
    "dimensionFilter": {
@@ -41,21 +35,19 @@
         "fieldName": "eventName",
         "inListFilter": {
          "values": [
-          "first_open",
-          "first_save",
-          "app_return"
+          "car_lookup"
          ]
         }
        }
       },
       {
-       "andGroup": {
+       "orGroup": {
         "expressions": [
          {
           "filter": {
            "fieldName": "platform",
            "stringFilter": {
-            "value": "Android"
+            "value": "web"
            }
           }
          },
@@ -73,7 +65,75 @@
      ]
     }
    },
-   "limit": 10000
+   "limit": 20000
+  }
+ },
+ "dur_ver": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-29",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "appVersion"
+    },
+    {
+     "name": "customEvent:dur"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "car_lookup"
+         ]
+        }
+       }
+      },
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "limit": 20000
   }
  }
 }
