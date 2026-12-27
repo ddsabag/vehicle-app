@@ -1798,7 +1798,8 @@ html.big .id-top>div,html.big .id-top .id-cmp{flex:1 0 100%}html.big .id-top .id
 .cmp-g{grid-column:1/-1;display:grid;grid-template-columns:var(--cols);column-gap:var(--cg);margin-top:6px}.cmp-wide .cmp-g::before{content:""}
 .cmp-g>i{position:relative;display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.cmp-g b{height:100%;border-radius:4px;background:var(--k);transition:width .5s cubic-bezier(.2,.7,.2,1)}
 .cmp-r.has .cmp-g>i:not(.win)>b{opacity:.4}
-.lvl .cmp-g>i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 2px),var(--bg) calc(12.5% - 2px),var(--bg) 12.5%)}
+.cmp-tb .cmp-r.lvl .cmp-g>i>b{border-radius:0}.ax .lvl .cmp-g>i:first-child{--a:90deg}
+.lvl .cmp-g>i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(var(--a,270deg),transparent 0,transparent calc(12.5% - 2px),var(--bg) calc(12.5% - 2px),var(--bg) 12.5%)}
 .cmp-st .cmp-r{padding:9px 0 10px;box-shadow:none}
 .cmp-k{grid-column:1/-1;margin-bottom:2px;font-size:.875rem;color:var(--muted)}
 .cmp-q{margin:-13px 0;padding:13px 0;border:0;background:none;color:inherit;font:inherit;text-align:start;text-decoration:underline dotted;text-decoration-thickness:1px;text-decoration-color:var(--fig);text-underline-offset:4px}
@@ -7724,6 +7725,7 @@ const cmpMax = () => Math.min(isPro() ? PRO_CMP : FREE_CMP, matchMedia("(max-wid
 let cmp = [], inCompare = false, mResults = [], mCtrl = null, cmpLoad = 0, cmpSent = "",
   cmpBack = null;   // {D: the car on screen, was: the page's car before the comparison, y: scroll}
 const cmpOpen = new Set();   // the comparison's sections open only on a tap (Dudu 25.10: all folded by default, each opens what interests them)
+let cmpFolds = null;   // the sections that were open before «רק הבדלים» opened the ones with a difference
 /* ---------- choosing what to compare ----------
    One sheet. At its top two places, «X מול Y», and under them what can fill the next one: before the first pick ready pairs, after it the models most
    like it; then the cars at hand, a type and a budget, a maker, or a name (or a plate) in the field. A model is picked by its name alone: the comparison
@@ -7802,7 +7804,7 @@ function renderQuick(){
     mPairs = [...used.map(([a, b]) => [{...pickOf(a), y: CUR_Y - 5}, {...pickOf(b), y: CUR_Y - 5}]), ...now.map(([a, b]) => [pickOf(a), pickOf(b)])];
     const list = (t, from, to) => to > from ? `<section>${head(t)}${pairsOf(mPairs.slice(from, to), from)}</section>` : "";
     if (wait && !listsDown && navigator.onLine !== false) parts.push(`<div class="prs skq" aria-hidden="true">${`<i class="s"></i>`.repeat(4)}</div>`);
-    else if (mPairs.length) parts.push(list(`יד שנייה משנת ${CUR_Y - 5}`, 0, used.length), list("דגמים חדשים", used.length, mPairs.length));
+    else if (mPairs.length) parts.push(list(`יד שנייה, שנתון ${CUR_Y - 5}`, 0, used.length), list("דגמים חדשים", used.length, mPairs.length));
   } else if (ref) {
     const skip = (cMode === "duo" ? mPick : cmp.filter(x => x.kind !== "fail").map(famOf)).map(p => popKey(p.make, p.model)), like = famAlike(ref.f, {y: ref.y, skip, n: 5}); mPairs = [];
     mGroups = like.map(f => ({...pickOf(f), y: null}));
@@ -8860,7 +8862,7 @@ function cmpData(pdf){
     {id: "month", k: anyEv ? "דלק או חשמל לחודש" : "דלק לחודש", est: 1, f: cmpMonth, dir: "lo", gap: useGap, u: "₪", s: fuelOf, no: noFuel, tip: `לפי ${fmtN(AVG_KM_YEAR)} ק״מ בשנה לכל רכב ובאותם מחירים, כדי שההפרש יראה רק כמה הרכב צורך.${OK.some(D => fuelOf(D)) ? " כשהנתון של השנתון עוד לא פורסם, הוא לפי השנתון הקרוב עם אותו מנוע." : ""}${plugTip}`},
     // a car off the road pays none and is nobody's company car, as on its page
     {id: "fee", k: "אגרת רישוי לשנה", est: 1, f: D => !D.isCancelled && D.cost.fee || null, dir: "lo", u: "₪"},
-    {k: "שווי שימוש לחודש", est: 1, f: D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, dir: "lo", u: "₪", tip: "הסכום שמתווסף לשכר לצורכי מס כשהרכב צמוד מהעבודה."},
+    {k: "שווי שימוש לחודש, רכב צמוד", est: 1, f: D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, dir: "lo", u: "₪", tip: "הסכום שמתווסף לשכר לצורכי מס כשהרכב צמוד מהעבודה."},
     ...(valYears.length > 1 ? ["שווי לפי שנת ייצור (הערכה)", ...valYears.map(y => ({k: String(y), f: D => famValue(D, y), u: "אלף ₪"}))] : []),
     "מנוע",
     {id: "eng", k: "סוג מנוע", f: D => (driveType(D) || {}).label || D.pick(D.v.sug_delek_nm, D.w.delek_nm)},
@@ -8888,7 +8890,7 @@ function cmpData(pdf){
     "בטיחות ואבזור",
     {id: "safety", k: "רמת אבזור בטיחותי", f: D => safetyLevel(D), dir: "hi", of: 8, u: "מתוך 8", tip: "משרד התחבורה נותן ניקוד רק למערכות החדשות ביותר, ולכן רכב ותיק מקבל רמה נמוכה גם אם היה מאובזר היטב בזמנו. זה לא ציון של מבחן ריסוק."},
     {k: "כריות אוויר", f: D => pos(specAirbags(D)), dir: "hi"},
-    {k: "מערכות בטיחות מתקדמות", f: D => { const r = sysOf(D); return r ? Object.keys(SYSTEMS).filter(k => yes(r[k])).length : null; }, dir: "hi"},
+    {id: "systems", k: "מערכות בטיחות מתקדמות", f: D => { const r = sysOf(D); return r ? Object.keys(SYSTEMS).filter(k => yes(r[k])).length : null; }, dir: "hi"},
     ...[SYSTEMS, EQUIP].flatMap(set => { const has = Object.entries(set).filter(([k]) => OK.some(D => !empty(D.w[k]) && num(D.w[k]) > 0))
       .map(([k, t]) => ({k: t, f: D => { const r = set === SYSTEMS ? sysOf(D) : D.w; return !r || empty(r[k]) ? null : num(r[k]) > 0; }, dir: "yes"}));
       // what all of them have is one line with the names; a row of its own is for what only some of them have
@@ -8904,7 +8906,7 @@ function cmpData(pdf){
   ];
   const secs = []; let sec = null;
   for (const r of rows) {
-    if (typeof r === "string") { sec = {title: r, rows: [], ...(r.startsWith("שווי לפי") ? {sub: `<span dir="ltr">${valYears[valYears.length - 1]}–${valYears[0]}</span>`, note: dips ? "בכל שנה מוצגת הגרסה שהייתה נפוצה בה, ולכן שנה מאוחרת יכולה להיות זולה יותר." : ""} : {})}; secs.push(sec); continue; }
+    if (typeof r === "string") { sec = {title: r, rows: [], ...(r.startsWith("שווי לפי") ? {sub: `<span dir="ltr">${valYears[valYears.length - 1]}–${valYears[0]}</span>`, note: dips ? "הגרסה הנפוצה משתנה משנה לשנה, ולכן רכב חדש יותר יכול להיות זול יותר." : ""} : {})}; secs.push(sec); continue; }
     if (r.all) { sec.rows.push({...r, vals: [], best: null, differs: false}); continue; }
     const vals = L.map(D => D.kind === "fail" || (r.car && D.kind === "model") ? null : N(r.f(D)));
     if (vals.every(x => x === null) && !(r.no && OK.some(D => D.cost.plugIn || D.cost.gas))) continue;
@@ -8990,12 +8992,14 @@ const cmpK = r => r.k + (r.est ? " (הערכה)" : "");
 const cmpRow = (r, pdf, k = cmpK(r)) => r.all ? `<div class="cmp-r all" role="row"><div class="cmp-k" role="rowheader">${esc(r.k)}</div><div class="cmp-v" role="cell">${esc(r.all)}</div></div>` : `<div class="cmp-r${r.best !== null ? " has" : ""}" role="row"><div class="cmp-k" role="rowheader">${r.tip && !pdf ? `<button type="button" class="cmp-q" data-tip aria-expanded="false">${esc(k)}</button><p class="cmp-i" hidden>${esc(r.tip)}</p>` : esc(k)}</div>${r.vals.map((x, i) => { const w = r.win[i]; return `<div class="cmp-v${w ? " win" : x === null || x === false ? " no" : ""}" role="cell">${x === null && r.subs && r.subs[i] ? `<small>${esc(r.subs[i])}</small>` : cmpCell(x, r.u, r.plain, pdf) + (r.subs && r.subs[i] ? `<small>${esc(r.subs[i])}</small>` : "")}${w ? `<span class="sr-only">, הערך העדיף</span>` : ""}</div>`; }).join("")}</div>`;
 /* the main figures with a bar for each car in its colour, all from one zero: the largest of a row fills its half, a level is out of its own scale (of). With two
    cars on a phone a row is «value, name, value» and the bars meet in the middle (.ax). Where one value is the better one its bar is whole and the others pale */
-const cmpBars = (C, r) => { const m = r.of || Math.max(...r.keys.filter(x => x !== null)); return r.keys.filter(x => x !== null).length < 2 || !(m > 0) ? "" : `<div class="cmp-g" aria-hidden="true">${r.keys.map((x, i) => `<i data-paint="${C.mark[i]}"${r.win[i] ? ` class="win"` : ""}${r.id ? ` data-g="${r.id}${i}"` : ""}><b style="width:${Math.max(x > 0 ? 3 : 0, Math.round(x / m * 1000) / 10)}%"></b></i>`).join("")}</div>`; };
+const cmpBars = (C, r) => { const m = r.of || Math.max(...r.keys.filter(x => x !== null)); return r.keys.filter(x => x !== null).length < 2 || !(m > 0) ? "" : `<div class="cmp-g" aria-hidden="true">${r.keys.map((x, i) => `<i data-paint="${C.mark[i]}"${r.win[i] ? ` class="win"` : ""}${r.id ? ` data-g="${r.id}${i}"` : ""}><b style="width:${r.of === 8 && x > 0 ? `calc(${x * 12.5}% - 2px)` : `${Math.max(x > 0 ? 3 : 0, Math.round(x / m * 1000) / 10)}%`}"></b></i>`).join("")}</div>`; };
 /* the rows that are open from the start. Between cars of a plate only what each of them has a figure for, without what belongs to the model alone */
 const cmpOther = C => C.secs.some(s => s.rows.some(r => r.more && r.vals.some(x => x !== null)));   // a figure that is not the ministry's (moreSrc)
 function cmpMain(C){
-  const all = C.secs.flatMap(s => s.rows), {OK, one} = C;
-  return (one ? CMP_ONE : CMP_KEY).map(k => all.find(r => r.id === k)).filter(r => r && (one || !OK.every(D => cmpPriceId(D) === r.id)) && (r.id !== "seats" || one || new Set(OK.map(r.f)).size > 1)
+  const all = C.secs.flatMap(s => s.rows), {OK, one} = C, lvl = all.find(r => r.id === "safety"), sys = all.find(r => r.id === "systems");
+  // the ministry's level counts only the newest systems: between cars that all stand at 1 or 2 of 8, how many systems each has says more
+  const low = !one && lvl && sys && lvl.keys.every(x => x === null || x <= 2) && sys.keys.every(x => x !== null);
+  return (one ? CMP_ONE : CMP_KEY).map(k => all.find(r => r.id === (k === "safety" && low ? "systems" : k))).filter(r => r && (one || !OK.every(D => cmpPriceId(D) === r.id)) && (r.id !== "seats" || one || new Set(OK.map(r.f)).size > 1)
     && (one || !C.anyCar || r.keys.every(x => x !== null) && r.id !== "road" && r.id !== "list"));
 }
 const cmpStat = (C, r) => `<div class="cmp-r${r.best !== null ? " has" : ""}${r.of === 8 ? " lvl" : ""}" role="row"><div class="cmp-k" role="rowheader">${r.tip && !C.pdf ? `<button type="button" class="cmp-q" data-tip aria-expanded="false">${esc(cmpK(r))}</button>` : esc(cmpK(r))}</div>${r.vals.map((x, i) => `<div class="cmp-v${typeof x === "number" || Array.isArray(x) ? " n" : ""}${r.win[i] ? " win" : x === null ? " no" : ""}" role="cell">${x === null && r.subs && r.subs[i] ? `<small>${esc(r.subs[i])}</small>` : cmpCell(x, r.u, r.plain) + (r.subs && r.subs[i] ? `<small>${esc(r.subs[i])}</small>` : "")}${r.win[i] ? `<span class="sr-only">, הערך העדיף</span>` : ""}</div>`).join("")}${cmpBars(C, r)}${r.tip && !C.pdf ? `<div class="cmp-i" role="cell" hidden>${esc(r.tip)}</div>` : ""}</div>`;
@@ -9056,11 +9060,20 @@ const cmpName = D => cmp.filter(x => x.title === D.title).length < 2 ? D.title :
 /* one block with a column under each car; its columns carry the car's name for a screen reader */
 const bigText = () => document.documentElement.classList.contains("big");   // letters of 150% and up: a line may break where it would not at the usual size
 const cmpBlock = (C, id, title, cols) => `<section class="cmp-b" aria-labelledby="${id}"><h2 class="qhead" id="${id}">${title}</h2>${C.L.map((D, i) => `<div class="cmp-c" data-paint="${C.mark[i]}" role="group" aria-label="${esc(cmpName(D))}">${cols[i]}</div>`).join("")}</section>`;
+/* with no advantage that stands out: what does differ, from the registers' own figures and never from an estimate: a list price a little lower, and equipment that only
+   one of them is listed with (an advantage's shape: words, second line, estimate, icon, over whom) */
+function cmpSmall(C){
+  const out = C.L.map(() => []), all = C.secs.flatMap(s => s.rows), list = all.find(r => r.id === "list"), has = C.L.map(() => []);
+  if (C.n === 2 && list && list.best !== null) { const i = list.win.indexOf(true); if (i >= 0) out[i].push([`מחיר המחירון נמוך ב-${fmtN(Math.abs(list.keys[1 - i] - list.keys[i]))}\u00a0₪`, "", false, "tag", ""]); }
+  for (const r of all) if (r.dir === "yes" && r.vals.every(x => x !== null) && r.win.filter(Boolean).length === 1) has[r.win.indexOf(true)].push(r.k);
+  has.forEach((l, i) => { if (l.length) out[i].push(["אבזור שרשום רק לו", esc(l.length > 4 ? `${l.slice(0, 3).join(", ")} ועוד ${l.length - 3}` : l.join(", ")), false, "shield", "1"]); });
+  return out;
+}
 /* the answer before the figures: what each one has over the others, what its check brought up, and what can be done with it */
 function cmpAnswer(C){
-  const cars = C.OK.filter(D => D.kind !== "model"), wins = cmpWins(C), html = [];
-  if (C.OK.length > 1) html.push(wins.some(w => w.length) ? cmpBlock(C, "cmpT", C.anyCar && C.anyModel ? "במה כל אחד עדיף" : C.anyCar ? "במה כל רכב עדיף" : "במה כל דגם עדיף",
-    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>` : D.isCancelled ? "" : `<p class="note">אין יתרון בולט בנתונים</p>`))
+  const cars = C.OK.filter(D => D.kind !== "model"), big = cmpWins(C), some = big.some(w => w.length), wins = some || C.OK.length < 2 ? big : cmpSmall(C), html = [];
+  if (C.OK.length > 1) html.push(wins.some(w => w.length) ? cmpBlock(C, "cmpT", !some ? "אין הבדל גדול בנתונים המרכזיים" : C.anyCar && C.anyModel ? "במה כל אחד עדיף" : C.anyCar ? "במה כל רכב עדיף" : "במה כל דגם עדיף",
+    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>` : D.isCancelled ? "" : `<p class="note">אין יתרון${some ? " בולט" : ""} בנתונים</p>`))
     : `<h2 class="qhead" id="cmpT">אין הבדל גדול בנתונים המרכזיים</h2>`);
   if (cars.length) html.push(cmpBlock(C, "cmpF", "מה עלה בבדיקה", C.L.map(D => {
     if (D.kind === "fail") return ""; if (D.kind === "model") return `<p class="note">לדגם אין היסטוריה</p>`;
@@ -9227,7 +9240,11 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "cmpPdf") { shareComparePdf(); return; }
   if (b.dataset.sim) { const f = simList[+b.dataset.sim]; if (f) { b.disabled = true; pickAdd(pickOf(f), "similar"); } return; }
   if (b.dataset.cy) { if (b.getAttribute("aria-pressed") !== "true") cmpSetYear(+b.dataset.cy, b); return; }
-  if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {} renderCompare(); return; }
+  if (b.dataset.act === "diffOnly") { diffOnly = !diffOnly; try { localStorage.setItem("cmpDiffOnly", diffOnly ? "1" : ""); } catch {}
+    // the press shows the differences themselves: the chapters that hold them open (not the table of values by year, where every row differs), and switched off the page is as it was
+    if (diffOnly) { cmpFolds = [...cmpOpen]; for (const s of cmpShown(cmpData(), true)) if (!s.sub) cmpOpen.add(s.title); }
+    else if (cmpFolds) { cmpOpen.clear(); for (const t of cmpFolds) cmpOpen.add(t); cmpFolds = null; }
+    cmpStay(b, "[data-act=diffOnly]"); return; }
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
   if (b.dataset.tab) { const again = currentTab === b.dataset.tab, y = window.scrollY, was = $("#out .tabs [aria-selected=true]"), at = was && was.getBoundingClientRect(); if (simpleOn()) simpleSkip = true; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); MOVE.tab(at); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(y); return; }
