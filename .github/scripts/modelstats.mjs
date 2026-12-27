@@ -5,7 +5,8 @@
 // A failed or short scan, or a big drop against the published modelstats.json, writes nothing and exits 1 (SKIP_GATE=1 writes anyway).
 import fs from "node:fs";
 import {loadNames} from "./value-table.mjs";
-import {keptNames} from "./model-versions.mjs";
+import {brandLabel, makeOf} from "./brands.mjs";
+import {isCar, keptNames, sameOf} from "./model-versions.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const ID = {
   active: "053cea08-09bc-40ec-8f7a-156f0677aff3", cancel: ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"],
@@ -44,6 +45,9 @@ async function scan(id, fields, onRows) {
   return total;
 }
 const norm = s => String(s || "").trim().toUpperCase();
+// the maker's code as a plain number: the two old registers of cancelled cars write it as text with zeros in front ("0413"). Until 25.12.2026 those cars were
+// counted under 161 makers of their own, and a third of all cancelled cars (504,381 of 1,556,350) was in no model's figure: 270 Fabias of 2006 off the road, and there were 915
+const cdOf = x => String(Number(String(x ?? "").trim()) || "");
 const failed = [];   // stages that did not finish: the gate below refuses to publish
 const cohortIds = new Map(), cohorts = [];   // "cd|model|year" -> id
 const idOf = (cd, model, y) => { const k = cd + "|" + model + "|" + y; let i = cohortIds.get(k); if (i === undefined) { i = cohorts.length; cohortIds.set(k, i); cohorts.push({cd, model, y, n: 0, c: 0, kmSum: 0, kmN: 0, own: 0, ownN: 0, rec: 0, fleet: 0, name: ""}); } return i; };
@@ -52,18 +56,30 @@ const idOf = (cd, model, y) => { const k = cd + "|" + model + "|" + y; let i = c
 const plate = new Map();
 log("active: " + await scan(ID.active, "mispar_rechev,tozeret_cd,kinuy_mishari,shnat_yitzur,tozeret_nm,baalut", rows => {
   for (const r of rows) {
-    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari); if (!y || !m || !r.tozeret_cd) continue;
-    const i = idOf(r.tozeret_cd, m, y); cohorts[i].n++; if (/ליסינג|השכר/.test(r.baalut || "")) cohorts[i].fleet++; if (!cohorts[i].name) cohorts[i].name = String(r.tozeret_nm || "").trim();
+    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); if (!y || !m || !cd) continue;
+    const i = idOf(cd, m, y); cohorts[i].n++; if (/ליסינג|השכר/.test(r.baalut || "")) cohorts[i].fleet++; if (!cohorts[i].name) cohorts[i].name = String(r.tozeret_nm || "").trim();
     plate.set(Number(r.mispar_rechev), i);
   }
 }));
-// 2. cars taken off the road (final cancellation)
-for (const id of ID.cancel) try { log("cancel: " + await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur", rows => {
-  for (const r of rows) {
-    const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari); if (!y || !m || !r.tozeret_cd) continue;
-    cohorts[idOf(r.tozeret_cd, m, y)].c++;
-  }
-})); } catch (e) { log("cancel FAILED " + e.message); failed.push("cancel " + id); }
+// 2. cars taken off the road (final cancellation): private and commercial cars alone, as in the register of those on the road (isCar in model-versions.mjs). Until 1/2027 the
+// taxis of these registers were counted too, and an Octavia read 49% above the average: half of its "scrapped" cars had been taxis, and most of them drive as private cars.
+// A register whose makers are mostly not those of the cars on the road, or that no longer says the kind of the vehicle, is written in another way than the code here reads
+// it, and its cars would be miscounted without a word: that is a failed stage
+const onRoad = new Set(cohorts.map(c => c.cd));
+for (const id of ID.cancel) try {
+  let rows0 = 0, known = 0, kinds = 0, cars = 0;
+  const n = await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur,sug_rechev_cd,mishkal_kolel", rows => {
+    for (const r of rows) {
+      const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); rows0++; if (onRoad.has(cd)) known++; if (Number(r.sug_rechev_cd) > 0) kinds++;
+      if (!isCar(r.sug_rechev_cd, r.mishkal_kolel)) continue;
+      cars++; if (!y || !m || !cd) continue;
+      cohorts[idOf(cd, m, y)].c++;
+    }
+  });
+  log(`cancel: ${n}, ${(known / rows0 * 100).toFixed(1)}% of makers on the road today, ${cars} private and commercial cars`);
+  if (known < .9 * rows0) throw new Error(`only ${known} of ${rows0} cars have a maker's code that the active cars have`);
+  if (kinds < .99 * rows0) throw new Error(`only ${kinds} of ${rows0} vehicles have a kind, and taxis are told by it`);
+} catch (e) { log("cancel FAILED " + e.message); failed.push("cancel " + id); }
 // 3. km at the last test (active cars only)
 try { log("tech: " + await scan(ID.tech, "mispar_rechev,kilometer_test_aharon", rows => {
   for (const r of rows) {
@@ -80,17 +96,16 @@ const rc = new Set();
 try { log("recall: " + await scan(ID.recall, "MISPAR_RECHEV", rows => { for (const r of rows) rc.add(Number(r.MISPAR_RECHEV)); })); } catch (e) { log("recall FAILED " + e.message); failed.push("recall"); }
 for (const p of rc) { const i = plate.get(p); if (i !== undefined) cohorts[i].rec++; }
 
-// output: every spelling (50+ active cars) of a model that has 500 of them (keptNames in model-versions.mjs), and model years of 10+ cars.
+// output: every spelling (50+ cars, on the road or off it) of a model that has 500 on the road (keptNames in model-versions.mjs), and model years of 10+ cars.
 // Until 1/2027 a spelling needed 500 cars and a year 100, and 25 model pages missed 5% of their cars or more
-const models = {}, makers = {};
+const models = {}, makers = {}, all = new Map();   // all: the cars of a name on the road and off it. A name with none on the road takes its maker's name by the code
 // every car of a maker's code, also of the names left out below: the brand pages say how many cars of the brand there are
 for (const c of cohorts) { const t = (makers[c.cd] ||= ["", 0, 0]); t[0] ||= c.name; t[1] += c.n; t[2] += c.c; }
-for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name, total: 0, y: {}}); m.total += c.n; if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
-const kept = keptNames(Object.entries(models).map(([k, m]) => { const i = k.indexOf("|"); return {id: k, maker: (makers[k.slice(0, i)] || [])[0] || k, name: k.slice(i + 1), total: m.total}; }), loadNames().base);
-// Side branch only: every name of 30 cars or more, kept or not, so that the names left out can be read one by one
-fs.mkdirSync("out", {recursive: true}); fs.writeFileSync("out/modelstats-all.json", JSON.stringify(Object.fromEntries(Object.entries(models).filter(([, m]) => m.total >= 30))));
+for (const c of cohorts) { const k = c.cd + "|" + c.model, m = (models[k] ||= {name: c.name || makers[c.cd][0], total: 0, y: {}}); m.total += c.n; all.set(k, (all.get(k) || 0) + c.n + c.c); if (c.n + c.c >= 10) m.y[c.y] = [c.n, c.c, c.kmN >= 30 ? Math.round(c.kmSum / c.kmN / 100) * 100 : null, c.ownN >= 30 ? +(c.own / c.ownN).toFixed(2) : null, c.n ? +(c.rec / c.n * 1000).toFixed(1) : 0, c.n >= 100 ? Math.round(c.fleet / c.n * 100) : null]; }
+const kept = keptNames(Object.entries(models).map(([k, m]) => { const i = k.indexOf("|"); return {id: k, maker: (makers[k.slice(0, i)] || [])[0] || k, name: k.slice(i + 1), total: m.total, all: all.get(k)}; }), loadNames().base);
 const keep = Object.fromEntries(Object.entries(models).filter(([k, m]) => kept.has(k) && Object.keys(m.y).length));
-const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, mk: makers};
+// same: which of these names are one model, for the car page (the table of model-versions.mjs)
+const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, mk: makers, same: sameOf(keep, loadNames().base, n => brandLabel(makeOf(n)))};
 
 // sanity gate, as catalog-build.mjs does: a failed stage left zeros or nulls (0 open recalls for every model in the app, the model pages and the magazine).
 // Compared with the published file by column name. Thresholds are loose on purpose: between the published versions (2026-10-05, 10-06, 10-15)
