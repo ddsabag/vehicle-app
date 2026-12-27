@@ -732,7 +732,7 @@ function check(c, field, ok, shown, expected, evidence, quiet) {
   MIS.push(line); console.log(line);
 }
 // makers' own names as the register writes them in front of a model ("TOYOTA COROLLA", "LEXUS NX350H"): the title says the maker in Hebrew
-const LATIN_MAKER = /^(?:TOYOTA|LEXUS|MAZDA|HONDA|NISSAN|SUBARU|SUZUKI|MITSUBISHI|ISUZU|HYUNDAI|KIA|AUDI|BMW|MERCEDES(?:-BENZ)?|VOLKSWAGEN|VW|SKODA|SEAT|CUPRA|PORSCHE|MINI|SMART|OPEL|FORD|FIAT|JEEP|VOLVO|JAGUAR|RENAULT|DACIA|PEUGEOT|CITROEN|DS|CHEVROLET|GMC|TESLA|POLESTAR|BYD|MG|GEELY|CHERY|JAECOO|ZEEKR|LYNK|SSANGYONG|KGM)$/;
+const LATIN_MAKER = /^(?:TOYOTA|LEXUS|MAZDA|HONDA|NISSAN|SUBARU|SUZUKI|MITSUBISHI|ISUZU|HYUNDAI|KIA|AUDI|BMW|MERCEDES(?:-BENZ)?|VOLKSWAGEN|VW|SKODA|SEAT|CUPRA|PORSCHE|MINI|SMART|OPEL|FORD|FIAT|JEEP|VOLVO|JAGUAR|RENAULT|DACIA|PEUGEOT|CITROEN|DS|CHEVROLET|GMC|TESLA|POLESTAR|BYD|MG|GEELY|CHERY|JAECOO|ZEEKR|LYNK|SSANGYONG|KGM|MAXUS|SERES|ORA|OMODA|LEAPMOTOR|DEEPAL|VOYAH|AIWAYS|FORTHING|NETA|GENESIS|INFINITI|CADILLAC|CHRYSLER|DODGE|SAAB|MASERATI|IVECO|ALFA|DAIHATSU|DAEWOO|LANCIA|ABARTH)$/;
 const LATIN = {BMW: "ב מ וו", BYD: "בי ווי די", JAC: "ג'אק", DFSK: "די.אף.אס.קיי", GAC: "גי.איי.סי", LEVC: "אל אי וי סי", DS: "די אס", XEV: "אקס אי וי", XPENG: "אקספנג", KGM: "קיי ג'י מובילי", JAECOO: "ג'אקו", GMC: "ג'י.אמ.סי|ג'י.אם.סי|גמס", MG: "מ.ג'י", KYMCO: "קואנג יאנג"};
 const letters = s => String(s || "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase().replace(/יי/g, "י").replace(/אא/g, "א");
 const saidAs = mk => (LATIN[sp(mk).toUpperCase()] || mk).split("|");
@@ -776,7 +776,7 @@ function compare(c, X, P) {
   // front, a drive word and a hybrid word may be missing or said in Hebrew; a name with Hebrew letters is an old one, cut and coded, and is tidied freely.
   // The page also mends slips of typing (PICANT0, .SIRION, JAECOO8), so both sides are read without spaces and signs, and a zero as the letter O
   { const flat = x => x.replace(/[^A-Z0-9]/g, "").replace(/0/g, "O"), T = flat(sp(P.head.title).toUpperCase()), names = [...new Set(Ws.map(w => sp(pickE(R.kinuy_mishari, w.kinuy_mishari, R.degem_nm)).toUpperCase()))];
-    const words = n => n.split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => flat(x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, ""))).filter(Boolean);
+    const words = n => n.replace(/^(?:MAZDA|FIAT|ALFA|POLESTAR|LYNK ?CO)(?=\d)|^(?:LYNK ?CO|ALFA ROMEO|LAND ?ROVER|HUMMER|LINCOLN) /, "").split(" ").filter((x, i, l) => !(i === 0 && l.length > 1 && LATIN_MAKER.test(x))).map(x => flat(x.replace(/^(?:M?X|S|E)-?D(?:RIVE|RVIE|EIVE|IRVE|IVE)(?=\d|$)|^(?:4MATIC|P?HEV|HYBRID|HSD|PLUG-IN)$/, ""))).filter(Boolean);
     check(c, "identity.title_model", names.some(n => /[א-ת]/.test(n) || words(n).every(x => T.includes(x))), P.head.title, `${names.join(" / ")} in the title`, ""); }
   check(c, "identity.trim", sp(spec("רמת גימור")) === sp(R.ramat_gimur || ""), spec("רמת גימור"), R.ramat_gimur || "(not shown: the register has none)", "");   // the register's own trim only
   check(c, "identity.colour", sp(spec("צבע")) === sp(R.tzeva_rechev || ""), spec("צבע"), R.tzeva_rechev || "", "");
@@ -850,7 +850,7 @@ function compare(c, X, P) {
     // the new look says it in the card's title: how many recalls are open (one row, whatever their number) and how many more rows ask to be looked into.
     // With none it is calm, or, where another part of the page asks for something the rows do not count (a personal import, a tag), only a title
     if (f && LOOK) { const r = recUnknown ? 0 : openIds.length, rest = Math.max(0, f.flagged - (r ? 1 : 0)), more = k => k === 1 ? "דבר אחד לברר" : `${k} דברים לברר`, lost = P.head.lost.filter(k => k !== "recall"), TITLE = "מה עלה בבדיקה", CALM = /^לא עלה דבר לברר/;
-      const tagKnown = X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag"), tagged = (X.sets.tag || []).length > 0;
+      const tagKnown = X.sets.tag !== undefined && !X.errs.tag && !P.head.lost.includes("tag"), tagged = tagKnown ? (X.sets.tag || []).length > 0 : /תג חניה לנכה/.test(f.text);   // where our own read of that register failed, the row on the page explains the title
       const calm = (lost.some(k => k !== "catalog") ? ["שענו"] : lost.length ? ["שענו", "שנבדקו"] : ["שנבדקו"]).map(x => "לא עלה דבר לברר במאגרים " + x);
       const ex = cancelled ? [TITLE] : r ? [(r === 1 ? "ריקול אחד פתוח" : `${r} ריקולים פתוחים`) + (rest ? `, ועוד ${more(rest)}` : "")] : rest ? [more(rest)] : [...calm, ...(imp ? [TITLE] : [])];
       check(c, "insight.count_value", ex.includes(f.say) || tagged && !cancelled && !r && !rest && f.say === TITLE, f.say || "(no title)", ex.join(" / "), `${f.flagged} rows: ${ins.join(" | ").slice(0, 120)}`);
