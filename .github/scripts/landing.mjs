@@ -6,7 +6,7 @@ import {brandLabel, brandKey, makeOf} from "./brands.mjs";
 import {PF_INPUT, plateForm} from "./site-footer.mjs";
 import {recallsByMaker, recallItem, recallModels} from "./model-recalls.mjs";
 import {REC_RULE, REC_COUNT, recRate, STL_WHO, PAST_CAR, offLate, OFF_LIST, oneLine, dmy} from "./page-words.mjs";
-import {offRate, offTop} from "./model-versions.mjs";
+import {FIRST, brandFigures, offRate, offTop} from "./model-versions.mjs";
 
 export const BRAND_SLUG = {"טויוטה": "toyota", "קיה": "kia", "מזדה": "mazda", "סקודה": "skoda", "יונדאי": "hyundai", "מיצובישי": "mitsubishi", "סיאט": "seat", "פורד": "ford", "הונדה": "honda", "ניסאן": "nissan", "סיטרואן": "citroen", "BYD": "byd", "סוזוקי": "suzuki", "פולקסווגן": "volkswagen", "סובארו": "subaru", "שברולט": "chevrolet", "JAECOO": "jaecoo", "פיג'ו": "peugeot", "טסלה": "tesla", "רנו": "renault", "גילי": "geely", "ג'ילי": "geely", "איסוזו": "isuzu", "דייהטסו": "daihatsu", "צ'רי": "chery", "דאצ'יה": "dacia", "אופל": "opel", "MG": "mg", "אאודי": "audi"};
 
@@ -25,7 +25,7 @@ const MAKERS = [["AUDI", "אאודי", "אאודי"], ["OPEL", "אופל", "או
   ["CITROEN", "סיטרואן", "סיטרואן"], ["SMART", "סמארט"], ["SKODA", "סקודה", "סקודה"], ["VOLKSWAGEN", "פולקסווגן", "פולקסווגן"], ["FORD", "פורד", "פורד"], ["PORSCHE", "פורשה"], ["FIAT PROFESSIONAL", "פיאט"], ["PEUGEOT", "פיג׳ו", "פיג'ו"],
   ["", "צ׳אנגן ודיפאל"], ["", "צ׳רי", "צ'רי"], ["KIA", "קיה", "קיה"], ["RENAULT", "רנו", "רנו"], ["CHEVROLET", "שברולט", "שברולט"]];
 // importers whose page is not a check by plate or by chassis number: what the reader finds there
-const IMPORTER_HAS = {"זיקר": "מוקד טלפוני", "פורשה": "קישור בתחתית העמוד", "שברולט": "טופס"};
+const IMPORTER_HAS = {"זיקר": "מוקד טלפוני", "פורשה": "בדיקה בתחתית העמוד", "שברולט": "טופס"};
 
 // check/plate/: how the last two digits of a number go with the time a car took to the road, counted over the whole register of private and light
 // commercial cars (4.2 million rows) by plate-endings.mjs on 24.12.2026: 8 digits by the month on the road; 7 digits by the year of manufacture of the middle 90%, since the month is
@@ -332,23 +332,20 @@ export function buildLanding(x) {
   };
   for (const [label, ms] of by) {
     const path = brandPage(label, ms.length); if (!path) continue;
-    const all = [...g.values()].filter(e => makeOf(e.reg) === label);
-    let rc = 0, rcn = 0; const byYear = {};
-    for (const e of all) for (const [yr, t] of Object.entries(e.y)) { rc += t.rc; rcn += t.rcn; const s = byYear[yr] ||= {act: 0, off: 0}; s.act += t.act; s.off += t.off; }
-    const offR = offRate(byYear, NAT), offRel = offR.rate; let {act, off} = offR;
+    // act: every car of the brand on the road. off: those of model year FIRST on that left it, as on the model pages; its share is of the cars of the same years (same)
+    const whole = brandCars(label), byYear = {};
+    if (!whole) for (const e of g.values()) if (makeOf(e.reg) === label) for (const [yr, t] of Object.entries(e.y)) { const s = byYear[yr] ||= {act: 0, off: 0, rec: 0}; s.act += t.act; s.off += t.off; s.rec += t.rc; }
+    const fig = whole || brandFigures(byYear, NAT), {act, off, same, peak} = fig, recall = fig.rec / act * 1000;
     const st = stats.filter(s => s.m.brand === label).sort((a, b) => b.act - a.act);
-    const whole = brandCars(label);
-    if (whole) [act, off] = whole;   // the brand's cars, also of the names too rare for modelstats.json
     const rel = r => { const d = Math.round((r - 1) * 100); return Math.abs(d) < 5 ? "בקירוב כמו הממוצע" : `${Math.abs(d)}% ${d < 0 ? "פחות" : "יותר"} מהממוצע`; };
     const lb = brandKey(label);
     const stl = SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < new Date()) && s.mk.source.split("|").some(tk => !/[\\.\[\]()]/.test(tk) && brandKey(brandLabel(tk)) === lb));
-    const peak = Object.entries(byYear).map(([y, t]) => [y, t.act]).sort((a, b) => b[1] - a[1])[0];
     brandUrls[label] = path;
     page(path, `${label} בישראל: דגמים, ריקולים ונתונים | לוחית`, `${label} בישראל לפי נתוני משרד התחבורה: ${whole ? `${fmt(act)} רכבים פעילים, ` : ""}${heList([whole ? "הדגמים הנפוצים" : `הדגמים הנפוצים, עם ${fmt(act)} רכבים פעילים`, ...((byMaker.get((MAKERS.find(x => x[2] === label) || [])[0]) || []).length ? ["הריקולים האחרונים"] : []), ...(stl.length ? ["הסדרי פשרה פעילים"] : [])])}. בדיקת רכב לפי מספר רישוי.`,
       [["כל הדגמים", "model/"], [label]], `${label} בישראל`,
-      `<p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים ${whole ? "של" : "מהדגמים הנפוצים של"} ${esc(label)}, לפי מאגרי משרד התחבורה. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${mbTiles([[fmt(act), "רכבים פעילים", whole ? "בכל הדגמים" : "בדגמים הנפוצים"], [peak[0], "השנתון הנפוץ", `${fmt(peak[1])} רכבים`], rcn && rc / rcn * 1000 >= 0.5 ? [(rc / rcn * 1000).toFixed(0), "עם ריקול פתוח", "מכל 1,000 רכבים פעילים"] : null, act + off ? [(off / (act + off) * 100).toFixed(1) + "%", "ירדו מהכביש סופית", "מסך הפעילים והמבוטלים"] : null])}${form(`בדיקת ${label} לפי מספר רישוי`)}`,
+      `<p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים ${whole ? "של" : "מהדגמים הנפוצים של"} ${esc(label)}, לפי מאגרי משרד התחבורה. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${mbTiles([[fmt(act), "רכבים פעילים", whole ? "בכל הדגמים" : "בדגמים הנפוצים"], [peak[0], "השנתון הנפוץ", `${fmt(peak[1])} רכבים`], recall >= 0.5 ? [recall.toFixed(0), "עם ריקול פתוח", "מכל 1,000 רכבים פעילים"] : null, off ? [(off / (same + off) * 100).toFixed(1) + "%", "ירדו מהכביש סופית", `משנתון ${FIRST} ואילך`] : null])}${form(`בדיקת ${label} לפי מספר רישוי`)}`,
       [[`הדגמים של ${label}`, mbMore(st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m), fmt(s.act)])), st.length, "הדגמים")],
-       [`${label} במספרים`, ul([`${fmt(act)} רכבים פעילים ו-${fmt(off)} שירדו מהכביש.`, offRel === null ? "" : `שיעור הירידה מהכביש הוא ${rel(offRel)} בשנתונים המקבילים. ${offLate(offR, rel)}`.trim(), rcn && rc / rcn * 1000 >= 0.5 ? recRate((rc / rcn * 1000).toFixed(0)) : ""].filter(Boolean))],
+       [`${label} במספרים`, ul([`${fmt(act)} רכבים פעילים.`, off ? `${fmt(off)} רכבים משנתון ${FIRST} ואילך ירדו מהכביש סופית.` : "", fig.rate === null ? "" : `שיעור הירידה מהכביש הוא ${rel(fig.rate)} בשנתונים המקבילים. ${offLate(fig, rel)}`.trim(), recall >= 0.5 ? recRate(recall.toFixed(0)) : ""].filter(Boolean))],
        ...makerRecalls(label),
        ...(stl.length ? [[`הסדרי פשרה שעשויים לחול על ${label}`, `<p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO}</p>` + stlUnique(stl).map(s => `<div class="card"><b>${esc(s.t)}</b> <span class="muted">${s.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlCars(s) ? `<p style="margin:6px 0 0">${esc(stlCars(s))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(s.cond))}</p></div>`).join("") + `<p><a href="${SITE}check/settlements/">כל הסדרי הפשרה</a></p>`]] : []),
        ["בדיקות לפי מספר רישוי", `<p>${TOPICS.map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`).join(" · ")}</p>`]],

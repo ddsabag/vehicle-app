@@ -11,7 +11,7 @@ import {recallBuilder} from "./model-recalls.mjs";
 import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, oneLine, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
-import {homeOf, follows, OLDER, NOISE, normModel, offRate} from "./model-versions.mjs";
+import {FIRST, homeOf, follows, OLDER, NOISE, normModel, offRate} from "./model-versions.mjs";
 import {datesBefore, datesAfter} from "./page-dates.mjs";
 import {fewPrices} from "./price-guard.mjs";
 const DATES = datesBefore();   // before the first page is written
@@ -89,10 +89,7 @@ const foldModel = (make, model) => { const label = brandLabel(make), home = home
   const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
   if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return [make, model];
   return [make, KEEP[slugBase(pre)] ? pre : bare]; };
-// the pages count from model year 2000 on. The registers of cancelled cars hold no model name for 60% of the cars of 1996 and 15% of those of 1998, and write many of the
-// others by hand in Hebrew, so for those years no page can say how many cars of a model are off the road. Of the cars on the road today 0.2% are older.
-// The recalls of the older cars stay on the page (the airbags of the Grand Vitara of 1998)
-const FIRST = 2000;
+// the pages count from model year FIRST on (model-versions.mjs says why). The recalls of the older cars stay on the page (the airbags of the Grand Vitara of 1998)
 const g = new Map(), base = loadNames().base;
 for (const [key, v] of Object.entries(ms.m)) {
   const [cd, raw] = key.split("|"), own = normModel(raw), [make, model] = foldModel(makerName(v.name), own);
@@ -375,7 +372,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
       `הסרת הרכב מתג חניה לנכה, כשהוא משויך לתג: המוכר משלם קודם את הפרש האגרה, ואז מסיר אותו ב${L("https://www.gov.il/he/pages/terms_conditions_use_disability_parking_badge?chapterIndex=5", "טופס מקוון של משרד התחבורה")}.`,
       "רישום היורשים, אם הבעלים נפטר."
     ])}<p><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b> העדיפו אמצעי תשלום מתועד, כמו העברה בנקאית, ושמרו את האסמכתה. החוק לצמצום השימוש במזומן מגביל גם תשלום במזומן על רכב.</p>`, "payment"],
-    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il. בהעברה מקוונת המוכר והקונה מחוברים בו בזמן, וכל שלב צריך להסתיים תוך 10 דקות. האגרה היא 235 ₪ באזור האישי ו-257 ₪ בדואר (מ-1 באפריל 2026). אחרי תשלום האגרה אי אפשר לבטל את ההעברה, ולכן היא הצעד האחרון.</p><p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
+    ["transfer", "7. העברת הבעלות ואחריה", `<p>את ${L("https://www.gov.il/he/service/ownership-vehicles-transfer", "העברת הבעלות")} עושים בסניף הדואר או באזור האישי ב-gov.il, ובמקרים מיוחדים במשרד הרישוי. האגרה היא 235 ₪ באזור האישי ו-257 ₪ בדואר (מ-1 באפריל 2026).</p>${ul(["<b>באזור האישי:</b> המוכר והקונה מחוברים בו בזמן. מהרגע שהמוכר הגיש את הבקשה יש 60 דקות עד תשלום האגרה, ואם הזמן עבר הבקשה מתבטלת.", "<b>רכב של כמה בעלים:</b> כל השותפים חותמים קודם על ייפוי כוח לשותף שמבצע את ההעברה.", "<b>אחרי תשלום האגרה אי אפשר להתחרט.</b> ביטול אפשרי רק כשהועבר בטעות רכב לא נכון, בבקשה תוך 24 שעות. לכן התשלום הוא הצעד האחרון."])}<p>עדכנו את הביטוח מיד, ורק אז התחילו לנהוג ברכב: ביטוח חובה על שמכם צריך להיות בתוקף כבר בנסיעה הראשונה. אפשר להשוות מחירי ביטוח חובה ב${L("https://car.cma.gov.il/", "אתר רשות שוק ההון")}.</p>`]
   ];
   const extra = [
     ["not-in-registry", "מה אי אפשר לדעת ממאגרי משרד התחבורה", "<p>שעבודים ומשכונות, תאונות, אובדן גמור, ירידת ערך מביטוח וגניבה לא מופיעים במאגרים הפתוחים. אותם בודקים במרשם המשכונות, בדוח העבר הביטוחי שהמוכר מזמין ובאתר המשטרה (שלב 1), ואת מצב הרכב במכון (שלב 4).</p><p>גם ריקול חדש לא מופיע לפי מספר הרכב. " + REC_RULE + " ריקול חדש יותר בודקים באתר היבואן.</p>"],
@@ -419,8 +416,8 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
   urls.push(url); lastmod[url] = UPDATED;
 }
-// label -> [active, off the road], every car of the brand (modelstats.json mk), or null in a file without it
-const brandCars = l => { if (!ms.mk) return null; const t = [0, 0]; for (const [n, a, c] of Object.values(ms.mk)) if (n && makeOf(n) === l) { t[0] += a; t[1] += c; } return t[0] ? t : null; };
+// the figures of all the cars of a maker (brandFigures in model-versions.mjs); null in a modelstats.json built before 1/2027, and then its page speaks of the common models alone
+const brandCars = l => (ms.br || {})[l] || null;
 buildLanding({brandCars, SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED, KM_MAX, urls, lastmod, MOD, slugOf, withBrand, MB_CSS, mbTiles, mbMore});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
 try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.updated || p.date; const newest = posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), ""); if (newest) lastmod[SITE + "magazine/"] = newest; } catch {}

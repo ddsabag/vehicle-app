@@ -97,7 +97,7 @@ export function keptNames(rows, base) {
   return new Set(rows.filter(r => { const all = r.all || r.total; return r.total >= 500 || all >= 50 && (fam.get(famOf(r)) >= 500 || SAID.has(flat(r.name)) || begins(r)) || all >= 10 && WHOLE.has(flat(r.name)); }).map(r => r.id));
 }
 
-/* the table as the car page needs it («איך הדגם הזה מחזיק», msSame in index.html): the app's folded name of a car -> the model whose page counts it. A register moves a car from
+/* the table as the car page needs it («הדגם הזה מול הממוצע», msSame in index.html): the app's folded name of a car -> the model whose page counts it. A register moves a car from
    FABIA SPACE to FABIA and keeps the old name for one that was scrapped, so that name alone said 70% of the year was off the road, and all Fabias of 2012 are at 24%.
    The page asks by the name alone, without the maker, so a name goes in only when all the names of the file that fold to it, of every maker, are sent to one model.
    A name sent to another maker (a Jeep filed under Chrysler) goes in too: the page keeps the car's own maker, and counts that maker's cars of the model.
@@ -120,6 +120,9 @@ export const sameOf = (m, base, labelOf) => sameNames(Object.entries(m).map(([k,
    day, and six of every seven are cars; when more than 1% stop saying it, modelstats.mjs stops) */
 export const isCar = (kind, kg) => { const k = Number(String(kind ?? "").trim()) || 0, small = !(Number(String(kg ?? "").trim()) > 3500); return k >= 100 && k < 200 && !(k >= 120 && k < 130) && k !== 150 || (k >= 200 && k < 400 || k === 640 || k === 0) && small; };
 
+// the model and the makers' pages count from this model year on. The registers of cancelled cars hold no model name for 60% of the cars of 1996 and 15% of those of 1998, and
+// write many of the others by hand in Hebrew, so for those years no page can say how many cars of a model are off the road. Of the cars on the road today 0.2% are older
+export const FIRST = 2000;
 /* How often the cars of a model (or of a maker) left the road, against the average of the same model years: the figure of the model pages, the makers' pages, check/off-road and
    the quarterly article. years: {2019: {act, off}}, cars on the road and off it; nat: the same of all cars. rate: 1 is the average, null when under 30 cars were expected off it.
    All years together can speak for cars that are hardly met any more. An old year weighs the most, because most of its cars are off the road already: the Peugeot 5008 read
@@ -132,6 +135,13 @@ export function offRate(years, nat) {
   let a = 0, o = 0, e = 0, from = 0; for (const y of ys) { if (a >= .8 * act) break; a += years[y].act; o += years[y].off; e += exp(y); from = Number(y); }
   const late = rate !== null && e >= 20 ? {from, share: a / act, rate: o / e} : null;
   return {act, off, rate, late, apart: !!late && Math.abs(late.rate - rate) >= .25};
+}
+/* the figures of a maker's page (br in modelstats.json), of every car of the maker, also those whose model is rare or is not named in the registers. years: {2019: {act, off, rec}},
+   cars on the road, off it, and on it with an open recall; nat: the same years of all makers. off and same (on the road) are of model year FIRST on, one base for a share */
+export function brandFigures(years, nat) {
+  const sum = k => Object.values(years).reduce((s, t) => s + (t[k] || 0), 0), dec = x => +x.toFixed(4);
+  const r = offRate(Object.fromEntries(Object.entries(years).filter(([y]) => Number(y) >= FIRST)), nat), top = Object.entries(years).sort((a, b) => b[1].act - a[1].act)[0];
+  return {act: sum("act"), rec: sum("rec"), off: r.off, same: r.act, peak: top ? [Number(top[0]), top[1].act] : null, rate: r.rate === null ? null : dec(r.rate), late: r.late && {from: r.late.from, share: dec(r.late.share), rate: dec(r.late.rate)}, apart: r.apart};
 }
 /* the ten models of check/off-road and of the quarterly article: 3,000 cars or more on the road, the highest figure first. A model stands there only when its newer years
    too are a tenth or more above the average: whoever reads such a list is about to buy a car of those years. Two that read the same (2.5 and 2.5) stand by their newer
@@ -173,6 +183,8 @@ function selftest() {
   { const nat = {2010: {act: 500, off: 500}, 2020: {act: 950, off: 50}}, r = (a, b) => offRate({2010: a, 2020: b}, nat), A = r({act: 100, off: 300}, {act: 950, off: 50}), B = r({act: 100, off: 100}, {act: 475, off: 25}), C = r({act: 10, off: 30}, {act: 95, off: 5});
     if (A.rate !== 1.4 || A.late.rate !== 1 || A.late.from !== 2020 || A.late.share.toFixed(2) !== "0.90" || !A.apart) fail("the figure of the newer years: " + JSON.stringify(A));
     if (B.rate !== 1 || B.apart) fail("a model like the average: " + JSON.stringify(B)); if (C.rate !== null || C.late || C.apart) fail("too few cars: " + JSON.stringify(C)); if (offRate({}, nat).rate !== null) fail("no cars");
+    const b = brandFigures({1998: {act: 7, off: 900}, 2010: {act: 100, off: 300, rec: 10}, 2020: {act: 950, off: 50, rec: 32}}, {1998: {act: 1, off: 99}, ...nat});
+    if (JSON.stringify(b) !== '{"act":1057,"rec":42,"off":350,"same":1050,"peak":[2020,950],"rate":1.4,"late":{"from":2020,"share":0.9048,"rate":1},"apart":true}') fail("the figures of a maker's page: " + JSON.stringify(b));
     const list = offTop([{n: 1, act: 5000, offRel: 1.5, late: {rate: 1.2}}, {n: 2, act: 5000, offRel: 2.3, late: {rate: .9}}, {n: 3, act: 5000, offRel: 1.6, late: {rate: 1.6}}, {n: 4, act: 2000, offRel: 3, late: {rate: 3}}, {n: 5, act: 5000, offRel: 2, late: null}, {n: 6, act: 5000, offRel: null, late: null}, {n: 7, act: 5000, offRel: 1.62, late: {rate: 1.3}}]);
     if (list.map(r => r.n).join() !== "3,7,1") fail("the ten models: " + list.map(r => r.n).join()); }
   console.log("selftest ok");

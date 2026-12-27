@@ -58,8 +58,8 @@
     },
     {
       "date": "2026-12-27",
-      "urls": "check/off-road, check/plate, check/settlements, guide/buy-used-car, brand/*, model/*",
-      "what": "factual fixes after the second count of 27.12: struck-off vehicles are counted as private and commercial cars alone, and every table says so; the buying guide sends a car off a disabled parking badge to the ministry's online form and no longer to the licensing office; long numbers stay on one line. Titles, descriptions and internal links unchanged except as listed above."
+      "urls": "check/off-road, check/plate, check/settlements, check/recall, guide/buy-used-car, brand/*, model/*, magazine/recalls-2026-10, magazine/recalls-2026-11",
+      "what": "factual fixes after the second count of 27.12: struck-off vehicles are counted as private and commercial cars alone, and every table says so; the makers' pages count every car of the maker (cars off the road, their share, the most common year, the figure against the average and open recalls came from the common models alone); the buying guide sends a car off a disabled parking badge to the ministry's online form and no longer to the licensing office, and gives the 60 minutes that an online transfer of ownership has and what several owners sign; the share pictures of two recall articles say 'cars with an open recall' like the articles; long numbers stay on one line. Titles, descriptions and internal links unchanged except as listed above."
     }
   ],
   "_legal": [
