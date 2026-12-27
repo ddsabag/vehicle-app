@@ -9932,9 +9932,10 @@ async function drawCarPic(D, cover){
       text(shrink(t, CW - ww - 80 - 48, 36, 27, 500), R - 80, y + 50, INK); });
       if (left) { f(29); text(left === 1 ? "ועוד פרט אחד בדוח המלא" : `ועוד ${left} פרטים בדוח המלא`, R - 80, Y + RH * list.length + (low ? 33 : 28), MUT); } }]); }
   // the owners on one bar, while there is room: each part as long as the time held, a fleet's in amber, the last one in full colour
-  const own = D.own, sp = own.length > 1 ? ownSpans(D) : [null]; if (!D.isCancelled && n === rows.length && !sp.some(s => s === null) && sum() + 138 <= room) {
+  // counted as the hand is, without a dealer who held it for sale; the dealer keeps a part of the bar, under its own name
+  const own = D.own, hands = handsOf(D), sp = own.length > 1 && hands ? ownSpans(D) : [null]; if (!D.isCancelled && n === rows.length && !sp.some(s => s === null) && sum() + 138 <= room) {
     const total = sp.reduce((a, s) => a + Math.max(1, s), 0), GAP = 4, w = CW - GAP * (own.length - 1);
-    parts.splice(at + 1, 0, [20, 118, Y => { tile("users", "info", Y); f(36, 500); text(`${own.length} בעלים`, R - 80, Y + 42, INK); let X = R; own.forEach((o, i) => { const pw = w * Math.max(1, sp[i]) / total, last = i === own.length - 1, fl = isFleet(o); X -= pw;
+    parts.splice(at + 1, 0, [20, 118, Y => { tile("users", "info", Y); f(36, 500); text(hands > 1 ? ownersPace(D) : ownersLabel(D), R - 80, Y + 42, INK); let X = R; own.forEach((o, i) => { const pw = w * Math.max(1, sp[i]) / total, last = i === own.length - 1, fl = isFleet(o); X -= pw;
       x.save(); x.globalAlpha = fl || last ? 1 : .42; boxPath(x, X, Y + 74, pw, 16, [last ? 8 : 0, i ? 0 : 8, i ? 0 : 8, last ? 8 : 0]); x.fillStyle = fl ? T["warn-dot"] : T.k; x.fill(); x.restore();
       f(25, last ? 500 : 400); const t = String(o.baalut || ""); if (width(t) <= pw - 6) text(t, X + pw, Y + 118, fl ? T.warn : last ? INK : MUT); X -= GAP; }); }]); }
   // ---- the sheet, its parts with the room that is left shared between them, and the foot: the live report, one scan away
