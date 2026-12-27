@@ -255,7 +255,7 @@ public class SavedCheckWorker extends Worker {
             notify(c, plate, "recall", ("recall" + plate).hashCode(),
                     title("ריקול שלא תוקן", plate, name),
                     text("עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח."
-                            + (safety ? " עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות." : "")
+                            + (safety ? " עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות." : "")
                             + " כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.", plate, name));
         }
         // recalls_ keeps the last answer for checkTest; an empty answer for a car that had recalls replaces it only when it repeats
@@ -364,7 +364,7 @@ public class SavedCheckWorker extends Worker {
     static String renewal(int kind, boolean fleet, boolean recall, boolean old, int stage) {
         boolean feeOnly = kind == AlertRules.FEE || kind == AlertRules.RULE, first = kind == AlertRules.FIRST;
         StringBuilder t = new StringBuilder();
-        if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד לתיקון המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
+        if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד שיתוקן המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
         if (fleet) t.append("ברכב ליסינג או השכרה החידוש בדרך כלל באחריות החברה, כדאי לוודא מולה. ");
         else if (kind == AlertRules.FEE) t.append("השנה לא נדרש טסט, רק תשלום האגרה. ");
         else if (kind == AlertRules.RULE) t.append("ברכב פרטי חדש אין טסט בשלוש השנים הראשונות (בשנתיים, אם היה רכב ליסינג או השכרה), ומשלמים רק את האגרה. ");

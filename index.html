@@ -836,6 +836,10 @@ body.fst[data-screen=home] .promise{font-size:max(1.03rem,min(1.375rem,calc((100
 .dot{box-shadow:none}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn-dot)}
 
 .fx4:not(:has(>:nth-child(4))){justify-content:start;column-gap:34px}
+/* a figure is a press, on the whole of its place */
+.fx4 div{position:relative}.fx4 button{display:block;width:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+.fx4 button::after{content:"";position:absolute;inset:-7px -5px -5px;border-radius:14px}.fx4 button:active::after{background:var(--fg);opacity:.07}
+@media (hover:hover){.fx4 button:hover::after{background:var(--fg);opacity:.05}}
 
 main>.alert-banner{margin-top:16px;border-radius:16px;box-shadow:none}
 .pl-ex{font-size:calc(var(--h)*.62);left:calc(var(--h)*.52)}
@@ -1514,7 +1518,7 @@ ul.bq{list-style:disc}
 .fold-body>.qsec:not(:first-child){margin-top:18px}
 .fold-body>.qsec+*{margin-top:-4px}
 .cf-warn.q{color:var(--warn)}
-.cf-told{text-wrap:pretty}
+.cf-told{text-wrap:pretty}.cf-told[hidden]{display:none}
 /* ---- sheets, settings, help ---- */
 .sheet-in{padding:20px 22px calc(26px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;gap:0}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:14px}
@@ -3194,7 +3198,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, t1: x.t1, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש", 1], ["settlement", "הסדר פשרה חדש", 1]], KIND_ICO = {test: "cal", recall: "alert", service: "wrench", docs: "shield", owner: "users", status: "edit", settlement: "scale"};   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "רכב שירד מהכביש", 1], ["settlement", "הסדר פשרה חדש", 1]], KIND_ICO = {test: "cal", recall: "alert", service: "wrench", docs: "shield", owner: "users", status: "car", settlement: "scale"};   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -3216,6 +3220,7 @@ document.addEventListener("change", ev => {
   const pr = alertPrefs(); pr[c.dataset.kind] = c.checked; track("alert_kind", {kind: c.dataset.kind, on: c.checked ? 1 : 0});
   try { localStorage.setItem("alertPrefs", JSON.stringify(pr)); } catch {} keep("alertPrefs", pr);
   syncSaved(store.get("savedVehicles"));
+  const told = $("#testTold"); if (told) { told.innerHTML = testTellAll(store.get("savedVehicles")); told.hidden = !told.innerHTML; }
 });
 const docExpAll = () => { try { return JSON.parse(localStorage.getItem("docExp") || "[]"); } catch { return []; } };
 const docExpSave = a => { try { localStorage.setItem("docExp", JSON.stringify(a)); } catch {} syncSaved(store.get("savedVehicles")); };
@@ -3230,7 +3235,10 @@ function alertsAsk(){
   try { localStorage.setItem("alertsAsked", "1"); } catch {}
 }
 // the page is drawn again before the words: when it still shows the switch, they do not send to another screen for it
-window.onAlertsPermission = ok => { ALERT_ASK.done(ok ? "granted" : "denied"); refreshView(); if (current && document.body.dataset.screen === "car") buyRedraw(); toast(ok ? "ההתראות פועלות: נעדכן אתכם אם נרשם לרכב ריקול, ולפני שהטסט פג" : $("#out [data-bm=askOn], #out [data-alerts=on]") ? "ההתראות נשארו כבויות" : "ההתראות כבויות. אפשר להפעיל אותן במסך ההתראות."); };
+window.onAlertsPermission = ok => { ALERT_ASK.done(ok ? "granted" : "denied"); refreshView(); if (current && document.body.dataset.screen === "car") buyRedraw();
+  const again = ADDED.say; ADDED.say = null;   // on the car's own page, in the minute after "+"
+  if (ok && again && Date.now() - ADDED.at < 6e4 && document.body.dataset.screen === "car" && current && current.plate === ADDED.p && testTell(current)) { again(); return; }
+  toast(ok ? `ההתראות פועלות. ${current && testTell(current) || "נזכיר לפני שהטסט פג."} אם נרשם לרכב ריקול, נתריע.` : $("#out [data-bm=askOn], #out [data-alerts=on]") ? "ההתראות נשארו כבויות" : "ההתראות כבויות. אפשר להפעיל אותן במסך ההתראות."); };
 // alert slots go to the cars that were saved first, so a new car never takes the slot of one the user already follows
 const alertSet = () => store.get("savedVehicles").filter(x => x.alerts !== false).slice(-alertCap()).map(x => x.plate);
 const trackedOk = p => alertSet().includes(p);
@@ -3283,7 +3291,9 @@ function addFromPlus(D){
   setTimeout(() => { if (isSaved(D.plate)) homeSheetMaybe(); }, 6000);
   return "new";
 }
+const ADDED = {p: "", at: 0, say: null};   // the car "+" just added and its message, which is said again when the phone allows the alerts: only then is the reminder sure
 function undoAdd(D, mineWas){
+  ADDED.say = null;
   if (isSaved(D.plate)) { toggleSaved({plate: D.plate}); const L = store.get("savedVehicles").length; track("car_unsave", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "add"}); }
   // a file opened in the seconds after "+" goes with it (a file belongs to a saved car); a mark the car had before "+" stays as it was
   const m = mineAll();
@@ -4332,7 +4342,7 @@ const REC_RULE = "ברשימה של משרד התחבורה מופיע רכב ר
 /* An open recall is past that half year, and then the ministry may refuse the yearly test, the licence renewal and a transfer of ownership (gov.il, the
    recall service: traffic regulations 266, 277 and 306). A service campaign that stands in the list (1 in 50) is no safety recall, and says only the first
    part, as a car off the road does */
-const openRecallWhy = D => `עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח.${D.isCancelled || D.recalls.every(r => /קמפיין/.test(r.SUG_RECALL || "")) ? "" : " עד לתיקון משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות."}`;
+const openRecallWhy = D => `עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח.${D.isCancelled || D.recalls.every(r => /קמפיין/.test(r.SUG_RECALL || "")) ? "" : " עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות."}`;
 /* where the per-car list is the only recall check: a vehicle with no model code in its register (two-wheelers, heavy vehicles, a car known
    only from the import register) never had its model's recalls read, and a personal import is not always in an official importer's recall
    (the insights say both). There the lines say what the list showed, never "נבדק" (data thread's audit, 28.10) */
@@ -5070,7 +5080,8 @@ async function lookupRun(raw){
   const mineWas = addIntent ? mineAll()[D.plate] : undefined, added = addIntent && D.plate && D.kind !== "model" ? addFromPlus(D) : null;
   if (!isDemo(D)) { snapPut(D); savedSync(D); }
   renderResult(); focusResult();
-  if (added) snack(added === "new" ? "נוסף לרכבים שלי" : "הרכב כבר ברכבים שלי", added === "new" ? "ביטול" : "לרשימה", added === "new" ? () => undoAdd(D, mineWas) : () => navTo("cars", {via: "add"}), 6000);
+  if (added === "new") { ADDED.p = D.plate; ADDED.at = Date.now(); ADDED.say = () => { const w = testTell(D); snack(`נוסף לרכבים שלי${w ? `. ${w}` : ""}`, "ביטול", () => undoAdd(D, mineWas), 6000); }; ADDED.say(); }
+  else if (added) snack("הרכב כבר ברכבים שלי", "לרשימה", () => navTo("cars", {via: "add"}), 6000);
   // exactly 8 params: the app bridge keeps the first 8 (MainActivity.logEvent) and the web Worker 10 with src+camp; a 9th silently drops the last
   // the sample car counts once per open, like car_lookup (a reload or Back is not a new one), with where it was opened from
   if (isDemo(D)) { if (!again) track("demo_open", {from: via || (SHARE_VIA !== "none" ? "link" : "typed")}); } else track(again ? "lookup_repeat" : "car_lookup", {kind: D.kind === "model" ? "model" : D.isCancelled ? "cancelled" : "car", recalls: D.recalls ? Math.min(D.recalls.length, 5) : 0, dur: durB, partial: (D.errs && D.errs.length) || D.modelErr ? 1 : 0, role, ...(D.hedge ? {hedge: D.hedge} : {}), ...lookupFacts(D)});
@@ -5098,7 +5109,7 @@ function offerApp(D){
 }
 /* saved. A browser inside another app keeps its own copy, which the phone's own browser never sees: it says so, with the way out */
 function savedSay(text){
-  if (window.AndroidApp || !IN_APP_BROWSER || !current || !current.plate) { toast(text); return; }
+  if (window.AndroidApp || !IN_APP_BROWSER || !current || !current.plate) { const w = current && current.plate ? testTell(current) : ""; toast(w ? `${text}. ${w}` : text); return; }
   const to = IS_IOS ? "ב-Safari" : "ב-Chrome", p = current.plate, at = [[/Messenger|Orca-Android/i, "מסנג'ר"], [/Instagram/i, "אינסטגרם"], [/FBAN|FBAV|FB_IAB|FBIOS/i, "פייסבוק"], [/TikTok|musical_ly|Bytedance|trill/i, "טיקטוק"], [/Telegram/i, "טלגרם"]].find(x => x[0].test(navigator.userAgent));
   snack(`נשמר רק בתוך ${at ? at[1] : "הדפדפן הפנימי הזה"}. לשמירה קבועה כדאי לפתוח ${to} ולשמור שם.`, "העתקת הקישור", () => copyText(`${SITE}#${p}`, "הקישור", false, `הקישור לרכב הועתק. הדביקו אותו ${to} ושמרו שם.`));
 }
@@ -5240,6 +5251,19 @@ function carFacts(D){
   if (!D.isCancelled && D.cost && D.cost.valueLow && D.cost.valueHigh) out.push(["", "שווי (הערכה)", `${kRange(D.cost)}`, 0, "tag", "אלף ₪"]);
   return out;
 }
+const kmRow = D => !D.isCancelled && buildInsights(D).some(i => /^ק״מ /.test(i.title));   // what the overview says of the kilometres; a car off the road, or with no month on the road, has none
+/* a press on a figure under a car's name leads to what stands behind it: the value to its card, the others to their row, opened. Someone who saw the app for the first
+   time pressed the value there, and nothing answered (27.12.2026) */
+function factGo(k){
+  const D = current, own = isMine(D), tab = k !== "tag" ? "overview" : own ? "file" : "buy";
+  if (currentTab !== tab) { currentTab = tab; track("tab_view", {tab, own: isSaved(D.plate) ? 1 : 0, role: roleOf(D)}); renderResult(); }
+  const box = $("#tabpanel"), at = {users: '[data-card="היסטוריית בעלויות"],[data-card="בעלות"]', cal: '[data-card="רישוי וטסט"]', tag: own ? ".cf-sell" : ".card"}[k];
+  const el = at ? box.querySelector(at) : [...box.querySelectorAll("details.fnd")].find(d => /^ק״מ /.test((d.querySelector("summary b") || {}).textContent)); if (!el) { toTabs(window.scrollY); return; }
+  for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+  const h = el.querySelector("summary,h2"), t = $("#out .tabs");
+  if (h) { if (h.tagName === "H2") h.tabIndex = -1; h.focus({preventScroll: true}); }
+  window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - (parseFloat(getComputedStyle(t).top) || 0) - t.offsetHeight - 8), behavior: "smooth"});
+}
 /* new content for a box, drawn again while it is being read (late data, a save): the rows that were opened or closed by hand stay so. of: what the box shows */
 function keepFolds(box, of, html){
   const name = d => { const s = d.querySelector("summary"), b = s && s.querySelector("b"); return ((b || s || d).textContent || "").trim(); }, was = box.dataset.of === of ? new Map([...box.querySelectorAll("details")].map(d => [name(d), d.open])) : null;
@@ -5269,7 +5293,7 @@ function renderResult(){
   html.push(`<section class="card id-card">${carStage(D)}<div class="id-b">${topLine(D)}
     <div class="id-top"><div>${nick ? `<p class="id-nick" data-priv><bdi>${esc(nick)}</bdi></p>` : ""}<h1 class="id-title${D.title.length > 26 ? " long" : ""}" id="resHead" tabindex="-1">${esc(D.title)}</h1>${bigText() && !sharedHere(D) ? foundLine(D) : ""}<p class="id-sub">${[empty(v.shnat_yitzur) ? "" : `שנת <bdi>${esc(v.shnat_yitzur)}</bdi>`, joinIsolated([...D.sub.split(" · ").slice(empty(v.shnat_yitzur) ? 0 : 1), dt ? dt.label : ""])].filter(Boolean).join(", ")}</p></div>
       <span class="mini-plate"><i></i>${fmtPlate(D.plate)}</span>${cmpBtn}</div>
-    ${B && fx.length ? `<dl class="fx4${fx.some(f => f[5] && f[2].length > 6) ? " l" : ""}">${fx.map(([k, t, x, w, ic, u]) => `<div${k ? ` class="${k}"` : ""}><dt>${t}</dt><dd${w ? ' class="w"' : u ? ' class="u"' : ""}>${ico(ic)}${w ? esc(x) : `<bdi dir="ltr">${x}</bdi>`}${u ? ` <small>${u}</small>` : ""}</dd></div>`).join("")}</dl>` : ""}
+    ${B && fx.length ? `<dl class="fx4${fx.some(f => f[5] && f[2].length > 6) ? " l" : ""}">${fx.map(([k, t, x, w, ic, u]) => { const at = `${ico(ic)}${w ? esc(x) : `<bdi dir="ltr">${x}</bdi>`}${u ? ` <small>${u}</small>` : ""}`; return `<div${k ? ` class="${k}"` : ""}><dt>${t}</dt><dd${w ? ' class="w"' : u ? ' class="u"' : ""}>${ic === "gauge" && !kmRow(D) ? at : `<button type="button" data-fact="${ic}" aria-label="${esc(x)}${u ? " " + u : ""}, ${t}">${at}</button>`}</dd></div>`; }).join("")}</dl>` : ""}
   </div></section>`);
 
   // Off the road: the one banner that stays above the tabs. The simple view keeps its banners (a test that ended, the recalls, the settlement); on
@@ -5517,7 +5541,7 @@ const svWhen = o => `כל ${fmtN(o.km)} ק״מ${o.months ? ` או ${svMonths(o.m
    25.12.2026). svcTime: the months, when they come first; svcSlow: the sentence that then stands instead of the km */
 const svcTime = (D, info) => { const o = info && info.opts && info.opts.length === 1 ? info.opts[0] : null; return o && o.months && D.kmPerYear > 0 && D.kmPerYear * o.months / 12 < o.km ? o.months : 0; };
 const svEvery = m => m === 12 ? "פעם בשנה" : m === 6 ? "פעם בחצי שנה" : m === 24 ? "פעם בשנתיים" : `פעם ב-${m} חודשים`;
-const svcSlow = (D, m) => `הרכב נוסע כ-${fmtN(D.kmPerYear)} ק״מ בשנה, ולכן הזמן מגיע לפני הק״מ: טיפול ${svEvery(m)}.`;
+const svcSlow = (D, m) => `טיפול ${svEvery(m)}, כי הרכב נוסע רק כ-${fmtN(D.kmPerYear)} ק״מ בשנה.`;
 // the importers publish the intervals of the models they sell now: of a car of 15 years and more its own book decides
 const svOld = D => { const a = new Date().getFullYear() - num(D.v.shnat_yitzur); return a >= 15 ? `זה המרווח לדגמים של היום. לרכב בן ${a} המדויק כתוב בספר הרכב.` : ""; };
 function serviceInfo(D){
@@ -6172,7 +6196,7 @@ function tabFile(D){
   // the owner has no buy tab: today's value estimate and the report for the buyer, together
   const val = D.cost && D.cost.valueLow && D.cost.valueHigh ? `<p class="cf-val"><span>שווי היום (הערכה)</span><b><bdi dir="ltr">${kRange(D.cost)}</bdi> אלף ₪</b><small>${[pastWas(D), pastOff(D), valueBy(D)].filter(Boolean).join(" ")}</small></p>` : "";
   html.push(`<section class="cf-sell"><h2>כשמוכרים את הרכב</h2>${val}<p>דוח היסטוריה לקונה: הטיפולים, הק״מ והרישומים במשרד התחבורה, בלי העלויות וההערות שלכם.</p><button type="button" class="link-btn" data-cf="pdf">${ico("share")}דוח היסטוריה (PDF)</button></section>`);
-  html.push(`<div class="cf-end"><p class="note">${KEPT_LINE}</p><button type="button" class="tl" data-cf="unmine">זה לא הרכב שלי</button></div><input type="file" id="docFile" accept="image/*,application/pdf" multiple hidden aria-label="בחירת מסמך">`);
+  html.push(`<div class="cf-end"><p class="note">${KEPT_LINE}</p><button type="button" class="tl" data-cf="unmine">הרכב לא בבעלותי</button></div><input type="file" id="docFile" accept="image/*,application/pdf" multiple hidden aria-label="בחירת מסמך">`);
   return html.join("");
 }
 /* the documents of the car on screen, for the history: read after the tab is drawn (IndexedDB answers asynchronously) */
@@ -6227,7 +6251,7 @@ function openFile(D, from){
   // bought: the car is the owner's now, no longer a candidate with an asking price
   if (from === "bought") { const list = store.get("savedVehicles"), it = list.find(x => x.plate === D.plate); if (it && it.ask) { delete it.ask; store.set("savedVehicles", list); } }
   const y = window.scrollY; currentTab = "file"; renderResult(); focusResult(); toTabs(y);
-  toast("נפתח תיק לרכב. מה שתרשמו נשמר " + KEPT_FILE);
+  toast("תיק הרכב נפתח. מה שתרשמו בו נשמר " + KEPT_FILE);
 }
 $("#out").addEventListener("click", ev => {
   const b = ev.target.closest("[data-cf]"); if (!b || !current) return;
@@ -6339,7 +6363,7 @@ function findRows(D, ins){
   // checked line below turns amber and opens in place (checkLine)
   if (fr.length && recTab) { const pw = pendingWords(fr); warn.push(findTab("warn", pw.row, stw("y", "ייתכן"), pw.body.split(". ").pop().replace(/\.$/, ""), pw.title, pw.body)); }
   if (D.kind !== "model" && !D.isCancelled) { const L = settlementsFor(D);
-    if (L.length) warn.push(findTab("warn", stlWords(L), stw("y", "ייתכן"), "ההטבה תלויה בהתאמה לרכב", stlMaybe(L), `ההטבה תלויה בהתאמה לרכב. הפרטים ${reportBuild ? "בהמשך" : "בלשונית " + recTab}.`)); }
+    if (L.length) warn.push(findTab("warn", stlWords(L), stw("y", "ייתכן"), `${esc(L[0].t)}${L.length > 1 ? `, ועוד ${L.length === 2 ? "אחת" : L.length - 1}` : ""}`, stlMaybe(L), `ההטבה תלויה בהתאמה לרכב. הפרטים ${reportBuild ? "בהמשך" : "בלשונית " + recTab}.`)); }
   for (const i of ins) (i.ask && i.level === "info" ? ask : {bad, warn, ok, info}[i.level]).push(findRow(D, i));
   // the checked line, for every car with no open recall: a row of its own, by its colour. A recall that may include the car already has its row above
   if (!D.recalls.length && !(recTab && fr.length)) { const ck = checkLine(D, fr), k = (ck.match(/^<details class="ckl( warn| plain)?"/) || [])[1]; if (ck) (k === " warn" ? warn : k === " plain" ? plain : ok).push(ck); }
@@ -6466,7 +6490,7 @@ function tabOverview(D){
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
   ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי שבתוקף מ-1.4.2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
-    + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : ""), "", testFig(D)));
+    + (reportBuild ? "" : testTell(D) ? `<p class="cf-told">${ico("bell")}${testTell(D)}</p>` : calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : ""), "", testFig(D)));
   // the model's service interval (Dudu 7.12): the interval is the answer; the next-service estimate stays inside, marked as an estimate, because the
   // km at the last test can be a year old. The full card stays in the buy tab and the file.
   { const si = serviceInfo(D); if (si && !si.none && maintOk() && !D.isCancelled) { const o = si.opts, n = svcNext(svcOf(D.plate)), es = n ? null : svcEst(D, si), slow = n ? 0 : svcTime(D, si), old = svOld(D);
@@ -6704,7 +6728,7 @@ function priceCard(D){
      ${D.pubUse && !D.isCancelled ? `<p class="note">הרכב רשום כרכב ציבורי (${esc(D.pubUse)}). ההערכה היא לרכב פרטי, ורכב ציבורי שווה בדרך כלל פחות.</p>` : ""}
      ${[pastWas(D), pastOff(D)].filter(Boolean).map(t => `<p class="note">${t}</p>`).join("")}
      <p class="note">${valueBy(D)} אצל סוחר המחיר נוטה להיות גבוה יותר, ולפעמים כולל אחריות.</p>
-     <p class="note">לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.</p>`
+     <p class="note">לחוות דעת שנייה: מחירון רכב נוסף, או מודעות של רכבים דומים.</p>`
     : `<p>${D.importKind ? IMPORT_NO_PRICE + ", ולכן אין כאן מחיר מחירון והערכת שווי." : "אין במאגר מחיר מחירון לדגם הזה, ולכן אין הערכת שווי."}</p>`;
   return card("המחיר", "tag", "pink", `${askRow}<div class="pval">${value}</div>`);
 }
@@ -9200,6 +9224,7 @@ $("#out").addEventListener("click", ev => {
   if (b.dataset.act === "land") { setLand(!land); return; }
   if (!current) return;
   if (b.dataset.tab) { const again = currentTab === b.dataset.tab, y = window.scrollY, was = $("#out .tabs [aria-selected=true]"), at = was && was.getBoundingClientRect(); if (simpleOn()) simpleSkip = true; currentTab = b.dataset.tab; if (!again) track("tab_view", {tab: b.dataset.tab, own: current && current.plate && isSaved(current.plate) ? 1 : 0, role: roleOf(current)}); renderResult(); focusResult(); MOVE.tab(at); $("#out").classList.add("rise"); setTimeout(() => $("#out").classList.remove("rise"), 300); toTabs(y); return; }
+  if (b.dataset.fact) { factGo(b.dataset.fact); return; }
   const act = b.dataset.act;
   if (act === "found") { if (currentTab !== "overview") { currentTab = "overview"; renderResult(); } const h = $("#out .fx .say"); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); h.scrollIntoView({block: "start", behavior: "smooth"}); } return; }
   if (act === "share") { shareOne(b.dataset.from || (b.closest(".ch-menu") ? "menu" : "head")); return; }
@@ -9357,7 +9382,7 @@ const TAB_FN = () => ({overview: tabOverview, buy: tabBuy, recalls: tabRecalls, 
 function buildReport(D, biz, covered){
   const el = document.createElement("div"); el.className = "report";
   const banner = $("#out .alert-banner"), sub = $("#out .id-sub"), facts = $("#out .id-card .fx4");
-  const parts = covered ? [] : [repTop(esc(D.title), {D, sub: sub ? sub.innerHTML : "", plate: D.plate, biz, day: isDemo(D) ? DEMO_NOTE : reportDay(D)}), facts ? facts.outerHTML : ""];
+  const parts = covered ? [] : [repTop(esc(D.title), {D, sub: sub ? sub.innerHTML : "", plate: D.plate, biz, day: isDemo(D) ? DEMO_NOTE : reportDay(D)}), facts ? facts.outerHTML.replace(/<\/?button[^>]*>/g, "") : ""];
   // the owner's file holds the private service log and documents, so it is never part of a shared report (its own history PDF leaves out costs and notes)
   const recTab = recTabOf(D), tabs = REPORT_TABS.filter(([k]) => (k !== "recalls" || recTab) && (k !== "buy" || !D.isCancelled));   // a car off the road has no buying section
   if (banner) parts.push(banner.outerHTML.replace(/^<button/, "<div").replace(/<\/button>$/, "</div>"));
@@ -10084,6 +10109,9 @@ $("#homeSheet").addEventListener("click", ev => {
 /* the calendar button is the fallback for a missing push: always on the web (no push there); in the app only when this car's test alert will not reach the phone */
 // the phone's daily check reads the test date from the active register only, so a car from any other register keeps the button
 const pushCoversTest = D => { try { return !!D.primary && D.primary.key === "active" && alertsOn() && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
+/* what the phone will still tell of a car's test, in the words of its file; "" when nothing surely comes. Said right after a save, on the card of the test and on
+   the alerts screen: someone who saw the app for the first time saved a car to be reminded of its test, and pressed eight more times to learn when (27.12.2026) */
+const testTell = D => { const L = pushCoversTest(D) && licOf(D), w = L && L.k === "ok" ? remindSay(L.days) : ""; return w ? `נזכיר על ${licNm(L)} ${w}.` : ""; };
 const calSeen = new Set();
 function calendarBtn(D, cls = "link-btn"){
   if (!reportBuild && !isDemo(D) && !calSeen.has(D.plate)) { calSeen.add(D.plate); track("calendar_reminder_shown", {where: window.AndroidApp ? "app" : "web"}); }
@@ -10636,7 +10664,7 @@ function openMenu(b, items){
 }
 function carMenu(b){
   const D = current, saved = D.plate && D.kind !== "model" && savedItem(D.plate);
-  const items = [["compare", "השוואה עם רכב אחר", "compare"], ...(fileOk(D) ? [["mineMenu", "זה הרכב שלי", "car"]] : []), ["simple", simpleOn() ? "תצוגה מלאה" : "תצוגה פשוטה", simpleOn() ? "layers" : "list"], ...(D.plate ? [["pdfReport", "הורדת דוח PDF", "doc"]] : []), ...(D.plate && PRO_LOCK && isBiz() ? [["bizPdfReport", "PDF ממותג", "doc"]] : []), ...(saved ? [["nickCar", saved.nick ? "שינוי כינוי" : "הוספת כינוי", "edit"], ["unsaveCar", "הסרה מהרכבים שלי", "trash", "danger"]] : [])];
+  const items = [["compare", "השוואה עם רכב אחר", "compare"], ...(fileOk(D) ? [["mineMenu", "הרכב בבעלותי", "car"]] : []), ["simple", simpleOn() ? "תצוגה מלאה" : "תצוגה פשוטה", simpleOn() ? "layers" : "list"], ...(D.plate ? [["pdfReport", "הורדת דוח PDF", "doc"]] : []), ...(D.plate && PRO_LOCK && isBiz() ? [["bizPdfReport", "PDF ממותג", "doc"]] : []), ...(saved ? [["nickCar", saved.nick ? "שינוי כינוי" : "הוספת כינוי", "edit"], ["unsaveCar", "הסרה מהרכבים שלי", "trash", "danger"]] : [])];
   openMenu(b, items);
 }
 const closeCarMenu = () => { const m = document.querySelector(".ch-menu"); if (m) { const b = m.parentElement.querySelector("[data-act=cmenu]"); m.remove(); if (b) b.setAttribute("aria-expanded", "false"); syncHist(); } };
@@ -10757,8 +10785,8 @@ function renderCars(){
     ? `<header class="vhead"><div class="vh-r"><h2 class="vh-t" id="carsHead" aria-level="1" tabindex="-1">בחירה להשוואה</h2><span class="vh-acts">${goBtn(" vh-go")}<button type="button" class="vh-w" data-act="carsCancel">ביטול</button></span></div></header>`
     : `<header class="vhead"><div class="vh-r"><h2 class="vh-t" id="carsHead" aria-level="1" tabindex="-1">הרכבים שלי</h2><span class="vh-acts">${all.length >= 2 ? `<button type="button" class="vh-w" data-act="carsFab">השוואה</button>` : ""}${all.length ? `<button type="button" class="vh-add" data-act="addCar" aria-label="הוספת רכב">${ico("plus")}<span class="vh-al">הוספת רכב</span></button>` : ""}</span></div>${!window.AndroidApp && all.length ? checkedLine(all) : ""}</header>`);
   if (!all.length) {
-    html.push(emptyState("עוד לא שמרתם רכב", `בודקים רכב ולוחצים על «שמירה». מכאן והלאה ${alertsSupported() ? "תגיע הודעה לטלפון כשהטסט מתקרב, ואם נרשם לרכב ריקול" : "רואים כאן ריקול פתוח וטסט שמתקרב"}, והכול על הרכב נשאר במקום אחד.`,
-      `בודקים רכב ולוחצים על «שמירה». מכאן והלאה${alertsSupported() ? "" : " רואים כאן"}:`, alertsSupported() ? [["bell", "הודעה לטלפון אם נרשם לרכב ריקול"], ["cal", "תזכורת לפני שהטסט פג"], ["doc", "טיפולים ומסמכים במקום אחד"]] : [["alert", "ריקול פתוח"], ["cal", "טסט שמתקרב"], ["doc", "טיפולים ומסמכים"]]));
+    html.push(emptyState("עוד לא שמרתם רכב", `שומרים רכב מהרשימה, או מוסיפים רכב אחר לפי מספר הרישוי. מכאן והלאה ${alertsSupported() ? "תגיע הודעה לטלפון כשהטסט מתקרב, ואם נרשם לרכב ריקול" : "רואים כאן ריקול פתוח וטסט שמתקרב"}, והכול על הרכב נשאר במקום אחד.`,
+      `מוסיפים רכב לפי מספר הרישוי. מכאן והלאה${alertsSupported() ? "" : " רואים כאן"}:`, alertsSupported() ? [["bell", "הודעה לטלפון אם נרשם לרכב ריקול"], ["cal", "תזכורת לפני שהטסט פג"], ["doc", "טיפולים ומסמכים במקום אחד"]] : [["alert", "ריקול פתוח"], ["cal", "טסט שמתקרב"], ["doc", "טיפולים ומסמכים"]]));
   } else {
     // the filter, and beside it the other way to look at the same list
     const chip = (k, t) => `<button type="button" data-cfilter="${k}" aria-pressed="${carsFilter === k}">${t}</button>`;
@@ -10833,6 +10861,8 @@ const calSentGet = () => { try { return JSON.parse(localStorage.getItem("calSent
 const calSentSet = s => { const m = calSentGet(); m[s.plate] = {d: s.tokef, t: Date.now()}; try { localStorage.setItem("calSent", JSON.stringify(m)); } catch {} };
 // a saved car's test reminder from the list: the same calendar event the car page adds
 const savedCalD = s => ({plate: s.plate, title: s.title, kind: "car", v: {tokef_dt: s.tokef, mivchan_acharon_dt: s.mivchan}, t1: s.t1, primary: s.reg ? {key: s.reg} : null});
+// under the cars of the alerts screen, once for all of them; written again when "טסט" is switched off or on
+const testTellAll = all => { const near = all.map(savedCalD).filter(testTell), far = near.map(licOf).sort((a, b) => b.days - a.days)[0]; return far ? `${ico("bell")}נזכיר על ${near.length > 1 ? "כל טסט" : licNm(far)} ${remindSay(far.days)}.` : ""; };
 function renderAlerts(){
   if (land) setLand(false, false);
   current = null; inCompare = false; view = "alerts"; setScreen("alerts"); screenUrl("alerts");
@@ -10852,12 +10882,12 @@ function renderAlerts(){
   if (ev.length) html.push(`<h2 class="qhead">עדכונים אחרונים</h2><div class="arows">${ev.map(e => `<button type="button" class="trow ar-car" data-open="${e.s.plate}">${carChip(e.s.plate)} <span class="t"><b>${esc(e.x)}</b> <small><bdi>${esc(e.s.nick || e.s.title)}</bdi>, ${esc(dmy(e.t))}</small></span>${ico("chev")}</button>`).join("")}</div>`);
   if (all.length) {
     if (alertsSupported()) {
-      const st = alertsNow(), set = alertSet(), pr = alertPrefs();
+      const st = alertsNow(), set = alertSet(), pr = alertPrefs(), tell = testTellAll(all);
       // the phone-wide switch lives in "עוד"; here it shows only when it stops the cars' switches from working (off, or blocked by the phone)
       html.push(`<h2 class="qhead">להתריע על</h2><div class="arows${st === "on" ? "" : " aoff"}">
         ${st === "on" ? "" : `<div class="arow anote"><div class="t"><b>${st === "blocked" ? "הטלפון חוסם התראות מלוחית" : "ההתראות בטלפון כבויות"}</b><small>${st === "blocked" ? "אפשר לשנות את זה בהגדרות הטלפון, בעמוד של לוחית." : "המתגים של הרכבים לא יפעלו עד שמפעילים אותן."}</small></div><button type="button" class="link-btn" data-alerts="on">${st === "blocked" ? "להגדרות" : "להפעלה"}</button></div>`}
-        ${all.map(s => { const on = s.alerts !== false && (!PRO_LOCK || set.includes(s.plate)); return `<div class="arow ar-car">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b>${s.nick ? `<small>${esc(s.title)}</small>` : ""}</div><button type="button" class="sw" role="switch" aria-checked="${on}" data-bell="${s.plate}" aria-label="התראות על ${esc(s.nick || s.title)}, ${fmtPlate(s.plate)}"></button></div>`; }).join("")}
-      </div>
+        ${all.map(s => { const on = s.alerts !== false && (!PRO_LOCK || set.includes(s.plate)), L = s.active === false ? null : licSaved(s); return `<div class="arow ar-car">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b>${s.nick ? `<small>${esc(s.title)}</small>` : ""}${L && L.k === "ok" ? `<small>${L.none ? "רישיון" : "טסט"} עד ${esc(L.date)}</small>` : ""}</div><button type="button" class="sw" role="switch" aria-checked="${on}" data-bell="${s.plate}" aria-label="התראות על ${esc(s.nick || s.title)}, ${fmtPlate(s.plate)}"></button></div>`; }).join("")}
+      </div><p class="cf-told" id="testTold"${tell ? "" : " hidden"}>${tell}</p>
       <details class="akinds"><summary><span class="fic">${ico("bell")}</span><span class="t">סוגי ההתראות</span></summary><div class="kinds">${ALERT_KINDS.map(([k, t, pro]) => `<label><input type="checkbox" data-kind="${k}"${pr[k] === false ? "" : " checked"}><span class="fic">${ico(KIND_ICO[k])}</span><span class="t">${esc(t)}${pro && PRO_LOCK ? " (PRO)" : ""}</span></label>`).join("")}</div>
       <p class="note">לא נשלחות יותר מ-2 התראות ביום ו-4 בשבוע, רק בין 9:00 ל-21:00, ולא משישי בצהריים עד סוף השבת.${all.filter(s => s.alerts !== false).length > 20 ? " בכל יום נבדקים ברקע 20 רכבים לפי התור, ולכן כשיש יותר כל רכב נבדק פעם בכמה ימים." : ""}</p></details>`);   // SavedCheckWorker: 20 cars a day, in turn
     } else {
@@ -11293,7 +11323,7 @@ function askVerdict(ask, fair){
   if (!ask || !fair) return null;
   const [lo, hi] = fair, r = x => fmtN(Math.round(x / 100) * 100) + " ₪";
   // the estimate is a range, so the price is measured from its nearer end, never from a single figure; the words stay neutral (no "bargain", Dudu 15.10)
-  if (ask > hi) return {k: "n", pos: "above", s: "מעל הטווח", t: `המחיר המבוקש גבוה ב-${r(ask - hi)} מהטווח. אצל סוחר זה יכול לכלול אחריות. לחוות דעת שנייה: מחירון מסחרי, או מודעות של רכבים דומים.`};
+  if (ask > hi) return {k: "n", pos: "above", s: "מעל הטווח", t: `המחיר המבוקש גבוה ב-${r(ask - hi)} מהטווח. אצל סוחר זה יכול לכלול אחריות. לחוות דעת שנייה: מחירון רכב נוסף, או מודעות של רכבים דומים.`};
   if (ask < lo) return {k: "n", pos: "below", s: "מתחת לטווח", t: `המחיר המבוקש נמוך ב-${r(lo - ask)} מהטווח. כדאי לשאול למה.`};
   return {k: "n", pos: "in", s: "בתוך הטווח", t: "המחיר המבוקש בתוך הטווח."};
 }

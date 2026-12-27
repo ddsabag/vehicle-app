@@ -512,7 +512,7 @@ const JOURNEYS = [
     ["check", check(), isCar()],
     ["nick", async (p) => { await p.click("#chead [data-act=cmenu]"); await p.click(".ch-menu [data-act=nickCar]"); await p.fill("#nickBar input", KEEP.nick); await p.press("#nickBar input", "Enter"); },
       async (m, c) => { const t = await told(c.page); return /הכינוי נשמר/.test(t) && m.screen === "car" || `a nickname typed and Enter should say it was saved, got "${t}" on ${m.screen}`; }],
-    ["mine", async (p) => { await p.click("#chead [data-act=cmenu]"); await p.click(".ch-menu [data-act=mineMenu]"); }, (m) => m.screen === "car" && m.tab === "file" || `"זה הרכב שלי" should open the car's file, got tab ${m.tab} on ${m.screen}`],
+    ["mine", async (p) => { await p.click("#chead [data-act=cmenu]"); await p.click(".ch-menu [data-act=mineMenu]"); }, (m) => m.screen === "car" && m.tab === "file" || `"הרכב בבעלותי" should open the car's file, got tab ${m.tab} on ${m.screen}`],
     ["service", async (p) => { await p.click(".cf-quick [data-cf=svc]"); await p.selectOption("#svcType", "בלמים"); await p.fill("#svcKm", String(KEEP.svcKm)); await p.fill("#svcCost", String(KEEP.cost)); await p.fill("#svcNote", KEEP.note); await p.click("[data-svc=save]"); },
       async (m, c) => { const t = await told(c.page); return /הטיפול נשמר/.test(t) || `saving a service should say so, got "${t}"`; }],
     ["km", async (p) => { await p.click(".cf-quick [data-cf=km]"); await p.fill("#kmVal", String(KEEP.km)); await p.click("[data-svc=km]"); },
