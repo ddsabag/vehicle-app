@@ -113,6 +113,9 @@ const CASES = [
   // an app that closes by itself (the real-API probe of 28.10); a deal that closed is not a crash
   ["crash", 1, "האפליקציה נסגרת לי כל פעם שאני מקליד מספר רכב ולוחץ חפש"], ["crash", 2, "נסגרת באמצע החיפוש"], ["crash", 2, "היא נסגרת מעצמה"],
   ["praise", 5, "העסקה נסגרה בזכות האפליקציה, מעולה"], ["dealer", 2, "העסקה נסגרה והסוחר שיקר לי"],
+  // what the app costs against what a car costs (the proof round of 25.12.2026)
+  ["price", 2, "כמה זה עולה? לא מצאתי מחיר בשום מקום"], ["price", 3, "כמה עולה?"], ["price", 2, "כמה האפליקציה עולה בחודש"], ["price", 1, "How much does it cost?"], ["price", 2, "לא ברור לי אם אני אמור לשלם על הדוח"],
+  ["data", 2, "אין מחירון ואין מחיר של הרכב"], ["data", 3, "חסר שווי לרכב שלי"], ["data", 2, "מחיר הרכב לא נכון"], ["other", 3, "המחיר של הרכב נראה לי גבוה"], ["praise", 5, "כמה זה עולה? חינם! מעולה"], ["praise", 4, "טוב לדעת כמה הרכב שווה"],
 ];
 for (const [want, s, t] of CASES) ok(W.classify(t, s) === want, `classify ${JSON.stringify(t)} (${s}*) = ${W.classify(t, s)}, want ${want}`);
 ok(W.classify("עובד מצוין, מוכר מצוין", 5) === "praise", "happy review naming a seller is praise");
