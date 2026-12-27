@@ -3,7 +3,8 @@
 // check on the home page (?plate=). No claims beyond what the app itself shows.
 import fs from "node:fs";
 import {brandLabel, brandKey, makeOf} from "./brands.mjs";
-import {PF_INPUT, plateForm} from "./site-footer.mjs";
+import {plateForm} from "./site-footer.mjs";
+import {topicTile, iconTile} from "./app-art.mjs";
 import {recallsByMaker, recallItem, recallModels} from "./model-recalls.mjs";
 import {REC_RULE, REC_COUNT, recRate, STL_WHO, dmy} from "./page-words.mjs";
 
@@ -84,18 +85,18 @@ export const stlUnique = a => a.filter((s, i) => a.findIndex(o => o.t === s.t &&
 export const stlCount = a => new Set(a.map(s => (String(s.cond).match(/ת["״]צ\s*[\d-]+/) || [s.id])[0])).size;
 
 export function buildLanding(x) {
-  const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED = "", KM_MAX = 9999, urls, lastmod, MOD, slugOf, brandCars = () => null, MB_CSS = "", mbTiles = () => "", mbMore = t => t} = x;
+  const {SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED = "", KM_MAX = 9999, urls, lastmod, MOD, slugOf, brandCars = () => null, MB_CSS = "", mbTiles = () => "", mbMore = t => t, mbBar = () => "", pills = a => `<p>${a.join(" ")}</p>`, artOf = () => ""} = x;
   const today = new Date().toISOString().slice(0, 10);
   const out = [];
   const form = (label = "בדיקת רכב לפי מספר רישוי", own = false) => plateForm({label, ...(own ? {trust: ["בחינם", "בלי הרשמה"]} : {})});   // own: the page's number or list is not the ministry's, so the line under the plate does not name it   // product's one plate component (design review 20.12, rec 2)
-  const css = "form.pf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}form.pf .row{display:flex;gap:8px;margin-top:8px}" + PF_INPUT + "form.pf button{border:0;cursor:pointer;font:inherit;font-weight:700}ul.g{padding-inline-start:20px;margin:8px 0}ul.g li{margin:6px 0}";
-  const page = (path, title, desc, crumbs, h1, intro, sections, faq, ldExtra = []) => {
+  const page = (path, title, desc, crumbs, h1, intro, sections, faq, ldExtra = [], art = "") => {
     const url = SITE + path;
     const ld = {"@context": "https://schema.org", "@graph": [
       {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, ...crumbs.map(([n, u], i) => u ? {"@type": "ListItem", position: i + 2, name: n, item: SITE + u} : {"@type": "ListItem", position: i + 2, name: n})]},
       ...(faq.length ? [{"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}] : []), ...ldExtra]};
     const crumb = `<p class="muted"><a href="${SITE}">לוחית</a> › ${crumbs.map(([n, u]) => u ? `<a href="${SITE}${u}">${esc(n)}</a>` : esc(n)).join(" › ")}</p>`;
-    const body = `${head(title, desc, url, "website", path.startsWith("brand/") ? "brand_page" : "check_page").replace("</style>", css + (path.startsWith("brand/") ? MB_CSS : "") + "</style>")}${crumb}<h1>${esc(h1)}</h1>${intro}${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("\n")}${faq.length ? `<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}` : ""}${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
+    const cut = intro.indexOf("<form"), at = cut < 0 ? intro.length : cut;   // the band holds the title and all that comes before the plate form
+    const body = `${head(title, desc, url, "website", path.startsWith("brand/") ? "brand_page" : "check_page", true).replace("</style>", MB_CSS + "</style>")}<div class="stg">${crumb}<h1>${esc(h1)}</h1>${art || topicTile(path.split("/")[1])}${intro.slice(0, at)}</div>${intro.slice(at)}${sections.map(([h, t]) => `<h2>${esc(h)}</h2>${t}`).join("\n")}${faq.length ? `<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}` : ""}${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
     fs.mkdirSync(path, {recursive: true}); fs.writeFileSync(path + "index.html", body);
     urls.push(url); lastmod[url] = MOD > "2026-10-15" ? MOD : "2026-10-15"; out.push(url);   // first published 2026-10-15
   };
@@ -118,7 +119,7 @@ export function buildLanding(x) {
     ["recall", "ריקולים"], ["test", "טסט ותוקף רישיון"], ["owners", "היסטוריית בעלויות"], ["license-fee", "אגרת רישוי"],
     ["value", "שווי רכב"], ["settlements", "הסדרי פשרה"], ["off-road", "רכב שירד מהכביש"], ["plate", "לוחית הרישוי"]];
   // the settlements page keeps its links until 27.12.2026 (21-day rule); the first build after that adds the plate page there too
-  const others = cur => `<h2>עוד בדיקות לפי מספר רישוי</h2><p>${TOPICS.filter(([k]) => k !== cur && !(cur === "settlements" && k === "plate" && today < "2026-12-27")).map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`).join(" · ")} · <a href="${SITE}guide/buy-used-car/">מדריך לקונה</a> · <a href="${SITE}check/">כל הבדיקות</a></p>`;
+  const others = cur => `<h2>עוד בדיקות לפי מספר רישוי</h2>${pills([...TOPICS.filter(([k]) => k !== cur && !(cur === "settlements" && k === "plate" && today < "2026-12-27")).map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`), `<a href="${SITE}guide/buy-used-car/">מדריך לקונה</a>`, `<a href="${SITE}check/">כל הבדיקות</a>`])}`;
   const gov = (u, t, d = "24.12.2026") => `<p class="muted">מקור: <a href="${u}" rel="noopener">${esc(t)}</a>, נבדק ב-${d}.</p>`;
   // recalls by maker: the ministry's list (catalog-data) and the importers' own check pages, as the app links them (IMPORTER_RECALL)
   const YEAR = Number(today.slice(0, 4)), byMaker = recallsByMaker();
@@ -223,7 +224,7 @@ export function buildLanding(x) {
   page("check/value/", "מחירון רכב לפי מספר רישוי: כמה שווה הרכב (הערכה) | לוחית", "כמה שווה הרכב? מקלידים מספר רישוי ומקבלים בחינם שווי משוער לרכב עצמו, לפי מחיר המחירון כשהיה חדש, הגיל, הקילומטראז׳ והבעלות הקודמת.",
     [["מחירון רכב לפי מספר רישוי"]], "מחירון רכב לפי מספר רישוי: כמה שווה הרכב?",
     `<p>לוחית מחשבת שווי משוער לרכב יד שנייה לפי מה שידוע עליו במאגרים: מחיר המחירון של הגרסה כשהייתה חדשה, הגיל, הקילומטראז׳ מהטסט האחרון וסוג הבעלות הקודמת. זו הערכה, לא מחירון רשמי.</p>${form("הערכת שווי לפי מספר רישוי", true)}`,
-    [["איך ההערכה מחושבת", ul(["<b>נקודת המוצא:</b> מחיר המחירון של משרד התחבורה לגרסה המדויקת.", "<b>ירידת ערך לפי גיל:</b> עקומה ממוצעת שבה השנה הראשונה תלולה יותר. רכבים חשמליים ורכבי יוקרה מאבדים ערך מהר יותר.", "<b>היסטוריה:</b> רכב שהיה בליסינג או בהשכרה מקבל התאמה כלפי מטה.", "<b>קילומטראז׳:</b> לפי הק״מ בטסט האחרון ביחס לרכב ממוצע באותו גיל.", "ההערכה כוילה מול מחירי יד שנייה של מאות גרסאות רכב."])],
+    [["איך ההערכה מחושבת", ul(["<b>נקודת המוצא:</b> מחיר המחירון של משרד התחבורה לגרסה המדויקת.", "<b>ירידת ערך לפי גיל:</b> עקומה ממוצעת שבה השנה הראשונה תלולה יותר. רכבים חשמליים ורכבי יוקרה מאבדים ערך מהר יותר, רכבי שטח וטנדרים לאט יותר.", "<b>כמה הדגם נפוץ:</b> דגם שנמכרו ממנו הרבה רכבים, ושעדיין נמכר חדש, שומר טוב יותר על ערכו.", "<b>היסטוריה:</b> רכב שהיה בליסינג או בהשכרה מקבל התאמה כלפי מטה.", "<b>קילומטראז׳:</b> לפי הק״מ בטסט האחרון ביחס לרכב ממוצע באותו גיל.", "ההערכה כוילה ונבדקה מול מחירי יד שנייה של יותר מ-500 גרסאות רכב."])],
      ["מה השווי לא כולל", "<p>המאגרים לא יודעים על מצב מכני, תאונות, תוספות או ביקוש מקומי. השתמשו בשווי המשוער כנקודת התחלה למשא ומתן והשוו למודעות של אותו דגם ושנתון.</p>"],
      ["מחירון רכב לפי מספר רכב: מה ההבדל בין מחירון לשווי", "<p>מחירון רכב הוא בדרך כלל טבלה לפי דגם, שנתון ומספר ידיים, ולכן הוא נותן מחיר אחד לכל הרכבים שנכנסים לאותה שורה. כשמקלידים מספר רכב, ההערכה יורדת לרמת הרכב עצמו: הגרסה שרשומה במשרד התחבורה, הגיל (ברכב צעיר גם חודש העלייה לכביש), הקילומטראז׳ בטסט האחרון וסוג הבעלות הקודמת. לכן שני רכבים מאותו דגם ושנתון יכולים לקבל שווי משוער שונה.</p>"],
      ["מחירון רכב משוקלל: מה זה", "<p>מחיר משוקלל הוא מחיר המחירון אחרי התאמות לרכב עצמו: הקילומטראז׳, מספר הידיים והבעלות הקודמת. ההערכה בלוחית כבר כוללת את ההתאמות האלה, לפי מה שרשום על הרכב במאגרים, ולכן לא צריך לחשב אותן בנפרד.</p>"],
@@ -305,7 +306,7 @@ export function buildLanding(x) {
   page("check/", "היסטוריית רכב לפי מספר רישוי: כל הבדיקות | לוחית", "מה אפשר לדעת על היסטוריית הרכב לפי מספר רישוי, בחינם: ריקולים, טסט וקילומטראז׳, ידיים ובעלות קודמת, אגרה, שווי משוער, הסדרי פשרה ורכב שירד מהכביש.",
     [["כל הבדיקות"]], "היסטוריית רכב: מה אפשר לבדוק לפי מספר רישוי",
     `<p>בדיקה אחת בלוחית מחזירה את הנתונים של משרד התחבורה על הרכב. ל<a href="${SITE}">בדיקת רכב לפי מספר רישוי</a> מקלידים את המספר בעמוד הראשי או בטופס כאן, ובהמשך מוסבר כל נושא בנפרד.</p>${form()}`,
-    [["מה רואים בהיסטוריית הרכב", ul(TOPICS.map(([k]) => TOPIC_LINE[k]))],
+    [["מה רואים בהיסטוריית הרכב", `<ul class="tp ln">${TOPICS.map(([k]) => `<li>${topicTile(k)}<span>${TOPIC_LINE[k]}</span></li>`).join("")}</ul>`],
      ["מה לא רואים", `<p>תאונות, טיפולים במוסך, תביעות ביטוח ואובדן גמור לא מופיעים במאגרים הפתוחים, וגם לא שעבודים ומשכונות. שעבוד ועיקול שנרשמו במשרד הרישוי מופיעים ברישיון הרכב, משכון בודקים במרשם המשכונות, ואת דוח העבר הביטוחי מזמין בעל הרכב. ב<a href="${SITE}guide/buy-used-car/">מדריך לקנייה בטוחה של רכב יד שנייה</a> מוסבר איך עושים כל אחד מהם.</p>`],
      ["מאיפה המידע", ul(["<b>הנתונים על הרכב:</b> מאגרים פתוחים של משרד התחבורה באתר data.gov.il.", "<b>בעלויות:</b> הרשומות מתחילות בינואר 2017, ולכן לרכב ישן יותר רואים רק את סוג הבעלות הנוכחי.", `<b>ריקולים:</b> ${REC_RULE}`, "<b>שווי ואגרה:</b> הערכה של לוחית לפי הנתונים האלה.", "<b>הסדרי פשרה:</b> הודעות היבואנים והעיתונות."])],
      ["נתונים לפי דגם", `<p>רוצים לבדוק דגם לפני שיש רכב מסוים? ב<a href="${SITE}model/">נתונים לפי דגם</a> רואים כמה רכבים פעילים יש מכל דגם, הק״מ הטיפוסי לפי שנתון וכמה ירדו מהכביש.</p>`]],
@@ -338,18 +339,18 @@ export function buildLanding(x) {
     brandUrls[label] = path;
     page(path, `${label} בישראל: דגמים, ריקולים ונתונים | לוחית`, `${label} בישראל לפי נתוני משרד התחבורה: ${whole ? `${fmt(act)} רכבים פעילים, ` : ""}${heList([whole ? "הדגמים הנפוצים" : `הדגמים הנפוצים, עם ${fmt(act)} רכבים פעילים`, ...((byMaker.get((MAKERS.find(x => x[2] === label) || [])[0]) || []).length ? ["הריקולים האחרונים"] : []), ...(stl.length ? ["הסדרי פשרה פעילים"] : [])])}. בדיקת רכב לפי מספר רישוי.`,
       [["כל הדגמים", "model/"], [label]], `${label} בישראל`,
-      `<p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים ${whole ? "של" : "מהדגמים הנפוצים של"} ${esc(label)}, לפי מאגרי משרד התחבורה. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${mbTiles([[fmt(act), "רכבים פעילים", whole ? "בכל הדגמים" : "בדגמים הנפוצים"], [peak[0], "השנתון הנפוץ", `${fmt(peak[1])} רכבים`], rcn && rc / rcn * 1000 >= 0.5 ? [(rc / rcn * 1000).toFixed(0), "עם ריקול פתוח", "מכל 1,000 רכבים פעילים"] : null, act + off ? [(off / (act + off) * 100).toFixed(1) + "%", "ירדו מהכביש סופית", "מסך הפעילים והמבוטלים"] : null])}${form(`בדיקת ${label} לפי מספר רישוי`)}`,
-      [[`הדגמים של ${label}`, mbMore(st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m), fmt(s.act)])), st.length, "הדגמים")],
+      `<p>${AS_OF ? AS_OF + " " : ""}יש בישראל כ-${fmt(act)} רכבים פעילים ${whole ? "של" : "מהדגמים הנפוצים של"} ${esc(label)}, לפי מאגרי משרד התחבורה. השנתון הנפוץ ביותר הוא ${peak[0]} (${fmt(peak[1])} רכבים).</p>${mbTiles([[fmt(act), "רכבים פעילים", whole ? "בכל הדגמים" : "בדגמים הנפוצים", "car"], [peak[0], "השנתון הנפוץ", `${fmt(peak[1])} רכבים`, "cal"], rcn && rc / rcn * 1000 >= 0.5 ? [(rc / rcn * 1000).toFixed(0), "עם ריקול פתוח", "מכל 1,000 רכבים פעילים", "alert"] : null, act + off ? [(off / (act + off) * 100).toFixed(1) + "%", "ירדו מהכביש סופית", "מסך הפעילים והמבוטלים", "tow"] : null])}${form(`בדיקת ${label} לפי מספר רישוי`)}`,
+      [[`הדגמים של ${label}`, mbMore(st.filter(s => s.rcPer >= 0.5).length * 2 >= st.length ? table(["דגם", "רכבים פעילים", "עם ריקול פתוח ל-1,000"], st.map(s => [mlink(s.m) + mbBar(s.act, st[0].act), fmt(s.act), s.rcPer >= 0.5 ? s.rcPer.toFixed(0) : "–"])) : table(["דגם", "רכבים פעילים"], st.map(s => [mlink(s.m) + mbBar(s.act, st[0].act), fmt(s.act)])), st.length, "הדגמים")],
        [`${label} במספרים`, ul([`${fmt(act)} רכבים פעילים ו-${fmt(off)} שירדו מהכביש.`, offRel === null ? "" : `שיעור הירידה מהכביש: ${rel(offRel)} בשנתונים המקבילים.`, rcn && rc / rcn * 1000 >= 0.5 ? recRate((rc / rcn * 1000).toFixed(0)) : ""].filter(Boolean))],
        ...makerRecalls(label),
        ...(stl.length ? [[`הסדרי פשרה שעשויים לחול על ${label}`, stlUnique(stl).map(s => `<div class="card"><b>${esc(s.t)}</b> <span class="muted">${s.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlCars(s) ? `<p style="margin:6px 0 0">${esc(stlCars(s))}</p>` : ""}<p style="margin:6px 0 0">${esc(s.b)}</p><p class="muted" style="margin:6px 0 0">${esc(s.cond)}</p></div>`).join("") + `<p><a href="${SITE}check/settlements/">כל הסדרי הפשרה</a></p>`]] : []),
-       ["בדיקות לפי מספר רישוי", `<p>${TOPICS.map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`).join(" · ")}</p>`]],
+       ["בדיקות לפי מספר רישוי", pills(TOPICS.map(([k, n]) => `<a href="${SITE}check/${k}/">${esc(n)}</a>`))]],
       [[`כמה רכבים של ${label} יש בישראל?`, `לפי מאגרי משרד התחבורה${asOf}${asOf && ","} כ-${fmt(act)} רכבים פעילים${whole ? "" : " בדגמים הנפוצים"}.`],
-       [`מה הדגם הנפוץ של ${label}?`, `${st[0].m.label} ${st[0].m.disp}, עם כ-${fmt(st[0].act)} רכבים פעילים.`]]);
+       [`מה הדגם הנפוץ של ${label}?`, `${st[0].m.label} ${st[0].m.disp}, עם כ-${fmt(st[0].act)} רכבים פעילים.`]], [], artOf(st[0].m));
   }
 
   // 404: GitHub Pages serves 404.html for any missing path; absolute links because the path is unknown
-  fs.writeFileSync("404.html", head("העמוד לא נמצא | לוחית", "העמוד שחיפשתם לא קיים. אפשר לבדוק רכב לפי מספר רישוי או לעבור לנתונים לפי דגם.", SITE, "website", "404").replace(/<meta name="robots"[^>]*>/, "").replace(/<link rel="canonical"[^>]*>/, '<meta name="robots" content="noindex">').replace("</style>", css + "</style>") +
-    `<h1>העמוד לא נמצא</h1><p>ייתכן שהקישור ישן או שנפלה בו טעות. אפשר להמשיך מכאן:</p>${form()}<h2>לאן עוד</h2><p><a href="${SITE}model/">נתונים לפי דגם</a> · <a href="${SITE}check/">כל הבדיקות לפי מספר רישוי</a> · <a href="${SITE}guide/buy-used-car/">מדריך לקונה</a> · <a href="${SITE}magazine/">מגזין</a></p>${foot}`);
+  fs.writeFileSync("404.html", head("העמוד לא נמצא | לוחית", "העמוד שחיפשתם לא קיים. אפשר לבדוק רכב לפי מספר רישוי או לעבור לנתונים לפי דגם.", SITE, "website", "404").replace(/<meta name="robots"[^>]*>/, "").replace(/<link rel="canonical"[^>]*>/, '<meta name="robots" content="noindex">') +
+    `<div class="stg"><h1>העמוד לא נמצא</h1>${topicTile("")}<p>ייתכן שהקישור ישן או שנפלה בו טעות. אפשר להמשיך מכאן:</p></div>${form()}<h2>לאן עוד</h2>${pills([`<a href="${SITE}model/">נתונים לפי דגם</a>`, `<a href="${SITE}check/">כל הבדיקות לפי מספר רישוי</a>`, `<a href="${SITE}guide/buy-used-car/">מדריך לקונה</a>`, `<a href="${SITE}magazine/">מגזין</a>`])}${foot}`);
   return {out, brandUrls};
 }
