@@ -8774,11 +8774,14 @@ function renderMarket(M){
     const old = +P.year < +P.all[P.all.length - 1].slice(0, 4) - 1;
     html.push(card(`סימני גיול · רכבי שנתון ${P.year}`, "clock", "pink", `<div class="mk-big">${pc(ag.dealer / ag.n)}</div><div>מהרכבים עדיין רשומים על סוחר · ${fmtN(ag.dealer)} רכבים</div><table class="mk-tbl"><tr><th>יצרן</th><th>על סוחר</th><th>רכבים</th></tr>${am.map(([k, d, n]) => `<tr><td>${esc(mkMake(k))}</td><td>${pc(d)}</td><td>${fmtN(n)}</td></tr>`).join("")}</table><p class="note">${old ? "רכב משנתון ישן שעדיין רשום על סוחר עשוי להעיד על גיול: רכב שנרשם כדי להישאר במלאי." : "בשנתון חדש חלק מהרכבים הם פשוט מלאי שעוד לא נמכר, לכן המדד משמעותי יותר בשנתונים ישנים."} זה סימן לסבירות ולא קביעה.</p>`));
   }
-  const fu = M.fuel[P.year];
+  // the drive of the cars delivered in the period, by the catalogue's drive technology (market.mjs, driveName). A file from before 28.12.2026 has only the
+  // registers' fuel by model year, and there a regular hybrid is written as plain petrol: the screen called a third of the new cars petrol cars. It is said so
+  const drs = M.drives && Object.values(M.drives).some(v => sumM(v, P.ms) > 0), fu = drs ? Object.fromEntries(Object.entries(M.drives).map(([k, v]) => [k, sumM(v, P.ms)])) : M.fuel[P.year];
   if (fu) {
-    const G = [["בנזין", ["בנזין"], "#2457c5"], ["דיזל", ["דיזל"], "#8a93a6"], ["חשמלי", ["חשמל"], "#0f8a83"], ["היברידי ופלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"], "#7a4fd1"]];
-    const t = Object.values(fu).reduce((a, b) => a + b, 0), vals = G.map(([n, ks]) => ks.reduce((a, k) => a + (fu[k] || 0), 0)), rest = t - vals.reduce((a, b) => a + b, 0);
-    html.push(card(`סוג הנעה · רכבי שנתון ${P.year}`, "bolt", "green", `<div class="mk-stack">${G.map((g, i) => `<i style="width:${vals[i] / t * 100}%;background:${g[2]}"></i>`).join("")}${rest > 0 ? `<i style="width:${rest / t * 100}%;background:#c9cfdb"></i>` : ""}</div><div class="mk-leg">${G.map((g, i) => `<span style="--c:${g[2]}">${g[0]} ${(vals[i] / t * 100).toFixed(0)}%</span>`).join("")}</div>`));
+    const G = drs ? [["היברידי", ["היברידי"], "#7a4fd1"], ["בנזין", ["בנזין"], "#2457c5"], ["פלאג-אין", ["פלאג-אין"], "#c2407e"], ["חשמלי", ["חשמלי"], "#0f8a83"], ["דיזל", ["דיזל"], "#8a93a6"]]
+      : [["בנזין, כולל היברידי רגיל", ["בנזין"], "#2457c5"], ["דיזל", ["דיזל"], "#8a93a6"], ["חשמלי", ["חשמל"], "#0f8a83"], ["פלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"], "#c2407e"]];
+    const t = Object.values(fu).reduce((a, b) => a + b, 0) || 1, vals = G.map(([n, ks]) => ks.reduce((a, k) => a + (fu[k] || 0), 0)), rest = t - vals.reduce((a, b) => a + b, 0);
+    html.push(card(drs ? "סוג הנעה" : `סוג הנעה · רכבי שנתון ${P.year}`, "bolt", "green", `<div class="mk-stack">${G.map((g, i) => `<i style="width:${vals[i] / t * 100}%;background:${g[2]}"></i>`).join("")}${rest > 0 ? `<i style="width:${rest / t * 100}%;background:#c9cfdb"></i>` : ""}</div><div class="mk-leg">${G.map((g, i) => `<span style="--c:${g[2]}">${g[0]} ${(vals[i] / t * 100).toFixed(0)}%</span>`).join("")}</div>`));
   }
   const iy = M.importYear || {}, iys = Object.keys(iy).sort().reverse().slice(0, 6);
   if (iys.length) html.push(card("יבוא אישי", "globe", "teal", `<table class="mk-tbl"><tr><th>שנת עלייה לכביש</th><th>חדש</th><th>משומש</th></tr>${iys.map(y => `<tr><td>${y}</td><td>${fmtN(iy[y]["יבוא אישי-חדש"] || 0)}</td><td>${fmtN(iy[y]["יבוא אישי-משומש"] || 0)}</td></tr>`).join("")}</table><p class="note">רכבים שנרשמו כיבוא אישי ועדיין רשומים במאגר.</p>`));
