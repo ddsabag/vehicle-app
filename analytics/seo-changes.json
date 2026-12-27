@@ -2,7 +2,7 @@
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
     "date": "2026-12-24",
-    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing) and from model year 2000; titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869"
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing), from model year 2000, and since 27.12 private and commercial cars alone (taxis, trucks and buses were counted among them); titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -55,6 +55,11 @@
       "date": "2026-12-25",
       "urls": "https://luchit.app/check/*, https://luchit.app/brand/*, https://luchit.app/guide/buy-used-car/",
       "what": "new body sections for questions people search: recalls by maker with the importers' own checks, who can see an owner's name, first tests in 2027, the driving licence, price groups and the reservist discount of the licence fee, weighted price and old cars in the value page, taken off the road against cancelled for good; the settlements page gets its link to check/plate/ after 27.12.2026, when its description's 21 days end"
+    },
+    {
+      "date": "2026-12-27",
+      "urls": "check/off-road, check/plate, check/settlements, guide/buy-used-car, brand/*, model/*",
+      "what": "factual fixes after the second count of 27.12: struck-off vehicles are counted as private and commercial cars alone, and every table says so; the buying guide sends a car off a disabled parking badge to the ministry's online form and no longer to the licensing office; long numbers stay on one line. Titles, descriptions and internal links unchanged except as listed above."
     }
   ],
   "_legal": [
@@ -117,8 +122,8 @@
     "what": "new internal link to check/plate/ in the \"more checks\" row; title and description unchanged since 2026-10-15"
   },
   "https://luchit.app/check/off-road/": {
-    "date": "2026-12-25",
-    "what": "new internal links (check/test/, check/license-fee/, check/plate/); title and description unchanged since 2026-10-15"
+    "date": "2026-12-27",
+    "what": "new internal links (check/test/, check/license-fee/, check/plate/); factual fix (exempt, 27.12): the table by year and the ten models without taxis, trucks, buses and motorcycles, so one of the ten model links changed (C5 Aircross out, Attrage in), and one line on a taxi that is sold for private use; title and description unchanged since 2026-10-15"
   },
   "https://luchit.app/about/": {
     "date": "2026-12-25",
@@ -129,11 +134,11 @@
     "what": "factual fix (exempt): title, description and heading say ג'יפ and not קרייזלר: the register files the same Jeep under both makers, and the page now counts both"
   },
   "https://luchit.app/magazine/offroad-2026-10/": {
-    "date": "2026-12-25",
-    "what": "factual fix (exempt): the list was counted again with the cars cancelled before 2016 and with the versions filed under names of their own; the figures in the text, the description and the share picture, the model links of the list (MG3 in, Astra out), one line that tells of the correction; the title is unchanged since 2026-11-29"
+    "date": "2026-12-27",
+    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (CRUZE at its head, C4 Spacetourer eighth; C5 Aircross and Astra out), and one line tells of the correction"
   },
   "https://luchit.app/magazine/offroad-2026-11/": {
-    "date": "2026-12-25",
-    "what": "factual fix (exempt): the list was counted again with the cars cancelled before 2016 and with the versions filed under names of their own; the figures in the text, the description and the share picture, the model links of the list (MG3 in, Astra out), one line that tells of the correction; the title is unchanged since 2026-11-29"
+    "date": "2026-12-27",
+    "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (MG3 at its head, C4 Spacetourer eighth; C5 Aircross and Astra out), and one line tells of the correction"
   }
 }

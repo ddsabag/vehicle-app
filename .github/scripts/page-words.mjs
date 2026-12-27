@@ -23,5 +23,9 @@ export const STL_IN_TERMS = /רשימת ההסדרים נאספת מהודעות
 // above a list of settlements: who decides if a car is in one
 export const STL_WHO = "מי נכלל נקבע בתנאי ההסדר, לפעמים לפי מספר השלדה." + (STL_IN_TERMS ? "" : " הרשימה אינה מקיפה ואינה ייעוץ משפטי.");
 
+// a number written with hyphens (a plate, a range of years, a court file) stays on one line: broken at the hyphen, its second part drops to the next line and reads
+// as another number. For text that is already escaped and holds no tags
+export const oneLine = t => String(t).replace(/\d+(?:-\d+)+/g, '<span style="white-space:nowrap">$&</span>');
+
 // "2026-12-06" as a reader sees it, 6.12.2026
 export const dmy = d => /^\d{4}-\d\d-\d\d/.test(d || "") ? String(d).slice(0, 10).split("-").reverse().map((x, i) => i < 2 ? String(+x) : x).join(".") : "";

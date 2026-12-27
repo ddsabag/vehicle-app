@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import {loadNames} from "./value-table.mjs";
 import {brandLabel, makeOf} from "./brands.mjs";
-import {keptNames, sameOf} from "./model-versions.mjs";
+import {isCar, keptNames, sameOf} from "./model-versions.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const ID = {
   active: "053cea08-09bc-40ec-8f7a-156f0677aff3", cancel: ["851ecab1-0622-4dbe-a6c7-f950cf82abf9", "4e6b9724-4c1e-43f0-909a-154d4cc4e046", "ec8cbc34-72e1-4b69-9c48-22821ba0bd6c"],
@@ -61,20 +61,24 @@ log("active: " + await scan(ID.active, "mispar_rechev,tozeret_cd,kinuy_mishari,s
     plate.set(Number(r.mispar_rechev), i);
   }
 }));
-// 2. cars taken off the road (final cancellation). A register whose makers are mostly not those of the cars on the road is written in another way than the code
-// here reads it, and its cars would fall out of the count without a word: that is a failed stage
+// 2. cars taken off the road (final cancellation): private and commercial cars alone, as in the register of those on the road (isCar in model-versions.mjs). Until 1/2027 the
+// taxis of these registers were counted too, and an Octavia read 49% above the average: half of its "scrapped" cars had been taxis, and most of them drive as private cars.
+// A register whose makers are mostly not those of the cars on the road, or that no longer says the kind of the vehicle, is written in another way than the code here reads
+// it, and its cars would be miscounted without a word: that is a failed stage
 const onRoad = new Set(cohorts.map(c => c.cd));
 for (const id of ID.cancel) try {
-  let rows0 = 0, known = 0;
-  const n = await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur", rows => {
+  let rows0 = 0, known = 0, kinds = 0, cars = 0;
+  const n = await scan(id, "tozeret_cd,kinuy_mishari,shnat_yitzur,sug_rechev_cd,mishkal_kolel", rows => {
     for (const r of rows) {
-      const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); rows0++; if (onRoad.has(cd)) known++;
-      if (!y || !m || !cd) continue;
+      const y = Number(r.shnat_yitzur), m = norm(r.kinuy_mishari), cd = cdOf(r.tozeret_cd); rows0++; if (onRoad.has(cd)) known++; if (Number(r.sug_rechev_cd) > 0) kinds++;
+      if (!isCar(r.sug_rechev_cd, r.mishkal_kolel)) continue;
+      cars++; if (!y || !m || !cd) continue;
       cohorts[idOf(cd, m, y)].c++;
     }
   });
-  log(`cancel: ${n}, ${(known / rows0 * 100).toFixed(1)}% of makers on the road today`);
+  log(`cancel: ${n}, ${(known / rows0 * 100).toFixed(1)}% of makers on the road today, ${cars} private and commercial cars`);
   if (known < .9 * rows0) throw new Error(`only ${known} of ${rows0} cars have a maker's code that the active cars have`);
+  if (kinds < .99 * rows0) throw new Error(`only ${kinds} of ${rows0} vehicles have a kind, and taxis are told by it`);
 } catch (e) { log("cancel FAILED " + e.message); failed.push("cancel " + id); }
 // 3. km at the last test (active cars only)
 try { log("tech: " + await scan(ID.tech, "mispar_rechev,kilometer_test_aharon", rows => {
