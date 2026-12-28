@@ -17,6 +17,8 @@ const ga = async (m, body) => { const r = await fetch("https://analyticsdata.goo
 const REAL = { orGroup: { expressions: [{ filter: { fieldName: "platform", stringFilter: { value: "web" } } }, { filter: { fieldName: "countryId", stringFilter: { value: "IL" } } }] } };
 const EV = ["car_lookup", "web_visit", "first_open", "share", "lookup_failed"], F = { andGroup: { expressions: [REAL, { filter: { fieldName: "eventName", inListFilter: { values: EV } } }] } };
 const day = n => new Date(Date.now() + 2 * 36e5 - n * 864e5).toISOString().slice(0, 10), out = { at: new Date().toISOString(), parts: {} }, P = out.parts;
+// the day of a release: the day from which link readers left the count (written once by the new dashboard's own clock, so before the release it must not exist), and its clock
+for (const k of ["lv:visits-from", "lv:jobs"]) { const r = await cf("/storage/kv/namespaces/" + id + "/values/" + encodeURIComponent(k)); P[k] = r.status === 200 ? await r.text() : { status: r.status }; console.log(k, r.status); }
 for (const n of [0, 1, 2]) { P["kv" + n] = await kv("lv:rt:" + day(n)); console.log("kv", n, P["kv" + n].status || "ok"); }
 P.today = await ga("runReport", { dateRanges: [{ startDate: day(1), endDate: day(0) }], dimensions: [{ name: "dateHourMinute" }, { name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: F, limit: 20000 });
 P.rt = await ga("runRealtimeReport", { dimensions: [{ name: "minutesAgo" }, { name: "platform" }, { name: "eventName" }], metrics: [{ name: "eventCount" }], dimensionFilter: F, limit: 2000 });
@@ -26,4 +28,4 @@ const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), ci = crypto.cre
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/rt.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: ci.getAuthTag().toString("base64"), data: enc.toString("base64") }));
 console.log("written, encrypted");
-// run 1
+// run 2
