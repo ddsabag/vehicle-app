@@ -1605,6 +1605,8 @@ function plateInText(text){
 }
 // a moment as the app writes every date: 05/11/2026
 const dmy = t => { const d = new Date(t); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; };
+/* the day the ministry answered about this car. A page can stay open for days, and what it says, sends or prints then carries that day and not today's (28.12.2026) */
+const readAt = D => D && D.readAt || Date.now(), readNow = D => dmy(readAt(D)) === dmy(Date.now());
 function fmtDate(v){
   const s = String(v).trim(); let m;
   if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[3]}/${m[2]}/${m[1]}`;
@@ -2231,10 +2233,18 @@ const shareLink = (plate, via) => {
 };
 // c names the button on the site, which is how an install from the site is told from one of a link inside a share (playWeb sends it too)
 const carLink = (plate, via = "text", c = "") => `${PLAY_URL}&referrer=${encodeURIComponent(`plate=${plate}&utm_source=share&utm_medium=${via}&utm_campaign=car_share${c ? "&utm_content=" + c : ""}`)}`;
+/* The phone's share window, and what came of it: "sent", "closed" (the person closed it, or it is up already: a press that came twice), or "" where it does not open and the caller
+   gives another way. A phone that never tells that its window was closed gets the other way three seconds later, and a button that makes a file (inHand) works again after eight */
+const inHand = (f, ms = 8000) => f.at > 0 && performance.now() - f.at < ms;
+async function phoneShare(data){
+  if (inHand(phoneShare, 3000)) return "closed";
+  phoneShare.at = performance.now();
+  try { await navigator.share(data); return "sent"; } catch (err) { return err && err.name === "AbortError" ? "closed" : ""; } finally { phoneShare.at = 0; }
+}
 async function shareText(title, text, plate){
   text += plate ? `\n\nהדוח המלא והמעודכן בלוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית";
   try { if (bridge() && bridge().share) { bridge().share(title, text); return; } } catch {}
-  if (navigator.share) { try { await navigator.share({title, text}); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+  if (navigator.share && await phoneShare({title, text})) return;
   copyText(text, "הסיכום");
 }
 function openExternal(url){
@@ -3716,7 +3726,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
     isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom,
     noInstr: !!top && "horaat_rishum" in top && empty(top.horaat_rishum),   // the column came and is empty: a column that is gone says nothing of the car
-    noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length};   // both history registers answered, and neither holds the car
+    noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length, readAt: Date.now()};   // both history registers answered, and neither holds the car
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
   if (!list) D.spec = await specRead(v, w).catch(() => null);
@@ -4074,6 +4084,13 @@ function simpleCard(D){
   const ex = more.filter(ok);
   return `<section class="card"><table class="simple"><tbody>${main.filter(ok).map(row).join("")}${simpleMore ? ex.map(row).join("") : ""}</tbody></table>${ex.length ? `<button type="button" class="simple-more" data-act="simpleMore" aria-expanded="${simpleMore}">${simpleMore ? "הצגת פחות נתונים" : "הצגת עוד נתונים"}</button>` : ""}</section>`;
 }
+/* a car's page that was left open and is come back to on another day is drawn again: the days to the test are counted from today, and the page says on which day it was
+   checked. Not while something is being typed, and not over an open sheet */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !current || !current.readAt || inCompare || document.body.dataset.screen !== "car") return;
+  if (dmy(current.drawnAt || current.readAt) === dmy(Date.now()) || document.querySelector(".sheet[role=dialog]:not([hidden])") || $("#out").contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
+  current.drawnAt = Date.now(); const y = window.scrollY; renderResult(); window.scrollTo(0, y);
+});
 /* where the data comes from and how fresh it is (status.json is refreshed daily by a GitHub Action) */
 let DATA_STATUS = null;
 const fmtDay = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("he-IL", {day: "numeric", month: "long", year: "numeric"}); };
@@ -4175,7 +4192,7 @@ function renderResult(){
   html.push(carHead(D));
   if (isDemo(D)) html.push(`<p class="msg demo-note" role="note">${DEMO_NOTE}</p>`);
   html.push(`<div class="side">`);
-  if (sharedHere(D)) { const kl = keyLine(D); html.push(`<div class="shared-top"><span aria-hidden="true">📩</span><span><b>קיבלתם בדיקה של <bdi>${esc(D.title)}</bdi> מלוחית</b><span class="kl ${kl.k}">${esc(kl.t)}</span><small>${D.fromCache ? "מוצגים נתונים שנשמרו ב-" + esc(dmy(D.fromCache)) : "נבדק עכשיו מול משרד התחבורה, מעודכן יותר מכל קובץ"}</small></span></div>`); }
+  if (sharedHere(D)) { const kl = keyLine(D); html.push(`<div class="shared-top"><span aria-hidden="true">📩</span><span><b>קיבלתם בדיקה של <bdi>${esc(D.title)}</bdi> מלוחית</b><span class="kl ${kl.k}">${esc(kl.t)}</span><small>${D.fromCache ? "מוצגים נתונים שנשמרו ב-" + esc(dmy(D.fromCache)) : readNow(D) ? "נבדק עכשיו מול משרד התחבורה, מעודכן יותר מכל קובץ" : "נבדק מול משרד התחבורה ב-" + dmy(readAt(D))}</small></span></div>`); }
   else { const rn = recvNext(D); if (rn) html.push(rn); }
   if (D.fromCache) html.push(D.gone ? `<div class="msg" role="status"><b>הרכב לא מופיע כרגע באף מאגר רכב של משרד התחבורה.</b> מוצגים נתונים שנשמרו ב-${esc(dmy(D.fromCache))}. <button type="button" class="link-btn" data-retry="${esc(D.plate)}">בדיקה חוזרת</button></div>`
     : `<div class="msg" role="status"><b>אין חיבור למשרד התחבורה, ולכן מוצגים נתונים שנשמרו ב-${esc(dmy(D.fromCache))}.</b> ייתכן שהם לא מעודכנים. <button type="button" class="link-btn" data-retry="${esc(D.plate)}">נסו שוב</button></div>`);
@@ -7205,7 +7222,7 @@ const partOf = D => (D.errs || []).some(e => e.key !== "recall") || !!D.modelErr
 const PART_PDF = "חלק ממאגרי משרד התחבורה לא ענו כשהדוח הופק, והמידע על הרכב חלקי";
 function buildReport(D, full, biz){
   const el = document.createElement("div"); el.className = "report";
-  const today = D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : dmy(Date.now());
+  const today = D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : dmy(readAt(D));
   const parts = [biz ? bizHead(biz) : brandHead(), `<div class="rep-head"><b>דוח רכב</b><span>${fmtPlate(D.plate)} · ${today}${isDemo(D) ? " · " + DEMO_NOTE : ""}</span></div>`];
   const idc = $("#out .id-card"), banner = $("#out .alert-banner"), ck = $("#out details.ckl");
   if (idc) parts.push(idc.outerHTML);
@@ -7491,9 +7508,7 @@ async function shareFile(blob, name, title, caption){
   if (br && br.shareFileText && caption) { br.shareFileText(name, blob.type, await blobToBase64(blob), title, caption); return; }
   if (br && br.shareFile) { br.shareFile(name, blob.type, await blobToBase64(blob), title); return; }
   const file = new File([blob], name, {type: blob.type});
-  if (navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share(caption ? {files: [file], title, text: caption} : {files: [file], title}); return; } catch (err) { if (err && err.name === "AbortError") return; }
-  }
+  if (navigator.canShare && navigator.canShare({files: [file]}) && await phoneShare(caption ? {files: [file], title, text: caption} : {files: [file], title})) return;
   if (IN_APP_BROWSER) { toast("הדפדפן הפנימי של האפליקציה לא שומר קבצים. פתחו את הקישור בדפדפן (⋮ › פתח בדפדפן) ונסו שוב"); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -7566,7 +7581,7 @@ async function makeComparePdf(){
   const out = $("#out"); if (!$("#out section.card")) return;
   await loadScript(LIBS.pdf);
   if (!inCompare || !$("#out section.card")) return;
-  const today = dmy(Date.now());
+  const today = dmy(Math.min(...cmp.map(readAt)));
   const el = document.createElement("div"); el.className = "report pdf";
   // a folded section has no rows (they open on a tap since 25.10), so the file is drawn from the comparison with every section open; the screen's own
   // nodes wait aside and come back as they were (the busy button, the focus, the scroll) before anything is painted (design pass 23.12: titles only)
@@ -7633,7 +7648,7 @@ async function drawShareCard(D, opt = {}){
   // header: brand on the right, date of the check on the left
   const logo = await loadLogo(); if (logo) x.drawImage(logo, R - 52, 56, 52, 52);
   f(32, 800); text("לוחית", R - 68, 94, INK); const lw = x.measureText("לוחית").width; f(28, 500); text("· דוח רכב", R - 68 - lw - 12, 94, MUT);
-  const nowD = new Date(), stamp = isDemo(D) ? DEMO_NOTE : D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(nowD) + (cover ? " · " + nowD.toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}) : "");
+  const nowD = new Date(readAt(D)), stamp = isDemo(D) ? DEMO_NOTE : D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(nowD) + (cover ? " · " + nowD.toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}) : "");
   f(26, 500); text(stamp, P, 94, MUT, "left");
   // the car
   const v = D.v, yr = empty(v.shnat_yitzur) ? "" : String(v.shnat_yitzur);
@@ -7749,7 +7764,7 @@ async function drawShareImage(D){
   // brand and the day of the check
   const logo = await loadLogo(); if (logo) x.drawImage(logo, R - 48, 48, 48, 48);
   f(30, 800); text("לוחית", R - 62, 84, INK); const lw = x.measureText("לוחית").width; f(26, 500); text("· דוח רכב", R - 62 - lw - 10, 84, MUT);
-  f(25, 500); text(D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(new Date()), P, 84, MUT, "left");
+  f(25, 500); text(D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(readAt(D)), P, 84, MUT, "left");
   // the car: title (up to two lines), year · drive · colour, and its plate
   const v = D.v, dt = driveType(D), yr = empty(v.shnat_yitzur) ? "" : String(v.shnat_yitzur);
   let fs = 76, lines; f(fs, 800); lines = wrap(D.title, W - 2 * P);
@@ -7803,26 +7818,24 @@ async function drawShareImage(D){
    share menu. share_open counts the tap, share {kind: img} a share the menu took. A browser that cannot share a file saves the picture and opens
    WhatsApp with the message; Facebook's in-app browser cannot save one, so it gets the message alone. */
 async function shareOne(from){
-  const D = current; if (!D || shareOne.busy || performance.now() - shareOne.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
-  shareOne.t = performance.now();
+  const D = current; if (!D || inHand(shareOne) || performance.now() - shareOne.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
+  shareOne.t = shareOne.at = performance.now();
   track("share_open", {from, ...(window.AndroidApp ? {src: "app"} : {})});   // the web adds the visit's src itself
-  shareOne.busy = true; const t = setTimeout(() => toast("מכינים את התמונה…"), 350);
+  const t = setTimeout(() => toast("מכינים את התמונה…"), 350);
   try {
     const blob = await shareBlob(D), name = `Luchit-${D.plate || "report"}.jpg`, caption = shareCaption(D), br = bridge();
     clearTimeout(t);
     if (br && (br.shareFileText || br.shareFile)) { await shareFile(blob, name, D.title, caption); track("share", {kind: "img", from}); return; }
     const file = new File([blob], name, {type: blob.type});
     if (navigator.canShare && navigator.canShare({files: [file]})) {
-      let shared = false;
-      try { await navigator.share({files: [file], title: D.title, text: caption}); track("share", {kind: "img", from}); shared = true; }
-      catch (err) { if (err && err.name === "AbortError") return; }   // anything else (the tap's moment passed, a refused file): save and WhatsApp below
-      if (shared) return;
+      const r = await phoneShare({files: [file], title: D.title, text: caption}); if (r === "sent") track("share", {kind: "img", from});
+      if (r) return;   // anything else (the tap's moment passed, a refused file): save and WhatsApp below
     }
     if (!IN_APP_BROWSER) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
     openExternal("https://wa.me/?text=" + encodeURIComponent(caption));
     track("share", {kind: "img", from, via: "wa_link"});
   } catch (e) { clearTimeout(t); reportErr("share_image"); toast("לא הצלחנו להכין את התמונה. נסו שוב."); }
-  finally { shareOne.busy = false; }
+  finally { shareOne.at = 0; }
 }
 /* "בדקתי את טויוטה קורולה 2021 בלוחית: טסט בתוקף עד 27/07/2027, לא נמצא ריקול פתוח. שימו לב: היה רכב השכרה. הדוח המלא: <link>".
    What is fine comes first, up to three facts, or two when the picture above has something to look at: then its one or two worst findings follow */
@@ -7838,11 +7851,12 @@ async function sharePdf(D, branded){
   if (!D) return;
   const biz = branded ? bizProfile() : null;
   if (branded && !biz.name) { toast("כדי לקבל דוח ממותג, הוסיפו את פרטי העסק בהגדרות."); return; }
+  if (inHand(sharePdf)) return; sharePdf.at = performance.now();   // it is being made
   track("share", {kind: branded ? "bizpdf" : "pdf", from: "menu"});
   const t = setTimeout(() => toast("מכינים קובץ PDF…"), 350);
   try { await shareFile(await makePdf(D, biz || undefined), `Luchit-${D.plate}.pdf`, D.title, biz ? undefined : `${D.title}\nהדוח המלא והמעודכן בלוחית:\n${shareLink(D.plate, "pdf")}`); }
   catch { toast("לא הצלחנו להכין את הקובץ. בדקו את החיבור לאינטרנט ונסו שוב."); }
-  finally { clearTimeout(t); }
+  finally { clearTimeout(t); sharePdf.at = 0; }
 }
 /* the plate field in a shared report's bar: the recipient's own first check (shared_next_check, with the share's s=) */
 document.addEventListener("submit", ev => {
@@ -8847,7 +8861,7 @@ async function shareCompare(){
   track("share", {kind: "cmp"});
   const text = `השוואת רכבים: ${cmp.filter(D => D.kind !== "fail").map(D => D.title).join(" מול ")}\n${cmpLink()}`;
   try { if (bridge() && bridge().share) { bridge().share("השוואת רכבים", text); return; } } catch {}
-  if (navigator.share) { try { await navigator.share({title: "השוואת רכבים", text}); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+  if (navigator.share && await phoneShare({title: "השוואת רכבים", text})) return;
   copyText(text, "הקישור");
 }
 const cmpSkeleton = n => `<section class="card blue" aria-busy="true"><div class="skl" aria-hidden="true"><i class="s w50 h24"></i><div class="sr g4" style="grid-template-columns:repeat(${n},1fr)">${"<i class=\"s blk\"></i>".repeat(n)}</div>${"<i class=\"s w40\"></i><i class=\"s w90\"></i>".repeat(5)}</div></section>`;
@@ -9180,7 +9194,7 @@ async function bulkPdf(btn){
   const old = btn.innerHTML; btn.disabled = true; btn.textContent = "מכין PDF…";
   try {
     await loadScript(LIBS.pdf);
-    const b = bizProfile(), has = !!b.name, today = dmy(Date.now());
+    const b = bizProfile(), has = !!b.name, today = dmy(Math.min(Date.now(), ...Object.values(BULK_D).map(readAt)));
     const el = document.createElement("div"); el.className = "report pdf";
     el.innerHTML = (has ? bizHead(b) : brandHead()) + `<div class="rep-head"><b>בדיקת רשימת רכבים</b><span>${pl(BULK.length, "רכב אחד", "רכבים")} · ${today}</span></div><section class="card">${bulkTable(false).replace(/<div class="bulk-acts">.*$/s, "")}</section><p class="rep-foot">${has ? bizFoot(b) : "המידע מהמאגרים הפתוחים של משרד התחבורה ב-data.gov.il. " + BRAND_FOOT}</p>`;
     el.querySelectorAll("button.lnk").forEach(x => { const s = document.createElement("span"); s.innerHTML = x.innerHTML; s.querySelectorAll("small").forEach(y => { y.style.display = "block"; }); x.replaceWith(s); });
