@@ -1978,6 +1978,20 @@ const BRAND_TIERS = [
   {k: 1.19, r: 0.10, re: /צ.?רי|CHERY/i},
   {k: 0.88, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
 ];
+/* Electric cars whose value the maker's factor misses, and the factor that stands in its place (the first row that fits is taken). Set on 28.12.2026 against used-car prices, those of the
+   fit and 22 more that the press printed during 2026, each beside the list price most cars of its kind were sold at: without it they read 15-35% low, and these are half of all the electric cars.
+   The ministry gives a Tesla a list price of its own for every colour, wheel and driver-assistance package (84 for one Model 3 of 2023, from 205 to 315 thousand), and its factor had been set
+   on the middle of that list, a car hardly anyone bought. Its list prices of 2022 stood above those of the next year, a Model 3's by a tenth and a Model Y's by a fifth, and used-car prices
+   do not follow them (y22) */
+const EV_TIERS = [
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?3\b/i, k: 1.28, y22: 1.17},
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?Y\b/i, k: 1.28, y22: 1.04},
+  {mk: /זיקר|ZEEKR|אקספנג|XPENG/i, re: /./, k: 1.3},
+  {mk: /יונדאי|HYUNDAI/i, re: /^IONIQ ?5\b/i, k: 1.25},
+  {mk: /BYD|בי.{0,2}וי.{0,2}די/i, re: /^(?:BYD )?ATTO ?3$/i, k: 1.15},
+  {mk: /ג.?ילי|GEELY/i, re: /^GEOMETRY C$/i, k: 1},
+];
+const evTier = (mk, name, year) => { const t = EV_TIERS.find(x => x.mk.test(mk) && x.re.test(name)); return !t ? 0 : year === 2022 && t.y22 || t.k; };
 /* the maker without its factory country, for the maker rules: "טורקיה" and "סלובקיה" end in "קיה" (Kia) */
 const makerOnly = D => [makeName(D.v), D.make].filter(x => !empty(x)).join(" ");
 function brandTier(D, ev){
@@ -2543,7 +2557,7 @@ function costs(D){
     const factor = (ageY > bend ? curve(bend) * Math.pow(bendYr, ageY - bend) : curve(ageY)) * Math.pow(VAL_LATE, Math.max(0, ageY - VAL_LATE_FROM)) * late;
     // the maker factors were measured on cars aged 5-14: a car a few months old sells near any new car of its price, so its maker's factor comes in over
     // the first 3 years (in full from day one, a 4-month-old ₪150,000 Corolla read 151-180 thousand and a French car lost 30% on its first day)
-    const k = 1 + (tier.k - 1) * Math.min(1, ageY / 3);
+    const k = 1 + ((ev && evTier(makerOnly(D), kinuy.trim(), year) || tier.k) - 1) * Math.min(1, ageY / 3);
     const base = num(D.price.mehir) * factor * k;
     const adj = [];
     // first ownership: the registry's "מקוריות" field; failing that the oldest ownership record, unless the log
@@ -9133,6 +9147,8 @@ const parsePlates = (t, skip) => {
    (pastWord); part: a register this table reads did not answer. Each of these, and a register that shows no date for the car, is "לתשומת לב" and never
    "nothing found": until 24.12.2026 scrapped, stored and unknown cars were counted as fine. The hands are counted as on the page (handsWord), and a car
    with no ownership records (every one from before 2017, a truck, a motorcycle, a log that did not answer) has a blank there, never a 0. */
+// a car before its first test: what ends on that day is its licence, renewed by the fee alone or with the first test (fresh eyes, 28.12.2026: the list gave it as a test's date)
+const bulkNeed = L => !L || !L.none ? "" : L.fee ? "רק אגרה" : L.why ? "טסט ראשון" : "רישיון";   // the last one: its origin is not known, and so not whether that renewal asks for a test
 function bulkRow(D){
   const none = {test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
   if (D.notFound) return {plate: D.plate, title: "לא נמצא במאגר", lvl: 1, nf: "לא נמצא", status: "לא נמצא", ...none};
@@ -9142,7 +9158,7 @@ function bulkRow(D){
   const bad = D.isCancelled || cell[0] === "r" || D.recalls.length > 0;
   const warn = D.recallUnknown || cell[0] === "w" || !!state || !!pend || !!past || part || !L && !noTestFor(D);
   return {recallUnknown: !!D.recallUnknown, state, pend, past, part, plate: D.plate, title: D.title + (isDemo(D) ? " (דוגמה)" : ""), year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, status: state || (D.primary ? D.primary.status : ""),
-    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
+    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", need: bulkNeed(L), cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
 }
 function bulkTable(running, total){
   const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate));
@@ -9154,8 +9170,8 @@ function bulkTable(running, total){
   const says = r => (t => t.length ? `<small class="${r.state === "ירד מהכביש" ? "r" : "w"}" style="font-weight:700">${esc(t.join(" · "))}</small>` : "")([r.state, r.pend, r.past, r.part ? "המידע חלקי" : ""].filter(Boolean));
   return `${over}${skip}${running ? `<p class="note" role="status">נבדקו ${BULK.length} מתוך ${total}…${total > 10 ? " קצב הבדיקות מול משרד התחבורה מוגבל, ולכן רשימה ארוכה יכולה לקחת כמה דקות." : ""}</p>` : ""}
     <div class="sum3"><div><b class="g">${n(0)}</b>בלי ממצא</div><div><b class="w">${n(1)}</b>לתשומת לב</div><div><b class="r">${n(2)}</b>בעיה</div>${nfc ? `<div><b>${nfc}</b>לא נמצאו</div>` : ""}${unc ? `<div><b>${unc}</b>לא נבדקו</div>` : ""}</div>
-    <table class="dtab"><tr><th style="width:100%">לוחית</th><th>טסט</th><th>ריקולים</th><th>יד</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first && r.first !== FIRST_WORD.private ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.hands || "—"}</td></tr>`).join("")}</table>
-    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. היד נספרת בלי סוחרים. ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
+    <table class="dtab"><tr><th style="width:100%">לוחית</th><th>טסט</th><th>ריקולים</th><th>יד</th></tr>${rows.map(r => `<tr><td><button type="button" class="lnk" data-open="${r.plate}"><b>${fmtPlate(r.plate)}</b><small style="color:var(--muted)">${joinIsolated([r.title, r.year], " ")}</small>${r.nf ? "" : `<small style="color:var(--muted)">${[r.km ? `<bdi>${fmtN(r.km)} ק״מ</bdi>` : "", r.first && r.first !== FIRST_WORD.private ? `<span style="display:inline-block">בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean).join(" · ")}</small>${says(r)}`}</button></td><td class="${r.nf ? "" : r.cell[0] || (r.test ? "g" : "")}">${r.nf || (r.test ? r.cell[1] : r.state === "ירד מהכביש" ? "—" : "אין תאריך במאגר")}${r.need ? `<small style="display:block;color:var(--muted);font-weight:400">${r.need}</small>` : ""}</td><td>${r.nf ? "—" : r.recallUnknown ? `<span class="w">לא נבדק</span>` : r.recalls ? `<b class="r">${r.recalls}</b>` : "לא נמצא"}</td><td>${r.hands || "—"}</td></tr>`).join("")}</table>
+    ${running ? "" : `<p class="note">מסודר לפי מה שדורש טיפול קודם. היד נספרת בלי סוחרים. ק״מ גבוה, השכרה ושינויים ברכב מופיעים בדף של כל רכב.${BULK.some(r => r.need === "רק אגרה") ? " «רק אגרה»: לפני הטסט הראשון הרישיון מתחדש בתשלום האגרה, בלי טסט." : ""}</p><p class="note"><b>ריקולים:</b> ${REC_RULE}${BULK.some(r => r.pend) ? " כשכתוב שייתכן ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""}</p>${BULK.some(r => r.part) ? `<p class="note">חלק ממאגרי משרד התחבורה לא ענו. ברכבים שכתוב בהם "המידע חלקי" חסרים נתונים.</p>` : ""}<div class="bulk-acts"><button type="button" class="link-btn" data-act="bulkSave">${ico("star")}שמירת כל הרכבים לרכבים שלי</button><button type="button" class="link-btn" data-act="bulkCsv">${ico("doc")}ייצוא לאקסל (CSV)</button><button type="button" class="link-btn" data-act="bulkPdf">${ico("share")}${bizProfile().name ? "דוח PDF עם המיתוג שלי" : "דוח PDF"}</button><button type="button" class="link-btn" data-act="bulkClear">${ico("x")}ניקוי הרשימה ובדיקה חדשה</button></div>`}`;
 }
 function renderBulk(){
   if (land) setLand(false, false);
@@ -9262,11 +9278,12 @@ function bulkSave(){
   if (room > 0) { startTrial(); cohSaved("bulk"); const L = store.get("savedVehicles").length; track("car_save", {n: String(Math.min(L, 4)) + (L > 3 ? "+" : ""), from: "bulk"}); }
   toast(add.length > room ? `נשמרו ${room} רכבים. הרשימה מוגבלת ל-${savedCap()} רכבים.` : add.length === 1 ? `רכב אחד נשמר ב"הרכבים שלי"` : `נשמרו ${add.length} רכבים ב"הרכבים שלי"`);
 }
+const bulkNeedSay = r => ({"רק אגרה": "כן, הרישיון מתחדש בתשלום האגרה בלבד", "טסט ראשון": "כן, והחידוש הזה הוא עם הטסט הראשון", "רישיון": "כן"})[r.need] || "";
 function bulkCsv(){
   const q = x => `"${String(x).replace(/"/g, '""')}"`, lv = ["בלי ממצא", "לתשומת לב", "בעיה"];
   // the date as 2027-04-03: a sheet on a computer with American settings reads 03/04/2027 as the 4th of March (data thread, 24.12.2026)
-  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט בתוקף עד", "ימים לטסט", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (ללא סוחרים)", "ק״מ בטסט אחרון", "בעלות ראשונה", "סימון"];
-  const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate)).map(r => [fmtPlate(r.plate), r.title, r.year, r.status, r.iso, r.days, r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", r.nf || lv[r.lvl] + (r.part ? ", המידע חלקי" : "")]);
+  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט או רישיון בתוקף עד", "ימים לחידוש", "לפני הטסט הראשון", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (ללא סוחרים)", "ק״מ בטסט אחרון", "בעלות ראשונה", "סימון"];
+  const rows = BULK.slice().sort((a, b) => b.lvl - a.lvl || a.plate.localeCompare(b.plate)).map(r => [fmtPlate(r.plate), r.title, r.year, r.status, r.iso, r.days, bulkNeedSay(r), r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", r.nf || lv[r.lvl] + (r.part ? ", המידע חלקי" : "")]);
   const csv = "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
   shareFile(new Blob([csv], {type: "text/csv"}), `Luchit-list-${ymdOf(new Date())}.csv`, "רשימת רכבים");
 }

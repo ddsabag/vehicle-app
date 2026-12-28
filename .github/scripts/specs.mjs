@@ -16,6 +16,7 @@ import {makeOf} from "./brands.mjs";
 import {MERK, setBrand, brand, learn, forget, elec} from "./specs/match.mjs";
 import {learnCodes} from "./specs/published.mjs";
 import {final, dutch, forgetSizes, learnSizes, USED} from "./specs/sizes.mjs";
+import {extra} from "./specs/extra.mjs";
 import {wanted, setRanges, electric, plugged} from "./specs/range.mjs";
 import {accel} from "./specs/accel.mjs";
 import {weigh, emptied} from "./specs/weight.mjs";
@@ -55,9 +56,9 @@ const ACCEL = JSON.parse(fs.readFileSync(HERE + "/specs/accel.json", "utf8"));
 const reckon = (r, gross) => { const a = accel({hp: r.hp, gross, drive: r.drive, fuel: r.fuel, tech: r.tech, auto: r.auto, cc: r.cc, year: r.y, maker: r.raw, name: r.name}); return a < 3 ? 0 : a; };   // so quick a car lies outside what the reckoning was fitted on
 const seconds = r => { const own = ACCEL[[r.cd, r.type, r.code, r.y].join("|")]; return own ? {a: own[0], am: 1} : {a: reckon(r, r.t), am: 0}; };
 
-/* one version -> its figures. A commercial one takes only what cars of the very same version agree on: under one name there are vans of three lengths */
+/* one version -> its figures. A commercial one takes only what cars of the very same version agree on, or a row by hand that is written for it: under one name there are vans of three lengths */
 function figures(r, Z) {
-  const own = r.type === "P", d = dutch(r), o = own ? final(r) : {}, at = f => d[f] && (own || d[f].k === 1) ? d[f].v : 0, ev = plugged(r) ? electric(r) : {r: 0, k: 0}, s = own ? seconds(r) : {a: 0, am: 0};
+  const own = r.type === "P", d = dutch(r), x = own ? null : extra(r), hand = x && x[4].T ? {l: x[5], w: x[6], h: x[7], b: x[8]} : {}, o = own ? final(r) : {}, at = f => hand[f] ? Math.round(hand[f] / 10) : d[f] && (own || d[f].k === 1) ? d[f].v : 0, ev = plugged(r) ? electric(r) : {r: 0, k: 0}, s = own ? seconds(r) : {a: 0, am: 0};
   const v = {l: own ? o.l : at("l"), w: own ? o.w : at("w"), h: own ? o.h : at("h"), b: own ? o.b : at("b"), e: at("e") && at("e") + 25, v: at("v"), z: elec(r) ? 0 : at("z") || Z.get(r.cc) || 0, r: ev.r, k: elec(r) ? Math.round(ev.k) / 10 : 0, ...s};   // a plug-in hybrid's consumption there is weighed with the kilometres it drives on petrol, so it is no consumption
   for (const [f, [lo, hi]] of Object.entries(LIMITS)) if (v[f] && !(v[f] >= lo && v[f] <= hi)) v[f] = 0;
   if (v.b && v.l && v.b > v.l * .8) v.b = v.l = 0;
@@ -110,13 +111,16 @@ export function jumps(C, get) { const by = new Map(); let all = 0, bad = 0; for 
   return Math.round(10000 * bad / (all || 1)) / 100; }
 
 /* against the published files: no figure may lose much of its cover, and few cars may change theirs. The first time, the cover has to be what was found when this was written */
-const FIRST = {l: 95, w: 95, h: 92, b: 95, e: 65, v: 55, z: 75, r: 55, k: 60, a: 92}, SAME = {l: 2, w: 2, h: 3, b: 2, e: 30, v: 5, z: 0, r: 25, k: 1.5, a: .6}, LIGHT = 3, JUMP = .15;   // LIGHT: 1.7 now. JUMP: it was .28 before the generations were told apart by their codes, and .03 after
+const FIRST = {l: 95, w: 95, h: 92, b: 95, e: 65, v: 55, z: 75, r: 55, k: 60, a: 92}, SAME = {l: 2, w: 2, h: 3, b: 2, e: 30, v: 5, z: 0, r: 25, k: 1.5, a: .6}, LIGHT = 3, JUMP = .15, LOST = 300;   // LIGHT: 1.7 now. JUMP: it was .28 before the generations were told apart by their codes, and .03 after
 export function gate(C, now, old) {
   const c = cover(C, now), bad = [], jump = jumps(C, now); if (jump > JUMP) bad.push(`b: ${jump}% of the cars have a code whose wheelbase jumps between its years, at most ${JUMP}% expected: a new generation is mixed with the old one`);
   const light = emptied(C, now); if (light > LIGHT) bad.push(`u: the total weight of ${light}% of the cars is held to be an empty one, at most ${LIGHT}% expected`);
   if (!old) { for (const f in FIRST) if (c[f] < FIRST[f]) bad.push(`${f}: ${c[f]}% of the cars, at least ${FIRST[f]}% expected`); return {cover: c, jump, light, bad}; }
   const was = cover(C, old), moved = {}, both = {}; for (const r of C) if (r.type === "P" && r.n) { const a = now(r), b = old(r); if (!a || !b) continue; for (const f in SAME) if (a[f] && b[f]) { both[f] = (both[f] || 0) + r.n; if (Math.abs(a[f] - b[f]) > SAME[f] + 1e-9) moved[f] = (moved[f] || 0) + r.n; } }
   for (const f in SAME) { if (c[f] < was[f] - 3) bad.push(`${f}: ${was[f]}% of the cars fell to ${c[f]}%`); const p = 100 * (moved[f] || 0) / (both[f] || 1); if (p > 3) bad.push(`${f}: changed for ${p.toFixed(1)}% of the cars`); }
+  // a maker whose sizes went, all together: 6,000 cars of KGM are too few for the lines above. It happened on 28.12.2026, when the page began to call that maker by another name
+  const held = new Map(); for (const r of C) if (r.type === "P" && r.n) { const a = now(r), b = old(r); if (b && b.l) { const m = held.get(r.cd) || held.set(r.cd, [r.mk, 0, 0]).get(r.cd); m[1] += r.n; if (a && a.l) m[2] += r.n; } }
+  for (const [cd, [mk, had, has]] of held) if (had >= LOST && has < had / 2) bad.push(`${mk} (${cd}): ${had} cars had a length and ${has} of them still do. If the page calls the maker by a new name (makeOf), MERK in match.mjs and TITLE in published.mjs need it too`);
   return {cover: c, jump, light, was, moved, bad};
 }
 

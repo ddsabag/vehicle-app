@@ -29,6 +29,11 @@ const MADE = [
     // two generations of one length: only the width tells which of them the cars there of 2021 are
     ...[2015, 2016, 2017, 2018, 2019, 2020, 2021].map(y => car({degem_cd: 71, shnat_yitzur: y, kinuy_mishari: "I20", degem_nm: "B351A", nefah_manoa: 1197, mishkal_kolel: 1580, koah_sus: 84})),
     ...[2021, 2022, 2023].map(y => car({degem_cd: 72, shnat_yitzur: y, kinuy_mishari: "I20", degem_nm: "BC381", nefah_manoa: 1197, mishkal_kolel: 1580, koah_sus: 84}))]],
+  // a longer body under the same name, told by the seats or by the code; and a maker the page knows by a shorter name than the catalogue's
+  [909, "סיטרואן ספרד", [car({degem_cd: 91, kinuy_mishari: "BERLINGO", degem_nm: "ECYHZR", ramat_gimur: "SHINE", nefah_manoa: 1499, mishkal_kolel: 2375, merkav: "MPV", koah_sus: 130, delek_nm: "דיזל", mispar_moshavim: 7}), car({degem_cd: 92, kinuy_mishari: "BERLINGO", degem_nm: "ECYHZR", ramat_gimur: "SHINE", nefah_manoa: 1499, mishkal_kolel: 2175, merkav: "MPV", koah_sus: 130, delek_nm: "דיזל"}),
+    ...[[93, "SHINE PK N1", 5], [94, "MAXI N1", 3]].map(([cd, trim, seats]) => car({sug_degem: "M", degem_cd: cd, kinuy_mishari: "BERLINGO", degem_nm: "EFYHZR", ramat_gimur: trim, nefah_manoa: 1499, mishkal_kolel: 2330, merkav: "קומבי", koah_sus: 102, delek_nm: "דיזל", mispar_moshavim: seats}))]],
+  [910, "קיה ד. קוריאה", [car({degem_cd: 101, shnat_yitzur: 2026, kinuy_mishari: "SPORTAGE HEV", degem_nm: "PV3DG", nefah_manoa: 1598, mishkal_kolel: 2260, merkav: "פנאי-שטח", koah_sus: 230}), car({degem_cd: 102, shnat_yitzur: 2026, kinuy_mishari: "SPORTAGE HEV", degem_nm: "PV81G", nefah_manoa: 1598, mishkal_kolel: 2195, merkav: "פנאי-שטח", koah_sus: 230})]],
+  [911, "קיי ג'י מובילי", [car({degem_cd: 111, kinuy_mishari: "TIVOLI", degem_nm: "XK1", nefah_manoa: 1497, mishkal_kolel: 1810, merkav: "פנאי-שטח", koah_sus: 163})]],
   // one code before and after the face-lift: the trim says which; and a model with a row of its own that gives way to the register
   [908, "טויוטה אנגליה", [car({degem_cd: 81, shnat_yitzur: 2015, kinuy_mishari: "AURIS", degem_nm: "ZRE185L-DHXNPW", ramat_gimur: "SOL T2", nefah_manoa: 1598, mishkal_kolel: 1815, koah_sus: 132}), car({degem_cd: 82, shnat_yitzur: 2015, kinuy_mishari: "AURIS", degem_nm: "ZRE185L-DHXNPW", ramat_gimur: "SOL", nefah_manoa: 1598, mishkal_kolel: 1815, koah_sus: 132})]],
 ];
@@ -37,6 +42,9 @@ fs.mkdirSync(cat + "/c", {recursive: true}); for (const [cd, n, L] of MADE) { fs
 /* the Dutch register: grouped rows as rdw.mjs gives them (numbers arrive as text) */
 const row = o => Object.fromEntries(Object.entries({m: "", c: 0, i: "hatchback", t: 1500, l: 0, w: 0, h: 0, b: 0, e: 0, g: 0, v: 0, z: 4, q: 0, u: 0, s: 5, y: 2022, n: 100, ...o}).map(([k, v]) => [k, String(v)]));
 const DUTCH = {
+  CITROEN: [row({m: "BERLINGO", c: 1499, i: "MPV", t: 2375, l: 440, w: 185, h: 185, b: 279, e: 1500, v: 184, n: 30}), row({m: "BERLINGO", c: 1499, i: "MPV", t: 2175, l: 440, w: 185, h: 185, b: 279, e: 1430, v: 185}), row({m: "BERLINGO", c: 1499, i: "gesloten opbouw", t: 2330, l: 475, w: 185, h: 188, b: 298, e: 1430, v: 170, s: 2})],
+  KIA: [row({m: "SPORTAGE", c: 1598, i: "stationwagen", t: 2195, l: 454, w: 187, h: 165, b: 268, e: 1600, v: 193, y: 2026}), row({m: "SPORTAGE", c: 1598, i: "stationwagen", t: 2260, l: 454, w: 187, h: 165, b: 268, e: 1650, v: 193, y: 2026})],
+  SSANGYONG: [row({m: "TIVOLI", c: 1497, i: "stationwagen", t: 1810, l: 423, w: 181, h: 159, b: 260, e: 1300, v: 181})],
   SKODA: [row({m: "OCTAVIA", c: 1798, i: "stationwagen", t: 2110, l: 458, w: 178, h: 153, b: 258, e: 1420, v: 210, y: 2012}), row({m: "ROOMSTER", c: 1197, t: 1755, l: 421, w: 168, h: 165, b: 262, e: 1160, v: 184, y: 2013}), ...[2008, 2009, 2010, 2011].map(y => row({m: "OCTAVIA", c: 1197, i: "sedan", t: 1895, l: 457, w: 177, h: 146, b: 258, e: 1155, v: 192, y})), ...[2012, 2013, 2014].map(y => row({m: "OCTAVIA", c: 1197, i: "sedan", t: 1805, l: 466, w: 181, h: 146, b: 269, e: 1130, v: 196, y, n: 900})), row({m: "OCTAVIA", c: 1197, i: "sedan", t: 1895, b: 258, e: 1155, v: 192, y: 2012, n: 3})],
   VOLKSWAGEN: [row({m: "PASSAT CC", c: 1798, i: "sedan", t: 1980, l: 480, w: 186, h: 142, b: 271, e: 1405, v: 222, y: 2010}), row({m: "PASSAT", c: 1798, i: "sedan", t: 2050, l: 477, w: 182, h: 147, b: 271, e: 1380, v: 220, y: 2010})],
   VOLVO: [row({m: "XC40", c: 1969, i: "stationwagen", t: 2220, b: 270, e: 1640, v: 180}), row({m: "XC40", c: 1477, i: "stationwagen", t: 2350, z: 3, l: 443, h: 165, b: 270, e: 1760, v: 180})],
@@ -54,6 +62,10 @@ ok("the old generation in the years of the new one keeps its own length", [2011,
 ok("and so does a car of it with a slip in its year", Math.abs(at(901, "P11", 2017).l - 457.5) < 1 && at(901, "P11", 2017).b === 258);
 eq("generations of one length: the width tells them apart", [at(907, "P71", 2020).w, at(907, "P71", 2021).w, at(907, "P72", 2021).w], [173, 173, 178]);
 eq("one code before and after a face-lift: the trim tells", [at(908, "P81", 2015).l, at(908, "P82", 2015).l], [428, 433]);
+eq("one code with two bodies: the seats tell", [at(909, "P91", 2022).l, at(909, "P91", 2022).b, at(909, "P92", 2022).l, at(909, "P92", 2022).b], [475, 298, 440, 279]);
+eq("a commercial version: the importer's word tells the body, and vans with two seats say nothing of a car with five", [...only(at(909, "M93", 2022), "l", "b", "e"), ...only(at(909, "M94", 2022), "l", "b", "e")], [440, 279, 0, 475, 298, 1455]);
+eq("a longer body the register does not know: the code tells", [at(910, "P101", 2026).l, at(910, "P101", 2026).b, at(910, "P102", 2026).b], [469, 276, 268]);
+ok("a maker the page calls by another name than the catalogue has its sizes", at(911, "P111", 2022).l > 419 && at(911, "P111", 2022).b === 260);
 eq("a figure read by hand fills a gap and gives way to the register's own", [at(901, "P14", 2008).h, at(901, "P15", 2013).h, at(901, "P16", 2012).h], [161, 165, 153]);
 ok("a commercial version of the same weight takes the register's figures", at(901, "M13", 2013).l === 466 && at(901, "M13", 2013).e === 1155); eq("and no 0-100", only(at(901, "M13", 2013), "a", "am"), [0, 0]);
 eq("a Passat CC is not a Passat", [at(902, "P21", 2010).h, at(902, "P22", 2010).h, at(902, "P22", 2010).l], [142, 147, 477]);
@@ -67,7 +79,7 @@ eq("Mercedes: the width of a plain version is the plain one, of an AMG the wide 
 eq("also where the code is letters", only(at(905, "P55", 2023), "l", "w"), [496, 191]);
 ok("0-100 is reckoned where no article has it, in a sane span", at(903, "P31", 2022).a > 5 && at(903, "P31", 2022).a < 11 && at(903, "P31", 2022).am === 0);
 ok("a maker without a figure still has its file, so the page never asks for a missing one", F[906] && F[906].rows.length < 2);
-ok("no brand is asked for that no car needs", asked.filter(x => !/:/.test(x)).every(x => /^(SKODA|VOLKSWAGEN|VW|VOLVO|TESLA|TESLA MOTORS|MERCEDES.*|HYUNDAI|TOYOTA)$/.test(x)));
+ok("no brand is asked for that no car needs", asked.filter(x => !/:/.test(x)).every(x => /^(SKODA|VOLKSWAGEN|VW|VOLVO|TESLA|TESLA MOTORS|MERCEDES.*|HYUNDAI|TOYOTA|CITROEN|KIA|SSANGYONG|KG MOBILITY)$/.test(x)));
 
 eq("width without mirrors", ["mit/ohne Außenspiegel: 2034/1863", "1642;mit Spiegel 1890", "1829-2133", "1795-1815"].map(s => width(s, ["~A", "Made Up", "1", "", "2018", "2026", "w"])), [[1863, 1863], [1642, 1642], [1829, 1829], [1795, 1815]]);
 eq("a pickup is sold in two widths", width("1829-2133", ["~A", "Made Up", "1", "", "2018", "2026", "p"]), [1829, 2133]);
@@ -80,6 +92,8 @@ eq("the same figures again pass", gate(plenty, one, one).bad, []);
 ok("a figure that vanishes from many cars is stopped", gate(plenty, r => ({...one(r), e: r.i % 10 ? 1300 : 0}), one).bad.some(x => /^e: /.test(x)));
 ok("a figure that changes for many cars is stopped", gate(plenty, r => ({...one(r), w: r.i % 10 ? 180 : 200}), one).bad.some(x => /^w: changed/.test(x)));
 const years = plenty.map(r => ({...r, cd: 1, name: "X", nm: "AB" + (r.i % 10), body: "סדאן", y: 2000 + r.i})), mix = r => ({...one(r), b: r.i % 10 === 3 && r.i > 80 ? 270 : 260 + r.i % 2});
+const two = plenty.map(r => ({...r, cd: r.i < 4 ? 9 : 8, mk: r.i < 4 ? "GONE" : "HERE", n: r.i < 4 ? 100 : 200}));
+ok("a small maker that lost all its sizes is stopped, by name", gate(two, r => ({...one(r), l: r.cd === 9 ? 0 : 450}), one).bad.some(x => /^GONE \(9\): 400 cars had a length and 0/.test(x)) && !gate(two, one, one).bad.length);
 eq("a code with one wheelbase does not jump", [jumps(years, one), gate(years, one, null).bad], [0, []]);
 ok("a code that has the wheelbase of two generations stops the build", jumps(years, mix) === 2 && gate(years, mix, null).bad.some(x => /^b: 2% .* jumps/.test(x)));
 eq("small moves are no change", gate(plenty, r => ({...one(r), l: 451, e: 1310}), one).bad, []);
