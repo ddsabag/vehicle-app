@@ -7636,7 +7636,7 @@ async function shareComparePdf(btn){
 }
 /* The share image is drawn once the report is on screen (idle time), so a tap on "שיתוף" only hands it to the phone's share menu */
 let shareWarm = null;
-const shareKey = D => [D.plate || D.title, D.fromCache || 0, D.recalls ? D.recalls.length : "", D.recallUnknown ? 1 : 0, (D.errs || []).length, D.modelErr ? 1 : 0, kmlUnit() ? 1 : 0].join("|");
+const shareKey = D => [D.plate || D.title, D.fromCache || 0, D.recalls ? D.recalls.length : "", D.recallUnknown ? 1 : 0, (D.errs || []).length, D.modelErr ? 1 : 0, kmlUnit() ? 1 : 0, MSTATS ? 1 : 0].join("|");   // the word on its km goes by the model's counts too, and they may come after the picture was drawn
 function warmShare(D){
   if (!D || (shareWarm && shareWarm.key === shareKey(D))) return;
   const slot = shareWarm = {key: shareKey(D), p: null};
