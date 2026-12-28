@@ -99,6 +99,19 @@ final class AlertRules {
         return from >= 0 && end >= from && end < from + 13 && (test < 0 || road >= 0 && Math.abs(test - road) < 2);
     }
 
+    /** What a garage has to sign before the test of an older car */
+    static final int YOUNG = 0, BRAKES = 1, WHOLE = 2;
+
+    /**
+     * Counted as the ministry counts, in whole years after the year of production written in the licence (regulation 273; oldTest in index.html): from the
+     * 16th year the brakes, from the 20th the whole car, and then the licence is given for half a year at a time. The year is the one the licence ends in,
+     * and never one that has passed. made = 0: not known.
+     */
+    static int oldTest(int made, int now, int end) {
+        int n = made >= 1900 ? Math.max(now, end) - made : 0;
+        return n >= 20 ? WHOLE : n >= 16 ? BRAKES : YOUNG;
+    }
+
     /** "2027-09" (or a full date) as year * 12 + month index; -1 when it is not a month */
     static int month(String ym) {
         if (ym == null || !ym.trim().matches("\\d{4}-\\d{1,2}(-.*)?")) return -1;

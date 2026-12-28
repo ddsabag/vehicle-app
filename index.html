@@ -7993,13 +7993,15 @@ function calendarBtn(D){
   return `<button type="button" class="link-btn" data-act="calendar">${ico("clock")}תזכורת ביומן</button>`;
 }
 // the reminder's text: the action is renewing the licence (a new car renews by paying the fee, with no test; fee and test are possible from 60 days before)
-/* What the test of an older car asks for before it: from the age of 15 a brake check at a licensed garage (the phone's reminder says the same: SavedCheckWorker.renewal), from 19 the
-   garage's approval of the whole car, and both the test and the fee twice a year (check/test). Who comes without the paper is sent home (28.12.2026) */
+/* What the test of an older car asks for before it, counted as the ministry counts: whole years after the year of production written in the licence (regulation 273), and not months from
+   the road. From the 16th year a brake check at a licensed garage; from the 20th the garage's approval of the whole car, and a licence for half a year at a time: in the register a car of
+   2008 whose licence ended in January 2027 got a full year, and a car of 2007 half of one. The phone's reminder counts and says the same (AlertRules.oldTest), and so does check/test.
+   Who comes without the paper is sent home, and who is asked for it a year early pays a garage for nothing (28.12.2026) */
 function oldTest(D, L){
   if (!L || L.none) return "";
-  const r = parseYM(D.v.moed_aliya_lakvish), y = num(D.v.shnat_yitzur) || (r ? r.getFullYear() : 0), m = r ? monthsBetween(r, L.ex) : y ? (L.ex.getFullYear() - y) * 12 + L.ex.getMonth() : 0;
-  return y && L.ex.getFullYear() - y >= 19 ? " לרכב בן 19 ומעלה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והטסט והאגרה הם פעמיים בשנה."
-    : m >= 180 ? " לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה." : "";
+  const r = parseYM(D.v.moed_aliya_lakvish), y = num(D.v.shnat_yitzur) || (r ? r.getFullYear() : 0), n = y ? Math.max(new Date().getFullYear(), L.ex.getFullYear()) - y : 0;
+  return n >= 20 ? " לרכב בגיל הזה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה, לחצי שנה בכל פעם."
+    : n >= 16 ? " לרכב בגיל הזה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה." : "";
 }
 const testCalDesc = D => `תוקף ${(licOf(D) || {}).none ? "רישיון הרכב מסתיים" : "הטסט של הרכב מסתיים"} ב-${fmtDate(D.v.tokef_dt)}. כדאי לחדש את הרישיון מראש: ${RENEW_BY(licOf(D))}.${oldTest(D, licOf(D))} אפשר לחדש החל מ-60 יום לפני תום התוקף.`;
 const calDate = D => { const L = licOf(D); return L && L.days > 0 ? L.ex : null; };   // only an expiry still ahead
