@@ -19,6 +19,9 @@ fs.rmSync(OUT, {recursive: true, force: true});
     if (e.isDirectory()) copy(s, d); else if (/\.html$/.test(e.name)) fs.writeFileSync(d, withYear(fs.readFileSync(s, "utf8"))); else if (!/\.(?:py|md)$/.test(e.name)) fs.copyFileSync(s, d);
   }
 })(".", OUT);
+// a data file that is not whole stops the build, and the site of before stays up: the page reads these files as they are, and until 28.12.2026 a models.json cut in the middle passed every check
+const torn = fs.readdirSync(OUT, {recursive: true}).filter(f => f.endsWith(".json")).flatMap(f => { try { JSON.parse(fs.readFileSync(path.join(OUT, f), "utf8")); return []; } catch (e) { return [`${f}: ${e.message}`]; } });
+if (torn.length) throw new Error("not whole JSON: " + torn.slice(0, 5).join(" · "));
 goPages(OUT);   // go/<code>.html: the short source links on a day when the site's Worker does not run (ops, go-pages.mjs)
 
 const file = path.join(OUT, "index.html");
