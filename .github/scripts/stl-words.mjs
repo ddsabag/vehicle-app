@@ -18,7 +18,8 @@ const STL_NAME = {SANTAFE: "סנטה פה", ACCENT: "אקסנט", I20: "i20", I2
   BEETLE: "ביטל", UP: "UP", CADDY: "קאדי", CRAFTER: "קראפטר", LEON: "לאון", IBIZA: "איביזה", ARONA: "ארונה", ATECA: "אטקה", TOLEDO: "טולדו", ALHAMBRA: "אלהמברה", MII: "Mii", FORMENTOR: "פורמנטור", KUGA: "קוגה", EDGE: "אדג׳", ETRON: "e-tron",
   SANDERO: "סנדרו", LOGAN: "לוגאן"};
 // Entries whose rule does not read as a list of names: the words come from the entry's own terms. Each stands beside the mark of the rule it was written for
-// (stlMark). When the list changes the rule, the words fall away by themselves and the rule is read like any other; seo-check then asks for new words
+// (stlMark). When the list changes the rule, the words fall away by themselves and the rule is read like any other; seo-check then asks for new words.
+// Third, when a model's own page needs more than years: its words there, by the model's name
 const HONDA_OIL = "סיוויק ו-CR-V טורבו (2017 עד 2021), סיוויק טייפ-R (2022 עד 2023)", OUTLANDER4 = "אאוטלנדר מהדור הרביעי (2021 עד 2022)";
 export const STL_TOLD = {
   "honda-oil": ["1fz3jp2", HONDA_OIL], "honda-oil-typer": ["o1bbgb", HONDA_OIL], "honda-belt": ["11utb5s", "סיוויק 1.0 טורבו (2017 עד 2021)"],
@@ -30,7 +31,8 @@ export const STL_TOLD = {
   "toy-hilux-dpf": ["1amnwzy", "היילקס דיזל (2015 עד 2016)"], "toy-leather": ["1p0g4sk", "קאמרי היברידי (2017 עד 2024)"],
   "mazda-mirror": ["1t8o8fa", "כל הדגמים עם מראות מתקפלות (2014 עד 2022)"],
   "vag-tiguan-airbag": ["ltbnn2", "טיגואן אולספייס (2021 עד 2023)"],
-  "fiat-500e": ["k6he8o", "500 חשמלית (2021 עד 2023)"]};
+  "fiat-500e": ["k6he8o", "500 חשמלית (2021 עד 2023)"],
+  "opel-takata": ["193dvuz", "אסטרה (2005 עד 2018, חוץ מהדור שיצא ב-2016), וקטרה (2005 עד 2009), זאפירה טורר (2012 עד 2018), מריבה, מוקה וקסקדה (2014 עד 2018)", {ASTRA: "2005 עד 2018, חוץ מהדור שיצא ב-2016"}]};
 // the makers of a card, where the names the register uses are not the ones a reader looks for
 const STL_MK = {"ram-turbo": ["דודג׳ RAM"]};
 const STL_MAKER = {"מזדה": "מאזדה", "וולבו": "וולוו", "פולקסוואגן": "פולקסווגן", "שברולה": "שברולט", "במוו": "BMW", "FIAT": "פיאט", "DACIA": "דאצ'יה", "דאציה": "דאצ'יה", "דודג": "דודג׳", "ראם": "RAM"};   // the patterns list spellings; a card names each maker once
@@ -84,7 +86,7 @@ export const stlCount = a => new Set(a.map(s => (String(s.cond).match(/ת["״]צ
 export const stlVerdict = s => /^פסק דין/.test(s.cond);
 export const stlState = s => s.st !== "ok" ? "ממתין לאישור בית המשפט" : stlVerdict(s) ? "פסק דין" : "אושר";
 export const stlMark = s => { const t = JSON.stringify([srcOf(s.md) || "", s.not || "", s.y || 0, (s.m || []).map(a => [srcOf(a.md) || "", srcOf(a.not) || "", a.y || 0]), ...["fuel", "nofuel", "txt", "cc", "made", "color"].map(k => s[k] || 0)]); let h = 5381; for (const c of t) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
-const toldOf = s => STL_TOLD[s.id] && STL_TOLD[s.id][0] === stlMark(s) ? STL_TOLD[s.id][1] : "";
+const toldAt = (s, i) => STL_TOLD[s.id] && STL_TOLD[s.id][0] === stlMark(s) ? STL_TOLD[s.id][i] : "", toldOf = s => toldAt(s, 1);
 const stale = items => items.filter(s => STL_TOLD[s.id] && !toldOf(s)).map(s => s.id);
 
 // a rule that takes (nearly) every car its maker sold in those years, and more than a couple of models, is about all the models: MAZDA|CX|MX
@@ -120,12 +122,14 @@ export const stlCars = (s, all = [], label = "") => {
   const ys = joinYears(twinsOf(s, all).flatMap(e => e.y ? [e.y] : (e.m || []).map(a => a.y).filter(Boolean))).map(yrsOf).join(", ");
   return ys ? `שנתונים: ${ys}.` : "";
 };
-// the years of one model inside an entry, for that model's own page (key: the name as stlCompile compares it, "TIGUAN"). A twin that knows the model only by its type code counts too
-export const stlYearsFor = (s, key, all = []) => {
+// the years of one model inside an entry, for that model's own page (key: the name as stlCompile compares it, "TIGUAN"). A twin that knows the model only by its type code counts too.
+// first: the first model year of the page's cars. A deal of a whole group begins before some of its models were here: "2013 to 2021" on the page of the T-Cross, which came in 2019
+export const stlYearsFor = (s, key, all = [], first = 0) => {
+  const own = (toldAt(s, 2) || {})[key]; if (own) return own;
   const about = md => !md || new RegExp(srcOf(md)).test(key) || spellings(srcOf(md)).some(w => w.startsWith(key) && !w.includes("·")), off = a => a.not && new RegExp(srcOf(a.not)).test(key);
   const l = twinsOf(s, all).filter((e, i) => !i || e.md && about(e.md) || (e.m || []).some(a => a.md && about(a.md)))
     .map(e => { const sub = (e.m || []).filter(a => a.md && about(a.md) && !off(a))[0] || (e.m || []).filter(a => !a.md && !off(a))[0]; return sub && sub.y || e.y; }).filter(Boolean);
-  return joinYears(l).map(yrsOf).join(", ");
+  return joinYears(l).filter(y => y[1] >= first).map(y => yrsOf([Math.max(y[0], first), y[1]])).join(", ");
 };
 // "until" is the day the app stops showing an entry. A page prints it only when it is a day from a notice or a ruling: while an entry waits for the court it has
 // no end date yet, a month's first or last day is an estimate (the review writes one when the notice names none), like an entry marked est, and "the later of the
@@ -184,6 +188,11 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], "file://").h
     for (const [l, bad] of [["דגמים ושנתונים: OUTLANDERGM4W (2021).", 1], ["דגמים ושנתונים: GUN12 ו-HILUX (2015).", 1], ["דגמים ושנתונים: ?:Q7 (2016).", 1], ["דגמים ושנתונים: , (2016).", 1], ["", 1], ["דגמים ושנתונים: CX-30 ו-XV (2019 עד 2021).", 0], ["שנתונים: 2015 עד 2018.", 0]]) ok(`a reader's line is read as it should be: ${l || "(none)"}`, !!wrongLine(l) === !!bad, wrongLine(l));
     // words written by hand hold only for the rule they were written for
     { const id = Object.keys(STL_TOLD)[0], it = items.find(s => s && s.id === id); if (it) { ok("words by hand stand", stlCars(it, items).includes(STL_TOLD[id][1])); const other = {...it, y: [1999, 2000], m: []}; ok("and fall when the rule changes", !stlCars(other, []).includes(STL_TOLD[id][1]) && stlNotes([other]).some(n => n.startsWith(id + ": its words"))); } }
+    // a model's own page
+    { const G = compile({...e0, md: "GOLF|TCROSS|^A3", y: [2013, 2021]}), T = compile({...e0, m: [{md: "TCROSS", y: [2013, 2015]}, {md: "GOLF", y: [2013, 2021]}]}), y = (...a) => stlYearsFor(...a);
+      for (const [what, got, want] of [["the years of the deal", y(G, "TCROSS"), "2013 עד 2021"], ["and from the first year of the model", y(G, "TCROSS", [], 2019), "2019 עד 2021"], ["one year is left", y(G, "TCROSS", [], 2021), "2021"], ["a model older than the deal", y(G, "GOLF", [], 2000), "2013 עד 2021"],
+        ["years that ended before the model came", y(T, "TCROSS", [], 2019), ""]]) ok(what, got === want, got);
+      const O = items.find(s => s && s.id === "opel-takata"), w = STL_TOLD["opel-takata"]; if (O && stlMark(O) === w[0]) ok("a model with words of its own, and the model beside it", y(O, "ASTRA", items, 2000) === w[2].ASTRA && y(O, "MOKKA", items, 2014) === "2014 עד 2018" && y({...O, y: [2006, 2018]}, "ASTRA", items, 2000) !== w[2].ASTRA, y(O, "MOKKA", items, 2014)); }
     // cards, states and counts
     const A = compile({...e0, y: [2015, 2016], cond: "אושר (ת״צ 1-2-20)"}), B = compile({...e0, id: "y", y: [2017, 2018], cond: "אושר (ת״צ 1-2-20)"}), C = compile({...e0, id: "z", b: "החזר", cond: "מחכה (ת״צ 1-2-20)", st: "wait"}), D = compile({...e0, id: "w", t: "אחר", cond: "פסק דין של בית המשפט (ת״צ 3-4-20)"});
     ok("one settlement in two entries is one card", stlUnique([A, B, C, D]).length === 3); ok("two tracks of one case count once", stlCount([A, C, D]) === 2);
@@ -196,7 +205,7 @@ if (process.argv[1] && import.meta.url === new URL(process.argv[1], "file://").h
       const w = wrongLine(l); ok(`the line of ${s.id}`, !w, `${w} | ${l}`);
       for (const b of brandsOf(s)) { const lb = stlCars(s, items, b), wb = wrongLine(lb); ok(`the line of ${s.id} for ${b}`, !wb, `${wb} | ${lb}`); }
       const mk = stlMakers(s); ok(`the maker of ${s.id}`, mk.length && mk.every(m => m && !/[\\^$|()?*+[\]]/.test(m)), mk.join());
-      for (const r of ofMaker(s.mk)) { const y = stlYearsFor(s, r.md, items); if (!/^(\d{4}( עד \d{4})?(, \d{4}( עד \d{4})?)*)?$/.test(y)) { ok(`the years of ${s.id} for ${r.name}`, false, y); break; } }
+      for (const r of ofMaker(s.mk)) { const y = stlYearsFor(s, r.md, items); if (y !== (toldAt(s, 2) || {})[r.md] && !/^(\d{4}( עד \d{4})?(, \d{4}( עד \d{4})?)*)?$/.test(y)) { ok(`the years of ${s.id} for ${r.name}`, false, y); break; } }
     }
     ok("a card of type codes alone is told to a person", stlNotes([compile({...e0, mk: "דאציה|דאצ.יה", md: "7SDKJK", y: [2016, 2020]})]).length === 1); ok("a card with a name is not", !stlNotes([compile({...e0, md: "GOLF", y: [2016, 2020]})]).length);
     for (const t of stlNotes(items.filter(Boolean))) console.log("note", t);

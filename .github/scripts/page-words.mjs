@@ -29,11 +29,21 @@ export const STL_IN_TERMS = /רשימת ההסדרים נאספת מהודעות
 // above a list of settlements: who decides if a car is in one
 export const STL_WHO = "מי נכלל נקבע בתנאי ההסדר, לפעמים לפי מספר השלדה." + (STL_IN_TERMS ? "" : " הרשימה אינה מקיפה ואינה ייעוץ משפטי.");
 
-// a number written with hyphens (a plate, a range of years, a court file) stays on one line: broken at the hyphen, its second part drops to the next line and reads
-// as another number. For text that is already escaped and holds no tags
-export const oneLine = t => String(t).replace(/\d+(?:-\d+)+/g, '<span style="white-space:nowrap">$&</span>');
-// the same for a name that holds a hyphen: «ו-CC», «CX-30» and «טייפ-R» do not break after it
-export const oneName = t => String(t).replace(/[א-תA-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g, '<span style="white-space:nowrap">$&</span>');
+// A name, a file number or a sum stays on one line: «S-» with «CROSS» under it reads as two words, the second half of 76-543-21 as another number, and a ₪ that drops to the
+// next line belongs to nothing (28.12.2026: 131 names and 39 sums, on six widths of screen). A year behind a Hebrew letter («מ-2017») is left. For text that is already escaped
+const WHOLE = /(?:[א-ת]+-)?(?:[A-Za-z0-9]+-)+[A-Za-z0-9]+|[א-ת]+-[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*|(?:[א-ת]+-)?\d[\d,.]* ₪|₪ \d[\d,]*/g;
+export const wholeText = t => String(t).replace(WHOLE, '<span style="white-space:nowrap">$&</span>');
+// The same over a finished page: the text between the tags of <main>, and no word changes. What already stands in a nowrap, a script, a style, a drawing or a field is left.
+// For the pages that a generator writes anew each time (pages.mjs, landing.mjs), never for an article: its text lives in its own page and would keep the tags
+const PIECE = /<!--[\s\S]*?-->|<(script|style|svg|textarea|select)\b[\s\S]*?<\/\1>|<(\/?)([a-z][a-z0-9]*)(?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi;
+export const whole = html => {
+  const a = html.indexOf("<main"), b = html.lastIndexOf("</main>"); if (a < 0 || b < a) return html;
+  let tag = "", deep = 0;   // the element that is already kept on one line, and how many of its name are open inside it
+  return html.slice(0, a) + html.slice(a, b).replace(PIECE, (t, _, close, name) => {
+    if (t[0] !== "<") return tag ? t : wholeText(t);
+    if (name) { name = name.toLowerCase(); if (tag) { if (name === tag && !(deep += close ? -1 : 1)) tag = ""; } else if (!close && /style="[^"]*white-space:\s*nowrap/.test(t)) { tag = name; deep = 1; } }
+    return t; }) + html.slice(b);
+};
 
 // beside the figure of all model years, the one of the years most of the model's cars on the road are of, when the two say different things (offRate in model-versions.mjs)
 export const offLate = (r, rel) => r.apart ? `ברכבים משנתון ${r.late.from} ואילך, שהם ${Math.round(r.late.share * 100)}% מהפעילים, הוא ${rel(r.late.rate).trim()}.` : "";
