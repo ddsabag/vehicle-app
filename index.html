@@ -9457,7 +9457,8 @@ const refitPlate = () => { lastPlateVal = null; syncClr(); };
 // the field changes width with the screen and the strip, and a field hidden at the start (the app opened on a car or the alerts) has none
 // until it appears: each change fits it again
 addEventListener("resize", refitPlate);
-if (window.ResizeObserver) new ResizeObserver(refitPlate).observe($("#plate"));
+/* on the next frame: fitting may change the size of the field itself, and a change made from inside its own observer is told by the browser as an error of the page */
+if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(refitPlate)).observe($("#plate"));
 if (document.fonts) document.fonts.ready.then(refitPlate);
 $("#plate").addEventListener("input", syncClr);
 $("#plate").addEventListener("input", ev => { if (digits(ev.target.value)) plateTry("typed"); });
