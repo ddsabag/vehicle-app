@@ -3543,7 +3543,7 @@ function costs(D){
       if (hyb) f *= VAL.hyb1 * (off ? 1 : Math.pow(VAL.hybUp, Math.min(a1, VAL.hybTo) - 1));   // a hybrid off-roader has the off-roader's slower fall, not both
       if (off) f *= Math.pow(VAL.off, a1 - 1);
       if (rough && rough.k) f *= Math.pow(rough.k, Math.min(1, a1 / 5));   // over 5 years, so that no year is dearer than the one before it
-      if (!work) f *= lineHold(makerOnly(D), `${name} ${D.pick(D.v.degem_nm, D.w.degem_nm) || ""}`, year, a1, {plug: dk === "phev", suv: /פנאי/.test(body)});
+      if (!work) f *= lineHold(makerOnly(D), `${name} ${D.pick(D.v.degem_nm, D.w.degem_nm) || ""}`, year, a1, {plug: dk === "phev", suv: /פנאי/.test(body), auto: yes(D.w.automatic_ind), hp: num(D.w.koah_sus)});
       if (cab && /מיצובישי|MITSUBISHI/i.test(makerOnly(D))) f *= VAL.mitsuCab;
       if (tier.late && !work) f *= Math.pow(tier.late, yearsIn(a1, 8, 13));
       const van = work && /קומבי|משלוח|משא|ואן/.test(body) ? Math.min(1, yearsIn(a1, VAL.vanFrom, VAL.vanTo) / (VAL.vanTo - VAL.vanFrom)) : 0;
@@ -4883,22 +4883,42 @@ const EV_HOLD = [
   {mk: /BYD|בי.{0,2}וי.{0,2}די/i, re: /^(?:BYD )?ATTO ?3$/i, k: 1.1, to: 3},
 ];
 const evHold = (mk, name, year, a) => { const h = EV_HOLD.find(x => x.mk.test(mk) && (!x.re || x.re.test(name))), at = h && h.from || 0; return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, Math.max(0, a - at) / (h.to - at))) : 1; };
-/* Four families that the rules above price wrong in one direction, in every used-car price read on 28.12.2026, and that are too many cars to be left so (k, in full at the age `to`):
+/* Named lines: the rules above price them wrong in one direction, in nearly every used-car price read in December 2026, and they are too many cars to be left so (k, in full at the age `to`; from, till: the first
+   and the last model year; years: a model year of its own, mostly at an edge, so that no newer year comes out cheaper; hp: from this many horsepower; auto: only with an automatic gearbox).
+   A factor is a part of the gap that was read, a smaller part the fewer prices show it, never the whole of it:
    - the Corolla of the generation that began in 2019 (68,600 cars): most of them were sold new to leasing companies, and they all come to the market together. The last year before it
-     (2018, 5,300 cars) goes half the way: it reads a little high too, and so no newer year comes out cheaper;
+     (2018, 5,300 cars) goes half the way: it reads a little high too;
    - the RAV4 of its fifth generation, from 2019 (47,600 cars): bought by private people, and few are for sale. The fourth one, which was still sold in 2019 (type code AVA42), and the years
      before read right;
    - the Sportage (99,200 cars), but not the plug-in one;
    - the MINI (6,000 cars): the register writes it by its trims (COOPER, COOPER S, MINI ONE, COOPER C), so each of them counts here as a rare line or one no longer sold (cntUp, recFall), more
-     with the years. The Countryman of today stands in the register as an SUV and reads right.
+     with the years. The Countryman of today stands in the register as an SUV and reads right;
+   - petrol cars that are hardly sold new any more lose up to a quarter by recFall. That is right on average, and for most of them (the Micra, the Attrage, the i30), but these hold their price: the Honda
+     CR-V to 2018 (5,700 cars), the Toyota Verso and Space Verso (13,900) and Aygo (3,700), the Hyundai i25 to 2015 (18,400), the Chevrolet Equinox to 2020 (4,000) and the Spark with the automatic
+     gearbox (22,600; the manual one reads right);
+   - too low as well, with nothing in the counts to show it: the Kia Picanto with the 1.25 engine, to 2020 (72,200; the 1.0 reads right), the Mitsubishi Outlander of 2013 to 2016 (23,100), the Honda
+     Jazz of 2015 to 2019 (9,500) and the Volkswagen Polo of 2018 to 2022 (2,200);
+   - too high: the Ford Focus of 2011 to 2018 (20,400) and the Kia Ceed and XCeed of 2018 to 2022 (6,000).
    Nothing else has a factor by its name but these, the off-roaders and the electric cars above: a table by model was weighed and turned down */
 const LINE_HOLD = [
   {re: /COROLLA|קורולה/i, not: /CROSS|קרוס|\bGR\b/i, from: 2018, k: 0.86, to: 3, years: {2018: 0.93}},
   {re: /RAV ?-?4/i, not: /\bAVA4/i, from: 2019, k: 1.2, to: 5},
   {re: /SPORTAGE|ספורטאז/i, k: 0.9, to: 3, plug: false},
   {mk: /BMW|ב\.?מ\.?ו|MINI|מיני/i, re: /^(?:MINI|COO?PP?ER|CLUBMAN|JOHN COOPER|J[CK]W|ONE\b|מיני)/i, k: 1.3, to: 8, suv: false},
+  {re: /^(?:HONDA )?CR-?V\b/i, till: 2018, k: 1.2, to: 3, years: {2017: 1.1, 2018: 1.1}},
+  {re: /^JAZZ\b/i, not: /HYBRID|HEV/i, from: 2015, till: 2019, k: 1.1, to: 3, years: {2019: 1.05}},
+  {re: /^(?:SPACE )?VERSO\b/i, k: 1.16, to: 3},
+  {re: /^AYGO\b/i, not: /^AYGO X/i, k: 1.15, to: 3, years: {2020: 1.1, 2021: 1.05, 2022: 1.05}},
+  {re: /^I25\b/i, till: 2015, k: 1.18, to: 3, years: {2015: 1.08}},
+  {re: /^SPARK\b/i, auto: true, k: 1.15, to: 3, years: {2016: 1.25, 2017: 1.25, 2018: 1.25}},
+  {re: /^EQUINOX\b/i, till: 2020, k: 1.2, to: 3, years: {2019: 1.12, 2020: 1.05}},
+  {re: /^PICANTO\b/i, till: 2020, hp: 80, k: 1.16, to: 3, years: {2019: 1.11, 2020: 1.06}},
+  {re: /^OUTLANDER\b/i, from: 2013, till: 2016, k: 1.2, to: 3, years: {2016: 1.06}, plug: false},
+  {re: /^POLO\b/i, not: /GTI/i, from: 2018, till: 2022, k: 1.1, to: 3, years: {2021: 1.07, 2022: 1.04}},
+  {re: /^FOCUS\b/i, from: 2011, till: 2018, k: 0.79, to: 3, years: {2011: 0.93, 2012: 0.85}},
+  {re: /^X?CEED\b/i, from: 2018, till: 2022, k: 0.86, to: 3, years: {2018: 0.93, 2022: 0.93}},
 ];
-const lineHold = (mk, name, year, a, is) => { const h = LINE_HOLD.find(x => x.re.test(name) && (!x.mk || x.mk.test(mk)) && !(x.not && x.not.test(name)) && !(year < x.from) && !(is.plug && x.plug === false) && !(is.suv && x.suv === false)); return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, a / h.to)) : 1; };
+const lineHold = (mk, name, year, a, is) => { const h = LINE_HOLD.find(x => x.re.test(name) && (!x.mk || x.mk.test(mk)) && !(x.not && x.not.test(name)) && !(year < x.from || year > x.till) && !(x.hp && !(is.hp >= x.hp)) && !(x.auto && !is.auto) && !(is.plug && x.plug === false) && !(is.suv && x.suv === false)); return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, a / h.to)) : 1; };
 /* The normal mileage range for a car's age in years (a: at the km reading), set against used-car prices: about 19,500 km a
    year for the first 4 years and 16,200 after, a range 22,000 km wide, and the percent a 10,000 km gap moves the value below and above it (a
    4-year-old car: 78-100 thousand, +2.1% and -2.5%; a 10-year-old: 175-197 thousand, +1.3% and -0.7%) */
