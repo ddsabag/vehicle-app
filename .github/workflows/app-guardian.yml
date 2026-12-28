@@ -54,8 +54,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 31]
-        app: [v141, new]
+        include:   # item 5 of round 2 (28.12.2026): is there a TalkBack on these phones, and what does Android's accessibility tree say (talkback-phone.cjs)
+          - { api: 35, app: new, target: google_apis_playstore }
+          - { api: 31, app: new, target: google_apis_playstore }
+          - { api: 35, app: v141, target: google_apis_playstore }
+          - { api: 31, app: new, target: google_apis }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -73,16 +76,16 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.api == 35 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot-save -timezone Asia/Jerusalem
-          script: node .github/scripts/readers-phone.cjs --apk apks/${{ matrix.app }}.apk --label api${{ matrix.api }}-${{ matrix.app }} --out phone/api${{ matrix.api }}-${{ matrix.app }}
+          script: node .github/scripts/talkback-phone.cjs --apk apks/${{ matrix.app }}.apk --label api${{ matrix.api }}-${{ matrix.app }}-${{ matrix.target }} --out phone/api${{ matrix.api }}-${{ matrix.app }}-${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
-        with: { name: "phone-api${{ matrix.api }}-${{ matrix.app }}", path: phone, retention-days: 7 }
+        with: { name: "phone-api${{ matrix.api }}-${{ matrix.app }}-${{ matrix.target }}", path: phone, retention-days: 7 }
   publish:
     needs: device
     if: ${{ always() && needs.device.result != 'skipped' }}
