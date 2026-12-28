@@ -1536,10 +1536,10 @@ const isMoto = D => !!(D && D.v) && !isTrailer(D) && (!!D.primary && D.primary.k
 const isMini = D => !!(D && D.v) && (euClass(D) === "L7" || /^רכב זעיר$/.test(String(D.v.sug_rechev_nm || "").trim()));   // the two-wheelers' register holds 1,063 small cars of four wheels too
 const isQuad = D => !!(D && D.v) && (/טרקטור|מדברי/.test(kindText(D)) || /^T\d$/.test(euClass(D)));   // quads, desert vehicles and tractors (off the licence only the EU class says so)
 const isBig = D => !!(D && D.v) && !isMoto(D) && (!!D.primary && D.primary.key === "heavy" || isTrailer(D) || isQuad(D) || /^([MN][23]|T\d)$/.test(euClass(D)));   // the chassis number is on the frame
-/* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
+/* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page). How many cars of a version are on the road is not asked here: nothing
+   on a car's page is written from it, and a list that hangs holds the whole check for 15 s (data, 28.12.2026). The picker reads it in our catalogue */
 const MODEL_SETS = {
   wltp:   "142afde2-6228-49f9-8a29-9b6c3a0cbe40",
-  counts: "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6",
   price:  "39f455bf-6db0-4926-859d-017f34eacbcb",
   recalls:"2c33523f-87aa-44ec-a736-edbb0a82975e",  /* one recall by RECALL_ID; the per-maker list comes from the catalogue (its TOZAR_CD is not the register's maker code) */
 };
@@ -2589,10 +2589,6 @@ function costs(D){
     const green = dt && {ev: ["חשמלי", USAGE.ev], phev: ["פלאג-אין", USAGE.phev], hybrid: ["היברידי", USAGE.hybrid]}[dt.k] || null;
     c.usage = {monthly: Math.max(0, Math.round((price * USAGE.rate - (green ? green[1] : 0)) / 10) * 10), price: Math.round(price), green, regYear, capped: price >= USAGE.cap};
   }
-  if (D.counts && (isNum(D.counts.mispar_rechavim_pailim) || isNum(D.counts.mispar_rechavim_le_pailim))) {
-    const a = num(D.counts.mispar_rechavim_pailim) || 0, gone = num(D.counts.mispar_rechavim_le_pailim) || 0;
-    c.active = a; c.gone = gone; c.gonePct = a + gone > 0 ? gone / (a + gone) * 100 : null;
-  }
   return c;
 }
 
@@ -3434,19 +3430,17 @@ async function catModelData(v, loadedOnly){
   // live query reads them all
   if (!mine.length || !isNaN(y) && !mine.some(r => num(r.shnat_yitzur) === y)) return null;
   const ranked = rankRows(mine, v), w = ranked[0], {towRow, zeroTow} = towOf(ranked, v);
-  const cn = ranked.find(r => isNum(r.mispar_rechavim_pailim) || isNum(r.mispar_rechavim_le_pailim));
-  const counts = cn ? {mispar_rechavim_pailim: cn.mispar_rechavim_pailim, mispar_rechavim_le_pailim: cn.mispar_rechavim_le_pailim} : null;
   const price = listPrice(mine, v), priceRows = mine.filter(r => posN(r.mehir));
   let modelRecalls = [], modelRecallsUnknown = false;
   if (!meta.rec || meta.rec.includes(cd)) { const rr = await catRecalls(cd); if (rr) modelRecalls = modelRecallsOf(rr, v, meta, w); else modelRecallsUnknown = true; }
-  return {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, fromCatalog: true};
+  return {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, fromCatalog: true};
 }
-/* Model-level data (specs, towing, counts, price list, recalls) for a maker + model code.
+/* Model-level data (specs, towing, price list, recalls) for a maker + model code.
    useCat: read the static catalogue (models in the comparison); otherwise it is used only when its file is already in memory.
    lists: the model lists already asked for this car. fetchVehicle asks twice, once early and once with the whole car, and the second time takes
    the same answer, or the same failure: asking a list that does not answer again would pass the check's 30 s deadline and lose the whole car */
 async function fetchModelData(v, signal, useCat, lists = {}){
-  let w = {}, towRow = null, zeroTow = false, counts = null, price = null, priceRows = [], modelRecalls = [], modelRecallsUnknown = false, modelErr = false;
+  let w = {}, towRow = null, zeroTow = false, price = null, priceRows = [], modelRecalls = [], modelRecallsUnknown = false, modelErr = false;
   if (!empty(v.tozeret_cd) && !empty(v.degem_cd)) {
     const fast = await catModelData(v, !useCat).catch(() => null);
     if (fast) return fast;
@@ -3465,9 +3459,8 @@ async function fetchModelData(v, signal, useCat, lists = {}){
     // a model list that hangs or fails is asked once more (dsHedged), and one that fails again says so (modelErr): the page then tells that part of the
     // data is missing instead of leaving the specs and the list price blank (data audit 14.11: ZOE 2017 once with no specs, price or tow, and no word)
     const read = set => (lists[`${set}|${String(v.tozeret_cd).trim()}|${String(v.degem_cd).trim()}`] ||= modelRows(set, v, signal)).catch(e => { if (e && e.name === "AbortError") throw e; modelErr = true; reportErr("model_rows"); return []; });
-    const [a, b, c, r] = await Promise.all([
+    const [a, c, r] = await Promise.all([
       read(MODEL_SETS.wltp),
-      read(MODEL_SETS.counts),
       read(MODEL_SETS.price),
       recallsByMaker.catch(() => { modelRecallsUnknown = true; return []; }),
     ]);
@@ -3478,11 +3471,10 @@ async function fetchModelData(v, signal, useCat, lists = {}){
     const ranked = rankRows(ofType(a, v), v);
     if (ranked.length) w = ranked[0];
     ({towRow, zeroTow} = towOf(ranked, v));
-    counts = rankRows(ofType(b, v), v)[0] || null;
     priceRows = ofType(c, v); price = listPrice(priceRows, v);
     modelRecalls = modelRecallsOf(r, v, meta, w);
   }
-  return {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr};
+  return {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr};
 }
 
 /* An empty ministry dataset answers "no rows" for every plate; sourceTotal (API section) tells that apart from a plate that does not exist */
@@ -3691,7 +3683,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   if (res.import.rows[0] && empty(v.sug_yevu)) v.sug_yevu = res.import.rows[0].sug_yevu;   // the import kind is the plate's, like the pill (importKind)
   ["cont","tech"].forEach(k => res[k].rows[0] && fill(res[k].rows[0]));
 
-  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list, lists);
+  const {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list, lists);
   const pick = (...vals) => vals.find(x => !empty(x));
   const own = orderOwners(res.owners.rows.filter(r => !empty(r.baalut)), v.baalut);
   const recalls = uniqRecalls(res.recall.rows).map(r => ({...r, detail: modelRecalls.find(m => String(m.RECALL_ID) === String(r.RECALL_ID)) || null}));
@@ -3733,7 +3725,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     ? signBack(pub.sug_rechev_nm || "") || "רכב ציבורי" : null;
   const primary = ps ? {...mains[0], ...(ps.gone ? {status: "ירד מהכביש", tone: "bad"} : {status: ps.status, tone: "warn"})} : mains[0];
 
-  const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, counts, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null), toDate(v.rishum_rishon_dt)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
+  const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null), toDate(v.rishum_rishon_dt)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
     title: (nm => [/^[A-Za-z]/.test(make) && nm.toUpperCase().startsWith(make.toUpperCase()) && !/^[A-Za-z]/i.test(nm.slice(make.length)) ? "" : make, nm].filter(Boolean).join(" "))(niceModel(model)) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
