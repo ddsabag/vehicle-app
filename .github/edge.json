@@ -14,6 +14,7 @@
     "luchit.app/fuel.json*",
     "luchit.app/trim-fix.json*",
     "luchit.app/specs/*",
+    "luchit.app/cars/*",
     "luchit.app/experiments.json*",
     "luchit.app/magazine/posts.json*",
     "luchit.app/manifest.json*",

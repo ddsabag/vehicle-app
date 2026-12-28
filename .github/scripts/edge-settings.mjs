@@ -95,6 +95,9 @@ async function selftest() {
   ok(WANT.noWorker.every(p => /^luchit\.app\/[^?*]+\*$/.test(p)) && new Set(WANT.noWorker).size === WANT.noWorker.length, "each pattern is a path with one * at its end (an address with a query needs it)");
   const gone = WANT.noWorker.filter(p => p !== "luchit.app/app.*" && !files.some(f => hit(p, "/" + f))); ok(!gone.length, "each pattern has a file in the repository: " + gone);
   ok(WANT.check.every(c => c.path.startsWith("/")) && WANT.check.some(c => c.path === "/") && WANT.check.some(c => c.path.startsWith("/go/")), "after a change the home page and a /go link are asked too");
+  // a file the page asks from the site by its full address (SITE + "fuel.json", SITE + `cars/${id}.json`) is asked by the app as well: one left out of the list costs a request of the day's quota each time
+  const asks = [...new Set([...fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8").matchAll(/\bSITE \+ ["`]([\w\-\/]*(?:\$\{\w+\})?[\w\-]*\.json)/g)].map(m => "/" + m[1].replace(/\$\{\w+\}/, "x")))], left = asks.filter(p => !off(p));
+  ok(asks.length >= 6 && !left.length, `the data files the page asks from the site (${asks.length} found) go straight: ` + left);
   // a made-up Cloudflare and site
   const world = (o = {}) => {
     const s = { ssl: "full", ssl_automatic_mode: "auto", ...o.settings }, w = { s, asked: [], routes: [{ id: "a", pattern: "luchit.app/*", script: "luchit-og", request_limit_fail_open: false }, { id: "b", pattern: "luchit.app/", script: "luchit-og", request_limit_fail_open: false },

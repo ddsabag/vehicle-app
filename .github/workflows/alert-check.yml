@@ -15,6 +15,7 @@ on:
       - "analytics/**"
       - "worker/**"
       - ".github/ship-tail.json"
+      - ".github/edge.json"
       - ".github/store-listing/**"
   push:
     branches: [main, next]
@@ -26,6 +27,7 @@ on:
       - "analytics/**"
       - "worker/**"
       - ".github/ship-tail.json"
+      - ".github/edge.json"
       - ".github/store-listing/**"
   workflow_dispatch:
 permissions:
