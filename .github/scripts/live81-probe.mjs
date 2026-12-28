@@ -1,4 +1,4 @@
-// probe-perf branch, not for main. 27.12.2026, measurement thread (proof round, item 3): the dashboard that waits (the Worker of product/site-fixes-2612)
+// probe-perf branch, not for main. 27.12.2026, measurement thread (proof round, item 3): a dashboard (the Worker of the branch in .github/live81.json)
 // run here once with the real sources, so its screens can be drawn on my machine and 60 numbers on them asked of Google from scratch (ask2512).
 // Taken from live79-probe.mjs: only the Worker's own part. It writes nothing anywhere: KV is read through Cloudflare's API and writes stay in this
 // process. Nothing asks luchit.app. Encrypted with .github/seo-data.pub.pem; the log has no numbers of the business.

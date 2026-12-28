@@ -1,10 +1,10 @@
 name: Live-81 snapshot (one-off, probe-perf branch)
-# 27.12.2026, measurement thread: the dashboard that waits, run once with the real sources, so 60 of its numbers can be asked of Google from scratch.
+# 27.12.2026, measurement thread: a dashboard (one that waits, or the one on main) run once with the real sources, so that its numbers and screens can be looked at.
 # Read-only everywhere, nothing asks luchit.app, output encrypted on the branch live81-out. Runs on a push to the probe-perf branch only; nothing for main.
 on:
   push:
     branches: [probe-perf]
-    paths: [".github/scripts/live81-probe.mjs", ".github/workflows/live81.yml"]
+    paths: [".github/scripts/live81-probe.mjs", ".github/workflows/live81.yml", ".github/live81.json"]
 permissions:
   contents: write
 jobs:
@@ -15,9 +15,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - name: The branch that waits beside it
+      - name: The branch written in .github/live81.json beside it (a version that waits, or main on the day of a release)
         run: |
-          git fetch -q --depth=1 origin product/site-fixes-2612 && git worktree add -q "$RUNNER_TEMP/branch" FETCH_HEAD && echo "branch $(git rev-parse --short FETCH_HEAD)"
+          ref=$(jq -r .ref .github/live81.json); case "$ref" in ""|null|-*|*[!A-Za-z0-9._/-]*) echo "bad branch name"; exit 1;; esac
+          git fetch -q --depth=1 origin "refs/heads/$ref" && git worktree add -q "$RUNNER_TEMP/branch" FETCH_HEAD && echo "branch $(git rev-parse --short FETCH_HEAD)"
       - run: node .github/scripts/live81-probe.mjs
         env:
           B_DIR: ${{ runner.temp }}/branch
