@@ -131,7 +131,8 @@ const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a
 // the recall list's description holds 120 characters: one that fills them was cut inside a word, and ends at its last whole word with "…". One that fills them only with
 // its double spaces (54 of 3,549) keeps its last word and gets the "…" too (CUT2: from the release that has it)
 const STL_ONE = html.includes("new Set(SETTLEMENTS.filter(");   // the page counts the class actions, not our entries (two of them stand in two entries)
-const CUT2 = html.includes('if (all.length < 119) return recAbbr(s) + "…";');
+const WHOLE_R = html.includes("const REC_WHOLE =") ? ["לשריפה", "לתאונה", "להתלקחות", "לקצר", "לפציעה"] : null;   // from 28.12.2026: a full text that ends with what may happen keeps its last word, and three more ways to tell a driver what to do are known
+const CUT2 = !!WHOLE_R || html.includes('if (all.length < 119) return recAbbr(s) + "…";');
 const FEE_M = html.includes("isM(D) && !(num(D.w.mishkal_kolel) > 3500)");   // the licence fee of a commercial car stands on the page too
 const KMT = html.includes("const kmTyp =");   // a car's km are held against those of its age and of its model (28.12.2026)
 function recR(x) {
@@ -141,13 +142,13 @@ function recR(x) {
   const o = t.indexOf("("), c = t.indexOf(")"), many = ch => t.split(ch).length;
   if (c > -1 && o > c && many("(") === many(")")) t = [...t].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
   t = t.replace(/\s+(?=[.,])/g, "").replace(/([א-ת])(?=\()/g, "$1 ").replace(/\)(?=[א-ת])/g, ") ");
-  if (near && !".!?)".includes(t.slice(-1))) return abbrR(t) + "…";
+  if ((near || full && WHOLE_R && WHOLE_R.includes(t.split(" ").at(-1))) && !".!?)".includes(t.slice(-1))) return abbrR(t) + "…";
   if (!full || ".!?)".includes(t.slice(-1))) return abbrR(t);
   const w = t.split(" "), head = w.slice(0, -1).join(" ");
   return abbrR((head.length > 71 ? head : t).replace(/[\s.,;:(-]+$/, "")) + "…";
 }
-// a text that was cut inside what the driver is told (six of 3,549): its last sentence advises, asks or sets a condition, and the page says that the words go on
-const TOLD_R = ["להימנע", "מומלץ", "ממליץ", "מבקש", "להטעין", "להחנות"], toldR = t => { if (!EYE3 || !t.endsWith("…")) return t; const z = t.split(". ").at(-1); return z.endsWith("בתנאי…") || TOLD_R.some(w => z.split(/[^א-ת]+/).includes(w)) ? t + " (ההנחיה נקטעה במאגר, שואלים את היבואן)" : t; };
+// a text that was cut inside what the driver is told (twelve of 3,549): its last sentence advises, asks or sets a condition, and the page says that the words go on
+const TOLD_R = ["להימנע", "מומלץ", "ממליץ", "מבקש", "להטעין", "להחנות"], toldR = t => { if (!EYE3 || !t.endsWith("…")) return t; const z = t.split(". ").at(-1); return z.endsWith("בתנאי…") || TOLD_R.some(w => z.split(/[^א-ת]+/).includes(w)) || WHOLE_R && (z.trim() === "ניתן…" || ["על הלקוח", "עליך להגיע"].some(w => z.includes(w))) ? t + " (ההנחיה נקטעה במאגר, שואלים את היבואן)" : t; };
 // "על ידי", "על גבי" and "על פי" stand in 18 descriptions as abbreviations without their sign: the page writes them out
 const ABBR_R = new Map([["עי", "על ידי"], ["עג", "על גבי"], ["עפי", "על פי"]]), abbrR = t => !EYE2 ? t : t.split(" ").map(w => { const m = w.match(/^(\(?)([א-ת]{2,3})([.,)]?)$/); return m && ABBR_R.has(m[2]) ? m[1] + ABBR_R.get(m[2]) + m[3] : w; }).join(" ");
 // my own date formatter: YYYY-MM-DD -> DD/MM/YYYY, YYYY-M -> MM/YYYY, YYYYMM -> MM/YYYY
