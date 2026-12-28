@@ -240,14 +240,12 @@ const check = (which) => async (p, c) => {
 };
 // Back: the app's own handler in the browser, the browser's Back on the web, the phone's Back key on the emulator (c.back)
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
-// The page takes two presses at one place within half a second as one, for an unsteady hand (PRESS in index.html). A journey presses like a person who looked at the new screen
-// first: at the same place it waits that half second out. "press-twice" is the journey of the fast ones, and it presses by itself.
+// The page takes two presses at one place within half a second as one, for an unsteady hand (PRESS in index.html). A journey presses like a person who looks at the screen
+// between two presses: half a second from one to the next. "press-twice" is the journey of the fast ones, and it presses by itself.
 const LAST_TAP = new WeakMap();
 const tap = (sel) => async (p) => {
-  const el = p.locator(sel).locator("visible=true").first(), was = LAST_TAP.get(p); await el.scrollIntoViewIfNeeded({ timeout: 4000 });
-  const b = await el.boundingBox(), at = b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }, left = was && at && Math.hypot(at.x - was.x, at.y - was.y) < 36 ? 550 - (Date.now() - was.t) : 0;
-  if (left > 0) await p.waitForTimeout(left);
-  await el.click({ timeout: 4000 }); if (at) LAST_TAP.set(p, { ...at, t: Date.now() });
+  const left = 550 - (Date.now() - (LAST_TAP.get(p) || 0)); if (left > 0) await p.waitForTimeout(left);
+  await p.locator(sel).locator("visible=true").first().click({ timeout: 4000 }); LAST_TAP.set(p, Date.now());
 };
 /* two presses in the same place, as fast as a finger that presses twice */
 const twice = (sel) => async (p) => { const b = p.locator(sel).locator("visible=true").first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.click(x, y); await p.waitForTimeout(90); await p.mouse.click(x, y); await p.waitForTimeout(250); };
