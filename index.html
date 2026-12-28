@@ -2886,7 +2886,7 @@ function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").t
 /* How well a maker holds its value in Israel (a factor on the car's value, in full from 3 years) and how wide the shown range is. Set 2026-12 against
    used-car prices of 410 private trims and 75 commercial ones (model years 2011-2026): once the list price and the model's own
    counts are in the formula (costs, modelDemand) most makers need no factor of their own. The ones here stayed because they also helped models left
-   out of the fit: Mazda and Chery hold their value better, Tesla better than other electric cars; MG's petrol cars worse, and the French, GM, Ford
+   out of the fit: Mazda and Chery hold their value better (Tesla and a few other electric cars too: EV_HOLD); MG's petrol cars worse, and the French, GM, Ford
    and Fiat cars worse too, with a little more off each year from 8 to 13 years (late). Porsche, Ferrari and Lamborghini: the prices held none
    of them, and all their models are rare and dear, so their factor keeps them near the value the earlier formula gave, and counts from the first
    year (full): spread over 3 years, one as large as this would have made a 3-year-old car dearer than a new one. A maker that is not listed stays
@@ -2898,7 +2898,7 @@ const BRAND_TIERS = [
   {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?:^|[^א-ת])אא?ודי|AUDI/i},
   {k: 0.93, late: 0.965, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
   {k: 0.86, r: 0.10, re: /(?:^|[^א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
-  {k: 1.08, r: 0.10, re: /טסלה|TESLA/i},
+  {k: 1.00, r: 0.10, re: /טסלה|TESLA/i},
   {k: 1.13, r: 0.10, re: /צ.?רי|CHERY/i},
   {k: 1.40, full: 1, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
   {k: 1.00, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
@@ -3514,7 +3514,8 @@ function costs(D){
     // petrol or diesel model that hardly sells new any more loses more as it ages (discontinued, or losing its buyers). Real off-roaders and pickups lose
     // only about 5% a year, the large off-roaders until they are 12 years old (OFFROAD).
     // Hybrids and plug-ins start lower than petrol cars and catch up (not the Prius, in Israel mostly a taxi, which sells like a petrol car); electric
-    // cars stay 28% lower at every age. One curve for every price: no jump at a price line. A dear commercial van loses much more (VAL.vanFall).
+    // cars fall faster in their second year too, and stay 28% lower from then on, a few of them less (EV_HOLD). One curve for every price: no jump at a price line.
+    // A dear commercial van loses much more (VAL.vanFall).
     const ev = kind === "ev", elec = dk === "hybrid" || dk === "phev", list = num(D.price.mehir), tier = brandTier(D, ev);
     const name = String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || "").trim(), body = String(D.w.merkav || ""), hyb = elec && !/PRIUS|פריוס/i.test(name);
     const work = workM(D), cab = work && /תא/.test(body), rough = OFFROAD.find(x => x.re.test(name)), off = cab || !!rough;   // cab: a pickup ("תא כפול", "תא בודד")
@@ -3522,7 +3523,7 @@ function costs(D){
     const a1 = Math.max(1, ageY), yearsIn = (a, from, to) => Math.min(to, Math.max(from, a)) - from;
     // the maker's factor comes in over the first 3 years: a car a few months old sells near any new car of its price
     let f = VAL.y1 * Math.pow(VAL.yr, a1 - 1) * Math.pow(VAL.late, yearsIn(a1 - wait, VAL.lateFrom, VAL.lateTo)) * Math.pow(tier.k, Math.min(1, a1 / (tier.full || 3)));
-    if (ev) f *= VAL.ev1;
+    if (ev) f *= Math.pow(VAL.ev1, Math.min(1, a1 / VAL.evTo)) * evHold(makerOnly(D), name, year, a1);
     else {
       if (hyb) f *= VAL.hyb1 * (off ? 1 : Math.pow(VAL.hybUp, Math.min(a1, VAL.hybTo) - 1));   // a hybrid off-roader has the off-roader's slower fall, not both
       if (off) f *= Math.pow(VAL.off, a1 - 1);
@@ -4824,7 +4825,7 @@ const VAL = {
   lateFrom: 7, lateTo: 12, late: 0.917, lateWait: 2,   // on top of it, each year from 7 to 12 years: 2 years later for an SUV, a 7-seater and a pickup, 5 for a large off-roader (OFFROAD)
   off: 1.05, mitsuCab: 0.75,                      // an off-roader (OFFROAD) and a pickup keep this much more every year; a Mitsubishi pickup against the other makers' pickups
   hyb1: 0.94, hybUp: 1.04, hybTo: 7.5,            // hybrids and plug-ins (not the Prius): against a petrol car after a year, and what they regain a year until 7.5
-  ev1: 0.72,                                      // electric cars, against a petrol car of priceMid
+  ev1: 0.72, evTo: 2,                             // electric cars, against a petrol car of priceMid: in full from 2 years of age, 0.85 at one year
   priceMid: 130000, priceTo: 500000, priceFall: 0.2,   // twice the list price keeps 13% less of it, up to priceTo; not electric cars
   vanFall: 0.6, vanFrom: 4, vanTo: 10,            // a commercial van: 34% less from 10 years on, and until 4 years like any car (with it at every age the dear ones of 3-6 years, a Vito, a Master, a Transporter, read 16-33% low)
   vanPrice: 255000,                               // up to the dearest van whose price was read: above it a van loses with its price like any car (a Caravelle, a Vito of 7 seats)
@@ -4844,6 +4845,20 @@ const OFFROAD = [
   {re: /PAJERO|DEFENDER|BRONCO(?! SPORT)|FJ CRUISER/i, wait: 5},
   {re: /JIMNY|GRAND ?VITARA|DISCOVERY ?[34]\b/i},
 ];
+/* Electric cars that hold their value better than the others (k): the factor comes in from the age `from` (0 when it is not written) and is there in full at the age `to`; the first row
+   that fits is taken. Set on 28.12.2026 against used-car prices, those of the fit and 22 more that the press printed during 2026, each beside the list price most cars of its kind were sold
+   at. That is what had read a Tesla 8 to 22% too low: the ministry gives it a list price of its own for every colour, wheel and driver-assistance package (84 for one Model 3 of 2023, from
+   205 to 315 thousand), and the factor had been set on the middle of that list, a car hardly anyone bought. Tesla's list prices of 2022 stood above those of the next year, a Model 3's by a
+   tenth and a Model Y's by a fifth, and used-car prices do not follow them (years). The other electric cars go without a factor */
+const EV_HOLD = [
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?3\b/i, k: 1.28, from: 1, to: 4, years: {2022: 1.17}},
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?Y\b/i, k: 1.28, from: 1, to: 4, years: {2022: 1.04}},
+  {mk: /טסלה|TESLA/i, k: 1.08, to: 3},
+  {mk: /זיקר|ZEEKR|אקספנג|XPENG/i, k: 1.3, to: 3},
+  {mk: /יונדאי|HYUNDAI/i, re: /^IONIQ ?5\b/i, k: 1.2, to: 3},
+  {mk: /BYD|בי.{0,2}וי.{0,2}די/i, re: /^(?:BYD )?ATTO ?3$/i, k: 1.1, to: 3},
+];
+const evHold = (mk, name, year, a) => { const h = EV_HOLD.find(x => x.mk.test(mk) && (!x.re || x.re.test(name))), at = h && h.from || 0; return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, Math.max(0, a - at) / (h.to - at))) : 1; };
 /* The normal mileage range for a car's age in years (a: at the km reading), set against used-car prices: about 19,500 km a
    year for the first 4 years and 16,200 after, a range 22,000 km wide, and the percent a 10,000 km gap moves the value below and above it (a
    4-year-old car: 78-100 thousand, +2.1% and -2.5%; a 10-year-old: 175-197 thousand, +1.3% and -0.7%) */
