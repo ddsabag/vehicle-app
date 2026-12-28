@@ -192,7 +192,7 @@ async function businessKey(req, env, ctx) {
   if (env.GA_MEASUREMENT_ID && env.GA_API_SECRET) {
     try {
       await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA_API_SECRET)}`, { method: "POST",
-        body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "biz_key_issued", params: { business_type: type, size: size || "none" } }] }) });
+        body: JSON.stringify({ client_id: crypto.randomUUID(), events: [{ name: "biz_key_issued", params: { business_type: type } }] }) });
     } catch (e) { console.log("ga failed", String(e).slice(0, 200)); }
   }
   return json({ ok: true });

@@ -5,7 +5,9 @@
 //   checks    car_lookup of that version, D0 to yesterday; under MIN_CHECKS (either side) nothing is judged ("אין מספיק נתונים")
 //   guardrails (rules file, "Day 1 / 3 / 7 after each app release"):
 //     compare   compare_open from the card or the menu under 3 per 100 checks (versions from 1.38 only: that entry arrived in 1.38, so an
-//               older version judged in its window, like 1.37 on 26.10, can only fail it)
+//               older version judged in its window, like 1.37 on 26.10, can only fail it). When the base has that entry and was itself under
+//               the 3, the base is the measure: a fall of more than 30% against it that chance does not explain (1.39 and 1.40 were flagged
+//               for a line the version before them had not reached either)
 //     save      car_save per 100 checks down more than 30% against the base, every path counted (a star traded for "+" or for the
 //               car file is not a regression); the paths the base also sent are shown beside it
 //     unsave    car_unsave over car_save above 45% (from 20 saves), by path group (customEvent:from): the paths the base sent together,
@@ -16,7 +18,9 @@
 //               made rare stop by design against a base from before it)
 //               (strategy 27.10, rules file "Day 1 / 3 / 7"; without path rows every path counts as one and silentpath is not judged)
 //     silent    an event the base sent at a rate that predicts at least 5 now, at 0 in the new version (update_*: the newest version has
-//               nothing to update to, so those stop by design; GONE_EVENTS: events a newer UI stopped sending, against a base from before it)
+//               nothing to update to, so those stop by design; GONE_EVENTS: events a newer UI stopped sending, against a base from before it),
+//               and at least 8 different devices are expected to have sent it: a few phones that used a rare button many times and then
+//               moved on are not a lost event (alerts_toggle and bulk_check, 9.12)
 // Zone A daily (same run, for the 08:22 morning triage, ops asked 26.10): yesterday's failed checks (technical kinds: source_down, offline,
 // net_err, js_err, over car_lookup + lookup_failed, as /live's health tile) and slow checks (dur 5to10 + gt10 over all dur buckets), all
 // platforms, app rows from Israel only. Failed over 10% (from 50 checks) or slow over 10% goes to the router at LEVEL.zoneA (key zonea:<kind>:spell, one key per continuing spell, so a slow week is one episode and one message, not one a day;
@@ -89,7 +93,7 @@ export function zoneAText(R, day) {
     text: [R.breach.includes("fail") ? `• בדיקות שנכשלו מסיבה טכנית: ${R.failPct}% (הסף: ${ZA.failPct}%)` : "", R.breach.includes("slow") ? `• בדיקות שלקחו יותר מ-5 שניות: ${R.slowPct}% (הסף: ${ZA.slowPct}%)` : ""].filter(Boolean).join("\n") + `\nלפי ${R.checks} בדיקות רכב, באתר ובאפליקציה.`,
     what: "שרשור «דשבורד LIVE» בודק את זה. אצלך לא צריך לעשות כלום.", raw: `zone A ${day}: ${R.breach.join(",")}` });
 }
-export const T = { compare: 3, saveDrop: 0.30, unsave: 0.45, unsaveMin: 20, silentMin: 5 };
+export const T = { compare: 3, compareDrop: 0.30, saveDrop: 0.30, unsave: 0.45, unsaveMin: 20, silentMin: 5, silentDev: 8 };
 const J = s => { try { return JSON.parse(s); } catch { return null; } };
 const PROPERTY = (() => { try { return String(J(fs.readFileSync(new URL("../../analytics/ga4-admin.json", import.meta.url), "utf8")).property || ""); } catch { return ""; } })();
 const IO = { env: process.env, fetch: (u, o) => fetch(u, o), now: () => Date.now(), out: s => process.stdout.write(s + "\n"), router: null };
@@ -137,9 +141,15 @@ const evGone = (e, base, vn) => !!GONE_EVENTS[e] && !atLeast(base, GONE_EVENTS[e
 // absence is good news or no news, not a lost event, and zone A and the pipe canary read them every day (4.11: 1.38.3 day 7 flagged
 // lookup_timeout silent on a few base events from two phones, while not one check of the new version ran past 30 s; the code is the same)
 export const QUIET_OK = /^(lookup_timeout|lookup_abort|lookup_failed|lookup_slow|js_error)$/;
+// k or fewer where l are expected: does chance alone give that less than once in 20
+export const few = (k, l) => { let p = Math.exp(-l), s = p; for (let i = 1; i <= k; i++) { p *= l / i; s += p; } return s < 0.05; };
+// how many different devices sent each of these events in the base window (GA4 users do not add across days, so one report over the whole window)
+export const devQuery = (R, events) => ({ dateRanges: [{ startDate: R.base[0], endDate: R.base[1] }], dimensions: [{ name: "eventName" }], metrics: [{ name: "totalUsers" }], limit: 500,
+  dimensionFilter: { andGroup: { expressions: [android, { filter: { fieldName: "appVersion", stringFilter: { value: R.prev } } }, { filter: { fieldName: "eventName", inListFilter: { values: events } } }] } } });
 const rowsOf = j => (j?.rows || []).map(r => [...r.dimensionValues.map(x => x.value), ...r.metricValues.map(x => Number(x.value) || 0)]);
 
 // S = { users: [[date, ver, n]], events: [[date, ver, name, n]], compare: [[date, ver, from, n]], saves: [[date, ver, name, from, n]] } (GA4 dates),
+// S.dev = { event: devices in the base window } once it was read (devQuery, only when an event looks silent); without it events alone are counted;
 // today = Israel date of the run
 export function judge(S, today) {
   const y = addDays(today, -1), users = S.users.filter(r => real(r[1])).map(r => [gaDate(r[0]), r[1], r[2]]);
@@ -150,12 +160,12 @@ export function judge(S, today) {
   const b0 = addDays(d0, -BASE_DAYS), b1 = addDays(d0, -1), byVer = {};
   for (const [d, v, n] of users) if (v !== vn && d >= b0 && d <= b1) byVer[v] = (byVer[v] || 0) + n;
   const prev = Object.keys(byVer).sort((a, b) => byVer[b] - byVer[a] || (newer(a, b) ? -1 : 1))[0] || null;
-  const R = { vn, d0, day, prev, findings: [] };
+  const R = { vn, d0, day, prev, base: [b0, b1], findings: [] };
   if (!DAYS.includes(day)) return { ...R, state: "wait" };
   if (!prev) return { ...R, state: "thin" };
   const cnt = (v, a, b) => { const o = {}; for (const [d, ver, e, n] of S.events) { const dd = gaDate(d); if (ver === v && dd >= a && dd <= b) o[e] = (o[e] || 0) + n; } return o; };
   const N = cnt(vn, d0, y), B = cnt(prev, b0, b1), nc = N.car_lookup || 0, bc = B.car_lookup || 0;
-  const cmp = S.compare.filter(r => r[1] === vn && gaDate(r[0]) >= d0 && gaDate(r[0]) <= y && (r[2] === "card" || r[2] === "menu")).reduce((s, r) => s + r[3], 0);
+  const cmpOf = (v, a, b) => S.compare.filter(r => r[1] === v && gaDate(r[0]) >= a && gaDate(r[0]) <= b && (r[2] === "card" || r[2] === "menu")).reduce((s, r) => s + r[3], 0), cmp = cmpOf(vn, d0, y);
   // saves by path (customEvent:from): saves count on every path, unsaves by path group, and a save path the base sent may not go silent
   const byPath = (v, a, b) => { const o = {}; for (const [d, ver, e, f, n] of S.saves || []) { const dd = gaDate(d); if (ver === v && dd >= a && dd <= b) (o[f] ||= { car_save: 0, car_unsave: 0 })[e] += n; } return o; };
   const PN = byPath(vn, d0, y), PB = byPath(prev, b0, b1), known = Object.keys(PB), paths = known.length > 0;   // no path rows: every path counts as one
@@ -166,7 +176,9 @@ export function judge(S, today) {
     saveOld: nc ? r1(ov / nc * 100) : 0, unsave: ov ? Math.round(ou / ov * 100) : 0, fresh };
   if (nc < MIN_CHECKS || bc < MIN_CHECKS) return { ...R, state: "thin" };
   const st = R.stats;
-  if (atLeast(vn, COMPARE_FROM) && cmp / nc * 100 < T.compare) R.findings.push({ id: "compare", he: `השוואת רכבים מהכרטיס ומהתפריט: ${st.compare} לכל 100 בדיקות (הסף: 3)` });
+  const cN = cmp / nc * 100, cB = atLeast(prev, COMPARE_FROM) ? cmpOf(prev, b0, b1) / bc * 100 : null, under = cB != null && cB < T.compare;
+  if (atLeast(vn, COMPARE_FROM) && (under ? cN < cB * (1 - T.compareDrop) && few(cmp, cB / 100 * nc) : cN < T.compare)) R.findings.push({ id: "compare", he: `השוואת רכבים מהכרטיס ומהתפריט: ${st.compare} לכל 100 בדיקות `
+    + (under ? `לעומת ${r1(cB)} בגרסה ${prev} (ירידה של ${Math.round((1 - cN / cB) * 100)}%, הסף: 30%)` : "(הסף: 3)") });
   const sN = sv / nc, sB = bs / bc, old = fresh.length ? ` בדרכים שהיו גם בגרסה ${prev}` : "";
   if (sB > 0 && sN < sB * (1 - T.saveDrop)) R.findings.push({ id: "save", he: `שמירת רכב: ${st.save} לכל 100 בדיקות, לעומת ${st.baseSave} בגרסה ${prev} (ירידה של ${Math.round((1 - sN / sB) * 100)}%, הסף: 30%)`
     + (fresh.length ? `.${old}: ${st.saveOld} לכל 100 בדיקות` : "") });
@@ -175,7 +187,10 @@ export function judge(S, today) {
     if (s >= T.unsaveMin && u / s > T.unsave) R.findings.push({ id: "unsave:" + f, he: `הסרות מול שמירות דרך ${pathHe(f)} (חדש בגרסה הזו): ${Math.round(u / s * 100)}% (הסף: 45%)` }); }
   const quiet = paths ? known.filter(f => !goneBy(f, prev, vn) && PB[f].car_save / bc * nc >= T.silentMin && !PN[f]?.car_save).sort() : [];
   if (quiet.length) R.findings.push({ id: "silentpath", paths: quiet, he: `דרכי שמירה שבגרסה הקודמת היו בהן שמירות ועכשיו אין בהן אף אחת: ${quiet.length}` });
-  const gone = Object.keys(B).filter(e => e !== "car_lookup" && !/^update_/.test(e) && !QUIET_OK.test(e) && !evGone(e, prev, vn) && !N[e] && B[e] / bc * nc >= T.silentMin).sort();
+  // the devices expected to have sent it by now: those that did in the base window, by the days phones were active then and since
+  const act = (v, a, b) => users.reduce((s, r) => s + (r[1] === v && r[0] >= a && r[0] <= b ? r[2] : 0), 0), more = act(vn, d0, y) / (act(prev, b0, b1) || 1);
+  const gone = Object.keys(B).filter(e => e !== "car_lookup" && !/^update_/.test(e) && !QUIET_OK.test(e) && !evGone(e, prev, vn) && !N[e] && B[e] / bc * nc >= T.silentMin
+    && (!S.dev || (S.dev[e] || 0) * more >= T.silentDev)).sort();
   if (gone.length) R.findings.push({ id: "silent", events: gone, he: `אירועים שהגרסה הקודמת שלחה ועכשיו לא הגיעו בכלל: ${gone.length}` });
   return { ...R, state: R.findings.length ? "find" : "ok" };
 }
@@ -269,7 +284,14 @@ async function main() {
     if (shut.length && dry) IO.out("dry, would close " + shut.join(" "));
     else if (shut.length) { const router = IO.router || await import("./alert.mjs"); if (await router.resolve(shut)) IO.out(`zone A ${yd}: open alert closed (${shut.join(" ")})`); }
   }
-  const R = judge(S, today);
+  let R = judge(S, today);
+  const quiet = R.findings?.find(f => f.id === "silent");
+  if (quiet) {   // read only when an event looks silent; without the answer the events decide, as before
+    const r = await IO.fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY}:runReport`, { method: "POST",
+      headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify(devQuery(R, quiet.events)), signal: AbortSignal.timeout(60000) }).catch(() => null);
+    const j = r?.ok ? J(await r.text()) : null;
+    if (j) { S.dev = Object.fromEntries(rowsOf(j)); R = judge(S, today); } else IO.out("release guard: the devices behind the silent events were not read, judged by events");
+  }
   const stale = live ? relguardStale(R) : [];
   if (stale.length && dry) IO.out("dry, would close " + stale.join(" "));
   else if (stale.length) { const router = IO.router || await import("./alert.mjs"); if (await router.resolve(stale, { tell: false })) IO.out(`release guard: items of ${R.prev} closed, ${R.vn} took over`); }
@@ -323,6 +345,19 @@ async function selftest() {
   ok(judge(mk({ cmp38: 0 }), "2026-10-30").findings.map(f => f.id).join() === "compare", "no compare at all in 1.38 is a finding");
   R = judge(mk({ v: "1.37", b: "1.36", cmp38: 0 }), "2026-10-30");
   ok(R.state === "ok" && R.vn === "1.37" && R.prev === "1.36", "1.37 has no compare entry on the card or in the menu, so the compare rule does not judge it " + JSON.stringify(R.findings));
+  { // a base that has the entry and was itself under the line is the measure (1.39 and 1.40)
+    const both = (cb, cn) => { const S = mk({ v: "1.40", b: "1.39", cmp38: cn }); for (const d of days("2026-10-14", 14)) S.compare.push([g(d), "1.39", "card", cb]); return judge(S, "2026-11-05").findings.map(f => f.id).join(); };
+    ok(both(2, 2) === "" && both(2, 1.5) === "", "compare: under the line like the base before it, or a little less: no finding " + both(2, 1.5));
+    ok(both(2, 0.5) === "compare", "compare: a real fall against a base that was under the line is a finding");
+    ok(both(4, 2) === "compare", "compare: a base above the line, the new version under it: a finding as before");
+    ok(few(0, 3) && !few(0, 2.9) && few(9, 17) && !few(9, 14.4) && !few(5, 5), "chance alone, once in 20");
+    const S = mk({ v: "1.40", b: "1.39", cmp38: 0 }); for (const d of days("2026-10-14", 14)) S.compare.push([g(d), "1.39", "card", 2]);
+    ok(judge(S, "2026-11-05").findings[0].he.includes("לעומת 2 בגרסה 1.39 (ירידה של 100%, הסף: 30%)"), "compare message against the base " + judge(S, "2026-11-05").findings[0].he); }
+  { // silent: 8 different devices at least. Base window: 14 days of 60 active devices; since then 8 days of 30, so 240 / 840 of the base's devices are expected
+    const S = mk({ drop: ["svc_add"] }), st = n => judge({ ...S, dev: n == null ? undefined : { svc_add: n } }, "2026-11-05").findings.map(f => f.id).join();
+    ok(st() === "silent" && st(3) === "" && st(27) === "" && st(28) === "silent" && judge({ ...S, dev: {} }, "2026-11-05").state === "ok", "silent by devices " + [st(), st(3), st(27), st(28)]);
+    const q = devQuery(judge(S, "2026-11-05"), ["svc_add"]);
+    ok(q.dateRanges[0].startDate === "2026-10-14" && q.dateRanges[0].endDate === "2026-10-27" && JSON.stringify(q.dimensionFilter).includes('"1.37"'), "the devices are read over the base window of the base version " + JSON.stringify(q.dateRanges)); }
   ok(atLeast("1.38", "1.38") && atLeast("1.38.1", "1.38") && atLeast("1.40", "1.38") && !atLeast("1.37", "1.38") && !atLeast("1.37.9", "1.38"), "compare rule from 1.38");
   ok(judge(mk({ unsave38: 5 }), "2026-10-30").state === "ok", "unsave under 20 saves is not judged");
   const thin = mk(); thin.events = thin.events.filter(r => !(r[1] === "1.38" && r[2] === "car_lookup")).concat([[g("2026-10-28"), "1.38", "car_lookup", 50]]);
