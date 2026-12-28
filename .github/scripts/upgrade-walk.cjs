@@ -106,6 +106,9 @@ function compare(a, b) {
   for (const k of Object.keys(b.ls)) if (!(k in a.ls)) out.added.push(`ls.${k} = ${b.ls[k].slice(0, 90)}`);
   walk(a.idb, b.idb, "idb");
   out.gone = out.gone.filter((x) => !/\.D\.cost\.wltp = /.test(x));   // a mark of the last check, worked out again at every check and left out when the model has no figure
+  // how many cars of the version there are: asked at every check until 1.41.0 and written on no screen of it (c.gonePct is set there and read nowhere); not asked any more since c37a1b99b.
+  // Only this field, and only in the kept copy of a check: it is no word or number of the person's own
+  out.gone = out.gone.filter((x) => !/^ls\.carSnaps\.\d+\.D\.counts = /.test(x));
   return out;
 }
 // ---- the new version: is each thing on its screen, by its words. Returns [what, true or what is there instead]
