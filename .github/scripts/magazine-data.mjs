@@ -7,15 +7,16 @@
 import fs from "node:fs";
 import {SITE, esc, article, rebuildAll} from "./magazine-page.mjs";
 import {byNewest} from "./posts-order.mjs";
-import {pretty, styleCheck} from "./magazine-style.mjs";
-import {REC_COUNT, OFF_LIST} from "./page-words.mjs";
+import {pretty, pre, percents, opening} from "./magazine-style.mjs";
+import {REC_COUNT, REC_LATE, OFF_LIST} from "./page-words.mjs";
 import {offTop} from "./model-versions.mjs";
 import {cut, toldCut} from "./model-recalls.mjs";
 const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
 if (!S.updated) { console.error("no update date"); process.exit(2); }
-const NM = TYPE === "newmodels" ? await (await import("./new-models.mjs")).newModels(process.argv.find(a => /^\d{4}Q[1-4]$/.test(a))) : null;
+const {newModels, called, tokens} = TYPE === "newmodels" ? await import("./new-models.mjs") : {};
+const NM = TYPE === "newmodels" ? await newModels(process.argv.find(a => /^\d{4}Q[1-4]$/.test(a))) : null;
 if (NM && !NM.closed) { console.error("quarter not closed yet in the data:", NM.Y, "Q" + NM.Q); process.exit(2); }
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const [Y, Mo] = S.updated.split("-").map(Number), label = NM ? NM.label : `${MONTHS[Mo - 1]} ${Y}`, slug = NM ? NM.slug : `${TYPE}-${Y}-${String(Mo).padStart(2, "0")}`;
@@ -38,6 +39,8 @@ const MAKER_HE = {"ALFA ROMEO": "אלפא רומיאו", AUDI: "אאודי", BMW
   SUZUKI: "סוזוקי", TESLA: "טסלה", TOYOTA: "טויוטה", VOLKSWAGEN: "פולקסווגן", VOLVO: "וולוו"};
 // a recall in the words of the model pages (model-recalls.mjs): the register cuts a description at 120 characters, and a cut one ends at a whole word with "…"
 const tidy = t => { const x = cut(t); return x.endsWith("…") ? x : x.replace(/[.\s]+$/, "").replace(/(.)$/, "$1."); };
+// who repairs: one importer, or two and how many more. The same recall is filed by every importer who brought the car, once by eight of them
+const importersOf = a => !a.length ? "" : a.length === 1 ? ` היבואנית: ${a[0]}.` : ` היבואניות: ${a.slice(0, 2).join(", ")}${a.length > 2 ? ` ועוד ${a.length - 2 === 1 ? "אחת" : a.length - 2}` : ""}.`;
 const NUM_M = ["", "אחד", "שניים", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
 function newRecalls() {
   const dir = process.env.CAT_DIR || "cat-data", out = {list: [], total: 0, max: 0, first: true};
@@ -49,15 +52,15 @@ function newRecalls() {
   for (const r of all) {
     const id = +r.RECALL_ID || 0; if (last ? id <= last : +r.SHNAT_RECALL !== Y) continue;
     if (r.SUG_RECALL !== "תקלה סידרתית בטיחותית" || !tidy(r.TEUR_TAKALA)) continue;
-    const k = [r.TOZAR_TEUR, tidy(r.TEUR_TAKALA), r.BUILD_BEGIN_A, r.BUILD_END_A].join("|"), e = by.get(k) || {id, maker: MAKER_HE[r.TOZAR_TEUR] || pretty(r.TOZAR_TEUR), models: new Set(), importers: new Set(), r};
+    const k = [r.TOZAR_TEUR, tidy(r.TEUR_TAKALA), r.BUILD_BEGIN_A, r.BUILD_END_A].join("|"), e = by.get(k) || {id, maker: MAKER_HE[r.TOZAR_TEUR] || pretty(r.TOZAR_TEUR), models: new Set(), importers: new Map(), r};
     e.id = Math.max(e.id, id); String(r.DEGEM || "").split(",").map(x => x.trim()).filter(Boolean).forEach(x => e.models.add(pretty(x)));
-    const imp = String(r.YEVUAN_TEUR || "").replace(/\s*בע"?מ\s*$/, "").replace(/[.\s]+$/, "").trim(); if (imp) e.importers.add(imp); by.set(k, e);
+    const imp = String(r.YEVUAN_TEUR || "").replace(/\s*בע"?מ\s*$/, "").replace(/[.\s]+$/, "").trim(); if (imp) e.importers.set(imp, (e.importers.get(imp) || 0) + 1); by.set(k, e);
   }
   const list = [...by.values()].sort((a, b) => b.id - a.id), take = out.first ? list.slice(0, 12) : list;
   out.total = take.length;
   out.list = take.slice(0, 12).map(e => { const a = String(e.r.BUILD_BEGIN_A || "").slice(0, 4), b = String(e.r.BUILD_END_A || "").slice(0, 4);
     return {maker: e.maker, models: [...e.models].slice(0, 6).join(", ") + (e.models.size > 6 ? " ועוד" : ""), years: a && b ? (a === b ? `שנת ייצור ${a}` : `שנות ייצור ${a} עד ${b}`) : "", defect: tidy(e.r.TEUR_TAKALA),
-      fix: String(e.r.OFEN_TIKUN || "").trim() || "לפי הנחיית היבואנית", importer: [...e.importers].join(", "), system: String(e.r.SUG_TAKALA || "").replace("אליקטרוניקה", "אלקטרוניקה").replace("שילדה", "שלדה").trim()}; });
+      fix: String(e.r.OFEN_TIKUN || "").trim() || "לפי הנחיית היבואנית", importers: [...e.importers].sort((x, y) => y[1] - x[1]).map(x => x[0]), system: String(e.r.SUG_TAKALA || "").replace("אליקטרוניקה", "אלקטרוניקה").replace("שילדה", "שלדה").trim()}; });
   return out;
 }
 if (TYPE === "recalls") {
@@ -71,47 +74,49 @@ if (TYPE === "recalls") {
   if (NEW.list.length) {
     const makers = [...new Set(NEW.list.map(r => r.maker))], shown = makers.slice(0, 3), more = makers.length - shown.length;
     const sysTop = Object.entries(NEW.list.reduce((o, r) => (o[r.system] = (o[r.system] || 0) + 1, o), {})).filter(x => ["בלמים", "כריות אוויר", "חגורות בטיחות", "היגוי ומתלים"].includes(x[0])).sort((a, b) => b[1] - a[1])[0];
-    const cnt = n => n === 1 ? "ריקול חדש אחד" : `${NUM_M[n] || n} ריקולים חדשים`, andList = a => a.length > 1 ? a.slice(0, -1).join(", ") + " ו" + (/^[A-Za-z0-9]/.test(a[a.length - 1]) ? "-" : "") + a[a.length - 1] : a[0];
-    title = `ריקולים חדשים ב${label}: ${more > 0 ? shown.join(", ") + ` ועוד ${more === 1 ? "יצרן אחד" : (NUM_M[more] || more) + " יצרנים"}` : andList(shown)}`;
-    if (title.length > 52) title = `ריקולים חדשים ב${label}: ${shown[0]} ועוד ${NUM_M[makers.length - 1] || makers.length - 1} יצרנים`;
-    lead = `${NEW.first ? `אלה ${NEW.total === 1 ? "הריקול האחרון שנוסף" : `${NEW.total} הריקולים האחרונים שנוספו`}` : `${cnt(NEW.total)} נוספו מאז הכתבה הקודמת`} לרשימת הריקולים של משרד התחבורה. הם נוגעים לרכבים של ${more > 0 ? shown.join(", ") + " ויצרנים נוספים" : andList(shown)}.${sysTop && sysTop[1] > 1 ? ` ${NUM_M[sysTop[1]] || sysTop[1]} מהם נוגעים ל${sysTop[0]}.` : ""} בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.`;
+    const few = n => n === 2 ? "שני" : NUM_M[n] || n, cnt = n => n === 1 ? "ריקול חדש אחד" : `${few(n)} ריקולים חדשים`, others = n => n === 1 ? "יצרן אחד" : `${few(n)} יצרנים`, one = NEW.total === 1, andList = a => a.length > 1 ? a.slice(0, -1).join(", ") + " " + pre("ו", a[a.length - 1]) : a[0];
+    title = `ריקולים חדשים ב${label}: ${more > 0 ? shown.join(", ") + ` ועוד ${others(more)}` : andList(shown)}`;
+    if (title.length > 52) title = `ריקולים חדשים ב${label}: ${shown[0]} ועוד ${others(makers.length - 1)}`;
+    lead = `${NEW.first ? one ? "זה הריקול האחרון שנוסף" : `אלה ${NEW.total} הריקולים האחרונים שנוספו` : `${cnt(NEW.total)} ${one ? "נוסף" : "נוספו"} מאז הכתבה הקודמת`} לרשימת הריקולים של משרד התחבורה. ${one ? "הוא נוגע" : "הם נוגעים"} לרכבים של ${more > 0 ? shown.join(", ") + " ויצרנים נוספים" : andList(shown)}.${sysTop && sysTop[1] > 1 ? ` ${NUM_M[sysTop[1]] || sysTop[1]} מהם נוגעים ל${sysTop[0]}.` : ""} בכל ריקול התיקון נעשה במרכזי השירות של היבואנית, ללא תשלום.`;
     tldr = [`ברשימת הריקולים של משרד התחבורה ${NEW.total === 1 ? "ריקול חדש אחד" : `${NEW.total} ריקולים חדשים`}, ברכבים של ${more > 0 ? shown.join(", ") + " ועוד" : andList(shown)}.`, "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום.", "כדי לדעת אם ריקול נוגע לרכב מסוים, בודקים לפי מספר הרישוי."];
     intro = "";
-    const item = r => `<h3>${esc(r.maker)} ${esc(r.models)}${r.years ? `, ${esc(r.years)}` : ""}</h3><p>${esc(r.defect)}</p><p class="muted">התיקון: ${esc(r.fix)}.${r.importer ? ` היבואנית: ${esc(r.importer)}.` : ""}${r.system && r.system !== "אחר" ? ` מערכת: ${esc(r.system)}.` : ""}${toldCut(r.defect) ? " ההנחיה לנהג נקטעה במאגר, שואלים את היבואנית." : ""}</p>`;
+    const item = r => `<h3>${esc(r.maker)} ${esc(r.models)}${r.years ? `, ${esc(r.years)}` : ""}</h3><p>${esc(r.defect)}</p><p class="muted">התיקון: ${esc(r.fix)}.${esc(importersOf(r.importers))}${r.system && r.system !== "אחר" ? ` מערכת: ${esc(r.system)}.` : ""}${toldCut(r.defect) ? " ההנחיה לנהג נקטעה במאגר, שואלים את היבואנית." : ""}</p>`;
     listTitle = "הריקולים החדשים";
-    listHtml = `<h2>הריקולים החדשים</h2><p>תיאור הליקוי מובא כלשון רשימת הריקולים של משרד התחבורה, שמקצרת תיאורים ארוכים.</p>${NEW.list.map(item).join("")}${NEW.total > NEW.list.length ? `<p>ברשימה ${NEW.total - NEW.list.length} ריקולים חדשים נוספים. ${recallCheck}.</p>` : ""}`
-      + `<h2>מה עושים כשיש ריקול</h2><p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`
+    listHtml = `<h2>הריקולים החדשים</h2><p>תיאור הליקוי מובא כלשון רשימת הריקולים של משרד התחבורה, שמקצרת תיאורים ארוכים.</p>${NEW.list.map(item).join("")}${NEW.total > NEW.list.length ? `<p>ברשימה ${NEW.total - NEW.list.length === 1 ? "ריקול חדש אחד נוסף" : `${NEW.total - NEW.list.length} ריקולים חדשים נוספים`}. ${recallCheck}.</p>` : ""}`
+      + `<h2>מה עושים כשיש ריקול</h2><p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ${REC_LATE} ${recallCheck}.</p>`
       + `<h2>רכבים שעוד ממתינים לתיקון</h2><p>הרשימה הבאה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. מספר גבוה אומר שברכבים רבים מהדגם התיקון עדיין לא נעשה, או נעשה ולא דווח. הוא אינו מדד לאמינות. ברשימה ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם לא רשומים רכבים עם ריקול פתוח. ${REC_COUNT} לכן הריקולים החדשים שבכתבה הזאת עוד לא נספרו.</p>`;
     sections = [];
-    faq = [[`אילו ריקולים חדשים נרשמו ב${label}?`, `ברשימת הריקולים של משרד התחבורה נוספו ריקולים לרכבים של ${makers.length > 6 ? makers.slice(0, 6).join(", ") + " ויצרנים נוספים" : andList(makers)}. הפירוט המלא בכתבה.`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
+    faq = [[`אילו ריקולים חדשים נרשמו ב${label}?`, `ברשימת הריקולים של משרד התחבורה ${one ? "נוסף ריקול אחד" : "נוספו ריקולים"} לרכבים של ${makers.length > 6 ? makers.slice(0, 6).join(", ") + " ויצרנים נוספים" : andList(makers)}. הפירוט המלא בכתבה.`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
   } else {
     title = `ריקולים פתוחים: ${nameOf(rows[0])} בראש הרשימה ב${label}`;
-    lead = `לפי מאגרי משרד התחבורה, ב${nameOf(rows[0])} ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים עדיין עם ריקול פתוח, השיעור הגבוה ברשימה. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם לא רשומים רכבים עם ריקול פתוח.`;
+    lead = `לפי מאגרי משרד התחבורה, ${pre("ב", nameOf(rows[0]))} ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים עדיין עם ריקול פתוח, השיעור הגבוה ברשימה. הרשימה כוללת ${tot} דגמים עם לפחות 3,000 רכבים על הכביש, וב-${none} מהם לא רשומים רכבים עם ריקול פתוח.`;
     tldr = [`${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבי ${nameOf(rows[0])} פעילים רשומים עם ריקול שעוד לא תוקן.`, `ב-${none} מתוך ${tot} הדגמים הנפוצים לא רשומים רכבים עם ריקול פתוח.`, "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."];
     intro = `הרשימה סופרת, לכל דגם, כמה מכל 1,000 רכבים פעילים רשומים עם ריקול שעוד לא תוקן. ${REC_COUNT} מספר גבוה אומר שברכבים רבים מהדגם התיקון עדיין לא נעשה, או נעשה ולא דווח. הוא אינו מדד לאמינות.`;
-    sections = [["מה עושים כשיש ריקול", `<p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ריקול שלא תוקן עלול למנוע את חידוש רישיון הרכב. ${recallCheck}.</p>`]];
+    sections = [["מה עושים כשיש ריקול", `<p>מתאמים תור במרכז שירות מורשה של היבואנית ושומרים את אישור התיקון. ${REC_LATE} ${recallCheck}.</p>`]];
     faq = [[`באיזה דגם הכי הרבה רכבים עם ריקול פתוח?`, `לפי מאגרי משרד התחבורה ב${label}, ${nameOf(rows[0])}, עם ${rows[0].rcPer.toFixed(0)} מכל 1,000 רכבים פעילים (דגמים עם לפחות 3,000 רכבים).`], ["כמה עולה תיקון של ריקול?", "התיקון נעשה במרכז שירות מורשה של היבואנית, ללא תשלום."], ["איך בודקים אם לרכב יש ריקול?", "מקלידים את מספר הרישוי בלוחית ורואים את הריקולים הפתוחים מהמאגר של משרד התחבורה."]];
   }
   recallTo = NEW.max;
 } else if (TYPE === "newmodels") {
   const fresh = NM.models.filter(m => !m.versionOf), vers = NM.models.filter(m => m.versionOf);
   if (!fresh.length && !vers.length) { console.error("no new models in the quarter"); process.exit(2); }
-  const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => `${m.brand} ${m.name}`;
+  const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => pretty(called(m.brand, m.name)), same = m => tokens(m.versionOf).join() === tokens(m.name).join();
   const price = t => t.lo === Infinity ? "טרם פורסם במחירון" : t.lo === t.hi ? `${fmt(t.lo)} ש"ח` : `${fmt(t.lo)} עד ${fmt(t.hi)} ש"ח`;
   // the register's power of a plug-in is its petrol engine alone, without the electric motor
   const eng = t => /פלאג-אין/.test(t.drive || "") && t.hp ? `פלאג-אין: מנוע בנזין של ${t.hp} כ"ס, ובנוסף מנוע חשמלי` : [t.drive, t.hp ? `${t.hp} כ"ס` : ""].filter(Boolean).join(", ") || "-";
-  const nTr = n => n === 1 ? "ברמת גימור אחת" : n === 2 ? "בשתי רמות גימור" : `ב-${n} רמות גימור`;
-  const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${m.versionOf ? ` גרסה חדשה של ${esc(m.brand + " " + m.versionOf)}.` : ""}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
+  // up to ten in words, and a count of none is left out ("ו-0 גרסאות חדשות")
+  const NUM_F = ["", "אחת", "שתי", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע", "עשר"], fem = n => NUM_F[n] || String(n), masc = n => n === 2 ? "שני" : NUM_M[n] || String(n);
+  const nTr = n => n === 1 ? "ברמת גימור אחת" : `${pre("ב", fem(n))} רמות גימור`;
+  const said = (f, v, tail = ["", "", ""]) => { const l = [f ? (f === 1 ? "דגם חדש אחד" : `${masc(f)} דגמים חדשים`) : "", v ? (v === 1 ? `גרסה חדשה אחת${tail[0]}` : `${fem(v)} גרסאות חדשות${tail[1]}`) : ""].filter(Boolean); return (f + v === 1 ? (f ? "נמסר" : "נמסרה") : f + v ? "נמסרו" : "לא נמסר") + " לראשונה" + tail[2] + " " + (l.length > 1 ? `${l[0]} ${pre("ו", l[1])}` : l[0] || "אף דגם חדש"); };
+  const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${!m.versionOf ? "" : same(m) ? " גרסה נוספת של דגם שכבר נמכר." : ` גרסה חדשה של ${esc(pretty(called(m.brand, m.versionOf)))}.`}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
   rows = []; tag = "דגמים חדשים"; unit = "";
   title = `דגמים חדשים שנמסרו ברבעון ${qtxt}`;
   const star = fresh[0] || vers[0];
-  const countTxt = [fresh.length ? (fresh.length === 1 ? "דגם חדש אחד" : `${fresh.length} דגמים חדשים`) : "", vers.length ? (vers.length === 1 ? "גרסה חדשה אחת של דגם שכבר נמכר" : `${vers.length} גרסאות חדשות של דגמים שכבר נמכרים`) : ""].filter(Boolean).reduce((x, y) => x ? x + (/^\d/.test(y) ? " ו-" : " ו") + y : y, "");
-  lead = `${nm(star)} ${fresh[0] ? "הוא הדגם החדש" : "היא הגרסה החדשה"} עם הכי הרבה מסירות ברבעון ${qtxt}: ${fmt(star.units)} רכבים${star.importers.length ? `, ביבוא ${star.importers[0]}` : ""}. בסך הכול נמסרו לראשונה בישראל ${countTxt}.`;
-  const one = (n, o, m) => n === 1 ? o : n + " " + m, both = (f, v) => { const y = one(v, "גרסה חדשה אחת", "גרסאות חדשות"); return one(f, "דגם חדש אחד", "דגמים חדשים") + (/^\d/.test(y) ? " ו-" : " ו") + y; };
+  const countTxt = where => said(fresh.length, vers.length, [" של דגם שכבר נמכר", " של דגמים שכבר נמכרים", where]);
+  lead = `${nm(star)} ${fresh[0] ? "הוא הדגם החדש" : "היא הגרסה החדשה"} עם הכי הרבה מסירות ברבעון ${qtxt}: ${fmt(star.units)} רכבים${star.importers.length ? `, ביבוא ${star.importers[0]}` : ""}. בסך הכול ${countTxt(" בישראל")}.`;
   const cur = fresh.length + vers.length, pv = NM.prev, pvTot = pv ? pv.fresh + pv.vers : 0;
-  const cmpTxt = pv ? `${pv.label.replace(/^הרבעון/, "ברבעון")} נמסרו לראשונה ${both(pv.fresh, pv.vers)}, לעומת ${both(fresh.length, vers.length)} ברבעון הזה.` : "";
+  const cmpTxt = pv ? `${pv.label.replace(/^הרבעון/, "ברבעון")} ${said(pv.fresh, pv.vers)}. ברבעון הזה ${said(fresh.length, vers.length)}.` : "";
   const thin = pv && cur < pvTot;
-  tldr = [`ברבעון ${qtxt} נמסרו לראשונה ${countTxt}.`, `הבולט ביניהם: ${nm(star)}.`, "המחירים בכתבה הם מחירי מחירון, כפי שהיבואנים הצהירו עליהם, ולא מחירי עסקה."];
+  tldr = [`ברבעון ${qtxt} ${countTxt("")}.`, cur > 1 ? `הבולט ביניהם: ${nm(star)}.` : `${nm(star)}: ${fmt(star.units)} רכבים ברבעון.`, "המחירים בכתבה הם מחירי מחירון, כפי שהיבואנים הצהירו עליהם, ולא מחירי עסקה."];
   intro = `ברשימה דגמים שנמסרו מהם לפחות 25 רכבים ברבעון. לכל דגם מוצגות רמות הגימור, המנוע ומחיר המחירון, לפי מאגרי משרד התחבורה.`;
   listTitle = ""; listHtml = (fresh.length ? `<h2>דגמים חדשים</h2>${fresh.map(card).join("")}` : "") + (vers.length ? `<h2>גרסאות חדשות של דגמים שכבר נמכרים</h2>${vers.map(card).join("")}` : "");
   sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>"], ["לפני קנייה", `<p>את המחיר בפועל בודקים מול היבואנית או הסוכנות, ואת הרכב עצמו לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
@@ -120,8 +125,8 @@ if (TYPE === "recalls") {
   rows = offTop(S.models);
   const low = big.filter(m => m.offRel !== null && m.late && m.late.rate < 1).sort((a, b) => a.offRel - b.offRel)[0];
   // where the newer model years read otherwise than all of them together, a line under the list says it (offRate in model-versions.mjs)
-  const two = rows.filter(m => Math.abs(m.late.rate - m.offRel) >= .25), bb = n => /^[A-Za-z0-9]/.test(n) ? "ב-" + n : "ב" + n;
-  const said = two.map(m => `${bb(nameOf(m))} פי ${m.late.rate.toFixed(1)} ברכבים משנתון ${m.late.from} ואילך`), last = said.pop();
+  const two = rows.filter(m => Math.abs(m.late.rate - m.offRel) >= .25);
+  const said = two.map(m => `${pre("ב", nameOf(m))} פי ${m.late.rate.toFixed(1)} ברכבים משנתון ${m.late.from} ואילך`), last = said.pop();
   listNote = last ? `כשסופרים רק את השנתונים החדשים יותר, היחס שונה ${["", "בדגם אחד", "בשני דגמים", "בשלושה דגמים", "בארבעה דגמים"][two.length] || `ב-${two.length} דגמים`}: ${said.length ? said.join(", ") + ", ו" : ""}${last}.` : "";
   tag = "נתוני צי"; unit = "יחס לממוצע השנתון";
   // the page title (with " | לוחית") at most 60 characters, where Google cuts it: the headline gets 52. The full form when it fits, else
@@ -132,7 +137,7 @@ if (TYPE === "recalls") {
   // docs/magazine-writing-rules.md, section 8: no article when the list is the one already published; the caveat stands before the list
   const lastOff = posts.filter(p => /^offroad-/.test(p.slug)).sort(byNewest)[0];
   if (!process.env.PREVIEW && lastOff && JSON.stringify(lastOff.models || []) === JSON.stringify(rows.map(m => m.slug).sort())) { console.error("offroad: the same ten models as the last article, nothing new to publish"); process.exit(2); }
-  lead = `ב${nameOf(rows[0])} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה ב${label}. בקצה השני נמצא ${nameOf(low)}, עם פי ${low.offRel.toFixed(1)}.`;
+  lead = `${pre("ב", nameOf(rows[0]))} שיעור הרכבים שירדו מהכביש גבוה פי ${rows[0].offRel.toFixed(1)} מהממוצע ברכבים מאותם שנתונים, היחס הגבוה ברשימה, לפי מאגרי משרד התחבורה ב${label}. בקצה השני ${nameOf(low)}, פי ${low.offRel.toFixed(1)} מהממוצע.`;
   tldr = [`${nameOf(rows[0])} בראש הרשימה: פי ${rows[0].offRel.toFixed(1)} מהממוצע של רכבים מאותם שנתונים.`, "ההשוואה היא שנתון מול שנתון, כך שגיל הרכבים לא משפיע על היחס.", OFF_LIST];
   intro = "רכב שירד מהכביש הוא רכב שרישומו בוטל סופית. היחס משווה כמה רכבים מהדגם ירדו מהכביש לכמה היו יורדים אילו הדגם התנהג כמו הממוצע של הרכבים הפרטיים והמסחריים מאותם שנתונים. מוניות לא נספרות. יחס של 1.0 פירושו כמו הממוצע. הנתון אינו מדד לאמינות: הוא לא מסביר למה הרכבים ירדו, ומשקף גם החלטות של בעלים, של חברות ביטוח ושל משווקים.";
   sections = [["לפני קנייה", `<p>הנתון הוא על הדגם, ולא על רכב מסוים. לפני קנייה כדאי לבדוק את הרכב עצמו לפי מספר הרישוי ולוודא שהוא פעיל. <a href="${SITE}check/off-road/">בדיקה אם רכב ירד מהכביש</a>.</p>`]];
@@ -142,9 +147,8 @@ const fmtVal = m => TYPE === "recalls" ? m.rcPer.toFixed(0) : "פי " + m.offRel
 const val = m => TYPE === "recalls" ? m.rcPer : Number(m.offRel.toFixed(1)), max = rows.length ? val(rows[0]) : 1;   // the bar is as long as the figure beside it says
 
 // ---- the page: the shared magazine template (magazine-page.mjs)
-const url = `${SITE}magazine/${slug}/`, desc = lead.length <= 200 ? lead : lead.slice(0, 200).replace(/[^.:]*$/, "") || lead.slice(0, 200);
-const prPlain = t => esc(t).replace(/(\d+)%/g, "$1 אחוזים");
-const ldPlain = s => String(s).replace(/(\d+)%/g, "$1 אחוזים");   // the visible FAQ words (prPlain without the HTML escaping)
+const url = `${SITE}magazine/${slug}/`, desc = opening(lead, 200);
+const prPlain = t => percents(esc(t)), ldPlain = percents;   // ldPlain: the visible FAQ words, without the HTML escaping
 const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: ldPlain(q), acceptedAnswer: {"@type": "Answer", text: ldPlain(a)}}))};
 const bars = rows.map((m, i) => `<div class="rk"><i>${i + 1}</i><div><a href="${SITE}model/${m.slug}/">${esc(nameOf(m))}</a><span class="bar" style="width:${Math.max(4, Math.round(val(m) / max * 100))}%"></span></div><span>${fmtVal(m)}</span></div>`).join("");
 const body = `

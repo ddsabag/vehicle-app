@@ -2,6 +2,7 @@
 // Run on a GitHub runner (data.gov.il blocks some other networks). Writes out/market.json and prints a short summary.
 // A failed or short scan, or a big drop against the published market.json, writes nothing and exits 1 (SKIP_GATE=1 writes anyway).
 import fs from "node:fs";
+import {byMaker, byModel, modelNames, topModels} from "./market-intel.mjs";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const DELIV = "602ac32d-19c0-4b41-88e0-e3ce8a7e80b7", COUNTS = "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6", ACTIVE = "053cea08-09bc-40ec-8f7a-156f0677aff3";
 const WLTP = "142afde2-6228-49f9-8a29-9b6c3a0cbe40", IMPORT = "03adc637-b6fe-402b-9937-7c3d3afc9140", EVAREA = "07421a4e-5b12-4444-9173-5ca297b31f79";
@@ -59,6 +60,7 @@ if (process.argv.includes("--selftest")) {
     if (!screen.includes(`"${w}"`)) bad.push(`the market screen has no "${w}"`);
     if (!["בנזין", "דיזל", "חשמל", "חשמל/בנזין"].includes(OLD_FUEL[w])) bad.push(`"${w}" has no name that the installed app reads`);
   }
+  if (Object.keys(topModels(byModel({"יונדאי|KONA HYBRID": {202611: 935}, "יונדאי|KONA": {202611: 12}}, modelNames()))).join() !== "יונדאי|KONA") bad.push("two names of one model are two rows");
   if (codeOf({tozeret_cd: 5, degem_cd: 7, sug_degem: "M"}) === codeOf({tozeret_cd: 5, degem_cd: 7}, "P")) bad.push("a commercial model and a private one share a key");
   for (const b of bad) console.log("::error::market.mjs: " + b); console.log(bad.length ? "market selftest: failed" : "market selftest: ok"); process.exit(bad.length ? 1 : 0);
 }
@@ -102,8 +104,9 @@ out.drives = drives; out.driveCover = bodyAll ? driveHit / bodyAll : 0; console.
 // several (a Duster, an Aygo X, a Corolla) was summed in part
 { const ks = Object.keys(months).sort(), A = new Set(ks.slice(-12)), B = new Set(ks.slice(-24, -12)), s = (v, set) => Object.entries(v).reduce((a, [k, n]) => a + (set.has(k) ? n : 0), 0);
   out.d12 = Object.fromEntries(Object.entries(models).map(([k, v]) => [k, [s(v, A), s(v, B)]]).filter(([, [a, b]]) => a + b > 0)); }
-// keep the 150 biggest models
-out.models = Object.fromEntries(Object.entries(models).sort((a, b) => Object.values(b[1]).reduce((s, x) => s + x, 0) - Object.values(a[1]).reduce((s, x) => s + x, 0)).slice(0, 150));
+// the lists of the market screen and of the monthly article: one row for each model and each maker, as the app reads their names, and not for each name in the register
+// (market-intel.mjs). `d12` above stays by name: the model pages have a finer rule of their own
+out.makers = byMaker(makers); out.models = topModels(byModel(models, modelNames()));
 console.log("months", Object.keys(months).length, "makers", Object.keys(makers).length, "models", Object.keys(models).length);
 
 // 2. ownership and fuel of cars by production year (current registered owner type, a proxy for who bought)

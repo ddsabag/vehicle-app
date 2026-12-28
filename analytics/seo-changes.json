@@ -2,7 +2,7 @@
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
     "date": "2026-12-24",
-    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing), from model year 2000, and since 27.12 private and commercial cars alone (taxis, trucks and buses were counted among them); titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869 and, 27.12, a factual fix (exempt) on the 43 pages that hold no km figure at all: their title and description promised one"
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404, q5-19, x1-sdrive18i-143), so lists of related models changed; versions that the register writes as names of their own (CRUZE 1.6 LS, Q3 SPORTBACK) are counted on the page of the model (model-versions.mjs), and a page names the models it leaves out; the cars off the road are counted in full (those cancelled before 2016 were missing), from model year 2000, and since 27.12 private and commercial cars alone (taxis, trucks and buses were counted among them); titles unchanged since 2026-11-29 (PR 86), except grand-cherokee-869 and, 27.12, a factual fix (exempt) on the 43 pages that hold no km figure at all: their title and description promised one; 28.12, a factual fix (exempt): sixteen pages lose their link to November's monthly article, which does not speak of their model (the footer's list of models was read as the article's own)"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -60,6 +60,11 @@
       "date": "2026-12-27",
       "urls": "check/off-road, check/plate, check/settlements, check/recall, guide/buy-used-car, brand/*, model/*, magazine/recalls-2026-10, magazine/recalls-2026-11",
       "what": "factual fixes after the second count of 27.12: struck-off vehicles are counted as private and commercial cars alone, and every table says so; the makers' pages count every car of the maker (cars off the road, their share, the most common year, the figure against the average and open recalls came from the common models alone); the buying guide sends a car off a disabled parking badge to the ministry's online form and no longer to the licensing office, and gives the 60 minutes that an online transfer of ownership has and what several owners sign; the share pictures of two recall articles say 'cars with an open recall' like the articles; long numbers stay on one line. Titles, descriptions and internal links unchanged except as listed above."
+    },
+    {
+      "date": "2026-12-28",
+      "urls": "magazine/2026-09, magazine/2026-10, magazine/recalls-2026-10, magazine/recalls-2026-11, magazine/recalls-2026-12, model/*",
+      "what": "factual fixes: the monthly lists count a model under all its names (September: RAV4 816 and not 776; October: Sportage 777, RAV4 621 and fourth), and the leasing lines lose a ratio to the year before that said nothing of the model; an open recall stops the test and the licence only six months after the notice, and three articles left the six months out; the magazine card of every model page calls its link the last article and not the last issue; in the recalls of the model pages words that the register broke in two are joined. Titles, descriptions and internal links unchanged except as listed above."
     }
   ],
   "_legal": [
@@ -140,5 +145,9 @@
   "https://luchit.app/magazine/offroad-2026-11/": {
     "date": "2026-12-27",
     "what": "factual fix (exempt): the list was counted again without the taxis (one that is sold for private use gets a new number and its old one is struck off, so it stood here as a scrapped car), with the cars cancelled before 2016 and with the versions filed under names of their own. The title, the description, the hero figure, the share picture and the ten model links follow the new list (CRUZE at its head, C4 Spacetourer seventh; C5 Aircross, Astra and 5008 out, the last because its newer years are below the average), and one line tells of the correction"
+  },
+  "https://luchit.app/magazine/2026-11/": {
+    "date": "2026-12-28",
+    "what": "factual fix (exempt): the best-selling model of November is the Yaris Cross (981) and not the Kona Hybrid (947). The register files one model under several names, and each name was counted alone. Title, summary, list, one answer and the share picture follow; the description and the address are unchanged, and one line tells of the correction"
   }
 }
