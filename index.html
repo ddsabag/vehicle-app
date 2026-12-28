@@ -1294,12 +1294,13 @@ if (document.documentElement.classList.contains("no1st")) ["first", "firstRail"]
 <div class="sheet" id="homeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="homeTitle">
   <div class="sheet-in hs">
     <div class="sheet-head"><h2 id="homeTitle">לוחית במסך הבית</h2><button class="icon-btn" type="button" data-hs="x" aria-label="סגירה"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <p class="hs-lead">הרכב נשמר. כדי לפתוח את הרכבים שלכם בלחיצה אחת, בלי לחפש את הקישור:</p>
+    <p class="hs-lead">הרכב נשמר בדפדפן הזה. באייפון הדפדפן יכול למחוק שמירות של אתר שלא נפתח שבוע. כדי שהרכבים יישארו:</p>
     <ol class="hs-steps">
       <li><span>מקישים על <b class="hs-k"><svg class="i"><use href="#i-ios-share"/></svg>שיתוף</b> של ספארי. בגרסאות החדשות הוא בתפריט <b class="hs-k"><svg class="i"><use href="#i-more"/></svg></b></span></li>
       <li><span>בוחרים <b class="hs-k"><svg class="i"><use href="#i-add-sq"/></svg>הוספה למסך הבית</b></span></li>
+      <li><span>פותחים את לוחית מהאייקון הצהוב, ושומרים בה את הרכב פעם אחת</span></li>
     </ol>
-    <p class="note">מאותו רגע לוחית נפתחת מהאייקון הצהוב בלי סרגלי הדפדפן, והרכבים השמורים נבדקים פעם ביום, כשפותחים אותה. בלי התקנה ובלי App Store.</p>
+    <p class="note">לאייקון יש רשימה משלו, ומה ששמור בדפדפן לא עובר אליו לבד. כשפותחים אותו, הרכבים השמורים נבדקים פעם ביום. בלי התקנה ובלי App Store.</p>
     <button type="button" class="hs-ok" data-hs="ok">הבנתי</button>
   </div>
 </div>
@@ -4134,12 +4135,16 @@ const KEPT = window.AndroidApp ? "אצלכם, לא אצלנו" : "רק בדפד�
    the phone's backup. The cars, services and alerts come back from the person's Android backup, the documents do not yet; the site keeps it all
    in this browser only */
 const KEPT_FILE = window.AndroidApp ? "בטלפון הזה" : "בדפדפן הזה בלבד";
-const KEPT_LINE = window.AndroidApp ? "נשמר בטלפון הזה. רכבים, טיפולים והתראות חוזרים מהגיבוי של Android, אם הוא פועל בטלפון. מסמכים עדיין לא, אז כדאי לשמור עותק שלהם גם במקום אחר." : "נשמר בדפדפן הזה בלבד. ניקוי הדפדפן מוחק את התיק.";
 /* iPhone and iPad: there is no app for them, so nothing points them at Google Play */
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /* Facebook, Instagram, TikTok, Telegram... open links in their own browser, where intent:// links and App Links do not work and files cannot be downloaded */
 /* opened from the icon on the iPhone home screen: Safari without its bars. Its user agent has no "Safari/", so it is not an in-app browser */
 const IOS_HOME = IS_IOS && (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches);
+/* …and what may happen to a car's file there: an iPhone's browser may delete it after a week without a visit, the icon only when it is taken off (see homeSheetMaybe) */
+const KEPT_LINE = window.AndroidApp ? "נשמר בטלפון הזה. רכבים, טיפולים והתראות חוזרים מהגיבוי של Android, אם הוא פועל בטלפון. מסמכים עדיין לא, אז כדאי לשמור עותק שלהם גם במקום אחר."
+  : IOS_HOME ? "נשמר באייקון הזה בלבד. הסרת האייקון ממסך הבית עלולה למחוק את התיק."
+  : IS_IOS ? "נשמר בדפדפן הזה בלבד. באייפון הדפדפן יכול למחוק את התיק אם לוחית לא נפתחת שבוע, אז כדאי לשמור עותק של המסמכים גם במקום אחר."
+  : "נשמר בדפדפן הזה בלבד. ניקוי הדפדפן מוחק את התיק.";
 const IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Snapchat|TikTok|musical_ly|Bytedance|trill|ByteLocale|Telegram|LinkedInApp|Twitter|MicroMessenger|GSA\/|; wv\)/i.test(navigator.userAgent) || /\bLine\//.test(navigator.userAgent) || (IS_IOS && !/Safari\//.test(navigator.userAgent) && !IOS_HOME);
 /* A report someone sent (s= in the link, on the web). What the recipient needs: what was found, in a glance, and to check a car of their own
    (share-loop spec 7.11). One main action, a plate field in the bar; the calendar reminder stays beside it, and the app is offered only after
@@ -4710,7 +4715,7 @@ function docsCard(D){
     <div class="doc-add"><select class="inp" id="docCat" aria-label="סוג המסמך">${DOC_CATS.map(c => `<option>${c}</option>`).join("")}</select>
     <button type="button" class="link-btn" data-doc="add">${ico("plus")}הוספת מסמך או צילום</button></div>
     <input type="file" id="docFile" accept="image/*,application/pdf" multiple hidden>
-    <p class="note">המסמכים נשמרים רק ${HERE}, לא נשלחים לשום מקום ולא נכללים בדוחות ששיתפתם. ${window.AndroidApp ? "הם גם לא נכללים בגיבוי של הטלפון: אחרי מחיקת האפליקציה או מעבר לטלפון חדש הם לא יהיו שם" : "ניקוי נתוני הגלישה מוחק אותם, ובדפדפן או במכשיר אחר הם לא יופיעו"}, ולכן כדאי לשמור גם עותק במקום אחר.${PRO_LOCK && !isPro() ? ` בחינם עד ${FREE_DOCS} מסמכים לרכב.` : ""}</p>
+    <p class="note">המסמכים נשמרים רק ${HERE}, לא נשלחים לשום מקום ולא נכללים בדוחות ששיתפתם. ${window.AndroidApp ? "הם גם לא נכללים בגיבוי של הטלפון: אחרי מחיקת האפליקציה או מעבר לטלפון חדש הם לא יהיו שם" : `${IOS_HOME ? "הסרת האייקון ממסך הבית עלולה למחוק אותם" : IS_IOS ? "באייפון הדפדפן יכול למחוק אותם אם לוחית לא נפתחת שבוע" : "ניקוי נתוני הגלישה מוחק אותם"}, ובדפדפן או במכשיר אחר הם לא יופיעו`}, ולכן כדאי לשמור גם עותק במקום אחר.${PRO_LOCK && !isPro() ? ` בחינם עד ${FREE_DOCS} מסמכים לרכב.` : ""}</p>
     ${mh ? `<div class="doc-manual"><p style="margin:0"><b>ספר הרכב</b> להורדה נמצא באתר היבואן של ${esc(mh.name)}.</p><button type="button" class="link-btn" data-url="${mh.url}">לדף ההורדה באתר היבואן</button></div>` : ""}`, PT(`PRO · בלי הגבלה`));
 }
 async function fillDocs(){
@@ -7882,7 +7887,9 @@ document.addEventListener("submit", ev => {
 });
 document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("a.recv-app")) track("web_install_click", {via: "share"}); });
 /* iPhone in Safari: once, after a car is saved, how to put לוחית on the home screen. There is no app for iPhone; from the icon the site opens
-   without the browser's bars and checks the saved cars on opening (as "הרכבים שלי" says) */
+   without the browser's bars and checks the saved cars on opening (as "הרכבים שלי" says). The icon has a storage of its own (WebKit bug 181849: by design), so it
+   opens on an empty list: until 28.12.2026 the sheet promised "your cars in one tap". What makes it worth the trouble is the other half: Safari may delete what a
+   site keeps after seven days of browsing without a visit to it (webkit.org/blog/10218), and the icon is exempt */
 function homeSheetMaybe(){
   if (window.AndroidApp || !IS_IOS || IN_APP_BROWSER || IOS_HOME) return;
   try { if (localStorage.getItem("homeSheet")) return; localStorage.setItem("homeSheet", "1"); } catch { return; }
