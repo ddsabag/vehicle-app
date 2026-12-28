@@ -20,9 +20,11 @@ const site = { requestPath_notlike: "/live%" };
 const J = "datetimeMinute countryName userAgentOS userAgentBrowser deviceType refererHost";
 const home = { AND: [site, { requestPath: "/" }] }, rest = { AND: [site, { requestPath_neq: "/" }] };
 const z = (d, h) => new Date(Date.parse(d + "T00:00:00Z") + h * 36e5).toISOString().slice(0, 19) + "Z";
-// the other pages (models, checks, magazine and so on): 56 days, each by itself (the newest week is exact, the days before it are a sample of one in ten: every row there is one real page load)
-const dd = []; for (let t = Date.parse("2026-10-29T00:00:00Z"); t <= Date.parse("2026-12-24T00:00:00Z"); t += 864e5) dd.push(new Date(t).toISOString().slice(0, 10));
-let at = 0; await Promise.all([0, 1, 2].map(async () => { while (at < dd.length) { const d = dd[at++]; await part("rest" + d, async () => { let r = []; for (let i = 0; i < 3 && !r.length; i++) { if (i) await new Promise(x => setTimeout(x, 3000)); r = await ask(J + " requestPath", z(d, -2), z(d, 22), rest, 9000); } return r; }); } }));
+// 28.12: the pages that send no visit event (models, makers, checks, magazine): the last seven whole days and today so far, minute by minute, every row exact;
+// and the main page beside them, to see who went on to it. The page's path is the page's own name; no address and no plate is asked for.
+const dd = []; for (let t = Date.parse("2026-12-21T00:00:00Z"); t <= Date.parse("2026-12-28T00:00:00Z"); t += 864e5) dd.push(new Date(t).toISOString().slice(0, 10));
+const jobs = dd.flatMap(d => [["rest" + d, d, rest, J + " requestPath"], ["home" + d, d, home, J]]); let at = 0;
+await Promise.all([0, 1, 2].map(async () => { while (at < jobs.length) { const [k, d, f, dims] = jobs[at++]; await part(k, async () => { let r = []; for (let i = 0; i < 3 && !r.length; i++) { if (i) await new Promise(x => setTimeout(x, 3000)); r = await ask(dims, z(d, -2), z(d, 22), f, 9000); } return r; }); } }));
 const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv), enc = Buffer.concat([c.update(JSON.stringify(out)), c.final()]);
 const ek = crypto.publicEncrypt({ key: fs.readFileSync(".github/seo-data.pub.pem", "utf8"), padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, key);
 fs.mkdirSync("out", { recursive: true }); fs.writeFileSync("out/rum.enc.json", JSON.stringify({ v: 1, ek: ek.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: enc.toString("base64") }));
