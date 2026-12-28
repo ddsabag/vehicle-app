@@ -5644,11 +5644,18 @@ function modsCard(D){
   return `<p class="mods-sum">${sum}</p>` + (done.length ? facts(items.map(([k, x]) => [k, changed(x)])) : "");
 }
 
-/* service interval by maker: only rows with a stated source; anything else shows nothing */
+/* service interval by maker: only rows with a stated source; anything else shows nothing. on: the engine that the source speaks of. by: whose word it is, when it is not the importer's own.
+   Toyota's, Dacia's, the Qashqai's and the Vitara's were read again on 28.12.2026. The register writes a Land Cruiser in four ways: LAND CRUISER, LAND CRISER, LAND CRIUSER and CRUISER alone (never an FJ or an URBAN one) */
+const SV_HALF = /לנד ?קרוזר|LAND[ -]*CR(?:UI|I|IU)SER|^טויוטה \S+ CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i;
+const svEngine = (D, kinds, ccs) => { const dt = driveType(D), cc = num(specCc(D)); return !!dt && kinds.includes(dt.k) && (!ccs || ccs.includes(cc)); };
 const SERVICE_RULES = [
-  {re:/טויוטה/, except:/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i, km:15000, months:12, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
-  {re:/טויוטה/, only:/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i, km:10000, months:6, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
+  {re:/טויוטה/, except:SV_HALF, km:15000, months:12, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
+  {re:/טויוטה/, only:SV_HALF, km:10000, months:6, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
   {re:/סקודה|סיאט|פולקסווגן|פולקסוואגן|אאודי|קופרה|SKODA|SEAT|VOLKSWAGEN|AUDI|CUPRA/i, km:15000, months:12, src:"צ׳מפיון מוטורס (רכבי נוסעים)"},
+  {re:/דאצ.?יה|DACIA/i, on:D => !D.pubUse && svEngine(D, ["petrol", "diesel"]), km:20000, months:12, src:"אתר דאצ׳יה ישראל", url:"https://www.dacia.co.il/about-dacia/faq.html"},   // taxis and driving schools are told another interval there
+  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["petrol"], [1197]), km:20000, months:12, src:"auto.co.il, מדריך לקשקאי יד שנייה", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי אתר הרכב auto.co.il"},
+  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["diesel"], [1461, 1598]), km:30000, months:12, src:"auto.co.il, מדריך לקשקאי יד שנייה", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי אתר הרכב auto.co.il"},
+  {re:/סוזוקי/, only:/ויטא?רה|VITARA/i, except:/גרא?נד|GRAND/i, on:D => svEngine(D, ["petrol"], [1586]), km:20000, months:12, src:"autocom, ויטארה 2016-17", url:"https://www.autocom.co.il/%D7%A1%D7%95%D7%96%D7%95%D7%A7%D7%99-%D7%95%D7%99%D7%98%D7%90%D7%A8%D7%94-4x4-2016-17%E2%80%8F/", by:"לפי אתר הרכב autocom"},
 ];
 const isCommercial = D => /משא|מסחרי|אוטובוס|מונית|טנדר/.test(String(D.v.sug_rechev_nm || "")) && !/פרטי/.test(String(D.v.sug_rechev_nm || ""))
   || /TRANSPORTER|CADDY|CRAFTER|AMAROK|טרנספורטר|קאדי|קראפטר|אמארוק/i.test([D.v.kinuy_mishari, D.v.degem_nm].join(" "));
@@ -5701,15 +5708,18 @@ function serviceFromTable(D){
   if (!hit.length) { mw = full.filter(w => !SV_GENERIC.has(w)); hit = rows.filter(r => has(r, mw)); }
   if (!hit.length) return null;
   const dt = driveType(D), dk = dt ? (dt.k === "ev" ? "e" : dt.k === "hybrid" || dt.k === "phev" ? "h" : "i") : null;
-  const byDrive = hit.filter(r => r[2] === "" || r[2] === dk); if (byDrive.length) hit = byDrive;
+  let far = false;   // no row of this drive, or none of this engine: what is left is another version of the same name
+  const byDrive = hit.filter(r => r[2] === "" || r[2] === dk); if (byDrive.length) hit = byDrive; else far = true;
   const cc = num(specCc(D));
-  if (cc > 0) { const byCc = hit.filter(r => !r[3] || Math.abs(r[3] - cc) <= 60); if (byCc.length) hit = byCc; }
-  const set = new Map(hit.map(r => [r[4] + "|" + r[5], {km: r[4], months: r[5]}]));
-  return {opts: [...set.values()].sort((a, b) => a.km - b.km)};
+  if (cc > 0) { const byCc = hit.filter(r => !r[3] || Math.abs(r[3] - cc) <= 60); if (byCc.length) hit = byCc; else far = true; }
+  const set = new Map(hit.map(r => [r[4] + "|" + r[5], {km: r[4], months: r[5]}])), opts = [...set.values()].sort((a, b) => a.km - b.km), own = far && dk !== "e" ? rows.filter(r => r[2] !== "e") : [];
+  // another engine's interval is told no longer than the shortest one that this importer gives a car with an engine: an old petrol Juke was told the interval of the hybrid one (28.12.2026)
+  return {far, opts: own.length ? svHold(opts, {km: Math.min(...own.map(r => r[4])), months: Math.min(...own.map(r => r[5] || 99))}) : opts};
 }
+const svHold = (opts, lim) => !lim ? opts : [...new Map(opts.map(o => ({km: Math.min(o.km, lim.km), months: Math.min(o.months || 99, lim.months || 99)})).map(o => [o.km + "|" + o.months, {km: o.km, months: o.months === 99 ? 0 : o.months}])).values()].sort((a, b) => a.km - b.km);
 function serviceRule(D){
   const m = [D.v.tozeret_nm, D.v.kinuy_mishari, D.v.degem_nm, D.make].filter(x => !empty(x)).join(" ");
-  return SERVICE_RULES.find(r => r.re.test(m) && (!r.except || !r.except.test(m)) && (!r.only || r.only.test(m))) || null;
+  return SERVICE_RULES.find(r => r.re.test(m) && (!r.except || !r.except.test(m)) && (!r.only || r.only.test(m)) && (!r.on || r.on(D))) || null;
 }
 const svMonths = m => m === 12 ? "שנה" : m === 6 ? "חצי שנה" : m === 24 ? "שנתיים" : m + " חודשים";
 const svWhen = o => `כל ${fmtN(o.km)} ק״מ${o.months ? ` או ${svMonths(o.months)} (המוקדם מביניהם)` : ""}`;
@@ -5717,16 +5727,20 @@ const svWhen = o => `כל ${fmtN(o.km)} ק״מ${o.months ? ` או ${svMonths(o.m
    25.12.2026). svcTime: the months, when they come first; svcSlow: the sentence that then stands instead of the km */
 const svcTime = (D, info) => { const o = info && info.opts && info.opts.length === 1 ? info.opts[0] : null; return o && o.months && D.kmPerYear > 0 && D.kmPerYear * o.months / 12 < o.km ? o.months : 0; };
 const svEvery = m => m === 12 ? "פעם בשנה" : m === 6 ? "פעם בחצי שנה" : m === 24 ? "פעם בשנתיים" : `פעם ב-${m} חודשים`;
-const svcSlow = (D, m) => `טיפול ${svEvery(m)}, כי הרכב נוסע רק כ-${fmtN(D.kmPerYear)} ק״מ בשנה.`;
+const svcSlow = (D, m) => `טיפול ${svEvery(m)}, כי הרכב נוסע כ-${fmtN(D.kmPerYear)} ק״מ בשנה.`;
 // the importers publish the intervals of the models they sell now: of a car of 15 years and more its own book decides
 const svOld = D => { const a = new Date().getFullYear() - num(D.v.shnat_yitzur); return a >= 15 ? `זה המרווח לדגמים של היום. לרכב בן ${a} המדויק כתוב בספר הרכב.` : ""; };
+const SV_BY = "לפי היבואן";   // near (below): the number is not the importer's word on this very car, so the page sends to the car's own book
 function serviceInfo(D){
   if (D.kind === "model" || isCommercial(D) || D.primary && /^(heavy|inactive2)$/.test(D.primary.key)) return null;   // a car without a model code: the maker alone says nothing of its intervals
   const t = serviceFromTable(D);
   if (t && t.none) return {none: true};
-  if (t && t.opts && t.opts.length) return {opts: t.opts, src: "מרווחי הטיפול שמפרסמים היבואנים", url: ""};
-  const r = serviceRule(D);
-  return r ? {opts: [{km: r.km, months: r.months || 0}], src: r.src, url: r.url || ""} : null;
+  // a rule with a source of its own comes before a row of another engine, and the car's own row is told no longer than the rule: a Land Cruiser read a year in the app, where Toyota says half
+  const r = serviceRule(D), rule = r ? {opts: [{km: r.km, months: r.months || 0}], src: r.src, url: r.url || "", by: r.by || SV_BY, near: !!r.by} : null;
+  if (!t || !t.opts || !t.opts.length || t.far && rule) return rule;
+  if (t.far) return {opts: t.opts, src: "מרווחי הטיפול שהיבואן מפרסם לדגמים אחרים", url: "", by: "לפי דגמים אחרים של היבואן", near: true};
+  const opts = svHold(t.opts, r), same = opts.length === t.opts.length && opts.every((o, i) => o.km === t.opts[i].km && o.months === (t.opts[i].months || 0));
+  return same ? {opts: t.opts, src: "מרווחי הטיפול שמפרסמים היבואנים", url: "", by: SV_BY} : {...rule, opts};
 }
 // several versions of one model: "15,000 ק״מ או שנה, ובגרסה אחרת 30,000 ק״מ או שנתיים"
 const svList = o => o.map(svWhen).join(o.length === 2 ? ", ובגרסה אחרת " : "; ");
@@ -5765,6 +5779,9 @@ function svcSave(p, s){ const all = svcAll(); all[p] = s; try { localStorage.set
 const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + Math.round(n)); return x; };
 const dayDiff = (a, b) => Math.round((b - a) / 864e5);
+/* The day of the next service is the interval's months after the service that the owner logged, and nothing else: the owner of the app decided it on 8.10.2026 (19:06 UTC), after a day that was
+   worked out from the pace of driving came out wrong and confused people. Please do not bring the pace back, here or in svcDue. The km stand beside the day in words («או ב-… ק״מ אם תגיעו
+   קודם»), and when they are written already, svcOver says that the service is due now */
 function svcNext(s){
   const m = s.meta, periodic = s.log.filter(x => x.type === "טיפול תקופתי" || x.type === "שמן ומסננים");
   if (!m || !periodic.length) return null;
@@ -5775,6 +5792,19 @@ function svcNext(s){
   return {last, due: addDays(d0, (m.months || 12) * 30.44), dueKm: last.km > 0 ? last.km + m.km : null};
 }
 function svcDue(p){ if (!maintOk()) return null; const n = svcNext(svcOf(p)); return n && n.due ? ymdOf(n.due) : null; }
+/* the km of the next service are here already: the newest km that the owner wrote after that service, or the km of a test since (a reading of the service's own day counts too:
+   the form opens on today's date, so a service of half a year ago may stand under it). No pace and no guess, only a number that stands on the same page:
+   286,500 km stood in the car's file, and beside a service of 285,000 it said «בעוד 6 חודשים» (a fresh pair of eyes, 28.12.2026) */
+function svcOver(D, n){
+  if (!n || !n.dueKm) return null;
+  const from = String(n.last.d), t = toDate(D.v.mivchan_acharon_dt), at = t ? ymdOf(t) : "", reads = svcOf(D.plate).log.filter(x => x.km > 0 && x.id !== n.last.id && String(x.d) >= from).map(x => ({d: String(x.d), km: x.km}));
+  if (D.km > 0 && at > from) reads.push({d: at, km: D.km, test: 1});
+  const now = reads.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.km - a.km)[0];
+  return now && now.km >= n.dueKm ? now : null;
+}
+const svcOverSay = (o, n) => `${o.test ? "הק״מ בטסט האחרון" : "הק״מ שרשמתם"} (${fmtN(o.km)}) עברו את ${fmtN(n.dueKm)}: הגיע הזמן לטיפול. לפי הזמן: ${n.due.getMonth() + 1}/${n.due.getFullYear()}. אם כבר טיפלתם, רושמים את זה כאן.`;
+// what comes first, in one line. A service logged with no km has no km to name, so the interval's own km are said
+const svcHow = (n, o) => `${svMonths(o.months || 12)} אחרי הטיפול שרשמתם, או ${n.dueKm ? `ב-${fmtN(n.dueKm)}` : `אחרי ${fmtN(o.km)}`} ק״מ אם תגיעו קודם`;
 /* remember the car's interval and a km-per-day estimate, so the daily reminder check works without opening the car */
 function svcRemember(D, info){
   if (!maintOk() || !info || !info.opts || info.opts.length !== 1) return;
@@ -6199,10 +6229,11 @@ function fileNext(D, info, n, est){
   else if (!D.isCancelled && !docs.some(x => ["רישיון רכב", "טסט"].includes(x.cat))) go(never, "info", "טסט", "אין תאריך במאגר של משרד התחבורה. אפשר לצרף את הרישיון, והתאריך שלו יופיע כאן.", "", `data-cf="lic"`, PLUS);
   if (!maintOk()) go(never, "info", "הטיפול הבא", "זמין למנויי PRO", "", `data-act="proInfo"`);
   else if (n && n.due) {
-    const d = dayDiff(t0, n.due), o = info && info.opts && info.opts.length === 1 ? info.opts[0] : (svcOf(D.plate).meta || {}), on = covers("svc", "הטיפול", pushCovers(D, "service"), d), when = `${n.due.getMonth() + 1}/${n.due.getFullYear()}`;
-    const how = `${svMonths(o.months || 12)} אחרי הטיפול שרשמתם${n.dueKm ? `, או ב-${fmtN(n.dueKm)} ק״מ אם תגיעו קודם` : ""}`;
-    row(n.due.getTime(), d <= 30 ? "warn" : "ok", "הטיפול הבא", d < 0 ? `היה צפוי ב-${when}, ${svMonths(o.months || 12)} אחרי הטיפול שרשמתם. אם כבר טיפלתם, רושמים את זה כאן.` : `בערך ב-${when}: ${how}.`,
-      d < 0 ? stw("y", "עבר המועד") : stw(d <= 30 ? "y" : "n", inWord(d)), d < 0 ? `<button type="button" class="tl" data-cf="svc">${ico("wrench")}רישום טיפול</button>` : on ? "" : `<button type="button" class="tl" data-svc="cal">${ico("clock")}תזכורת ביומן</button>`);
+    const d = dayDiff(t0, n.due), o = info && info.opts && info.opts.length === 1 ? info.opts[0] : (svcOf(D.plate).meta || {}), over = d >= 0 && svcOver(D, n), on = !over && covers("svc", "הטיפול", pushCovers(D, "service"), d), when = `${n.due.getMonth() + 1}/${n.due.getFullYear()}`;
+    const log = `<button type="button" class="tl" data-cf="svc">${ico("wrench")}רישום טיפול</button>`;
+    if (over) row(t0.getTime(), "warn", "הטיפול הבא", svcOverSay(over, n), stw("y", "עכשיו"), log);
+    else row(n.due.getTime(), d <= 30 ? "warn" : "ok", "הטיפול הבא", d < 0 ? `היה צפוי ב-${when}, ${svMonths(o.months || 12)} אחרי הטיפול שרשמתם. אם כבר טיפלתם, רושמים את זה כאן.` : `בערך ב-${when}: ${svcHow(n, o)}.`,
+      d < 0 ? stw("y", "עבר המועד") : stw(d <= 30 ? "y" : "n", inWord(d)), d < 0 ? log : on ? "" : `<button type="button" class="tl" data-svc="cal">${ico("clock")}תזכורת ביומן</button>`);
   } else if (est) go(never, "info", "הטיפול הבא", `סביב ${fmtN(est)} ק״מ (הערכה)${svcPast(D, est) ? ", ו" + SVC_PAST : ""}. רושמים את הטיפול האחרון, ומקבלים גם תאריך.`, "", `data-cf="svc"`, PLUS);
   else if (svcTime(D, info)) go(never, "info", "הטיפול הבא", `${svcSlow(D, svcTime(D, info))} רושמים את הטיפול האחרון, ומקבלים גם תאריך.`, "", `data-cf="svc"`, PLUS);
   else if (!svcLast(D.plate)) go(never, "info", "טיפול", "עוד לא נרשם טיפול בתיק.", "", `data-cf="svc"`, PLUS);
@@ -6677,9 +6708,10 @@ function tabOverview(D){
     + (reportBuild ? "" : testTell(D) ? `<p class="cf-told">${ico("bell")}${testTell(D)}</p>` : calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : ""), "", testFig(D)));
   // the model's service interval (Dudu 7.12): the interval is the answer; the next-service estimate stays inside, marked as an estimate, because the
   // km at the last test can be a year old. The full card stays in the buy tab and the file.
-  { const si = serviceInfo(D); if (si && !si.none && maintOk() && !D.isCancelled) { const o = si.opts, n = svcNext(svcOf(D.plate)), es = n ? null : svcEst(D, si), slow = n ? 0 : svcTime(D, si), old = svOld(D);
+  { const si = serviceInfo(D); if (si && !si.none && maintOk() && !D.isCancelled) { const o = si.opts, n = svcNext(svcOf(D.plate)), es = n ? null : svcEst(D, si), slow = n ? 0 : svcTime(D, si), old = svOld(D) || (si.near ? "המדויק כתוב בספר הרכב." : "");
+    if (n) svcRemember(D, si);   // an interval that an older version kept wrong is put right for the phone's reminder too, once the car is opened
     more.push(moreRow("טיפול תקופתי", o.length === 1 ? `${fmtN(o[0].km)} ק״מ${o[0].months ? ` או ${svMonths(o[0].months)}` : ""}` : "תלוי בגרסה",
-      `<p>${esc(`${o.length === 1 ? (o[0].months ? "לפי היבואן, המוקדם מביניהם. " : "לפי היבואן. ") : `לפי היבואן: ${svList(o)}. `}${es ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול הבא הוא סביב ${fmtN(es)} ק״מ (הערכה)${svcPast(D, es) ? ", ו" + SVC_PAST : ""}. ` : slow ? svcSlow(D, slow) + " " : ""}${old ? old + " " : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`)}</p>`, ' data-svc="1"')); } }
+      `<p>${esc(`${si.by}${o.length > 1 ? ": " + svList(o) : o[0].months ? ", המוקדם מביניהם" : ""}. ${es ? `לפי הק״מ בטסט האחרון (${fmtN(D.km)}), הטיפול הבא הוא סביב ${fmtN(es)} ק״מ (הערכה)${svcPast(D, es) ? ", ו" + SVC_PAST : ""}. ` : slow ? svcSlow(D, slow) + " " : ""}${old ? old + " " : ""}${isMine(D) ? "את הטיפולים שעשיתם אפשר לרשום בתיק הרכב." : "כדאי לבקש מהמוכר את ספר הטיפולים ולבדוק שהטיפולים נעשו בזמן."}`)}</p>`, ' data-svc="1"')); } }
   { const mods = modsOf(v); more.push(moreRow("שינויים ברכב", mods && mods.length ? "נרשמו" : "לא נרשמו", modsCard(D))); }
   // a trailer tows nothing: no towing row, and no "no hook fitted" read as a missing part (deep audit 12/2026); neither does a car off the road, and no
   // register holds the towing limits of a two-wheeler
