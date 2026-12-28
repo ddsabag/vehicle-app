@@ -20,7 +20,8 @@ export function loadNormModel(html) {
 const firstWord = s => String(s || "").trim().split(/\s+/)[0];
 
 export function build(market, stats, normModel, now = new Date()) {
-  const key = (maker, model) => firstWord(maker) + "|" + normModel(model);
+  // the register writes some names both ways ("JAECOO 7 PHEV" and "JAECOO7 PHEV"): one key, or one car stands in both the "more" and the "fewer" list
+  const key = (maker, model) => firstWord(maker) + "|" + normModel(model).replace(/([A-Z]{2,}) (?=\d)/g, "$1");
   const months = Object.keys(market.months || {}).sort();
   const win = months.slice(-RECENT), prevWin = win.map(m => String(Number(m.slice(0, 4)) - 1) + m.slice(4));
   const sum = (o, ms) => ms.reduce((t, m) => t + (o[m] || 0), 0);
@@ -40,7 +41,7 @@ export function build(market, stats, normModel, now = new Date()) {
     if (d.now >= MIN_NOW && d.prev >= MIN_PREV_UP && rel >= UP && d.now / d.prev <= MAX_UP * mkRatio)
       add(k, {m: raw, r: +rel.toFixed(2), v: d.now, k: "supply_up", t: "נמסרו יותר רכבים חדשים מהדגם", h: "ייתכן שמחיר היד השנייה של הדגם הזה יהיה נמוך יותר", s: "יש יותר רכבים חדשים מהדגם מהרגיל, וזה עשוי להגדיל את ההיצע ביד שנייה. כדאי להשוות מחירים ולהתמקח.", x: `ב-${RECENT} החודשים האחרונים נמסרו ${d.now.toLocaleString("en")} רכבים חדשים מהדגם, פי ${(d.now / d.prev).toFixed(1)} מאשר באותם חודשים אשתקד (השוק כולו: פי ${mkRatio.toFixed(1)}). ייתכן שההיצע הגדול יעלה את הלחץ על מחירי היד השנייה של הדגם.`});
     else if (d.prev >= MIN_PREV_DOWN && rel <= DOWN && d.now >= MIN_DOWN * d.prev)
-      add(k, {m: raw, r: +rel.toFixed(2), v: d.now, k: "supply_down", t: "נמסרים פחות רכבים חדשים מהדגם", h: "ייתכן שהדגם הזה ישמור על מחירו ביד שנייה", s: "נמסרים ממנו פחות רכבים חדשים מהרגיל, כך שיש פחות רכבים כאלה בשוק. כדאי לא לצפות להנחה גדולה.", x: `ב-${RECENT} החודשים האחרונים נמסרו ${d.now.toLocaleString("en")} רכבים חדשים מהדגם, לעומת ${d.prev.toLocaleString("en")} באותם חודשים אשתקד. ייתכן שהיצע חדש נמוך יותר יתמוך במחירי היד השנייה, או שהדגם בדרך החוצה.`});
+      add(k, {m: raw, r: +rel.toFixed(2), v: d.now, k: "supply_down", t: "נמסרים פחות רכבים חדשים מהדגם", h: "ייתכן שהדגם הזה ישמור על מחירו ביד שנייה", s: "נמסרים ממנו פחות רכבים חדשים מהרגיל, כך שיש פחות רכבים כאלה בשוק. כדאי לא לצפות להנחה גדולה.", x: `ב-${RECENT} החודשים האחרונים נמסרו ${d.now.toLocaleString("en")} רכבים חדשים מהדגם, לעומת ${d.prev.toLocaleString("en")} באותם חודשים אשתקד. ייתכן שהיצע חדש נמוך יותר יתמוך במחירי היד השנייה.`});
   }
 
   // 2. fleet wave: cars of the cohort that is about to finish a typical 3-year contract and are still held by leasing or rental companies,

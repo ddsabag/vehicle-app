@@ -21,7 +21,7 @@ const dmy = d => String(d).slice(0, 10).split("-").reverse().join(".");
 export const ABOUT_URL = SITE + "magazine/about/";
 export const AUTHOR = {"@type": "Organization", name: "מערכת לוחית", url: ABOUT_URL};
 export const PUBLISHER = {"@type": "Organization", name: "לוחית", url: SITE, logo: {"@type": "ImageObject", url: SITE + "icon-512.png"}};
-const ABOUT_UPDATED = "2026-11-29";   // the about page's own "updated" date: change it with its text
+const ABOUT_UPDATED = "2026-12-24";   // the about page's own "updated" date: change it with its text
 
 // the sections of the magazine home, in their order there; an article's section comes from its slug unless posts.json names one
 export const SECTIONS = [
@@ -29,7 +29,7 @@ export const SECTIONS = [
   {id: "launch", name: "השקות", home: "השקות", kind: "launch"},
   {id: "after-launch", name: "מה קרה אחרי ההשקה", home: "מה קרה אחרי ההשקה", kind: "launch"},
   {id: "recalls", name: "ריקולים", home: "ריקולים", kind: "guide"},
-  {id: "offroad", name: "שטח", home: "שטח (רבעוני)", kind: "guide"},
+  {id: "offroad", name: "ירדו מהכביש", home: "ירדו מהכביש (רבעוני)", kind: "guide"},
   {id: "guide", name: "מדריך קונים", home: "מדריך קונים", kind: "guide"}
 ];
 export const sectionOf = p => {
@@ -219,7 +219,7 @@ export function about() {
 <h2>מי כותב</h2><p>הכתבות מתפרסמות בשם <b>מערכת לוחית</b>. העורך הוא דודו.</p>
 <h2>איך נכתבות הכתבות</h2><p>הכתבות מבוססות על המאגרים הרשמיים של משרד התחבורה ועל ההודעות הרשמיות של היצרנים והיבואנים. בכתיבתן אנחנו נעזרים בכלים אוטומטיים, וכל מספר נבדק מול המקור לפני הפרסום. בסוף כל כתבה מופיעה שורת מקור.</p>
 <h2>תיקונים</h2><p>כשמתגלה טעות בכתבה, מתקנים אותה ומוסיפים בראש הכתבה שורת "עודכן" גלויה עם תאריך התיקון. אפשר לדווח על טעות בכתובת <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
-<h2>תוכן ממומן</h2><p>כתבה ממומנת מסומנת בראשה "בשיתוף" ושם הגוף המממן. הסימון מופיע רק על כתבות ממומנות. כתבות הנתונים (שוק חודשי, ריקולים, שטח והשקות בנתונים) אינן ממומנות אף פעם.</p>
+<h2>תוכן ממומן</h2><p>כרגע אין במגזין כתבות ממומנות. אם תהיה כתבה כזו, היא תסומן בראשה במילה "פרסומת" ובשם הגוף המממן. כתבות הנתונים (שוק חודשי, ריקולים, שטח והשקות בנתונים) אינן ממומנות אף פעם.</p>
 <h2>יצירת קשר</h2><p>שאלות, הערות והצעות לכתבות: <a href="mailto:support@luchit.app">support@luchit.app</a>.</p>
 <p class="muted">לוחית אינה קשורה למשרד התחבורה. עודכן לאחרונה: <time datetime="${ABOUT_UPDATED}">${dmy(ABOUT_UPDATED)}</time>.</p>
 <p><a href="${SITE}magazine/">לכל הכתבות במגזין</a></p>${foot}`;
@@ -260,6 +260,6 @@ export function rebuildAll({sitemap = []} = {}) {
   fs.mkdirSync("magazine/about", {recursive: true}); fs.writeFileSync("magazine/about/index.html", about());
   fs.writeFileSync("magazine/feed.json", JSON.stringify(feed(posts), null, 1) + "\n");
   if (!fs.existsSync("magazine/images-ledger.json")) fs.writeFileSync("magazine/images-ledger.json", JSON.stringify({_about: "Every image shown on a magazine page, with its licence: {url, page, date, terms, credit, alt, width, height, thumb?}. magazine-page.mjs shows the entry whose page is the article's url; seo-check refuses an <img> on an article that is not listed here.", images: []}, null, 1) + "\n");
-  sitemapSet([[SITE + "magazine/", posts[0] && posts[0].date], [ABOUT_URL, ABOUT_UPDATED], ...sitemap]);
+  sitemapSet([[SITE + "magazine/", posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), "")], [ABOUT_URL, ABOUT_UPDATED], ...sitemap, ...posts.filter(p => p.updated).map(p => [`${SITE}magazine/${p.slug}/`, p.updated])]);
   return n;
 }

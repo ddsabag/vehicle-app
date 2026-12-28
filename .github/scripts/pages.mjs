@@ -6,9 +6,11 @@ import {themeCss, fontFaces} from "./brand.mjs";
 // design review 20.12 rec 4: the colours and extra font weights come from brand.mjs (product), so every generator uses the home page's values
 const THEME = themeCss(), FACES = fontFaces({only: ["Assistant 800", "IBM Plex Mono 600"]});
 import {brandLabel, BRAND_ALT} from "./brands.mjs";
-import {buildLanding, brandPage} from "./landing.mjs";
+import {buildLanding, brandPage, stlUnique, stlYearsFor} from "./landing.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
 import {factsHash} from "./model-answers.mjs";
+import {datesBefore, datesAfter} from "./page-dates.mjs";
+const DATES = datesBefore();   // before the first page is written
 const N = Number(process.argv[2]) || 200, SITE = "https://luchit.app/";
 // how far the ministry's per-car recall list reaches (catalog-data meta.json recHz.d), shown with the open-recall rate
 const REC_HZ = (() => { try { const d = JSON.parse(fs.readFileSync((process.env.CAT_DIR || "cat-data") + "/meta.json", "utf8")).recHz?.d; return d ? String(d).slice(0, 10).split("-").reverse().join(".") : ""; } catch { return ""; } })();
@@ -34,11 +36,12 @@ const HEBN = Object.fromEntries(Object.entries(HEB).map(([k, v]) => [hebKey(norm
 const num = x => { const n = parseFloat(x); return isNaN(n) ? 0 : n; };
 const normS = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
 const stlCompile = new Function("num", fs.readFileSync("index.html", "utf8").match(/\/\* stl-compile \*\/([\s\S]*?)\/\* \/stl-compile \*\//)[1] + "\nreturn stlCompile;")(num);
-const SETTLEMENTS = JSON.parse(fs.readFileSync("settlements.json", "utf8")).items.map(stlCompile).filter(Boolean);
+const STL = JSON.parse(fs.readFileSync("settlements.json", "utf8")), SETTLEMENTS = STL.items.map(stlCompile).filter(Boolean);
+const STL_CHECKED = /^\d{4}-\d\d-\d\d$/.test(STL.checked || STL.updated || "") ? (STL.checked || STL.updated).split("-").reverse().map((x, i) => i < 2 ? String(+x) : x).join(".") : "";   // the last day the list was checked against the importers' notices
 const VARIANTS = [{}, {tzeva_rechev: "לבן"}, {sug_delek_nm: "בנזין", nefach_manoa: 1500}, {sug_delek_nm: "דיזל", nefach_manoa: 2000}, {sug_delek_nm: "היברידי", ramat_gimur: "HYBRID", nefach_manoa: 1500}, {sug_delek_nm: "חשמל"}];
 const stlFor = (make, model, years) => {
   const x = {mk: normS(make), md: normS(model)}, now = new Date();
-  return SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (s.md ? s.md.test(x.md) : s.y) && years.some(y => (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || VARIANTS.some(v => { try { return s.ok(v, y, x); } catch { return false; } }))));
+  return stlUnique(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now) && s.mk.test(x.mk) && (s.md ? s.md.test(x.md) : s.y) && years.some(y => (!s.y || y >= s.y[0] && y <= s.y[1]) && (!s.ok || VARIANTS.some(v => { try { return s.ok(v, y, x); } catch { return false; } })))));
 };
 const slugBase = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "model";
 // a merged model keeps the URL Google already indexed (.github/model-slug-keep.json), not the bigger code's
@@ -48,7 +51,10 @@ const LATIN_BRAND = {"טויוטה": "TOYOTA", "מזדה": "MAZDA"};
 // when the registry lists one model both with and without that prefix ("MAZDA CX-5" and "CX-5"), the two are one page:
 // it takes the bare name, unless model-slug-keep.json lists the prefixed slug base ("mazda-cx3"), so the indexed URL stays
 const twinKeys = new Set(Object.entries(ms.m).map(([key, v]) => makerName(v.name) + "|" + normModel(key.split("|")[1])));
-const foldModel = (make, model) => { const lat = LATIN_BRAND[brandLabel(make)]; if (!lat) return model;
+// one car that the registry writes in two ways (a typing slip, "NEW", a trim): one page under the usual name, with the cars of both spellings
+const SAME_CAR = {"קיה|PICANT0": "PICANTO", "טויוטה|LAND CRISER": "LAND CRUISER", "סקודה|NEW OCTAVIA": "OCTAVIA", "סקודה|NEW SUPERB": "SUPERB", "סקודה|NEW YETI": "YETI",
+  "שברולט|SPARK LS": "SPARK", "סובארו|IMPREZA NEW": "IMPREZA", "BYD|BYD SEAL U": "SEAL U", "סוזוקי|CROSSOVER": "SX4 CROSSOVER"};
+const foldModel = (make, model) => { const same = SAME_CAR[brandLabel(make) + "|" + model]; if (same) return same; const lat = LATIN_BRAND[brandLabel(make)]; if (!lat) return model;
   const bare = model.startsWith(lat + " ") ? model.slice(lat.length + 1) : model, pre = lat + " " + bare;
   if (!twinKeys.has(make + "|" + bare) || !twinKeys.has(make + "|" + pre)) return model;
   return KEEP[slugBase(pre)] ? pre : bare; };
@@ -82,6 +88,9 @@ const brandPath = l => brandPage(l, models.filter(o => o.label === l).length);  
 const withBrand = m => { const d = String(m.disp), D = d.toUpperCase(), L = String(m.label).toUpperCase(), lat = LATIN_BRAND[m.label];
   if (D.startsWith(L + " ") || new RegExp("^" + L.replace(/[^A-Z0-9]/g, "") + "\\d").test(D) && /^[A-Z0-9]+$/.test(L)) return d;   // no "BYD BYD ATTO 2", "MG MG3", "JAECOO JAECOO7"
   return lat && D.startsWith(lat + " ") ? `${m.label} ${d.slice(lat.length + 1)}` : `${m.label} ${d}`; };   // "מזדה CX-30", not "מזדה MAZDA CX-30"   // no "BYD BYD ATTO 2"   // display name; m.make stays the registry spelling for matching
+// typical km comes from the yearly test, and a new private car has its first test only three years after it goes on the road. In the years after that a
+// cohort's readings are of the few cars tested early (leasing, hire, driving schools), so a page shows km up to the model year that is past its first test
+const KM_MAX = (() => { const d = new Date(`${String(ms.updated || new Date().toISOString()).slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 42); return d.getUTCFullYear(); })();
 // national yardsticks per vintage from every model (not only the pages built): off-road share, typical km, ownership records
 const NAT = {};
 for (const e of g.values()) for (const [yr, t] of Object.entries(e.y)) {
@@ -142,7 +151,7 @@ let ANSWERS = {}; try { ANSWERS = JSON.parse(fs.readFileSync("model-answers.json
 const factsOut = {}; let answerPages = 0;
 for (const m of models) {
   const years = Object.keys(m.y).sort();
-  const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn ? t.kmw / t.kmn : null, ow: t.own ? t.ow / t.own : null}; });
+  const rows = years.map(yr => { const t = m.y[yr]; return {yr, act: t.act, off: t.off, km: t.kmn && Number(yr) <= KM_MAX ? t.kmw / t.kmn : null, ow: t.own ? t.ow / t.own : null}; });
   const act = rows.reduce((s, r) => s + r.act, 0), off = rows.reduce((s, r) => s + r.off, 0);
   const cr = cat.rows.filter(r => m.names.has(normModel(r[1])) && r[0].split(" ")[0] === m.make.split(" ")[0]);
   const bodies = [...new Set(cr.map(r => r[5]).filter(Boolean))];
@@ -162,6 +171,7 @@ for (const m of models) {
   let d12 = 0, p12 = 0; if (dv && lastKey) { d12 = sumRange(dv, ymAdd(lastKey, -11), lastKey); p12 = sumRange(dv, ymAdd(lastKey, -23), ymAdd(lastKey, -12)); }
   const prs = cr.filter(r => r[4] > 0 && r[3] >= Number(hi) - 1).map(r => r[4]);
   const kmRows = rows.filter(r => r.km), kmRef = kmRows.filter(r => Number(r.yr) <= 2021).pop() || kmRows[0];
+  const hasKm = kmRows.length > 0, hasOw = rows.some(r => r.ow);   // a page with no km figure at all has no km column, and the same for ownership records
   const peakRow = rows.reduce((a, b) => b.act > a.act ? b : a);
   const facts = [
     `<b>${fmt(act)}</b> רכבים פעילים ו-<b>${fmt(off)}</b> שירדו מהכביש (${offPct.toFixed(1)}% מכל מה שנרשם) ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr} עם ${fmt(peakRow.act)} רכבים.`,
@@ -195,21 +205,23 @@ for (const m of models) {
   if (recalls) recallPages++;
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2><p>${sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`).join(" · ")}</p>` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;
   const ld = {"@context": "https://schema.org", "@graph": [
-    {"@type": "Dataset", name: `${name}: רכבים פעילים, ק״מ וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", "ק״מ טיפוסי בטסט האחרון", "רשומות בעלות לרכב"]},
+    {"@type": "Dataset", name: `${name}: רכבים פעילים${hasKm ? ", ק״מ" : ""} וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", ...(hasKm ? ["ק״מ טיפוסי בטסט האחרון"] : []), ...(hasOw ? ["רשומות בעלות לרכב"] : [])]},
     {"@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "כל הדגמים", item: SITE + "model/"}, {"@type": "ListItem", position: 3, name}]},
     {"@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({"@type": "Question", name: q, acceptedAnswer: {"@type": "Answer", text: a}}))}]};
   const peak = rows.reduce((a, b) => b.act > a.act ? b : a);
   const rcM = recalls.match(/פרסם (\d+) ריקולים|פרסם ריקול אחד/), rcFirst = (recalls.match(/הראשון פורסם ב-(\d{4})/) || [])[1];
   const tiles = mbTiles([[fmt(act), "רכבים פעילים", yrs], [peak.yr, "השנתון הנפוץ", `${fmt(peak.act)} רכבים`],
     rcM ? [rcM[1] || "1", "ריקולים שפורסמו", rcFirst ? `לדגם, מ-${rcFirst}` : "לדגם"] : null, [offPct.toFixed(1) + "%", "ירדו מהכביש", "מכל מה שנרשם"]]);
-  const yearTable = mbMore(`<div class="wrap"><table><thead><tr><th>שנתון</th><th class="n">פעילים</th><th class="n">ירדו מהכביש</th><th class="n">ק״מ טיפוסי</th><th class="n">רשומות בעלות לרכב</th></tr></thead><tbody>
-${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act)}</td><td class="n">${fmt(r.off)}</td><td class="n">${r.km ? fmt(r.km) : "–"}</td><td class="n">${r.ow ? r.ow.toFixed(1) : "–"}</td></tr>`).join("\n")}
+  const yearTable = mbMore(`<div class="wrap"><table><thead><tr><th>שנתון</th><th class="n">פעילים</th><th class="n">ירדו מהכביש</th>${hasKm ? `<th class="n">ק״מ טיפוסי</th>` : ""}${hasOw ? `<th class="n">רשומות בעלות לרכב</th>` : ""}</tr></thead><tbody>
+${rows.slice().reverse().map(r => `<tr><td>${r.yr}</td><td class="n">${fmt(r.act)}</td><td class="n">${fmt(r.off)}</td>${hasKm ? `<td class="n">${r.km ? fmt(r.km) : "–"}</td>` : ""}${hasOw ? `<td class="n">${r.ow ? r.ow.toFixed(1) : "–"}</td>` : ""}</tr>`).join("\n")}
 </tbody></table></div>`, rows.length, "השנתונים");
+  // the ministry's test register and its ownership log both start with cars of 2017, so older rows are empty by design
+  const from2017 = !(hasKm || hasOw) || Number(lo) >= 2017 ? "" : `${hasKm && hasOw ? "ק״מ ורשומות בעלות מתפרסמים" : hasKm ? "הק״מ מתפרסם" : "רשומות הבעלות מתפרסמות"} במאגרי משרד התחבורה רק לרכבים משנת 2017 ואילך. `;
   const body = `${head(title, desc, url).replace("</style>", MB_CSS + "</style>")}<p class="muted"><a href="${SITE}">לוחית</a> › <a href="${SITE}model/">כל הדגמים</a> › ${brandPath(m.label) ? `<a href="${SITE}${brandPath(m.label)}">${esc(m.label)}</a>` : esc(m.label)}</p><h1>${esc(name)}</h1>
 <p>לפי מאגרי משרד התחבורה יש בישראל כ-${fmt(act)} רכבים פעילים מדגם ${esc(name)}${esc(alt)} ${yrs}.${bodies.length ? ` סוגי מרכב בקטלוג: ${bodies.map(esc).join(", ")}.` : ""} השנתון הנפוץ ביותר הוא ${peak.yr} (${fmt(peak.act)} רכבים).</p>
 ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר רישוי`})}
-<h2>רכבים פעילים וקילומטראז׳ לפי שנתון</h2>${yearTable}<p class="muted">הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.${MOD ? ` הנתונים עודכנו ב-${MOD.split("-").reverse().join(".")}.` : ""}</p>
-${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות נכון ל-10/2026. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span><p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
+<h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים. " : ""}סה״כ ירדו מהכביש ${fmt(off)} רכבים מהדגם בשנתונים האלה.${MOD ? ` הנתונים עודכנו ב-${MOD.split("-").reverse().join(".")}.` : ""}</p>
+${extra}${extra2}${stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. אם הסדר חל על רכב מסוים תלוי בשנתון, בגרסה ולפעמים במספר שלדה, והרשימה אינה מקיפה ואינה ייעוץ משפטי. לבדיקה לפי מספר רישוי השתמשו באפליקציה.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : ""}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ריקול פתוח, תוקף טסט, קילומטראז׳ לאורך השנים והיסטוריית בעלויות, והשוו למחיר ביד שנייה.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
   fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; slugMap[m.make + "|" + m.model] = m.slug;
@@ -308,7 +320,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["האם בדיקה לפי מספר רישוי מחליפה בדיקה במכון?", "לא. היא מראה מה רשום במאגרים הממשלתיים, אבל לא מצב מכני, תאונות או טיפולים. מומלץ להשלים בבדיקה במכון בדיקה עצמאי."],
     ["מה ההבדל בין שעבוד למשכון?", "שעבוד נרשם במשרד הרישוי ומופיע ברישיון הרכב. משכון נרשם במרשם המשכונות של רשות התאגידים. בנק או חברת מימון רושמים לרוב את שניהם, ולכן בודקים את שני המקומות."],
     ["האם ריקול פתוח אומר שאסור לקנות?", "לא בהכרח. היבואן מבצע את התיקון בדרך כלל ללא עלות. ריקול שלא בוצע תוך שישה חודשים מההודעה מונע חידוש רישיון והעברת בעלות, ולכן כדאי לבקש מהמוכר לבצע אותו לפני העסקה או להתחשב בכך במחיר."],
-    ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "משרד התחבורה מפרסם לכל רכב את רשומות הבעלות שלו ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי."],
+    ["איך יודעים אם הרכב היה בהשכרה או בליסינג?", "לרכבים שעלו לכביש מינואר 2017 משרד התחבורה מפרסם את רשומות הבעלות ואת סוג כל בעלות: פרטי, ליסינג, השכרה או סוחר. בלוחית רואים אותן בבדיקה לפי מספר רישוי. לרכב ישן יותר מפורסם רק סוג הבעלות הנוכחי, ולכן שואלים את המוכר ומבקשים מסמכים."],
     ["אפשר להעביר בעלות על רכב באינטרנט?", "כן, באזור האישי ב-gov.il, כשהמוכר והקונה מחוברים בו בזמן. אפשר גם בסניף הדואר."],
     ["מתי משלמים על רכב יד שנייה?", "רק במעמד העברת הבעלות, אחרי שפעלתם לפי השלבים: טסט בתוקף, ריקול שטופל, הסרת שעבוד ושאר הסדרים."]
   ];
@@ -334,11 +346,12 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
   fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
   urls.push(url); lastmod[url] = UPDATED;
 }
-buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, urls, lastmod, MOD, slugOf, MB_CSS, mbTiles, mbMore});
+buildLanding({SITE, head, foot, esc, fmt, models, g, NAT, SETTLEMENTS, STL_CHECKED, REC_HZ, KM_MAX, urls, lastmod, MOD, slugOf, MB_CSS, mbTiles, mbMore});
 // the monthly magazine (magazine.mjs) keeps its own pages; keep them in the sitemap
-try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.date; if (posts[0] && posts[0].date) lastmod[SITE + "magazine/"] = posts[0].date; } catch {}
+try { const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")); urls.push(SITE + "magazine/", ...posts.map(p => `${SITE}magazine/${p.slug}/`)); for (const p of posts) if (p.date) lastmod[`${SITE}magazine/${p.slug}/`] = p.updated || p.date; const newest = posts.reduce((d, p) => [d, p.date || "", p.updated || ""].sort().pop(), ""); if (newest) lastmod[SITE + "magazine/"] = newest; } catch {}
 // the magazine's about page (magazine-page.mjs), with the date on its "updated" line
 try { const ab = fs.readFileSync("magazine/about/index.html", "utf8"), d = (ab.match(/עודכן לאחרונה: <time datetime="(\d{4}-\d\d-\d\d)"/) || [])[1]; urls.push(SITE + "magazine/about/"); if (d) lastmod[SITE + "magazine/about/"] = d; } catch {}
+Object.assign(lastmod, datesAfter(DATES, urls.filter(u => !u.startsWith(SITE + "magazine/"))));   // the magazine has its own dates (posts.json)
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);

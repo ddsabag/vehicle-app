@@ -219,9 +219,8 @@ const prPlain = t => esc(t).replace(/(?<![\d.])1%/g, "אחוז אחד").replace(
 const pctHe = n => +n === 1 ? "אחוז אחד" : `${n} אחוזים`;
 // the closing line: what the magazine will follow once the first deliveries are in the registers. The piece carries no table: the monthly
 // figures, the recall rates and the multi-year shares belong to the data articles and the model pages (docs/magazine-writing-rules.md, section 5)
-export function dataHtml(row, d) {
-  const c = d.competitors;
-  return `<h2>מה נבדוק בהמשך</h2><p>כשהמסירות הראשונות יירשמו במאגרי משרד התחבורה, נעדכן כמה רכבי ${esc(row.model)} עלו לכביש${c.length ? ` ואיך הם עומדים מול ${c.map(x => esc(x.name)).join(" ו")}` : ""}.</p>`;
+export function dataHtml() {   // only what happens by itself: no promise of a return to this article
+  return `<h2>מה נבדוק בהמשך</h2><p>כשהמסירות הראשונות יירשמו במאגרי משרד התחבורה, הן ייכללו בסיכום החודשי של שוק הרכב במגזין. כשיהיו מספיק רכבים מהדגם על הכביש, ייפתח לו גם עמוד נתונים.</p>`;
 }
 // the competitors' names in Claude's paragraph link to their model pages (the first mention of each)
 const linked = (htmlText, d) => d.competitors.reduce((h, c) => c.slug && h.includes(esc(c.name)) ? h.replace(esc(c.name), `<a href="${SITE}model/${c.slug}/">${esc(c.name)}</a>`) : h, htmlText);

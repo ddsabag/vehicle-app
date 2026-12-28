@@ -1,8 +1,8 @@
 {
   "_about": "SEO change ledger: URL (or URL prefix ending in *) -> last date its title, meta description or internal links changed. Do not change the same URL again within 21 days, except for factual errors, broken links, legal/privacy fixes and brand-new pages.",
   "https://luchit.app/model/*": {
-    "date": "2026-11-29",
-    "what": "titles over 65 chars shortened to fit 60 (PR 86); Mazda CX-5/CX-30 merged into cx5-588/cx30-588, CX-3 and C-HR folded in (old URLs redirect); rebuild c647248"
+    "date": "2026-12-24",
+    "what": "factual fix: models the register writes in two ways are counted and shown as one (new-octavia-676, new-superb-676, picant0-885 and crossover-299 now redirect; new pages a3-sportback-19, kuga-734, lexus-nx350h-404), so lists of related models changed; titles unchanged since 2026-11-29 (PR 86)"
   },
   "https://luchit.app/model/": {
     "date": "2026-10-15",
@@ -45,6 +45,11 @@
       "date": "2026-10-19",
       "urls": "https://luchit.app/model/*",
       "what": "133 model pages: new body section 'ריקולים שפורסמו ל<model>' (the ministry's recall list matched by the app's matcher, text only, no links), inserted after the facts list; titles, descriptions and internal links unchanged. pages.mjs builds it from the catalog-data branch (model-recalls.mjs). Measure: crawled-not-indexed model pages (141 on 2026-10-19) and model-page impressions over 3-4 weeks."
+    },
+    {
+      "date": "2026-12-24",
+      "urls": "check/test, check/license-fee, check/settlements, check/recall, check/value, check/owners, guide, brand/*, model/*, ten magazine articles",
+      "what": "factual fixes after the full check of 24.12: current test price and who needs a test when; the licence fee's year columns by age (they move every 1 January); models and years on every settlement, an end date only where one was published; typical km only for years that had a regular test; ownership records only for cars of 2017 and later; 'cars with an open recall' instead of 'recalls'; corrected articles carry a visible note. Titles and links unchanged except as listed above."
     }
   ],
   "_legal": [
@@ -85,5 +90,9 @@
   "https://luchit.app/check/settlements/": {
     "date": "2026-12-06",
     "what": "meta description: counts approved settlements and the pending ones separately (factual fix, PR 118)"
+  },
+  "https://luchit.app/magazine/fuel-2026/": {
+    "date": "2026-12-24",
+    "what": "factual fix: title, description and text now say plug-in; the first version called these cars hybrids"
   }
 }

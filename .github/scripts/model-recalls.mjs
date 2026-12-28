@@ -57,8 +57,9 @@ export function recallsFor({cds, names, lo, hi, make = "", models = null}, M, re
     for (const n of names) for (const r of M.match(rows, {kinuy_mishari: n, degem_nm: "", shnat_yitzur: "", tozeret_nm: make}, models)) {
       const from = recallYear(r.BUILD_BEGIN_A), to = recallYear(r.BUILD_END_A);
       if (from && to && (to < lo || from > hi)) continue;   // built outside the vintages on the page
-      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once
-      const k = [r.SHNAT_RECALL, clean(r.TEUR_TAKALA), from, to].join("|");
+      // the ministry often files one campaign under several recall numbers (one per variant): the same year, text and build years count once,
+      // also when the two texts differ only in a full stop or a space
+      const k = [r.SHNAT_RECALL, clean(r.TEUR_TAKALA).replace(/[^\p{L}\p{N}]+/gu, ""), from, to].join("|");
       if (!seen.has(k) && !ids.has(r.RECALL_ID)) { seen.set(k, {...r, from, to}); ids.add(r.RECALL_ID); }
     }
   }
@@ -95,7 +96,7 @@ export function recallSection(rows, name) {
   const by = new Map(); for (const r of rows) { const s = sys(r); if (s) by.set(s, (by.get(s) || 0) + 1); }
   const top = [...by.entries()].sort((a, b) => b[1] - a[1]).filter(([, n]) => n >= 2).slice(0, 2).map(([s]) => s);
   const n = rows.length, first = Math.min(...rows.map(r => Number(r.SHNAT_RECALL)).filter(Boolean));
-  const intro = `${n === 1 ? "משרד התחבורה פרסם ריקול אחד" : `משרד התחבורה פרסם ${n} ריקולים`} שמתאימים לשם הדגם ${esc(name)}` +
+  const intro = `${n === 1 ? "משרד התחבורה פרסם ריקול אחד" : `משרד התחבורה פרסם ${n} ריקולים`} ${n === 1 ? "שמתאים" : "שמתאימים"} לשם הדגם ${esc(name)}` +
     (yrs.length ? (lo === hi ? `, לרכבים שיוצרו ב-${lo}` : `, לרכבים שיוצרו בשנים ${lo} עד ${hi}`) : "") + (first ? ` (הראשון פורסם ב-${first})` : "") + "." +
     (top.length ? ` ${top.length === 1 ? `התחום שחוזר הכי הרבה: ${esc(top[0])}.` : `התחומים שחוזרים הכי הרבה: ${esc(top[0])} ו${esc(top[1])}.`}` : "");
   const li = rows.slice(0, SHOW).map(r => {
@@ -104,8 +105,8 @@ export function recallSection(rows, name) {
     const meta = [built, how ? `טיפול: ${how}` : ""].filter(Boolean).join(" · ");
     return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
   }).join("");
-  return `<h2>ריקולים שפורסמו ל${esc(name)}</h2><p>${intro}</p><ul class="g">${li}</ul>` +
-    (n > SHOW ? `<p class="muted">ועוד ${n - SHOW} ריקולים מוקדמים יותר.</p>` : "") +
+  return `<h2>ריקולים שפורסמו ל${/^[A-Za-z0-9]/.test(name) ? "-" : ""}${esc(name)}</h2><p>${intro}</p><ul class="g">${li}</ul>` +
+    (n > SHOW ? `<p class="muted">${n - SHOW === 1 ? "ועוד ריקול אחד מוקדם יותר" : `ועוד ${n - SHOW} ריקולים מוקדמים יותר`}.</p>` : "") +
     `<p class="muted">לפי רשימת הריקולים של משרד התחבורה, לפי שם הדגם ושנות הייצור. ריקול הוא תיקון שהיבואן מבצע בדרך כלל ללא עלות. ריקול לדגם לא אומר שרכב מסוים כלול בו: זה תלוי בתאריך הייצור ולפעמים במספר השלדה. בבדיקה לפי מספר רישוי רואים אם נשאר לרכב עצמו ריקול פתוח.</p>`;
 }
 
