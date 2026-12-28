@@ -1,5 +1,5 @@
 {
- "at": "2026-12-28T05:42:23Z",
+ "at": "2026-12-28T08:31:34Z",
  "open": [
   {
    "id": "wait-marketing-igstep-2412",
@@ -2345,6 +2345,23 @@
   }
  ],
  "pubs": [
+  {
+   "d": "2026-12-28",
+   "t": "21:00",
+   "ch": [
+    "facebook",
+    "instagram"
+   ],
+   "what": "פוסט מהערכה השבועית",
+   "src": "auto",
+   "st": {
+    "facebook": "planned",
+    "instagram": "planned"
+   },
+   "q": [
+    "2026-12-28/hy-refund"
+   ]
+  },
   {
    "d": "2026-12-30",
    "t": "21:05",
