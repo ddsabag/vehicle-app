@@ -3141,6 +3141,12 @@ addEventListener("click", ev => {
     && (el.tagName === "A" || el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
   Object.assign(PRESS, {t: ev.timeStamp, x: ev.clientX, y: ev.clientY, el});
 }, true);
+/* A redraw that comes from behind waits while a finger is on the screen. The daily check of the saved cars ended between the press and the lift, drew the home screen again and put a
+   line above the pressed one: the press did nothing, or opened what had come under the finger (28.12.2026, Safari's engine). A second and a half at most, for a lift nobody tells of */
+const HAND = {down: 0, up: -1e4};
+addEventListener("pointerdown", () => { HAND.down = performance.now(); }, {capture: true, passive: true});
+["pointerup", "pointercancel"].forEach(k => addEventListener(k, () => { HAND.down = 0; HAND.up = performance.now(); }, {capture: true, passive: true}));
+const lifted = f => { const t = performance.now(); if (HAND.down && t - HAND.down < 1500 || t - HAND.up < 80) setTimeout(lifted, 40, f); else f(); };
 const bridge = () => window.AndroidApp || null;
 async function copyText(t, label, fem, said){   // said: the whole message for a copy that worked, when there is more to say than "copied"
   let ok = false;
@@ -4437,7 +4443,7 @@ const pendNew = s => pendReach(s).every(k => k === "fresh") ? " חדש" : "";   
 const pendLine = s => `ייתכן ריקול${pendNew(s)} לדגם`;
 const RECALL_LIST_NOTE = `${REC_RULE} ריקול חדש יותר לדגם מופיע בדף הרכב.`;
 // a screen opened before any car weighs the kept recalls by the list's reach of today: the catalogue's meta is read once, and the screen is drawn again with it
-const askHz = cars => { if (askHz.done || catMetaV || !cars.some(s => (s.pend || []).length)) return; askHz.done = true; catMeta().then(m => { if (m) refreshView(); }).catch(() => {}); };
+const askHz = cars => { if (askHz.done || catMetaV || !cars.some(s => (s.pend || []).length)) return; askHz.done = true; catMeta().then(m => { if (m) lifted(refreshView); }).catch(() => {}); };
 const noOpenRecall = thin => thin ? "לא נמצא ריקול פתוח ברשימה לפי מספר רישוי" : "לא נמצא ריקול פתוח";
 /* The list price: the car's own year and trim first, then its trim in the nearest year, then any trim of its year, then the nearest row; the live
    price list and the catalogue read it alike. A price of 0 or none is missing. The row's year and trim go with it (own: the car's own row), so a
@@ -5199,9 +5205,9 @@ async function lookupRun(raw){
   if (fileIntent && D.plate && D.kind !== "model") { fileIntent = false; if (fileOk(D)) openFile(D, "home"); else if (isMine(D)) { currentTab = "file"; renderResult(); } }
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
-  if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  if (!SETTLEMENTS.length) loadSettlements().then(l => lifted(() => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } }));
   // the same for the model counts, when the page was drawn before they arrived with a value range (renderResult prices the car again) or with what is usual for its km
-  if (!MSTATS && (D.kmPerYear || D.cost && D.cost.valueLow)) loadModelStats().then(j => { if (j && (D.kmPerYear || j.val) && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  if (!MSTATS && (D.kmPerYear || D.cost && D.cost.valueLow)) loadModelStats().then(j => lifted(() => { if (j && (D.kmPerYear || j.val) && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } }));
 }
 /* the website is the way in: on an Android phone it offers the app once in two weeks, and only after an answer, with the test date of the car on the screen */
 function offerApp(D){
@@ -9309,7 +9315,7 @@ const cmpShown = (C, only) => C.secs.filter(s => !only || s.rows.some(r => r.dif
 function renderCompare(){
   inCompare = true; setScreen("sub"); cmpUrl();
   // late model counts re-draw once, in place: the scroll position is kept so nothing jumps
-  if (!MSTATS) loadModelStats().then(j => { if (j && inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } });
+  if (!MSTATS) loadModelStats().then(j => lifted(() => { if (j && inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } }));
   if (!cmp.length) return; cmpMore();
   const C = cmpData(), {L, n, OK} = C, wide = cmpWide(), room = n < cmpMax(); footSrc(cmpOther(C));
   const cut = loadCompareLink.cut && loadCompareLink.cut.at === cmpHere() ? `<p class="note cmp-cut">בקישור יש ${loadCompareLink.cut.n} רכבים, ובמסך הזה מוצגים ${loadCompareLink.cut.on}.${loadCompareLink.cut.n > (isPro() ? PRO_CMP : FREE_CMP) ? "" : " במחשב או בטאבלט מוצגים כולם."}</p>` : "";
@@ -10745,7 +10751,7 @@ async function checkSaved(){
     // the screen is drawn again after the run (the run is over by then, so it does not start another); on the web "הרכבים שלי" also
     // when nothing changed, so its "בודקים עכשיו" line turns into the time of the check
     savedChecking = false;
-    if (changed || due.length && !window.AndroidApp && document.body.dataset.screen === "cars") refreshView();
+    if (changed || due.length && !window.AndroidApp && document.body.dataset.screen === "cars") lifted(refreshView);
   } finally { savedChecking = false; }
 }
 /* opening a saved car brings its line in "הרכבים שלי" up to date at once: the check above runs once a day, so the line could still say
