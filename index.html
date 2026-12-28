@@ -2889,7 +2889,7 @@ function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").t
 /* How well a maker holds its value in Israel (a factor on the car's value, in full from 3 years) and how wide the shown range is. Set 2026-12 against
    used-car prices of 410 private trims and 75 commercial ones (model years 2011-2026): once the list price and the model's own
    counts are in the formula (costs, modelDemand) most makers need no factor of their own. The ones here stayed because they also helped models left
-   out of the fit: Mazda and Chery hold their value better, Tesla better than other electric cars; MG's petrol cars worse, and the French, GM, Ford
+   out of the fit: Mazda and Chery hold their value better (Tesla and a few other electric cars too: EV_HOLD); MG's petrol cars worse, and the French, GM, Ford
    and Fiat cars worse too, with a little more off each year from 8 to 13 years (late). Porsche, Ferrari and Lamborghini: the prices held none
    of them, and all their models are rare and dear, so their factor keeps them near the value the earlier formula gave, and counts from the first
    year (full): spread over 3 years, one as large as this would have made a 3-year-old car dearer than a new one. A maker that is not listed stays
@@ -2901,7 +2901,7 @@ const BRAND_TIERS = [
   {k: 1.00, r: 0.08, re: /ב\.? ?מ\.? ?וו|BMW|מרצדס|MERCEDES|(?:^|[^א-ת])אא?ודי|AUDI/i},
   {k: 0.93, late: 0.965, r: 0.10, re: /פיג.?ו|פז.?ו|סיטרואן|רנו|אופל|שברולט|פורד|פיאט|דאצ.?יה|PEUGEOT|CITROEN|RENAULT|OPEL|CHEVROLET|FORD|FIAT|DACIA/i},
   {k: 0.86, r: 0.10, re: /(?:^|[^א-ת])(?:מ\.? ?ג|אם.{0,2}ג.{0,2}י)(?![א-ת])|\bMG\b/i, notEv: true},
-  {k: 1.08, r: 0.10, re: /טסלה|TESLA/i},
+  {k: 1.00, r: 0.10, re: /טסלה|TESLA/i},
   {k: 1.13, r: 0.10, re: /צ.?רי|CHERY/i},
   {k: 1.40, full: 1, r: 0.10, re: /פורשה|פרארי|למבורגיני|PORSCHE|FERRARI|LAMBORGHINI/i},
   {k: 1.00, r: 0.10, re: /BYD|בי.{0,2}וי.{0,2}די|ג.?ילי|GEELY|סרס|SERES|ליפמוטור|LEAPMOTOR|זיקר|ZEEKR|אקספנג|XPENG|וויה|VOYAH|לינק|LYNK|ג.?נסיס|GENESIS|אלפא|ALFA|וולוו|וולבו|VOLVO|י?ג.?ואר|JAGUAR|לנד רובר|LAND ROVER|ג.?יפ|JEEP/i},
@@ -3517,7 +3517,8 @@ function costs(D){
     // petrol or diesel model that hardly sells new any more loses more as it ages (discontinued, or losing its buyers). Real off-roaders and pickups lose
     // only about 5% a year, the large off-roaders until they are 12 years old (OFFROAD).
     // Hybrids and plug-ins start lower than petrol cars and catch up (not the Prius, in Israel mostly a taxi, which sells like a petrol car); electric
-    // cars stay 28% lower at every age. One curve for every price: no jump at a price line. A dear commercial van loses much more (VAL.vanFall).
+    // cars fall faster in their second year too, and stay 28% lower from then on, a few of them less (EV_HOLD). One curve for every price: no jump at a price line.
+    // A dear commercial van loses much more (VAL.vanFall).
     const ev = kind === "ev", elec = dk === "hybrid" || dk === "phev", list = num(D.price.mehir), tier = brandTier(D, ev);
     const name = String(D.pick(D.v.kinuy_mishari, D.w.kinuy_mishari) || "").trim(), body = String(D.w.merkav || ""), hyb = elec && !/PRIUS|פריוס/i.test(name);
     const work = workM(D), cab = work && /תא/.test(body), rough = OFFROAD.find(x => x.re.test(name)), off = cab || !!rough;   // cab: a pickup ("תא כפול", "תא בודד")
@@ -3525,7 +3526,7 @@ function costs(D){
     const a1 = Math.max(1, ageY), yearsIn = (a, from, to) => Math.min(to, Math.max(from, a)) - from;
     // the maker's factor comes in over the first 3 years: a car a few months old sells near any new car of its price
     let f = VAL.y1 * Math.pow(VAL.yr, a1 - 1) * Math.pow(VAL.late, yearsIn(a1 - wait, VAL.lateFrom, VAL.lateTo)) * Math.pow(tier.k, Math.min(1, a1 / (tier.full || 3)));
-    if (ev) f *= VAL.ev1;
+    if (ev) f *= Math.pow(VAL.ev1, Math.min(1, a1 / VAL.evTo)) * evHold(makerOnly(D), name, year, a1);
     else {
       if (hyb) f *= VAL.hyb1 * (off ? 1 : Math.pow(VAL.hybUp, Math.min(a1, VAL.hybTo) - 1));   // a hybrid off-roader has the off-roader's slower fall, not both
       if (off) f *= Math.pow(VAL.off, a1 - 1);
@@ -4827,7 +4828,7 @@ const VAL = {
   lateFrom: 7, lateTo: 12, late: 0.917, lateWait: 2,   // on top of it, each year from 7 to 12 years: 2 years later for an SUV, a 7-seater and a pickup, 5 for a large off-roader (OFFROAD)
   off: 1.05, mitsuCab: 0.75,                      // an off-roader (OFFROAD) and a pickup keep this much more every year; a Mitsubishi pickup against the other makers' pickups
   hyb1: 0.94, hybUp: 1.04, hybTo: 7.5,            // hybrids and plug-ins (not the Prius): against a petrol car after a year, and what they regain a year until 7.5
-  ev1: 0.72,                                      // electric cars, against a petrol car of priceMid
+  ev1: 0.72, evTo: 2,                             // electric cars, against a petrol car of priceMid: in full from 2 years of age, 0.85 at one year
   priceMid: 130000, priceTo: 500000, priceFall: 0.2,   // twice the list price keeps 13% less of it, up to priceTo; not electric cars
   vanFall: 0.6, vanFrom: 4, vanTo: 10,            // a commercial van: 34% less from 10 years on, and until 4 years like any car (with it at every age the dear ones of 3-6 years, a Vito, a Master, a Transporter, read 16-33% low)
   vanPrice: 255000,                               // up to the dearest van whose price was read: above it a van loses with its price like any car (a Caravelle, a Vito of 7 seats)
@@ -4847,6 +4848,20 @@ const OFFROAD = [
   {re: /PAJERO|DEFENDER|BRONCO(?! SPORT)|FJ CRUISER/i, wait: 5},
   {re: /JIMNY|GRAND ?VITARA|DISCOVERY ?[34]\b/i},
 ];
+/* Electric cars that hold their value better than the others (k): the factor comes in from the age `from` (0 when it is not written) and is there in full at the age `to`; the first row
+   that fits is taken. Set on 28.12.2026 against used-car prices, those of the fit and 22 more that the press printed during 2026, each beside the list price most cars of its kind were sold
+   at. That is what had read a Tesla 8 to 22% too low: the ministry gives it a list price of its own for every colour, wheel and driver-assistance package (84 for one Model 3 of 2023, from
+   205 to 315 thousand), and the factor had been set on the middle of that list, a car hardly anyone bought. Tesla's list prices of 2022 stood above those of the next year, a Model 3's by a
+   tenth and a Model Y's by a fifth, and used-car prices do not follow them (years). The other electric cars go without a factor */
+const EV_HOLD = [
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?3\b/i, k: 1.28, from: 1, to: 4, years: {2022: 1.17}},
+  {mk: /טסלה|TESLA/i, re: /^MODEL ?Y\b/i, k: 1.28, from: 1, to: 4, years: {2022: 1.04}},
+  {mk: /טסלה|TESLA/i, k: 1.08, to: 3},
+  {mk: /זיקר|ZEEKR|אקספנג|XPENG/i, k: 1.3, to: 3},
+  {mk: /יונדאי|HYUNDAI/i, re: /^IONIQ ?5\b/i, k: 1.2, to: 3},
+  {mk: /BYD|בי.{0,2}וי.{0,2}די/i, re: /^(?:BYD )?ATTO ?3$/i, k: 1.1, to: 3},
+];
+const evHold = (mk, name, year, a) => { const h = EV_HOLD.find(x => x.mk.test(mk) && (!x.re || x.re.test(name))), at = h && h.from || 0; return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, Math.max(0, a - at) / (h.to - at))) : 1; };
 /* The normal mileage range for a car's age in years (a: at the km reading), set against used-car prices: about 19,500 km a
    year for the first 4 years and 16,200 after, a range 22,000 km wide, and the percent a 10,000 km gap moves the value below and above it (a
    4-year-old car: 78-100 thousand, +2.1% and -2.5%; a 10-year-old: 175-197 thousand, +1.3% and -0.7%) */
@@ -11656,6 +11671,8 @@ const parsePlates = (t, skip) => {
    (pastWord); part: a register this table reads did not answer. Each of these, and a register that shows no date for the car, is "לתשומת לב" and never
    "nothing found": until 24.12.2026 scrapped, stored and unknown cars were counted as fine. The hands are counted as on the page (handsWord), and a car
    with no ownership records (every one from before 2017, a truck, a motorcycle, a log that did not answer) has a blank there, never a 0. */
+// a car before its first test: what ends on that day is its licence, renewed by the fee alone or with the first test (fresh eyes, 28.12.2026: the list gave it as a test's date)
+const bulkNeed = L => !L || !L.none ? "" : L.fee ? "רק אגרה" : L.why ? "טסט ראשון" : "רישיון";   // the last one: its origin is not known, and so not whether that renewal asks for a test
 function bulkRow(D){
   const no = D.notFound ? BULK_NF : D.offline ? BULK_NC : "";
   if (no) return {plate: D.plate, title: D.notFound ? "לא נמצא במאגר" : "לא נבדק", lvl: .5, nf: no, status: no, test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
@@ -11665,7 +11682,7 @@ function bulkRow(D){
   const pend = maybeWord(D), past = pastWord(D), part = (D.errs || []).some(x => x.role === "main" || /^(owners|tech|public)$/.test(x.key));
   const warn = D.recallUnknown || cell[0] === "w" || !!say || !!pend || !!past || part;
   return {recallUnknown: !!D.recallUnknown, plate: D.plate, title: D.title, year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, nt, off: D.isCancelled ? st[1] : "", back, say, pend, past, part, status: st[0] ? st[1] : D.primary.status,
-    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
+    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", need: bulkNeed(L), cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
 }
 // what needs doing first; inside each level the test that ends first
 const bulkSorted = () => BULK.slice().sort((a, b) => b.lvl - a.lvl || (a.days === "" ? 1e9 : a.days) - (b.days === "" ? 1e9 : b.days));
@@ -11676,7 +11693,7 @@ function bulkTr(r, pdf){
   const why = [r.back, r.say, r.past, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean), more = pdf ? [] : [r.km ? `<span><bdi>${fmtN(r.km)}</bdi> ק״מ</span>` : "", first ? `<span>בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean);
   const car = `${plateOf(r.plate)}<small>${joinIsolated([r.title, r.year], ", ")}</small>${why.length ? `<small class="bk-y">${esc(why.join(", "))}</small>` : ""}${more.length ? `<small class="bk-s">${more.join("")}</small>` : ""}`;
   return `<tr><td><span class="cr"><span class="dot ${r.lvl === 2 ? "bad" : r.lvl === 1 ? "warn" : "none"}" aria-hidden="true"></span>${r.nf || pdf ? `<span class="lnk">${car}</span>` : `<button type="button" class="lnk" data-bulkcar="${r.plate}">${car}</button>`}</span></td>${r.nf ? `<td></td><td></td><td></td><td class="bk-w"></td><td class="bk-w"></td>`
-    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off || d(r.cell[1])}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "לא רלוונטי" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
+    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off || d(r.cell[1])}${!r.off && r.need ? `<small>${r.need}</small>` : ""}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "לא רלוונטי" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
 }
 const bulkTable = (rows, pdf) => `<table class="dtab"><caption class="sr-only">תוצאות הבדיקה</caption><thead><tr><th scope="col">רכב</th><th scope="col">טסט</th><th scope="col">ריקולים</th><th scope="col">יד</th><th scope="col" class="bk-w">ק״מ בטסט האחרון</th><th scope="col" class="bk-w">בעלות ראשונה</th></tr></thead><tbody id="bkRows">${rows.map(r => bulkTr(r, pdf)).join("")}</tbody></table>`;
 /* how many cars are at each level, and what the dots in the table mean: one list for both. A plate the registers do not hold stands apart from one a
@@ -11688,8 +11705,8 @@ function bulkSum(pdf){
   const parts = [["bad", n(2)], ["warn", n(1)], ["ok", ok], ["nf", nt + nf + nc]].filter(p => p[1]), all = parts.reduce((s, p) => s + p[1], 0);
   // each level by the reasons its cars have, and no others
   const why = (l, L) => { const t = L.filter(([, f]) => BULK.some(r => !r.nf && r.lvl === l && f(r))).map(x => x[0]); return t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " או " + t[t.length - 1]; };
-  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r"], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
-  const warn = why(1, [["טסט קרוב", near], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
+  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r" && !r.need], ["רישיון שפג", r => r.cell[0] === "r" && r.need], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
+  const warn = why(1, [["טסט קרוב", r => near(r) && !r.need], ["רישיון לחידוש", r => near(r) && r.need], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
   return `${all > 1 ? `<span class="bk-bar" aria-hidden="true">${parts.map(([k, c]) => `<i class="${k}" style="flex-grow:${c}"></i>`).join("")}</span>` : ""}<ul class="bk-sum">${li(n(2), "bad", bad)}${li(n(1), "warn", warn)}${li(ok, "ok", BULK_OK)}${li(nt, "nf", BULK_NT)}${li(nf, "nf", nf === 1 ? "לא נמצא. כדאי לבדוק את המספר" : "לא נמצאו. כדאי לבדוק את המספרים")
     }${li(nc, "nf", `${nc === 1 ? "לא נבדק" : "לא נבדקו"}, ${bulkStopped ? "כי הבדיקה נעצרה" : "כי המאגרים לא ענו"}`, pdf ? "" : `<button type="button" class="tl" data-act="bulkAgain">${bulkStopped ? "המשך הבדיקה" : "ניסיון נוסף"}</button>`)}</ul>`;
 }
@@ -11705,7 +11722,7 @@ const bulkForm = () => { const [n, lost] = bulkSeen(BULK_TEXT); return `<div cla
   <p class="note" id="bulkHint">${bulkHint(n, lost)}</p>
   <button type="button" class="link-btn bl-main" data-act="bulkRun">בדיקת הרשימה</button>${BULK.length ? `<button type="button" class="tl" data-act="bulkShow">חזרה לתוצאות</button>` : ""}</div></div>`; };
 // what the recalls column can say, once under the table and once in the file
-const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, כדאי לבדוק באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
+const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, כדאי לבדוק באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.need === "רק אגרה") ? " «רק אגרה»: לפני הטסט הראשון הרישיון מתחדש בתשלום האגרה, בלי טסט." : ""}${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
 const bulkAt = () => `נבדקו ${BULK.length} מתוך ${bulkNow.total}`;
 function bulkList(){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} מספרים. הבדיקה כוללת עד ${BULK_MAX}, ולכן ${bulkNow ? "נבדקים" : "נבדקו"} ${BULK_MAX} הראשונים.${bulkMore()}</p>` : "", lost = BULK_SKIP.length ? `<p class="note bulk-over">${bulkLost(BULK_SKIP)}</p>` : "";
@@ -11851,11 +11868,12 @@ function bulkSave(){
   const said = add.length > room ? `נשמרו ${room} רכבים. ברכבים שלי יש מקום ל-${savedCap()}.` : now.length === 1 ? "רכב אחד נשמר" : `${now.length} רכבים נשמרו`;
   snack(said, "לרכבים שלי", () => navTo("cars", {via: "add"}), 6000);
 }
+const bulkNeedSay = r => ({"רק אגרה": "כן, הרישיון מתחדש בתשלום האגרה בלבד", "טסט ראשון": "כן, והחידוש הזה הוא עם הטסט הראשון", "רישיון": "כן"})[r.need] || "";
 function bulkCsv(){
   const q = x => `"${String(x).replace(/"/g, '""')}"`, lv = r => r.nf || (r.lvl === 2 ? "דורש טיפול" : r.lvl === 1 ? "לברר" : r.nt ? BULK_NT : BULK_OK);
   // the date as 2027-04-03: a sheet on a computer with American settings reads 03/04/2027 as the 4th of March (data thread, 24.12.2026)
-  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט בתוקף עד", "ימים לטסט", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (בלי סוחרים)", "ק״מ בטסט האחרון", "בעלות ראשונה", "מצב"];
-  const rows = bulkSorted().map(r => [fmtPlate(r.plate), r.title, r.year, [r.status, r.back].filter(Boolean).join(", "), r.iso, r.days, r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", lv(r) + (r.part ? ", המידע חלקי" : "")]);
+  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט או רישיון בתוקף עד", "ימים לחידוש", "לפני הטסט הראשון", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (בלי סוחרים)", "ק״מ בטסט האחרון", "בעלות ראשונה", "מצב"];
+  const rows = bulkSorted().map(r => [fmtPlate(r.plate), r.title, r.year, [r.status, r.back].filter(Boolean).join(", "), r.iso, r.days, bulkNeedSay(r), r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", lv(r) + (r.part ? ", המידע חלקי" : "")]);
   const csv = "\ufeff" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
   shareFile(new Blob([csv], {type: "text/csv"}), `Luchit-list-${ymdOf(new Date())}.csv`, "רשימת רכבים");
 }

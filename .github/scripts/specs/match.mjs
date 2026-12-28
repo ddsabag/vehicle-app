@@ -1,12 +1,12 @@
 // the Dutch vehicle register beside ours: which of its rows are the same version as a version of our catalogue, and what they agree on. No licence plate is read here
 import {core, plain, ALIAS} from "./names.mjs";
-// our maker -> the register's brand names
+// our maker, as makeOf reads it (brands.mjs, from index.html), -> the register's brand names. KGM stands twice: the page called it "קיי ג'י מובילי" until the version of 1/2027
 export const MERK = {"טויוטה": ["TOYOTA"], "קיה": ["KIA"], "מזדה": ["MAZDA"], "מיצובישי": ["MITSUBISHI"], "סקודה": ["SKODA"], "יונדאי": ["HYUNDAI"], "קופרה": ["CUPRA", "SEAT"], "פורד": ["FORD"], "ניסאן": ["NISSAN"], "הונדה": ["HONDA"], "BYD": ["BYD"], "סוזוקי": ["SUZUKI"],
   "סובארו": ["SUBARU"], "שברולט": ["CHEVROLET"], "פיג'ו": ["PEUGEOT"], "רנו": ["RENAULT"], "סיטרואן": ["CITROEN"], "אופל": ["OPEL"], "דאצ'יה": ["DACIA"], "וולבו": ["VOLVO"], "לקסוס": ["LEXUS"], "אאודי": ["AUDI"],   "דיימלר קרייזלר": ["CHRYSLER", "MERCEDES-BENZ", "JEEP", "DODGE"], "דייהטסו": ["DAIHATSU"], "MG": ["MG"], "צ'רי": ["CHERY"], "JAECOO": ["JAECOO"], "אומודה": ["OMODA"], "ג'ילי": ["GEELY"], "XPeng": ["XPENG"], "זיקר": ["ZEEKR"], "ג'יפ": ["JEEP"], "קרייזלר": ["CHRYSLER", "DODGE", "JEEP"],
   "דיפאל": ["DEEPAL"], "סרס": ["SERES"], "סאנגיונג": ["SSANGYONG"], "אורה": ["ORA"], "אלפא רומיאו": ["ALFA ROMEO"], "קאדילאק": ["CADILLAC"], "סמארט": ["SMART"], "דונגפנג": ["DONGFENG"], "סקיוול": ["SKYWELL"], "ביואיק": ["BUICK"], "ליפמוטור": ["LEAPMOTOR"], "איווייס": ["AIWAYS"], "איון": ["AION"], "מקסוס": ["MAXUS"],
   "פורשה": ["PORSCHE"], "יגואר": ["JAGUAR"], "וויה": ["VOYAH"], "פולסטאר": ["POLESTAR"], "איויאיסי": ["EVEASY"], "מיני": ["MINI"], "אינפיניטי": ["INFINITI"], "מזארטי": ["MASERATI"], "איסוזו": ["ISUZU"], "דודג'": ["DODGE"], "סאאב": ["SAAB"], "לנצ'יה": ["LANCIA"], "דייהו": ["DAEWOO"],
   // brands that changed their name there, or are written under two names
-  BMW: ["BMW", "BMW I", "MINI"], "סיאט": ["SEAT", "CUPRA"], "לינק אנד קו": ["LYNK&CO"], "קיי ג'י מובילי": ["KG MOBILITY", "SSANGYONG"], "לנדרובר": ["LAND ROVER", "JAGUAR LAND ROVER"], "רובר": ["LAND ROVER", "JAGUAR LAND ROVER", "ROVER"], DS: ["DS", "DS AUTOMOBILES", "CITROEN"], "מרצדס-בנץ": ["MERCEDES-BENZ", "MERCEDES-AMG", "MERCEDES"], "טסלה": ["TESLA", "TESLA MOTORS"], "פולקסווגן": ["VOLKSWAGEN", "VW"], "פיאט": ["FIAT", "ABARTH"]};
+  BMW: ["BMW", "BMW I", "MINI"], "סיאט": ["SEAT", "CUPRA"], "לינק אנד קו": ["LYNK&CO"], "קיי ג'י מובילי": ["KG MOBILITY", "SSANGYONG"], KGM: ["KG MOBILITY", "SSANGYONG"], "לנדרובר": ["LAND ROVER", "JAGUAR LAND ROVER"], "רובר": ["LAND ROVER", "JAGUAR LAND ROVER", "ROVER"], DS: ["DS", "DS AUTOMOBILES", "CITROEN"], "מרצדס-בנץ": ["MERCEDES-BENZ", "MERCEDES-AMG", "MERCEDES"], "טסלה": ["TESLA", "TESLA MOTORS"], "פולקסווגן": ["VOLKSWAGEN", "VW"], "פיאט": ["FIAT", "ABARTH"]};
 const cls = b => /^סד/.test(b) ? "s" : /^סט/.test(b) ? "w" : /^הצ/.test(b) ? "h" : /^קופה-קבר|^קבריו/.test(b) ? "k" : /^קופה/.test(b) ? "c" : /^פנאי/.test(b) ? "u" : /^MPV/.test(b) ? "m" : "?";
 const dutch = i => i === "sedan" ? "s" : i === "stationwagen" ? "w" : i === "hatchback" ? "h" : i === "cabriolet" ? "k" : i === "coupe" ? "c" : i === "MPV" ? "m" : "?";
 const memo = {};
@@ -41,6 +41,8 @@ export function band(rows, f, tol) { const by = new Map(); let t = 0, m = 0; for
 const sum = a => a.reduce((s, x) => s + x.n, 0);
 const engine = r => { const cc = elec(r) ? 0 : r.cc; return x => cc ? Math.abs(x.c - cc) <= 3 : !x.c && !x.z; };
 const narrow = (r, H) => { const B = H.filter(x => bodyOk(r.body, x)); if (B.length) H = B; for (const f of ["q", "s"]) if (r[f]) { const S = H.filter(x => x[f] === r[f]); if (S.length) H = S; } return H; };
+// a commercial car with four seats and more weighs about 100 kg more than a van with two or three of the same name, engine and gross weight: its own weight is read from cars like it alone
+const cabin = r => r.type === "M" && r.s > 0 ? x => !(x.s > 0) || (r.s > 3) === (x.s > 3) : () => true;
 // 1. the same version, first on the road at about the same time
 let LIM = null; export const limit = (f, lim) => { LIM = lim; try { return f(); } finally { LIM = null; } };
 const rowsOf = r => { const H = byName(r.mk, r.name); return LIM ? H.filter(x => x.y >= LIM[0] && x.y <= LIM[1] && !(LIM[2] && LIM[2](x))) : H; };
@@ -69,7 +71,7 @@ export function answer(r, but = 0) {
   const Fm = rowsOf(r).filter(x => bodyOk(r.body, x) && !(but && own(x)));
   for (const f of ["l", "w", "h", "b", "e", "v", "z"]) { const T = {l: 1, w: 1, h: 2, b: 1}[f] ?? FIELDS[f]; let v = 0, k = 0;
     const one = f === "e" ? R => band(R, f, FIELDS.e) : R => pick(R, f, T);
-    if ((v = good(f, f === "e" ? one(N) : pick(N, f), .8, 3))) k = 1;
+    if ((v = good(f, f === "e" ? one(N.filter(cabin(r))) : pick(N, f), .8, 3))) k = 1;
     if (!k && b && !but && (v = good(f, one(F2), .9, 3))) k = 2;
     // our register's gross weight is now and then the empty one (a Mazda 3 of 2011: 1,277 kg), so no car there wears it and theirs is far higher: the cars of the name with that engine and body say the weight
     if (!k && f === "e" && (but || !N.length)) { const S = same.filter(x => Math.abs(x.y - r.y) <= 1 && !(but && x.t === r.t)), p = one(S), g = pick(S, "t", 60); if (p && p.n >= 10 && p.share >= .9 && (but || (r.t && r.t < .85 * g.v && r.t < 1.2 * p.v))) { v = p.v; k = 3; } }
