@@ -9081,14 +9081,14 @@ function cmpHeads(C, pdf, top = ""){
     return pdf ? art && `<span class="st-c">${art}</span>` : `<button type="button" class="st-c" data-cmpver="${i}" aria-label="${esc(trimLabel(D.v) || "גרסה")}, ${esc(cmpName(D))}: גרסה, שנה או דגם אחר">${art}<span class="st-v"><bdi>${esc(trimLabel(D.v) || "גרסה")}</bdi>${ico("chev")}</span></button>`;
   };
   const under = (D, i) => D.kind === "fail" ? (pdf || !D.retry ? "" : `<button type="button" class="link-btn" data-retry-cmp="${i}">ניסיון נוסף</button>`) : ownW(D) ? "" : `<span class="note">${esc(wFrom(D))}</span>`;
-  const xs = C.L.map(under), ps = C.one || C.solo ? [] : C.L.map(cmpPrice), cell = (x, i) => `<div class="cmp-c" data-paint="${C.mark[i]}">${x}</div>`;
+  const xs = C.L.map(under), ps = C.one || C.solo ? [] : C.L.map(cmpPrice), cell = (x, i) => `<div class="cmp-c" data-paint="${C.mark[i]}">${x}</div>`, whose = (x, i) => cell(x && !pdf && C.n > 1 ? `<span class="sr-only">${esc(cmpName(C.L[i]))}: </span>${x}` : x, i);
   const kind = D => (driveType(D) || {}).label || "", sub = D => D.kind === "model" && !pdf ? [cmpSub(D)[0], kind(D)] : cmpSub(D);   // the version of a model stands under its drawing
   const more = !pdf && !C.solo && !C.one && cmpWide() && C.n < cmpMax(), on = !drawn && !C.solo, x = (D, i) => pdf ? "" : `<button type="button" class="x" data-rm="${i}" aria-label="הסרת ${esc(cmpName(D))} מההשוואה">${ico("x")}</button>`;
   const names = `<div class="cmp-n${on ? " on" : ""}">${C.L.map((D, i) => cell(`<i class="cmp-l"></i><b><bdi>${esc(D.title)}</bdi></b><small>${D.kind === "fail" ? esc(D.why) : joinIsolated(sub(D))}</small>${on ? x(D, i) : ""}`, i)).join("")}</div>`;
   return `${on ? names : ""}<div class="cmp-h${drawn ? "" : " np"}">${more ? `<button type="button" class="tl cmp-more1" data-act="addCompare">${ico("plus")}רכב או דגם נוסף</button>` : ""}${C.L.map((D, i) => `<div class="cmp-c" data-paint="${C.paint[i]}">${tile(D, i)}${on ? "" : x(D, i)}</div>`).join("")}${C.solo ? `<div class="cmp-c"><button type="button" class="st-c st-add next" data-act="addCompare">${ico("plus")}<span>רכב או דגם</span></button></div>` : ""}</div><div class="cmp-sh">${top}
     ${on ? "" : names}
-    ${ps.some(Boolean) ? `<div class="cmp-p">${ps.map((x, i) => cell(x || (C.L[i].kind === "fail" ? "" : "<small>אין הערכת שווי</small>"), i)).join("")}</div>` : ""}
-    ${xs.some(Boolean) ? `<div class="cmp-x">${xs.map(cell).join("")}</div>` : ""}`;
+    ${ps.some(Boolean) ? `<div class="cmp-p">${ps.map((x, i) => whose(x || (C.L[i].kind === "fail" ? "" : "<small>אין הערכת שווי</small>"), i)).join("")}</div>` : ""}
+    ${xs.some(Boolean) ? `<div class="cmp-x">${xs.map(whose).join("")}</div>` : ""}`;
 }
 /* one of the models is not made any more, and the year they share is an older one: which one, and that the prices are of used cars (outside reader 27.12: a model
    found as new under a budget became a used one of 2025 on the next screen, in silence). Two models that both ended long ago need no such line */
@@ -9119,9 +9119,10 @@ function cmpTold(L, {yr = false, plate = false} = {}){
   });
 }
 const cmpName = D => cmp.filter(x => x.title === D.title).length < 2 ? D.title : D.title + ", " + (D.plate ? fmtPlate(D.plate) : cmpSub(D).filter(Boolean).join(", "));
-/* one block with a column under each car; its columns carry the car's name for a screen reader */
+/* one block with a column under each car. Each column opens with the car's name for a screen reader, as a heading: TalkBack never says the name of a group, and read
+   "first owner, newer, open recall" in one breath with no car to them (heard on a phone, 28.12.2026) */
 const bigText = () => document.documentElement.classList.contains("big");   // letters of 150% and up: a line may break where it would not at the usual size
-const cmpBlock = (C, id, title, cols) => `<section class="cmp-b" aria-labelledby="${id}"><h2 class="qhead" id="${id}">${title}</h2>${C.L.map((D, i) => `<div class="cmp-c" data-paint="${C.mark[i]}" role="group" aria-label="${esc(cmpName(D))}">${cols[i]}</div>`).join("")}</section>`;
+const cmpBlock = (C, id, title, cols) => `<section class="cmp-b" aria-labelledby="${id}"><h2 class="qhead" id="${id}">${title}</h2>${C.L.map((D, i) => `<div class="cmp-c" data-paint="${C.mark[i]}">${C.pdf || !cols[i] ? "" : `<h3 class="sr-only">${esc(cmpName(D))}</h3>`}${cols[i]}</div>`).join("")}</section>`;
 /* with no advantage that stands out: what does differ, from the registers' own figures and never from an estimate: a list price a little lower, and equipment that only
    one of them is listed with (an advantage's shape: words, second line, estimate, icon, over whom) */
 function cmpSmall(C){
