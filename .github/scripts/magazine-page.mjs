@@ -108,7 +108,7 @@ export function statOf(html) {
   if (h) return {n: h[2], l: h[1], m: h[3] || ""};
   const rk = String(html).match(/<h2>[^<]*?\(([^)<]+)\)<\/h2><div class="card"><div class="rk"><i>1<\/i><div>(?:<a [^>]*>)?([^<]+)(?:<\/a>)?<span class="bar"[^>]*><\/span><\/div><span>([^<]+)<\/span>/);
   if (rk) return {n: rk[3], l: rk[1], m: `${rk[2]} בראש הרשימה`};
-  const nm = (String(html).match(/<h3>[^<]+<\/h3><p class="muted">מסירה ראשונה/g) || []).length;
+  const nm = (String(html).match(/<h3>[^<]+<\/h3><p class="muted">(?:מסירות ברבעון|מסירה ראשונה): /g) || []).length;
   if (nm) return {n: String(nm), l: nm === 1 ? "דגם או גרסה חדשים ברבעון" : "דגמים וגרסאות חדשים ברבעון", m: ""};
   return null;
 }
