@@ -283,7 +283,7 @@ public class SavedCheckWorker extends Worker {
     /**
      * A car that was active and is no longer in the active register. This check reads only that register, so it cannot tell a car off the
      * road from one registered as inactive (the page reads the car's own register and says which): the alert says what the register shows.
-     * Sent only after the second empty answer in a row, and only when the register itself is not empty (AlertRules.status).
+     * Sent only after the second empty answer in a row, and only when the register itself is full (AlertRules.status).
      */
     private void checkStatus(Context c, SharedPreferences p, String plate, String name) throws Exception {
         if (!budget(c)) return;
@@ -293,7 +293,7 @@ public class SavedCheckWorker extends Worker {
         if (active) p.edit().remove("miss_" + key).apply();
         boolean rep = was && !active && repeated(p, key);
         AlertRules.Status s = AlertRules.status(was, active, rep, rep ? registerTotal(ACTIVE) : null);
-        if (s.unknown) return;   // the first empty answer, or an empty or unreachable register: unknown
+        if (s.unknown) return;   // the first empty answer, or an empty, half loaded or unreachable register: unknown
         if (s.alert) {
             notify(c, plate, "status", ("status" + plate).hashCode(),
                     title("לא במאגר הרכבים הפעילים", plate, name),

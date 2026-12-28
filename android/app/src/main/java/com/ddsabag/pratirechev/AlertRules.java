@@ -44,9 +44,13 @@ final class AlertRules {
         Count(boolean alert, int store) { this.alert = alert; this.store = store; }
     }
 
-    /** Ownership rows: an alert only above the highest count seen, which is what is stored, so a partial answer cannot set up a false "new owner" */
+    /**
+     * Ownership rows: an alert only above the highest count seen, which is what is stored, so a partial answer cannot set up a false "new owner".
+     * The first rows of a car that had none (0) are the log reaching it, or a log that was half loaded the first time, and not a change of hands:
+     * stored and not told, as in the page's own check (checkSaved)
+     */
     static Count owners(Integer prev, int now) {
-        if (prev == null) return new Count(false, now);
+        if (prev == null || prev == 0) return new Count(false, now);
         return new Count(now > prev, Math.max(prev, now));
     }
 
@@ -55,14 +59,19 @@ final class AlertRules {
         Status(boolean unknown, boolean alert, boolean store) { this.unknown = unknown; this.alert = alert; this.store = store; }
     }
 
+    /** The active register holds 4.2 million rows (28.12.2026), and well under that it is still being loaded */
+    static final long ACTIVE_FULL = 3_700_000L;
+
     /**
-     * The car left the active register: only after the second empty answer in a row (repeated) and only when the register itself is not
-     * empty (registerTotal: its row count, null when that request failed). An empty or unreachable register is unknown.
+     * The car left the active register: only after the second empty answer in a row (repeated) and only when the register itself is full
+     * (registerTotal: its row count, null when that request failed). Every night it is loaded anew, and for about two minutes it is empty and
+     * then half full (1,779,387 of 4,202,122): if a load ever got stuck, more than half of the saved cars would read as gone. An empty, a half
+     * loaded or an unreachable register is unknown.
      */
     static Status status(boolean wasActive, boolean active, boolean repeated, Long registerTotal) {
         if (active || !wasActive) return new Status(false, false, active);
         if (!repeated) return new Status(true, false, wasActive);
-        if (registerTotal == null || registerTotal <= 0) return new Status(true, false, wasActive);
+        if (registerTotal == null || registerTotal < ACTIVE_FULL) return new Status(true, false, wasActive);
         return new Status(false, true, false);
     }
 
