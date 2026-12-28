@@ -3116,6 +3116,18 @@ function parseYM(v){ const m = String(v || "").match(/^(\d{4})-?(\d{1,2})/); ret
 let toastTimer = null;
 const toastMs = t => Math.max(2600, 1400 + 65 * String(t).length);   // long enough to read it: about 5 s for a full sentence
 function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", toastMs(t)); }
+/* a double press is one press. The first press on «שמירה», on a cross or on a row draws the screen again, and the second one, a moment later, used to land on whatever
+   had come under the finger: the car left the list it had just entered, the next comparison was removed as well, a press on the alerts opened Google's calendar
+   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה». Keys and a
+   screen reader press without a place, and a label hands its press on to its own box */
+const PRESS = {t: -1e4, x: 0, y: 0, el: null};
+addEventListener("click", ev => {
+  if (!ev.isTrusted || !ev.detail || !ev.target.closest) return;
+  const el = ev.target.closest("button,a,summary,label,input,select") || ev.target, was = PRESS.el;
+  if (was && ev.timeStamp - PRESS.t < 500 && Math.abs(ev.clientX - PRESS.x) < 24 && Math.abs(ev.clientY - PRESS.y) < 24
+    && (el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  Object.assign(PRESS, {t: ev.timeStamp, x: ev.clientX, y: ev.clientY, el});
+}, true);
 const bridge = () => window.AndroidApp || null;
 async function copyText(t, label, fem, said){   // said: the whole message for a copy that worked, when there is more to say than "copied"
   let ok = false;
@@ -3166,6 +3178,8 @@ async function sendText(title, text, label){
 const shareText = (title, text, plate) => sendText(title, text + (plate ? `\n\nהדוח המלא והמעודכן באתר לוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית"), "הסיכום");
 function openExternal(url){
   if (!/^(https?:|tel:|mailto:|geo:)/i.test(String(url))) return;
+  if (openExternal.url === url && performance.now() - openExternal.t < 800) return;   // a double press opens one page
+  openExternal.url = url; openExternal.t = performance.now();
   try { if (bridge() && bridge().openUrl) { bridge().openUrl(url); return; } } catch {}
   window.open(url, "_blank", "noopener");
 }
@@ -3269,6 +3283,7 @@ function toggleSaved(item){
 }
 /* "הוסר מהרכבים שלי" with ביטול for 6 s (the snack bar of "+", 8.11): the removed item goes back as it was, in its place in the list */
 function unsavedSnack(after){
+  toast("");   // «נשמר ברכבים שלי» may still stand from a moment ago
   snack("הוסר מהרכבים שלי", "ביטול", () => {
     const it = unsaved.item, list = store.get("savedVehicles"); unsaved.item = null;
     if (!it || list.some(x => x.plate === it.plate)) return;
@@ -10078,7 +10093,8 @@ async function drawCmpPic(){
    WhatsApp with the message; Facebook's in-app browser cannot save one, so it gets the message alone. */
 async function shareOne(from){ const D = current; if (D) await sharePicture({blob: () => shareBlob(D), name: `Luchit-${D.plate || "report"}.jpg`, title: D.title, text: shareCaption(D), kind: "img", from}); }
 async function sharePicture({blob, name, title, text, alone, kind, from}){   // alone: what the message says where no picture can go with it
-  if (sharePicture.busy) return;
+  if (sharePicture.busy || performance.now() - sharePicture.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
+  sharePicture.t = performance.now();
   track("share_open", {from, ...(kind === "img" ? {} : {kind}), ...(window.AndroidApp ? {src: "app"} : {})});   // the web adds the visit's src itself
   sharePicture.busy = true; const t = setTimeout(() => toast("התמונה בהכנה…"), 350);
   try {
