@@ -34,7 +34,7 @@ export const DOMAINS = [
   "globes.co.il", "calcalist.co.il", "themarker.com", "ynet.co.il", "maariv.co.il", "walla.co.il", "mako.co.il", "ice.co.il", "bizportal.co.il",
   "haaretz.co.il", "israelhayom.co.il", "c14.co.il", "passportnews.co.il", "kikar.co.il", "thecar.co.il", "icar.co.il", "carzone.co.il",
   "colmobil.co.il", "delek-motors.co.il", "kia-israel.co.il", "toyota.co.il", "lexus.co.il", "subaru.co.il", "suzuki.co.il", "honda.co.il",
-  "mazda.co.il", "hyundai.co.il", "championmotors.co.il", "samelet.com", "lubinski.co.il", "opel.co.il", "carasso.co.il", "unionmotors.co.il",
+  "mazda.co.il", "hyundai.co.il", "championmotors.co.il", "samelet.com", "lubinski.co.il", "opel.co.il", "bydauto.co.il", "skywell.co.il", "carasso.co.il", "unionmotors.co.il",
   "volvocars.com", "landrover.co.il", "chevrolet.co.il", "ford.co.il", "mitsubishi.co.il", "nissan.co.il", "renault.co.il", "geely.co.il", "tesla.com",
   "dacia.co.il", "hondacars.co.il", "hyundaimotors.co.il", "union-motors.co.il",   // entries of the list already lead there (24 and 27.12.2026; Toyota's notices lie on the last one)
 ];
