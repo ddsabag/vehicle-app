@@ -48,8 +48,10 @@ const fmt = n => Math.round(n).toLocaleString("en-US");
 const pct1 = x => Math.round(x * 10) / 10;
 const norm = s => String(s || "").replace(/[\s\-]/g, "").toUpperCase();
 
-// ---- the data part, from market.json and model/stats.json only
-export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
+// ---- the data part, from market.json and model/stats.json only. market.json holds one row for each model and each maker (byModel, byMaker in market-intel.mjs), under one of
+// their names: idOf ("maker|NAME") and makerId (maker) find the row by any of them
+export function dataPart(r, {M, S, slugs, brandLabel = x => x, idOf = x => x, makerId = x => x}) {
+  const byId = new Map(Object.keys(M.models).map(k => [idOf(k), k])), keyOf = k => k && (M.models[k] ? k : byId.get(idOf(k)) || null);
   const keys = Object.keys(M.months).sort(), last = keys[keys.length - 1], Y = +last.slice(0, 4), L = +last.slice(4);
   const ym = (y, m) => `${y}${String(m).padStart(2, "0")}`, months = Array.from({length: L}, (_, i) => ym(Y, i + 1));
   const sumOf = (obj, y) => Array.from({length: L}, (_, i) => (obj || {})[ym(y, i + 1)] || 0).reduce((a, b) => a + b, 0);
@@ -57,11 +59,11 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
   const statOf = sl => (S.models || []).find(m => m.slug === sl) || null;
   // a model's display name: the maker's display name and the model, without the maker twice ("MAZDA CX-5" of מזדה is "מאזדה CX-5")
   const nameOf = key => {
-    const [mk0, md0] = key.split("|"), own = mk0 === r.maker, mk = own && r.maker_display ? r.maker_display : brandLabel(mk0);
+    const [mk0, md0] = key.split("|"), own = makerId(mk0) === makerId(r.maker), mk = own && r.maker_display ? r.maker_display : brandLabel(mk0);
     const en = own && r.maker_en ? r.maker_en.toUpperCase() : "", md = en && String(md0).toUpperCase().startsWith(en + " ") ? String(md0).slice(en.length + 1) : md0;
     return [/^[A-Za-z]/.test(mk) && String(md).toUpperCase().startsWith(mk.toUpperCase()) ? "" : mk, pretty(md)].filter(Boolean).join(" ");
   };
-  const competitors = (r.competitors || []).filter(k => M.models[k]).map(k => {
+  const competitors = (r.competitors || []).map(keyOf).filter(Boolean).map(k => {
     const per = months.map(m => M.models[k][m] || 0), ytd = per.reduce((a, b) => a + b, 0), peakI = per.indexOf(Math.max(...per));
     const sl = slugOf(k), st = sl ? statOf(sl) : null;
     const lastN = per[L - 1], rank = lastN ? Object.values(M.models).filter(v => (v[months[L - 1]] || 0) > lastN).length + 1 : null;
@@ -69,15 +71,15 @@ export function dataPart(r, {M, S, slugs, brandLabel = x => x}) {
       active: st ? st.act : null, recalls_open_per_1000: st ? st.rcPer : null};
   });
   const years = [...new Set(keys.map(k => +k.slice(0, 4)))].filter(y => y < Y && keys.includes(ym(y, L))).concat(Y);
-  const mk = M.makers[r.maker] ? r.maker : null;
+  const mk = M.makers[r.maker] ? r.maker : Object.keys(M.makers).find(k => makerId(k) === makerId(r.maker)) || null;
   const maker = mk ? {name: r.maker_display || brandLabel(mk), by_year: years.map(y => { const n = sumOf(M.makers[mk], y), t = sumOf(M.months, y); return {year: y, deliveries: n, share_percent: t ? pct1(n / t * 100) : 0}; })} : null;
   if (maker) {
-    const own = Object.entries(M.models).filter(([k]) => k.split("|")[0] === mk).map(([k, v]) => ({key: k, name: nameOf(k), ytd: sumOf(v, Y)})).sort((a, b) => b.ytd - a.ytd);
+    const own = Object.entries(M.models).filter(([k]) => makerId(k.split("|")[0]) === makerId(mk)).map(([k, v]) => ({key: k, name: nameOf(k), ytd: sumOf(v, Y)})).sort((a, b) => b.ytd - a.ytd);
     const tot = maker.by_year[maker.by_year.length - 1].deliveries;
     if (own[0] && tot) maker.top_model = {name: own[0].name, ytd: own[0].ytd, share_of_maker_percent: Math.round(own[0].ytd / tot * 100)};
   }
   const body = r.segment && r.segment.body && M.bodies[r.segment.body] ? (() => { const n = sumOf(M.bodies[r.segment.body], Y), t = sumOf(M.months, Y); return {type: r.segment.body, ytd: n, share_percent: t ? Math.round(n / t * 100) : 0}; })() : null;
-  const own = r.market_key && M.models[r.market_key] ? {name: nameOf(r.market_key), ytd: sumOf(M.models[r.market_key], Y)} : null;
+  const ownKey = keyOf(r.market_key), own = ownKey ? {name: nameOf(ownKey), ytd: sumOf(M.models[ownKey], Y)} : null;
   return {as_of: {year: Y, month: L, label: `${MONTHS[L - 1]} ${Y}`, through: `מינואר עד ${MONTHS[L - 1]} ${Y}`, market_updated: M.updated, stats_updated: S.updated,
       definitions: {deliveries: "new private cars delivered in Israel (first registration in the Ministry of Transport registers); every share is of all those deliveries", by_year: `each year counts the same months, January to ${MONTHS[L - 1]}, so the years compare`, recalls_open_per_1000: "cars on the road with an open recall, per 1,000 active cars of the model"}},
     total_ytd: sumOf(M.months, Y), recalls_per: 1000, competitors, maker, body, model_itself: own};
@@ -276,13 +278,14 @@ export function seoGate(html, slug) {
 }
 
 // ---- one run
+// how the names of market.json are read in a real run
+const naming = async () => { const {brandLabel, makeOf} = await import("./brands.mjs"), {modelNames} = await import("./market-intel.mjs"); return {brandLabel, idOf: modelNames().idOf, makerId: k => brandLabel(makeOf(k))}; };
 export async function build(slug, {dry = false, env = process.env, api = null, fetcher = fetch, now = new Date()} = {}) {
   const cal = load(), row = cal.launches.find(r => r.slug === slug);
   if (!row) throw new Error("no launch row " + slug);
-  const {brandLabel} = await import("./brands.mjs");
   const M = JSON.parse(fs.readFileSync("market.json", "utf8")), S = JSON.parse(fs.readFileSync("model/stats.json", "utf8")), slugs = JSON.parse(fs.readFileSync("model/slugs.json", "utf8"));
   const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8")), ledger = JSON.parse(fs.readFileSync("magazine/images-ledger.json", "utf8"));
-  const data = dataPart(row, {M, S, slugs, brandLabel});
+  const data = dataPart(row, {M, S, slugs, ...await naming()});
   const slim = launchData(data);
   const gates = [], g = (gate, r) => { gates.push({gate, ...r}); return r.ok; };
   g("kill-switch", await killSwitch(env, fetcher));
@@ -379,8 +382,8 @@ async function main(argv) {
   const slug = argv.find(a => !a.startsWith("--"));
   if (!slug) { console.error("usage: launch-piece.mjs <slug> [--dry] [--data]"); return 2; }
   if (argv.includes("--data")) {
-    const {brandLabel} = await import("./brands.mjs"), row = load().launches.find(r => r.slug === slug); if (!row) { console.error("no launch row " + slug); return 2; }
-    console.log(JSON.stringify(dataPart(row, {M: JSON.parse(fs.readFileSync("market.json", "utf8")), S: JSON.parse(fs.readFileSync("model/stats.json", "utf8")), slugs: JSON.parse(fs.readFileSync("model/slugs.json", "utf8")), brandLabel}), null, 1));
+    const row = load().launches.find(r => r.slug === slug); if (!row) { console.error("no launch row " + slug); return 2; }
+    console.log(JSON.stringify(dataPart(row, {M: JSON.parse(fs.readFileSync("market.json", "utf8")), S: JSON.parse(fs.readFileSync("model/stats.json", "utf8")), slugs: JSON.parse(fs.readFileSync("model/slugs.json", "utf8")), ...await naming()}), null, 1));
     return 0;
   }
   const {report, page: pg} = await build(slug, {dry: argv.includes("--dry")});
@@ -399,6 +402,9 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
   const d = dataPart(row, {M, S, slugs, brandLabel: x => x === "אקספנג" ? "XPeng" : x});
   ok(d.competitors.length === 1 && d.competitors[0].ytd === 100 && d.competitors[0].peak === 60 && d.competitors[0].active === 12894 && d.competitors[0].name === "XPeng G6", "data part: the competitor's deliveries, peak and active cars; an unknown key is left out");
   ok(d.maker.by_year.map(x => x.share_percent).join() === "10,2" && d.maker.top_model.share_of_maker_percent === 80 && d.body.share_percent === 72 && d.as_of.label === "פברואר 2026", "data part: the maker's share in the same months of each year, its top model, the body share");
+  { const {modelNames} = await import("./market-intel.mjs"), {brandLabel, makeOf} = await import("./brands.mjs"), byAny = {idOf: modelNames().idOf, makerId: k => brandLabel(makeOf(k))};
+    const x = dataPart({...row, maker: "מרצדס בנץ", maker_display: "", competitors: ["קיה|SPORTAGE HEV"], market_key: "טויוטה|YARIS CROSS HSD"}, {M: {...M, makers: {"מרצדס": M.makers["מזדה"]}, models: {"קיה|SPORTAGE": {"202602": 7}, "טויוטה|YARIS CROSS": {"202602": 9}}}, S, slugs, brandLabel, ...byAny});
+    ok(x.competitors.length === 1 && x.competitors[0].name === "קיה Sportage" && x.competitors[0].ytd === 7 && x.maker.name === brandLabel("מרצדס") && x.maker.by_year[1].deliveries === 10 && x.model_itself.name === "טויוטה Yaris Cross" && x.model_itself.ytd === 9, "data part: a model and a maker are found by any of their names"); }
   ok(officialHost("https://www.mazda.co.il/r", row, {official_domains: {"מזדה": ["mazda.co.il"]}}) === "www.mazda.co.il" && !officialHost("https://news.example/r", row, {official_domains: {"מזדה": ["mazda.co.il"]}}) && !officialHost("http://www.mazda.co.il/r", row, {official_domains: {"מזדה": ["mazda.co.il"]}}),
     "source: https on an official domain only");
   const facts = {importer: "דלק מוטורס", release_date: "2026-11-18", facts: [{label: "מחיר", value: "179,900 ₪"}, {label: "טווח", value: "עד 484 ק\"מ"}, {label: "אחריות לסוללה", value: "8 שנים"}]};

@@ -122,11 +122,24 @@ jobs:
             if [ -e "magazine/$slug/index.html" ]; then echo "magazine/$slug is already out: market.json has no newer month"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           fi
           set +e
+          [ -n "$SLOT" ] || export ANY_MONTH=1   # a run by hand writes a month that looks partial too
           node .github/scripts/magazine.mjs
           code=$?
-          # exit 2 = the latest month is not closed yet or looks partial: nothing to publish
-          if [ $code -eq 2 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # exit 2 = the latest month is not closed yet: nothing to publish. exit 3 = it looks partial: it waits, and the next step says so
+          if [ $code -eq 3 ]; then echo "partial=$slug" >> "$GITHUB_OUTPUT"; fi
+          if [ $code -eq 2 ] || [ $code -eq 3 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           exit $code
+      # until 28.12.2026 such a month passed without a word. The item is the SEO thread's (a line of the morning message) and closes by itself once the article is out
+      - name: A month that looks partial
+        if: steps.slot.outputs.done != '1' && steps.gen.outputs.partial != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          SLUG: ${{ steps.gen.outputs.partial }}
+        run: |
+          timeout 45 node .github/scripts/alert.mjs send summary "mag:fail:$SLUG" --today none --plain --link "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --text "כתבת המגזין החודשית ($SLUG) לא נכתבה: מספר המסירות בחודש הזה נמוך בהרבה גם מהחודשים שלפניו וגם מאותו חודש אשתקד, ולכן הנתון נראה חלקי. שרשור SEO בודק מול משרד התחבורה. אם הנתון נכון, הרצה ידנית של Magazine כותבת את הכתבה." >/dev/null 2>&1 || true
       # the new article's share cards (og-image.mjs: magazine/<slug>/og.png 1200x630 and og-4x5.png 1080x1350, from the article's own data;
       # Dudu OK'd 22.11). Any failure leaves the site's og.png on it, as before; the article goes on either way
       - name: Share cards
