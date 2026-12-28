@@ -1,11 +1,12 @@
 // Looks through ONE importer's site for notices of class action settlements. Run from any page of that site:
 //   window.SC = siteScan().then(showScan)      (it takes a minute; then read the page's text)
 // It reads every page that the site's own sitemaps and home page name, one after the other, and prints only the lines around the words that matter.
+// The names of all the other PDF files are printed too: a notice can stand in a file with an ordinary name.
 // 28.12.2026: a deal of BYD stood on a page called "customer-information", which a look at the names of pages passes over.
 var siteScan = async function (o) {
   o = o || {};
   var host = location.host.replace(/^www\./, ''), MAX = o.max || 400, AT = o.at || 3;
-  var RX = /פשרה|תובענ|ייצוגי|הסתלקות|ת["״']{1,2}צ|פסק[- ]דין/g, NM = /פשרה|תובענ|ייצוגי|הסתלקות|תצ-|פסק-דין|settle|compromise/i;
+  var RX = /הסדרי? ה?פשרה|הסכם ה?פשרה|תובענ|ייצוגיות|תביעה ייצוגית|הסתלקות|ת["״']{1,2}צ|פסק[- ]דין/g, NM = /פשרה|תובענ|ייצוגי|הסתלקות|תצ-|פסק-דין|settle|compromise|class-action/i;
   var path = function (u) { try { var p = new URL(u, location.href); return p.host.replace(/^www\./, '') === host ? decodeURI(p.pathname) : null; } catch (e) { return null; } };
   var get = async function (u) { try { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 15000); var r = await fetch(u, { signal: c.signal }); var x = await r.text(); clearTimeout(t); return { s: r.status, t: x }; } catch (e) { return { s: 0, t: '' }; } };
   var maps = [], seen = {}, pages = new Map(), files = new Map(), q = ['/robots.txt', '/sitemap.xml', '/sitemap_index.xml', '/page-sitemap.xml', '/wp-sitemap.xml'];
@@ -27,7 +28,7 @@ var siteScan = async function (o) {
       var d = new DOMParser().parseFromString(a.t, 'text/html'); links(d, p);
       d.querySelectorAll('script,style,noscript,svg').forEach(function (x) { x.remove(); });
       var t = (d.body ? d.body.textContent : '').replace(/\s+/g, ' '); read++; if (t.length < 400) thin++;
-      var m = Array.from(t.matchAll(RX)); if (m.length) hits.push({ p: p, m: pages.get(p), n: m.length, at: t.slice(Math.max(0, m[0].index - 120), m[0].index + 260) });
+      var m = Array.from(t.matchAll(RX)); if (m.length) hits.push({ p: p, m: pages.get(p), n: m.length, at: t.slice(Math.max(0, m[0].index - 120), m[0].index + 260) + (m.length > 1 && m[m.length - 1].index - m[0].index > 400 ? ' ... ' + t.slice(m[m.length - 1].index - 80, m[m.length - 1].index + 160) : '') });
     }
   };
   await Promise.all(Array.from({ length: AT }, one));
@@ -35,6 +36,6 @@ var siteScan = async function (o) {
   var same = hits.filter(function (h) { return foot[h.at] > 3; }), own = hits.filter(function (h) { return foot[h.at] <= 3; });
   return [location.host, 'maps ' + maps.join(', '), 'pages ' + pages.size + ', read ' + read + ', thin ' + thin + ', not 200: ' + bad.length + (bad.length ? ' (' + bad.slice(0, 6).join('; ') + ')' : ''),
     'the same line on many pages: ' + same.length + (same.length ? ' | ' + same[0].at : ''), 'HITS ' + own.length].concat(own.map(function (h) { return '- ' + h.p + ' (' + h.m + ', ' + h.n + '): ' + h.at; }), ['FILES AND LINKS with the words:'],
-    Array.from(files).filter(function (f) { return NM.test(f[0]); }).map(function (f) { return '* ' + f[0] + ' (on ' + f[1] + ')'; }), ['other pdf: ' + Array.from(files).filter(function (f) { return !NM.test(f[0]); }).length]).join('\n');
+    Array.from(files).filter(function (f) { return NM.test(f[0]); }).map(function (f) { return '* ' + f[0] + ' (on ' + f[1] + ')'; }), ['OTHER PDF:'], Array.from(files).filter(function (f) { return !NM.test(f[0]); }).map(function (f) { return '. ' + f[0].slice(-110) + ' (on ' + f[1].slice(0, 40) + ')'; })).join('\n');
 };
 var showScan = function (t) { document.body.innerHTML = '<main><pre></pre></main>'; document.querySelector('pre').textContent = 'SCAN DONE\n' + String(t).replace(/\d{9}/g, '<id>').slice(0, 24000); return t.length; };
