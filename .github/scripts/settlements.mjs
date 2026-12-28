@@ -13,6 +13,8 @@
 // maker's name with its country as the register writes it, e.g. קיה סלובקיה), nocat (a model the private-car catalogue does not hold, e.g. a pickup:
 // no coverage warning), t, b, cond, st (ok | wait = waits for court approval), until, est (until is our own estimate: no source states a last date,
 // or it runs from a letter or from each car's age; the card then never shows it as a date, and the weekly review checks the entry before it ends),
+// by {d, t} (a part of the deal that closes before `until`, e.g. the refund of what was already paid: its last day by our own count, and the words
+// that stand before "עד <the day>"; the card shows it for the 60 days before d, installed apps leave it out),
 // url, low (from the press only: the card adds "ההתאמה לרכב הזה פחות ודאית", so cond does not say it). t is the suit's claim, never a finding against the importer: it starts "בטענה ל..." or "בטענה ש..."
 // (CLAIM below; the 22.11 deep audit, A1), and ", ללא הודאה" is added only where the court decision says so. The file's `checked` is the date of the last weekly review, even one that changed nothing.
 import fs from "node:fs";
@@ -24,7 +26,7 @@ const OUT = process.env.OUT || "out";
 const num = x => { const n = parseFloat(x); return isNaN(n) ? 0 : n; };
 export const normS = t => String(t || "").toUpperCase().replace(/[^A-Z0-9א-ת]/g, "");
 const DATE = /^\d{4}-\d\d-\d\d$/;
-const realDate = s => DATE.test(s || "") && new Date(s + "T00:00:00Z").toISOString().slice(0, 10) === s;
+const realDate = s => { const d = DATE.test(s || "") ? new Date(s + "T00:00:00Z") : NaN; return !isNaN(d) && d.toISOString().slice(0, 10) === s; };   // a month 13 is no date, and no crash
 const today = () => process.env.TODAY || new Date().toISOString().slice(0, 10);
 const days = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
 
@@ -35,7 +37,7 @@ export function appCompile(html = fs.readFileSync(path.join(ROOT, "index.html"),
 }
 
 // ---- 1. the file ----
-const KEYS = new Set(["id", "mk", "md", "not", "y", "m", "color", "fuel", "nofuel", "txt", "cc", "ccAny", "age", "made", "nocat", "t", "b", "cond", "st", "until", "est", "url", "low"]);
+const KEYS = new Set(["id", "mk", "md", "not", "y", "m", "color", "fuel", "nofuel", "txt", "cc", "ccAny", "age", "made", "nocat", "t", "b", "cond", "st", "until", "est", "by", "url", "low"]);
 const PAT = ["mk", "md", "not", "color", "fuel", "nofuel", "txt", "made"];
 const yOk = y => Array.isArray(y) && y.length === 2 && y.every(Number.isInteger) && y[0] >= 1990 && y[0] <= y[1] && y[1] <= 2040;
 // mk and md are tested on normS names (capitals, digits and Hebrew letters only): a lower-case letter, a space or a dash outside the pattern syntax never matches
@@ -86,6 +88,14 @@ export function validate(j, stlCompile){
     if (e.low && /פחות ודאית/.test(e.cond || "")) add(id, "cond says the match is less certain, which low already adds");
     if (!["ok", "wait"].includes(e.st)) add(id, "st must be ok or wait");
     if (!realDate(e.until)) add(id, "until is not a YYYY-MM-DD date");
+    if (e.by !== undefined) {
+      if (!e.by || typeof e.by !== "object" || Object.keys(e.by).sort().join() !== "d,t") add(id, "by must hold d and t, and nothing else");
+      else {
+        if (!realDate(e.by.d) || !(e.by.d < e.until)) add(id, "by.d must be a YYYY-MM-DD date before until");
+        if (typeof e.by.t !== "string" || e.by.t.trim().length < 3 || /[<>]|זכא|[.,:;]\s*$/.test(e.by.t)) add(id, "by.t must be words that go on with \"עד <the day>\": no full stop at the end, no < or >, no זכאי");
+      }
+      if (e.st !== "ok") add(id, "by is for an approved deal only");
+    }
     if (typeof e.url !== "string" || !/^https:\/\/[^\s"<>]+$/.test(e.url)) add(id, "url must be an https link");
     if (stlCompile && !stlCompile(e)) add(id, "the app's stlCompile rejects it");
   }
@@ -311,7 +321,7 @@ function selftest(){
   ok(v({mk: "(?<![א-ת])איון"}).length === 1 && v({m: [{md: "(?<=I)30"}]}).length === 1, "a lookbehind is caught: iPhones before iOS 16.4 cannot read it");
   ok(v({mk: "(?:^|[^א-ת])איון"}).length === 0 && tokens("(?:^|[^I])X1|Z4").join() === "X1,Z4", "its substitute is fine, and the coverage check reads the code after it");
   ok(v({md: "I30("}).length >= 1, "broken pattern is caught");
-  ok(v({until: "2027-02-30"}).length === 1, "impossible date is caught");
+  ok(v({until: "2027-02-30"}).length === 1 && v({until: "2027-13-01"}).length === 1, "impossible date is caught");
   ok(v({y: [2019, 2010]}).length === 1, "reversed years are caught");
   ok(v({url: "http://a.example/"}).length === 1, "http link is caught");
   ok(v({t: "בטענה ל<b>x</b>"}).length === 1, "markup in text is caught");
@@ -322,6 +332,12 @@ function selftest(){
   ok(v({colour: "לבן"}).length === 1, "unknown field is caught");
   ok(v({st: "approved"}).length === 1, "unknown status is caught");
   ok(v({est: true}).length === 0 && v({est: "yes"}).length === 1, "est is true or false");
+  const by = {d: "2027-01-04", t: "את ההחזר מבקשים"};
+  ok(v({by}).length === 0 && v({by, est: true}).length === 0 && stlCompile({...base, by}).by === by, "by: a part of the deal that closes earlier passes, and the app's rule keeps it");
+  ok(["2027-01-31", "2027-02-01", "2026-13-01", "4.1.2027", undefined].every(d => v({by: {...by, d}}).length === 1), "by.d is a real day before until");
+  ok([null, "2027-01-04", [], {}, {d: by.d}, {...by, est: true}].every(x => v({by: x}).length === 1), "by holds d and t, and nothing else");
+  ok(["את ההחזר מבקשים.", "את ההחזר מבקשים, ", "הזכאים מבקשים", "<b>את ההחזר</b>", " ", 5].every(t => v({by: {...by, t}}).length === 1), "by.t goes on with the day");
+  ok(v({by, st: "wait"}).length === 1, "a deal that waits for the court has no such day");
   ok(j.items.every(e => !(e.est && e.st === "wait")) && j.items.filter(e => e.est).length > 0, "est marks approved deals only: one that waits for the court has no last date at all");
   ok(v({m: [{y: [2010, 2012]}]}).length === 1, "m alternative without md/not is caught");
   ok(validate({updated: "2026-10-19", items: [base, base]}, stlCompile).length === 1, "duplicate id is caught");
