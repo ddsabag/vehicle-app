@@ -1215,7 +1215,7 @@ div.fnd.fnd-open{align-items:flex-start}
 .life em,.life s{position:absolute;font-size:.8125rem;font-style:normal;line-height:1;white-space:nowrap}
 .life [hidden]{display:none}
 .life em{bottom:15px;right:0}
-.life s{bottom:calc(-.8125rem - 7px);left:0;font-family:var(--f-num);color:var(--muted);text-decoration:none;direction:ltr}
+.life s{bottom:calc(-.8125rem - 7px);right:0;font-family:var(--f-num);color:var(--muted);text-decoration:none;direction:ltr}
 .life>span:last-child em{font-weight:500}
 .life .y em{color:var(--warn)}
 .report :is(.fnd-chev,.ckl .chev){display:none}
@@ -1278,7 +1278,7 @@ ul.bq{list-style:disc}
 .bv>.head h2{font-size:1rem;font-weight:400;color:var(--muted)}
 .bv{gap:8px;margin-top:20px;padding:18px 18px 20px;border-radius:20px;background:linear-gradient(180deg,var(--stage),var(--stage2))}
 .bv :is(.fig>i,.pm-bar,.inp){background:var(--bg)}
-.bv-n{margin:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font:500 2.875rem/1.1 var(--f-num);font-variant-numeric:tabular-nums}
+.bv-n{margin:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font:500 2.875rem/1.1 var(--f-num);font-size:min(2.875rem,20vw);font-variant-numeric:tabular-nums}
 .bv-n small{font:400 1.125rem/1 var(--f-body)}
 .bv-new{margin:4px 0 0;font-size:.875rem;color:var(--muted)}
 .bv-new bdi{font:500 1rem/1 var(--f-num)}
@@ -1742,7 +1742,7 @@ html.big .cst .bart{width:min(176px,46vw)}html.big .cst{padding-bottom:34px}
 /* a tool's short name in the bar is whole or not there: when it does not fit, it drops to a second line that the bar does not show (a screen reader still has it) */
 body[data-screen=sub] .ch-t{flex-wrap:wrap;align-content:flex-start;height:44px;overflow:hidden}body[data-screen=sub] .ch-t::before{content:"";width:1px;height:44px;margin-inline-end:-1px}body[data-screen=sub] .ch-t b{flex:none;max-width:none;display:flex;align-items:center;height:44px}
 /* letters of 150% and up: the name has a line of its own over the buttons, and scrolls away with the page while the buttons stay */
-@media (max-width:599px){html.big body[data-screen=sub] .chead{flex-wrap:wrap;top:-1.6rem}html.big body[data-screen=sub] .ch-t{order:-1;flex:1 0 100%;height:1.6rem;padding-inline:11px}html.big body[data-screen=sub] .ch-t::before{content:none}html.big body[data-screen=sub] .ch-t b{height:1.6rem}html.big body[data-screen=sub] .chead.sc .ch-t{visibility:hidden}html.big body[data-screen=sub] .chead .back{margin-inline-end:auto}
+@media (max-width:599px){html.big body[data-screen=sub] .chead{flex-wrap:wrap;top:-1.6rem}html.big body[data-screen=sub] .ch-t{order:-1;flex:1 0 100%;height:1.6rem;padding-inline:11px}html.big body[data-screen=sub] .ch-t::before{content:none}html.big body[data-screen=sub] .ch-t b{height:1.6rem;font-size:min(1.125rem,10vw)}html.big body[data-screen=sub] .chead.sc .ch-t{visibility:hidden}html.big body[data-screen=sub] .chead .back{margin-inline-end:auto}
 html.big .id-top>div,html.big .id-top .id-cmp{flex:1 0 100%}html.big .id-top .id-cmp{justify-content:flex-start;margin-top:0;font-size:1rem}html.big .id-top .id-cmp span{display:inline}html.big .id-top{gap:2px 12px}}
 
 .hs-lead{line-height:1.5}.hs-steps{margin:18px 0;padding:0;list-style:none;counter-reset:hs;display:grid;gap:16px}.hs-steps li{counter-increment:hs;display:flex;gap:14px;line-height:1.9}
@@ -3609,7 +3609,7 @@ const IMPORTER_RECALL = [
   {re:/איסוזו/, name:"UTI", url:"https://www.uti.co.il/recall/"},
   {re:/שברולט/, name:"שברולט ישראל", url:"https://www.chevrolet.co.il/" + encodeURI("שירות-שברולט/שירות-recall") + "/", note:"אצל שברולט זה טופס פנייה (מבקשים גם צילום רישיון), ולא בדיקה מיידית."},
   {re:/פורשה/, name:"פורשה ישראל", url:"https://www.porsche.co.il/", note:"בעמוד הבית של פורשה, בתחתית העמוד: \"קריאות שירות לרכבי פורשה\"."},
-  {re:/טסלה/, name:"טסלה", url:"https://service.tesla.com/he-IL/vin-recall-search", vin:true, note:"טסלה בודקת לפי מספר שלדה (VIN) ולא לפי מספר רישוי. מספר השלדה מופיע בלשונית מפרט."},
+  {re:/טסלה/, name:"טסלה", url:"https://service.tesla.com/he-IL/vin-recall-search", vin:true, note:"טסלה בודקת לפי מספר שלדה (VIN) ולא לפי מספר רישוי. מספר השלדה מופיע בחלק «מפרט»."},
 ];
 /* class-action settlements (הסדרי פשרה) live in settlements.json at the site root, with a copy bundled in the app: a weekly check adds,
    corrects and retires entries there without an app release (.github/scripts/settlements.mjs validates every change).
@@ -5306,10 +5306,11 @@ function factGo(k){
   const box = $("#tabpanel"), at = {users: '[data-card="היסטוריית בעלויות"],[data-card="בעלות"]', cal: '[data-card="רישוי וטסט"]', tag: own ? ".cf-sell" : ".card"}[k];
   const el = at ? box.querySelector(at) : [...box.querySelectorAll("details.fnd")].find(d => /^ק״מ /.test((d.querySelector("summary b") || {}).textContent)); if (!el) { toTabs(window.scrollY); return; }
   for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
-  const h = el.querySelector("summary,h2"), t = $("#out .tabs");
+  const h = el.querySelector("summary,h2");
   if (h) { if (h.tagName === "H2") h.tabIndex = -1; h.focus({preventScroll: true}); }
-  window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - (parseFloat(getComputedStyle(t).top) || 0) - t.offsetHeight - 8), behavior: "smooth"});
+  window.scrollTo({top: underTabs(el), behavior: "smooth"});
 }
+const underTabs = el => { const t = $("#out .tabs"); return Math.max(0, window.scrollY + el.getBoundingClientRect().top - (parseFloat(getComputedStyle(t).top) || 0) - t.offsetHeight - 8); };   // where the page stands when this is the first thing under the tabs
 /* new content for a box, drawn again while it is being read (late data, a save): the rows that were opened or closed by hand stay so. of: what the box shows */
 function keepFolds(box, of, html){
   const name = d => { const s = d.querySelector("summary"), b = s && s.querySelector("b"); return ((b || s || d).textContent || "").trim(); }, was = box.dataset.of === of ? new Map([...box.querySelectorAll("details")].map(d => [name(d), d.open])) : null;
@@ -6598,7 +6599,7 @@ function importerBtn(D){
   if (isDemo(D)) return "";   // the sample car's recall is made up: no link to a real importer's site
   const imp = importerRecall(D), copy = !D.plate || imp.gov || imp.noPlate ? "" : imp.vin ? D.vin || "" : D.plate;
   return `<button type="button" class="link-btn" data-kind="importer" data-url="${esc(imp.url)}"${copy ? ` data-copyfirst="${esc(copy)}"${imp.vin ? ` data-copylabel="מספר השלדה"` : ""}` : ""}>${ico("ext")}${imp.gov ? "חיפוש במאגר הריקולים של משרד התחבורה" : `בדיקה באתר ${esc(imp.name)}`}</button>
-    <p class="note">${[copy && !reportBuild && `מספר ${imp.vin ? "השלדה" : "הרישוי"} יועתק, ותדביקו אותו באתר.`, imp.gov ? `ל${esc(imp.name || "יבואן הזה")} לא מצאנו עמוד בדיקה לפי מספר רישוי, ובמאגר של משרד התחבורה מחפשים לפי יצרן ודגם.` : "באתר הזה מופיעות גם קריאות שירות שאינן ריקול בטיחותי.", !imp.gov && imp.note && esc(imp.note)].filter(Boolean).join(" ")}</p>`;
+    <p class="note">${[copy && !reportBuild && `מספר ${imp.vin ? "השלדה" : "הרישוי"} יועתק, ותדביקו אותו באתר.`, imp.gov ? `ל${esc(imp.name || "יבואן הזה")} לא מצאנו עמוד בדיקה לפי מספר רישוי, ובמאגר של משרד התחבורה מחפשים לפי יצרן ודגם.` : reportBuild && !imp.noPlate ? `אפשר לבדוק ריקולים גם באתר ${esc(imp.name)}${imp.vin ? "" : ", לפי מספר הרישוי"}. מופיעות שם גם קריאות שירות שאינן ריקול בטיחותי.` : reportBuild ? "" : "באתר הזה מופיעות גם קריאות שירות שאינן ריקול בטיחותי.", !imp.gov && imp.note && esc(imp.note)].filter(Boolean).join(" ")}</p>`;
 }
 /* where in the car an open recall is, by the ministry's own list of systems: a close-up of its drawing with the place marked. Nothing for «אחר» and
    «אביזרים», nor for a model with no drawing. The name of the system is written beside it (fixRows). An alert opens this tab before the drawing came: its
@@ -6643,7 +6644,7 @@ function checkLine(D, fr){
   if (!saved && noModelRecalls(D)) row("info", "ריקולים לדגם לא נבדקו", "במאגר של הרכב הזה אין קוד דגם, ולכן לא נבדק אם נפתח לדגם ריקול חדש שעוד לא מופיע ברשימה");
   if (!saved && D.importKind) row("info", "ריקול ביבוא אישי לא תמיד מופיע ברשימה", "רכב ביבוא אישי לא תמיד נכלל בריקולים של היבואן הרשמי. היבואן הרשמי של הדגם או היצרן יכולים לבדוק לפי מספר השלדה");
   if (D.importKind) row("info", "לא נבדק מול הסדרי פשרה", "הרכב יובא ביבוא אישי, וההסדרים חלים על רכבים שיובאו דרך היבואן הרשמי");
-  else if (stl) row("info", stlMaybe(deals), `הפרטים בלשונית «${recTabOf(D)}»`);
+  else if (stl) row("info", stlMaybe(deals), reportBuild ? "הפרטים בהמשך הדוח" : `הפרטים בלשונית «${recTabOf(D)}»`);
   else if (stlOn) row("ok", "לא נמצא הסדר פשרה מוכר לדגם ולשנתון", `נבדק מול ${stlActive()} הסדרים, לפי הודעות היבואנים והעיתונות (עודכן ב-${stlAsOf()})`);
   else row("info", "רשימת הסדרי הפשרה לא נטענה כרגע", "");
   // one calm row for older model recalls with which no car stands in the list: not a warning (most years, a third or more of recalls are such)
@@ -6757,7 +6758,7 @@ function checksBody(D){
   // "none found" stands beside what the ministry's list shows, once on this screen (the CEO's map of notices, row 1). On paper the recalls' own row says it
   const rule = !reportBuild && !D.recallUnknown && !D.recalls.length ? `<p class="note">${REC_RULE}</p>` : "";
   return {n: rows.length, ok: n.ok, warn: n.warn, html: `<ul class="insights plain">${rows.join("")}</ul>${rule}
-    <p class="note"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות${D.hold && D.hold.crash ? " אחרות" : ""}, אובדן גמור וירידת ערך מביטוח, וגניבה.${D.isCancelled ? "" : ` ${reportBuild ? "שעבוד בודקים ברשם המשכונות ורכב גנוב באתר משטרת ישראל, בחינם." : `שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים".`} דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.`}</p>`};   // a car off the road for good is not bought
+    <p class="note"><b>מה אי אפשר לדעת ממאגרי משרד התחבורה:</b> שעבודים, תאונות${D.hold && D.hold.crash ? " אחרות" : ""}, אובדן גמור וירידת ערך מביטוח, וגניבה.${D.isCancelled ? "" : ` ${reportBuild ? "שעבוד בודקים ברשם המשכונות, בתשלום סמלי, ורכב גנוב באתר משטרת ישראל, בחינם." : `שעבוד וגניבה אפשר לבדוק בעצמכם בשלב הראשון ברשימה "לפני שקונים".`} דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין, ולכן מבקשים אותו מהמוכר.`}</p>`};   // a car off the road for good is not bought
 }
 function checksCard(D){ const b = checksBody(D); return card(`מה נבדק (${b.n} בדיקות)`, "check", "green", b.html); }
 /* ---------- the price (spec 3.5 ו) ----------
@@ -6977,6 +6978,8 @@ function kmJudge(D, km){
   if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, ...(paced ? {lo, hi} : {}), t: `${fmtN(km)} ק״מ הם כ-${fmtN(Math.round(yr / 1000) * 1000)} ק״מ בשנה מאז הטסט${at}, הרבה יותר ממה שרכב נוסע. כדאי לבדוק שהמספר הוקלד נכון.`};
   if (km < base - 500) return {res: "below_test", k: "bad", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, פחות מ-${fmtN(base)} שנרשמו בטסט${at}. לפעמים יש לזה הסבר, כמו החלפת לוח מחוונים, אבל מבקשים מסמך שמסביר את זה לפני שממשיכים.`,
     ask: "הק״מ בלוח נמוך ממה שנרשם בטסט האחרון. יש מסמך שמסביר את זה, למשל החלפת לוח מחוונים?"};
+  // up to 500 km under it: a dashboard does not go down, and the likeliest reason is a number typed round, so that is asked first. It used to read "drove little, it is possible" (28.12.2026)
+  if (km < base) return {res: "typo", k: "warn", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, קצת פחות מ-${fmtN(base)} שנרשמו בטסט${at}. מד ק״מ לא יורד: כדאי לבדוק שהוקלד המספר המדויק, בלי עיגול.`};
   // a test less than a month ago, or no pace to go by: the reading itself is the only yardstick
   if (!paced) return {res: "in", k: "ok", base, km, t: t && since < 1 / 12 ? "הק״מ בלוח מתאים לטסט האחרון, שהיה לפני פחות מחודש." : `הק״מ בלוח לא נמוך מזה שנרשם בטסט${at}. אין קצב נסיעה של הרכב להשוואה, ולכן ההשוואה היא לטסט בלבד.`};
   const o = {base, km, lo, hi, at};
@@ -7013,13 +7016,13 @@ function matchRows(D){
   if (!empty(D.v.sug_delek_nm)) rows.push(["fuel", "דלק", String(D.v.sug_delek_nm)]);
   return rows;
 }
+const matchSay = (rows, m) => rows.some(([id]) => m[id] === 0) ? `<p class="vd bad">משהו לא מתאים לרישום. לא ממשיכים בלי הסבר.</p>` : "";
 function matchBlock(D, print){
   const rows = matchRows(D), m = BUY.input(buyId(D)).match || {}; if (!rows.length) return "";
-  const bad = rows.some(([id]) => m[id] === 0);
   const seg = id => `<span class="mseg" role="group" aria-labelledby="mt-${id}"><button type="button" data-bmatch="${id}" data-v="1" aria-pressed="${m[id] === 1}">מתאים</button><button type="button" data-bmatch="${id}" data-v="0" aria-pressed="${m[id] === 0}">לא מתאים</button></span>`;
   return `<div class="mchk" id="mchk"><h4 class="qsec">הרכב שמולכם הוא הרכב שבמאגר?</h4>
     <ul class="mrows">${rows.map(([id, k, v, hint]) => `<li><span class="mt" id="mt-${id}">${print ? (m[id] === 1 ? "☑ " : m[id] === 0 ? "☒ " : "☐ ") : ""}${k}: <b><bdi>${esc(v)}</bdi></b>${hint ? `<small>${hint}</small>` : ""}</span>${print ? "" : seg(id)}</li>`).join("")}</ul>
-    ${bad ? `<p class="vd bad">משהו לא מתאים לרישום. לא ממשיכים בלי הסבר.</p>` : ""}</div>`;
+    ${print ? matchSay(rows, m) : `<div id="mtRes" role="status">${matchSay(rows, m)}</div>`}</div>`;
 }
 document.addEventListener("submit", ev => {
   if (!ev.target.matches("[data-bkm]") || !current) return;
@@ -7035,7 +7038,9 @@ document.addEventListener("click", ev => {
   const D = current, m = {...(BUY.input(buyId(D)).match || {})}, id = b.dataset.bmatch, v = +b.dataset.v;
   if (m[id] === v) delete m[id]; else m[id] = v;
   BUY.keep(buyId(D), {match: m});
-  const el = $("#mchk"); if (el) el.outerHTML = matchBlock(D);
+  // only what changed: the buttons stay where they are, with the focus, and a screen reader is told the sentence (a box drawn anew with its text is not read)
+  for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(m[id] === +x.dataset.v));
+  const el = $("#mtRes"), t = matchSay(matchRows(D), m); if (el && !el.innerHTML !== !t) el.innerHTML = t;
   track("match_check", {mismatch: Object.values(m).includes(0) ? 1 : 0});
 });
 /* the six steps' titles and bodies; print draws them for paper (the checklist PDF): links become lines to tick, and the search for a testing
@@ -7227,27 +7232,30 @@ function tabBuyOld(D){
   if (!entitled) html.push(paid);
   return html.join("");
 }
-/* the buyer's own redraw of the tab (a stage, a step, a check): the page stays where it was */
-/* a tap on the buy tab redraws the result: typed prices and km stay */
-function buyRedraw(){
+/* the buyer's own redraw of the tab (a stage, a step, a check): the page stays where it was, and typed prices and km stay. was: the stage that was open.
+   When another one opens, the one above it folds and the next step was left somewhere above the screen (28.12.2026): its title goes under the tabs, with the focus */
+function buyRedraw(was){
   const y = window.scrollY, keep = {};
   ["askIn", "kmIn"].forEach(id => { const el = document.getElementById(id); if (el && el.value) keep[id] = el.value; });
   renderResult();
   Object.keys(keep).forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = keep[id]; });
   window.scrollTo(0, y);
+  const h = buyStage(current).n !== was && $("#out .bl-st.cur > .bl-row"); if (!h) return;
+  h.focus({preventScroll: true});
+  const to = underTabs(h); if (to < y || h.getBoundingClientRect().top > innerHeight * .6) window.scrollTo({top: to, behavior: "smooth"});
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-ck],[data-bstage],[data-tl]"); if (!b || !current) return;
   if (b.dataset.tl) { track("transfer_link", {to: b.dataset.tl}); return; }
-  const p = buyId(current);
-  if (b.dataset.bstage) { const n = +b.dataset.bstage; if (buyStage(current).n === n) return; BUY.pick[p] = n; track("buy_stage", {stage: n, from: "tap"}); buyRedraw(); return; }
+  const p = buyId(current), was = buyStage(current).n;
+  if (b.dataset.bstage) { const n = +b.dataset.bstage; if (was === n) return; BUY.pick[p] = n; track("buy_stage", {stage: n, from: "tap"}); buyRedraw(was); return; }
   let a = BUY.done(p);
   const n = +b.dataset.ck, on = !a.includes(n), s = BUY_STAGES.find(x => x.steps.includes(n)); a = on ? a.concat(n) : a.filter(x => x !== n);
   try { localStorage.setItem("buychk:" + p, JSON.stringify(a)); } catch { toast("הסימון לא נשמר במכשיר הזה"); }
   // a stage just done hands over to the next one not done, unless the buyer is looking back at an earlier one
   if (on && stageDone(s, a) && BUY.pick[p] === s.n) delete BUY.pick[p];
   if (on) track("buy_step_done", {n, stage: s.n});
-  buyRedraw();
+  buyRedraw(was);
 });
 /* pre-purchase inspection centres from the ministry's licensed-garage list, by city */
 const GARAGES = "bb68386a-a331-4bbc-b668-bba2766d517d";
@@ -9920,7 +9928,7 @@ function shareVerdict(D, rows, cover){
   if (D.isCancelled) return ["bad", goneSay(D)];
   const n = rows.filter(r => r[0] === "bad" || r[0] === "warn").length;
   if (sharePart(D)) return ["warn", "חלק מהנתונים לא נטענו כרגע"];
-  if (!n && ((!cover && settlementsFor(D).length) || buildInsights(D).some(i => i.ask || i.priv))) return ["info", FX_FIND];
+  if (!n && ((!cover && settlementsFor(D).length) || buildInsights(D).some(i => i.ask || i.priv))) return ["info", FX_FIND, cover ? 0 : findRows(D, buildInsights(D)).n];
   // one count for the picture and for the page behind its link: what the picture does not name (a possible benefit is the owner's own) is counted with
   // the rest that waits in the full report
   const all = cover || !n ? n : Math.max(n, findRows(D, buildInsights(D)).n);
@@ -10150,6 +10158,9 @@ async function sharePicture({blob, name, title, text, alone, kind, from}){   // 
     }
     if (!IN_APP_BROWSER) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
     openExternal("https://wa.me/?text=" + encodeURIComponent(alone || text));
+    // where each of the two went. The page cannot know that a browser stopped one of them, so the line holds then too; behind the window that opened it waits for the way back
+    const say = () => toast(IN_APP_BROWSER ? "הטקסט והקישור נשלחו לוואטסאפ. הדפדפן הזה לא שומר תמונות." : "התמונה נשלחה להורדות, והטקסט והקישור לוואטסאפ. אם משהו לא נפתח, ייתכן שהדפדפן חסם אותו.");
+    setTimeout(() => document.hidden ? document.addEventListener("visibilitychange", say, {once: true}) : say(), 500);
     track("share", {kind, from, via: "wa_link"});
   } catch (e) { clearTimeout(t); reportErr("share_image"); toast("התמונה לא הוכנה. כדאי לנסות שוב."); }
   finally { sharePicture.at = 0; }
