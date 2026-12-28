@@ -23,14 +23,15 @@ export function loadNormModel(html) {
 
 /* What one model is. The register files a car under a name for its drive, its trim and its typing: "YARIS CROSS HSD", "YARIS CROSS HEV" and "YARIS CROSS" are one
    model, and so are "JAECOO7 PHEV" and "JAECOO 7 PHEV". The names are folded the way the app folds them (value-table.mjs reads its functions out of index.html).
-   An electric version has a name of its own there (KONA EV) and stays a model of its own.
+   An electric version has a name of its own there (KONA EV) and stays a model of its own. One pair is a model here and two in the app's search: the TIGGO 4 is
+   called "PRO" with a petrol engine and not as a hybrid, and the market list had it in two rows (28.12.2026).
      idOf("maker|NAME")   the same for all the names of a model, and only for them
      plain("NAME")        the model's name out of one of its names: the shortest run of its words that is still the same model ("TOYOTA YARIS HYBRID" -> "YARIS",
                           and "MAZDA 2" stays, because "2" alone is no name) */
 export function modelNames(file = "index.html") {
   const norm = loadNormModel(fs.readFileSync(file, "utf8")), {base} = loadNames(file), cut = k => { const i = k.indexOf("|"); return [k.slice(0, i), k.slice(i + 1)]; };
   const plain = name => { const w = norm(name).split(" "), id = base(name); for (let n = 1; n < w.length; n++) for (let i = 0; i + n <= w.length; i++) { const t = w.slice(i, i + n).join(" "); if (base(t) === id) return t; } return w.join(" "); };
-  return {idOf: k => { const [mk, nm] = cut(k); return brandLabel(makeOf(mk)) + "|" + base(nm); }, plain, cut};
+  return {idOf: k => { const [mk, nm] = cut(k); return brandLabel(makeOf(mk)) + "|" + base(nm).replace(/^(TIGGO\d+)PRO$/, "$1"); }, plain, cut};
 }
 const add = (to, v) => { for (const [m, n] of Object.entries(v)) to[m] = (to[m] || 0) + n; return to; }, all = v => Object.values(v).reduce((a, n) => a + n, 0);
 /* {"maker|NAME": {yyyymm: cars}} by the register's names -> the same by model, for market.json. A model with one name keeps it ("ELANTRA HEV"); one with several gets the
@@ -109,8 +110,9 @@ function selftest(names) {
   const wave = (r.tags[names.idOf("קיה|NIRO")] || [])[0] || {};
   ok(wave.m === "קיה|NIRO" && wave.v === 1253 && !/פי \d/.test(wave.x), "a leasing line names the model, not one of its names, and gives no ratio to the year before: " + JSON.stringify(wave));
   const one = byModel({"טויוטה|YARIS CROSS HSD": {202611: 899, 202610: 5}, "טויוטה|YARIS CROSS HEV": {202611: 42}, "טויוטה|YARIS CROSS": {202611: 40}, "יונדאי|KONA HYBRID": {202611: 935}, "יונדאי|KONA": {202611: 12}, "יונדאי|KONA EV": {202611: 5}, "יונדאי|ELANTRA HEV": {202611: 500},
-    "ג'אקו|JAECOO7 PHEV": {202611: 4}, "ג'אקו|JAECOO 7 PHEV": {202611: 3}, "בי ווי די|SEAL U": {202611: 2}, "בי ווי די|BYD SEAL U": {202611: 1}, "מזדה|MAZDA 2": {202611: 2}, "מזדה|MAZDA2": {202611: 1}, "דאצ'יה|SANDERO STEPWAY": {202611: 2}, "דאציה|SANDERO STEPWAY": {202611: 1}, "מ.ג'י|ZS": {202611: 7}, "מ.ג'י|ZS EV": {202611: 6}}, names);
-  const want = {"טויוטה|YARIS CROSS": 981, "יונדאי|KONA": 947, "יונדאי|KONA EV": 5, "יונדאי|ELANTRA HEV": 500, "ג'אקו|JAECOO 7": 7, "בי ווי די|SEAL U": 3, "מזדה|MAZDA 2": 3, "דאצ'יה|SANDERO STEPWAY": 3, "מ.ג'י|ZS": 7, "מ.ג'י|ZS EV": 6};
+    "ג'אקו|JAECOO7 PHEV": {202611: 4}, "ג'אקו|JAECOO 7 PHEV": {202611: 3}, "בי ווי די|SEAL U": {202611: 2}, "בי ווי די|BYD SEAL U": {202611: 1}, "מזדה|MAZDA 2": {202611: 2}, "מזדה|MAZDA2": {202611: 1}, "דאצ'יה|SANDERO STEPWAY": {202611: 2}, "דאציה|SANDERO STEPWAY": {202611: 1}, "מ.ג'י|ZS": {202611: 7}, "מ.ג'י|ZS EV": {202611: 6},
+    "צ'רי|TIGGO 4 HYBRID": {202611: 6}, "צ'רי|TIGGO 4 PRO": {202611: 2}, "צ'רי|TIGGO7 PRO PHEV": {202611: 9}, "צ'רי|TIGGO 7 HEV": {202611: 1}, "צ'רי|TIGGO 9 PHEV": {202611: 3}}, names);
+  const want = {"טויוטה|YARIS CROSS": 981, "יונדאי|KONA": 947, "יונדאי|KONA EV": 5, "יונדאי|ELANTRA HEV": 500, "ג'אקו|JAECOO 7": 7, "בי ווי די|SEAL U": 3, "מזדה|MAZDA 2": 3, "דאצ'יה|SANDERO STEPWAY": 3, "מ.ג'י|ZS": 7, "מ.ג'י|ZS EV": 6, "צ'רי|TIGGO 4": 8, "צ'רי|TIGGO 7 PRO": 10, "צ'רי|TIGGO 9 PHEV": 3};
   ok(JSON.stringify(Object.keys(one).sort()) === JSON.stringify(Object.keys(want).sort()) && Object.entries(want).every(([n, c]) => one[n][202611] === c) && one["טויוטה|YARIS CROSS"][202610] === 5, "one row for each model: " + JSON.stringify(one));
   ok(JSON.stringify(byModel(one, names)) === JSON.stringify(one), "a table that is by model stays as it is");
   ok(JSON.stringify(byMaker({"מרצדס": {202611: 9}, "מרצדס בנץ": {202611: 1}, "אודי": {202611: 1}, "אאודי": {202611: 2}, "קיה": {202611: 3}})) === JSON.stringify({"מרצדס": {202611: 10}, "אאודי": {202611: 3}, "קיה": {202611: 3}}), "one row for each maker");

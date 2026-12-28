@@ -37,7 +37,7 @@ import {MODEL, EFFORT, FORBIDDEN_WORDS, allowedNumbers, unknownNumber, misplaced
 import {client, ask, answer} from "./claude.mjs";
 import {load, save, CAL, domainsOf} from "./launch-detect.mjs";
 import {byNewest} from "./posts-order.mjs";
-import {STYLE_RULES, styleCheck, pretty} from "./magazine-style.mjs";
+import {STYLE_RULES, styleCheck, pretty, GLUED} from "./magazine-style.mjs";
 export {pretty};
 
 export const CAP = 3;
@@ -197,7 +197,7 @@ export function textCheck(a, facts, data, full = data) {
   if (!Array.isArray(a.tldr) || a.tldr.length !== 3 || a.tldr.some(x => typeof x !== "string" || !x.trim() || x.length > 180)) return "bad tldr";
   if (a.title.length > 65) return "title over 65 characters";
   if (a.dek.length > 160) return "dek over 160 characters";
-  const fields = proseOf(a);
+  const fields = proseOf(a), gl = fields.join("\n").match(GLUED); if (gl) return "no hyphen between a Hebrew letter and a Latin name: " + gl[0];   // the seo gate refuses the page for it
   return wordsCheck(fields.join(" ")) || numbersCheck(fields, facts, data, fields, full) || styleCheck(partsOf(a));
 }
 export const proseOf = a => [a.title, a.dek, a.lead_p, a.drive_p, a.equip_p, a.segment_p, a.maker_p, ...a.tldr].filter(Boolean);
@@ -418,6 +418,7 @@ if (process.argv[1] && process.argv[1].endsWith("launch-piece.mjs") && process.a
   const good = {title: "מאזדה CX-6e בישראל: טווח מוצהר של עד 484 ק\"מ, מ-179,900 שקל", dek: "דלק מוטורס, יבואנית מאזדה, משווקת את הדגם החשמלי.", lead_p: "דלק מוטורס, יבואנית מאזדה, מציעה בישראל את מאזדה CX-6e. המחיר מתחיל ב-179,900 שקל.", cards: [0, 1], drive_h: "מנוע, טווח וטעינה",
     drive_p: "לפי היבואנית, הטווח המוצהר מגיע ל-484 ק\"מ.\n\nהטעינה נעשית בעמדה מהירה.", equip_p: "האחריות לסוללה היא לשמונה שנים.", segment_p: "הדגם מצטרף לפלח שבו נמסרו 100 רכבי XPeng G6 מתחילת השנה.", maker_p: "",
     tldr: ["דלק מוטורס משווקת את הדגם מ-179,900 שקל.", "הטווח המוצהר הוא עד 484 ק\"מ.", "בפלח הזה XPeng G6 הוא הדגם הנמסר ביותר."]};
+  ok(textCheck({...good, dek: good.dek + " והOCTAVIA"}, facts, sl, d) === "no hyphen between a Hebrew letter and a Latin name: והOCTAVIA", "a glued letter is caught: " + textCheck({...good, dek: good.dek + " והOCTAVIA"}, facts, sl, d));
   ok(textCheck(good, facts, sl, d) === "" && textCheck({...good, title: "x".repeat(66)}, facts, sl, d) === "title over 65 characters" && textCheck({...good, tldr: ["א."]}, facts, sl, d) === "bad tldr" && textCheck({...good, cards: [7]}, facts, sl, d) === "bad cards"
     && /repeats/.test(textCheck({...good, tldr: [good.lead_p.split(". ")[1], good.tldr[1], good.tldr[2]]}, facts, sl, d)) && /stiff/.test(textCheck({...good, equip_p: "האחריות מהווה יתרון."}, facts, sl, d)), "textCheck: fields, lengths, cards, a repeated sentence and stiff wording");
   { const pg = page(row, d, facts, good, {published: "2026-12-02"});

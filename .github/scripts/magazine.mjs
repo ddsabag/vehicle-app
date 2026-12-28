@@ -175,7 +175,7 @@ const faqLd = {"@context": "https://schema.org", "@type": "FAQPage", mainEntity:
 const faqHtml = `<h2>שאלות ותשובות</h2><div class="faq">${art.faq.map(x => `<h3>${plain(x.q)}</h3><p>${plain(x.a)}</p>`).join("")}</div>`;
 const hero = `<div class="hero"><small>רכבים פרטיים חדשים שנמסרו</small><strong>${fmt(total)}</strong>${prev && pct(chg) > 1 ? `<em>${chg > 0 ? "▲" : "▼"} ${pct(chg)}% לעומת ${monthName} אשתקד (${fmt(prev)})</em>` : ""}</div>`;
 // what a line of the list counts (byModel in market-intel.mjs)
-const COUNTED = "הגרסאות של כל דגם נספרות יחד: בנזין, היברידי ופלאג-אין. גרסה חשמלית נספרת כדגם נפרד.";
+const COUNTED = "הגרסאות של כל דגם נספרות יחד: בנזין, היברידי ופלאג-אין. גרסה חשמלית שרשומה בשם משלה נספרת כדגם נפרד.";
 // the article template (magazine-page.mjs): byline, share rows, "בקצרה", the models it names and one source line; who wrote the text is
 // explained once on the about page, never on the article
 const body = `
