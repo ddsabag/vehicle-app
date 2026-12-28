@@ -1789,7 +1789,7 @@ html.big .id-top>div,html.big .id-top .id-cmp{flex:1 0 100%}html.big .id-top .id
 .cmp-w{gap:9px;overflow-wrap:anywhere}.cmp-w li{display:flex;gap:8px;line-height:1.35}.cmp-w svg.i{flex:none;width:20px;height:20px;margin-top:1px;color:var(--k)}.cmp-w span{flex:1;min-width:0}html.big .cmp-w svg.i{display:none}.cmp-w small{display:none}.cmp-w .over small{display:block;font-size:.8125rem;color:var(--muted)}html.big .cmpx.cmpx[style*="--n:3"]:not(.cmp-wide) .cmp-w .over small{font-size:min(.8125rem,5.4vw)}
 .cmp-f{gap:7px}.cmp-f li{display:grid;grid-template-columns:7px minmax(0,1fr);gap:8px;line-height:1.35}.cmp-f li>i{width:7px;height:7px;margin-top:.48em;border-radius:50%;background:var(--bad)}
 .cmp-f .warn>i{background:var(--warn-dot)}.cmp-f .ok>i{background:var(--ok)}.cmp-f .info>i{background:var(--fig)}.cmp-f .n{display:block;padding-inline-start:15px;color:var(--muted)}
-.cmp-b .note{margin:0;font-size:1rem;line-height:1.35}
+.cmp-b .note{margin:0;font-size:1rem;line-height:1.35}.cmp-b .note.why{font-size:.875rem}.cmp-w+.why{margin-top:.5625rem}
 .cmp-a{margin-top:16px;align-items:end}.cmp-a .link-btn{width:100%;justify-content:center;margin:0 0 4px;padding-inline:8px}
 /* the rows. Where one value is the better one it stands in ink and the others in grey */
 .cmp-top .qhead,.cmp-more .qhead{margin-top:26px}.cmp-kh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}.cmp-kh .note{margin:0}
@@ -1825,7 +1825,7 @@ html:not(.big) .ax .cmp-st .cmp-r{grid-template-columns:minmax(min-content,1fr) 
 html:not(.big) .ax .cmp-st .cmp-k{grid-column:2;grid-row:1;margin:0;text-align:center;line-height:1.3}
 html:not(.big) .ax .cmp-st .cmp-v{grid-column:1;grid-row:1}html:not(.big) .ax .cmp-st .cmp-v+.cmp-v{grid-column:3;text-align:end}
 .ax .cmp-g{grid-template-columns:1fr 1fr;column-gap:3px}.ax .cmp-g>i{border-radius:4px 0 0 4px}.ax .cmp-g>i:first-child{justify-content:flex-end;border-radius:0 4px 4px 0}.ax .cmp-g b{border-radius:4px 0 0 4px}.ax .cmp-g>i:first-child b{border-radius:0 4px 4px 0}
-.cmp-st .cmp-i{grid-column:1/-1;margin:7px 0 2px}.ax .cmp-v.n{white-space:nowrap}
+.cmp-st .cmp-i{grid-column:1/-1;margin:7px 0 2px}.ax .cmp-v.n{white-space:nowrap}html.big .ax .cmp-v.n small{white-space:normal}
 /* three cars on a phone */
 .cmpx[style*="--n:3"]:not(.cmp-wide) .cmp-c .mini-plate{--h:19px}
 .cmpx[style*="--n:3"]:not(.cmp-wide) :is(.cmp-n b,.cmp-v,.cmp-w b,.cmp-f,.cmp-b .note){font-size:.875rem}
@@ -8776,7 +8776,8 @@ function cmpYears(){
 /* a model that came from a link or a saved comparison is one version: its years and other versions are read once it is on screen */
 function cmpMore(){
   for (const D of cmp) if (D.kind === "model" && !D.rows && !D.asked) { D.asked = true; famRows(famOf(D)).then(rows => {
-    const V = famVers(rows, cmpYear(D)); Object.assign(D, {rows, fam: famOf(D), usual: !!V.length && V[0].n > 0 && verSame(V[0].r, D.v)}); D.hand = !D.usual;
+    // a link holds the codes and the trim alone: the engine and the drive are in the model's row, and without them no version was ever the usual one (28.12.2026)
+    const V = famVers(rows, cmpYear(D)); Object.assign(D, {rows, fam: famOf(D), usual: !!V.length && V[0].n > 0 && verSame(V[0].r, {...D.w, ramat_gimur: D.v.ramat_gimur || D.w.ramat_gimur})}); D.hand = !D.usual;
     if (inCompare && cmp.includes(D)) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } }, () => null); }
 }
 /* ---------- the comparison ----------
@@ -9016,15 +9017,31 @@ function cmpData(pdf){
    and says over whom: the table marks both, so neither may be told that it has no advantage (25.12.2026).
    An advantage: [its words, its second line, an estimate, its icon, over whom in plain words (a shared one), shared] */
 const CMP_WINS = 4;
+/* the basic version of a model in its year: the lowest price among those that really sell, a fiftieth of that year's cars and up. A car of a plate, a version that is not
+   the usual one (chosen by hand, or found by a budget) and a year with no cars yet stand for themselves */
+function cmpBasic(D){
+  if (D.kind !== "model" || !D.rows || !D.usual) return D;
+  if (D.base && D.base.of === D.cost) return D.base;
+  const y = cmpYear(D), V = famVers(famKin(D.rows, D.want), y).filter(v => v.pct >= 2 && posN(v.r.mehir)), r = V.length ? V.reduce((a, v) => num(v.r.mehir) < num(a.r.mehir) ? v : a).r : null;
+  if (!r || num(r.mehir) === D.cost.newPrice) return D;
+  const b = {...D, v: {...r, sug_degem: r.sug_degem || "P"}, w: r, price: {mehir: r.mehir, shnat_yitzur: y}, counts: null};
+  b.cost = costs(b); b.of = D.cost; return D.base = b;
+}
 /* among three or more, the one that leads alone is the most of them all */
 const CMP_TOP = {"זול יותר": "הזול ביותר", "פחות ריקולים פתוחים": "הכי פחות ריקולים פתוחים", "שומר יותר על הערך": "שומר הכי טוב על הערך", "פחות ק״מ": "הכי פחות ק״מ", "פחות בעלים": "הכי פחות בעלים", "חדש יותר": "החדש ביותר", "חסכוני יותר בדלק": "הכי חסכוני בדלק", "חסכוני יותר בנסיעה": "הכי חסכוני בנסיעה", "יותר אבזור בטיחותי": "הכי הרבה אבזור בטיחותי", "יותר מושבים": "הכי הרבה מושבים", "מנוע חזק יותר": "המנוע החזק ביותר", "מאיץ מהר יותר": "מאיץ הכי מהר", "אגרה זולה יותר": "האגרה הזולה ביותר", "טסט לזמן ארוך יותר": "הטסט הארוך ביותר"};
 const cmpRng = (a, b) => `<span dir="ltr" class="rng">${fmtN(Math.round(a / 1000))}–${fmtN(Math.round(b / 1000))}</span>`;
 function cmpWins(C){
-  const all = C.L.map((D, i) => ({D, i})).filter(x => x.D.kind !== "fail" && !x.D.isCancelled), cars = all.filter(x => x.D.kind !== "model"), out = C.L.map(() => []); let told = null;
-  const add = (icon, set, val, lo, title, sub, gap = cmpGap, est = false) => {
+  const all = C.L.map((D, i) => ({D, i})).filter(x => x.D.kind !== "fail" && !x.D.isCancelled), cars = all.filter(x => x.D.kind !== "model"), out = C.L.map(() => []), held = []; let told = null, wait = false;
+  // trim: what follows the level of a version (its price and what is reckoned from it, the safety systems). Between two models it is told only when the basic versions say
+  // the same, so that a model does not lose to a dearer trim of the other: Urban beside Elite read "18 thousand cheaper", and the basic Tucson costs less than the basic
+  // Sportage (28.12.2026). Between two versions of one model the difference of the versions is the answer
+  const add = (icon, set, val, lo, title, sub, gap = cmpGap, est = false, trim = false) => {
     const v = set.map(x => ({...x, x: val(x.D)})); if (v.length < 2 || v.some(y => typeof y.x !== "number" || isNaN(y.x))) return;
     const best = Math[lo ? "min" : "max"](...v.map(y => y.x)), rest = v.filter(y => gap(y.x, best)), lead = v.filter(w => !rest.includes(w) && rest.every(r => gap(w.x, r.x)));
-    if (!rest.length || lead.length > Math.ceil(v.length / 2)) return; const both = v.length > 2 && lead.length > 1, one = rest.length === 1 && (told = told || cmpTold(C.L))[rest[0].i], than = rest.length === 2 ? "השניים האחרים" : `${rest.length} האחרים`;
+    if (!rest.length || lead.length > Math.ceil(v.length / 2)) return;
+    if (trim && v.some(x => x.D.kind === "model" && !x.D.rows)) { wait = true; return; }   // a model of a link: its versions are still on their way (cmpMore), and a line that comes is better than one that is taken back
+    if (trim) { const b = x => val(cmpBasic(x.D)), holds = (p, q) => typeof p === "number" && typeof q === "number" && (lo ? p < q : p > q) && gap(p, q); if (!lead.every(w => rest.every(r => w.D.title === r.D.title || holds(b(w), b(r))))) { for (const w of lead) held[w.i] = held[w.i] || icon; return; } }
+    const both = v.length > 2 && lead.length > 1, one = rest.length === 1 && (told = told || cmpTold(C.L))[rest[0].i], than = rest.length === 2 ? "השניים האחרים" : `${rest.length} האחרים`;
     for (const w of lead) { const o = v.length === 2 ? rest[0] : null, t = title(w, o); if (!t) continue;
       if (both && CMP_TOP[t]) out[w.i].push([t, `לעומת ${one ? `<bdi>${esc(one)}</bdi>` : than}${est ? " (הערכה)" : ""}`, !!est, icon, `לעומת ${one || than}`, true]);
       else out[w.i].push([v.length > 2 && CMP_TOP[t] || t, sub(w, o), !!est, icon, "", both]); }
@@ -9034,24 +9051,26 @@ function cmpWins(C){
   add("check", cars, D => D.recallUnknown ? null : D.recalls.length, true, w => pendingRecalls(w.D).length || !w.x && w.D.modelRecallsUnknown ? "" : w.x ? "פחות ריקולים פתוחים" : "אין ריקול פתוח", (w, o) => w.x ? vs(w.x, o && o.x) : o ? `לעומת ${pl(o.x, "ריקול אחד", "ריקולים")}` : "");
   add("doc", cars, D => { const L = licOf(D); return !L || L.k !== "ok" && L.k !== "bad" ? null : L.k === "ok" ? 1 : 0; }, false, w => `${licNm(licOf(w.D))} בתוקף`, w => `עד ${licOf(w.D).date}`);
   if (cars.length > 1 && cars.every(x => cmpAsk(x.D))) add("tag", cars, cmpAsk, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי המחיר המבוקש", cmpPaid);
-  else if (cars.length || all.every(x => x.D.cost.valueLow)) add("tag", all.every(x => x.D.cost.valueLow) ? all : cars, D => D.cost.valueLow ? (D.cost.valueLow + D.cost.valueHigh) / 2 : null, true, (w, o) => o ? `זול יותר בכ-${fmtN(Math.max(1, Math.round((o.x - w.x) / 1000)))}\u00a0אלף\u00a0₪` : "זול יותר", () => "לפי שווי היום (הערכה)", cmpGap, true);
-  else if (C.sameYear) add("tag", all, D => D.cost.newPrice || null, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי מחיר המחירון", cmpPaid);
-  if (!cars.length && C.sameYear) add("chart", all, cmpKeep, false, () => "שומר יותר על הערך", (w, o) => vs(`${keepSay(w.x)} מהמחיר כשהיה חדש`, o && keepSay(o.x)) + " (הערכה)", keepGap(all[0].D), true);
+  else if (cars.length || all.every(x => x.D.cost.valueLow)) add("tag", all.every(x => x.D.cost.valueLow) ? all : cars, D => D.cost.valueLow ? (D.cost.valueLow + D.cost.valueHigh) / 2 : null, true, (w, o) => o ? `זול יותר בכ-${fmtN(Math.max(1, Math.round((o.x - w.x) / 1000)))}\u00a0אלף\u00a0₪` : "זול יותר", () => "לפי שווי היום (הערכה)", cmpGap, true, true);
+  else if (C.sameYear) add("tag", all, D => D.cost.newPrice || null, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי מחיר המחירון", cmpPaid, false, true);
+  if (!cars.length && C.sameYear) add("chart", all, cmpKeep, false, () => "שומר יותר על הערך", (w, o) => vs(`${keepSay(w.x)} מהמחיר כשהיה חדש`, o && keepSay(o.x)) + " (הערכה)", keepGap(all[0].D), true, true);
   add("gauge", cars, D => D.km || null, true, () => "פחות ק״מ", (w, o) => vs(fmtN(w.x), o && fmtN(o.x)));
   add("users", cars, D => handsOf(D) || null, true, w => handsFloor(w.D) ? "" : w.x === 1 ? "יד ראשונה" : "פחות בעלים", (w, o) => w.x === 1 ? (o ? `לעומת יד ${o.x}` : "") : vs(`יד ${w.x}`, o && `יד ${o.x}`));
   if (cars.length) add("clock", all, cmpYear, false, () => "חדש יותר", (w, o) => vs(w.x, o && o.x), (a, b) => a !== b);
   add(C.anyEv ? "bolt" : "fuel", all, cmpMonth, true, () => C.anyEv ? "חסכוני יותר בנסיעה" : "חסכוני יותר בדלק", (w, o) => o ? `כ-${fmtN(o.x - w.x)} ₪ פחות בחודש (הערכה)` : `כ-${fmtN(w.x)} ₪ בחודש (הערכה)`, (a, b) => cmpGap(a, b) && (cmpFuelGap(C.OK) || cmpGap)(a, b), true);
   // a level higher by one is told only where the list of systems does not say the opposite; at low levels the list itself decides, from three systems on
-  if (lowLevel(C.OK)) add("shield", all, D => sysCount(D), false, () => "יותר אבזור בטיחותי", (w, o) => vs(`${w.x} מערכות`, o && o.x), (a, b) => Math.abs(a - b) >= 3);
-  else add("shield", all, safetyLevel, false, w => sysCount(w.D) !== null && all.some(x => w.x - safetyLevel(x.D) === 1 && sysCount(x.D) > sysCount(w.D)) ? "" : "יותר אבזור בטיחותי", (w, o) => o ? `רמה ${w.x}, לעומת ${o.x}` : `רמה ${w.x} מתוך 8`);
+  if (lowLevel(C.OK)) add("shield", all, D => sysCount(D), false, () => "יותר אבזור בטיחותי", (w, o) => vs(`${w.x} מערכות`, o && o.x), (a, b) => Math.abs(a - b) >= 3, false, true);
+  else add("shield", all, safetyLevel, false, w => sysCount(w.D) !== null && all.some(x => w.x - safetyLevel(x.D) === 1 && sysCount(x.D) > sysCount(w.D)) ? "" : "יותר אבזור בטיחותי", (w, o) => o ? `רמה ${w.x}, לעומת ${o.x}` : `רמה ${w.x} מתוך 8`, cmpGap, false, true);
   add("users", all, D => num(specSeats(D)) || null, false, w => w.x >= 6 ? "יותר מושבים" : "", (w, o) => vs(w.x, o && o.x));
   if (all.every(x => specOf(x.D).a)) add("timer", all, D => specOf(D).a, true, () => "מאיץ מהר יותר", (w, o) => vs(`0-100 ב${accSay(specOf(w.D)).startsWith("כ") ? "" : "-"}${accSay(specOf(w.D))}`, o && accSay(specOf(o.D)).replace(" שניות", "")) + " (הערכה)", (a, b) => Math.abs(a - b) >= 1, true);
   else if (!all.some(x => cmpHyb(x.D))) add("engine", all, D => num(D.w.koah_sus) || null, false, () => "מנוע חזק יותר", (w, o) => vs(`${fmtN(w.x)} כ״ס`, o && fmtN(o.x)));
-  add("doc", all, cmpFee(C.OK), true, () => "אגרה זולה יותר", (w, o) => o ? `${fmtN(o.x - w.x)} ₪ פחות בשנה (הערכה)` : `${fmtN(w.x)} ₪ בשנה (הערכה)`, cmpGap, true);
+  add("doc", all, cmpFee(C.OK), true, () => "אגרה זולה יותר", (w, o) => o ? `${fmtN(o.x - w.x)} ₪ פחות בשנה (הערכה)` : `${fmtN(w.x)} ₪ בשנה (הערכה)`, cmpGap, true, true);
   const till = D => { const L = licOf(D); return L.next || L.date; };   // a car before its first test: the month of that test, not of the fee
   add("doc", cars, D => { const L = licOf(D); return !L || L.k !== "ok" || L.none && !L.next ? null : L.next ? Math.round((new Date(+L.next.slice(3), +L.next.slice(0, 2) - 1, 1) - new Date()) / 864e5) : L.days; }, false, () => "טסט לזמן ארוך יותר", (w, o) => vs(`${licOf(w.D).next ? "הטסט הראשון לקראת" : "עד"} ${till(w.D)}`, o && till(o.D)), (a, b) => Math.abs(a - b) >= 120);
-  return out.map(l => [...l.filter(w => !w[5]), ...l.filter(w => w[5])].slice(0, CMP_WINS));
+  return Object.assign(out.map(l => [...l.filter(w => !w[5]), ...l.filter(w => w[5])].slice(0, CMP_WINS)), {held, wait});
 }
+// why a lower price that stands above the column is not told as the model's advantage; a longer list of systems says it only in a column with nothing else to tell
+const cmpHeld = (C, k) => k === "tag" || k === "shield" ? `${k === "tag" ? "הפרש המחיר" : "האבזור הבטיחותי"} תלוי בגרסה. ${C.anyCar ? "מול גרסת הבסיס" : "בין גרסאות הבסיס"} אין הפרש כזה.` : "";
 /* what a car's check brought up: the red and amber rows of its own page by name alone, in the same order (findCard), and what a buyer has to settle or to
    ask about. pub: for a file that is passed on, without what is personal */
 function cmpFinds(D, pub){
@@ -9157,20 +9176,21 @@ const cmpName = D => cmp.filter(x => x.title === D.title).length < 2 ? D.title :
 const bigText = () => document.documentElement.classList.contains("big");   // letters of 150% and up: a line may break where it would not at the usual size
 const cmpBlock = (C, id, title, cols) => `<section class="cmp-b" aria-labelledby="${id}"><h2 class="qhead" id="${id}">${title}</h2>${C.L.map((D, i) => `<div class="cmp-c" data-paint="${C.mark[i]}">${C.pdf || !cols[i] ? "" : `<h3 class="sr-only">${esc(cmpName(D))}</h3>`}${cols[i]}</div>`).join("")}</section>`;
 /* with no advantage that stands out: what does differ, from the registers' own figures and never from an estimate: a list price a little lower, and equipment that only
-   one of them is listed with (an advantage's shape: words, second line, estimate, icon, over whom) */
-function cmpSmall(C){
-  const out = C.L.map(() => []), all = C.secs.flatMap(s => s.rows), list = all.find(r => r.id === "list"), has = C.L.map(() => []);
-  if (C.n === 2 && list && list.best !== null) { const i = list.win.indexOf(true); if (i >= 0) out[i].push([`${list.k === "מחיר מחירון" ? "מחיר המחירון" : "המחיר כשהיה חדש"} נמוך ב-${fmtN(Math.abs(list.keys[1 - i] - list.keys[i]))}\u00a0₪`, "", false, "tag", ""]); }
-  for (const r of all) if (r.dir === "yes" && r.vals.every(x => x !== null) && r.win.filter(Boolean).length === 1) has[r.win.indexOf(true)].push(r.k);
+   one of them is listed with, both also between the basic versions (an advantage's shape: words, second line, estimate, icon, over whom) */
+function cmpSmall(C, held){
+  const out = C.L.map(() => []), all = C.secs.flatMap(s => s.rows), list = all.find(r => r.id === "list"), has = C.L.map(() => []), base = C.L.map(cmpBasic);
+  if (C.n === 2 && list && list.best !== null) { const i = list.win.indexOf(true); if (i >= 0 && !held[i] && base[i].cost.newPrice < base[1 - i].cost.newPrice) out[i].push([`${list.k === "מחיר מחירון" ? "מחיר המחירון" : "המחיר כשהיה חדש"} נמוך ב-${fmtN(Math.abs(list.keys[1 - i] - list.keys[i]))}\u00a0₪`, "", false, "tag", ""]); }
+  for (const r of all) if (r.dir === "yes" && r.vals.every(x => x !== null) && r.win.filter(Boolean).length === 1) { const i = r.win.indexOf(true); if (base.every((D, j) => r.f(D) === (j === i))) has[i].push(r.k); }
   has.forEach((l, i) => { if (l.length) out[i].push(["אבזור שרשום רק לו", esc(l.length > 4 ? `${l.slice(0, 3).join(", ")} ועוד ${l.length - 3}` : l.join(", ")), false, "shield", "1"]); });
   return out;
 }
 /* the answer before the figures: what each one has over the others, what its check brought up, and what can be done with it */
 function cmpAnswer(C){
-  const cars = C.OK.filter(D => D.kind !== "model"), big = cmpWins(C), some = big.some(w => w.length), wins = some || C.OK.length < 2 ? big : cmpSmall(C), html = [];
-  if (C.OK.length > 1) html.push(wins.some(w => w.length) ? cmpBlock(C, "cmpT", !some ? "אין הבדל גדול בנתונים המרכזיים" : C.anyCar && C.anyModel ? "במה כל אחד עדיף" : C.anyCar ? "במה כל רכב עדיף" : "במה כל דגם עדיף",
-    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>` : D.isCancelled ? "" : `<p class="note">אין יתרון${some ? " בולט" : ""} בנתונים</p>`))
-    : `<h2 class="qhead" id="cmpT">אין הבדל גדול בנתונים המרכזיים</h2>`);
+  const cars = C.OK.filter(D => D.kind !== "model"), big = cmpWins(C), some = big.some(w => w.length), wins = some || C.OK.length < 2 ? big : cmpSmall(C, big.held), html = [];
+  const even = big.held.length ? `אין יתרון ברור לאחד ה${C.anyCar ? "רכבים" : "דגמים"}` : "אין הבדל גדול בנתונים המרכזיים";
+  if (C.OK.length > 1 && (some || !big.wait)) html.push(wins.some(w => w.length) || big.held.some(k => cmpHeld(C, k)) ? cmpBlock(C, "cmpT", !some ? even : C.anyCar && C.anyModel ? "במה כל אחד עדיף" : C.anyCar ? "במה כל רכב עדיף" : "במה כל דגם עדיף",
+    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>${big.held[i] === "tag" ? `<p class="note why">${cmpHeld(C, "tag")}</p>` : ""}` : D.isCancelled || big.wait ? "" : cmpHeld(C, big.held[i]) ? `<p class="note why">${cmpHeld(C, big.held[i])}</p>` : `<p class="note">אין יתרון${some ? " בולט" : ""} בנתונים</p>`))
+    : `<h2 class="qhead" id="cmpT">${even}</h2>`);
   if (cars.length) html.push(cmpBlock(C, "cmpF", "מה עלה בבדיקה", C.L.map(D => {
     if (D.kind === "fail") return ""; if (D.kind === "model") return `<p class="note">לדגם אין היסטוריה</p>`;
     const all = cmpFinds(D, C.pdf), f = all.length ? all : cmpCalm(D), more = f.length - CMP_WINS;
@@ -10126,14 +10146,15 @@ async function drawCmpPic(){
   if (prices.some(p => p[0])) put(drawn ? 18 : 0, 18 + ps + px(38), Y => { if (drawn) rule(Y); prices.forEach(([a, b], i) => { text(shrink(a, cw, ps, 24, 500), X(i), Y + 18 + ps * .9, INK); text(shrink(b, cw, px(30), 18, 400), X(i), Y + 18 + ps + px(30), MUT); }); });
   // ---- why this one
   const head = t => put(30, 52, Y => { f(41, 500); text(t, R, Y + 38, INK); }), used = () => parts.reduce((a, [g, h]) => a + g + h, 0), room = FT - TOP - 38 - 34;
-  const TB = px(35), IC = n > 3 ? 0 : px(38), IW = IC ? cw - IC - 14 : cw, rows1 = v => { f(TB); return wrap(v[4] ? `${v[0]} ${v[4]}` : v[0], IW).slice(0, 3); }, wh = v => rows1(v).length * TB * 1.2 + px(16), col = (l, m) => l.slice(0, m).reduce((a, v) => a + wh(v), 0);
+  const TB = px(35), IC = n > 3 ? 0 : px(38), IW = IC ? cw - IC - 14 : cw, rows1 = v => { f(TB); return wrap(v[4] ? `${v[0]} ${v[4]}` : v[0], IW).slice(0, 3); }, wh = v => rows1(v).length * TB * 1.2 + px(16), none = i => { f(px(31)); return wins.wait ? [] : wrap(cmpHeld(C, (wins.held || [])[at[i]]) || "אין יתרון בולט בנתונים", cw); },
+    col = (l, m, i) => l.length ? l.slice(0, m).reduce((a, v) => a + wh(v), 0) : L[i].isCancelled ? 0 : none(i).length * TB * 1.15 + px(16);
   const cars = L.filter(D => D.plate), checks = cars.length ? L.map(D => D.plate ? (rows => { const v = shareVerdict(D, rows), f = rows.filter(r => r[0] === "bad" || r[0] === "warn" || r[2] === "ask").sort((a, b) => rowRank(a) - rowRank(b)).map(r => [r[0], r[5] || r[3]]);
       return f.length > 3 ? [...f.slice(0, 2), ["", `ועוד ${f.length - 2}`]] : f.length ? f : [[v[0], v[1] === FX_FIND ? CMP_MORE : v[1]], ...(v[0] === "ok" && lackSay(D) ? [["", lackSay(D, 1)]] : [])]; })(shareRows(D)) : []) : null;
   const CS = px(33), ch = ([, t]) => { f(CS); return Math.min(2, wrap(t, cw - 28).length) * CS * 1.2 + 10; }, checkH = checks ? 30 + 52 + 8 + Math.max(...checks.map(l => l.reduce((a, v) => a + ch(v), 0))) : 0;
-  if (W.some(l => l.length)) { let m = CMP_WINS; while (m > 1 && used() + 88 + Math.max(...W.map(l => col(l, m))) + checkH > room) m--;
+  if (W.some(l => l.length)) { let m = CMP_WINS; while (m > 1 && used() + 88 + Math.max(...W.map((l, i) => col(l, m, i))) + checkH > room) m--;
     head(`במה כל ${C.anyCar && C.anyModel ? "אחד" : C.anyCar ? "רכב" : "דגם"} עדיף`);
-    put(6, Math.max(...W.map(l => col(l, m))), Y => W.forEach((l, i) => { let y = Y; for (const v of l.slice(0, m)) { const ls = rows1(v), ic = IC && icoPic(v[3], S[i].k); if (ic) ic(x, X(i) - IC, y + TB * .62 - IC / 2, IC, IC); f(TB); ls.forEach((t, k) => text(fit(t, IW), X(i) - (IC ? IC + 14 : 0), y + TB * (.95 + 1.2 * k), INK)); y += wh(v); }
-      if (!l.length && !L[i].isCancelled) { f(px(31)); wrap("אין יתרון בולט בנתונים", cw).forEach((t, k) => text(t, X(i), y + TB * (.95 + 1.15 * k), MUT)); } })); }
+    put(6, Math.max(...W.map((l, i) => col(l, m, i))), Y => W.forEach((l, i) => { let y = Y; for (const v of l.slice(0, m)) { const ls = rows1(v), ic = IC && icoPic(v[3], S[i].k); if (ic) ic(x, X(i) - IC, y + TB * .62 - IC / 2, IC, IC); f(TB); ls.forEach((t, k) => text(fit(t, IW), X(i) - (IC ? IC + 14 : 0), y + TB * (.95 + 1.2 * k), INK)); y += wh(v); }
+      if (!l.length && !L[i].isCancelled) none(i).forEach((t, k) => text(t, X(i), y + TB * (.95 + 1.15 * k), MUT)); })); }
   if (checks && used() + checkH <= room) { const TONE = {bad: T.bad, warn: T["warn-dot"], ok: T.ok, info: T.fig}; head("מה עלה בבדיקה");
     put(8, checkH - 90, Y => checks.forEach((l, i) => { let y = Y; for (const [tone, t] of l) { if (tone) { x.beginPath(); x.arc(X(i) - 8, y + CS * .66, 8, 0, 7); x.fillStyle = TONE[tone]; x.fill(); } f(CS); wrap(t, cw - 28).slice(0, 2).forEach((s, k) => text(fit(s, cw - 28), X(i) - 28, y + CS * (.95 + 1.2 * k), tone ? INK : MUT)); y += ch([tone, t]); } })); }
   // ---- the main figures while there is room: with two, «value, name, value» and bars that meet in the middle, as on the screen
