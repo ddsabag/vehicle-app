@@ -127,9 +127,9 @@ for (const cd of Object.keys(meta.makers)) {
       // 4. a year whose names look like codes (the app lists it by engine)
       const codey = [...trims.keys()].filter(t => /\d/.test(norm(t)) && norm(t).length >= 6).length; if (trims.size > 12 && codey > trims.size / 2) found.codeYears.push(`${label}: ${trims.size} גרסאות, ${codey} נראות כקוד`);
       // 5. official importer: none with 20+ cars and half the fleet (every version is parallel import or too new to count)
-      // a code's count of cars sits on each of its rows (catalog-build.mjs): counted once per code, as the picker does
+      // a code's count of cars sits on each of its rows (catalog-build.mjs): counted once per code and type (private, commercial), as the picker does
       const onRoad = new Map(), counted = new Set();
-      for (const r of rs) { const n = impName(r.shem_yevuan), c = Number(r.mispar_rechavim_pailim) || 0; if (!n) continue; onRoad.set(n, onRoad.get(n) || 0); if (c > 0 && !counted.has(String(r.degem_cd))) { counted.add(String(r.degem_cd)); onRoad.set(n, onRoad.get(n) + c); } }
+      for (const r of rs) { const n = impName(r.shem_yevuan), c = Number(r.mispar_rechavim_pailim) || 0; if (!n) continue; onRoad.set(n, onRoad.get(n) || 0); const k = `${r.sug_degem}|${r.degem_cd}`; if (c > 0 && !counted.has(k)) { counted.add(k); onRoad.set(n, onRoad.get(n) + c); } }
       const tot = [...onRoad.values()].reduce((a, b) => a + b, 0), top = [...onRoad.entries()].sort((a, b) => b[1] - a[1])[0];
       if (onRoad.size > 1 && !(top && top[1] >= 20 && top[1] >= tot / 2) && Number(y) >= new Date().getFullYear() - 1) found.parallelOnly.push(`${label}: ${onRoad.size} יבואנים, הגדול ${top ? top[0] + " " + top[1] : "-"} רכבים`);
     }
