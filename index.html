@@ -101,7 +101,7 @@
   --ok:#6ad49b; --ok-bg:#12301f; --warn:#f2b55c; --warn-bg:#35270e; --bad:#f8a198; --bad-bg:#3c1916; --info:#a8c2f8; --info-bg:#1a2742;
   --t-blue:#7ea3f2; --t-blue-bg:#1b2843; --t-violet:#b399f2; --t-violet-bg:#2a2140; --t-teal:#5fd0c6; --t-teal-bg:#123331;
   --t-amber:#f2b55c; --t-amber-bg:#35270e; --t-red:#f4877c; --t-red-bg:#3c1916; --t-slate:#a9b6cb; --t-slate-bg:#232b38;
-  --t-green:#6ad49b; --t-green-bg:#12301f; --t-leaf:#a8d46a; --t-leaf-bg:#243014; --t-pink:#f08fbd; --t-pink-bg:#3a1a2a;
+  --t-green:#6ad49b;--bn-on:#6ad49b; --t-green-bg:#12301f; --t-leaf:#a8d46a; --t-leaf-bg:#243014; --t-pink:#f08fbd; --t-pink-bg:#3a1a2a;
   --shadow:0 0 0 1px rgba(255,255,255,.05); --leaf-ink:#a8d46a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e121a; --card:#1c2330; --fg:#e9edf3; --muted:#aab3c3; --line:#2b3444; --soft:#262f3e; --seg-on:#27406e; --seg-ring:#7ea3f2;
@@ -110,7 +110,7 @@
   --ok:#6ad49b; --ok-bg:#12301f; --warn:#f2b55c; --warn-bg:#35270e; --bad:#f8a198; --bad-bg:#3c1916; --info:#a8c2f8; --info-bg:#1a2742;
   --t-blue:#7ea3f2; --t-blue-bg:#1b2843; --t-violet:#b399f2; --t-violet-bg:#2a2140; --t-teal:#5fd0c6; --t-teal-bg:#123331;
   --t-amber:#f2b55c; --t-amber-bg:#35270e; --t-red:#f4877c; --t-red-bg:#3c1916; --t-slate:#a9b6cb; --t-slate-bg:#232b38;
-  --t-green:#6ad49b; --t-green-bg:#12301f; --t-leaf:#a8d46a; --t-leaf-bg:#243014; --t-pink:#f08fbd; --t-pink-bg:#3a1a2a;
+  --t-green:#6ad49b;--bn-on:#6ad49b; --t-green-bg:#12301f; --t-leaf:#a8d46a; --t-leaf-bg:#243014; --t-pink:#f08fbd; --t-pink-bg:#3a1a2a;
   --shadow:0 0 0 1px rgba(255,255,255,.05); --leaf-ink:#a8d46a; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -646,7 +646,7 @@ textarea.inp{font-family:var(--f-num);min-height:110px;resize:vertical}
 .doc-view{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px}
 .doc-view img{max-width:100%;max-height:100%;object-fit:contain}
 .doc-view .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));inset-inline-start:12px;background:#fff3;color:#fff;border-radius:10px;width:40px;height:40px;display:grid;place-items:center;border:0}
-.bsteps{list-style:none;margin:0;padding:0;display:grid;gap:16px}.bsteps>li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}.bsteps .n{width:28px;height:28px;border-radius:50%;background:var(--t-green-bg);color:var(--t-green);display:grid;place-items:center;font-weight:800;font-size:.875rem}.bsteps .n .i{width:16px;height:16px}.bsteps>li>div,.bs-body{display:grid;gap:6px;min-width:0}.bsteps>li>details{min-width:0}.bsteps>li>div,.bs-body{grid-template-columns:minmax(0,1fr)}/* one column as wide as the step: the testing-station search (a field and a button) shrinks to it at a 200% font instead of pushing the page sideways */.bsteps>li.st .n{margin-top:8px}.bsteps .n.done{background:var(--t-green);color:var(--card)}.bstep summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}.bstep summary::-webkit-details-marker{display:none}.bstep summary b{flex:1}.bstep summary::after{content:"";width:8px;height:8px;border-inline-end:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-inline-end:4px;flex:none;transition:transform .15s}.bstep[open] summary::after{transform:rotate(-45deg)}.bs-body{margin-top:2px}.bsteps .note{margin:0}
+.bsteps{list-style:none;margin:0;padding:0;display:grid;gap:16px}.bsteps>li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}.bsteps .n{width:28px;height:28px;border-radius:50%;background:var(--t-green-bg);color:var(--bn-on);display:grid;place-items:center;font-weight:800;font-size:.875rem}.bsteps .n .i{width:16px;height:16px}.bsteps>li>div,.bs-body{display:grid;gap:6px;min-width:0}.bsteps>li>details{min-width:0}.bsteps>li>div,.bs-body{grid-template-columns:minmax(0,1fr)}/* one column as wide as the step: the testing-station search (a field and a button) shrinks to it at a 200% font instead of pushing the page sideways */.bsteps>li.st .n{margin-top:8px}.bsteps .n.done{background:var(--t-green);color:var(--card)}.bstep summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}.bstep summary::-webkit-details-marker{display:none}.bstep summary b{flex:1}.bstep summary::after{content:"";width:8px;height:8px;border-inline-end:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-inline-end:4px;flex:none;transition:transform .15s}.bstep[open] summary::after{transform:rotate(-45deg)}.bs-body{margin-top:2px}.bsteps .note{margin:0}
 .mst small.ok{color:var(--ok);font-weight:700}.mst small.bad{color:var(--bad);font-weight:700}
 .ins .todo{font-weight:400;color:var(--fg);margin-top:4px}.ins .todo strong{font-weight:800}
 .chk{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.chk span{display:flex;gap:6px;align-items:center;font-size:.875rem;min-width:0}.chk .i{width:16px;height:16px}.chk .y .i{color:var(--ok)}.chk .n{color:var(--muted)}.chk .n .i{color:var(--muted);opacity:.7}
@@ -8410,7 +8410,11 @@ function carMenu(b){
 }
 const closeCarMenu = () => { const m = document.querySelector(".ch-menu"); if (m) { const b = m.parentElement.querySelector("[data-act=cmenu]"); m.remove(); if (b) b.setAttribute("aria-expanded", "false"); syncHist(); } };
 document.addEventListener("click", ev => { if (!ev.target.closest(".ch-m")) closeCarMenu(); }, true);
-document.addEventListener("keydown", ev => { if (ev.key === "Escape") { const cm = document.querySelector(".ch-menu"), cb = cm && cm.parentElement.querySelector("[data-act=cmenu]"); closeCarMenu(); if (cb) cb.focus(); const rs = $("#roadSheet"); if (rs) rs.remove(); } });
+document.addEventListener("keydown", ev => {
+  const cm = document.querySelector(".ch-menu"), cb = cm && cm.parentElement.querySelector("[data-act=cmenu]");
+  if (ev.key === "Tab" && cm && cm.contains(document.activeElement)) { closeCarMenu(); if (cb) cb.focus(); return; }   // Tab goes on from the button: an open menu would cover what comes after it
+  if (ev.key === "Escape") { closeCarMenu(); if (cb) cb.focus(); const rs = $("#roadSheet"); if (rs) rs.remove(); }
+});
 // the header gets a hairline once the page scrolls under it
 addEventListener("scroll", () => { const h = $("#chead"); if (h) h.classList.toggle("sc", window.scrollY > 8); }, {passive: true});
 function nickInline(){
