@@ -6572,7 +6572,7 @@ function endActs(D, from){
   const saved = isSaved(D.plate), alerts = alertsCan(), on = alertsOn();   // a save alone sends nothing until the phone allows it: then the line says what can be had
   const own = phoneOwner(D), tst = on || alerts ? phoneOn(D) : !noTestFor(D), by = (both, t, o, none) => tst ? own ? both : t : own ? o : none;   // the phone reads a test in one register, the page in the car's own
   const save = saved ? "" : `<div><button type="button" class="link-btn bl-main" data-act="save" data-from="${from}">${ico("star")}שמירה</button><small>${on ? "הודעה אם נרשם לרכב ריקול" + by(", כשהטסט מתקרב ואחרי העברת בעלות", " וכשהטסט מתקרב", " ואחרי העברת בעלות", "")
-    : alerts ? "ואז אפשר לקבל הודעה על ריקול חדש" + by(", טסט שמתקרב והעברת בעלות", " ועל טסט שמתקרב", " ועל העברת בעלות", "")
+    : alerts ? "ואז אפשר לקבל הודעה אם נרשם לרכב ריקול" + by(", כשהטסט מתקרב ואחרי העברת בעלות", " וכשהטסט מתקרב", " ואחרי העברת בעלות", "")
     : by("ריקול, טסט ובעלות", "ריקול וטסט", "ריקול ובעלות", "הריקולים") + " נבדקים פעם ביום, כשפותחים את לוחית"}</small></div>`;
   // a report someone sent: its test in the recipient's own calendar, while the date is still ahead; a browser inside another app can only pass the link on
   const L = sharedHere(D) && licOf(D), shr = !sharedHere(D) ? "" : IN_APP_BROWSER ? `<button type="button" class="tl" data-act="copylink">העתקת הקישור, לפתיחה בדפדפן רגיל</button>` : L && L.days > 0 ? `<button type="button" class="tl" data-act="barcal">תזכורת ${L.fee ? "לחידוש הרישיון" : "לטסט של הרכב"}, ביומן</button>` : "";
