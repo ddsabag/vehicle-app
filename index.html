@@ -929,7 +929,10 @@ html.web .ckm{margin:0;padding:26px 0 0;max-width:648px}
 /* ---- the header of a car's page and of a tool: back, the small plate once the large one is under it, «שיתוף» and «שמירה», more.
    Both always carry their word, at every width and scroll position: with the icon alone (1.38) far fewer reports were
    shared than with the word. Where room is short their icons go first, then the plate shrinks with the room that is left, and under 84 px it steps aside */
-.chead{position:sticky;top:0;z-index:12;display:flex;align-items:center;min-height:58px;box-sizing:border-box;margin-inline:-22px;margin-top:calc(-8px - env(safe-area-inset-top,0px));padding:calc(8px + env(safe-area-inset-top,0px)) 11px 6px;background:var(--bg);font-size:1rem;container:head/inline-size}
+.chead{position:sticky;top:0;z-index:12;display:flex;align-items:center;min-height:58px;box-sizing:border-box;margin-inline:-22px;margin-top:calc(-8px - env(safe-area-inset-top,0px));padding:calc(8px + env(safe-area-inset-top,0px)) 11px 6px;background:var(--bg);font-size:1rem}
+/* the header is measured as a box of its own only where that works: in Safari 16.0 to 16.3 a header that is one keeps words that come late (the list of testing
+   stations after a search) off the screen until the page is scrolled. 1lh is known from Safari 16.4 and Chrome 109; older ones take the rules they had without it */
+@supports (width:1lh){.chead{container:head/inline-size}}
 .chead.sc{box-shadow:inset 0 -1px 0 var(--line)}.chead>.ch-w:last-child{margin-inline-end:11px}
 .ch-b{width:44px;height:44px;flex:none;border:0;background:none;border-radius:999px;display:grid;place-items:center;color:inherit;padding:0}.ch-b svg.i{width:24px;height:24px}
 .ch-t{flex:1;min-width:0;display:flex;align-items:center;padding-inline:2px;container-type:inline-size}.ch-t b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:1.125rem}
@@ -1696,7 +1699,7 @@ select.inp,.pills select{appearance:none;-webkit-appearance:none;padding-inline-
 @container (max-width:19.4rem){.ctable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ctable .dtab,.ctable .dtab>tbody{display:block}.ctable tr{display:flex;flex-wrap:wrap;gap:3px 16px;padding:12px 15px 12px 0;padding-inline:15px 0;border-top:1px solid var(--line)}.ctable tr:first-child{border-top:0}.ctable .dtab td{display:block;padding:0;border:0;text-align:start}.ctable .dtab td:first-child{flex:1 0 100%;margin-inline-start:-15px}.ctable .dtab td:is(:empty,.nv,.bk-w){display:none}.ctable td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-weight:400}.ctable .dtab td.svl small{display:inline;margin-inline-start:6px}}
 /* an older WebView has no @container (Chrome below 105), and at a larger text the page was wider than the phone there, which pushed the bottom bar half out of the
    screen (Android 12, 130% and 200%, 27.12.2026): the table of cars scrolls inside its own box, and the car's four facts and its buttons take the narrow form */
-@supports not (container-type:inline-size){.ctable{overflow-x:auto}html.big .fx4{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}html.big .fx4 dd{font-size:min(1.375rem,11.2vw)}html.big .fx4 dd.w{font-size:min(1.125rem,9.2vw)}html.big .ch-w svg.i{display:none}}
+@supports not (container-type:inline-size){.ctable{overflow-x:auto}html.big .fx4{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}html.big .fx4 dd{font-size:min(1.375rem,11.2vw)}html.big .fx4 dd.w{font-size:min(1.125rem,9.2vw)}}@supports not (width:1lh){html.big .ch-w svg.i{display:none}}
 .bk-end .link-btn{padding-inline:15px}
 .bk-wait{margin:8px 0 0;color:var(--fg)}.bk-wait:empty{display:none}
 .dtab .mini-plate{--h:clamp(21px,1.1rem + 3px,34px)}.report .cr .mini-plate{--h:1.3125rem}.dtab .mini-plate,.report .cr .mini-plate{margin-bottom:5px;padding:0 6px 0 calc(var(--h)*.47);font-size:calc(var(--h)*.79)}
@@ -12043,7 +12046,8 @@ const refitPlate = () => { lastPlateVal = null; syncClr(); };
 // the field changes width with the screen and the strip, and a field hidden at the start (the app opened on a car or the alerts) has none
 // until it appears: each change fits it again
 addEventListener("resize", refitPlate);
-if (window.ResizeObserver) new ResizeObserver(refitPlate).observe($("#plate"));
+/* on the next frame: fitting may change the size of the field itself, and a change made from inside its own observer is told by the browser as an error of the page */
+if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(refitPlate)).observe($("#plate"));
 if (document.fonts) document.fonts.ready.then(refitPlate);
 $("#plate").addEventListener("input", syncClr);
 // who began to type a plate: in the field of the first screen, in the website's top bar, in a received report, or before this script was here
