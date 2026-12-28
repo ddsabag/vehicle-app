@@ -32,16 +32,20 @@ for (const [p, [km2, d2]] of now) { const [km1, d1] = old.get(p), o = find(p); i
 log("kinds: " + JSON.stringify(why));
 // the page's rule (kmJudge, 28.12.2026): what it says of the second reading, typed on that day
 const kmTyp = a => a <= 3 ? 20000 * a : 60000 + 13500 * (a - 3);
-function judge([base, km, a, since, pace], q = {c: 1, l: .5, h: .5, m: 3000}) { const drive = pace * since, yr = (km - base) / Math.max(since, 1 / 12);
+const OLD = {c: 1, l: .5, h: .5, m: 3000}, NEW = {c: 1, l: .7, h: .8, m: 3000};
+function judge([base, km, a, since, pace], q = OLD) { const drive = pace * since, yr = (km - base) / Math.max(since, 1 / 12);
   if (km > base + 5000 && yr > Math.max(1e5, pace * 3)) return "typo"; if (km < base - 500) return "below"; if (km < base) return "round";
   const mid = drive * q.c, lo = Math.floor(Math.max(base, base + mid - Math.max(mid * q.l, q.m)) / 1000) * 1000, hi = Math.ceil((base + mid + Math.max(mid * q.h, q.m)) / 1000) * 1000;
   return km < lo ? "low" : km > hi ? "high" : "in"; }
 const pct = (n, t) => t ? (n / t * 100).toFixed(1) : "-", q = (L, x) => { const S = [...L].sort((m, n) => m - n); return S.length ? S[Math.min(S.length - 1, Math.floor(x * S.length))] : NaN; };
 const ages = [["under 2.5", 0, 2.5], ["2.5-3.5", 2.5, 3.5], ["3.5-5", 3.5, 5], ["5-7", 5, 7], ["7 and more", 7, 99]], sins = [["under 6 months", 0, .5], ["6-10 months", .5, .84], ["10-14 months", .84, 1.17], ["14-24 months", 1.17, 2], ["over 2 years", 2, 99]];
 const words = (L, r) => { const o = {}; for (const c of L) inc(o, judge(c, r)); return ["low", "in", "high", "typo", "round", "below"].map(k => `${k} ${pct(o[k] || 0, L.length)}`).join("  "); };
-console.log(`\nTHE PAGE'S RULE at the second test: ${C.length} cars\n  all: ${words(C)}`);
-for (const [t, f, g] of ages) { const L = C.filter(c => c[2] >= f && c[2] < g); if (L.length > 99) console.log(`  age at the first reading ${t} (${L.length}): ${words(L)}`); }
-for (const [t, f, g] of sins) { const L = C.filter(c => c[3] >= f && c[3] < g); if (L.length > 99) console.log(`  between the readings ${t} (${L.length}): ${words(L)}`); }
+for (const [name, RULE] of [["until 28.12.2026, half to one and a half", OLD], ["the coming version, .3 to 1.8", NEW]]) {
+console.log(`\nTHE PAGE'S RULE at the second test, ${name}: ${C.length} cars\n  all: ${words(C, RULE)}`);
+for (const [t, f, g] of ages) { const L = C.filter(c => c[2] >= f && c[2] < g); if (L.length > 99) console.log(`  age at the first reading ${t} (${L.length}): ${words(L, RULE)}`); }
+for (const [t, f, g] of sins) { const L = C.filter(c => c[3] >= f && c[3] < g); if (L.length > 99) console.log(`  between the readings ${t} (${L.length}): ${words(L, RULE)}`); }
+for (const [f, g] of [[0, 7000], [7000, 13000], [13000, 19000], [19000, 26000], [26000, 1e5]]) { const L = C.filter(c => c[4] >= f && c[4] < g); if (L.length > 99) console.log(`  pace ${f}-${g} (${L.length}): ${words(L, RULE)}`); }
+{ const w = C.map(c => { const d = c[4] * c[3], lo = c[0] + Math.max(0, Math.min(d * (1 - RULE.l), d - 3000)), hi = c[0] + Math.max(d * (1 + RULE.h), d + 3000); return hi - lo; }).sort((x, y) => x - y); console.log(`  how wide the range is, km: middle ${Math.round(w[w.length >> 1] / 100) * 100}, nine of ten under ${Math.round(w[Math.floor(w.length * .9)] / 100) * 100}`); } }
 const P = C.filter(c => c[3] >= .75 && c[3] < 1.6 && c[1] >= c[0] && (c[1] - c[0]) / c[3] < 1e5), R = c => (c[1] - c[0]) / (c[4] * c[3]), Y = c => (c[1] - c[0]) / c[3];
 console.log(`\nTHE DRIVE AFTER THE FIRST TEST as a share of the pace until it, ${P.length} cars with 9-19 months between: 5% 10% 25% 50% 75% 90% 95%`);
 const row = (t, L, f) => { if (L.length > 99) console.log(`  ${t} (${L.length}): ${[.05, .1, .25, .5, .75, .9, .95].map(x => { const v = f(L, x); return v; }).join("  ")}`); }, rr = (L, x) => q(L.map(R), x).toFixed(2), yy = (L, x) => Math.round(q(L.map(Y), x) / 100) * 100;
