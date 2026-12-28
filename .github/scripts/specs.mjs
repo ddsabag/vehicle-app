@@ -2,11 +2,11 @@
 //   node .github/scripts/specs.mjs <catalogue dir>    out/specs/*.json, checked against the published specs/
 //   node .github/scripts/specs.mjs --selftest         offline, with made-up registers
 // Sources: the Dutch vehicle register (CC-0) for a version sold there too (the same name, engine, gross weight and year: specs/match.mjs), the makers' published sizes from Wikipedia's tables
-// (CC BY-SA 4.0: specs/generations.json, specs/extra.mjs) that also judge the first, and the 0-100 figures of specs/accel.json (the same licence) or their reckoning (specs/accel.mjs). See specs/README.md.
+// (CC BY-SA 4.0: specs/generations.json, specs/extra.mjs) that also judge the first, and the 0-100 figures of specs/accel.json (the same licence), of the version sold here (read by hand) or worked out (specs/seconds.mjs, specs/accel.mjs). See specs/README.md.
 // A figure the sources do not agree on is 0, and the page shows no line for it.
 //   {"d": the day this file last changed, "f": the fields, "rows": [[...]], "m": {"P248": {"2022": 0}}}    type and model code -> model year -> row
 //   l w h b   length, width without mirrors, height, wheelbase, cm      e   weight ready to drive without a driver, kg      v   top speed, km/h      z   cylinders
-//   r k       official electric range, km, and the consumption of an all-electric car, kWh per 100 km      a am   0-100 km/h in seconds; am 1 = the maker's figure, 0 = reckoned
+//   r k       official electric range, km, and the consumption of an all-electric car, kWh per 100 km      a am   0-100 km/h in seconds; am 1 = a published figure, 0 = worked out
 //   u         the least a total weight of this version can be, kg, where it is not e + 280: the ministry's list holds an empty weight in the total's place for some (specs/weight.mjs)
 // It also writes the page that names the sources, sources/index.html (specs/sources.mjs), with specs/sources.json, the articles this build used.
 // Runs monthly after the model names (models.yml, job specs). SKIP_GATE=1 writes the files even when the check finds them incomplete or far off the published ones.
@@ -18,7 +18,7 @@ import {learnCodes} from "./specs/published.mjs";
 import {final, dutch, forgetSizes, learnSizes, USED} from "./specs/sizes.mjs";
 import {extra} from "./specs/extra.mjs";
 import {wanted, setRanges, electric, plugged} from "./specs/range.mjs";
-import {accel} from "./specs/accel.mjs";
+import {seconds, reckon, learnSeconds, forgetSeconds} from "./specs/seconds.mjs";
 import {weigh, emptied} from "./specs/weight.mjs";
 import {page} from "./specs/sources.mjs";
 import * as rdw from "./specs/rdw.mjs";
@@ -52,14 +52,10 @@ const named = r => { if (r.name === "CUPRA" && /סיאט|קופרה/.test(r.mk))
 function cylinders(brands) { const by = new Map(); for (const b of brands) for (const x of brand(b)) if (x.c && x.z) { const m = by.get(x.c) || new Map(); by.set(x.c, m); m.set(x.z, (m.get(x.z) || 0) + x.n); }
   const out = new Map(); for (const [c, m] of by) { let v = 0, n = 0, t = 0; for (const [z, k] of m) { t += k; if (k > n) { n = k; v = z; } } if (t >= 20 && n / t >= .99) out.set(c, v); } return out; }
 
-const ACCEL = JSON.parse(fs.readFileSync(HERE + "/specs/accel.json", "utf8"));
-const reckon = (r, gross) => { const a = accel({hp: r.hp, gross, drive: r.drive, fuel: r.fuel, tech: r.tech, auto: r.auto, cc: r.cc, year: r.y, maker: r.raw, name: r.name}); return a < 3 ? 0 : a; };   // so quick a car lies outside what the reckoning was fitted on
-const seconds = r => { const own = ACCEL[[r.cd, r.type, r.code, r.y].join("|")]; return own ? {a: own[0], am: 1} : {a: reckon(r, r.t), am: 0}; };
-
 /* one version -> its figures. A commercial one takes only what cars of the very same version agree on, or a row by hand that is written for it: under one name there are vans of three lengths */
 function figures(r, Z) {
   const own = r.type === "P", d = dutch(r), x = own ? null : extra(r), hand = x && x[4].T ? {l: x[5], w: x[6], h: x[7], b: x[8]} : {}, o = own ? final(r) : {}, at = f => hand[f] ? Math.round(hand[f] / 10) : d[f] && (own || d[f].k === 1) ? d[f].v : 0, ev = plugged(r) ? electric(r) : {r: 0, k: 0}, s = own ? seconds(r) : {a: 0, am: 0};
-  const v = {l: own ? o.l : at("l"), w: own ? o.w : at("w"), h: own ? o.h : at("h"), b: own ? o.b : at("b"), e: at("e") && at("e") + 25, v: at("v"), z: elec(r) ? 0 : at("z") || Z.get(r.cc) || 0, r: ev.r, k: elec(r) ? Math.round(ev.k) / 10 : 0, ...s};   // a plug-in hybrid's consumption there is weighed with the kilometres it drives on petrol, so it is no consumption
+  const v = {l: own ? o.l : at("l"), w: own ? o.w : at("w"), h: own ? o.h : at("h"), b: own ? o.b : at("b"), e: at("e") && at("e") + 25, v: s.v || at("v"), z: elec(r) ? 0 : at("z") || Z.get(r.cc) || 0, r: ev.r, k: elec(r) ? Math.round(ev.k) / 10 : 0, a: s.a, am: s.am};   // a plug-in hybrid's consumption there is weighed with the kilometres it drives on petrol, so it is no consumption
   for (const [f, [lo, hi]] of Object.entries(LIMITS)) if (v[f] && !(v[f] >= lo && v[f] <= hi)) v[f] = 0;
   if (v.b && v.l && v.b > v.l * .8) v.b = v.l = 0;
   return v;
@@ -69,16 +65,16 @@ function figures(r, Z) {
 export async function build(C, io, log = () => {}) {
   const by = new Map(), out = []; for (const r of C) if (r.type === "P" || r.type === "M") (by.get(r.mk) || by.set(r.mk, []).get(r.mk)).push(named(r));
   const share = new Map(); for (const mk of by.keys()) for (const b of MERK[mk] || []) share.set(b, (share.get(b) || 0) + 1);
-  const held = new Map(); USED.de.clear(); USED.en.clear();
+  const held = new Map(); USED.de.clear(); USED.en.clear(); forgetSeconds();
   for (const [mk, L] of [...by].sort((a, b) => b[1].length - a[1].length)) {
     forget(); forgetSizes(); const B = MERK[mk] || [];
     for (const b of B) { const rows = held.get(b) || await io.rows(b); if (share.get(b) > 1) held.set(b, rows); setBrand(b, rows); }
-    const live = L.filter(r => r.n > 0 && r.type === "P"); learn(live.length ? live : L); learnCodes(live, r => { const a = dutch(r).b; return a ? a.v : 0; }); learnSizes(live);
+    const live = L.filter(r => r.n > 0 && r.type === "P"); learn(live.length ? live : L); learnCodes(live, r => { const a = dutch(r).b; return a ? a.v : 0; }); learnSizes(live); learnSeconds(L);
     const need = wanted(live); setRanges(need.length ? await io.ranges(need) : []);
     const Z = cylinders(B); let n = 0; for (const r of L) { const v = figures(r, Z); if (FIELDS.some(f => f !== "am" && v[f])) { out.push([r, v]); n++; } }
     log(`${mk}: ${n} of ${L.length} versions, ${need.reduce((s, x) => s + x[1].length, 0)} asked for a range`);
   }
-  const w = weigh(out, reckon); log(`total weights: ${w.known + w.more} cars whose total is an empty weight (${w.known} by the car's own weight, ${w.more} by the estimate, fitted on ${w.on} versions; of the known ones it finds ${w.found}, and of ${w.sound} sound ones it takes ${w.wrong}); 0-100 reckoned again for ${w.again}`);
+  const w = weigh(out, reckon); for (const [, v] of out) if (!v.a) v.am = 0; log(`total weights: ${w.known + w.more} cars whose total is an empty weight (${w.known} by the car's own weight, ${w.more} by the estimate, fitted on ${w.on} versions; of the known ones it finds ${w.found}, and of ${w.sound} sound ones it takes ${w.wrong}); 0-100 reckoned again for ${w.again}`);
   return out;
 }
 
