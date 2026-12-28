@@ -154,8 +154,9 @@ export const KNOWN_WIDE = new Set(["vag-pump", "vag-evap-goodwill", "vag-dq200"]
 // "6 שנים מהמסירה", "60 חודשים מהרישום", "עד 8 שנים או 175,000 ק״מ": the car's own age decides, not one date for all
 export const PER_CAR = /\d+ (?:שנים|חודשים) (?:מהמסיר|מהעלי|מהייצור|מהרישום|מההוצאה|ממסיר|מעלי|מיום ה|ממועד ה(?:מסיר|עלי|ייצור|רישום|הוצאה))|עד (?:גיל )?\d+ שנים/;
 // checked by hand (24.12.2026): kia-sport-dash counts from manufacture and its years (y) say it; mazda-mirror and bmw-pump also give a refund for an
-// earlier repair, open to older cars; hy-paint names the car's age in 9.2021 for the share it pays
-export const KNOWN_TIMED = new Set(["kia-sport-dash", "mazda-mirror", "bmw-pump", "hy-paint"]);
+// earlier repair, open to older cars; hy-paint names the car's age in 9.2021 for the share it pays. 27.12.2026, from the notices: honda-belt takes every
+// car until 26.4.2027 and only then the younger ones; bmw-oilchain is a refund for a repair already paid; vag-flywheel waits for the court
+export const KNOWN_TIMED = new Set(["kia-sport-dash", "mazda-mirror", "bmw-pump", "hy-paint", "honda-belt", "bmw-oilchain"]);
 
 // the catalogue's own rows, one per register maker (with its country) and model name, with that name's years for that maker: models.json joins
 // the makers and spans every year a name was ever seen (ACCENT 1996-2023), which hides a gap such as the I25 years

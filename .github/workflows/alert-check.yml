@@ -82,6 +82,8 @@ jobs:
         run: node .github/scripts/catalog-rules.mjs --selftest
       - name: "Sizes job self-test (specs.mjs, models.yml: matching with the Dutch register, the published sizes, the check before anything is published, no licence plate leaves it, the sources page)"
         run: node .github/scripts/specs.mjs --selftest
+      - name: "Market data self-test (a regular hybrid is not counted as a petrol car, and the market screen reads the five words the script writes)"
+        run: node .github/scripts/market.mjs --selftest
       - name: Trim completions self-test (what the bot may add on its own, trim-fix.json valid, the app's check in index.html the same rule)
         run: node .github/scripts/trim-fix.mjs --selftest
       - name: Model price check self-test (a price at a fraction of everybody's goes, a cheap new car and a right price beside a wrong one stay)
@@ -94,6 +96,8 @@ jobs:
         run: node .github/scripts/name-match.mjs --selftest
       - name: Model versions self-test (which names of the registry are one model, and which rare names the monthly count keeps)
         run: node .github/scripts/model-versions.mjs --selftest
+      - name: Settlement words self-test (every entry of the list tells a reader names of models and years, never a type code, and never stops the build of the pages)
+        run: node .github/scripts/stl-words.mjs --selftest
       - name: Release dates self-test (a branch that waited gets the day on which it goes up, in the sitemap, the corrected articles and the ledger of titles)
         run: node .github/scripts/release-dates.mjs --selftest
       - name: Outside code has a fingerprint (every jsDelivr file that index.html runs, also in a worker)

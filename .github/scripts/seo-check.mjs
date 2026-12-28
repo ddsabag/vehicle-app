@@ -7,6 +7,7 @@ import fs0 from "node:fs";
 import path from "node:path";
 import {israelDay} from "./release-dates.mjs";
 import {WHAT_IS} from "./page-words.mjs";
+import {stlNotes, stlRead} from "./stl-words.mjs";
 const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const PAGE = argOf("--page"), AS = PAGE ? String(argOf("--as") || "").replace(/^\.\//, "") : null;
 if (PAGE && !AS) { console.error("--page needs --as <path>"); process.exit(2); }
@@ -87,7 +88,7 @@ for (const f of pages) {
     if (frag && !to.includes("?")) anchors.push([f, n, frag, m[1]]); }
   // text slips of the generators, and an "as of" month that is more than two months old
   const text = body.replace(/<[^>]+>/g, "\u0001");
-  for (const [re, msg] of [[/ריקול אחד[^.]{0,12}שמתאימים/, "singular needs שמתאים"], [/(?:^|[\s\u0001])[לבמ][A-Za-z]/, "a Hebrew prefix before a Latin name needs a hyphen (ל-BMW)"], [/\bundefined\b|\bNaN\b|\[object|\$\{/, "template leftover"]]) { const m = text.match(re); if (isStatic(f) && m) E(f, `${msg}: ${text.slice(Math.max(0, m.index - 20), m.index + 25).replace(/[\u0001\s]+/g, " ")}`); }
+  for (const [re, msg] of [[/ריקול אחד[^.]{0,12}שמתאימים/, "singular needs שמתאים"], [/(?:^|[\s\u0001(])[ובכלמשה]{1,3}[A-Za-z]/, "a Hebrew prefix before a Latin name needs a hyphen (ל-BMW)"], [/\bundefined\b|\bNaN\b|\[object|\$\{/, "template leftover"]]) { const m = text.match(re); if (isStatic(f) && m) E(f, `${msg}: ${text.slice(Math.max(0, m.index - 20), m.index + 25).replace(/[\u0001\s]+/g, " ")}`); }
   // the ministry's recall list is not late: it holds a car once half a year has passed since the importer's letter (page-words.mjs REC_RULE; read wrongly until 24.12.2026)
   for (const m of text.matchAll(/מתעדכנ(?:ת|ים) באיחור|ריקולים (?:שנפתחו|שנשלחו עליהם מכתבים)[^.]{0,12} עד \d|(?<!נכתב ש)מספר גבוה[^.]{0,30}ריקול חדש/g)) E(f, `wrong explanation of the recall list "${m[0].replace(/\u0001/g, "")}": use REC_RULE / REC_COUNT of page-words.mjs`);
   for (const m of text.matchAll(/נכון ל-?(\d{1,2})\/(\d{4})/g)) if ((+today.slice(0, 4) - +m[2]) * 12 + +today.slice(5, 7) - +m[1] >= 2) W(f, `old "as of" month ${m[1]}/${m[2]}`);
@@ -149,17 +150,23 @@ try {
     else if (f.checkBy <= today) W(".github/dated-facts.json", `check again since ${f.checkBy}: ${f.what} (${f.where}), source ${f.source}`);
   }
 } catch (e) { E(".github/dated-facts.json", "unreadable: " + e.message); }
+// the weekly review writes the rules of the settlements without a person, and the cards on the pages tell the models from them (stl-words.mjs)
+try { for (const n of stlNotes(stlRead().items)) W("settlements.json", n); } catch (e) { E("settlements.json", "the pages cannot be built from it: " + e.message); }
 // what לוחית is, one sentence for the whole site (WHAT_IS): these pages say it to a reader, and no page, description or data block says it in other words
 { const flat = f => fs.readFileSync(f, "utf8").replace(/<\/?(a|b|bdi)\b[^>]*>/g, ""), HAND = ["llms.txt", "README.md", ".github/store-listing/full-description.txt"].filter(f => fs.existsSync(f));
   for (const f of ["index.html", "about/index.html", "terms/index.html", "magazine/about/index.html", "llms.txt"]) if (!flat(f).replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").includes(WHAT_IS)) E(f, "does not say what לוחית is (WHAT_IS in page-words.mjs)");
   for (const f of [...pages, ...HAND]) for (const m of flat(f).match(/(?<![א-ת])לוחית(?: \([^)<]*\))? היא (?:אתר|אפליקצי|שירות ל)[^.<"]*(?:\.app[^.<"]*)*/g) || []) if (m + "." !== WHAT_IS) E(f, `says what לוחית is in other words than WHAT_IS: ${m.slice(0, 90)}`); }
 // the ministry publishes the km of the last test, the changes made to a car and its past owners only for private cars that went on the road from January 2017 on (PAST_CAR in
 // page-words.mjs; on 27.12.2026 37% of the cars on the road were older). A page that says the check shows them says for which cars. A model whose cars are all newer needs no word
-{ const SHOWS = /(?:ק״מ|קילומטראז׳)[^.<]{0,30}בטסט|היסטוריית ה?בעלויות|רשומות ה?בעלות|בעלים קודמים|מספר הידיים/, WHICH = /רכב(?:ים)? פרטי(?:ים)? שעל[הו] לכביש (?:מ-|מינואר )2017/;
+{ const SHOWS = /(?:ק״מ|קילומטראז׳)[^.<]{0,30}בטסט|היסטוריית ה?בעלויות|רשומות ה?בעלות|בעלים קודמים|מספר הידיים|כמה ידיים|כמה ק״מ נמדדו/, WHICH = /רכב(?:ים)? פרטי(?:ים)? שעל[הו] לכביש (?:מ-|מינואר )2017/;
   for (const f of [...pages.filter(p => !/^(magazine|brand|terms|check\/settlements)\//.test(p)), "llms.txt"]) {   // the terms name the sources, and a settlement its own terms
     const t = fs.readFileSync(f, "utf8").replace(/<(script|style|head)\b[\s\S]*?<\/\1>/g, "").replace(/<a [^>]*\/check\/[^>]*>[^<]*<\/a>/g, "").replace(/<\/?(b|bdi)\b[^>]*>/g, ""), from = /^model\/./.test(f) && Number((t.match(/בשנתו(?:ן|נים) (\d{4})/) || [])[1]);
     if (SHOWS.test(t) && !WHICH.test(t) && !(from >= 2017)) E(f, `says that km or past owners are shown, and not that it is only for private cars from 2017 on: "${t.match(SHOWS)[0]}"`);
-  } }
+  }
+  // the two pages about these facts say it in their description too: that is the sentence a person reads in Google before the page. The store text is marketing's, so it only warns
+  for (const f of ["check/owners/index.html", "check/test/index.html"]) if (!WHICH.test((fs.readFileSync(f, "utf8").match(/<meta name="description" content="([^"]*)"/) || [])[1] || "")) E(f, "its description promises past owners or km to every car, and they exist only for private cars from 2017 on");
+  for (const f of [".github/store-listing/full-description.txt"].filter(f => fs.existsSync(f))) { const t = fs.readFileSync(f, "utf8"); if (SHOWS.test(t) && !WHICH.test(t)) W(f, `promises "${t.match(SHOWS)[0]}" to every car, and it exists only for private cars from 2017 on`); }
+}
 // the owner's name in every text file of the repository, the mails and the templates too. The spelling was corrected on 25.12.2026 («דודו סבאג»), and an older branch or a
 // template would bring the old one back (written here in codes, so this file does not find itself)
 const OLD_NAME = "\u05e1\u05d1\u05d2", texts = d => fs0.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? (["node_modules", ".git", "out"].includes(e.name) ? [] : texts(path.join(d, e.name))) : /\.(html|[mc]?js|json|md|txt|py|ya?ml|xml|kts?|java|csv)$/.test(e.name) ? [path.join(d, e.name)] : []);

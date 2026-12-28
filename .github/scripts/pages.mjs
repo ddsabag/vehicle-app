@@ -6,9 +6,10 @@ import {themeCss, fontFaces} from "./brand.mjs";
 // design review 20.12 rec 4: the colours and extra font weights come from brand.mjs (product), so every generator uses the home page's values
 const THEME = themeCss(), FACES = fontFaces({only: ["Assistant 800", "IBM Plex Mono 600"]});
 import {brandLabel, makeOf, BRAND_ALT} from "./brands.mjs";
-import {buildLanding, brandPage, stlUnique, stlYearsFor} from "./landing.mjs";
+import {buildLanding, brandPage} from "./landing.mjs";
+import {stlState, stlUnique, stlYearsFor} from "./stl-words.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
-import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, oneLine, dmy} from "./page-words.mjs";
+import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, whole, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
 import {FIRST, homeOf, follows, OLDER, NOISE, normModel, offRate} from "./model-versions.mjs";
@@ -258,7 +259,7 @@ for (const m of models) {
   const bd = bodiesOf(m).find(b => models.some(o => o !== m && o.make !== m.make && bodyOf(o) === b)) || "", actM = actOf(m);   // its commonest body that another maker's model has too (the Ceed is the only one that is mostly an estate)
   const like = bd ? models.filter(o => o !== m && o.make !== m.make && bodyOf(o) === bd).sort((a, b) => Math.abs(Math.log(actOf(a) / actM)) - Math.abs(Math.log(actOf(b) / actM))).slice(0, 6) : [];
   const ments = magPosts.filter(p => (p.models || []).includes(slugOf(m)));
-  const extra2 = (like.length ? `<h2>דגמים באותה קטגוריה (${esc(bd)})</h2><p>${like.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(withBrand(o))}</a>`).join(" · ")}</p>` : "") + (ments.length ? `<h2>אזכורים במגזין</h2><p>${ments.map(p => `<a href="${SITE}magazine/${p.slug}/">${esc(p.title)}</a>`).join(" · ")}</p>` : "") + (magPosts.length ? `<div class="card"><b>המגזין החודשי של לוחית</b><p class="muted" style="margin:6px 0 12px">סיכום של שוק הרכב בישראל מנתוני משרד התחבורה, פעם בחודש. הגיליון האחרון: <a href="${SITE}magazine/${magPosts[0].slug}/">${esc(magPosts[0].title)}</a></p><a class="cta" href="${SITE}magazine/#nl">לקבלת המגזין למייל</a></div>` : "");
+  const extra2 = (like.length ? `<h2>דגמים באותה קטגוריה (${esc(bd)})</h2><p>${like.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(withBrand(o))}</a>`).join(" · ")}</p>` : "") + (ments.length ? `<h2>אזכורים במגזין</h2><p>${ments.map(p => `<a href="${SITE}magazine/${p.slug}/">${esc(p.title)}</a>`).join(" · ")}</p>` : "") + (magPosts.length ? `<div class="card"><b>המגזין החודשי של לוחית</b><p class="muted" style="margin:6px 0 12px">סיכום של שוק הרכב בישראל מנתוני משרד התחבורה, פעם בחודש. הכתבה האחרונה במגזין: <a href="${SITE}magazine/${magPosts[0].slug}/">${esc(magPosts[0].title)}</a></p><a class="cta" href="${SITE}magazine/#nl">לקבלת המגזין למייל</a></div>` : "");
   const faq = [
     [`כמה רכבים מדגם ${name} יש בישראל?`, `לפי מאגרי משרד התחבורה${AS_OF ? `, ${AS_OF},` : ""} כ-${fmt(act)} רכבים פעילים ${yrs}. השנתון הנפוץ ביותר הוא ${peakRow.yr}.`],
     kmRef ? [`מה הק״מ הטיפוסי של ${name}?`, `בשנתון ${kmRef.yr} הק״מ הטיפוסי בטסט האחרון הוא כ-${fmt(Math.round(kmRef.km / 1000) * 1000)}.`] : null,
@@ -266,7 +267,8 @@ for (const m of models) {
   ].filter(Boolean);
   const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: m.since, hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
   if (recalls) recallPages++;
-  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${t.st === "ok" ? "אושר" : "ממתין לאישור בית המשפט"}</span>${stlYearsFor(t, normS(m.model)) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model))}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(t.cond))}</p></div>`).join("")}` : "";
+  const firstYear = Math.min(Number(m.since) || 9999, ...years.map(Number), ...carsOf(m).map(c => Number(c.v.shnat_yitzur) || 9999));   // of the page's cars, on the road or off it
+  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => [t, stlYearsFor(t, normS(m.model), SETTLEMENTS, firstYear)]).map(([t, ys]) => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${stlState(t)}</span>${ys ? `<p style="margin:6px 0 0">שנתונים: ${ys}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : "";
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${stlHtml}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2><p>${sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`).join(" · ")}</p>` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Dataset", name: `${name}: רכבים פעילים${hasKm ? ", ק״מ" : ""} וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", ...(hasKm ? ["ק״מ טיפוסי בטסט האחרון"] : []), ...(hasOw ? ["רשומות בעלות לרכב"] : [])]},
@@ -292,7 +294,7 @@ ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר ר
 <h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${apartText(m)}נספרים רכבים פרטיים ומסחריים, בלי מוניות. ${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
 ${extra}${extra2}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ${buy}</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
-  fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
+  fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, whole(body));
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; m.short = short; slugMap[m.make + "|" + m.model] = m.slug;
 }
 // the list says "by active vehicles": order by m.act (active), not by m.total (active + off the road), within a maker and between makers
@@ -300,7 +302,7 @@ const by = new Map(); for (const m of [...models].sort((a, b) => b.act - a.act))
 const byAct = a => a.reduce((t, m) => t + m.act, 0), top5 = [...models].sort((a, b) => b.act - a.act).slice(0, 5);
 const idx = `${head("דגמי רכב בישראל לפי נתוני משרד התחבורה | לוחית", "רשימת הדגמים הנפוצים בישראל עם מספר הרכבים הפעילים, ק״מ ושנתונים, לפי מאגרי משרד התחבורה.", SITE + "model/").replace("</head>", `<script type="application/ld+json">${JSON.stringify({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "כל הדגמים"}]})}</script></head>`)}<p class="muted"><a href="${SITE}">לוחית</a> › כל הדגמים</p><h1>הדגמים הנפוצים בישראל</h1><p>הדגם הנפוץ ביותר בישראל הוא ${esc(top5[0].short)}, עם כ-${fmt(top5[0].act)} רכבים פעילים. אחריו: ${top5.slice(1, 4).map(m => `${esc(m.short)} (${fmt(m.act)})`).join(", ")} ו${/^[A-Za-z0-9]/.test(top5[4].short) ? "-" : ""}${esc(top5[4].short)} (${fmt(top5[4].act)}).</p><p class="muted">לפי מאגרי משרד התחבורה${AS_OF ? `, ${AS_OF}` : ""}. מסודר לפי יצרן, ובכל יצרן מהדגם הנפוץ ביותר.</p>
 ${[...by.entries()].sort((x, y) => byAct(y[1]) - byAct(x[1])).map(([mk, a]) => `<h2>${brandPath(mk) ? `<a href="${SITE}${brandPath(mk)}">${esc(mk)}</a>` : esc(mk)}</h2><ul class="l">${a.map(m => `<li><a href="${SITE}model/${m.slug}/">${esc(m.disp)}</a> <span class="muted">${fmt(m.act)}</span></li>`).join("")}</ul>`).join("\n")}${foot}`;
-fs.writeFileSync("model/index.html", idx);
+fs.writeFileSync("model/index.html", whole(idx));
 fs.writeFileSync("model/slugs.json", JSON.stringify(slugMap));
 const live = new Set(models.map(slugOf)), bySlug = new Map(models.map(m => [slugOf(m), m]));
 for (const o of oldSlugs) {
@@ -379,7 +381,7 @@ if (Object.keys(movedMap).length) console.log(`merged pages kept as redirects: $
     ["warnings", "סימני אזהרה ומה לשאול", ul([
       "<b>ריקול פתוח:</b> האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן. ריקול שלא תוקן תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות.",
       "<b>קילומטראז׳ גבוה ביחס לשנתון:</b> בדקו שהק״מ בטסט האחרון תואם לטסטים הקודמים ולחשבוניות הטיפול. ק״מ שירד בין טסטים הוא סימן אזהרה.",
-      "<b>היה רכב השכרה:</b> רכבי השכרה עוברים בין נהגים רבים. בקשו הנחה במחיר ובדיקה יסודית במכון.",
+      "<b>היה רכב השכרה:</b> רכבי השכרה עוברים בין נהגים רבים. קחו את זה בחשבון במחיר, ובקשו בדיקה יסודית במכון.",
       "<b>מחיר נמוך בהרבה מרכבים דומים, או בקשה למקדמה לפני שראיתם את הרכב:</b> בדקו את כל השלבים לפני כל תשלום.",
       "<b>רכב היברידי, חשמלי או פלאג-אין:</b> עד מתי ועד כמה ק״מ יש אחריות יצרן על הסוללה, אפשר לבטח או להאריך אחריות ובכמה, וברכב חשמלי ופלאג-אין גם אם יש דוח בדיקת בריאות סוללה."
     ])],
@@ -413,7 +415,7 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
 <h2 id="faq">שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
 <p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
-  fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
+  fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", whole(body));
   urls.push(url); lastmod[url] = UPDATED;
 }
 // the figures of all the cars of a maker (brandFigures in model-versions.mjs); null in a modelstats.json built before 1/2027, and then its page speaks of the common models alone

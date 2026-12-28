@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import {siteFooter, siteHeader, HEADER_CSS, PLATE_CSS, plateForm} from "./site-footer.mjs";
 import {themeCss, fontFaces} from "./brand.mjs";
-import {WHAT_IS} from "./page-words.mjs";
+import {WHAT_IS, wholeText} from "./page-words.mjs";
 
 export const SITE = "https://luchit.app/";
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -108,7 +108,7 @@ export function statOf(html) {
   if (h) return {n: h[2], l: h[1], m: h[3] || ""};
   const rk = String(html).match(/<h2>[^<]*?\(([^)<]+)\)<\/h2><div class="card"><div class="rk"><i>1<\/i><div>(?:<a [^>]*>)?([^<]+)(?:<\/a>)?<span class="bar"[^>]*><\/span><\/div><span>([^<]+)<\/span>/);
   if (rk) return {n: rk[3], l: rk[1], m: `${rk[2]} בראש הרשימה`};
-  const nm = (String(html).match(/<h3>[^<]+<\/h3><p class="muted">מסירה ראשונה/g) || []).length;
+  const nm = (String(html).match(/<h3>[^<]+<\/h3><p class="muted">(?:מסירות ברבעון|מסירה ראשונה): /g) || []).length;
   if (nm) return {n: String(nm), l: nm === 1 ? "דגם או גרסה חדשים ברבעון" : "דגמים וגרסאות חדשים ברבעון", m: ""};
   return null;
 }
@@ -124,7 +124,7 @@ export function photoOf(slug) {
   const page = `${SITE}magazine/${slug}/`;
   return (Array.isArray(l) ? l : l.images || []).find(x => x && x.page === page && x.url && x.alt && x.credit) || null;
 }
-const figureOf = ph => ph ? `<figure class="mimg"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}"${ph.width ? ` width="${ph.width}" height="${ph.height}"` : ""} decoding="async" fetchpriority="high"><figcaption>${esc(ph.credit)}</figcaption></figure>` : "";
+const figureOf = ph => ph ? `<figure class="mimg"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}"${ph.width ? ` width="${ph.width}" height="${ph.height}"` : ""} decoding="async" fetchpriority="high"><figcaption>${wholeText(esc(ph.credit))}</figcaption></figure>` : "";
 // first: the picture at the top of the page, which the browser should fetch at once; the others wait until they are near the screen
 const thumbOf = (ph, first) => `<img class="ph" src="${esc(ph.thumb || ph.url)}" alt=""${ph.width ? ` width="${ph.thumbWidth || ph.width}" height="${ph.thumbHeight || ph.height}"` : ""} ${first ? `fetchpriority="high"` : `loading="lazy"`} decoding="async">`;
 
@@ -193,6 +193,8 @@ export function parseArticle(html, post) {
 }
 
 // ---- magazine home: a cover article, the numbers, then one block per section that has posts
+// a long figure of the strip of numbers ("179,900 ₪") stays on one line on a narrow phone too, in letters that fit its tile
+const oneRow = n => String(n).length > 7 ? `<span style="white-space:nowrap;font-size:min(1em,6vw)">${n}</span>` : n;
 export function home(posts) {
   const idxUrl = SITE + "magazine/", stats = new Map();
   for (const p of posts) { try { stats.set(p.slug, statOf(fs.readFileSync(`magazine/${p.slug}/index.html`, "utf8"))); } catch { stats.set(p.slug, null); } }
@@ -201,7 +203,7 @@ export function home(posts) {
   const card = p => `<a class="pc" href="${SITE}magazine/${p.slug}/">${pic(p)}<h3>${esc(p.title)}</h3><time datetime="${esc(p.date)}">${dmy(p.date)}</time></a>`;
   const coverHtml = cover ? `<a class="cover" href="${SITE}magazine/${cover.slug}/">${pic(cover, true)}<h2>${esc(cover.title)}</h2><p>${esc(cover.lead || "")}</p><span class="tag">${esc(sectionOf(cover).name)}</span> <time datetime="${esc(cover.date)}">${dmy(cover.date)}</time></a>` : "";
   const latest = SECTIONS.map(s => [s, posts.find(p => sectionOf(p).id === s.id)]).filter(([, p]) => p && stats.get(p.slug));
-  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.home)}: ${st.n} ${st.l}${st.m ? ", " + st.m : ""}. ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${st.n}</b><small>${st.l}</small>${st.m ? `<small>${st.m}</small>` : ""}</div></a>`; }).join("")}</div>` : "";
+  const nums = latest.length > 1 ? `<h2>במספרים</h2><div class="nums">${latest.slice(0, 4).map(([s, p]) => { const st = stats.get(p.slug); return `<a href="${SITE}magazine/${p.slug}/" aria-label="${esc(s.home)}: ${st.n} ${st.l}${st.m ? ", " + st.m : ""}. ${esc(p.title)}"><div class="dc"><i>${esc(s.home)}</i><b>${oneRow(st.n)}</b><small>${st.l}</small>${st.m ? `<small>${st.m}</small>` : ""}</div></a>`; }).join("")}</div>` : "";
   const secs = SECTIONS.map(s => [s, rest.filter(p => sectionOf(p).id === s.id)]).filter(([, l]) => l.length)
     .map(([s, l]) => `<section id="${s.id}"><h2>${esc(s.home)}</h2><div class="grid">${l.map(card).join("")}</div></section>`).join("");
   // the cover's own section still gets its anchor, so the section link on that article lands on the home page

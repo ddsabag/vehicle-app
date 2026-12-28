@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
-import {REC_RULE} from "./page-words.mjs";
+import {REC_RULE, whole} from "./page-words.mjs";
 
 const num = v => Number(String(v).replace(/,/g, ""));
 const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9\u0590-\u05FF]/g, "");
@@ -114,16 +114,25 @@ const clean = s => String(s || "").replace(/\s+/g, " ").trim();
 export const CAP = 119;
 // a few descriptions were typed with the brackets the wrong way round ("שיחות חירום ) E-CALL( אשר"): turned back, only when every bracket has its pair
 export const brackets = s => { const a = s.indexOf("("), b = s.indexOf(")"); return b >= 0 && a > b && s.split("(").length === s.split(")").length ? s.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : s; };
-// spaces the way they are written: none before a full stop or a comma, one on the outer side of a bracket ("התנגשות(FCM)המערכת")
-const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
+// spaces the way they are written: none before a full stop or a comma and one after it ("מרכזית,מרחק"), one on the outer side of a bracket and none inside ("התנגשות(FCM)המערכת",
+// "(צד הנהג )"), one between a Hebrew word and a Latin one ("צינורGPF")
+const spaced = s => s.replace(/\s+([.,])/g, "$1").replace(/(?<=[א-ת]{2})([.,:;])(?=[א-ת]{2})/g, "$1 ").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
+  .replace(/(?<![א-ת"'׳״])(?![ובכלמשה]{1,3}[A-Za-z])([א-ת]{2,})(?=[A-Z]{2})/g, "$1 ").replace(/([A-Za-z]{2})(?=[א-ת]{2})/g, "$1 ");
 // a letter the register could not read is the control character U+001A ("ML34-18504-" and two of them), and a browser draws it as a box: left out, with brackets that held nothing else
 const lost = s => s.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim();
 // three abbreviations lost their sign on the way to the list ("עי בדיקה", "עג המנוע"): 18 of 3,549 descriptions. The same words as the car page's (index.html recAbbr)
 const WORDS = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"};
-export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]);
+// words that broke in two on the way (17 of 2,325 different descriptions, 28.12.2026), put together again: no word is changed. A letter that stands before a Latin name or a number gets
+// its hyphen ("מערכת ה FCM", "עד ל -90%"). Between Hebrew words the letter belongs now to the one before it and now to the one after it, so those stand here one by one
+const BROKEN = {"יחיד ת": "יחידת", "לגרו ם": "לגרום", "אש ר": "אשר", "חש ש": "חשש", "כ תקוע": "כתקוע", "להיווצ,ר": "להיווצר", "ב מסנן": "במסנן", "החלפ ת": "החלפת", "לפעול ה לא": "לפעולה לא", "ה היברידית": "ההיברידית",
+  "מ פחית": "מפחית", "העלול ה לגרום": "העלולה לגרום", "שעלו לה לגרום": "שעלולה לגרום", "ל חדירת": "לחדירת", "מתחת ל 0- דלת": "מתחת ל-0 דלת"};
+const BROKEN_RE = new RegExp(`(?<![א-ת])(${Object.keys(BROKEN).join("|")})(?![א-ת])`, "g");
+export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]).replace(BROKEN_RE, m => BROKEN[m])
+  .replace(/(?<![א-ת"'׳״A-Za-z0-9])([ובכלמשה]) -?(?=[A-Z0-9])/g, "$1-").replace(/(?<![א-ת"'׳״])([ובכלמשה]{1,3})(?=[A-Za-z])/g, "$1-");
 // a text that lost its end without filling the 120 signs, because it holds two spaces somewhere or stands at 118 ("מצלמה אחורית ומערכות בטי", 53 of 3,387), keeps its last word, which is
 // mostly a whole one ("ולהוביל לקצר"), and gets the "…"
-export const cut = s => { const field = String(s ?? "").length, raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (field < CAP - 1 || /[.!?)]$/.test(s)) return words(s); if (raw.length < CAP) return words(s) + "…"; const sp = s.lastIndexOf(" "); return words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…"; };
+export const cut = s => { const field = String(s ?? "").length, raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (field < CAP - 1 || /[.!?)]$/.test(s)) return words(s); if (raw.length < CAP) return ended(words(s)); const sp = s.lastIndexOf(" "); return ended(words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, ""))); };
+const ended = s => s.replace(/\s+[א-ת]$/, "") + "…";   // one letter of the next word says nothing ("83 ק…", "תוצאה ש…")
 // where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", six of 3,549), the line says that the words go on. The same rule as the car page's (index.html recSay)
 const TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$/;
 export const toldCut = t => t.endsWith("…") && TOLD.test(t.slice(t.lastIndexOf(". ") + 1));
@@ -138,8 +147,10 @@ export const recallItem = (r, models = "") => {
   return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
 };
 // the model names of one row (COROLLA,AVENSIS) as a reader sees them: the first four, then a count
+// The names that the list spells wrong, as the makers write them (the app corrects the same ones before it looks for a match, RECALL_TYPOS in index.html). HIPOSHIT is "חיפושית"
+const SLIPS = [[/^(\d{1,2}) CX$/, "CX-$1"], [/^HIPOSHIT$/, "BEETLE"], [/^X-TRAIK\b/, "X-TRAIL"], [/^ATLS$/, "ATLAS"], [/^COPRA\b/, "CUPRA"]];
 export const recallModels = r => {
-  const a = [...new Set(clean(r.DEGEM).split(",").map(x => x.trim().replace(/^(\d{1,2}) CX$/, "CX-$1").replace(/^HIPOSHIT$/, "BEETLE")).filter(Boolean))];   // "חיפושית", as the list spells it
+  const a = [...new Set(clean(r.DEGEM).replace(/^DB21, ?7$/, "JAECOO 7").split(",").map(x => SLIPS.reduce((t, [re, to]) => t.replace(re, to), x.trim())).filter(Boolean))];   // DB21 is the type of the 7
   return a.slice(0, 4).join(", ") + (a.length > 4 ? ` ועוד ${a.length - 4}` : "");
 };
 
@@ -193,13 +204,18 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
     ok(recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}) === "CX-3, COROLLA, A, B ועוד 1", "model names: " + recallModels({DEGEM: "3 CX, COROLLA,COROLLA,A,B,C"}));
     fs.rmSync(dir, {recursive: true, force: true});
   }
+  if (M.extra) { const vw = (id, degem) => ({...R(id, degem, 2026, 2013, 2024), TOZAR_TEUR: "VOLKSWAGEN"}), list = [vw(30, "TOURAN,GOLF VARIANT,GOLF SPORTVAN,CADDY"), vw(31, "GOLF"), vw(32, "PASSAT VARIANT")];
+    const of = (name, code) => M.match(list, {kinuy_mishari: name, degem_nm: code, shnat_yitzur: 2015, tozeret_nm: "פולקסווגן גרמנ"}, new Set(["GOLF", "PASSAT", "TOURAN", "CADDY"]), null).filter(r => r.fits !== false).map(r => r.RECALL_ID).sort().join();
+    ok(of("GOLF", "AU-5G12HZ") === "31" && of("GOLF GTI", "AU5G1CZB") === "31" && of("GOLF", "CD11BZ") === "31" && of("GOLF", "AUVF14XZ") === "30,31" && of("GOLF", "") === "30,31" && of("PASSAT", "3C22XZ") === "32",
+      "a recall of the Golf Variant is not a hatchback's, by the type code: " + [of("GOLF", "AU-5G12HZ"), of("GOLF", "AUVF14XZ"), of("GOLF", ""), of("PASSAT", "3C22XZ")].join(" | ")); }
   const html = recallSection(rows, "טויוטה קורולה (COROLLA)");
   ok(html.includes("<h2>ריקולים שפורסמו לטויוטה קורולה (COROLLA)</h2>") && html.includes("3 ריקולים") && html.includes("2018 עד 2022"), "heading and summary");
   ok(!html.includes("<a ") && !/href=/.test(html), "no links (21-day rule)");
   ok(html.includes("…") && !html.includes("x".repeat(200)), "long descriptions are cut");
   { const T = "תקלה במצבר. מומלץ לא להחנות את הרכב בחניה סגורה", line = t => recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: (t + " ").padEnd(130, "אבגד הוזח ").slice(0, 120)}), says = /ההנחיה לנהג נקטעה במאגר/;
     ok(says.test(line(T)) && !says.test(line("מומלץ לבדוק. נזילה איטית של נוזל קירור במנוע")) && !says.test(recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: T})), "an instruction that the list cut short is told to go on, and only that");
-    ok(recallModels({DEGEM: "PASSAT,GOLF,HIPOSHIT"}) === "PASSAT, GOLF, BEETLE", "the Beetle by its name"); }
+    ok(recallModels({DEGEM: "PASSAT,GOLF,HIPOSHIT"}) === "PASSAT, GOLF, BEETLE", "the Beetle by its name");
+    ok(["X-TRAIK T33", "ATLS", "COPRA BORN", "DB21,7", "DB21,7,8", "ATLS CROSS"].map(d => recallModels({DEGEM: d})).join(" | ") === "X-TRAIL T33 | ATLAS | CUPRA BORN | JAECOO 7 | DB21, 7, 8 | ATLS CROSS", "names the list spells wrong, and only those"); }
   const capped = recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", ("קיים חשש שלחץ נוזל הבלם לא יפוקח כפי שתוכנן על ידי מחשב בקרת ההחלקה עקב ליקוי בתוכנה. המשתמש ברכב עלול לחוות דוושת בלם " + "קשה").slice(0, CAP + 1)), from: 2019, to: 2019}], "x");
   ok(capped.includes("דוושת בלם…") && !capped.includes("ק…"), "a description cut by the ministry ends at a whole word");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר."), from: 2019, to: 2019}], "x").includes("קצר. <span"), "short text unchanged");
@@ -207,11 +223,19 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   { const li = how => recallItem({...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר.", how), from: 2019, to: 2019});
     ok(!li("טיפול").includes("טיפול") && li("טיפול").includes("יוצרו ב-2019)") && li("עדכון תוכנה").includes("טיפול: עדכון תוכנה)"), "a repair that is only called a repair is not named"); }
   ok(recallSection([], "x") === "", "no recalls: no section");
+  // names and sums stay on one line (whole in page-words.mjs), and nothing but the tags is new. [ ] stands for the tags
+  { const W = '<span style="white-space:nowrap">', at = h => { const page = `<title>S-CROSS</title><main id="m">${h}</main><p>C-HR</p>`, out = whole(page); return out.split(W).join("").replace(/<\/span>/g, "") === page.replace(/<\/span>/g, "").split(W).join("") ? out.slice(page.indexOf("<main") + 13, out.lastIndexOf("</main>")).split(W).join("[").replace(/<\/span>/g, "]") : "the words changed"; };
+    for (const [h, want] of [["סוזוקי S-CROSS, CX-30 וטייפ-R", "סוזוקי [S-CROSS], [CX-30] [וטייפ-R]"], ["ל-150 ₪ ליום, 1,189 עד 5,324 ₪.", "[ל-150 ₪] ליום, 1,189 עד [5,324 ₪]."], ["ת״צ 7110-06-23, מ-2017, ב-data.gov.il.", "ת״צ [7110-06-23], מ-2017, [ב-data.gov.il]."],
+      [`${W}76-543-21</span> ו-X3`, "[76-543-21] [ו-X3]"], ['<a href="/x-3/" title="S-CROSS > 5 ₪">C-HR</a>', '<a href="/x-3/" title="S-CROSS > 5 ₪">[C-HR]</a>'], ['<script>if(a<b)c="S-CROSS 5 ₪"</script><svg><text>C-HR</text></svg><!-- C-HR -->', '<script>if(a<b)c="S-CROSS 5 ₪"</script><svg><text>C-HR</text></svg><!-- C-HR -->']])
+      ok(at(h) === want, `a name and a sum on one line: ${h} => ${at(h)}`); }
   const many = Array.from({length: 14}, (_, k) => ({...R(100 + k, "COROLLA", 2010 + k, 2015, 2020), from: 2015, to: 2020}));
   ok(recallSection(many, "x").includes("ועוד 4 ריקולים"), "more than 10: the rest is counted");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019), from: 2019, to: 2019}], "x").includes("ריקול אחד") , "one recall wording");
   ok(recallSection([{...R(9, "A<b>", 2020, 2019, 2019, "מערכת <x>", "<script>"), from: 2019, to: 2019}], "x").includes("&lt;script&gt;"), "escaped");
   ok(words("בדיקה עי מוסך, עג המנוע (עפי היצרן) עיצוב") === "בדיקה על ידי מוסך, על גבי המנוע (על פי היצרן) עיצוב", "three abbreviations written out, and no other word touched");
+  ok([["תקלה במערכת ה FCM", "תקלה במערכת ה-FCM"], ["ABS ו ESC", "ABS ו-ESC"], ["עד ל -90% ולהימנע", "עד ל-90% ולהימנע"], ["בטמפ' מתחת ל 0- דלת הנהג", "בטמפ' מתחת ל-0 דלת הנהג"], ["מערכת ה 48V", "מערכת ה-48V"], ["תקלה בתוכנת יחיד ת BCMC העלול ה לגרום להשבתת", "תקלה בתוכנת יחידת BCMC העלולה לגרום להשבתת"],
+    ["המערכת ה היברידית", "המערכת ההיברידית"], ["קיים חש ש כי", "קיים חשש כי"], ["ו/או חיכוך, בעת האצה", "ו/או חיכוך, בעת האצה"], ["תקלה בהABS", "תקלה בה-ABS"]].every(([a, b]) => cut(a) === b), "a word that broke in two, and a letter that stands alone before a Latin name");
+  ok(cut("משאבת בלם מרכזית,מרחק הבלימה. צינורGPF חסר אומים ( אחד או יותר ).ב.מ.וו") === "משאבת בלם מרכזית, מרחק הבלימה. צינור GPF חסר אומים (אחד או יותר).ב.מ.וו" && cut("במהירות העולה על ".padEnd(117, "אבגד ") + " ק").endsWith("ד…"), "spaces after a comma, inside brackets and between two scripts, and no lone letter before the …");
   // the builder: no recall files means no section and a reason, never a throw
   const none = await recallBuilder({root: "/nonexistent-cat-data", matcher: M});
   ok(!none.build && /no recall files/.test(none.why), "no catalog-data: a reason, no builder");

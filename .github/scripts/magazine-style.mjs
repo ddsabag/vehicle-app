@@ -12,9 +12,21 @@ export const STIFF = [
   ["מגוון רחב", ""], ["חוויית נהיגה", ""], ["חווית נהיגה", ""], ["פורץ דרך", ""], ["פורצת דרך", ""], ["מהפכני", ""], ["עוצמתי", ""], ["אגרסיבי", ""], ["נוחת בישראל", ""], ["נוחתת בישראל", ""],
   ["לטלטל", ""], ["—", ","], ["–", ","]];
 // a model name as the press writes it: a long all-capitals word of the register becomes a capitalised one ("MODEL Y" is "Model Y");
-// short codes, anything with a digit and drive-train initials stay ("CX-5", "G6", "HEV", "PHEV", "RAV 4")
-const INITIALS = new Set(["PHEV", "MHEV", "FHEV", "TFSI"]);
-export const pretty = md => String(md).replace(/[A-Z]{4,}/g, w => INITIALS.has(w) ? w : w[0] + w.slice(1).toLowerCase());
+// short codes, anything with a digit and drive-train initials stay ("CX-5", "G6", "HEV", "PHEV", "RAV 4"). A word that the register glued to its number gets its space ("TIGGO8PRO")
+const INITIALS = new Set(["PHEV", "MHEV", "FHEV", "TFSI", "MATIC"]);
+export const pretty = md => String(md).replace(/\b([SXE])DRIVE(?: ?(\d+)([A-Z])?)?\b/g, (m, d, n = "", l = "") => d.toLowerCase() + "Drive" + n + l.toLowerCase()).replace(/\bRECHARGE(?=[A-Z]\d)/g, "RECHARGE ").replace(/\b([A-Z]{5,})(?=\d)/g, "$1 ").replace(/(\d)(?=(PRO|PLUS|MAX)\b)/g, "$1 ").replace(/[A-Z]{4,}/g, w => INITIALS.has(w) ? w : w[0] + w.slice(1).toLowerCase());
+// a Hebrew letter before a name: straight onto a Hebrew one ("וטויוטה"), with a hyphen before a Latin one or a digit ("ו-BYD", "ב-MG3"). GLUED finds the ones without it
+export const pre = (letter, name) => letter + (/^[A-Za-z0-9]/.test(name) ? "-" : "") + name;
+export const GLUED = /(?<![א-ת"'׳״])[ובכלמשה]{1,3}[A-Za-z][\w-]*/;
+// a trailing % flips in right-to-left text, so the prose spells it out: "כ-17%" is "כ-17 אחוזים", and one of them is "כאחוז אחד"
+export const percents = t => String(t).replace(/([ובכלמשה]{1,3})-1%/g, "$1אחוז אחד").replace(/(?<![\d.,-])1%/g, "אחוז אחד").replace(/(\d+)%/g, "$1 אחוזים");
+// the first sentences of a text that fit in max characters, for a description and for the mail's preview line; when not even one fits, its first words and "…". A point inside a
+// number ("פי 2.5") ends nothing
+export function opening(text, max) {
+  const s = String(text || "").trim(); if (s.length <= max) return s;
+  let out = ""; for (const x of s.split(/(?<=[.!?])\s+/)) { const next = out ? out + " " + x : x; if (next.length > max) break; out = next; }
+  return out || s.slice(0, max - 1).replace(/\s+\S*$/, "").replace(/[\s,;:(-]+$/, "") + "…";
+}
 const HEB = "א-ת";
 const STIFF_RE = new RegExp(`(?<![${HEB}])(?:[והשבלכמ]{0,2})(${STIFF.map(x => x[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`);
 
@@ -57,6 +69,10 @@ function selftest() {
   ok(/stiff/.test(styleCheck([P("lead", "הדגם מהווה תוספת לפלח.")])) && /stiff/.test(styleCheck([P("x", "ולסיכום, זה הכול בינתיים כאן.")])) && styleCheck([P("x", "הרשימה מלאה בכל הנתונים.")]) === "", "stiff words are caught, also behind a prefix, and not inside another word");
   ok(/repeats/.test(styleCheck([P("tldr", "מינואר עד אוקטובר נמסרו 5,341 רכבי XPeng G6 בישראל."), P("body", "מינואר עד אוקטובר 2026 נמסרו 5,341 רכבי XPeng G6 בישראל.")])), "a sentence repeated across parts is caught");
   ok(/numbers/.test(styleCheck([P("x", "נמסרו 10 ועוד 20 ועוד 30 ועוד 40 ועוד 50 רכבים מהדגם.")])) && /words/.test(styleCheck([P("x", Array(32).fill("מילה").join(" ") + ".")])), "a crowded sentence and a long sentence are caught");
+  ok(pre("ו", "טויוטה") === "וטויוטה" && pre("ו", "BYD") === "ו-BYD" && pre("ב", "MG3") === "ב-MG3" && pre("ב", "5008") === "ב-5008" && pretty("MG3") === "MG3" && pretty("X1 SDRIVE18I") === "X1 sDrive18i" && pretty("IX3 50 XDRIVE") === "IX3 50 xDrive" && pretty("I5 EDRIVE40") === "I5 eDrive40" && pretty("TIGGO8PRO PHEV") === "Tiggo 8 PRO PHEV" && pretty("JAECOO7") === "Jaecoo 7" && pretty("CLE 300 4MATIC") === "CLE 300 4MATIC" && pretty("XC60 RECHARGET8") === "XC60 Recharge T8" && pretty("EHS7") === "EHS7" && pretty("YARIS CROSS HSD") === "Yaris Cross HSD", "a name as the press writes it, and a Hebrew letter before it");
+  ok(GLUED.test("הרכב וBYD") && GLUED.test("(בMG3)") && !GLUED.test("ו-BYD, ב-MG3, מחיר BMW") && !GLUED.test("מנוע ה\u05F3GDI"), "a Hebrew letter that stands right before a Latin name is found");
+  ok(percents("ירידה של כ-17%, 1.5% ו-21%") === "ירידה של כ-17 אחוזים, 1.5 אחוזים ו-21 אחוזים" && percents("עלייה קלה של כ-1%") === "עלייה קלה של כאחוז אחד" && percents("1% מהמסירות") === "אחוז אחד מהמסירות", "percentages in words");
+  ok(opening("פי 2.5 מהממוצע. בקצה השני פי 0.2.", 20) === "פי 2.5 מהממוצע." && opening("קצר.", 20) === "קצר." && opening("משפט ארוך אחד, שאין בו נקודה עד הסוף", 20) === "משפט ארוך אחד…" && opening("", 20) === "", "the opening of a text ends at a sentence, else at a word");
   ok(STYLE_RULES.includes("ייתכן") && STYLE_RULES.includes("טווח מוצהר") && STYLE_RULES.includes("מהווה"), "the prompt rules carry the fairness and wording rules");
   console.log(fails ? `selftest FAILED (${fails})` : "selftest ok"); process.exit(fails ? 1 : 0);
 }

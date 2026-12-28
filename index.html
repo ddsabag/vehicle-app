@@ -2975,6 +2975,7 @@ function recallParse(rows, models){
         if (tk.length > 1 && tk[tk.length - 1] === "ETRON") it.ev.add(norm(tk.slice(0, -1).join("")));   // Q4 E-TRON registered as Q4 40: the electric one
         for (const n of it.names) { it.gen.delete(n); it.sub.delete(n); }
         it.sport = tk.slice(1).find(t => RECALL_SPORT.has(t));
+        it.estate = kind === "vw" && tk.length > 1 && tk[tk.length - 1] === "VARIANT";
       }
       list.push(it);
     }
@@ -3019,6 +3020,9 @@ function recallGlued(t, p){
   }
   return null;
 }
+/* The register names every Golf GOLF and calls each of them a hatchback; only the type code tells. AUV is the Variant and the Sportsvan (84 cars of 2014 to 2016),
+   and these are the hatchbacks. A recall of the GOLF VARIANT is not theirs: 16895 stood on 16,545 of them (27.12.2026). A code that is on neither list keeps the line */
+const GOLF_HATCH = /^(?:1[JK]1|5[GK]1|AU[5B]|CD1|DA1)/;
 /* the car's names, read the same ways */
 function recallCar(v, w, p){
   const tech = String((w && w.technologiat_hanaa_nm) || v.technologiat_hanaa_nm || "").toUpperCase(), reg = String(v.sug_delek_nm || ""), fuelNm = String(reg || (w && w.delek_nm) || "").trim();
@@ -3073,12 +3077,13 @@ function recallCar(v, w, p){
   const tgen = vw && (m = kin.match(/\bT([4-7])\b/)) ? "T" + m[1] : vwVan;
   if (vwVan || (vw && /^T[4-6]$/.test(tgen || ""))) names.add("TRANSPORTER");   // a CARAVELLE, MULTIVAN or "T5" of those vans is a Transporter (TRANSPORTER recalls hold them)
   if (vw && names.has("CC")) names.add("PASSAT");   // the CC is the Passat CC renamed
+  const hatch = vw && core[0] === "GOLF" && GOLF_HATCH.test(norm(dg));
   const lex = (m = t0.match(LEX_NUM)) ? {fam: m[1], num: m[1] + m[2]} : LEX_FAM.test(t0) ? {fam: t0, num: /^\d{3}/.test(bare[1] || "") ? t0 + bare[1].slice(0, 3) : null} : null;
   // plainEngine: the model's row says a plain engine ("הנעה רגילה"), or a diesel has no row: no high-voltage battery (HV_BATTERY)
   const plainEngine = drive === "ice" && (/רגיל/.test(tech) || !tech && fuel === "diesel");
   const trims = new Set(recWords(String((w && w.ramat_gimur) || v.ramat_gimur || "").toUpperCase()));
   const engine = /וולבו/.test(String(v.tozeret_nm || "")) && (m = kin.match(/(?:\s|RECHARGE)([TBD][2-8])(?!\d)/)) ? m[1] : null;   // XC40 B4, XC60 RECHARGET8
-  return {drive, fuel, engine, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, mq, coupe: body ? /קופה/.test(body) : null};
+  return {drive, fuel, engine, plainEngine, trims, names, forms, cut: norm(cutAt).length >= 6 ? cutAt : "", bmw, mb, lex, tcode, tgen, hatch, mq, coupe: body ? /קופה/.test(body) : null};
 }
 /* the row read without its code, if the car's own code agrees: a SPRINTER 906 row is not a 907's, a LAND CRUISER 250 row is not a Prado 150's, a T6 row not a T5 CARAVELLE's */
 const recallGenOk = (it, car) => !it.gc || (it.gk === "mb" ? !car.mb.ch || car.mb.ch === it.gc : it.gk === "vw" ? !car.tgen || car.tgen === it.gc
@@ -3116,7 +3121,7 @@ function recallItemFits(it, car, p){
   if (!ptOk(it.q, car.drive) || (it.fu && car.fuel && it.fu !== car.fuel) || (it.mq && car.mq && it.mq !== car.mq)) return false;
   for (const n of it.names) if (car.names.has(n)) return true;
   if (recallGenOk(it, car)) for (const n of it.gen) if (car.names.has(n)) return true;
-  if (!it.sport || !car.trims.size || car.trims.has(it.sport)) for (const n of it.sub) if (car.names.has(n)) return true;
+  if ((!it.sport || !car.trims.size || car.trims.has(it.sport)) && !(it.estate && car.hatch)) for (const n of it.sub) if (car.names.has(n)) return true;
   if (car.drive === "ev") for (const n of it.ev) if (car.names.has(n)) return true;
   // a name the register cut at 15 letters is the start of the row's name, cut inside a word: JEEP GRAND CHER is a GRAND CHEROKEE, GRANDE CHEROKEE is not a GRAND CHEROKEE L
   if (car.cut) for (const t of it.txts) if (t.length > car.cut.length && t.startsWith(car.cut) && t[car.cut.length] !== " " && /^[A-Z]{1,8}$/.test(t.slice(car.cut.length).replace(/ /g, ""))) return true;
@@ -3281,12 +3286,14 @@ const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הי�
 // three abbreviations lost their sign on the way to the list ("עי בדיקה", "עג המנוע"): 18 of 3,549 descriptions. The same words as the static pages' (model-recalls.mjs, words)
 const REC_ABBR = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"}, recAbbr = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + REC_ABBR[w]);
 /* A recall's description as it is shown. The ministry's field holds 120 characters, so a long one (774 of 3,541 recalls) arrives cut in the
-   middle of a word: it ends at the last whole word with "…". The same text as the static pages' (model-recalls.mjs, cut) */
+   middle of a word: it ends at the last whole word with "…". One that fills the field only with the double spaces it holds (54 of 3,549) keeps its last
+   word, mostly a whole one, and gets the "…" too. The same text as the static pages' (model-recalls.mjs, cut) */
 const recText = x => {
-  const all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
+  const field = String(x || "").length, all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
   const s = (b >= 0 && a > b && raw.split("(").length === raw.split(")").length ? raw.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : raw)
     .replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
-  if (all.length < 119 || /[.!?)]$/.test(s)) return recAbbr(s);
+  if (field < 118 || /[.!?)]$/.test(s)) return recAbbr(s);
+  if (all.length < 119) return recAbbr(s) + "…";
   const sp = s.lastIndexOf(" "); return recAbbr((sp > 71 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…";
 };
 /* and where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", of a fire risk; six recalls of 3,549), the reader is told that the words go on */
@@ -8767,11 +8774,14 @@ function renderMarket(M){
     const old = +P.year < +P.all[P.all.length - 1].slice(0, 4) - 1;
     html.push(card(`סימני גיול · רכבי שנתון ${P.year}`, "clock", "pink", `<div class="mk-big">${pc(ag.dealer / ag.n)}</div><div>מהרכבים עדיין רשומים על סוחר · ${fmtN(ag.dealer)} רכבים</div><table class="mk-tbl"><tr><th>יצרן</th><th>על סוחר</th><th>רכבים</th></tr>${am.map(([k, d, n]) => `<tr><td>${esc(mkMake(k))}</td><td>${pc(d)}</td><td>${fmtN(n)}</td></tr>`).join("")}</table><p class="note">${old ? "רכב משנתון ישן שעדיין רשום על סוחר עשוי להעיד על גיול: רכב שנרשם כדי להישאר במלאי." : "בשנתון חדש חלק מהרכבים הם פשוט מלאי שעוד לא נמכר, לכן המדד משמעותי יותר בשנתונים ישנים."} זה סימן לסבירות ולא קביעה.</p>`));
   }
-  const fu = M.fuel[P.year];
+  // the drive of the cars delivered in the period, by the catalogue's drive technology (market.mjs, driveName). A file from before 28.12.2026 has only the
+  // registers' fuel by model year, and there a regular hybrid is written as plain petrol: the screen called a third of the new cars petrol cars. It is said so
+  const drs = M.drives && Object.values(M.drives).some(v => sumM(v, P.ms) > 0), fu = drs ? Object.fromEntries(Object.entries(M.drives).map(([k, v]) => [k, sumM(v, P.ms)])) : M.fuel[P.year];
   if (fu) {
-    const G = [["בנזין", ["בנזין"], "#2457c5"], ["דיזל", ["דיזל"], "#8a93a6"], ["חשמלי", ["חשמל"], "#0f8a83"], ["היברידי ופלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"], "#7a4fd1"]];
-    const t = Object.values(fu).reduce((a, b) => a + b, 0), vals = G.map(([n, ks]) => ks.reduce((a, k) => a + (fu[k] || 0), 0)), rest = t - vals.reduce((a, b) => a + b, 0);
-    html.push(card(`סוג הנעה · רכבי שנתון ${P.year}`, "bolt", "green", `<div class="mk-stack">${G.map((g, i) => `<i style="width:${vals[i] / t * 100}%;background:${g[2]}"></i>`).join("")}${rest > 0 ? `<i style="width:${rest / t * 100}%;background:#c9cfdb"></i>` : ""}</div><div class="mk-leg">${G.map((g, i) => `<span style="--c:${g[2]}">${g[0]} ${(vals[i] / t * 100).toFixed(0)}%</span>`).join("")}</div>`));
+    const G = drs ? [["היברידי", ["היברידי"], "#7a4fd1"], ["בנזין", ["בנזין"], "#2457c5"], ["פלאג-אין", ["פלאג-אין"], "#c2407e"], ["חשמלי", ["חשמלי"], "#0f8a83"], ["דיזל", ["דיזל"], "#8a93a6"]]
+      : [["בנזין, כולל היברידי רגיל", ["בנזין"], "#2457c5"], ["דיזל", ["דיזל"], "#8a93a6"], ["חשמלי", ["חשמל"], "#0f8a83"], ["פלאג-אין", ["חשמל/בנזין", "חשמל/דיזל"], "#c2407e"]];
+    const t = Object.values(fu).reduce((a, b) => a + b, 0) || 1, vals = G.map(([n, ks]) => ks.reduce((a, k) => a + (fu[k] || 0), 0)), rest = t - vals.reduce((a, b) => a + b, 0);
+    html.push(card(drs ? "סוג הנעה" : `סוג הנעה · רכבי שנתון ${P.year}`, "bolt", "green", `<div class="mk-stack">${G.map((g, i) => `<i style="width:${vals[i] / t * 100}%;background:${g[2]}"></i>`).join("")}${rest > 0 ? `<i style="width:${rest / t * 100}%;background:#c9cfdb"></i>` : ""}</div><div class="mk-leg">${G.map((g, i) => `<span style="--c:${g[2]}">${g[0]} ${(vals[i] / t * 100).toFixed(0)}%</span>`).join("")}</div>`));
   }
   const iy = M.importYear || {}, iys = Object.keys(iy).sort().reverse().slice(0, 6);
   if (iys.length) html.push(card("יבוא אישי", "globe", "teal", `<table class="mk-tbl"><tr><th>שנת עלייה לכביש</th><th>חדש</th><th>משומש</th></tr>${iys.map(y => `<tr><td>${y}</td><td>${fmtN(iy[y]["יבוא אישי-חדש"] || 0)}</td><td>${fmtN(iy[y]["יבוא אישי-משומש"] || 0)}</td></tr>`).join("")}</table><p class="note">רכבים שנרשמו כיבוא אישי ועדיין רשומים במאגר.</p>`));
