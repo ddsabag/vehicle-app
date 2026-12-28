@@ -455,7 +455,7 @@ Object.assign(lastmod, datesAfter(DATES, urls.filter(u => !u.startsWith(SITE + "
 fs.writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc>${lastmod[u] ? `<lastmod>${lastmod[u]}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>\n`);
 if (process.env.MODEL_FACTS) fs.writeFileSync(process.env.MODEL_FACTS, JSON.stringify(factsOut));
 // which names stand behind every page, with its cars by year: model-count.mjs counts them again another way, once a month (magazine.yml)
-if (process.env.MODEL_NAMES) fs.writeFileSync(process.env.MODEL_NAMES, JSON.stringify({updated: ms.updated, pages: models.map(m => ({slug: slugOf(m), label: m.label, cds: [...m.cds], names: [...m.raws], name: withBrand(m), y: Object.fromEntries(Object.entries(m.y).map(([k, t]) => [k, [t.act, t.off]]))})),
+if (process.env.MODEL_NAMES) fs.writeFileSync(process.env.MODEL_NAMES, JSON.stringify({updated: ms.updated, pages: models.map(m => ({slug: slugOf(m), label: m.label, cds: [...m.cds], names: [...m.raws], name: withBrand(m), he: HEBN[hebKey(m.model)] || "", y: Object.fromEntries(Object.entries(m.y).map(([k, t]) => [k, [t.act, t.off]]))})),
   // the models without a page, folded the same way: the open statistics (open-stats.mjs) list them beside the others
   rest: [...g.values()].filter(e => !models.includes(e)).map(e => { const m = {...e, label: brandLabel(e.make)}; return {label: m.label, name: withBrand(m), y: Object.fromEntries(Object.entries(e.y).map(([k, t]) => [k, [t.act, t.off]]))}; })}));
 console.log("pages", models.length, "sitemap urls", urls.length, "with a recall section", recallPages, "with a summary", answerPages);

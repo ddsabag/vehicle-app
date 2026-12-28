@@ -202,7 +202,7 @@ jobs:
             MODEL_NAMES=/tmp/model-names.json node .github/scripts/pages.mjs
             # the open statistics pages (open-stats.mjs, magazine/stats/) from this month's modelstats.json and market.json; a draft (noindex,
             # outside the sitemap) until .github/open-stats.json says enabled. A failure keeps last month's numbers and the article goes on
-            node .github/scripts/open-stats.mjs || echo "::warning::open-stats.mjs failed, the open statistics pages keep the numbers of last month"
+            node .github/scripts/open-stats.mjs /tmp/model-names.json || echo "::warning::open-stats.mjs failed, the open statistics pages keep the numbers of last month"
             # the model pages against counts that go another way (model-count.mjs; about three minutes). A page that moved away from the ministry's own
             # count, or a new name that is on no page, is a quiet line for the SEO thread in the morning triage. It never holds the article
             rm -f /tmp/model-count.txt

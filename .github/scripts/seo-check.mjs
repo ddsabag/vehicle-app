@@ -38,7 +38,8 @@ let GLEDGER = new Set();
 try { for (const x of JSON.parse(fs.readFileSync("guide/images-ledger.json", "utf8")).images || []) for (const k of [x && x.url, x && x.small]) if (k) { GLEDGER.add(k); const n = norm(k); if (n) GLEDGER.add(n); } }
 catch (e) { if (fs.existsSync("guide/buy-used-car")) E("guide/images-ledger.json", "missing or unreadable: " + e.message); }
 const isGuide = f => /^guide\/[^/]+\/index\.html$/.test(f);
-const isArticle = f => /^magazine\/(?!about\/)[^/]+\/index\.html$/.test(f);
+const isArticle = f => /^magazine\/(?!about\/|stats\/)[^/]+\/index\.html$/.test(f);
+const isStats = f => /^magazine\/stats\/[^/]+\/index\.html$/.test(f);   // the open statistics (open-stats.mjs): tables, not articles, so no picture of their own
 for (const f of pages) {
   const h = fs.readFileSync(f, "utf8"), u = urlOf(f), body = h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
   const title = (h.match(/<title>([^<]*)<\/title>/) || [])[1];
@@ -66,6 +67,14 @@ for (const f of pages) {
     else if (n && !fs.existsSync(decodeURIComponent(n.slice(SITE.length)))) E(f, `image file not in the repo: ${n.slice(SITE.length, SITE.length + 80)}`);
     if (!attr(m[0], "width") || !attr(m[0], "height")) E(f, `image without width/height (layout shift): ${src.slice(0, 60)}`);
     if (i++ && attr(m[0], "loading") !== "lazy") W(f, `image below the first one without loading="lazy": ${src.slice(0, 60)}`); } }
+  // an open statistics page: its table is there as a file, it says how to quote it and where the figures come from
+  if (isStats(f)) {
+    const csv = (body.match(/<p class="dl"><a href="([^"]+)"/) || [])[1] || "", rel = csv.startsWith(SITE) ? csv.slice(SITE.length) : "";
+    if (!rel || !fs.existsSync(rel)) E(f, `open statistics page without its CSV file: ${csv || "no link"}`);
+    else if (fs.readFileSync(rel, "utf8").trim().split("\n").length < 10) E(f, `open statistics file with under ten rows: ${rel}`);
+    if (!/<p class="cite">/.test(body) || !/<p class="src">מקור: /.test(body)) E(f, "open statistics page without its line to quote or its source line");
+    if (!/"@type":"Dataset"/.test(h)) E(f, "open statistics page without Dataset data");
+  }
   // magazine article: the byline links to the about page, one source line closes it, no per-article AI sentence or process note
   // ("נבדק ואושר"; the about page explains how articles are written, once), and no image outside magazine/images-ledger.json
   if (isArticle(f) && !noindex.has(u)) {   // an unpublished article's "הכתבה הוסרה" page is noindex and has no article parts
