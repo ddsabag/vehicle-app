@@ -3089,6 +3089,9 @@ const vehKind = D => D.pick(D.v.sug_rechev_nm, D.v.kvutzat_sug_rechev) || (c => 
 const specAirbags = D => firstPos(D.w.mispar_kariot_avir);
 // old rows write 0 in every safety-system column for "not recorded": a row that marks no system as fitted says nothing about them
 const sysKnown = w => Object.keys(SYSTEMS).some(k => posN(w[k]));
+// stability control brakes through the ABS, so a row that writes "no ABS" beside it is wrong (2,926 cars on the road, most of them the Kia Rio; data, 28.12.2026): the page then says
+// nothing of the ABS, as of any system the row does not tell about
+const sysSaid = (w, k) => !empty(w[k]) && !(k === "abs_ind" && !yes(w[k]) && yes(w.bakarat_yatzivut_ind));
 /* the time to 100 km/h, always said as an estimate: with one decimal as the maker gives it, to half a second when it is reckoned */
 const accSay = s => !s.a ? "" : s.am ? `${s.a.toFixed(1)} שניות` : `כ-${Math.round(s.a * 2) / 2} שניות`;
 const specEmpty = (D, s) => firstPos(D.v.mishkal_azmi, s.e);
@@ -7449,7 +7452,7 @@ document.addEventListener("click", ev => {
 /* every system the model data speaks about, with a tick when it is fitted and a dash when it is not; unknown ones are left out */
 function chkList(w, map){
   const yesL = [], noL = [];
-  Object.keys(map).filter(k => !empty(w[k])).forEach(k => {
+  Object.keys(map).filter(k => sysSaid(w, k)).forEach(k => {
     const n = num(w[k]), win = k === "mispar_halonot_hashmal", on = win ? n > 0 : yes(w[k]);
     (on ? yesL : noL).push(`<li>${ico(on ? "check" : "x")}<span>${esc(map[k])}${on && win && n > 1 ? ` (${n})` : ""}</span></li>`);
   });
@@ -9100,7 +9103,7 @@ function cmpData(pdf){
     {k: "כריות אוויר", f: D => pos(specAirbags(D)), dir: "hi"},
     {id: "systems", k: "מערכות בטיחות מתקדמות", f: sysCount, dir: "hi"},
     ...[SYSTEMS, EQUIP].flatMap(set => { const has = Object.entries(set).filter(([k]) => OK.some(D => !empty(D.w[k]) && num(D.w[k]) > 0))
-      .map(([k, t]) => ({k: t, f: D => { const r = set === SYSTEMS ? sysOf(D) : D.w; return !r || empty(r[k]) ? null : num(r[k]) > 0; }, dir: "yes"}));
+      .map(([k, t]) => ({k: t, f: D => { const r = set === SYSTEMS ? sysOf(D) : D.w; return !r || !sysSaid(r, k) ? null : num(r[k]) > 0; }, dir: "yes"}));
       // what all of them have is one line with the names; a row of its own is for what only some of them have
       const both = has.filter(r => OK.every(D => r.f(D) === true)); if (both.length < 2) return has;
       return [...has.filter(r => !both.includes(r)), {k: (set === SYSTEMS ? "מערכות בטיחות" : "אבזור") + (OK.length < 2 ? "" : OK.length === 2 ? " בשניהם" : " בכולם"), all: both.map(r => r.k).join(", ")}]; }),

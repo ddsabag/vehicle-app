@@ -1691,8 +1691,9 @@ function compare(c, X, P) {
       check(c, "insight.safety_high", on ? N(lv) >= 6 && sl.includes(lv) : !sl.length || sl.some(x => N(x) < 6), on ? `${T6}: ${lv}` : "(none)", sl.map(x => N(x) >= 6 ? `${T6}: ${x}` : "(none)").join(" / ") || "(none)", "");
       const hd = (cardOf(P, "specs", /^בטיחות$/) || {}).count || ""; check(c, "specs.safety_head", sp(hd) === sp(spec("רמת אבזור בטיחותי")), hd || "(nothing)", spec("רמת אבזור בטיחותי") || "(nothing)", ""); }
     // the systems and the comfort equipment, each fitted or not by the model row's own flags (24.12.2026: nothing compared them). The systems stand only beside
-    // a level that is that row's own: a car's own level with another year's or trim's row lists none, and neither does a row that marks none as fitted
-    { const lists = (w, L) => Object.entries(L).filter(([k]) => !E(w[k])).map(([k, t]) => { const n = N(w[k]), win = k === "mispar_halonot_hashmal"; return (win ? n > 0 : String(w[k]).trim() === "1") ? `+${t}${win && n > 1 ? ` (${n})` : ""}` : "-" + t; }).sort().join(", ");
+    // a level that is that row's own: a car's own level with another year's or trim's row lists none, and neither does a row that marks none as fitted. An ABS the row
+    // denies beside a stability control, which cannot work without one, is not told at all (index.html sysSaid, 28.12.2026)
+    { const lists = (w, L) => Object.entries(L).filter(([k]) => !E(w[k]) && !(k === "abs_ind" && !posV(w[k]) && posV(w.bakarat_yatzivut_ind))).map(([k, t]) => { const n = N(w[k]), win = k === "mispar_halonot_hashmal"; return (win ? n > 0 : String(w[k]).trim() === "1") ? `+${t}${win && n > 1 ? ` (${n})` : ""}` : "-" + t; }).sort().join(", ");
       const has = re => ((cardOf(P, "specs", re) || {}).chk || []).slice().sort().join(", "), own = X.primary === "active" || X.primary === "inactive", diff = (a, b) => { const B = b.split(", "); return a.split(", ").filter(x => !B.includes(x)).join(", ") || "(nothing more)"; };
       const sysOf = w => { const same = N(w.shnat_yitzur) === N(R.shnat_yitzur) && up(w.ramat_gimur) === up(R.ramat_gimur), at = own ? !sl.length || ownRowR(w, R) : same || !posV(R.ramat_eivzur_betihuty) || ownRowR(w, R);
         return at && Object.keys(SYSTEMS_R).some(k => posV(w[k])) ? lists(w, SYSTEMS_R) : ""; };
