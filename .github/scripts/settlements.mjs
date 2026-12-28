@@ -89,9 +89,10 @@ export function validate(j, stlCompile){
     if (!["ok", "wait"].includes(e.st)) add(id, "st must be ok or wait");
     if (!realDate(e.until)) add(id, "until is not a YYYY-MM-DD date");
     if (e.by !== undefined) {
-      if (!e.by || typeof e.by !== "object" || Object.keys(e.by).sort().join() !== "d,t") add(id, "by must hold d and t, and nothing else");
+      if (!e.by || typeof e.by !== "object" || !["d,t", "d,t,to"].includes(Object.keys(e.by).sort().join())) add(id, "by must hold d and t, and nothing else but to");
       else {
         if (!realDate(e.by.d) || !(e.by.d < e.until)) add(id, "by.d must be a YYYY-MM-DD date before until");
+        if (e.by.to !== undefined && (!realDate(e.by.to) || !(e.by.d < e.by.to && e.by.to < e.until))) add(id, "by.to must be a YYYY-MM-DD date between by.d and until");
         if (typeof e.by.t !== "string" || e.by.t.trim().length < 3 || /[<>]|זכא|[.,:;]\s*$/.test(e.by.t)) add(id, "by.t must be words that go on with \"עד <the day>\": no full stop at the end, no < or >, no זכאי");
       }
       if (e.st !== "ok") add(id, "by is for an approved deal only");
@@ -336,6 +337,7 @@ function selftest(){
   ok(v({by}).length === 0 && v({by, est: true}).length === 0 && stlCompile({...base, by}).by === by, "by: a part of the deal that closes earlier passes, and the app's rule keeps it");
   ok(["2027-01-31", "2027-02-01", "2026-13-01", "4.1.2027", undefined].every(d => v({by: {...by, d}}).length === 1), "by.d is a real day before until");
   ok([null, "2027-01-04", [], {}, {d: by.d}, {...by, est: true}].every(x => v({by: x}).length === 1), "by holds d and t, and nothing else");
+  ok(v({by: {...by, to: "2027-01-16"}}).length === 0 && [by.d, "2027-01-03", "2027-01-31", "2026-13-01", "16.1.2027"].every(to => v({by: {...by, to}}).length === 1), "by.to is a real day between by.d and until");
   ok(["את ההחזר מבקשים.", "את ההחזר מבקשים, ", "הזכאים מבקשים", "<b>את ההחזר</b>", " ", 5].every(t => v({by: {...by, t}}).length === 1), "by.t goes on with the day");
   ok(v({by, st: "wait"}).length === 1, "a deal that waits for the court has no such day");
   ok(j.items.every(e => !(e.est && e.st === "wait")) && j.items.filter(e => e.est).length > 0, "est marks approved deals only: one that waits for the court has no last date at all");

@@ -2641,7 +2641,7 @@ const IMPORTER_RECALL = [
    stlCompile turns it into the {mk, md, y, ok} form the matching uses; an entry with a broken pattern is left out, never the whole list.
    A deal binds the official importer, so a personal import and a car off the road are never matched (settlementsFor).
    est: `until` is our own estimate (no source states a last date, or it runs from a letter or from each car's age): never shown as a date (stlSoon).
-   by: {d, t}: a deadline before `until`, for a part of the deal, on a day of our own count (stlBy).
+   by: {d, t, to}: a deadline before `until`, for a part of the deal, on a day of our own count (stlBy); to: when that count has a later end as well (stlLate).
    Second-hand and not legal advice: the cards always say "ייתכן". */
 /* stl-compile */
 /* an entry's age: "10 years from delivery" is counted in months from the month the car went on the road, as the register writes it ("2017-3").
@@ -2711,11 +2711,25 @@ const stlAsOf = () => STL_DATE ? `${+STL_DATE.slice(5, 7)}/${STL_DATE.slice(0, 4
 const stlActive = () => { const now = new Date(); return new Set(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)).map(s => (/ת״צ [\d-]+/.exec(s.cond) || [s.t + s.cond])[0])).size; };
 /* by: {d, t}: a part of the deal that closes before the rest (a refund to ask for), on a day of our own count, and the page says so. null once it has passed */
 const stlBy = s => s.by && s.by.t && /^\d{4}-\d\d-\d\d$/.test(s.by.d) && !(new Date(s.by.d + "T23:59:59") < new Date()) ? s.by : null;
-/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all. Only a date that was published:
-   not our own estimate (est), and not for a deal that waits for the court, whose last date is not set yet (24.12.2026: 33 of the 41 entries) */
+/* by.to: the count behind by.d has a later end too (the notice does not say from which day it runs): from the day after d to that day the page says that it may have closed already */
+const stlLate = s => s.by && s.by.to && !stlBy(s) && stlLeft(s.by.to) >= 0 ? s.by : null;
+/* a deal whose own terms say that its last day was not published: `until` is only the day we take it off the list, and the line says what is known */
+const stlOpen = s => s.st === "ok" && !!s.est && /לא פורסם/.test(s.cond);
+/* the end of any other deal that no source states: about when, by our own estimate, as a third of a month and never as a day (28.12.2026: two deals that close in January said so only
+   inside their terms). "" for one whose end is each car's own ("the later of the two"), and for one that starts by itself, with nothing to ask for */
+const stlAbout = s => { const [y, m, d] = String(s.until).split("-").map(Number); return s.st !== "ok" || !s.est || stlOpen(s) || /המאוחר מ|מתחיל(?:ה|ים) לבד/.test(s.b + " " + s.cond) ? "" : `${d > 20 ? "בסוף" : d > 10 ? "באמצע" : "בתחילת"} ${MONTHS_HE[m - 1]} ${y}`; };
+// calendar days from today to a day written as in the list, and whether that is close enough to hurry
+function stlLeft(x){ const t = new Date(); return Math.round((new Date(x + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
+const stlNear = x => { const n = stlLeft(x); return n >= 0 && n <= 60; };
+/* a settlement that ends within 60 days says so on its line: after `until` it is not shown at all. The days left are counted only to a date that was published; one of our own estimate
+   (est) is told as «about», and a deal that waits for the court says nothing, for its last date is not set yet (24.12.2026: 33 of the 41 entries) */
 function stlSoon(s){
-  const by = stlBy(s), d = by ? by.d : s.est || s.st !== "ok" ? "" : s.until, t = new Date(), left = d ? Math.round((new Date(d + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5) : -1;   // calendar days
-  return left >= 0 && left <= 60 ? `<p class="stl-soon">${ico("clock")}כדאי לפנות בהקדם: ${by ? `${esc(by.t)} עד ${fmtDate(d)} לפי החישוב שלנו` : `לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(d)}`}, ${left === 0 ? "היום" : left === 1 ? "מחר" : `בעוד ${left} ימים`}.</p>` : "";
+  const by = stlBy(s), late = stlLate(s), d = by ? by.d : late || s.est || s.st !== "ok" ? "" : s.until, left = d ? stlLeft(d) : -1;
+  const say = d ? stlNear(d) && `בהקדם: ${by ? `${esc(by.t)} עד ${fmtDate(d)} לפי החישוב שלנו` : `לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(d)}`}, ${left === 0 ? "היום" : left === 1 ? "מחר" : `בעוד ${left} ימים`}.`
+    : late ? `מיד: ${esc(late.t)} עד ${fmtDate(late.to)} לכל המאוחר, לפי החישוב שלנו, וייתכן שהמועד כבר עבר.`
+    : stlOpen(s) ? "בהקדם: המועד האחרון לא פורסם."
+    : stlAbout(s) && stlNear(s.until) && `בהקדם: לפי ההערכה שלנו, המועד האחרון הוא בערך ${stlAbout(s)}.`;
+  return say ? `<p class="stl-soon">${ico("clock")}<span>כדאי לפנות ${say}</span></p>` : "";
 }
 /* where the card's button leads: the deal's own page, an importer's home page when the notice has none of its own, or an article */
 const stlLink = u => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? "לכתבה על ההסדר" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
