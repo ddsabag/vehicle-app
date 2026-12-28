@@ -11668,6 +11668,8 @@ const parsePlates = (t, skip) => {
    (pastWord); part: a register this table reads did not answer. Each of these, and a register that shows no date for the car, is "לתשומת לב" and never
    "nothing found": until 24.12.2026 scrapped, stored and unknown cars were counted as fine. The hands are counted as on the page (handsWord), and a car
    with no ownership records (every one from before 2017, a truck, a motorcycle, a log that did not answer) has a blank there, never a 0. */
+// a car before its first test: what ends on that day is its licence, renewed by the fee alone or with the first test (fresh eyes, 28.12.2026: the list gave it as a test's date)
+const bulkNeed = L => !L || !L.none ? "" : L.fee ? "רק אגרה" : L.why ? "טסט ראשון" : "רישיון";   // the last one: its origin is not known, and so not whether that renewal asks for a test
 function bulkRow(D){
   const no = D.notFound ? BULK_NF : D.offline ? BULK_NC : "";
   if (no) return {plate: D.plate, title: D.notFound ? "לא נמצא במאגר" : "לא נבדק", lvl: .5, nf: no, status: no, test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
@@ -11677,7 +11679,7 @@ function bulkRow(D){
   const pend = maybeWord(D), past = pastWord(D), part = (D.errs || []).some(x => x.role === "main" || /^(owners|tech|public)$/.test(x.key));
   const warn = D.recallUnknown || cell[0] === "w" || !!say || !!pend || !!past || part;
   return {recallUnknown: !!D.recallUnknown, plate: D.plate, title: D.title, year: D.v.shnat_yitzur || "", lvl: bad ? 2 : warn ? 1 : 0, nt, off: D.isCancelled ? st[1] : "", back, say, pend, past, part, status: st[0] ? st[1] : D.primary.status,
-    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
+    test: L ? L.date : "", iso: L ? ymdOf(L.ex) : "", days: L ? L.days : "", need: bulkNeed(L), cell, recalls: D.recalls.length, first: firstWord(D), hands: handsWord(D) || (ownersLabel(D) ? "סוחר" : ""), km: D.km || ""};
 }
 // what needs doing first; inside each level the test that ends first
 const bulkSorted = () => BULK.slice().sort((a, b) => b.lvl - a.lvl || (a.days === "" ? 1e9 : a.days) - (b.days === "" ? 1e9 : b.days));
@@ -11688,7 +11690,7 @@ function bulkTr(r, pdf){
   const why = [r.back, r.say, r.past, r.pend, r.part ? "המידע חלקי" : ""].filter(Boolean), more = pdf ? [] : [r.km ? `<span><bdi>${fmtN(r.km)}</bdi> ק״מ</span>` : "", first ? `<span>בעלות ראשונה: ${esc(r.first)}</span>` : ""].filter(Boolean);
   const car = `${plateOf(r.plate)}<small>${joinIsolated([r.title, r.year], ", ")}</small>${why.length ? `<small class="bk-y">${esc(why.join(", "))}</small>` : ""}${more.length ? `<small class="bk-s">${more.join("")}</small>` : ""}`;
   return `<tr><td><span class="cr"><span class="dot ${r.lvl === 2 ? "bad" : r.lvl === 1 ? "warn" : "none"}" aria-hidden="true"></span>${r.nf || pdf ? `<span class="lnk">${car}</span>` : `<button type="button" class="lnk" data-bulkcar="${r.plate}">${car}</button>`}</span></td>${r.nf ? `<td></td><td></td><td></td><td class="bk-w"></td><td class="bk-w"></td>`
-    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off || d(r.cell[1])}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "לא רלוונטי" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
+    : `<td data-l="טסט" class="${r.off ? "r" : r.cell[0]}">${r.off || d(r.cell[1])}${!r.off && r.need ? `<small>${r.need}</small>` : ""}</td><td data-l="ריקולים" class="${r.off ? "nv" : r.recalls ? "r" : r.recallUnknown ? "w" : ""}">${r.off ? "לא רלוונטי" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא"}</td><td data-l="יד" class="${r.hands ? "" : "nv"}">${r.hands || "—"}</td><td class="bk-w">${r.km ? `<bdi>${fmtN(r.km)}</bdi>` : "—"}</td><td class="bk-w">${esc(r.first) || "—"}</td>`}</tr>`;
 }
 const bulkTable = (rows, pdf) => `<table class="dtab"><caption class="sr-only">תוצאות הבדיקה</caption><thead><tr><th scope="col">רכב</th><th scope="col">טסט</th><th scope="col">ריקולים</th><th scope="col">יד</th><th scope="col" class="bk-w">ק״מ בטסט האחרון</th><th scope="col" class="bk-w">בעלות ראשונה</th></tr></thead><tbody id="bkRows">${rows.map(r => bulkTr(r, pdf)).join("")}</tbody></table>`;
 /* how many cars are at each level, and what the dots in the table mean: one list for both. A plate the registers do not hold stands apart from one a
@@ -11700,8 +11702,8 @@ function bulkSum(pdf){
   const parts = [["bad", n(2)], ["warn", n(1)], ["ok", ok], ["nf", nt + nf + nc]].filter(p => p[1]), all = parts.reduce((s, p) => s + p[1], 0);
   // each level by the reasons its cars have, and no others
   const why = (l, L) => { const t = L.filter(([, f]) => BULK.some(r => !r.nf && r.lvl === l && f(r))).map(x => x[0]); return t.length < 2 ? t.join("") : t.slice(0, -1).join(", ") + " או " + t[t.length - 1]; };
-  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r"], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
-  const warn = why(1, [["טסט קרוב", near], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
+  const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r" && !r.need], ["רישיון שפג", r => r.cell[0] === "r" && r.need], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
+  const warn = why(1, [["טסט קרוב", r => near(r) && !r.need], ["רישיון לחידוש", r => near(r) && r.need], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
   return `${all > 1 ? `<span class="bk-bar" aria-hidden="true">${parts.map(([k, c]) => `<i class="${k}" style="flex-grow:${c}"></i>`).join("")}</span>` : ""}<ul class="bk-sum">${li(n(2), "bad", bad)}${li(n(1), "warn", warn)}${li(ok, "ok", BULK_OK)}${li(nt, "nf", BULK_NT)}${li(nf, "nf", nf === 1 ? "לא נמצא. כדאי לבדוק את המספר" : "לא נמצאו. כדאי לבדוק את המספרים")
     }${li(nc, "nf", `${nc === 1 ? "לא נבדק" : "לא נבדקו"}, ${bulkStopped ? "כי הבדיקה נעצרה" : "כי המאגרים לא ענו"}`, pdf ? "" : `<button type="button" class="tl" data-act="bulkAgain">${bulkStopped ? "המשך הבדיקה" : "ניסיון נוסף"}</button>`)}</ul>`;
 }
@@ -11717,7 +11719,7 @@ const bulkForm = () => { const [n, lost] = bulkSeen(BULK_TEXT); return `<div cla
   <p class="note" id="bulkHint">${bulkHint(n, lost)}</p>
   <button type="button" class="link-btn bl-main" data-act="bulkRun">בדיקת הרשימה</button>${BULK.length ? `<button type="button" class="tl" data-act="bulkShow">חזרה לתוצאות</button>` : ""}</div></div>`; };
 // what the recalls column can say, once under the table and once in the file
-const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, כדאי לבדוק באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
+const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, כדאי לבדוק באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.need === "רק אגרה") ? " «רק אגרה»: לפני הטסט הראשון הרישיון מתחדש בתשלום האגרה, בלי טסט." : ""}${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
 const bulkAt = () => `נבדקו ${BULK.length} מתוך ${bulkNow.total}`;
 function bulkList(){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} מספרים. הבדיקה כוללת עד ${BULK_MAX}, ולכן ${bulkNow ? "נבדקים" : "נבדקו"} ${BULK_MAX} הראשונים.${bulkMore()}</p>` : "", lost = BULK_SKIP.length ? `<p class="note bulk-over">${bulkLost(BULK_SKIP)}</p>` : "";
@@ -11863,11 +11865,12 @@ function bulkSave(){
   const said = add.length > room ? `נשמרו ${room} רכבים. ברכבים שלי יש מקום ל-${savedCap()}.` : now.length === 1 ? "רכב אחד נשמר" : `${now.length} רכבים נשמרו`;
   snack(said, "לרכבים שלי", () => navTo("cars", {via: "add"}), 6000);
 }
+const bulkNeedSay = r => ({"רק אגרה": "כן, הרישיון מתחדש בתשלום האגרה בלבד", "טסט ראשון": "כן, והחידוש הזה הוא עם הטסט הראשון", "רישיון": "כן"})[r.need] || "";
 function bulkCsv(){
   const q = x => `"${String(x).replace(/"/g, '""')}"`, lv = r => r.nf || (r.lvl === 2 ? "דורש טיפול" : r.lvl === 1 ? "לברר" : r.nt ? BULK_NT : BULK_OK);
   // the date as 2027-04-03: a sheet on a computer with American settings reads 03/04/2027 as the 4th of March (data thread, 24.12.2026)
-  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט בתוקף עד", "ימים לטסט", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (בלי סוחרים)", "ק״מ בטסט האחרון", "בעלות ראשונה", "מצב"];
-  const rows = bulkSorted().map(r => [fmtPlate(r.plate), r.title, r.year, [r.status, r.back].filter(Boolean).join(", "), r.iso, r.days, r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", lv(r) + (r.part ? ", המידע חלקי" : "")]);
+  const head = ["לוחית", "רכב", "שנה", "סטטוס", "טסט או רישיון בתוקף עד", "ימים לחידוש", "לפני הטסט הראשון", "ריקולים פתוחים לפי מספר רישוי", "ריקול לדגם", "יד (בלי סוחרים)", "ק״מ בטסט האחרון", "בעלות ראשונה", "מצב"];
+  const rows = bulkSorted().map(r => [fmtPlate(r.plate), r.title, r.year, [r.status, r.back].filter(Boolean).join(", "), r.iso, r.days, bulkNeedSay(r), r.nf ? "" : r.recallUnknown ? "לא נבדק" : r.recalls || "לא נמצא", r.pend || "", r.hands, r.km, r.past || r.first || "", lv(r) + (r.part ? ", המידע חלקי" : "")]);
   const csv = "\ufeff" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
   shareFile(new Blob([csv], {type: "text/csv"}), `Luchit-list-${ymdOf(new Date())}.csv`, "רשימת רכבים");
 }
