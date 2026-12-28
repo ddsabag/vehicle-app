@@ -3479,19 +3479,24 @@ async function fetchModelData(v, signal, useCat, lists = {}){
   return {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr};
 }
 
-/* An empty ministry dataset answers "no rows" for every plate; sourceTotal (API section) tells that apart from a plate that does not exist */
-const sourceEmpty = (signal, id) => sourceTotal(signal, id).then(t => t === null ? null : t === 0);
+/* A register the ministry is still loading: it holds rows, but well under the total status.json saw that day (a few hundred rows leave one in a
+   week). status.json knows the active register and the per-car recall list, the two a wrong "nothing found" would hurt most */
+const halfFull = (t, key) => { const st = DATA_STATUS && DATA_STATUS.sets && DATA_STATUS.sets[key], ref = st && st.ok ? Number(st.total) || 0 : 0; return t > 0 && ref > 0 && t < ref * 0.9; };
+/* An empty ministry dataset answers "no rows" for every plate; sourceTotal (API section) tells that apart from a plate that does not exist. Every
+   night the active register is loaded anew, and for about two minutes it is empty and then half full (28.12.2026: no rows at 06:02, 1,779,387 of
+   4,202,122 at 06:03): a car whose row was not in yet would be told "not found". true = empty or still loading, null = no number */
+const sourceEmpty = (signal, id = PLATE_SETS[0].id) => Promise.all([sourceTotal(signal, id), id === PLATE_SETS[0].id && withTimeout(loadStatus(), 1500)])
+  .then(([t]) => t === null ? null : t === 0 || id === PLATE_SETS[0].id && halfFull(t, "active"));
 /* The per-car recall list answers 0 rows for every plate while the ministry reloads it overnight (status.mjs), and that must read as "unknown",
    never as "no open recall". A plate with no rows reads the list's own total: a list with rows is trusted for the next hour of the session,
-   while an empty or unread answer is asked again by the next plate. A list well under the total status.json saw that day (a few hundred rows
-   leave it in a week) is still loading, and reads as empty too. true = the list is empty, loading or its total unread right now. */
+   while an empty or unread answer is asked again by the next plate. A list that is still loading (halfFull) reads as empty too.
+   true = the list is empty, loading or its total unread right now. */
 let recEmptyP = null, recEmptyT = 0;
 function recallListEmpty(){
   if (recEmptyP && Date.now() - recEmptyT < 36e5) return recEmptyP;
   recEmptyT = Date.now();
   return recEmptyP = Promise.all([sourceTotal(null, PLATE_SETS.find(s => s.key === "recall").id).catch(() => null), withTimeout(loadStatus(), 3000)]).then(([t]) => {
-    const st = DATA_STATUS && DATA_STATUS.sets && DATA_STATUS.sets.recalls, ref = st && st.ok ? Number(st.total) || 0 : 0;
-    const empty = t === 0 || (t > 0 && ref > 0 && t < ref * 0.9);
+    const empty = t === 0 || halfFull(t, "recalls");
     if (t === null || empty) recEmptyT = 0;
     return t === null || empty;   // a total that could not be read is not proof of rows: unknown, like an empty list
   });
