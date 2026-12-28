@@ -297,7 +297,7 @@ async function buyChecks(page, fx, label, out) {
     if (ex.odd) {
       await page.fill("#askIn", String(ex.odd)); await page.waitForTimeout(700);
       const o = await page.evaluate(() => ({ g: !!document.querySelector(".bgauge"), t: (document.querySelector("#askV") || {}).textContent || "" }));
-      if (o.g || !/בודקים שהמספר הוקלד נכון/.test(o.t)) fail(`[${label}] an asking price of ${ex.odd} is not questioned: ${JSON.stringify(o)}`);
+      if (o.g || !/כדאי לבדוק שהמספר הוקלד נכון/.test(o.t)) fail(`[${label}] an asking price of ${ex.odd} is not questioned: ${JSON.stringify(o)}`);
     }
   }
   if (ex.noGauge && (await page.$(".bgauge"))) fail(`[${label}] a car with no list price shows a price gauge`);

@@ -576,9 +576,15 @@ const EYE2 = html.includes("const svcTime = (D, info) =>");
 const SLOW2 = html.includes("כי הרכב נוסע רק כ-");
 // a struck-off taxi's number is dead while the car may drive under a new one, so its page speaks of the number, unless the register gives another reason than a sale (SEO thread's count of the registers, 27.12.2026)
 const TAXI_GONE = html.includes("const exTaxi = D =>");
+// and in the closed row, the opened one, the PDF, the comparison and the lists too, not only at the top (CEO thread, the same evening)
+const TAXI_ROW = html.includes("goneW = taxi =>");
+// the system of a recall, with the register's two misspelt names put right in every line that names it
+const SYS_WORD = html.includes("const sysWord = x =>"), sysOfR = k => SYS_WORD && {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}[k] || k;
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
+// the closed row of a model's recall says first whether the car itself has an open one
+const UNL_SUB = html.includes("אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן") ? "אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן" : "כדאי לבדוק מול היבואן";
 // CHK4: "מה נבדק" has a row for every other warning of the page too, and so have the shared picture and the PDF's cover for a km figure typed wrong (the same evening)
 const CHK4 = html.includes('of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_'), HAS_ROW = t => !(CHK4 && /^הק״מ/.test(t)) && /טסט|ריקול|הסדר|פשרה|שינוי מבנה|גפ״מ/.test(t);
 const kindOf = t => { t = String(t || ""); return /השכר/.test(t) && !(EYE && t.includes("החכר")) ? "rental" : /ליסינג|החכר|חכיר/.test(t) ? "lease" : /לנהיגה|לימוד|מונית|ממשל|סיור|תיור|הסעה/.test(t) ? "special" : /חברה|חברת|תאגיד/.test(t) ? "company" : /פרטי/.test(t) ? "private" : "other"; };
@@ -742,7 +748,7 @@ const cardOf = (P, tab, re) => (P.tabs[tab] || {cards: []}).cards.find(c => re.t
 const factOf = (P, tab, re, label) => { const c = cardOf(P, tab, re); const f = c && c.facts.find(([k]) => k === label); return f ? f[1] : ""; };
 
 function compare(c, X, P) {
-  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, exTaxi = TAXI_GONE && cancelled && (/^1(2[0-4]|50)$/.test(sp(R.sug_rechev_cd ?? "")) || /מונית/.test(R.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(sp(R.bitul_nm ?? "")), GONE = exTaxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
+  const R = X.R, v = R, y = N(R.shnat_yitzur), cancelled = X.cancelled, exTaxi = TAXI_GONE && cancelled && (/^1(2[0-4]|50)$/.test(sp(R.sug_rechev_cd ?? "")) || /מונית/.test(R.sug_rechev_nm || "")) && /^$|לפני מכירה/.test(sp(R.bitul_nm ?? "")), GONE = exTaxi ? "המספר הזה בוטל" : "הרכב ירד מהכביש", GONE_W = exTaxi && TAXI_ROW ? "המספר בוטל" : "ירד מהכביש", inactive = /^inactive/.test(X.primary || ""), hold = X.hold, imp = (X.sets.import || []).length > 0;
   const now = new Date(), td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const W = pool(X.wltp, R), PR = pool(X.price, R, {filter: r => posV(r.mehir)});
   const MT = ofTypeR(X.wltp || [], R), W0 = topRows(MT, R), Ws = W0.length ? W0 : [{}];   // the rows the app can read as the car's model row
@@ -970,7 +976,7 @@ function compare(c, X, P) {
   check(c, "status.inactive_insight", (inactive && !cancelled) === ins.includes("הרכב לא פעיל"), ins.join(" | ").slice(0, 120), inactive && !cancelled ? "הרכב לא פעיל" : "(none)", regs);
   if (SAID && inactive && !cancelled) { const t = ((cardOf(P, "overview", /^מידע חשוב/) || {}).text || "").includes(EYE2 && toD(R.tokef_dt) ? `הרישיון של הרכב נגמר ב-${fd(R.tokef_dt)} ולא חודש מאז` : "לא חודש יותר מ-13 חודשים"), end = toD(R.tokef_dt), days = end ? Math.round((td - end) / 864e5) : null, what = EYE2 && end ? "the day it ended said" : "13 months said";
     check(c, "status.inactive_text", t && (days === null || days > 395), t ? what : "(not said)", days === null ? what : `${what}: the licence ended ${days} days ago, more than 13 months`, `tokef_dt=${R.tokef_dt || ""}`); }
-  if (cancelled) { const sh = factOf(P, "overview", /^רישוי וטסט$/, "ירד מהכביש"), ex = E(R.bitul_dt) ? "" : fd(R.bitul_dt);
+  if (cancelled) { const sh = factOf(P, "overview", /^רישוי וטסט$/, GONE_W), ex = E(R.bitul_dt) ? "" : fd(R.bitul_dt);
     check(c, "status.cancel_date", sp(sh) === sp(ex), sh, ex, "");
     const why = factOf(P, "overview", /^רישוי וטסט$/, "סיבה"); const code = String(((X.sets.public || [])[0] || {}).bitul_cd ?? ""), says = WHYS && R.bitul_nm && WHY_R[code] || sp(R.bitul_nm || "");   // by the register's code, not by its shorthand
     check(c, "status.cancel_reason", sp(why) === says, why, says || "(none)", regs + ` code ${code}`); }
@@ -996,7 +1002,7 @@ function compare(c, X, P) {
     const expPill = !L ? "" : FX ? `${L.k === "bad" ? `${LOOK ? nm : "הטסט"} פג` : `${LOOK ? nm0 : "טסט"} עד`} ${my(L.ex)}${L.k === "bad" ? " [bad]" : L.k !== "ok" || L.days <= 60 ? " [warn]" : ""}`
       : L.k === "ok" ? `${nm0} עד ${my(L.ex)}` : L.k === "bad" ? `${nm0} לא בתוקף` : `לא ברור אם ${nm} חודש`;
     if (FX) { const m = x => fd(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, ""), road = pickE(R.moed_aliya_lakvish, R.rishum_rishon_dt), v = (cardOf(P, "overview", /^רישוי וטסט$/) || {val: ""}).val;
-      const exV = expL ? `טסט אחרון ${m(R.mivchan_acharon_dt)}` : cancelled && !E(R.bitul_dt) ? `ירד מהכביש ${m(R.bitul_dt)}` : !E(road) ? `עלה לכביש ${m(road)}` : "";
+      const exV = expL ? `טסט אחרון ${m(R.mivchan_acharon_dt)}` : cancelled && !E(R.bitul_dt) ? `${GONE_W} ${m(R.bitul_dt)}` : !E(road) ? `עלה לכביש ${m(road)}` : "";
       check(c, "test.row_value", sp(v) === exV, v || "(nothing)", exV || "(nothing)", `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""} bitul_dt=${R.bitul_dt || ""} road=${road || ""}`);
       // the new look: how much is left of the licence, as a bar between the last test and its end, only while both are known and a day is left
       if (LOOK) { const g = (P.tabs.overview.rows.find(r => r.t === "רישוי וטסט") || {}).fig, a = testMine(R) || (LF && L ? new Date(L.ex.getFullYear() - 1, L.ex.getMonth(), L.ex.getDate()) : null), all = L && a ? (L.ex - a) / 864e5 : 0, on = !!L && L.k === "ok" && L.days >= 1 && all > 0;
@@ -1097,7 +1103,7 @@ function compare(c, X, P) {
       // months held: to the next transfer's month, the current owner to this month (or to the month the car left the road)
       const mon = d => d.getFullYear() * 12 + d.getMonth(), endD = cancelled ? ym(R.bitul_dt) : new Date();
       const expDur = own.map((r, i) => { const a = ym(r.baalut_dt), b = i < own.length - 1 ? ym(own[i + 1].baalut_dt) : inLog ? endD : null;
-        return a && b ? spanText(Math.max(0, mon(b) - mon(a))) + (i < own.length - 1 ? "" : cancelled ? ", עד שהרכב ירד מהכביש" : ", עד היום") : ""; }).reverse().join(" / ");
+        return a && b ? spanText(Math.max(0, mon(b) - mon(a))) + (i < own.length - 1 ? "" : cancelled ? (exTaxi && TAXI_ROW ? ", עד שהמספר בוטל" : ", עד שהרכב ירד מהכביש") : ", עד היום") : ""; }).reverse().join(" / ");
       const shDur = card ? card.timeline.map(t => t.dur).join(" / ") : "";
       if (own.length) check(c, "owners.durations", sp(shDur) === sp(expDur), shDur, expDur, own.map(r => r.baalut_dt).join(">"));
       // the new look draws the owners as one line, each part as long as the months held and a fleet's part marked, only where every month is known
@@ -1223,7 +1229,7 @@ function compare(c, X, P) {
       if (ban) { const safe = !cancelled && open.some(r => !/קמפיין/.test(String(r.SUG_RECALL || ""))), whyO = LOOK ? (sp((P.tabs.recalls || {}).text || "").match(/עברה יותר מחצי שנה.{0,160}/) || [""])[0] : ban;   // the new look: the row is short and leads to the tab, which says why
         check(c, "recalls.open_block", /עברה יותר מחצי שנה/.test(whyO) && /יכול לחסום/.test(whyO) === safe, whyO.slice(0, 140), safe ? "past half a year, and what the ministry may refuse" : "past half a year (a service campaign or a car off the road: no block)", open.map(r => r.SUG_RECALL || "").join(" | ")); } }
     // version B names the system of a single open recall in the row itself, as its register row or the recall list says it
-    if (FX && ids.length === 1) { const sys = sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || "");
+    if (FX && ids.length === 1) { const sys = sysOfR(sp(pickE(((X.sets.recall || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA, ((RECALL_LIST || []).find(r => String(r.RECALL_ID).trim() === ids[0]) || {}).SUG_TAKALA) || ""));
       const said = (ban.match(/^ריקול(?: פתוח)?: (.*)$/) || [])[1]; check(c, "recalls.open_title", !said || !!sys && said.startsWith(sys), ban.slice(0, 60), sys || "(no system named)", ""); }
     // version B keeps the banner's place on the other tabs by a thin line: an open recall, and recall data that did not load, are never missed there
     if (FX) { const has = (t, re) => P.tabs[t].lines.some(x => re.test(x)), want = ids.length === 1 ? /^ריקול פתוח/ : new RegExp("^" + ids.length + " ריקולים פתוחים"), others = P.head.tabs.filter(t => t !== "overview" && t !== "recalls" && P.tabs[t]);
@@ -1481,7 +1487,7 @@ function compare(c, X, P) {
             if (what.length) check(c, "recalls.copy_what", what.every(w => w === ex || vin && w === "nothing"), [...new Set(what)].join(" / "), ex, ""); } }
         // and what they are about: each kind of fault with its years is a recall of this maker with no car in the list, and none that surely may include the car is left out
         if (EYE && hz && said.length) { const full = sp((line ? line.text : "") + " " + (P.tabs.recalls ? P.tabs.recalls.text : "")), W = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"}, of = r => { const k = sp(r.SUG_TAKALA || ""), y = String(r.SHNAT_RECALL ?? "").trim(); return !k || k === "אחר" ? null : `${W[k] || k}|${y}`; };
-          const seg = [...full.matchAll(/משנים קודמות(?:: לא ידוע אם הרכב נכלל ?| עשוי(?:ים)? לחול על שנת הייצור: |, לשנ(?:ת|ות) ייצור סמוכ(?:ה|ות), עשוי(?:ים)? לחול גם על הרכב: )(.+?)\. (?:הריקול(?:ים)? (?:עשוי|הוא|הם)|אף רכב)/g)].map(m => m[1]), told = seg.flatMap(t => [...t.matchAll(/(?:^|\), )(.+?) \(((?:19|20)\d\d(?:, (?:19|20)\d\d)*)(?=\))/g)].flatMap(m => m[2].split(", ").map(y => `${m[1]}|${y}`)));
+          const seg = [...full.matchAll(/משנים קודמות(?:: לא ידוע אם הרכב נכלל ?| עשוי(?:ים)? לחול על שנת הייצור: |, לשנ(?:ת|ות) ייצור סמוכ(?:ה|ות), עשוי(?:ים)? לחול גם על הרכב: )(.+?)\. (?:הריקול(?:ים)? (?:עשוי|הוא|הם)|אף רכב|ברשימת הרכבים)/g)].map(m => m[1]), told = seg.flatMap(t => [...t.matchAll(/(?:^|\), )(.+?) \(((?:19|20)\d\d(?:, (?:19|20)\d\d)*)(?=\))/g)].flatMap(m => m[2].split(", ").map(y => `${m[1]}|${y}`)));
           const okS = new Set([...known.map(x => x.r), ...catRows].filter(r => reach(r) === "nolist").map(of).filter(Boolean)), odd1 = told.filter(t => Object.values(W).concat(["כריות אוויר", "מנוע ומערכותיו", "בלמים", "היגוי ומתלים", "מערכת הדלק", "חגורות בטיחות", "מערכת העברת כוח", "אביזרים", "מערכת הפליטה", "מערכת הבטיחות", "מערכת יציבות"]).includes(t.split("|")[0]) && !okS.has(t));
           const own1 = cnt(sure, known, yr), must1 = new Map();   // two batches of one defect are one recall, told with the year of one of them
           if (own1 && seg.length) for (const x of sure) if (fitsOf(x.r).fits === true && reach(x.r) === "nolist" && !wait(known).has(recKey(x.r)) && !behind(x, known)) must1.set(recKey(x.r), [...(must1.get(recKey(x.r)) || []), of(x.r)]);
@@ -1539,7 +1545,7 @@ function compare(c, X, P) {
     check(c, "recalls.check_line", !!ln === wantLine, ln ? ln.title.slice(0, 50) : "(no line)", wantLine ? "the checked line" : "(no line)", "");
     // (one unlisted recall or more: by the row inside the line, whose number is held against the register above)
     if (LOOK && ln) { const got = !!P.raw && P.raw.stl.to.length > 0, st = ln.state, [b, sub, w] = ln.said, nP = ln.rlist.length, pT = nP === 1 ? /^ריקול(?: חדש)? לדגם$/ : new RegExp(`^${nP} ריקולים(?: חדשים)? לדגם$`), oneUnl = ln.rows.some(r => r.startsWith("info: ריקול אחד משנים קודמות"));
-      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: [oneUnl ? "ריקול לדגם" : "ריקולים לדגם", "כדאי לבדוק מול היבואן", "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
+      const ex = {warn: [pT, "כדאי לבדוק באתר היבואן", "ייתכן"], unlisted: [oneUnl ? "ריקול לדגם" : "ריקולים לדגם", UNL_SUB, "לברר"], cached: ["לא היה ריקול פתוח", /^בבדיקה מ-\d\d\/\d\d\/\d{4}$/, "לא עדכני"],
         ok: ["אין ריקול פתוח", got && !imp && !list.length ? "וגם לא הסדר פשרה מוכר" : "ברשימה לפי מספר רישוי", "נבדק"]}[st] || (/^(?:partial|thin)$/.test(st) ? ["אין ריקול פתוח", "ברשימה לפי מספר רישוי", "חלקי"] : ["", "", ""]);
       check(c, "recalls.line_title", [b, sub, w].every((x, i) => ex[i] instanceof RegExp ? ex[i].test(x) : x === ex[i]), `${b} / ${sub} / ${w}`, ex.map(x => x instanceof RegExp ? String(x).slice(1, -1) : x).join(" / "), st); }
     // "checked" is a claim that every check ran on a live answer: never with a part that did not load
@@ -1791,7 +1797,7 @@ function compare(c, X, P) {
   // cars of this model and year (modelstats, monthly: on the road and off it) vs a live count of the active register
   { const ms = cardOf(P, "buy", MS_T), m = ms ? (ms.text.match(/הנתונים של ([\d,]+) רכבים משנתון (\d{4})/) || null) : null;
     // version B: the closed row says the verdict in two or three words
-    if (LOOK && ms) { const p = (ms.text.match(/רכבים שירדו מהכביש סופית: ([\d.]+%)/) || [])[1]; check(c, "stats.row_value", ms.val === `${p} ירדו מהכביש`, ms.val || "(nothing)", `${p} ירדו מהכביש`, ""); }
+    if (LOOK && ms) { const p = (ms.text.match(/רכבים שירדו מהכביש סופית: ([\d.]+%)/) || [])[1]; const exV = `${p} ירדו מהכביש${html.includes("ירדו מהכביש סופית`, html") ? " סופית" : ""}`; check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, ""); }
     else if (FX && ms) { const v = (ms.text.match(/^(?:במדד אחד הדגם הזה|הדגם הזה, בשנתון הזה,|בסך הכול הדגם הזה) [^.]*\./) || [""])[0], exV = !v ? "נתוני הדגם" : /^במדד אחד/.test(v) ? "תלוי במדד" : /פחות טוב מהממוצע/.test(v) ? "פחות טוב מהממוצע" : /טוב מהממוצע/.test(v) ? "טוב מהממוצע" : "קרוב לממוצע";
       check(c, "stats.row_value", ms.val === exV, ms.val || "(nothing)", exV, v); }
     // the new look: each figure with what it is held against, a word and two bars. The word follows the two figures, the car's km is its own, and the bars are as long as the figures
@@ -1811,7 +1817,7 @@ function compare(c, X, P) {
     const rep = (field, res, ex, ev) => { const got = [...new Set(res.flatMap(re => [...all.matchAll(new RegExp(re, "g"))].map(m => m[1])))]; if (got.length) check(c, field, got.every(x => x === ex), got.join(" / "), ex || "(no such date)", ev); };
     rep("dates.licence", ["טסט בתוקף עד ?" + D, "הטסט פג(?: ב-| ?)" + D, "\\(פג ב-" + D, "מופיע עד " + D, "רישיון הרכב בתוקף עד " + D, "הרישיון של הרכב נגמר ב-" + D, "הרישיון (?:בתוקף עד|פג ב-) ?" + D], E(R.tokef_dt) ? "" : fd(R.tokef_dt), `tokef_dt=${R.tokef_dt || ""}`);
     rep("dates.last_test", ["טסט מ-" + D, "לפי הטסט האחרון, " + D, "טסט אחרון ?" + D], E(R.mivchan_acharon_dt) ? "" : fd(R.mivchan_acharon_dt), `mivchan_acharon_dt=${R.mivchan_acharon_dt || ""}`);
-    rep("dates.cancelled", ["בוטל סופית ב-" + D, "ירד מהכביש ?" + D], E(R.bitul_dt) ? "" : fd(R.bitul_dt), `bitul_dt=${R.bitul_dt || ""}`);
+    rep("dates.cancelled", ["בוטל סופית ב-" + D, "(?:ירד מהכביש|המספר בוטל) ?" + D], E(R.bitul_dt) ? "" : fd(R.bitul_dt), `bitul_dt=${R.bitul_dt || ""}`);
     if (X.catMeta) rep("dates.recall_reach", ["שנפתחו? עד " + D], reachTo, "how far the per-car recall list runs");
     if (stl) { rep("dates.settlements", ["(?:עודכן ב-|נכון ל-)(\\d{1,2}/\\d{4})"], /^\d{4}-\d\d/.test(stl.d) ? `${+stl.d.slice(5, 7)}/${stl.d.slice(0, 4)}` : "10/2026", ""); rep("settlements.checked_count", ["נבדקו? מול (\\d+) הסדרים"], String(stlNow), `${stl.to.length} in the list`); }
     // and no date stands on the page that no row of the car, a recall of its maker or a settlement holds
