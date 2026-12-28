@@ -1,0 +1,26 @@
+# A probe of the data thread, never for main: reads the saved state of the vanished-cars run and two registers of the ministry, prints counts, keeps nothing.
+name: Probe km twice
+on:
+  push:
+    branches: [data/probe-kmtwice-2812]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The saved state of an earlier run (read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: vanished-state
+          key: vanished-state-50627365721
+          restore-keys: |
+            vanished-state-49860473133
+            vanished-state-51353987242
+            vanished-state-
+      - run: node --max-old-space-size=6144 .github/scripts/register-kmtwice-2812.mjs
