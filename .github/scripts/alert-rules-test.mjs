@@ -29,8 +29,10 @@ public class AlertRulesRun {
     AlertRules.Count c1 = AlertRules.owners(3, 2); AlertRules.Count c2 = AlertRules.owners(c1.store, 3); ok(!c1.alert && !c2.alert && c2.store == 3, "owners 3, 2, 3: no alert");
     ok(AlertRules.owners(3, 4).alert, "owners 3 then 4: alert");
     ok(!AlertRules.owners(null, 5).alert && AlertRules.owners(null, 5).store == 5, "owners first check: no alert");
+    AlertRules.Count c0 = AlertRules.owners(0, 3); ok(!c0.alert && c0.store == 3 && AlertRules.owners(c0.store, 4).alert, "owners 0 then 3: the log reached the car, no alert; then 4: alert");
     AlertRules.Status s1 = AlertRules.status(true, false, false, null); ok(s1.unknown && !s1.alert, "status: the first empty answer is unknown");
     ok(AlertRules.status(true, false, true, 0L).unknown, "status: two empty answers while the register is empty: no alert");
+    ok(AlertRules.status(true, false, true, 1_779_387L).unknown && AlertRules.status(true, false, true, 1_779_387L).store, "status: two empty answers while the register is still being loaded: no alert, the car is kept as active");
     ok(AlertRules.status(true, false, true, null).unknown, "status: two empty answers while the total request failed: no alert");
     AlertRules.Status s2 = AlertRules.status(true, false, true, 4_000_000L); ok(s2.alert && !s2.store, "status: two empty answers while the register is full: one alert");
     ok(!AlertRules.status(false, false, true, 1L).alert, "status: a car that was never active: no alert");
