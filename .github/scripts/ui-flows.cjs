@@ -241,6 +241,8 @@ const check = (which) => async (p, c) => {
 // Back: the app's own handler in the browser, the browser's Back on the web, the phone's Back key on the emulator (c.back)
 const back = async (p, c) => { if (c.back) await c.back(p, c); else if (c.app) await p.evaluate(() => window.appBack()); else await p.goBack({ waitUntil: "commit" }).catch(() => {}); };
 const tap = (sel) => async (p) => p.locator(sel).locator("visible=true").first().click({ timeout: 4000 });
+/* two presses in the same place, as fast as a finger that presses twice */
+const twice = (sel) => async (p) => { const b = p.locator(sel).locator("visible=true").first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.click(x, y); await p.waitForTimeout(90); await p.mouse.click(x, y); await p.waitForTimeout(250); };
 // the presses that open a car from a list, in this look and in the next one: a car, a row of a checked list, an alert that is a button as a whole; and the check of a list of cars
 const CARS_IN = "#out [data-open], #out [data-bulkcar], #out .ccard[data-aitem]", LISTED = "#bulkOut [data-open], #out [data-bulkcar]";
 const checkList = async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
@@ -537,6 +539,14 @@ const JOURNEYS = [
       const k = await c.page.evaluate(() => ({ kind: (document.querySelector('#out [data-kind="service"]') || {}).checked, bell: (document.querySelector('#out [data-bell="1234567"]') || { getAttribute: () => "" }).getAttribute("aria-checked") }));
       const miss = [k.kind === false ? "" : "the service reminders switched off", k.bell === "false" ? "" : "the car's alerts switched off"].filter(Boolean);
       return m.screen === "alerts" && !miss.length || `after opening again התראות lost ${miss.join(", ") || "its screen"}`; }],
+  ] },
+  // two quick presses in the same place are one press: on שמירה they saved the car and took it out again, on the cross of a saved comparison they removed the next one as
+  // well, and on a row that opens a screen the second one pressed whatever the new screen had put under the finger (28.12.2026)
+  { name: "press-twice", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedCompares: JSON.stringify([1, 2, 3].map((n) => ({ name: `השוואה ${n}`, items: [{ plate: "1234567" }, { plate: "4444444" }], at: Date.now() - n * 1000 }))) }, steps: [
+    ["check", check("4444444"), (m) => m.screen === "car" && m.carPlate === "4444444" && !m.starOn || `4444444 should open unsaved (star ${m.starOn}, ${m.screen} ${m.carPlate})`],
+    ["save", twice("#chead [data-act=save]"), async (m, c) => { const n = await c.page.evaluate(() => JSON.parse(localStorage.getItem("savedVehicles") || "[]").filter((s) => s.plate === "4444444").length); return m.starOn && n === 1 || `two quick presses on שמירה should keep the car (star ${m.starOn}, kept ${n}, snack "${m.snack}")`; }],
+    ["remove-one", async (p, c) => { await nav("search")(p); await p.waitForTimeout(300); await twice("#out [data-delcmp]")(p); }, async (m, c) => { const n = await c.page.evaluate(() => JSON.parse(localStorage.getItem("savedCompares") || "[]").length); return n === 2 || `two quick presses on a cross should remove one saved comparison of three, ${n} are left`; }],
+    ["open-one", twice("#out [data-act=compareHome]"), async (m, c) => { const [open, n] = await c.page.evaluate(() => [!document.querySelector("#compareSheet").hidden, (typeof mPick === "undefined" ? 0 : mPick.length) + cmp.length]); return open && !n || `two quick presses on השוואת דגמים should open the picker with nothing picked (open ${open}, picked ${n})`; }],
   ] },
   // a car taken out of הרכבים שלי: the snack bar offers ביטול, which puts it back with its nickname; taken out with the star and saved again,
   // it gets its nickname back too (exploratory walks 23.11-21.12: "the nickname is gone, while the service I logged is still in the file")
