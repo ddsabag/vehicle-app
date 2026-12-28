@@ -1711,8 +1711,9 @@ function compare(c, X, P) {
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
     const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
     // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January; what counts is the renewal date written in the licence (Traffic
-    // Regulations, 272(a); 28.12.2026), so a licence that ends next year is priced by next year's columns
-    const lic = FEE_END ? toD(R.tokef_dt) : null, y0 = today.getFullYear() + (lic && lic.getFullYear() > today.getFullYear() ? 1 : 0), col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;
+    // Regulations, 272(a); 28.12.2026), so a licence that ends next year is priced by next year's columns, and one that ended last year, paid late, by last year's (272(b): the
+    // higher of the two)
+    const lic = FEE_END ? toD(R.tokef_dt) : null, now = today.getFullYear(), ends = lic ? lic.getFullYear() : now, y0 = ends > now ? now + 1 : ends === now - 1 ? ends : now, col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;
     const exp = priv && groups.length && !isNaN(y) && !cancelled && !(EYE2 && pubUse) ? [...new Set(groups.map(gr => String(FEE[gr][col] + 135)))] : [];
     const shown = fee ? String(fee) : "";
     check(c, "fee.licence", exp.length ? exp.includes(shown) : !fee, shown || "(no fee)", exp.join(" or ") || "(no fee)", `kvuzat_agra_cd of the model row=${W0.map(w => w.kvuzat_agra_cd ?? "").join(",")} sug_degem=${R.sug_degem || ""} year=${y}`);
