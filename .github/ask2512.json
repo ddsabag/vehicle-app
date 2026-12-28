@@ -1,143 +1,10 @@
 {
- "_note": "questions only, no numbers: the events of the four weeks before a release, by week, version and value, to compare with the weeks after it",
- "ev": {
+ "_note": "questions only, no numbers: the summary page read again, 28 days to 27.12 against the 28 days before (visits, installs, checks, what people do after they arrive, removals)",
+ "tot": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "orGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "countryId",
-        "stringFilter": {
-         "value": "IL"
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "all": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "eventName"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "orGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "countryId",
-        "stringFilter": {
-         "value": "IL"
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "day": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-11-30",
+     "startDate": "2026-11-02",
      "endDate": "2026-12-27"
     }
    ],
@@ -190,14 +57,12 @@
         "fieldName": "eventName",
         "inListFilter": {
          "values": [
-          "car_lookup",
           "web_visit",
+          "car_lookup",
           "car_save",
-          "share",
           "share_open",
-          "lookup_failed",
-          "web_install_prompt",
           "web_install_click",
+          "app_remove",
           "first_open"
          ]
         }
@@ -209,23 +74,17 @@
    "limit": 50000
   }
  },
- "inst": {
+ "new": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-11-30",
+     "startDate": "2026-11-02",
      "endDate": "2026-12-27"
     }
    ],
    "dimensions": [
     {
      "name": "date"
-    },
-    {
-     "name": "firstUserSource"
-    },
-    {
-     "name": "firstUserMedium"
     }
    ],
    "metrics": [
@@ -255,14 +114,410 @@
      ]
     }
    },
-   "limit": 50000
+   "limit": 5000
   }
  },
- "back": {
+ "fun_now": {
+  "ver": "v1alpha",
+  "method": "runFunnelReport",
   "body": {
    "dateRanges": [
     {
      "startDate": "2026-11-30",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "funnel": {
+    "isOpenFunnel": false,
+    "steps": [
+     {
+      "name": "visit",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "web_visit"
+       }
+      }
+     },
+     {
+      "name": "check",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "car_lookup"
+       }
+      }
+     },
+     {
+      "name": "way back",
+      "filterExpression": {
+       "orGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_save"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "web_install_click"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "calendar_reminder_click"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "platform",
+     "stringFilter": {
+      "value": "web"
+     }
+    }
+   }
+  }
+ },
+ "fun_before": {
+  "ver": "v1alpha",
+  "method": "runFunnelReport",
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-02",
+     "endDate": "2026-11-29"
+    }
+   ],
+   "funnel": {
+    "isOpenFunnel": false,
+    "steps": [
+     {
+      "name": "visit",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "web_visit"
+       }
+      }
+     },
+     {
+      "name": "check",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "car_lookup"
+       }
+      }
+     },
+     {
+      "name": "way back",
+      "filterExpression": {
+       "orGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_save"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "web_install_click"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "calendar_reminder_click"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "platform",
+     "stringFilter": {
+      "value": "web"
+     }
+    }
+   }
+  }
+ },
+ "fun_now_src": {
+  "ver": "v1alpha",
+  "method": "runFunnelReport",
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-30",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "funnel": {
+    "isOpenFunnel": false,
+    "steps": [
+     {
+      "name": "visit",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "web_visit"
+       }
+      }
+     },
+     {
+      "name": "check",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "car_lookup"
+       }
+      }
+     },
+     {
+      "name": "way back",
+      "filterExpression": {
+       "orGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_save"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "web_install_click"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "calendar_reminder_click"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "platform",
+     "stringFilter": {
+      "value": "web"
+     }
+    }
+   },
+   "funnelBreakdown": {
+    "breakdownDimension": {
+     "name": "customEvent:src"
+    },
+    "limit": 15
+   }
+  }
+ },
+ "fun_before_src": {
+  "ver": "v1alpha",
+  "method": "runFunnelReport",
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-02",
+     "endDate": "2026-11-29"
+    }
+   ],
+   "funnel": {
+    "isOpenFunnel": false,
+    "steps": [
+     {
+      "name": "visit",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "web_visit"
+       }
+      }
+     },
+     {
+      "name": "check",
+      "filterExpression": {
+       "funnelEventFilter": {
+        "eventName": "car_lookup"
+       }
+      }
+     },
+     {
+      "name": "way back",
+      "filterExpression": {
+       "orGroup": {
+        "expressions": [
+         {
+          "funnelEventFilter": {
+           "eventName": "car_save"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "web_install_click"
+          }
+         },
+         {
+          "funnelEventFilter": {
+           "eventName": "calendar_reminder_click"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "platform",
+     "stringFilter": {
+      "value": "web"
+     }
+    }
+   },
+   "funnelBreakdown": {
+    "breakdownDimension": {
+     "name": "customEvent:src"
+    },
+    "limit": 15
+   }
+  }
+ },
+ "first_day": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-02",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "firstSessionDate"
+    },
+    {
+     "name": "date"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "andGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "Android"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "car_lookup"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 50000
+  }
+ },
+ "removed": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-01",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "firstSessionDate"
+    },
+    {
+     "name": "date"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "andGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "Android"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "app_remove"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 50000
+  }
+ },
+ "came": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-02",
      "endDate": "2026-12-27"
     }
    ],
@@ -303,1433 +558,5 @@
    },
    "limit": 50000
   }
- },
- "file_app": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "checked",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "saw the file row",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "file_cta_shown"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "marked the car",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "mine_set"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "Android"
-        }
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "countryId",
-        "stringFilter": {
-         "value": "IL"
-        }
-       }
-      }
-     ]
-    }
-   }
-  }
- },
- "file_web": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "checked",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "saw the file row",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "file_cta_shown"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "marked the car",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "mine_set"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "dimensionFilter": {
-    "filter": {
-     "fieldName": "platform",
-     "stringFilter": {
-      "value": "web"
-     }
-    }
-   }
-  }
- },
- "site": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "visit",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_visit"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "checked",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "left a way back",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_save"
-          }
-         },
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_click"
-          }
-         },
-         {
-          "funnelEventFilter": {
-           "eventName": "calendar_reminder_click"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "dimensionFilter": {
-    "filter": {
-     "fieldName": "platform",
-     "stringFilter": {
-      "value": "web"
-     }
-    }
-   }
-  }
- },
- "offer": {
-  "ver": "v1alpha",
-  "method": "runFunnelReport",
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "funnel": {
-    "isOpenFunnel": false,
-    "steps": [
-     {
-      "name": "checked",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "car_lookup"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "offer shown",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_prompt"
-          }
-         }
-        ]
-       }
-      }
-     },
-     {
-      "name": "pressed install",
-      "filterExpression": {
-       "orGroup": {
-        "expressions": [
-         {
-          "funnelEventFilter": {
-           "eventName": "web_install_click"
-          }
-         }
-        ]
-       }
-      }
-     }
-    ]
-   },
-   "dimensionFilter": {
-    "filter": {
-     "fieldName": "platform",
-     "stringFilter": {
-      "value": "web"
-     }
-    }
-   }
-  }
- },
- "by_from": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:from"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_save",
-          "car_unsave",
-          "compare_open",
-          "share_open",
-          "share",
-          "mine_set",
-          "buy_stage",
-          "alert_ask",
-          "seller_msg",
-          "demo_open",
-          "first_save"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_kind": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:kind"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "share",
-          "share_open",
-          "lookup_failed",
-          "app_return",
-          "notif_sent",
-          "notif_open",
-          "alert_item",
-          "seller_msg",
-          "link_out",
-          "link_landing",
-          "search_no_result",
-          "car_lookup"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_tab": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:tab"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "tab_view"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_res": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:res"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "km_check",
-          "alert_ask"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_red": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:red"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "transfer_check"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_dur": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:dur"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_lookup"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_via": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:via"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "share",
-          "web_install_click"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_exp_v": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:exp_v"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "file_cta_shown",
-          "mine_set"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_to": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:to"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "transfer_link",
-          "nav"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_where": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:where"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "web_hint_click",
-          "calendar_reminder_click"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_src": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:src"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "web_visit",
-          "car_lookup"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "by_role": {
-  "body": {
-   "dateRanges": [
-    {
-     "startDate": "2026-12-21",
-     "endDate": "2026-12-27",
-     "name": "w1"
-    },
-    {
-     "startDate": "2026-12-14",
-     "endDate": "2026-12-20",
-     "name": "w2"
-    },
-    {
-     "startDate": "2026-12-07",
-     "endDate": "2026-12-13",
-     "name": "w3"
-    },
-    {
-     "startDate": "2026-11-30",
-     "endDate": "2026-12-06",
-     "name": "w4"
-    }
-   ],
-   "dimensions": [
-    {
-     "name": "platform"
-    },
-    {
-     "name": "appVersion"
-    },
-    {
-     "name": "eventName"
-    },
-    {
-     "name": "customEvent:role"
-    }
-   ],
-   "metrics": [
-    {
-     "name": "eventCount"
-    },
-    {
-     "name": "totalUsers"
-    }
-   ],
-   "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      },
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_lookup"
-         ]
-        }
-       }
-      }
-     ]
-    }
-   },
-   "limit": 50000
-  }
- },
- "_asked": "2026-12-28T18:49:18+00:00"
+ }
 }
