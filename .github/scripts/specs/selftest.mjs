@@ -134,4 +134,14 @@ globalThis.fetch = async u => { const q = new URL(u).searchParams, w = q.get("$w
 const got = await rdw.ranges([["TESLA", [{m: "MODEL 3", c: 0, t: 2149, y: [2022]}]]]); ok("the plates are used to read the range", got.length === 1 && got[0].r === 491 && got[0].n === 4); ok("and stand in nothing that is given back", !PLATE.test(JSON.stringify(got)));
 fail = 1; let said = ""; try { await rdw.ranges([["TESLA", [{m: "MODEL 3", c: 0, t: 2149, y: [2022]}]]]); } catch (e) { said = e.message; } ok("an error of the server is told without the plate in it", /answered 400/.test(said) && !PLATE.test(said)); globalThis.fetch = real;
 
+// 0-100: which source answers
+{ const S = await import("./seconds.mjs"), car = (o) => ({cd: "1", mk: "טויוטה", raw: "טויוטה יפן", code: "1", type: "P", y: 2022, name: "MADE UP", nm: "ABC123", cc: 1798, fuel: "בנזין", tech: "היברידי רגיל", t: 1800, hp: 98, drive: "4X2", auto: 1, n: 5, ...o}), a = r => S.seconds(car(r));
+  S.forgetSeconds(); ok("a hybrid without a sister gets no 0-100", a({}).a === 0 && a({}).am === 0); ok("a mild one is reckoned", a({mk: "BMW", raw: "ב מ וו גרמניה", hp: 184, cc: 1998}).a > 6 && a({mk: "BMW", raw: "ב מ וו גרמניה", hp: 184, cc: 1998}).am === 0);
+  const tiggo = car({mk: "צ'רי", raw: "צ'רי סין", name: "TIGGO 4", nm: "T19AB1", cc: 1498, hp: 95, y: 2026, t: 1880}); S.learnSeconds([tiggo]);
+  ok("a figure read by hand stands as published", S.seconds(tiggo).a === 8.9 && S.seconds(tiggo).am === 1); const like = {mk: "צ'רי", raw: "צ'רי סין", name: "TIGGO 5", nm: "T20", cc: 1498, hp: 95, y: 2027};
+  ok("another hybrid with the same engine takes it, by its weight", a({...like, t: 1880}).a === 8.9 && a({...like, t: 1880}).am === 0 && a({...like, t: 2068}).a > 9.3 && a({...like, t: 2068}).a < 9.6);
+  ok("not one of another power, another engine, other wheels or three years away", [{hp: 143}, {cc: 1598}, {drive: "4X4"}, {y: 2029}].every(o => a({...like, t: 1880, ...o}).a === 0)); ok("the same type code is the same car, whatever power is written", a({...like, nm: "T19AB9", hp: 143, t: 1880}).a === 8.9 && a({...like, nm: "T19XY9", hp: 143, t: 1880}).a === 0);
+  ok("a plug-in is never worked out", a({mk: "צ'רי", name: "MADE UP", tech: "PLUG IN", fuel: "חשמל/בנזין", hp: 143}).a === 0); ok("a petrol car is", a({tech: "הנעה רגילה", hp: 140}).a > 7 && a({tech: "הנעה רגילה", hp: 140}).a < 13);
+  ok("a figure of another car is not shown", a({mk: "סוזוקי", raw: "סוזוקי יפן", name: "JIMNY", cc: 1462, hp: 102, tech: "הנעה רגילה", drive: "4X4", t: 1435}).a === 0); S.forgetSeconds(); }
+
 fs.rmSync(T, {recursive: true, force: true}); console.log(`specs selftest: ${done - bad} of ${done} right`); if (bad) process.exit(1);
