@@ -1,30 +1,76 @@
 {
- "_note": "questions only, no numbers: how long checks took by hour since 29.11, to lay beside the half-hourly pulse of the ministry",
- "dur_hour2": {
+ "_note": "questions only, no numbers: lists of cars by the size of the list since 21.12, for the note on the paid fleet check",
+ "hours": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-11-29",
-     "endDate": "2026-12-27"
+     "startDate": "2026-12-21",
+     "endDate": "2026-12-28"
     }
    ],
    "dimensions": [
     {
-     "name": "dateHour"
+     "name": "dateHourMinute"
     },
     {
      "name": "platform"
     },
     {
-     "name": "customEvent:dur"
+     "name": "countryId"
     },
     {
-     "name": "customEvent:kind"
+     "name": "customEvent:n"
+    },
+    {
+     "name": "customEvent:unk"
+    },
+    {
+     "name": "customEvent:src"
     }
    ],
    "metrics": [
     {
      "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "bulk_check"
+      ]
+     }
+    }
+   },
+   "limit": 1000
+  }
+ },
+ "by_n": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-21",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:n"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
     }
    ],
    "dimensionFilter": {
@@ -35,7 +81,7 @@
         "fieldName": "eventName",
         "inListFilter": {
          "values": [
-          "car_lookup"
+          "bulk_check"
          ]
         }
        }
@@ -65,15 +111,272 @@
      ]
     }
    },
-   "limit": 20000
+   "limit": 100
   }
  },
- "dur_ver": {
+ "by_unk": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-11-29",
+     "startDate": "2026-12-21",
      "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:unk"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "bulk_check"
+         ]
+        }
+       }
+      },
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "limit": 100
+  }
+ },
+ "by_ver": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-21",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    },
+    {
+     "name": "appVersion"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "bulk_check"
+         ]
+        }
+       }
+      },
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "limit": 100
+  }
+ },
+ "tot": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-21",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "platform"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "bulk_check"
+         ]
+        }
+       }
+      },
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "limit": 10
+  }
+ },
+ "weeks": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-01",
+     "endDate": "2026-12-27"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "isoYearIsoWeek"
+    },
+    {
+     "name": "platform"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "bulk_check"
+         ]
+        }
+       }
+      },
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "limit": 100
+  }
+ },
+ "leads": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-01",
+     "endDate": "2026-12-28"
     }
    ],
    "dimensions": [
@@ -81,13 +384,10 @@
      "name": "date"
     },
     {
-     "name": "platform"
+     "name": "customEvent:interest"
     },
     {
-     "name": "appVersion"
-    },
-    {
-     "name": "customEvent:dur"
+     "name": "customEvent:business_type"
     }
    ],
    "metrics": [
@@ -96,44 +396,47 @@
     }
    ],
    "dimensionFilter": {
-    "andGroup": {
-     "expressions": [
-      {
-       "filter": {
-        "fieldName": "eventName",
-        "inListFilter": {
-         "values": [
-          "car_lookup"
-         ]
-        }
-       }
-      },
-      {
-       "orGroup": {
-        "expressions": [
-         {
-          "filter": {
-           "fieldName": "platform",
-           "stringFilter": {
-            "value": "web"
-           }
-          }
-         },
-         {
-          "filter": {
-           "fieldName": "countryId",
-           "stringFilter": {
-            "value": "IL"
-           }
-          }
-         }
-        ]
-       }
-      }
-     ]
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "b2b_lead_submit"
+      ]
+     }
     }
    },
-   "limit": 20000
+   "limit": 100
+  }
+ },
+ "leads_plain": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-10-01",
+     "endDate": "2026-12-28"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    }
+   ],
+   "dimensionFilter": {
+    "filter": {
+     "fieldName": "eventName",
+     "inListFilter": {
+      "values": [
+       "b2b_lead_submit"
+      ]
+     }
+    }
+   },
+   "limit": 100
   }
  }
 }
