@@ -112,9 +112,9 @@ const put = (cd, y, k, n) => { const l = makeOf(makers[cd] || ""); for (const o 
 for (const c of cohorts) { put(c.cd, c.y, "act", c.n); put(c.cd, c.y, "rec", c.rec); }
 for (const [k, n] of gone) { const i = k.indexOf("|"); put(k.slice(0, i), Number(k.slice(i + 1)), "off", n); }
 const br = Object.fromEntries(Object.entries(years).map(([l, y]) => [l, brandFigures(y, nat)]).filter(([, b]) => b.act >= 1000));
-// yr: the same count of all makers together by model year, [on the road, off it, on the road with an open recall]: the open statistics (open-stats.mjs) say how much of a
-// model year has left the road, and the names kept above miss the models that are hardly met any more. From FIRST on, as on the pages
-const yr = Object.fromEntries(Object.entries(nat).filter(([y]) => Number(y) >= FIRST).map(([y, t]) => [y, [t.act, t.off, t.rec]]));
+// yr: the same count of all makers together by model year, [on the road, off it, on the road with an open recall]; 0: the years before FIRST together. The open statistics
+// (open-stats.mjs) say how much of a model year has left the road, and the names kept above miss the models that are hardly met any more
+const yr = {}; for (const [y, t] of Object.entries(nat)) { const o = yr[Number(y) >= FIRST ? y : 0] ||= [0, 0, 0]; o[0] += t.act; o[1] += t.off; o[2] += t.rec; }
 // same: which of these names are one model, for the car page (the table of model-versions.mjs)
 const res = {updated: new Date().toISOString().slice(0, 10), cols: ["active", "offRoad", "kmAvg", "ownRecords", "recallsPer1000", "fleetPct"], m: keep, br, yr, same: sameOf(keep, loadNames().base, n => brandLabel(makeOf(n)))};
 
