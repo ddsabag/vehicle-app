@@ -1668,6 +1668,8 @@ const licOf = D => !D || !D.v || D.isCancelled || D.kind === "model" || noTestFo
 const licSeen = (L, at) => L && L.k === "bad" && at && L.ex > new Date(at) ? {...L, k: "lag", seen: at} : L;
 // what ends on that day: the licence alone on a car before its first test, "the test" as everybody calls it on any other
 const licNm = L => L && L.none ? "הרישיון" : "הטסט";
+// a car that may not be driven on the road today: its licence ended, or its register is an inactive one. Nobody is sent out to try it (28.12.2026: a test drive offered for a car whose test ended months ago)
+const noDrive = D => !!D && !!D.primary && (/^inactive/.test(D.primary.key) || (licOf(D) || {}).k === "bad");
 // one line for lists (share text, checks, share card, compare): a past date always reads as ended, the lag states as unknown
 const licLine = L => L.k === "ok" ? `${L.none ? "הרישיון" : "טסט"} בתוקף עד ${L.date}` : L.k === "bad" ? `${licNm(L)} פג ב-${L.date}` : L.k === "lag" ? `${licNm(L)} פג ב-${L.date} לפי המאגר, ייתכן שכבר חודש` : `נמצא טסט מ-${L.test}, אבל במאגר התוקף לא חודש (פג ב-${L.date})`;
 // the label of the licence date in the facts: once the date has passed it reads as ended, as licLine does (data thread's audit, 28.10)
@@ -5824,7 +5826,9 @@ function buySteps(D, print){
   const trailer = isTrailer(D);
   const port = "בדקו את שקע הטעינה ואת כבל הטעינה שמגיע עם הרכב, ואם אפשר, חברו לטעינה ובדקו שהיא מתחילה.";
   // the list had no drive in it, and our guide for buyers does (28.12.2026)
-  const drive = ev || noAir ? "בנסיעת מבחן בדקו את הבלמים ושהרכב לא מושך לצד." : "בנסיעת מבחן בדקו את הבלמים, הגה שלא מושך לצד והחלפת הילוכים חלקה.";
+  // a car that may not be on the road is tried where it stands, and is brought to the institute (whether the insurance pays then is the policy's matter: «ייתכן»)
+  const stuck = noDrive(D), drive = stuck ? `בלי נסיעת מבחן: ${/^inactive/.test(D.primary.key) ? "הרכב רשום כלא פעיל" : `${licNm(licOf(D))} פג`}, ואסור לנסוע ברכב בכביש עד שהרישיון יחודש. ייתכן שגם הביטוח לא יכסה. ${ev ? "" : "במקום, הקשיבו לרעשים כשהמנוע עובד. "}למכון הבדיקה מביאים את הרכב בגרר, או אחרי החידוש.`
+    : ev || noAir ? "בנסיעת מבחן בדקו את הבלמים ושהרכב לא מושך לצד." : "בנסיעת מבחן בדקו את הבלמים, הגה שלא מושך לצד והחלפת הילוכים חלקה.";
   const meet = trailer ? ["חברו את הגרור לרכב גורר ובדקו שהחיבור ננעל היטב, ושיש כבל או שרשרת ביטחון תקינים.", "חברו את התקע החשמלי ובדקו את כל הפנסים: איתות, בלימה, אורות ותאורת לוחית הרישוי.",
       "בדקו את השלדה ואת הדפנות (חלודה, סדקים, ריתוכים), את הצמיגים ואת הגלגלים, ואם יש לגרור בלמים, שהם עובדים."]
     : ev ? [`הפעילו את הרכב${noAir ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
@@ -5832,7 +5836,7 @@ function buySteps(D, print){
     : [`הניעו את הרכב${noAir ? "" : ", הפעילו מזגן"} ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.`, "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
       "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : []), drive];
   // with a plate the registers' side of the transfer is checked above it, so the day's step is the order of the day; a model keeps the general list
-  const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
+  const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>${stuck ? "לפני שנוסעים מחדשים את הרישיון ועושים ביטוח חובה" : "עושים ביטוח חובה לפני שנוסעים"}.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
     : `<p class="note">מה לוודא לפני העברת בעלות:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>תשלום הפרשי האגרה והסרת הרכב מתג חניה לנכה, כשרשום.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
   return {
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "search", `בדיקת שעבוד<span class="lk-x"> ברשם המשכונות</span>`, true, "lien")}
@@ -5846,7 +5850,7 @@ function buySteps(D, print){
        <div id="inspRes" style="margin-top:10px"></div></div>`],
     5: ["מה לשקלל במחיר", `<ul class="bq">${trailer ? "" : `<li><b>מצבר:</b> מחזיק לרוב כשלוש שנים. תאריך הייצור מוטבע עליו. בדקו את גילו ואם הוא עדיין באחריות.</li>`}<li><b>צמיגים:</b> בדקו מצב וגיל (התאריך מוטבע על הצמיג). ${isMoto(D) || isBig(D) ? "" : "בשימוש רגיל הם מחזיקים כ-40 עד 50 אלף ק״מ."}</li><li>${(L => L && L.fee ? `<b>טסט:</b> ${L.next ? `הראשון לקראת ${L.next}. עד אז הרישיון` : "הרישיון הנוכחי"} מתחדש בתשלום האגרה.` : `<b>${L && L.why ? `הטסט הראשון${L.next ? `, לקראת ${L.next}` : ""}` : "הטסט הבא"}:</b> חשבו אגרה, עלות טסט, הכנה ויום חופש.`)(licOf(D))}</li>${trailer ? `<li><b>תיקונים:</b> שאלו מה תוקן בגרור ומתי (סרן, מיסבים, תאורה), ובקשו חשבוניות.</li>` : `<li><b>טיפולים:</b> בקשו פירוט מהמוסך ובדקו שהתאריכים והק״מ הגיוניים מול המד. בררו מתי הטיפול הבא ומה עלותו.</li>`}</ul>`],
     6: ["לפני התשלום", `${day}<p class="note"><b>אל תעבירו תשלום לפני שפעלתם לפי השלבים, ושלמו רק במעמד העברת הבעלות.</b></p>`],
-    after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">בצעו העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו ${trailer ? "לגרור אותו" : "לנהוג ברכב"}.</p>
+    after: `<li class="bsteps-end"><span class="n">${ico("check")}</span><div><b>אחרי העסקה</b><p class="note">${stuck ? "חדשו את הרישיון, בצעו" : "בצעו"} העברת בעלות ועדכנו את הביטוח מיד, ורק אז התחילו ${trailer ? "לגרור אותו" : "לנהוג ברכב"}.</p>
        ${lk("https://car.cma.gov.il/", "doc", `השוואת<span class="lk-x"> מחירי</span> ביטוח חובה`)}</div></li>`,
   };
 }
