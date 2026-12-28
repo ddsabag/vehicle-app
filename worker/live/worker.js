@@ -270,7 +270,7 @@ async function collectWeekly(env, today) {
     safe(srcRows(), "ga4 sources"),
     // the month's questions: each day's new installs from 1.36 on (first_open by app version), their saves on the install day and their returns
     // on days 1 to 7, both by install day (kind); and new app devices by the link that brought them to the store (google-play = found in the store)
-    end >= Q_FROM ? safe(report(env, { dateRanges: [{ startDate: Q_FROM, endDate: end }], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }],
+    end >= Q_FROM ? safe(report(env, { dateRanges: [{ startDate: Q_FROM, endDate: end }], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "totalUsers" }],   // phones, not events: one sent its return twice (1.11)
       dimensionFilter: { andGroup: { expressions: [APP, any(["first_open", "first_save", "app_return"])] } }, limit: 5000 }), "ga4 return") : null,
     safe(report(env, { dateRanges: [dr(W), dr(P)], dimensions: [{ name: "firstUserSource" }, { name: "firstUserCampaignName" }, { name: "firstUserManualAdContent" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 1000 }), "ga4 app sources"),
     // how long car checks took, by the bucket the site and every app version send alike (dur: lt2, 2to5, 5to10, gt10)
@@ -1037,7 +1037,7 @@ async function goalRows(env, from, to, need, endDay) {
     safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }, { name: "customEvent:kind" }, { name: "customEvent:why" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(ev(["lookup_failed"])), limit: 10000 }), "failures"),
     safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }, { name: "customEvent:dur" }], metrics: [{ name: "eventCount" }], dimensionFilter: withReal(ev(["car_lookup"])), limit: 5000 }), "durations"),
     safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }], metrics: [{ name: "newUsers" }], dimensionFilter: APP, limit: 1000 }), "installs"),
-    safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "eventCount" }],
+    safe(report(env, { dateRanges: [dr], dimensions: [{ name: "date" }, { name: "eventName" }, { name: "appVersion" }, { name: "customEvent:n" }, { name: "customEvent:kind" }], metrics: [{ name: "totalUsers" }],
       dimensionFilter: { andGroup: { expressions: [APP, ev(["first_open", "first_save", "app_return"])] } }, limit: 10000 }), "installs cohort"),
     safe((async () => { const t = await googleToken(env), r = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SC)}/searchAnalytics/query`, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: sat, dimensions: ["date"], rowLimit: 500 }), signal: AbortSignal.timeout(SIDE_MS) });
       if (!r.ok) throw new Error("search console " + r.status); return (await r.json()).rows || []; })(), "search console"),
@@ -2085,7 +2085,9 @@ C.live=d.play==="live";
 // today so far and the last 30 minutes (Analytics' day lags hours; realtime counts only while this screen is open: a minimum)
 {const Ed=d.daily&&d.daily.events,T=C.T=Ed&&Ed.today||{},Y=C.Y=Ed&&Ed.yesterday||{},rt=d.events||[],g=C.rt=k=>d.events?(rt.find(e=>e[0]===k)||[0,0])[1]:null;C.Ed=!!Ed;
  C.sofar=k=>{const t=Ed&&T[k]?T[k][0]:Ed?0:null,r=d.rtToday&&d.rtToday[k]!=null?d.rtToday[k]:d.events?g(k):0;return t==null?(d.rtToday||d.events?r:null):Math.max(t,r)};
- C.yfull=k=>Ed?Math.max(Y[k]?Y[k][0]:0,d.rtYday&&d.rtYday[k]||0):null;
+ // yesterday as a whole: the larger of Google's count and the live one while Google is still working on it; from the hour the week holds yesterday too
+ // (noon), Google's alone, so the screens of today and of the week say one number for one day (27.12.2026: they were one apart)
+ C.yfull=k=>Ed?Math.max(Y[k]?Y[k][0]:0,C.end!==C.yd&&d.rtYday&&d.rtYday[k]||0):null;
  C.ck=C.sofar("car_lookup")}
 // marks: done tasks and answered decisions, with what was pressed on this screen before the server's copy caught up
 C.done=Object.assign({},d.calDone||{});for(const k in calLocal){if(calLocal[k])C.done[k]=calLocal[k];else delete C.done[k]}
@@ -2985,7 +2987,7 @@ function stToday(C,g){const s=QS[g],tm=asT(C),o=C.d.online,wk='<p class="d-none"
  h+='<section class="d-dr"><div class="d-col">'+(ch?card("o1","היום מול אתמול, שעה אחר שעה","מצטבר",ch):"")+"</div>";
  h+='<div class="d-col">'+card("o2","עכשיו","",irow(un,M30,n(C.rt(ev30)))+(o?irow("מחוברים עכשיו",n(o.app||0)+" באפליקציה, "+n(o.web||0)+" באתר",n((o.app||0)+(o.web||0))):""))
   +card("o3","מה עוד לא ידוע על היום","",'<p class="d-none">'+{check:"כמה מהבדיקות באפליקציה וכמה באתר, ומאיפה הגיעה כל בדיקה: גוגל אנליטיקס מוסר רק מחר.",visit:"מאיפה הגיעה כל כניסה: גוגל אנליטיקס מוסר רק מחר.",inst:"מאיפה הגיעה כל התקנה: גוגל אנליטיקס מוסר רק מחר, ו-Google Play מוסר באיחור של כמה ימים.",share:"כמה שיתופים יש לכל 100 בדיקות: מחושב על שבוע שלם."}[g]+"</p>"+wk);
- return h+fresh(["ספירה חיה: כל 10 דקות","אתמול לפי שעה: גוגל אנליטיקס","אחראי: "+thr("מדידה")])+"</div></section>"}
+ return h+fresh(["ספירה חיה: כל 10 דקות","אתמול לפי שעה: גוגל אנליטיקס, והשעה הנוכחית היא הערכה","אחראי: "+thr("מדידה")])+"</div></section>"}
 // a station over 28 days: its number, the four weeks inside the month, and its parts (a part counted only by the week says so)
 function stMonth(C,g){const s=QS[g],t=tmo(C,s.key),a=t?w4(C,g):null,r0=M(C,s.key),wk='<p class="d-none"><a class="more" href="'+href({w:"week"})+'" data-w="week">לראות את השבוע ‹</a></p>';
  // a number that has no 28-day count says which days it does stand for
