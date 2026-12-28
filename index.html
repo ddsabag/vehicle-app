@@ -3388,7 +3388,7 @@ async function loadFuel(){
     if (changed && current && !inCompare) { current.cost = costs(current); renderResult(); }
   } catch {}
 }
-const FEE_TABLE = {                // private car licence fee by price group, from 1 April 2026 (₪, before the 135 ₪ broadcast levy)
+const FEE_TABLE = {                // licence fee of a private car, and of a commercial one of up to 3,500 kg, by price group, from 1 April 2026 (₪, before the 135 ₪ broadcast levy)
   1:[1266,1109,972,849], 2:[1610,1404,1230,1076], 3:[1941,1698,1487,1297], 4:[2315,1968,1674,1422],
   5:[2651,2184,1802,1490], 6:[3764,2823,2117,1585], 7:[5364,3753,2627,1840],
 };
@@ -3486,7 +3486,9 @@ function costs(D){
     c.fuelYear = c.kwhYear * c.elecPrice;
   }
   const grp = num(D.w.kvuzat_agra_cd), year = num(D.v.shnat_yitzur);
-  if (FEE_TABLE[grp] && !isNaN(year) && !D.pubUse && String(D.v.sug_degem || "P").toUpperCase() === "P") {   // the table is the private car's: a taxi's fee is another one
+  // the ministry's table is one for private cars and for commercial ones of up to 3,500 kg, as every one in the active register is (data, 28.12.2026: 176,349
+  // vans and pickups had no fee here); a taxi's fee, and a heavier van's, is another one
+  if (FEE_TABLE[grp] && !isNaN(year) && !D.pubUse && (String(D.v.sug_degem || "P").toUpperCase() === "P" || isM(D) && !(num(D.w.mishkal_kolel) > 3500))) {
     c.feeGroup = grp; c.fee = FEE_TABLE[grp][feeCol(year, feeYear(D))] + 135;
   }
   if (D.price && posN(D.price.mehir) && !isNaN(year)) {

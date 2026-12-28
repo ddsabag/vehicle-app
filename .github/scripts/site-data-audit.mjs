@@ -132,6 +132,7 @@ const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a
 // its double spaces (54 of 3,549) keeps its last word and gets the "…" too (CUT2: from the release that has it)
 const STL_ONE = html.includes("new Set(SETTLEMENTS.filter(");   // the page counts the class actions, not our entries (two of them stand in two entries)
 const CUT2 = html.includes('if (all.length < 119) return recAbbr(s) + "…";');
+const FEE_M = html.includes("isM(D) && !(num(D.w.mishkal_kolel) > 3500)");   // the licence fee of a commercial car stands on the page too
 function recR(x) {
   let t = sp(x); const full = t.length >= 119, near = CUT2 && !full && String(x ?? "").length >= 118;
   if (t.includes(SUBC)) t = sp(t.split(SUBC).join(" "));
@@ -1752,9 +1753,9 @@ function compare(c, X, P) {
     const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
     oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
-  // licence fee: the model row's fee group, private cars only
+  // licence fee: the model row's fee group, private cars and (FEE_M: a page from 28.12.2026) commercial ones of up to 3,500 kg
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
-    const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
+    const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), type = String(R.sug_degem || "P").toUpperCase(), priv = type === "P" || FEE_M && type === "M" && !W0.some(w => N(w.mishkal_kolel) > 3500);
     // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January; what counts is the renewal date written in the licence (Traffic
     // Regulations, 272(a); 28.12.2026), so a licence that ends next year is priced by next year's columns, and one that ended last year, paid late, by last year's (272(b): the
     // higher of the two)
