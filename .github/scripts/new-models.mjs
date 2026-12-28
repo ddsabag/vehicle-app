@@ -10,7 +10,7 @@ const DELIV = "602ac32d-19c0-4b41-88e0-e3ce8a7e80b7", COUNTS = "5e87a7a1-2f6f-41
 const PAGE = 30000, MIN_UNITS = 25, FIRST_MONTH = "202201";
 const ORD = ["הראשון", "השני", "השלישי", "הרביעי"];
 
-async function call(id, params, tries = 4) {
+async function call(id, params, tries = 7) {   // about a minute of patience: one read of a hundred that gives up costs the whole article (28.12.2026, the second quarter of a run)
   for (let i = 0; i < tries; i++) {
     try { const r = await fetch(API + "?" + new URLSearchParams({ resource_id: id, ...params }), { signal: AbortSignal.timeout(90000) }); const j = await r.json(); if (j.success) return j.result; } catch {}
     await new Promise(r => setTimeout(r, 2000 * (i + 1)));
@@ -114,6 +114,22 @@ export function knownIn(stats) {
 const LARGE = [[/^כלמוביל/, "כלמוביל"], [/^טל ?- ?קאר/, "טל קאר"], [/^חברת המזרח/, "חברת המזרח"]];
 export const company = s => { const n = String(s || "").replace(/\s+/g, " ").trim(), l = LARGE.find(x => x[0].test(n)); return l ? l[1] : (n.match(/^(.+?),? \(?בע["״'׳]{0,2}(?:מ\)?\.?)?$/) || ["", ""])[1].trim(); };
 
+// the versions and the importers of a car, out of a row for every type code that was delivered in the quarter: {n, trim, hp, drive, price, importer}. A few cars of the same name that were
+// brought one by one stand among them, with the trims and the prices of another market: an importer of less than a tenth of the quarter's cars is left out (28.12.2026: the PALISADE
+// HYBRID came from its importer in two trims, and in the register in five). Two writings of one company are one, and a type that the catalogue does not hold yet has nothing to show
+export function versions(codes) {
+  const who = c => company(c.importer) || c.importer, by = new Map(), total = codes.reduce((t, c) => t + c.n, 0), trims = new Map(); for (const c of codes) by.set(who(c), (by.get(who(c)) || 0) + c.n);
+  const main = [...by].filter(x => x[1] * 10 >= total).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  for (const c of codes) {
+    if ((main.length && !main.includes(who(c))) || (!c.trim && !c.price && !c.hp)) continue;
+    const name = c.trim || "ללא שם", e = trims.get(name) || trims.set(name, { name, lo: Infinity, hi: 0, hp: 0, drive: "" }).get(name);
+    if (c.price) { e.lo = Math.min(e.lo, c.price); e.hi = Math.max(e.hi, c.price); }
+    e.hp = Math.max(e.hp, c.hp); e.drive ||= c.drive;
+  }
+  const firms = new Set(codes.map(c => company(c.importer)).filter(Boolean));
+  return { importers: main.filter(x => firms.has(x)), trims: [...trims.values()].sort((a, b) => (a.lo === Infinity) - (b.lo === Infinity) || a.lo - b.lo) };
+}
+
 export async function newModels(quarterArg) {
   const brand = {};
   await scan(COUNTS, { fields: "tozeret_cd,tozar" }, rows => { for (const r of rows) if (r.tozar) brand[r.tozeret_cd] = String(r.tozar).trim(); });
@@ -141,23 +157,19 @@ export async function newModels(quarterArg) {
   let prev = null;
   if (pm[0] >= "202207") { const pf = detect(cars, pm, known); prev = { label: `הרבעון ${ORD[pQ - 1]} של ${pY}`, fresh: pf.filter(m => !m.versionOf).length, vers: pf.filter(m => m.versionOf).length }; }
   for (const m of found) {
-    const byTrim = new Map(), importers = new Set();
+    const codes = [];
     for (const [code, mo] of Object.entries(m.codes)) {
-      if (!qm.some(k => mo[k] > 0)) continue;   // the versions that were delivered in this quarter
+      const n = sum(mo, qm); if (!(n > 0)) continue;   // the versions that were delivered in this quarter
       const [t, g] = code.split("|"), flt = JSON.stringify({ tozeret_cd: t, degem_cd: g });
       const [w, p] = await Promise.all([call(WLTP, { filters: flt, limit: "10", sort: "shnat_yitzur desc" }), call(PRICE, { filters: flt, limit: "10", sort: "shnat_yitzur desc" })]);
       // one code can be a private and a commercial model (sug_degem P/M), each with its own trim name and price (893 code-years in 10/2026, the
-      // catalogue fix of 20.10): the deliveries above are private cars, so the newest private row, else the newest row
-      const priv = rs => rs.find(r => String(r.sug_degem ?? "").trim().toUpperCase() === "P") || rs[0] || {};
-      const x = priv(w.records), pr = priv(p.records), price = Number(pr.mehir) || 0, imp = company(pr.shem_yevuan); if (imp) importers.add(imp);
-      const  tn = fixTrim(cleanTrim(x.ramat_gimur), m.name) || "ללא שם";
-      const e = byTrim.get(tn) || { name: tn, lo: Infinity, hi: 0, hp: 0, drive: "" };
-      if (price) { e.lo = Math.min(e.lo, price); e.hi = Math.max(e.hi, price); }
-      e.hp = Math.max(e.hp, Number(x.koah_sus) || 0); e.drive ||= driveLabel(x.technologiat_hanaa_nm, x.delek_nm);
-      byTrim.set(tn, e);
+      // catalogue fix of 20.10): the deliveries above are private cars, so the newest private row, else the newest row; and of the model years that were on sale in the
+      // quarter: in December the list holds next year's price already
+      const priv = rs => { const l = rs.filter(r => Number(r.shnat_yitzur) <= Y), of = l.length ? l : rs; return of.find(r => String(r.sug_degem ?? "").trim().toUpperCase() === "P") || of[0] || {}; };
+      const x = priv(w.records), pr = priv(p.records);
+      codes.push({ n, trim: fixTrim(cleanTrim(x.ramat_gimur), m.name), hp: Number(x.koah_sus) || 0, drive: driveLabel(x.technologiat_hanaa_nm, x.delek_nm), price: Number(pr.mehir) || 0, importer: String(pr.shem_yevuan || "").replace(/\s+/g, " ").trim() });
     }
-    m.importers = [...importers];
-    m.trims = [...byTrim.values()].sort((a, b) => (a.lo === Infinity) - (b.lo === Infinity) || a.lo - b.lo);
+    Object.assign(m, versions(codes));
   }
   found.sort((a, b) => b.units - a.units);
   return { Y, Q, closed: true, latest, label: `הרבעון ${ORD[Q - 1]} של ${Y}`, slug: `newmodels-${Y}-q${Q}`, months: qm, prev, models: found };
@@ -187,6 +199,10 @@ if (process.argv.includes("--selftest")) {
   want(Q4, []); want(Q2, []);
   const co = ["דלק מוטורס בע\"מ", "אלבר ציי רכב (ר.צ.) בע'מ", "קרסו מוטורס בעמ", "יוניברסל מוטורס ישראל בע״מ.", "מאיר חברה למכוניות ומשאיות בע\"", "כלמוביל  יונדאי", "טל - קאר", "ישראל ישראלי", "ישראל בעז", "", null, "בע\"מ"].map(company).join("|");
   ok(co === "דלק מוטורס|אלבר ציי רכב (ר.צ.)|קרסו מוטורס|יוניברסל מוטורס ישראל|מאיר חברה למכוניות ומשאיות|כלמוביל|טל קאר|||||", "only a company is named: " + co);
+  const C = (n, trim, price, importer, hp = 329) => ({ n, trim, hp, drive: "היברידי", price, importer }), V = versions([C(30, "EXCELLENCE", 356890, "כלמוביל יונדאי"), C(20, "EXCELLENCE", 349990, "כלמוביל יונדאי"), C(3, "LUXURY", 440000, "ישראל ישראלי", 258), C(24, "CALLIGRAPHY", 0, "כלמוביל יונדאי")]);
+  ok(JSON.stringify(V) === JSON.stringify({ importers: ["כלמוביל"], trims: [{ name: "EXCELLENCE", lo: 349990, hi: 356890, hp: 329, drive: "היברידי" }, { name: "CALLIGRAPHY", lo: Infinity, hi: 0, hp: 329, drive: "היברידי" }] }), "the importer's own versions: " + JSON.stringify(V));
+  { const two = versions([C(10, "A", 100, "ישראל ישראלי"), C(12, "B", 90, "דלק מוטורס בע\"מ"), C(9, "C", 120, "")]); ok(two.importers.join() === "דלק מוטורס" && two.trims.map(t => t.name).join() === "B,A,C", "a private person's cars are shown and the name is not: " + JSON.stringify(two)); }
+  { const two = versions([C(50, "A", 100, "דלק מוטורס בע\"מ"), C(4, "B", 90, "דלק מוטורס בע'מ"), C(20, "", 0, "", 0), C(9, "", 120, "דלק מוטורס")]); ok(two.importers.join() === "דלק מוטורס" && two.trims.map(t => t.name).join() === "B,A,ללא שם", "two writings of one importer, and a type with no row in the catalogue: " + JSON.stringify(two)); }
   ok(fixTrim("ERRAMAR 1.5", "TERRAMAR") === "TERRAMAR 1.5" && fixTrim("TERRAMA 204", "TERRAMAR") === "TERRAMAR 204" && fixTrim("VIBE", "ORA 5 SUV") === "VIBE", "truncated trim");
   ok(tokens("JAECOO7 PHEV").join(" ") === "JAECOO 7 PHEV", "letter-digit split");
   ok(quarterOf("202609") === "2026Q3" && quarterOf("202601") === "2026Q1", "quarterOf");
