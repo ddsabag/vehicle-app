@@ -100,9 +100,10 @@ if (TYPE === "recalls") {
   const fresh = NM.models.filter(m => !m.versionOf), vers = NM.models.filter(m => m.versionOf);
   if (!fresh.length && !vers.length) { console.error("no new models in the quarter"); process.exit(2); }
   const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => pretty(called(m.brand, m.name)), same = m => tokens(m.versionOf).join() === tokens(m.name).join();
-  const price = t => t.lo === Infinity ? "טרם פורסם במחירון" : t.lo === t.hi ? `${fmt(t.lo)} ש"ח` : `${fmt(t.lo)} עד ${fmt(t.hi)} ש"ח`;
+  // a number and its unit stay on one line of a narrow table (\u00a0), and two names in Latin letters that follow each other keep their order in a Hebrew sentence (\u200f)
+  const price = t => t.lo === Infinity ? "טרם פורסם במחירון" : t.lo === t.hi ? `${fmt(t.lo)}\u00a0ש"ח` : `${fmt(t.lo)} עד ${fmt(t.hi)}\u00a0ש"ח`, names = l => l.map(nm).join(",\u200f ");
   // the register's power of a plug-in is the petrol engine's alone in one car and of both motors in another (the SPORTAGE PHEV: 180 in 2022, 288 in 2026), and it does not say which
-  const eng = t => [String(t.drive || "").replace("פלאג-אין היברידי", "פלאג-אין"), t.hp ? `${t.hp} כ"ס` : ""].filter(Boolean).join(", ") || "-";
+  const eng = t => [String(t.drive || "").replace("פלאג-אין היברידי", "פלאג-אין"), t.hp ? `${t.hp}\u00a0כ"ס` : ""].filter(Boolean).join(", ") || "-";
   // up to ten in words, and a count of none is left out ("ו-0 גרסאות חדשות")
   const NUM_F = ["", "אחת", "שתי", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע", "עשר"], fem = n => NUM_F[n] || String(n), masc = n => n === 2 ? "שני" : NUM_M[n] || String(n);
   const nTr = n => n === 1 ? "ברמת גימור אחת" : `${pre("ב", fem(n))} רמות גימור`;
@@ -123,7 +124,7 @@ if (TYPE === "recalls") {
   intro = `ברשימה דגמים שברבעון הזה נמסרו מהם לפחות 25 רכבים, בפעם הראשונה מאז 2022. דגם ותיק שנמסר במספרים קטנים לא נכלל. לכל דגם מוצגות רמות הגימור שנמסרו, המנוע ומחיר המחירון, לפי מאגרי משרד התחבורה.`;
   listTitle = ""; listHtml = (fresh.length ? `<h2>דגמים חדשים</h2>${fresh.map(card).join("")}` : "") + (vers.length ? `<h2>גרסאות חדשות של דגמים מוכרים</h2>${vers.map(card).join("")}` : "");
   sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>" + (NM.models.some(m => m.trims.some(t => /פלאג-אין/.test(t.drive || "") && t.hp)) ? "<p>ברכבי פלאג-אין ההספק הרשום הוא לפעמים של מנוע הבנזין לבדו, ולפעמים של מנוע הבנזין והמנוע החשמלי יחד.</p>" : "") + (NM.models.some(m => m.left) ? "<p>יבואן שהביא פחות מעשירית מהרכבים של דגם ברבעון לא מוצג, וגם לא רמות הגימור שלו.</p>" : "")], ["לפני קנייה", `<p>את המחיר בפועל בודקים מול היבואנית או הסוכנות, ואת הרכב עצמו לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
-  faq = [[`אילו דגמים חדשים נכנסו לשוק ברבעון ${qtxt}?`, (fresh.length ? fresh.map(nm).join(", ") : "אף דגם חדש לגמרי עם לפחות 25 מסירות") + (vers.length ? `. בנוסף גרסאות חדשות של דגמים מוכרים: ${vers.map(nm).join(", ")}.` : ".")], ["מה זה מחיר מחירון?", "המחיר שהיבואנית הצהירה עליו למשרד התחבורה. מחיר העסקה בפועל יכול להיות שונה."]];
+  faq = [[`אילו דגמים חדשים נכנסו לשוק ברבעון ${qtxt}?`, (fresh.length ? names(fresh) : "אף דגם חדש לגמרי עם לפחות 25 מסירות") + (vers.length ? `. בנוסף גרסאות חדשות של דגמים מוכרים: ${names(vers)}.` : ".")], ["מה זה מחיר מחירון?", "המחיר שהיבואנית הצהירה עליו למשרד התחבורה. מחיר העסקה בפועל יכול להיות שונה."]];
 } else {
   rows = offTop(S.models);
   const low = big.filter(m => m.offRel !== null && m.late && m.late.rate < 1).sort((a, b) => a.offRel - b.offRel)[0];
