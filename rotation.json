@@ -1,0 +1,193 @@
+{
+ "pillars": [
+  "Trust & Safety",
+  "Efficiency/compare",
+  "Community"
+ ],
+ "order": [
+  "Trust & Safety",
+  "Efficiency/compare",
+  "Community"
+ ],
+ "cursor": 1,
+ "dealer_angles": [
+  "buyer post: מה בודקים מהבית לפני שנפגשים (המספר בלוחית + שלב 1 בלשונית הקנייה: שעבוד, עבר ביטוחי, רכב גנוב; בגלוי: מה לוחית לא רואה)",
+  "buyer post: השאלות למוכר שהמספר כבר עונה עליהן (ידיים, סוג בעלות, ק\"מ בטסט האחרון, ריקול פתוח)",
+  "buyer post: לפני שמעבירים כסף (רשימת 'לפני התשלום': טסט בתוקף, ריקול שטופל, שעבוד; תמיד 'ייתכן')",
+  "buyer post: המחיר המבוקש מול הטווח המשוער (הערכה), ומה לשקלל במחיר"
+ ],
+ "dealer_angle_cursor": 3,
+ "last_kit": 11,
+ "requested": [],
+ "audience_rule": {
+  "line": "בודקים לפני שנפגשים",
+  "buyer_pains": [
+   {
+    "id": "seller_q",
+    "feature": "רשימת 'מה לשאול את המוכר על הרכב הזה' בלשונית הקנייה"
+   },
+   {
+    "id": "story_data",
+    "feature": "היסטוריית בעלויות וסוג בעלות, שינויים רשומים, מצב הרכב"
+   },
+   {
+    "id": "km_test",
+    "feature": "הק\"מ שנרשם בטסט האחרון"
+   },
+   {
+    "id": "price_range",
+    "feature": "המחיר המבוקש מול הטווח המשוער (הערכה), שלב 'מה לשקלל במחיר'"
+   },
+   {
+    "id": "home_checks",
+    "feature": "שלב 1 בלשונית הקנייה: קישורים לבדיקת שעבוד, עבר ביטוחי ורכב גנוב"
+   },
+   {
+    "id": "ev_battery",
+    "feature": "שאלות על אחריות הסוללה ברשימת השאלות, שלב 'בדיקה במכון'"
+   },
+   {
+    "id": "compare_two",
+    "feature": "השוואה של שני רכבים לפי מספר, בלי דירוג"
+   },
+   {
+    "id": "before_pay",
+    "feature": "רשימת 'לפני התשלום' בלשונית הקנייה"
+   }
+  ]
+ },
+ "history": [
+  {
+   "kit": 1,
+   "date": "2026-10-16",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "נגמר עידן הניחושים"
+   },
+   "dealer": {
+    "pillar": "B2B utility",
+    "title": "כל המלאי. טבלה אחת."
+   }
+  },
+  {
+   "kit": 2,
+   "date": "2026-10-22",
+   "reel": {
+    "pillar": "Efficiency/compare",
+    "title": "שורה אחת (בודקים לפני שנפגשים)"
+   },
+   "dealer": {
+    "pillar": "B2B utility",
+    "title": "מה נמסר בספטמבר"
+   }
+  },
+  {
+   "kit": 3,
+   "date": "2026-11-01",
+   "reel": {
+    "pillar": "Community",
+    "title": "הקונה שואל"
+   },
+   "dealer": {
+    "pillar": "B2B utility",
+    "title": "הקונה שואל. הדוח כבר ענה."
+   }
+  },
+  {
+   "kit": 4,
+   "date": "2026-11-05",
+   "reel": {
+    "pillar": "B2B utility",
+    "title": "מי עוקב אחרי הטסט?"
+   },
+   "dealer": {
+    "pillar": "B2B utility",
+    "title": "מה דורש טיפול במגרש? טבלה אחת."
+   }
+  },
+  {
+   "kit": 5,
+   "date": "2026-11-07",
+   "pain_id": "seller_q",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "רגע לפני שכותבים למוכר"
+   },
+   "dealer": {
+    "title": "מה לוחית לא רואה, ואיפה בודקים מהבית"
+   }
+  },
+  {
+   "kit": 6,
+   "date": "2026-11-12",
+   "pain_id": "story_data",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "יש לדגם הזה הסדר פשרה?"
+   },
+   "dealer": {
+    "title": "מה כבר רשום, ומה נשאר לשאול"
+   }
+  },
+  {
+   "kit": 7,
+   "date": "2026-11-19",
+   "pain_id": "km_test",
+   "reel": {
+    "pillar": "Community",
+    "title": "כמה ק\"מ יש עליו?"
+   },
+   "dealer": {
+    "title": "מה מסדירים לפני התשלום"
+   }
+  },
+  {
+   "kit": 8,
+   "date": "2026-11-26",
+   "pain_id": "price_range",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "המחיר במודעה הגיוני?"
+   },
+   "dealer": {
+    "title": "המחיר במודעה מול הטווח המשוער"
+   }
+  },
+  {
+   "kit": 9,
+   "date": "2026-12-03",
+   "pain_id": "home_checks",
+   "reel": {
+    "pillar": "Efficiency/compare",
+    "title": "מה שלא רואים ברכב"
+   },
+   "dealer": {
+    "title": "לפני שנוסעים: מה בודקים, ואיפה"
+   }
+  },
+  {
+   "kit": 10,
+   "date": "2026-12-10",
+   "pain_id": "km_test",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "הק\"מ בטסט"
+   },
+   "dealer": {
+    "title": "המודעה מספרת. המספר משלים."
+   }
+  },
+  {
+   "kit": 11,
+   "date": "2026-12-17",
+   "pain_id": "before_pay",
+   "reel": {
+    "pillar": "Trust & Safety",
+    "title": "הסדרי פשרה"
+   },
+   "dealer": {
+    "title": "אפשר להעביר בעלות? בודקים לפני שמשלמים"
+   }
+  }
+ ]
+}
