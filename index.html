@@ -511,6 +511,8 @@ body .tabs button[role=tab]:focus-visible{outline:none}body .tabs button[role=ta
 .bchips button{display:grid;justify-items:center;align-content:start;gap:4px;min-height:58px;padding:7px 2px;min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--muted);font:inherit;font-size:.8125rem;font-weight:500;line-height:1.2;text-align:center}
 .bchips .bn{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--fg);font-size:.8125rem}.bchips .bn .i{width:14px;height:14px}
 .bchips button[aria-pressed=true]{border-color:var(--t-green);color:var(--fg);background:var(--t-green-bg)}.bchips button[aria-pressed=true] .bn{background:var(--bn-on,var(--t-green));color:var(--card)}
+.bchips button .bn.ask{background:var(--ty);color:var(--warn)}
+#bask:not(:empty){margin:0 0 12px}
 .cf-cta.bought{margin:14px 0 4px}.bstage-h{margin:0 0 10px;font-size:1rem}
 
 .dtab .g{color:var(--ok)}.dtab .w{color:var(--warn)}.dtab .r{color:var(--bad)}.dtab td.g,.dtab td.w,.dtab td.r{font-weight:500}
@@ -1305,6 +1307,8 @@ ul.bq{list-style:disc}
 .bl-n .i{width:18px;height:18px;stroke-width:2}
 .bl-row.cur .bl-n{background:var(--k);color:var(--bg)}
 .bl-n.done,.bl-row.cur .bl-n.done{background:var(--ok);color:var(--bg)}
+.bl-n.ask,.bl-row.cur .bl-n.ask{background:var(--ty);color:var(--warn)}
+.bl-row small.ask{color:var(--warn)}
 .bstage{display:grid;gap:24px;min-width:0;padding:6px 0 18px}
 .bstage[hidden]{display:none}
 .bl-ask p{margin:0 0 12px;font-size:.875rem;line-height:1.45;color:var(--muted)}
@@ -1820,7 +1824,7 @@ html.big .id-top>div,html.big .id-top .id-cmp{flex:1 0 100%}html.big .id-top .id
 .cmp-sec h3 button[aria-expanded=true]{font-weight:500}.cmp-sec h3 button[aria-expanded=true] svg.i:last-child{transform:rotate(180deg)}
 .cmp-sec>.note{margin:0 0 12px}.cmp-sec .cmp-tb{padding-bottom:10px}.cmp-sec .cmp-r{box-shadow:inset 0 1px 0 var(--line)}.cmp-sec .cmp-eh{padding:14px 0 0}.cmp-sec .cmp-eh .cmp-k{margin:0;font-size:.875rem;font-weight:500;color:var(--fg)}.cmp-sec .cmp-eh+.cmp-r{box-shadow:none}
 .cmp-end{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}.cmp-end .link-btn{flex:1 1 auto;justify-content:center;min-height:50px;margin:0;padding-inline:14px;white-space:nowrap}
-.cmp-solo{margin-top:16px}
+.cmp-solo,.cmp-cut{margin-top:16px}
 /* two cars on a phone: «value, name, value», and the bars meet in the middle */
 html:not(.big) .ax .cmp-st .cmp-r{grid-template-columns:minmax(min-content,1fr) minmax(0,auto) minmax(min-content,1fr);column-gap:10px;align-items:baseline}
 html:not(.big) .ax .cmp-st .cmp-k{grid-column:2;grid-row:1;margin:0;text-align:center;line-height:1.3}
@@ -6098,7 +6102,7 @@ function fileNext(D, info, n, est){
   const renew = main => `<button type="button" class="link-btn${main ? " bl-main" : ""}" data-url="${RENEW_URL}">${ico("ext")}חידוש באתר משרד התחבורה</button>`;
   if (L && L.k === "ok") {
     const open = L.days <= 60, from = new Date(L.ex), nm = L.none ? "רישיון" : "טסט", on = covers("test", licNm(L), pushCoversTest(D), L.days); from.setDate(from.getDate() - 60);
-    row(L.ex.getTime(), open ? "warn" : "ok", nm, `עד ${L.date}. ${open ? `אפשר כבר לחדש: ${RENEW_BY(L)}.${recallStops(D) ? D.recalls.length > 1 ? " לפני כן מתקנים את הריקולים הפתוחים, כי הם יכולים לחסום את החידוש." : " לפני כן מתקנים את הריקול הפתוח, כי הוא יכול לחסום את החידוש." : ""}` : `אפשר לחדש החל מ-${fmtDate(ymdOf(from))}.`}`,
+    row(L.ex.getTime(), open ? "warn" : "ok", nm, `עד ${L.date}. ${open ? `אפשר כבר לחדש: ${RENEW_BY(L)}.${oldTest(D, L)}${recallStops(D) ? D.recalls.length > 1 ? " לפני כן מתקנים את הריקולים הפתוחים, כי הם יכולים לחסום את החידוש." : " לפני כן מתקנים את הריקול הפתוח, כי הוא יכול לחסום את החידוש." : ""}` : `אפשר לחדש החל מ-${fmtDate(ymdOf(from))}.`}`,
       open ? stw("y", inWord(L.days)) : stw("g", "בתוקף"), (open ? renew() : "") + (on || asks || !calDate(D) ? "" : calendarBtn(D, "tl")));
   } else if (L) row(L.ex.getTime(), L.k === "bad" ? "bad" : "warn", L.none ? "רישיון" : "טסט", esc(licNote(L).text), L.k === "bad" ? stw("r", "פג") : stw("y", "לא ברור"), renew(L.k === "bad"));
   else if (!D.isCancelled && !docs.some(x => ["רישיון רכב", "טסט"].includes(x.cat))) go(never, "info", "טסט", "אין תאריך במאגר של משרד התחבורה. אפשר לצרף את הרישיון, והתאריך שלו יופיע כאן.", "", `data-cf="lic"`, PLUS);
@@ -6843,12 +6847,22 @@ const BUY = {
 };
 const stageDone = (s, done) => s.steps.every(n => done.includes(n));
 function buyStage(D){
-  const done = BUY.done(buyId(D)), auto = (BUY_STAGES.find(s => !stageDone(s, done)) || BUY_STAGES[3]).n;
+  // the first stage left to do after the last one that is done, and one left open before it only when nothing waits ahead: whoever started beside the car and marked that stage was sent
+  // back to what is done before the meeting (28.12.2026)
+  const done = BUY.done(buyId(D)), open = BUY_STAGES.filter(s => !stageDone(s, done)), last = Math.max(0, ...BUY_STAGES.filter(s => stageDone(s, done)).map(s => s.n)), auto = (open.find(s => s.n > last) || open[0] || BUY_STAGES[3]).n;
   return {n: BUY.pick[buyId(D)] || auto, auto, done};
+}
+/* What the buyer found beside the car that does not agree with the registers. The stage that holds it keeps an amber mark and says why in one line, marked as done or not: under a green
+   tick the two strongest warnings of this tab folded away, and no other stage spoke of them (a second first-time reader, 28.12.2026) */
+const MATCH_NM = {vin: "מספר השלדה", color: "הצבע", fuel: "הדלק"};
+function stageAsk(D, n){
+  if (n !== 2 || D.kind === "model" || !D.plate) return "";
+  const i = BUY.input(buyId(D)), m = i.match || {}, no = matchRows(D).filter(([id]) => m[id] === 0).map(([id]) => MATCH_NM[id]), j = i.km && !isTrailer(D) ? kmJudge(D, i.km) : null;
+  return [no.length ? `${heList(no)} לא ${no.length > 1 ? "מתאימים" : "מתאים"} לרישום` : "", j && j.base && j.km < j.base ? "הק״מ בלוח נמוך מזה שבטסט" : ""].filter(Boolean).join(", ו");
 }
 function stageChips(D, st){
   if (reportBuild) return "";
-  return `<div class="bchips" role="group" aria-label="שלבי הקנייה">${BUY_STAGES.map(s => `<button type="button" data-bstage="${s.n}" aria-pressed="${s.n === st.n}"><span class="bn">${stageDone(s, st.done) ? ico("check") : s.n}</span>${s.t}</button>`).join("")}</div>`;
+  return `<div class="bchips" role="group" aria-label="שלבי הקנייה">${BUY_STAGES.map(s => `<button type="button" data-bstage="${s.n}" aria-pressed="${s.n === st.n}"><span class="bn${stageAsk(D, s.n) ? " ask" : ""}">${stageDone(s, st.done) ? ico(stageAsk(D, s.n) ? "alert" : "check") : s.n}</span>${s.t}${stageAsk(D, s.n) ? `<span class="sr-only">, ${stageAsk(D, s.n)}</span>` : ""}</button>`).join("")}</div><div id="bask">${stageAskLine(D)}</div>`;
 }
 /* "אפשר להעביר בעלות?": a row for each thing that can stop the transfer on the day, from what the registers show (spec 3.5 ב). It never says the
    transfer will go through: a lien, partners and heirs are seen only at the pledges registrar or the licensing office, so they are always rows of
@@ -6864,7 +6878,10 @@ function transferCheck(D, pub){
   // a car in the inactive registers is settled before the test is (deep audit 12/2026: "one thing to settle", the test, on an inactive car)
   if (D.primary && /^inactive/.test(D.primary.key)) add("bad", "הרכב רשום כלא פעיל. לא משלמים לפני שהרכב חוזר למעמד פעיל במשרד הרישוי ועובר טסט.", {id: "inactive"});
   const L = licOf(D);
-  if (L) add(L.k === "ok" ? "ok" : L.k === "bad" ? "bad" : "warn", L.k === "ok" ? licLine(L) : L.k === "bad" ? L.none ? `הרישיון פג ב-${L.date}. מחדשים אותו לפני העסקה${L.fee ? " (אגרה, בלי טסט)" : L.why ? " (עם הטסט הראשון)" : ""}: בלי רישיון בתוקף אין העברה באינטרנט.` : `הטסט פג ב-${L.date}. העברה באינטרנט לא אפשרית עם טסט שאינו בתוקף. מסדירים טסט לפני העסקה.`
+  // a deal is closed days or weeks after the check: a licence that ends by then is renewed first. Within a week it is a thing to settle, within a month a word (28.12.2026: «לא נמצא חסם» in
+  // green, and the test ended the next day)
+  if (L && L.k === "ok" && L.days <= 30) add(L.days <= 7 ? "warn" : "unk", `${licLine(L)} (${L.days < 2 ? daysWord(L.days) : "בעוד " + daysWord(L.days)}). אם ההעברה תהיה אחרי התאריך הזה, מחדשים קודם: בלי ${L.none ? "רישיון" : "טסט"} בתוקף אין העברה באינטרנט.`, {id: "test", note: 1});
+  else if (L) add(L.k === "ok" ? "ok" : L.k === "bad" ? "bad" : "warn", L.k === "ok" ? licLine(L) : L.k === "bad" ? L.none ? `הרישיון פג ב-${L.date}. מחדשים אותו לפני העסקה${L.fee ? " (אגרה, בלי טסט)" : L.why ? " (עם הטסט הראשון)" : ""}: בלי רישיון בתוקף אין העברה באינטרנט.` : `הטסט פג ב-${L.date}. העברה באינטרנט לא אפשרית עם טסט שאינו בתוקף. מסדירים טסט לפני העסקה.`
     : `${licLine(L)}. בודקים ש${licNm(L)} בתוקף לפני העסקה: בלי ${L.none ? "רישיון" : "טסט"} בתוקף אין העברה באינטרנט.`, {id: "test"});
   // of its kind only where the register keeps no dates at all; a car that is not active has it said above that a test comes first
   else add("unk", `תוקף הטסט לא מופיע במאגר ל${noTestFor(D) && !noCode(D) ? "סוג הרכב" : "רכב"} הזה.${rows.some(r => r.id === "inactive") ? "" : " בודקים ברישיון הרכב שהטסט בתוקף: בלי טסט בתוקף אין העברה באינטרנט."}`, {id: "test", reg: 1});
@@ -6890,7 +6907,7 @@ function transferCheck(D, pub){
   if (D.pubUse) add("warn", pubOwn(D) ? `הרכב רשום כרכב ציבורי (${D.pubUse}). בודקים במשרד הרישוי מה נדרש להעברת הבעלות ולשימוש שאתם מתכננים, לפני העסקה.`
     : `לפי מאגר הרכב הציבורי, הרכב עדיין רשום כרכב ציבורי (${D.pubUse}). בודקים מול המוכר ובמשרד הרישוי שהרישום הוסב לפרטי, לפני העסקה.`, {id: "public"});
   else if (failed("public")) add("unk", "מאגר הרכב הציבורי לא ענה עכשיו, ולכן רישום ציבורי לא נבדק.", {id: "public", reg: 1});
-  add("unk", "שעבוד לא מופיע במאגרי משרד התחבורה. בודקים ברשם המשכונות, בתשלום סמלי.", {id: "lien", link: ["https://www.gov.il/he/service/pawn_perusal", "lien", "בדיקה ברשם המשכונות"]});
+  add("unk", `שעבוד לא מופיע במאגרי משרד התחבורה. בודקים ברשם המשכונות, בתשלום סמלי, ובשדה ההגבלות שברישיון הרכב.${soldBy(D) ? " כשהמוכר הוא חברה, בודקים גם ברשם החברות." : ""}`, {id: "lien", link: ["https://www.gov.il/he/service/pawn_perusal", "lien", "בדיקה ברשם המשכונות"]});
   add("unk", "כשהרכב רשום על כמה בעלים, כל השותפים חותמים על ייפוי כוח לפני ההעברה. שואלים את המוכר ובודקים ברישיון הרכב.", {id: "partners"});
   if (!soldBy(D)) add("unk", "אם הבעלים נפטר, צריך לרשום קודם את היורשים.", {id: "heirs", late: 1});
   return rows;
@@ -7061,6 +7078,7 @@ document.addEventListener("submit", ev => {
   const D = current, km = Number(digits($("#kmIn").value)) || null;
   BUY.keep(buyId(D), {km});
   const j = kmJudge(D, km), el = $("#kmRes"); if (el) el.innerHTML = km ? kmResult(D, km) : `<p class="note">מקלידים את הק״מ שמראה לוח המחוונים, למשל 104,300, ואז «בדיקה».</p>`;
+  stageTint(D);
   if (!km) { $("#kmIn").focus(); return; }
   if (j) track("km_check", {res: j.res});   // the result only, never the km
 });
@@ -7072,6 +7090,7 @@ document.addEventListener("click", ev => {
   // only what changed: the buttons stay where they are, with the focus, and a screen reader is told the sentence (a box drawn anew with its text is not read)
   for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(m[id] === +x.dataset.v));
   const el = $("#mtRes"), t = matchSay(matchRows(D), m); if (el && !el.innerHTML !== !t) el.innerHTML = t;
+  stageTint(D);
   track("match_check", {mismatch: Object.values(m).includes(0) ? 1 : 0});
 });
 /* the six steps' titles and bodies; print draws them for paper (the checklist PDF): links become lines to tick, and the search for a testing
@@ -7085,12 +7104,14 @@ function buySteps(D, print){
   // a trailer has no engine: its coupling, lights, frame, wheels and brakes (deep audit 12/2026: "start the engine and the air conditioner" for a 750 kg trailer)
   const trailer = isTrailer(D);
   const port = "בדקו את שקע הטעינה ואת כבל הטעינה שמגיע עם הרכב, ואם אפשר, חברו לטעינה ובדקו שהיא מתחילה.";
+  // the list had no drive in it, and our guide for buyers does (28.12.2026)
+  const drive = ev || noAir ? "בנסיעת מבחן בדקו את הבלמים ושהרכב לא מושך לצד." : "בנסיעת מבחן בדקו את הבלמים, הגה שלא מושך לצד והחלפת הילוכים חלקה.";
   const meet = trailer ? ["חברו את הגרור לרכב גורר ובדקו שהחיבור ננעל היטב, ושיש כבל או שרשרת ביטחון תקינים.", "חברו את התקע החשמלי ובדקו את כל הפנסים: איתות, בלימה, אורות ותאורת לוחית הרישוי.",
       "בדקו את השלדה ואת הדפנות (חלודה, סדקים, ריתוכים), את הצמיגים ואת הגלגלים, ואם יש לגרור בלמים, שהם עובדים."]
     : ev ? [`הפעילו את הרכב${noAir ? "" : " ואת המזגן"}, ובדקו שאין נורות אזהרה בלוח המחוונים, בעיקר של הסוללה ושל מערכת ההנעה.`, port,
-      "השוו את הטווח שמוצג בסוללה מלאה לטווח של הדגם כשהיה חדש, ושאלו אם נבדק מצב הסוללה במרכז שירות."]
+      "השוו את הטווח שמוצג בסוללה מלאה לטווח של הדגם כשהיה חדש, ושאלו אם נבדק מצב הסוללה במרכז שירות.", drive]
     : [`הניעו את הרכב${noAir ? "" : ", הפעילו מזגן"} ותנו לו לעבוד כמה דקות בזמן שאתם בודקים אותו מבחוץ.`, "בדקו בלוח המחוונים שהמנוע מתחמם ושומר על טמפרטורה תקינה.",
-      "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : [])];
+      "חפשו עשן לבן או אפור מהאגזוז, ונזילות מים או שמן תחת המנוע.", ...(plugIn ? [port] : []), drive];
   // with a plate the registers' side of the transfer is checked above it, so the day's step is the order of the day; a model keeps the general list
   const day = plate ? `<ol class="bq"><li>המוכר מתחיל את העברת הבעלות באזור האישי באתר משרד התחבורה, והקונה מאשר אותה.</li><li>משלמים במעמד ההעברה, לא לפני.</li><li>עושים ביטוח חובה לפני שנוסעים.</li><li>ביטול הביטוח של המוכר הוא באחריות המוכר.</li></ol>`
     : `<p class="note">מה לוודא לפני העברת בעלות:</p><ul class="bq"><li>טסט בתוקף.</li><li>ריקול פתוח שטופל.</li><li>הסרת שעבוד או עיקול מול הגורם המשעבד.</li><li>תשלום הפרשי האגרה והסרת הרכב מתג חניה לנכה, כשרשום.</li><li>רישום היורשים, אם הבעלים נפטר.</li></ul>`;
@@ -7098,8 +7119,8 @@ function buySteps(D, print){
     1: ["בבית, לפני שנפגשים", `${lk("https://www.gov.il/he/service/pawn_perusal", "ext", "בדיקת שעבוד, רשם המשכונות", true, "lien")}
        ${lk("https://www.gov.il/apps/police/stolencar/", "ext", "בדיקת רכב גנוב, משטרת ישראל", true, "police")}
        ${print ? `<p class="note">☐ לבקש מהמוכר דוח עבר ביטוחי (רק הבעלים יכול להזמין אותו).</p>` : `<p class="note">דוח עבר ביטוחי (תביעות, אובדן גמור) רק הבעלים יכול להזמין. בקשו מהמוכר להזמין אותו ולשלוח לכם לפני הפגישה.</p>`}`],
-    2: ["המוכר והמסמכים", `<ul class="bq">${{company: "<li>הרכב רשום על חברה. ודאו ששם החברה מופיע ברישיון הרכב העדכני, ובקשו אישור שהמוכר מורשה למכור בשמה.</li>", dealer: "<li>הרכב רשום על סוחר. ודאו ששם הסוחר מופיע ברישיון הרכב העדכני, ושמי שמוכר לכם פועל בשמו.</li>"}[soldBy(D)]
-      || "<li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li>"}<li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
+    2: ["המוכר והמסמכים", `<ul class="bq">${{company: "<li>הרכב רשום על חברה. ודאו ששם החברה מופיע ברישיון הרכב העדכני, ובקשו אישור שהמוכר מורשה למכור בשמה.</li><li>בקשו גם נסח חברה מרשם החברות: שעבודים של חברה נרשמים שם, ולא לפי מספר הרכב.</li>", dealer: "<li>הרכב רשום על סוחר. ודאו ששם הסוחר מופיע ברישיון הרכב העדכני, ושמי שמוכר לכם פועל בשמו.</li><li>כשהסוחר הוא חברה, בקשו גם נסח חברה מרשם החברות: שעבודים של חברה נרשמים שם, ולא לפי מספר הרכב.</li>"}[soldBy(D)]
+      || "<li>ודאו שמי שמציג את הרכב הוא הבעלים החוקי: שמו ומספר תעודת הזהות שלו מופיעים ברישיון הרכב העדכני. אם הוא מיופה כוח, כדאי לדבר גם עם הבעלים.</li><li>במכירה פרטית, מומלץ להיפגש בבית המוכר ובאור יום.</li>"}<li>שעבוד של בנק או עיקול שנרשמו במשרד הרישוי מופיעים ברישיון הרכב, בשדה ההגבלות. בקשו לראות את הרישיון העדכני.</li><li>בעסקה עם סוחר, בקשו בכתב מסמכי רכישה ואחריות.</li></ul>`],
     3: ["בפגישה עם הרכב", `<ul class="bq">${meet.map(t => `<li>${t}</li>`).join("")}</ul>`],
     4: ["בדיקה במכון", print ? `<p class="note">☐ בדיקה במכון בדיקה מורשה, אחרי שהסכמתם על מחיר.</p>` : `<div class="insp"><ul class="bq"><li>קודם מסכמים מחיר עם המוכר, ואז בודקים במכון מורשה.</li><li>מסכמים מראש שתיקונים שיתגלו יורדים מהמחיר, ומי משלם על הבדיקה אם תתגלה תקלה קריטית ${trailer ? "בשלדה, בסרן או בוו החיבור" : `${ev ? "בסוללה, במנוע" : "במנוע, בגיר"} או בשלדה`}.</li></ul>
        ${fdBox(D, "institutes")}<form class="askrow" data-insp><label class="qsec" for="inspCity">מכוני בדיקה לפי עיר</label><input class="inp" id="inspCity" placeholder="למשל חולון" enterkeyhint="search" value="${esc(setting("inspCity", ""))}"><button type="submit" class="link-btn">${ico("search")}חיפוש</button></form>
@@ -7120,6 +7141,11 @@ function stageExtra(D, n, print){
 // the end of the fourth stage: the candidate becomes the owner's car and the tab turns into its file, with the test, recalls and history in it
 // (spec 3.5 ט). The buy marks stay saved and are not shown
 const boughtRow = D => fileOk(D) ? `<div class="cf-cta bought"><span><b>קניתם? מזל טוב.</b> פותחים לרכב תיק: מתי הטסט, ריקולים, וטיפולים, במקום אחד.</span><button type="button" class="link-btn" data-cf="mine" data-from="bought">${ico("car")}קניתי אותו</button></div>` : "";
+const stageAskLine = D => { const t = stageAsk(D, 2); return t ? `<p class="vd warn">${BUY_STAGES[1].t}: ${t}.</p>` : ""; };
+function stageTint(D){
+  const s = BUY_STAGES[1], el = $('#out .bl-row.cur[data-bstage="2"] .bl-n'); if (el) el.outerHTML = stageDot(D, s, stageDone(s, BUY.done(buyId(D))));
+  const c = $("#out .bchips"), l = $("#bask"); if (c && l) { l.remove(); c.outerHTML = stageChips(D, buyStage(D)); }
+}
 function stageCard(D, chips){
   const st = buyStage(D), S = buySteps(D);
   if (!reportBuild && D.plate && !BUY.seen.has("st:" + D.plate)) { BUY.seen.add("st:" + D.plate); track("buy_stage", {stage: st.n, from: "auto"}); }
@@ -7143,7 +7169,7 @@ const stageSub = (D, n) => n === 2 && isTrailer(D) ? "התאמה לרישום ו
 function stepSub(D, n){
   const trailer = isTrailer(D), ev = fuelKind(D) === "ev", moto = !!D.primary && D.primary.key === "moto";
   return {1: "שעבוד, רכב גנוב ודוח עבר ביטוחי", 2: "מי הבעלים, ואיפה נפגשים",
-    3: trailer ? "חיבור, פנסים, שלדה וצמיגים" : ev ? "נורות אזהרה, טעינה וטווח" : moto ? "הנעה, טמפרטורה ואגזוז" : "הנעה, מזגן, טמפרטורה ואגזוז",
+    3: trailer ? "חיבור, פנסים, שלדה וצמיגים" : ev ? "נורות אזהרה, טעינה, טווח ונסיעת מבחן" : moto ? "הנעה, טמפרטורה, אגזוז ונסיעת מבחן" : "הנעה, מזגן, אגזוז ונסיעת מבחן",
     4: "מכון מורשה, אחרי שמסכמים מחיר", 5: trailer ? "צמיגים, טסט ותיקונים" : "מצבר, צמיגים, טסט וטיפולים", 6: "סדר ההעברה, ומשלמים רק במעמדה"}[n];
 }
 // the value, its source and the asking price with its gauge: what the price card held, the value first (a gauge only beside a typed price)
@@ -7210,15 +7236,17 @@ function sellerRow(D){
     <button type="button" class="link-btn bl-main" data-bm="msg" aria-expanded="${m.open}" aria-controls="smsg">${ico("share")}שאלות למוכר בוואטסאפ</button>
     <div class="smsg" id="smsg"${m.open ? "" : " hidden"}>${m.open ? sellerSheet(D) : ""}</div></div>`;
 }
+// a stage's own mark: its number, a tick once it is done, or amber while it holds something to look into (stageAsk). The open stage's follows what is typed and pressed in it (stageTint)
+const stageDot = (D, s, done) => { const ask = stageAsk(D, s.n); return `<span class="bl-n${ask ? " ask" : done ? " done" : ""}" aria-hidden="true">${done ? ico(ask ? "alert" : "check") : s.n}</span>`; };
 // the four stages in one list: the current one open with its steps, the others one row each (a tap opens it: buy_stage from "tap")
 function stageList(D, st){
   const S = buySteps(D), live = !reportBuild;
   if (live && !BUY.seen.has("st:" + D.plate)) { BUY.seen.add("st:" + D.plate); track("buy_stage", {stage: st.n, from: "auto"}); }
   const step = n => { const done = st.done.includes(n), t = STEP_T[n] || S[n][0];
     return `<li class="st${done ? " done" : ""}">${live ? `<button type="button" class="ck" data-ck="${n}" aria-pressed="${done}" aria-label="${t}: ${done ? "בוצע" : "סימון כבוצע"}"></button>` : `<span class="ck${done ? " on" : ""}" aria-hidden="true"></span>`}<details class="bstep"><summary><span class="t"><b>${t}</b><small>${stepSub(D, n)}</small></span>${FND_CHEV}</summary><div class="bs-body">${S[n][1]}</div></details></li>`; };
-  const row = s => { const done = stageDone(s, st.done), n = `<span class="bl-n${done ? " done" : ""}" aria-hidden="true">${done ? ico("check") : s.n}</span>`, say = `<span class="sr-only">שלב ${s.n} מתוך 4${done ? ", בוצע" : ""}: </span>`;
+  const row = s => { const done = stageDone(s, st.done), ask = stageAsk(D, s.n), n = stageDot(D, s, done), say = `<span class="sr-only">שלב ${s.n} מתוך 4${done ? ", בוצע" : ""}${ask ? ", ויש מה לברר" : ""}: </span>`;
     return s.n === st.n ? `<h3 class="bl-row cur" data-bstage="${s.n}" tabindex="-1">${n}<span class="t"><b>${say}${s.t}</b></span></h3>`
-      : `<h3 class="bl-h"><button type="button" class="bl-row" data-bstage="${s.n}" aria-expanded="false">${n}<span class="t"><b>${say}${s.t}</b><small>${stageSub(D, s.n)}</small></span>${FND_CHEV}</button></h3>`; };
+      : `<h3 class="bl-h"><button type="button" class="bl-row" data-bstage="${s.n}" aria-expanded="false">${n}<span class="t"><b>${say}${s.t}</b><small${ask ? ` class="ask"` : ""}>${ask || stageSub(D, s.n)}</small></span>${FND_CHEV}</button></h3>`; };
   // every stage is drawn and the others are hidden: the plan keeps its six steps on the page (the site's data audit reads them)
   const stage = s => `<div class="bl-st${s.n === st.n ? " cur" : ""}">${row(s)}<div class="bstage" data-stage="${s.n}"${s.n === st.n ? "" : " hidden"}>${s.n === 1 ? sellerRow(D) : ""}${stageExtra(D, s.n)}<ol class="bsteps">${s.steps.map(step).join("")}${s.n === 4 ? S.after : ""}</ol>${s.n === 4 ? boughtRow(D) : ""}</div></div>`;
   return `<section class="card bl"><div class="head"><h2>${BL_H}</h2></div>${BUY_STAGES.map(stage).join("")}</section>`;
@@ -7306,7 +7334,7 @@ async function findInspection(city){
   out.innerHTML = rows.length ? `<ul class="insp-l">${rows.slice(0, 15).map(r => {
       const tel = String(r.telephone || "").replace(/[^\d+]/g, "");
       const nm = esc(r.shem_mosah || "מכון בדיקה");
-      return `<li><span class="t"><b>${nm}</b><small>${esc([r.ktovet, r.yishuv].filter(x => !empty(x)).join(", "))}</small></span>${tel.length >= 9 ? `<button type="button" class="link-btn" data-url="tel:${tel}" aria-label="חיוג אל ${nm}">${ico("phone")}חיוג</button>` : ""}</li>`;
+      return `<li><span class="t"><b>${nm}</b><small>${esc([r.ktovet, r.yishuv].filter(x => !empty(x)).join(", "))}</small>${tel.length >= 9 ? `<small><bdi dir="ltr">${esc(String(r.telephone).trim())}</bdi></small>` : ""}</span>${tel.length >= 9 ? `<button type="button" class="link-btn" data-url="tel:${tel}" aria-label="חיוג אל ${nm}">${ico("phone")}חיוג</button>` : ""}</li>`;
     }).join("")}</ul>` : failed ? `<p class="note">החיפוש לא הושלם. כדאי לבדוק את החיבור לאינטרנט ולחפש שוב.</p>` : `<p class="note">לא נמצא מכון בדיקה ב${esc(city)}. אפשר לחפש עיר קרובה, או שם אחר לעיר (למשל «תל אביב יפו»).</p>`;
 }
 document.addEventListener("submit", ev => { if (ev.target.matches("[data-insp]")) { ev.preventDefault(); findInspection($("#inspCity").value); } });
@@ -9245,6 +9273,7 @@ function renderCompare(){
   if (!MSTATS) loadModelStats().then(j => { if (j && inCompare) { const y = window.scrollY; renderCompare(); window.scrollTo(0, y); } });
   if (!cmp.length) return; cmpMore();
   const C = cmpData(), {L, n, OK} = C, wide = cmpWide(), room = n < cmpMax(); footSrc(cmpOther(C));
+  const cut = loadCompareLink.cut && loadCompareLink.cut.at === cmpHere() ? `<p class="note cmp-cut">בקישור יש ${loadCompareLink.cut.n} רכבים, ובמסך הזה מוצגים ${loadCompareLink.cut.on}.${loadCompareLink.cut.n > (isPro() ? PRO_CMP : FREE_CMP) ? "" : " במחשב או בטאבלט מוצגים כולם."}</p>` : "";
   const sent = cmpSent && cmpSent === cmpHere() ? `<div class="id-say shared-top"><b>${C.one ? "קיבלתם פרטי דגם מלוחית" : "קיבלתם השוואת רכבים מלוחית"}</b><span>נבדק עכשיו מול משרד התחבורה</span></div>` : "";
   const {one, solo} = C, two = OK.length > 1, only = diffOnly && two, all = C.secs.flatMap(s => s.rows);
   const key = one || two, top = key ? cmpMain(C) : [], main = !top.length ? "" : `<section class="cmp-top" aria-labelledby="cmpK"><div class="cmp-kh"><h2 class="qhead" id="cmpK">עיקר הנתונים</h2>${one ? "" : `<span class="note">הערך העדיף מודגש</span>`}</div>${cmpTable(C, "עיקר הנתונים", top, !one)}</section>`;
@@ -9259,7 +9288,7 @@ function renderCompare(){
   simList = like ? famAlike(like, {y: ly && (ly < CUR_Y - 1 || !like.now) ? ly : null, skip: OK.map(famOf).map(p => popKey(p.make, p.model)), n: n > 1 ? 3 : 4}) : [];
   const nextP = cmpPaints([...L, {}])[n], more = room && (n > 1 || simList.length) ? `<section class="cmp-more"><h2 class="qhead">${one ? "דגמים דומים להשוואה" : solo ? "דומים לרכב הזה" : "להוסיף להשוואה"}</h2><div class="tlist">${simList.map((f, i) => `<button type="button" class="arow add" data-sim="${i}" aria-label="הוספת ${esc(f.title)} להשוואה"><span class="t"><b>${esc(f.title)}</b></span>${famArt(f, ly && ly < CUR_Y - 1 ? ly : null, nextP)}${ico("plus")}</button>`).join("")}<button type="button" class="arow add" data-act="addCompare"><span class="t"><b>${simList.length ? "רכב או דגם אחר" : "רכב או דגם"}</b></span>${ico("plus")}</button></div></section>` : "";
   if (solo) { $("#out").innerHTML = cmpBar(C) + `<div class="cmpx" style="--n:2">${cmpHeads(C)}<p class="note cmp-solo">בוחרים עוד רכב או דגם, וההשוואה מופיעה כאן.</p>${more}</div></div>`; return; }
-  $("#out").innerHTML = cmpBar(C) + `<div class="cmpx${wide ? " cmp-wide" : n === 2 ? " ax" : ""}${n > 3 ? " many" : ""}${one ? " one" : ""}" style="--n:${n}">${cmpHeads(C, false, sent)}${cmpYearRow(C)}
+  $("#out").innerHTML = cmpBar(C) + `<div class="cmpx${wide ? " cmp-wide" : n === 2 ? " ax" : ""}${n > 3 ? " many" : ""}${one ? " one" : ""}" style="--n:${n}">${cmpHeads(C, false, sent)}${cut}${cmpYearRow(C)}
     ${one ? `<button type="button" class="link-btn bl-main" data-act="addCompare">${ico("plus")}השוואה לדגם אחר</button>` : ""}
     ${first}
     <section class="cmp-all"><div class="cmp-t"><h2 class="qhead">כל הנתונים</h2><button type="button" class="tl" data-act="cmpAll">${opened && opened === shown.length ? "סגירת הכול" : "פתיחת הכול"}</button>${two && all.some(r => !r.differs) ? `<button type="button" class="vh-w cmp-tog" data-act="diffOnly" aria-pressed="${diffOnly}">רק הבדלים</button>` : ""}</div>${secs}${cmpNotes(C)}</section>
@@ -9917,7 +9946,7 @@ async function shareComparePdf(){
 /* The share image is drawn once the report is on screen (idle time), so a tap on "שיתוף" only hands it to the phone's share menu */
 let shareWarm = null;
 // a prepared picture is known by what it says: a list that comes in after the page (the settlements, the model's recalls) has it drawn again
-const shareKey = D => { const rows = shareRows(D); return [D.plate || D.title, D.fromCache || 0, shareVerdict(D, rows)[1], ...[rows, carFacts(D), shareSpecs(D)].map(l => JSON.stringify(l))].join("|"); };
+const shareKey = D => { const rows = shareRows(D); return [D.plate || D.title, D.fromCache || 0, shareVerdict(D, rows).slice(1).join("~"), ...[rows, carFacts(D), shareSpecs(D)].map(l => JSON.stringify(l))].join("|"); };
 function warmShare(D){
   if (!D || (shareWarm && shareWarm.key === shareKey(D))) return;
   const slot = shareWarm = {key: shareKey(D), p: null};
@@ -9983,7 +10012,9 @@ function shareVerdict(D, rows, cover){
   // one count for the picture and for the page behind its link: what the picture does not name (a possible benefit is the owner's own) is counted with
   // the rest that waits in the full report
   const all = cover || !n ? n : Math.max(n, findRows(D, buildInsights(D)).n);
-  return [rows.some(r => r[0] === "bad") ? "bad" : n ? "warn" : "ok", findSay(D, all), all - n];
+  // nothing to look into is not nothing at all: what the page folds under «עוד פרט אחד» (a leasing past, a dealer today) is counted for whoever sees the picture or the message alone (28.12.2026)
+  const more = cover || all ? 0 : buildInsights(D).filter(i => i.level === "info" && !i.ask).length;
+  return [rows.some(r => r[0] === "bad") ? "bad" : n ? "warn" : "ok", findSay(D, all), all - n, more];
 }
 /* six spec tiles, the ones car people ask about first (Dudu 20.11: the engine model, not the safety level); a missing one gives way to the next */
 function shareSpecs(D, kmSaid){
@@ -10085,7 +10116,7 @@ async function drawCarPic(D, cover){
   // ---- what stands on the sheet, from the top down: [the space before it, its height, its drawing]
   const parts = [], put = (gap, h, draw) => parts.push([gap, h, draw]);
   // what the check brought up; what the facts say already (a test in date, the hands) is not said twice
-  const all = shareRows(D, cover), [calm, say, kept = 0] = shareVerdict(D, all, cover), rows = all.filter(r => r[2] !== "own" && r[2] !== "off" && !(r[2] === "test" && r[0] === "ok"));
+  const all = shareRows(D, cover), [calm, say, rest = 0, plain = 0] = shareVerdict(D, all, cover), kept = rest + plain, rows = all.filter(r => r[2] !== "own" && r[2] !== "off" && !(r[2] === "test" && r[0] === "ok"));
   if (calm === "ok" && lackSay(D)) rows.push(["info", "", "lack", lackSay(D, 1), "לידיעה"]);
   const byTone = ["bad", "warn", "info", "ok"], order = [...rows].sort((a, b) => byTone.indexOf(a[0]) - byTone.indexOf(b[0]));   // as on the page: what needs an answer first
   if (D.isCancelled) put(0, 96, Y => { tile("alert", "bad", Y, 84); f(44, 500); text(say, R - 106, Y + 37, T.bad); f(32); text(exTaxi(D) ? "המספר היה של מונית. ייתכן שהרכב נוסע היום עם מספר אחר." : `הרכב בוטל סופית${empty(v.bitul_dt) ? "" : " ב-" + fmtDate(v.bitul_dt)} ואינו יכול לנסוע.`, R - 106, Y + 80, MUT); });
@@ -10226,10 +10257,10 @@ function shareCaption(D){
   if (isDemo(D)) return `${DEMO_NOTE}: ${D.title} ${IN_US()}.\nהדוח לדוגמה: ${shareLink(D.plate, "img")}`;
   const rows = shareRows(D), say = l => l.map(r => (r[5] || r[1]).replace(/^(נרשמו? שינוי(?:ים)? ברכב): (.+)$/, "$1 ($2)")).join(", "), flags = rows.filter(r => (r[0] === "bad" || r[0] === "warn") && !(D.recallUnknown && r[2] === "recall")).sort((a, b) => rowRank(a) - rowRank(b));
   if (D.isCancelled) return `בדקתי את ${D.title}${yr} ${IN_US()}: ${say(flags)}.${end}`;
-  const all = flags.length + (shareVerdict(D, rows)[2] || 0), top = flags.slice(0, all > 3 ? 2 : 3), left = all - top.length;
+  const [, , rest = 0, more = 0] = shareVerdict(D, rows), all = flags.length + rest, top = flags.slice(0, all > 3 ? 2 : 3), left = all - top.length;
   const fine = rows.filter(r => r[0] === "ok" || r[0] === "info").sort((a, b) => (b[2] === "ask") - (a[2] === "ask")).slice(0, top.length ? 2 : 3);
   const miss = D.recallUnknown ? `מידע על ריקולים${partialData(D) ? " ועל עוד פרטים" : ""} לא זמין כרגע` : sharePart(D) ? "חלק מהנתונים לא נטענו" : "";
-  return `בדקתי את ${D.title}${yr} ${IN_US()}${fine.length ? ": " + say(fine) : ""}.${top.length ? ` שימו לב: ${say(top)}${left ? ` ועוד ${left === 1 ? "דבר אחד" : left + " דברים"} לברר` : ""}.` : ""}${miss ? ` ${miss}.` : ""}${end}`;
+  return `בדקתי את ${D.title}${yr} ${IN_US()}${fine.length ? ": " + say(fine) : ""}.${more ? ` עוד ${more === 1 ? "פרט אחד" : more + " פרטים"} בדוח המלא.` : ""}${top.length ? ` שימו לב: ${say(top)}${left ? ` ועוד ${left === 1 ? "דבר אחד" : left + " דברים"} לברר` : ""}.` : ""}${miss ? ` ${miss}.` : ""}${end}`;
 }
 /* the full report as a PDF, from the car's menu (it left the share button) */
 async function sharePdf(D, branded){
@@ -10275,6 +10306,12 @@ $("#homeSheet").addEventListener("click", ev => {
    car of 2014 a word on its next owner) */
 const phoneOn = D => !!D && !!D.primary && D.primary.key === "active" && !D.isCancelled;
 const phoneOwner = D => !!D && !!D.own && D.own.length > 0 && !D.isCancelled;
+/* The alerts screen speaks of all the saved cars at once, so it asks the same of a kept one: is its register the one where the daily check looks for a test (an item older than the key
+   "reg" starts from that one). Of a motorcycle, a truck, a trailer or a personal import the phone tells a new recall and no more, and the screen promised a word "when something changes"
+   over them too: who trusts it drives on with a licence that ended (a second first-time reader, 28.12.2026) */
+const phoneSaved = s => !s.reg || s.reg === "active";
+const alertsPromise = all => { const on = alertsOn() ? all.filter(s => s.active !== false && trackedOk(s.plate)) : [];
+  return !on.length ? "" : on.some(phoneSaved) ? " כשמשהו ישתנה, תגיע התראה." : prefOn("recall") ? " אם יירשם ריקול, תגיע התראה." : ""; };
 const pushCoversTest = D => { try { return phoneOn(D) && alertsOn() && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
 /* what the phone will still tell of a car's test, in the words of its file; "" when nothing surely comes. Said right after a save, on the card of the test and on
    the alerts screen: someone who saw the app for the first time saved a car to be reminded of its test, and pressed eight more times to learn when (27.12.2026) */
@@ -10285,7 +10322,15 @@ function calendarBtn(D, cls = "link-btn"){
   return `<button type="button" class="${cls}" data-act="calendar">${ico("clock")}תזכורת ביומן</button>`;
 }
 // the reminder's text: the action is renewing the licence (a new car renews by paying the fee, with no test; fee and test are possible from 60 days before)
-const testCalDesc = D => `תוקף ${(licOf(D) || {}).none ? "רישיון הרכב מסתיים" : "הטסט של הרכב מסתיים"} ב-${fmtDate(D.v.tokef_dt)}. כדאי לחדש את הרישיון מראש: ${RENEW_BY(licOf(D))}. אפשר לחדש החל מ-60 יום לפני תום התוקף.`;
+/* What the test of an older car asks for before it: from the age of 15 a brake check at a licensed garage (the phone's reminder says the same: SavedCheckWorker.renewal), from 19 the
+   garage's approval of the whole car, and both the test and the fee twice a year (check/test). Who comes without the paper is sent home (28.12.2026) */
+function oldTest(D, L){
+  if (!L || L.none) return "";
+  const r = parseYM(D.v.moed_aliya_lakvish), y = num(D.v.shnat_yitzur) || (r ? r.getFullYear() : 0), m = r ? monthsBetween(r, L.ex) : y ? (L.ex.getFullYear() - y) * 12 + L.ex.getMonth() : 0;
+  return y && L.ex.getFullYear() - y >= 19 ? " לרכב בן 19 ומעלה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והטסט והאגרה הם פעמיים בשנה."
+    : m >= 180 ? " לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה." : "";
+}
+const testCalDesc = D => `תוקף ${(licOf(D) || {}).none ? "רישיון הרכב מסתיים" : "הטסט של הרכב מסתיים"} ב-${fmtDate(D.v.tokef_dt)}. כדאי לחדש את הרישיון מראש: ${RENEW_BY(licOf(D))}.${oldTest(D, licOf(D))} אפשר לחדש החל מ-60 יום לפני תום התוקף.`;
 const calDate = D => { const L = licOf(D); return L && L.days > 0 ? L.ex : null; };   // only an expiry still ahead
 // the event sits two weeks before the expiry (tomorrow when less is left): a reminder on the day itself leaves no time to renew
 const calWhen = D => { const L = licOf(D), d = new Date(L.ex); d.setDate(d.getDate() - Math.min(14, L.days - 1)); return d; };
@@ -11030,7 +11075,18 @@ const calSentSet = s => { const m = calSentGet(); m[s.plate] = {d: s.tokef, t: D
 // a saved car's test reminder from the list: the same calendar event the car page adds
 const savedCalD = s => ({plate: s.plate, title: s.title, kind: "car", v: {tokef_dt: s.tokef, mivchan_acharon_dt: s.mivchan}, t1: s.t1, primary: s.reg ? {key: s.reg} : null});
 // under the cars of the alerts screen, once for all of them; written again when "טסט" is switched off or on
-const testTellAll = all => { const near = all.map(savedCalD).filter(testTell), far = near.map(licOf).sort((a, b) => b.days - a.days)[0]; return far ? `${ico("bell")}נזכיר על ${near.length > 1 ? "כל טסט" : licNm(far)} ${remindSay(far.days)}.` : ""; };
+// «כל טסט» only when the phone reads the test of every car here; one reminder among several cars says whose it is
+const testTellAll = all => { const near = all.filter(s => testTell(savedCalD(s))).map(s => ({s, L: licOf(savedCalD(s))})).sort((a, b) => b.L.days - a.L.days), far = near[0], n = near.length;
+  return far ? `${ico("bell")}נזכיר על ${n > 1 ? all.every(s => s.active === false || phoneSaved(s)) ? "כל טסט" : `הטסט של ${n} רכבים` : licNm(far.L) + (all.length > 1 ? ` של <bdi>${esc(far.s.nick || far.s.title)}</bdi>` : "")} ${remindSay(far.L.days)}.` : ""; };
+/* the words of "no alerts now", by what is known of every car on the list: [is something not known, the sentence]. A register that publishes no test dates will not have them later
+   either, so of its cars the screen says where the date is found, and not that it is "not here yet" (28.12.2026) */
+function calmAlerts(all){
+  const on = all.filter(s => s.active !== false), no = on.filter(s => !licSaved(s)), n = no.length;
+  if (on.some(s => s.recalls === undefined) || no.some(s => !NO_TEST[s.reg])) return [1, `${on.length === 1 ? "לרכב" : "לחלק מהרכבים"} אין עדיין מידע מלא על ריקולים או על טסט.`];
+  if (!n) return [0, "לא נמצא ריקול פתוח, ואין טסט בחודש הקרוב."];
+  const some = n < on.length ? n === 1 ? " של רכב אחד" : ` של ${n} רכבים` : "";
+  return [1, `לא נמצא ריקול פתוח${some ? ", ואין טסט בחודש הקרוב" : ""}. ${n === 1 ? `תאריך הטסט${some} לא מופיע במאגר, ובודקים אותו` : `תאריכי הטסט${some} לא מופיעים במאגר, ובודקים אותם`} ברישיון הרכב.`];
+}
 function renderAlerts(){
   if (land) setLand(false, false);
   current = null; inCompare = false; view = "alerts"; setScreen("alerts"); screenUrl("alerts");
@@ -11041,8 +11097,8 @@ function renderAlerts(){
     alertsCan() ? "אחרי ששומרים רכב, מגיעה הודעה לטלפון על:" : "אחרי ששומרים רכב, מופיעים כאן:", alertsCan() ? [["alert", "ריקול שנרשם לרכב"], ["cal", "טסט שעומד לפוג"], ["doc", "תוקף הביטוח והמסמכים"]] : [["alert", "ריקול פתוח"], ["cal", "טסט שמתקרב"]], 1));
   // nothing urgent is not "all fine": a car enters the ministry's recall list half a year after the importer's letter (RECALL_LIST_NOTE). And it is said only
   // when every car's recalls and test are known: a car saved while the recall list was down, or with no test date, is not "no recall, no test"
-  else if (!items.length) { const unk = all.some(s => s.active !== false && (s.recalls === undefined || !licSaved(s)));
-    html.push(`<div class="allok"><span class="fic${unk ? "" : " g"}">${ico(unk ? "info" : "check")}</span><div><b>אין התראות כרגע</b><p>${unk ? "לחלק מהרכבים אין עדיין מידע מלא על ריקולים או על טסט." : "לא נמצא ריקול פתוח, ואין טסט בחודש הקרוב."}${alertsOn() ? " כשמשהו ישתנה, תגיע התראה." : ""}</p></div></div>`); }
+  else if (!items.length) { const [unk, calm] = calmAlerts(all);
+    html.push(`<div class="allok"><span class="fic${unk ? "" : " g"}">${ico(unk ? "info" : "check")}</span><div><b>אין התראות כרגע</b><p>${calm}${alertsPromise(all)}</p></div></div>`); }
   // one row for each issue, and the row itself leads to it; a test that is close can also go to the phone's calendar
   else html.push(`<div class="aitems">${items.map((x, i) => `<div class="aitem"><button type="button" class="ccard" data-paint="${paintOf(x.s.color)}" data-aitem="${i}">${plateTile(x.s.plate)} <span class="t"><b class="cc-l ${x.lv}">${esc(x.k || x.t)}</b> <small>${esc(x.b)}</small></span>${ico("chev")}</button>${x.go === "cal" ? `<button type="button" class="link-btn" data-acal="${i}" aria-label="תזכורת ביומן: ${esc(x.s.nick || x.s.title)}">${ico("clock")}תזכורת ביומן</button>` : ""}</div>`).join("")}</div>`);
   // what changed lately: the daily check's log of each car, the last two weeks
@@ -11054,7 +11110,7 @@ function renderAlerts(){
       // the phone-wide switch lives in "עוד"; here it shows only when it stops the cars' switches from working (off, or blocked by the phone)
       html.push(`<h2 class="qhead">להתריע על</h2><div class="arows${st === "on" ? "" : " aoff"}">
         ${st === "on" ? "" : `<div class="arow anote"><div class="t"><b>${st === "blocked" ? "הטלפון חוסם התראות מלוחית" : "ההתראות בטלפון כבויות"}</b><small>${st === "blocked" ? "אפשר לשנות את זה בהגדרות הטלפון, בעמוד של לוחית." : "המתגים של הרכבים לא יפעלו עד שמפעילים אותן."}</small></div><button type="button" class="link-btn" data-alerts="on">${st === "blocked" ? "להגדרות" : "להפעלה"}</button></div>`}
-        ${all.map(s => { const on = s.alerts !== false && (!PRO_LOCK || set.includes(s.plate)), L = s.active === false ? null : licSaved(s); return `<div class="arow ar-car">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b>${s.nick ? `<small>${esc(s.title)}</small>` : ""}${L && L.k === "ok" ? `<small>${L.none ? "רישיון" : "טסט"} עד ${esc(L.date)}</small>` : ""}</div><button type="button" class="sw" role="switch" aria-checked="${on}" data-bell="${s.plate}" aria-label="התראות על ${esc(s.nick || s.title)}, ${fmtPlate(s.plate)}"></button></div>`; }).join("")}
+        ${all.map(s => { const on = s.alerts !== false && (!PRO_LOCK || set.includes(s.plate)), L = s.active === false ? null : licSaved(s); return `<div class="arow ar-car">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b>${s.nick ? `<small>${esc(s.title)}</small>` : ""}${L && L.k === "ok" ? `<small>${L.none ? "רישיון" : "טסט"} עד ${esc(L.date)}${phoneSaved(s) ? "" : ", בלי תזכורת"}</small>` : s.active === false || phoneSaved(s) ? "" : `<small>בלי תזכורת לטסט</small>`}</div><button type="button" class="sw" role="switch" aria-checked="${on}" data-bell="${s.plate}" aria-label="התראות על ${esc(s.nick || s.title)}, ${fmtPlate(s.plate)}"></button></div>`; }).join("")}
       </div><p class="cf-told" id="testTold"${tell ? "" : " hidden"}>${tell}</p>
       <details class="akinds"><summary><span class="fic">${ico("bell")}</span><span class="t">סוגי ההתראות</span></summary><div class="kinds">${ALERT_KINDS.map(([k, t, pro]) => `<label><input type="checkbox" data-kind="${k}"${pr[k] === false ? "" : " checked"}><span class="fic">${ico(KIND_ICO[k])}</span><span class="t">${esc(t)}${pro && PRO_LOCK ? " (PRO)" : ""}</span></label>`).join("")}</div>
       <p class="note">לא נשלחות יותר מ-2 התראות ביום ו-4 בשבוע, רק בין 9:00 ל-21:00, ולא משישי בצהריים עד סוף השבת.${all.filter(s => s.alerts !== false).length > 20 ? " בכל יום נבדקים ברקע 20 רכבים לפי התור, ולכן כשיש יותר כל רכב נבדק פעם בכמה ימים." : ""}</p></details>`);   // SavedCheckWorker: 20 cars a day, in turn
@@ -11453,12 +11509,13 @@ async function loadCompareLink(code){
   }).filter(Boolean);
   else { try { items = JSON.parse(b64u.dec(code)).map(it => it.p ? {plate: digits(it.p)} : {model: Object.fromEntries(CMP_KEYS.map((k, i) => [k, (it.m || [])[i]]).filter(e => e[1] !== "" && e[1] != null))}); } catch { return false; } }
   if (!Array.isArray(items) || !items.length) return false;
-  items = items.slice(0, cmpMax());
+  const sent = items.length; items = items.slice(0, cmpMax());
   setScreen("sub"); $("#out").innerHTML = toolHead("השוואה", null, null, " on-st") + cmpSkeleton(items);
   try {
     const ok = await loadCompareSet(items); if (ok === null) return true;   // the visitor went on meanwhile
     if (!ok && !cmp.some(D => D.kind === "fail" && D.retry)) return false;
     if (CMP_SENT) cmpSent = cmpHere();
+    loadCompareLink.cut = sent > items.length ? {at: cmpHere(), n: sent, on: items.length} : null;   // who was asked "which of the four" has to know that three are here
     if (cmp.length > 1) track("compare_view", {kind: cmpKind(), from: "link"});
     renderCompare(); window.scrollTo({top: 0}); return true;
   } catch { return false; }
