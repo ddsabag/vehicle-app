@@ -4441,7 +4441,7 @@ function eventsCard(D){
 const SERVICE_RULES = [
   {re:/טויוטה/, except:/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i, km:15000, months:12, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
   {re:/טויוטה/, only:/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i, km:10000, months:6, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
-  {re:/סקודה|סיאט|פולקסווגן|פולקסוואגן|אאודי|קופרה|SKODA|SEAT|VOLKSWAGEN|AUDI|CUPRA/i, km:15000, src:"צ׳מפיון מוטורס (רכבי נוסעים)"},
+  {re:/סקודה|סיאט|פולקסווגן|פולקסוואגן|אאודי|קופרה|SKODA|SEAT|VOLKSWAGEN|AUDI|CUPRA/i, km:15000, months:12, src:"צ׳מפיון מוטורס (רכבי נוסעים)"},
 ];
 const isCommercial = D => /משא|מסחרי|אוטובוס|מונית|טנדר/.test(String(D.v.sug_rechev_nm || "")) && !/פרטי/.test(String(D.v.sug_rechev_nm || ""))
   || /TRANSPORTER|CADDY|CRAFTER|AMAROK|טרנספורטר|קאדי|קראפטר|אמארוק/i.test([D.v.kinuy_mishari, D.v.degem_nm].join(" "));
@@ -4551,22 +4551,14 @@ function svcSave(p, s){ const all = svcAll(); all[p] = s; try { localStorage.set
 const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + Math.round(n)); return x; };
 const dayDiff = (a, b) => Math.round((b - a) / 864e5);
-function svcRate(s){
-  const pts = s.log.filter(x => x.km > 0 && x.d).map(x => [new Date(x.d).getTime(), x.km]).sort((a, b) => a[0] - b[0]);
-  if (pts.length >= 2) { const dd = (pts[pts.length - 1][0] - pts[0][0]) / 864e5, dk = pts[pts.length - 1][1] - pts[0][1]; if (dd >= 30 && dk > 0) return dk / dd; }
-  return (s.meta && s.meta.rate) || null;
-}
 function svcNext(s){
   const m = s.meta, periodic = s.log.filter(x => x.type === "טיפול תקופתי" || x.type === "שמן ומסננים");
   if (!m || !periodic.length) return null;
   const last = periodic.sort((a, b) => a.d < b.d ? 1 : -1)[0], d0 = new Date(last.d);
   if (isNaN(d0)) return null;
-  const byMonths = m.months ? addDays(d0, m.months * 30.44) : null;
-  const rate = svcRate(s), dueKm = last.km > 0 ? last.km + m.km : null;
-  const byKm = rate ? addDays(d0, m.km / rate) : null;
-  // the date is simply the interval in months after the service the user logged; the km pace only fills in when the table has no months
-  const due = byMonths || byKm;
-  return {last, due, dueKm, rate};
+  // the interval in months after the service the user logged. Every interval has its months: a 0 on a phone was kept before 28.12.2026, when our line for the Volkswagen group lacked its year
+  // and the next service stood by the km alone, two years away for a car that drives little
+  return {last, due: addDays(d0, (m.months || 12) * 30.44), dueKm: last.km > 0 ? last.km + m.km : null};
 }
 function svcDue(p){ if (!maintOk()) return null; const n = svcNext(svcOf(p)); return n && n.due ? ymdOf(n.due) : null; }
 /* remember the car's interval and a km-per-day estimate, so the daily reminder check works without opening the car */
@@ -4633,7 +4625,7 @@ function kmInner(D){
   const W = 300, H = 120, t0 = pts[0][0].getTime(), t1 = pts[pts.length - 1][0].getTime(), kmLo = Math.min(...pts.map(p => p[1])), kmHi = Math.max(...pts.map(p => p[1])), sp = Math.max(kmHi - kmLo, 1), ts = Math.max(t1 - t0, 1);
   const X = p => 14 + (p[0].getTime() - t0) / ts * (W - 28), Y = p => 14 + (H - 28) * (1 - (p[1] - kmLo) / sp);
   const line = pts.map(p => `${X(p).toFixed(1)},${Y(p).toFixed(1)}`).join(" ");
-  // a year's pace needs a month between the readings, as the service date does (svcRate): five days after a test it read 2,500 km a year for a car that does 18,000
+  // a year's pace needs a month between the readings: five days after a test it read 2,500 km a year for a car that does 18,000
   const days = (t1 - t0) / 864e5, perYear = days >= 30 ? Math.round((pts[pts.length - 1][1] - pts[0][1]) / days * 365 / 100) * 100 : 0;
   return `<svg class="ph-svg" viewBox="0 0 ${W} ${H + 18}" dir="ltr" role="img" aria-label="ק״מ לאורך זמן"><polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>${pts.map(p => `<circle cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="3.5" fill="var(--accent)"/>`).join("")}<text x="14" y="${H + 12}" font-size="10" fill="currentColor" opacity=".6">${pts[0][0].getFullYear()}</text><text x="${W - 14}" y="${H + 12}" text-anchor="end" font-size="10" fill="currentColor" opacity=".6">${pts[pts.length - 1][0].getFullYear()}</text></svg>
     <dl class="facts"><div><dt>קריאה ראשונה</dt><dd>${fmtN(pts[0][1])}</dd></div><div><dt>קריאה אחרונה</dt><dd>${fmtN(pts[pts.length - 1][1])}</dd></div>${perYear > 0 ? `<div><dt>קצב</dt><dd>${fmtN(perYear)} ק״מ בשנה</dd></div>` : ""}</dl>${typical}<p class="note">הנקודות הן מה שרשמתם בתיק והטסט האחרון מהמאגר.${days < 30 ? " הקצב יוצג כשיעברו 30 יום בין שתי קריאות." : ""}</p>`;
@@ -4968,7 +4960,7 @@ function fileNext(D, info, n, est){
   if (maintOk() && n && n.due) {
     const d = dayDiff(t0, n.due), o = info && info.opts && info.opts.length === 1 ? info.opts[0] : (svcOf(D.plate).meta || {});
     li(`${String(n.due.getMonth() + 1).padStart(2, "0")}/${String(n.due.getFullYear()).slice(2)}`, "בערך", d < 0 ? "bad" : d <= 30 ? "warn" : "", d < 0 ? "הטיפול התקופתי באיחור" : n.dueKm ? `טיפול ${fmtN(n.dueKm)} ק״מ` : "טיפול תקופתי",
-      o.months ? `${svMonths(o.months)} אחרי הטיפול שרשמתם${n.dueKm ? `, או ב-${fmtN(n.dueKm)} ק״מ אם תגיעו קודם` : ""}.` : "לפי קצב הנסיעה שלכם.", `<button type="button" class="link-btn" data-svc="cal">${ico("clock")}תזכורת ביומן</button>`, n.due.getTime());
+      `${svMonths(o.months || 12)} אחרי הטיפול שרשמתם${n.dueKm ? `, או ב-${fmtN(n.dueKm)} ק״מ אם תגיעו קודם` : ""}.`, `<button type="button" class="link-btn" data-svc="cal">${ico("clock")}תזכורת ביומן</button>`, n.due.getTime());
   } else if (maintOk() && est) li(fmtN(Math.round(est / 1000)), "אלף ק״מ", "", `טיפול סביב ${fmtN(est)} ק״מ (הערכה)`, `לפי הק״מ בטסט האחרון ומרווח הטיפולים של הדגם. ${svcPast(D, est) ? SVC_PAST + ". " : ""}רשמו את הטיפול האחרון, ונחשב תאריך ונזכיר לכם.`, `<button type="button" class="link-btn" data-cf="svc">${ico("wrench")}רישום טיפול</button>`, Infinity);
   else if (maintOk() && !n && svcTime(D, info)) li(ico("wrench"), "לפי זמן", "", `טיפול תקופתי ${svEvery(svcTime(D, info))}`, `הרכב נוסע כ-${fmtN(D.kmPerYear)} ק״מ בשנה, ולכן הזמן מגיע לפני הק״מ. רשמו את הטיפול האחרון, ונחשב תאריך ונזכיר לכם.`, `<button type="button" class="link-btn" data-cf="svc">${ico("wrench")}רישום טיפול</button>`, Infinity);
   // a document's expiry, the newest of each kind; the licence's own date is the row above
@@ -5661,8 +5653,10 @@ document.addEventListener("change", ev => {
 /* ---------- beside the car: the dashboard km and the registration (spec 3.5 ד, ה; decision 3, 20.11) ----------
    The register holds one km reading per car, its last test's. Beside the dashboard it is the one check against a wound-back odometer the data
    allows: the km shown against that reading and the car's own pace since (its km at the test over its years on the road; without one, the
-   model's typical km at the test over the same years). Expected today = the test's km + the pace x the years since, with a range of 50%-150%
-   of the drive expected since the test. A fact and a question, never "fraud". The typed km is kept for the car (buyin) and goes into the PDF. */
+   model's typical km at the test over the same years). Expected today = the test's km + the pace x the years since, give or take half of that drive, and
+   3,000 km at least (KM_SLACK), in whole thousands: the range on the screen is the very one a reading is judged by. Until 28.12.2026 two months after the
+   test of a slow car half its drive was 550 km: the range read «41–41», and 1,000 km over it «drives more than usual». A fact and a question, never
+   "fraud". The typed km is kept for the car (buyin) and goes into the PDF. */
 function kmPace(D){
   if (D.kmPerYear) return D.kmPerYear;
   const c = msCohort(D), t = toDate(D.v.mivchan_acharon_dt), y = num(D.v.shnat_yitzur);
@@ -5671,6 +5665,7 @@ function kmPace(D){
 }
 const mY = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 const KM_TYPO_YEAR = 100000;   // km a year since the test above which a typed reading is asked about first (a taxi drives about 100,000)
+const KM_SLACK = 3000;   // km: what a reading may stand off the car's pace, however short the time since the test
 function kmJudge(D, km){
   const base = D.km, t = toDate(D.v.mivchan_acharon_dt);
   if (!base && (D.errs || []).some(s => s.key === "tech")) return {res: "none", k: "unk", t: "מאגר קריאות הק״מ לא ענה כרגע, ולכן אי אפשר להשוות. נסו שוב מאוחר יותר, ובינתיים מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};   // data D3
@@ -5678,19 +5673,24 @@ function kmJudge(D, km){
   if (!base) return {res: "none", k: "unk", t: `${(licOf(D) || {}).none && !testedOn(D.v) ? "הרכב עוד לא עבר טסט, ולכן אין במאגר קריאת ק״מ להשוות אליה." : "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות."} מבקשים מהמוכר חשבוניות טיפול עם ק״מ.`};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
-  // the range expected today, half to one and a half times the car's own pace since the test; only with a pace and a test over a month ago
-  const drive = pace * since, lo = Math.round(base + drive * .5), hi = Math.round(base + drive * 1.5), paced = !!(t && since >= 1 / 12 && pace);
-  // a reading no car drives to since its test is first a typing question, beside the range expected (design pass 23.12: 250,000 read as about 368,000 km a year)
-  const yr = t ? (km - base) / Math.max(since, .25) : 0;
-  if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, ...(paced ? {lo, hi} : {}), t: `${fmtN(km)} ק״מ הם כ-${fmtN(Math.round(yr / 1000) * 1000)} ק״מ בשנה מאז הטסט${at}, הרבה יותר ממה שרכב נוסע. בודקים שהמספר הוקלד נכון.`};
+  const drive = pace * since, slack = Math.max(drive * .5, KM_SLACK), lo = Math.floor(Math.max(base, base + drive - slack) / 1000) * 1000, hi = Math.ceil((base + drive + slack) / 1000) * 1000, paced = !!(t && pace);
+  // a reading no car drives to since its test is first a typing question, beside the range expected (design pass 23.12: 250,000 read as about 368,000 km a year). The first month counts as a whole one
+  const went = `מאז הטסט${at} `, by = `כ-${fmtN(Math.round((km - base) / 100) * 100)} ק״מ`, yr = t ? (km - base) / Math.max(since, 1 / 12) : 0;
+  if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, ...(paced ? {lo, hi} : {}), t: `זה אומר ${by} מאז הטסט${at}, הרבה יותר ממה שרכב נוסע בזמן כזה. בודקים שהמספר הוקלד נכון.`};
   if (km < base - 500) return {res: "below_test", k: "bad", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, פחות מ-${fmtN(base)} שנרשמו בטסט${at}. לפעמים יש לזה הסבר, כמו החלפת לוח מחוונים, אבל מבקשים מסמך שמסביר את זה לפני שממשיכים.`,
     ask: "הק״מ בלוח נמוך ממה שנרשם בטסט האחרון. יש מסמך שמסביר את זה, למשל החלפת לוח מחוונים?"};
-  // a test less than a month ago, or no pace to go by: the reading itself is the only yardstick
-  if (!paced) return {res: "in", k: "ok", base, km, t: t && since < 1 / 12 ? "הק״מ בלוח מתאים לטסט האחרון, שהיה לפני פחות מחודש." : `הק״מ בלוח לא נמוך מזה שנרשם בטסט${at}. אין קצב נסיעה של הרכב להשוואה, ולכן ההשוואה היא לטסט בלבד.`};
-  const o = {base, km, lo, hi, at};
-  if (km < lo) return {...o, res: "low", k: "warn", t: "הרכב נסע מאז הטסט הרבה פחות מהקצב הרגיל שלו. זה אפשרי (רכב שעמד), אבל שואלים למה, ובודקים מול חשבוניות.", ask: "הרכב נסע מעט מאז הטסט האחרון. הוא עמד תקופה? יש חשבוניות טיפול עם ק״מ?"};
-  if (km > hi) return {...o, res: "high", k: "info", t: `הרכב נוסע יותר מהרגיל: כ-${fmtN(Math.round((km - base) / Math.max(since, .25) / 1000) * 1000)} ק״מ בשנה (הערכה). זה משפיע על המחיר ועל הטיפולים הקרובים.`};
-  return {...o, res: "in", k: "ok", t: "הק״מ בלוח מתאים לטסט האחרון ולקצב של הרכב."};
+  // up to 500 km under it: a dashboard does not go down, and the likeliest reason is a number typed round, so that is asked first. It used to read "drove little, it is possible" (28.12.2026)
+  if (km < base) return {res: "typo", k: "warn", base, km, t: `הלוח מראה ${fmtN(km)} ק״מ, קצת פחות מ-${fmtN(base)} שנרשמו בטסט${at}. מד ק״מ לא יורד: בודקים שהוקלד המספר המדויק, בלי עיגול.`};
+  // no date of the test, or no pace to go by: the reading itself is the only yardstick
+  if (!paced) return {res: "in", k: "ok", base, km, t: `הק״מ בלוח לא נמוך מזה שנרשם בטסט${at}. אין קצב נסיעה של הרכב להשוואה, ולכן ההשוואה היא לטסט בלבד.`};
+  const o = {base, km, lo, hi, at}, own = !!D.kmPerYear, pc = `כ-${fmtN(pace)} ק״מ בשנה`;   // own: the pace is the car's, else its model's
+  if (km < lo) return {...o, res: "low", k: "warn", t: `${went}הרכב ${km - base < 100 ? "כמעט לא נסע" : "נסע " + by}, הרבה פחות ${own ? "מהקצב הרגיל שלו" : "מהממוצע לדגם"} (${pc}). זה אפשרי (רכב שעמד), אבל שואלים למה, ובודקים מול חשבוניות.`, ask: "הרכב נסע מעט מאז הטסט האחרון. הוא עמד תקופה? יש חשבוניות טיפול עם ק״מ?"};
+  /* more than its own pace is not yet much: a car that drives 6,600 km a year may have doubled that and still stand under the average of its age. So the sentence tells the drive
+     and the pace, and speaks of the price only when the typed km are high for the car's age and model today, by the same rule as «ק״מ גבוה» (kmLook) */
+  if (km > hi) { const g = own && D.kmYears ? kmLook({...D, km, kmYears: D.kmYears + since}).k : "";
+    return {...o, res: "high", k: "info", t: `${went}הרכב נסע ${by}, יותר ${own ? "מהקצב הרגיל שלו" : "מהממוצע לדגם"} (${pc}). ${/^(high|top)$/.test(g) ? "גם ביחס לשנת הייצור הק״מ בלוח גבוה, וזה משפיע על המחיר ועל הטיפולים הקרובים." : g === "model" ? "לדגם הזה הק״מ עדיין סביר." : g ? "ביחס לשנת הייצור הק״מ עדיין לא גבוה." : "זה מקדים את הטיפול הבא."}`}; }
+  if (since < 1 / 12) return {...o, res: "in", k: "ok", t: "הק״מ בלוח מתאים לטסט האחרון, שהיה לפני פחות מחודש."};
+  return {...o, res: "in", k: "ok", t: `הק״מ בלוח מתאים לטסט האחרון ול${own ? "קצב של הרכב" : "ממוצע של הדגם"}.`};
 }
 /* the result: the reading of the test, the range expected today and the dashboard, on one line (the lower values at the line's start, as the
    price meter of "הרכבים שלי"), one sentence and the question for the seller */
@@ -5700,7 +5700,7 @@ function kmResult(D, km, print){
   let bar = "";
   if (j.base && j.km && !print) {
     const vals = [j.base, j.km, j.lo || j.base, j.hi || j.base], min = Math.min(...vals) * .97, max = Math.max(...vals) * 1.03, pos = v => ((v - min) / Math.max(max - min, 1) * 100).toFixed(1);
-    bar = `<span class="pm-bar kmbar" aria-hidden="true">${j.lo ? `<i class="pm-band" style="inset-inline-start:${pos(j.lo)}%;width:${(pos(j.hi) - pos(j.lo)).toFixed(1)}%"></i>` : ""}<i class="pm-tick" style="inset-inline-start:${pos(j.base)}%"></i><i class="pm-dot ${j.k}" style="inset-inline-start:calc(${pos(j.km)}% - 7px)"></i></span>
+    bar = `<span class="pm-bar kmbar" aria-hidden="true">${j.lo ? `<i class="pm-band" style="inset-inline-start:${pos(Math.max(j.lo, j.base))}%;width:${(pos(j.hi) - pos(Math.max(j.lo, j.base))).toFixed(1)}%"></i>` : ""}<i class="pm-tick" style="inset-inline-start:${pos(j.base)}%"></i><i class="pm-dot ${j.k}" style="inset-inline-start:calc(${pos(j.km)}% - 7px)"></i></span>
       <span class="kml"><span>הלוח <b><bdi>${fmtN(j.km)}</bdi></b></span><span>טסט${t ? " " + mY(t).replace(/\/20/, "/") : ""}: <b><bdi>${fmtN(j.base)}</bdi></b></span>${j.lo ? `<span>צפוי היום (הערכה) <b><bdi>${k(j.lo)}–${k(j.hi)}</bdi></b> אלף</span>` : ""}</span>`;
   }
   return `<div class="kmres" data-res="${j.res}">${bar}<p class="vd ${j.k}">${print && j.km ? `הלוח הראה ${fmtN(j.km)} ק״מ (כפי שהקלדתם). ` : ""}${esc(j.t)}</p>${j.ask ? `<p class="note"><b>שאלה למוכר:</b> ${esc(j.ask)}</p>` : ""}</div>`;
