@@ -50,6 +50,9 @@ const OLD_FUEL = {"היברידי": "חשמל/בנזין", "פלאג-אין": "�
 // the ministry numbers private (P) and commercial (M) models apart, so one code can be two cars: the type is part of the key, as in models.mjs
 const codeOf = (r, type = r.sug_degem) => [r.tozeret_cd, r.degem_cd, String(type || "").trim().toUpperCase()].join("|");
 
+// an empty read of the year that has just begun, and of no other
+const notYet = (y, n, why, now) => !n && y === now.getUTCFullYear() && now.getUTCMonth() < 2 && /: no rows$/.test(why);
+
 // node .github/scripts/market.mjs --selftest: no network. Every pair of fuel and drive technology in the catalogue of 27.12.2026, and the words the market screen reads
 if (process.argv.includes("--selftest")) {
   const bad = [["בנזין", "הנעה רגילה", "בנזין"], ["דיזל", "הנעה רגילה", "דיזל"], ["חשמל/בנזין", "PLUG IN", "פלאג-אין"], ["חשמל", "רכב חשמלי", "חשמלי"], ["בנזין", "היברידי רגיל", "היברידי"], ["דיזל", "היברידי רגיל", "היברידי"],
@@ -62,6 +65,7 @@ if (process.argv.includes("--selftest")) {
   }
   if (Object.keys(topModels(byModel({"יונדאי|KONA HYBRID": {202611: 935}, "יונדאי|KONA": {202611: 12}}, modelNames()))).join() !== "יונדאי|KONA") bad.push("two names of one model are two rows");
   if (codeOf({tozeret_cd: 5, degem_cd: 7, sug_degem: "M"}) === codeOf({tozeret_cd: 5, degem_cd: 7}, "P")) bad.push("a commercial model and a private one share a key");
+  { const day = s => new Date(s + "T04:40:00Z"), why = "053cea08: no rows"; if (!notYet(2027, 0, why, day("2027-01-05")) || notYet(2026, 0, why, day("2027-01-05")) || notYet(2027, 0, why, day("2027-03-05")) || notYet(2027, 40, why, day("2027-01-05")) || notYet(2027, 0, "failed {}", day("2027-01-05"))) bad.push("a year that has just begun may have no cars, and no other read may be empty"); }
   for (const b of bad) console.log("::error::market.mjs: " + b); console.log(bad.length ? "market selftest: failed" : "market selftest: ok"); process.exit(bad.length ? 1 : 0);
 }
 
@@ -123,7 +127,11 @@ for (let y = 2022; y <= new Date().getUTCFullYear(); y++) {   // 22.11 audit: wa
         late += isLate; dealer += isDealer; const a = (ag[mk] ||= {n: 0, late: 0, dealer: 0}); a.n++; a.late += isLate; a.dealer += isDealer;
       }
     });
-  } catch (e) { console.log("active", y, e.message); failed.push(`active ${y}: ${e.message}`); }
+  } catch (e) {
+    // in the first weeks of a year no car of it may be on the road yet: the year is left out and the run goes on (the first January of this script is 2027)
+    if (notYet(y, n, e.message, new Date())) { console.log("year", y, "no car of it is on the road yet"); continue; }
+    console.log("active", y, e.message); failed.push(`active ${y}: ${e.message}`);
+  }
   out.aging[y] = {n, late, dealer};
   out.agingMakers[y] = Object.fromEntries(Object.entries(ag).filter(([, a]) => a.n >= 300).sort((a, b) => b[1].n - a[1].n).slice(0, 25));
   out.ownership[y] = own; out.fuel[y] = fuel;
