@@ -7030,8 +7030,8 @@ document.addEventListener("change", ev => {
 /* ---------- beside the car: the dashboard km and the registration (spec 3.5 ד, ה; decision 3, 20.11) ----------
    The register holds one km reading per car, its last test's. Beside the dashboard it is the one check against a wound-back odometer the data
    allows: the km shown against that reading and the car's own pace since (its km at the test over its years on the road; without one, the
-   model's typical km at the test over the same years). Expected today = the test's km + the pace x the years since, give or take half of that drive, and
-   3,000 km at least (KM_SLACK), in whole thousands: the range on the screen is the very one a reading is judged by. Until 28.12.2026 two months after the
+   model's typical km at the test over the same years). Expected today = the test's km + the pace x the years since, from .3 to 1.8 of that drive (KM_SPAN), and
+   3,000 km at least to each side (KM_SLACK), in whole thousands: the range on the screen is the very one a reading is judged by. Until 28.12.2026 two months after the
    test of a slow car half its drive was 550 km: the range read «41–41», and 1,000 km over it «drives more than usual». A fact and a question, never
    "fraud". The typed km is kept for the car (buyin) and goes into the PDF. */
 function kmPace(D){
@@ -7043,6 +7043,9 @@ function kmPace(D){
 const mY = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 const KM_TYPO_YEAR = 100000;   // km a year since the test above which a typed reading is asked about first (a taxi drives about 100,000)
 const KM_SLACK = 3000;   // km: what a reading may stand off the car's pace, however short the time since the test
+/* the part of its pace a car really drives after a test: 40,016 private cars tested a second time on 20 to 28.12.2026. Half of them drove under .85 of their pace until the test, 5 of 100
+   under .3 and 5 over 1.8. The range was .5 to 1.5 until then: one car of four stood outside it, and 15 of 100 were told that they drive much less than usual */
+const KM_SPAN = [.3, 1.8];
 function kmJudge(D, km){
   const base = D.km, t = toDate(D.v.mivchan_acharon_dt);
   if (!base && (D.errs || []).some(s => s.key === "tech")) return {res: "none", k: "unk", t: "מאגר קריאות הק״מ לא ענה כרגע, ולכן אי אפשר להשוות. כדאי לנסות שוב מאוחר יותר, ובינתיים מבקשים מהמוכר חשבוניות טיפול עם ק״מ."};   // data D3
@@ -7050,7 +7053,7 @@ function kmJudge(D, km){
   if (!base) return {res: "none", k: "unk", t: `${(licOf(D) || {}).none && !testedOn(D.v) ? "הרכב עוד לא עבר טסט, ולכן אין במאגר קריאת ק״מ להשוות אליה." : "אין במאגר קריאת ק״מ מטסט לרכב הזה, ולכן אי אפשר להשוות."} מבקשים מהמוכר חשבוניות טיפול עם ק״מ.`};
   if (!km) return null;
   const since = t ? Math.max(0, (Date.now() - t) / (365.25 * 864e5)) : 0, pace = kmPace(D), at = t ? " ב-" + mY(t) : "";
-  const drive = pace * since, slack = Math.max(drive * .5, KM_SLACK), lo = Math.floor(Math.max(base, base + drive - slack) / 1000) * 1000, hi = Math.ceil((base + drive + slack) / 1000) * 1000, paced = !!(t && pace);
+  const drive = pace * since, lo = Math.floor((base + Math.max(0, Math.min(drive * KM_SPAN[0], drive - KM_SLACK))) / 1000) * 1000, hi = Math.ceil((base + Math.max(drive * KM_SPAN[1], drive + KM_SLACK)) / 1000) * 1000, paced = !!(t && pace);
   // a reading no car drives to since its test is first a typing question, beside the range expected (design pass 23.12: 250,000 read as about 368,000 km a year). The first month counts as a whole one
   const went = `מאז הטסט${at} `, by = `כ-${fmtN(Math.round((km - base) / 100) * 100)} ק״מ`, yr = t ? (km - base) / Math.max(since, 1 / 12) : 0;
   if (km > base + 5000 && yr > Math.max(KM_TYPO_YEAR, pace * 3)) return {res: "typo", k: "warn", base, km, ...(paced ? {lo, hi} : {}), t: `זה אומר ${by} מאז הטסט${at}, הרבה יותר ממה שרכב נוסע בזמן כזה. כדאי לבדוק שהמספר הוקלד נכון.`};
