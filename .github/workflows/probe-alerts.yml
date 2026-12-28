@@ -1,0 +1,90 @@
+name: Probe of the data thread, one alert of every kind on an emulated phone
+# ON THIS BRANCH ONLY (data/probe-alerts-2812, 28.12.2026, round 2 of the data audit, item 6). Never merged, runs only when this branch is pushed.
+# The app is built like the store's from the new version's commit below, its background check asks this machine, and the registers are made up (.github/scripts/alerts-walk.cjs).
+on:
+  push:
+    branches: [data/probe-alerts-2812]
+permissions:
+  contents: write   # the last job writes the results to branch data/probe-alerts-out
+concurrency:
+  group: probe-alerts
+  cancel-in-progress: true
+env:
+  NEW_REF: "7ed03c54e02fd802abe5fb87b0f7e089eafd4088"
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ env.NEW_REF }}", path: new }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c   # v5.0.2, pinned by SHA
+        with: { gradle-version: "8.13" }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      - name: The app, built like the store's (shrunk, minified page), debug-signed; its background check asks this machine
+        run: |
+          mkdir -p /tmp/minify apks && (cd /tmp/minify && npm init -y >/dev/null && npm i --ignore-scripts --no-audit --no-fund terser@5.51.2 >/dev/null)
+          sed -i -E 's/(APP_VERSION = ")[^"]+"/\11.42.0"/' new/index.html
+          f=new/android/app/src/main/java/com/ddsabag/pratirechev/SavedCheckWorker.java
+          sed -i 's#"https://data.gov.il/api/3/action/datastore_search"#"http://10.0.2.2:8099/api/3/action/datastore_search"#; s#"https://luchit.app/settlements.json"#"http://10.0.2.2:8099/settlements.json"#' "$f"
+          [ "$(grep -c '10.0.2.2:8099' "$f")" = 2 ] || { echo "::error::the two addresses were not found"; exit 1; }
+          sed -i '0,/<application/s#<application#<application android:usesCleartextTraffic="true"#' new/android/app/src/main/AndroidManifest.xml
+          (cd new && ln -sfn /tmp/minify/node_modules .github/scripts/node_modules && node .github/scripts/obfuscate.mjs && rm .github/scripts/node_modules)
+          (cd new/android && gradle --no-daemon -q assembleQa -PversionCode=201 -PversionName="1.42.0-$(git -C .. log -1 --format=%h)")
+          cp new/android/app/build/outputs/apk/qa/app-qa.apk apks/new.apk && ls -la apks
+      - uses: actions/upload-artifact@v7
+        with: { name: probe-alerts-apk, path: apks, retention-days: 3 }
+  device:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 31, gpu: swiftshader_indirect }
+          - { api: 35, gpu: swangle_indirect }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: probe-alerts-apk, path: apks }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      - name: Install the test tools (not part of the app)
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The walk on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0, pinned by SHA
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot-save -timezone Asia/Jerusalem
+          script: node .github/scripts/alerts-walk.cjs --apk apks/new.apk --label api${{ matrix.api }} --out phone/api${{ matrix.api }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with: { name: "probe-alerts-api${{ matrix.api }}", path: phone, retention-days: 7 }
+  publish:
+    needs: device
+    if: ${{ always() && needs.device.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "probe-alerts-api*", merge-multiple: true, path: phone }
+      - name: Results and screens to branch data/probe-alerts-out
+        run: |
+          cd phone && ls -R . | head -80
+          printf '{"new":"%s","run":"%s/%s/actions/runs/%s","at":"%s"}\n' "$NEW_REF" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" > run.json
+          git init -q -b out && git add . && git -c user.name="data-probe" -c user.email="data-probe@users.noreply.github.com" commit -q -m "One alert of every kind: results and screens"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" out:data/probe-alerts-out
