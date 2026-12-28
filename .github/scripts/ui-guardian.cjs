@@ -29,6 +29,13 @@ const TINY = () => {
 };
 const noTiny = async (page, L) => { const l = await page.evaluate(TINY); if (l.length) fail(`[${L}] letters under 8px, which a phone's web view enlarges: ${l.slice(0, 4).join(", ")}`); };
 
+// The page takes two presses at one place within half a second as one, for an unsteady hand (PRESS in index.html). The guardian presses like a person: half a second from one to the next.
+const paced = (page) => {
+  const press = page.click.bind(page); let at = 0;
+  page.click = async (...a) => { const left = 550 - (Date.now() - at); if (left > 0) await page.waitForTimeout(left); await press(...a); at = Date.now(); };
+  return page;
+};
+
 // ---- tiny static server for the repo root
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
@@ -117,7 +124,7 @@ async function runPage(browser, fx, theme, width) {
   // fx.app: the page as the Android app runs it, with the bridge methods buy version 1 calls (alerts, the share menu) and a record of what they got
   if (fx.app) await ctx.addInitScript(() => { const st = { alerts: false }; window.__app = { shared: [], alerts: [] }; window.AndroidApp = { setAlerts: (on) => { st.alerts = on; window.__app.alerts.push(on); }, alertsState: () => (st.alerts ? "on" : "off"), share: (t, x) => window.__app.shared.push(x), logEvent: () => {}, logError: () => {}, setTheme: () => {}, setBars: () => {}, systemDark: () => false, syncSaved: () => {}, savedCopy: () => "" }; });
   await ctx.addInitScript((ls) => { try { localStorage.setItem("analyticsOff", "1"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {} }, { theme, ...(fx.ls || {}) });   // the app starts light whatever the phone says, so the dark run sets the choice
-  const page = await ctx.newPage();
+  const page = paced(await ctx.newPage());
   const label = `${fx.name}/${theme}/${width}px`;
   page.on("pageerror", (e) => fail(`[${label}] page error: ${e.message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/?plate=12345678${fx.query || ""}`);
@@ -237,7 +244,7 @@ async function runPage(browser, fx, theme, width) {
 
 // item 3 of the file (Dudu 20.11): in the app, a car that is the owner's asks for the alerts with its test date, once, and the answer is kept
 async function appFileChecks(page, label) {
-  await page.click(".tabs [data-tab=file]"); await page.waitForTimeout(700);   // a person's pace: two presses at one place within half a second are one for the page (PRESS)
+  await page.click(".tabs [data-tab=file]"); await page.waitForTimeout(300);
   const c = await page.evaluate(() => ({ tab: currentTab, ask: (document.querySelector("#tabpanel .cf-ask b") || {}).textContent || "" }));
   if (c.tab !== "file" || !/^הטסט ב-\d{2}\/\d{2}\/\d{4}\. נזכיר חודש לפני, ושוב שבוע לפני\.$/.test(c.ask)) { fail(`[${label}] the owner's file does not ask for the alerts with the test date: ${JSON.stringify(c)}`); return; }
   await page.click("#tabpanel .cf-ask [data-bm=askOn]"); await page.waitForTimeout(900);
@@ -296,12 +303,12 @@ async function buyChecks(page, fx, label, out) {
   if (ex.noGauge && (await page.$(".bgauge"))) fail(`[${label}] a car with no list price shows a price gauge`);
   // "קניתי אותו" at the end of the day of the transfer: the candidate becomes the owner's car and opens in its file
   if (ex.bought) {
-    await page.click("[data-bstage='4']"); await page.waitForTimeout(700);   // a person's pace, as above
+    await page.click("[data-bstage='4']"); await page.waitForTimeout(200);
     await shot("#tabpanel section.card:has(.bstage)", "transfer-day");
     const btn = await page.$(".bstage:not([hidden]) [data-cf=mine][data-from=bought]");
     if (!btn) fail(`[${label}] the day of the transfer has no "קניתי אותו"`);
     else {
-      await btn.click(); await page.waitForTimeout(400);
+      await page.click(".bstage:not([hidden]) [data-cf=mine][data-from=bought]"); await page.waitForTimeout(400);
       const f = await page.evaluate(() => ({ tab: currentTab, mine: isMine(current), buy: !!document.querySelector(".tabs [data-tab=buy]"), top: (document.querySelector("#tabpanel .cf-end") || {}).textContent || "" }));
       if (f.tab !== "file" || !f.mine || f.buy) fail(`[${label}] "קניתי אותו" did not open the car's file: ${JSON.stringify(f)}`);
       if (/הכול נשמר|לא אצלנו/.test(f.top)) fail(`[${label}] the file's storage line still promises more than is kept: ${f.top}`);
@@ -328,7 +335,7 @@ async function runScreen(browser, sc, theme, width) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, isMobile: true, colorScheme: theme, locale: "he-IL" });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
   await ctx.addInitScript((ls) => { try { localStorage.setItem("analyticsOff", "1"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {} }, { theme, ...(sc.ls || {}) });
-  const page = await ctx.newPage();
+  const page = paced(await ctx.newPage());
   const L = `${sc.name}/${theme}/${width}px`;
   page.on("pageerror", (e) => fail(`[${L}] page error: ${e.message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -381,7 +388,7 @@ async function runSite(browser) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: "reduce", locale: "he-IL" });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, (r) => r.abort());
     await ctx.addInitScript(() => { try { localStorage.setItem("analyticsOff", "1"); } catch {} });
-    const page = await ctx.newPage();
+    const page = paced(await ctx.newPage());
     for (const p of pages) {
       const L = `${p} ${theme}/${width}px`;
       await page.goto(`http://127.0.0.1:${server.address().port}/${p}`, { waitUntil: "load" }); await page.waitForTimeout(120);
