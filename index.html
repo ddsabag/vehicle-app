@@ -4338,7 +4338,7 @@ const sysWord = x => FAULT_WORDS[String(x ?? "").replace(/\s+/g, " ").trim()] ||
 const faultsOf = rows => {
   const m = new Map();
   for (const r of rows) {
-    const k = String(r.SUG_TAKALA || "").replace(/\s+/g, " ").trim(), t = k && k !== "אחר" ? sysWord(k) : recText(r.TEUR_TAKALA).replace(/[.\s]+$/, ""), n = t.length > 60 ? t.slice(0, Math.max(30, t.lastIndexOf(" ", 58))).replace(/[\s.,;:(-]+$/, "") + "…" : t;
+    const k = String(r.SUG_TAKALA || "").replace(/\s+/g, " ").trim(), t = k && k !== "אחר" ? sysWord(k) : recText(r.TEUR_TAKALA).replace(/[.\s]+$/, ""), n = t.length > 60 ? t.slice(0, Math.max(30, t.lastIndexOf(" ", 58))).replace(/(?:\s+(?:אשר|ש?עלול(?:ה|ים|ות)?|כי|של|את|עם|על|או|לבין|בעת|אצל|בשל|עקב|ו?לגרום))+$/, "").replace(/[\s.,;:(-]+$/, "") + "…" : t;
     if (n) m.set(n, (m.get(n) || new Set()).add(empty(r.SHNAT_RECALL) ? "" : String(r.SHNAT_RECALL).trim()));
   }
   return [...m].map(([n, y]) => { const ys = [...y].filter(Boolean).sort(); return n + (ys.length ? ` (${ys.join(", ")})` : ""); }).join(", ");
@@ -4369,7 +4369,7 @@ function pendingWords(pr){
     body: `משרד התחבורה פתח לדגם${year ? " ולשנת הייצור" : ""} ${n === 1 ? "ריקול" : `${n} ריקולים`}${isNew ? (n === 1 ? " חדש" : " חדשים") : ""}. הרשימה לפי מספר רישוי ${isNew ? "עוד " : ""}לא מראה אם הרכב הזה נכלל. כדאי לבדוק באתר היבואן.`,
     short: isNew ? "ייתכן ריקול חדש לדגם" : "ייתכן ריקול לדגם",
     row: `${n === 1 ? "ריקול" : n + " ריקולים"}${isNew ? (n === 1 ? " חדש" : " חדשים") : ""} לדגם`,
-    line: isNew ? "ייתכן ריקול חדש לדגם, בודקים באתר היבואן" : "ייתכן ריקול לדגם, בודקים באתר היבואן",
+    line: isNew ? "ייתכן ריקול חדש לדגם, כדאי לבדוק באתר היבואן" : "ייתכן ריקול לדגם, כדאי לבדוק באתר היבואן",
     ask: n > 1 ? `האם הרכב נכלל באחד הריקולים${isNew ? " החדשים" : ""} לדגם?` : `האם הרכב נכלל בריקול${isNew ? " החדש" : ""} לדגם?`,   // recallWhere says where that is looked up
   };
 }
@@ -6207,7 +6207,7 @@ function alertAsk(D, hint = "file_ask"){
   if (!alertsSupported()) return st ? "" : `<div class="cf-ask ask-app"><div><b>התראות לטלפון יש רק באפליקציה</b><span>שם ${noTestFor(D) ? "נתריע" : "נזכיר לפני הטסט, ונתריע"} אם נרשם לרכב ריקול. בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${playWeb(hint)}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
   if (!isSaved(D.plate)) return `<p class="note cf-ask-off">כדי לקבל התראות על הרכב הזה, שומרים אותו ב"הרכבים שלי".</p>`;   // the phone checks only saved cars
   if (alertsOn() || st === "granted" || st === "later") return "";
-  if (st === "denied") return `<div class="cf-ask-off" data-from="${hint === "save_ask" ? "star" : "mine"}"><span>ההתראות בטלפון כבויות</span><button type="button" class="tl" data-bm="askOn">${ico("bell")}הפעלה</button></div>`;
+  if (st === "denied" || !alertsCan()) return `<div class="cf-ask-off" data-from="${hint === "save_ask" ? "star" : "mine"}"><span>ההתראות בטלפון כבויות</span><button type="button" class="tl" data-bm="askOn">${ico("bell")}הפעלה</button></div>`;
   const L = licOf(D), tst = L && L.k === "ok" && D.primary && D.primary.key === "active", when = tst ? `${L.none ? "הרישיון מסתיים" : "הטסט"} ב-${L.date}${L.days > 30 ? "" : `, ${inDays(L.days)}`}. נזכיר ${remindSay(L.days) || "גם בשנה הבאה, חודש לפני"}.` : "נתריע אם נרשם לרכב ריקול.";
   return `<div class="cf-ask" data-from="${hint === "save_ask" ? "star" : "mine"}"><div><b>${when}</b><span>${tst ? "וגם אם נרשם לרכב ריקול. " : ""}בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-bm="askOn">${ico("bell")}הפעלת התראות</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
 }
@@ -6483,8 +6483,8 @@ const ymShort = x => fmtDate(x).replace(/^\d{1,2}\/(?=\d{1,2}\/)/, "");   // 14/
 /* the end of the overview and of the buy tab: the reading is done, so the two actions of the header stand here again with what each one gives */
 function endActs(D, from){
   if (!D.plate || D.kind === "model" || reportBuild || D.isCancelled || isMine(D)) return "";
-  const saved = isSaved(D.plate), alerts = alertsCan();
-  const save = saved ? "" : `<div><button type="button" class="link-btn bl-main" data-act="save" data-from="${from}">${ico("star")}שמירה</button><small>${noTestFor(D) ? alerts ? "הודעה אם נרשם לרכב ריקול" : "הריקולים נבדקים פעם ביום, כשפותחים את לוחית" : alerts ? "הודעה אם נרשם לרכב ריקול, כשהטסט מתקרב ואחרי העברת בעלות" : "ריקול, טסט ובעלות נבדקים פעם ביום, כשפותחים את לוחית"}</small></div>`;
+  const saved = isSaved(D.plate), alerts = alertsCan(), on = alertsOn();   // a save alone sends nothing until the phone allows it: then the line says what can be had
+  const save = saved ? "" : `<div><button type="button" class="link-btn bl-main" data-act="save" data-from="${from}">${ico("star")}שמירה</button><small>${noTestFor(D) ? on ? "הודעה אם נרשם לרכב ריקול" : alerts ? "ואז אפשר לקבל הודעה על ריקול חדש" : "הריקולים נבדקים פעם ביום, כשפותחים את לוחית" : on ? "הודעה אם נרשם לרכב ריקול, כשהטסט מתקרב ואחרי העברת בעלות" : alerts ? "ואז אפשר לקבל הודעה על ריקול חדש, טסט שמתקרב והעברת בעלות" : "ריקול, טסט ובעלות נבדקים פעם ביום, כשפותחים את לוחית"}</small></div>`;
   // a report someone sent: its test in the recipient's own calendar, while the date is still ahead; a browser inside another app can only pass the link on
   const L = sharedHere(D) && licOf(D), shr = !sharedHere(D) ? "" : IN_APP_BROWSER ? `<button type="button" class="tl" data-act="copylink">העתקת הקישור, לפתיחה בדפדפן רגיל</button>` : L && L.days > 0 ? `<button type="button" class="tl" data-act="barcal">תזכורת ${L.fee ? "לחידוש הרישיון" : "לטסט של הרכב"}, ביומן</button>` : "";
   return `<section class="card fx-act end"><h2>${saved ? "מתלבטים עם מישהו?" : "ומה עכשיו?"}</h2><div class="end-b">${save}<div><button type="button" class="link-btn${saved ? " bl-main" : ""}" data-act="share" data-from="${from}">${ico("share")}שיתוף</button><small>תמונה אחת עם מה שחשוב, וקישור לדוח</small></div></div>${shr}${from === "buy_end" ? "" : `<button type="button" class="arow end-buy" data-tab="buy"><span class="fic">${ico("tag")}</span><span class="t"><b>לפני שקונים</b><small>שאלות למוכר, ק״מ ומספר שלדה ליד הרכב, שעבוד ועבר ביטוחי</small></span>${ico("chev")}</button>`}</section>`;
@@ -6737,7 +6737,7 @@ function checksBody(D){
   if (L) row(L.k === "ok", licLine(L));
   if (D.recallUnknown) row(false, "ריקולים: מידע לא זמין כרגע"); else row(!D.recalls.length, D.recalls.length ? `${pl(D.recalls.length, "ריקול פתוח אחד", "ריקולים פתוחים")}` : noOpenRecall(true));   // by the list alone: what else is known of the model's recalls stands in the overview
   const pr = pendingRecalls(D); if (pr.length) row(false, pendingWords(pr).line);
-  const unl = unlistedRecalls(D); if (unl.length) row(false, `${unlistedLine(unl)}: בודקים מול היבואן`);
+  const unl = unlistedRecalls(D); if (unl.length) row(false, `${unlistedLine(unl)}: כדאי לבדוק מול היבואן`);
   if (D.own.length) row(true, "נבדקה היסטוריית הבעלות");
   // and every other warning of the page (a possible taxi, many hands, high km): until 25.12.2026 the list had ticks alone beside such a finding. The tag is personal and stays where it is told
   for (const i of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_T.test(i.title) && !/ריקול|הסדר|פשרה|פסק דין|שינוי מבנה|גפ״מ/.test(i.title) && (!i.state || /במאגר הרכב הציבורי/.test(i.title))) row(false, i.title);
@@ -8150,12 +8150,10 @@ const FAM_BODY = {"פנאי-שטח": "suv", "שדה": "suv", "סדאן": "car", 
 const FAM_SUV = /^(NIRO|STONIC|ASX|KADJAR|EDGE|JUKE|SX4|VITARA|SCROSS|CAPTUR|BAYON|ZS|ARKANA|S05|S07|DEEPALS07|LYNKCO02|02|CROSSOVER|XCEED|C4CACTUS)/;
 /* the middle one of [value, its cars]; a missing value says nothing */
 const midOf = L => { const a = L.filter(x => x[0] > 0).sort((p, q) => p[0] - q[0]); let half = a.reduce((n, x) => n + x[1], 0) / 2; for (const [v, n] of a) if ((half -= n) <= 0) return v; return 0; };
-/* of a model's rows, those whose price is what a new one costs today: of the newest model year that has begun. The first rows of a coming year are one
-   costly version of a small importer, and until the end of March last year's prices count beside the new ones, as in the list itself (data, 23.12) */
-const pricedNow = (L, price = e => e.pr) => {
-  L = L.filter(e => price(e) > 0 && isFinite(price(e)) && e.py <= CUR_Y); const y = Math.max(0, ...L.map(e => e.py));
-  return y < CUR_Y - 1 ? [] : L.filter(e => e.py >= Math.min(y, NEW_Y));
-};
+/* of a model's rows, those whose price is what a new one costs today: of the model year on sale (NEW_Y). The first rows of a coming year are one costly
+   version of a small importer, and until the end of March last year's prices count beside the new ones, as in the list itself (data, 23.12). A model whose
+   last price is older is not sold new any more: of the 201 that ended with 2025 not one car was delivered in 2026 (data, 28.12) */
+const pricedNow = (L, price = e => e.pr) => L.filter(e => price(e) > 0 && isFinite(price(e)) && e.py <= CUR_Y && e.py >= NEW_Y);
 /* JAECOO7, IONIQ5, TIGGO8PRO: the register writes them in one word; C180, X5 and I20 are right as they are, and Toyota's RAV4 is one word */
 const splitName = m => String(m).replace(/(^|[^A-Z])((?!DEEPALS|RAV|EHS)[A-Z]{3,})(\d)/g, "$1$2 $3").replace(/\bRAV (?=\d)/g, "RAV").replace(/(\d)(PRO|MAX|PLUS|CROSS|SPORT)(?![A-Z])/g, "$1 $2");
 function famIndex(){
@@ -9097,10 +9095,10 @@ function cmpHeads(C, pdf, top = ""){
 function cmpYearWhy(M, y){
   if (M.length < 2 || !y || y >= NEW_Y) return "";
   const L = M.map(D => D.rows && famCars(famKin(D.rows, D.want))); if (!L.every(Boolean) || y !== famBoth(L)) return "";
-  const out = M.filter((D, i) => !famSells(L[i], NEW_Y)), none = out.every(D => !(L[M.indexOf(D)].get(NEW_Y) > 0));
-  if (out.length === M.length && !M.some(D => D.want && D.want.max)) return "";
-  const w = none ? "אין" : "כמעט אין";
-  return `${out.map((D, i) => `${i ? "ו" : ""}${w} <bdi>${esc(D.title)}</bdi>`).join(" ")} משנת ${NEW_Y}, לכן ${M.length > 2 ? "כל" : "שני"} הדגמים מוצגים משנת ${y}${M.every(D => D.cost && D.cost.valueLow) ? ", בשווי היום ולא במחיר חדש" : ""}.`;
+  const out = [...L.keys()].filter(i => !famSells(L[i], NEW_Y)); if (!out.length || out.length === M.length && !M.some(D => D.want && D.want.max)) return "";
+  // one model that ended with the year on screen is named (2,812 of the 2,917 pairs of common models that open on an older year); any other mix gets the plain reason
+  const i = out[0], few = [...L[i]].some(([z, n]) => n > 0 && z > y && z <= NEW_Y), all = M.length > 2 ? "כל הדגמים" : "שני הדגמים", named = out.length === 1 && famYears(L[i]).find(z => famSells(L[i], z)) === y;
+  return `${named ? `${few ? "כמעט אין" : "אין"} <bdi>${esc(M[i].title)}</bdi> אחרי שנת ${y}, לכן ${all} מוצגים משנת ${y}` : `שנת ${y} היא האחרונה שיש בה ${L.every(m => famSells(m, y)) ? "די " : ""}רכבים של ${all}, לכן הם מוצגים ממנה`}${M.every(D => D.cost && D.cost.valueLow) ? ", בשווי היום ולא במחיר חדש" : ""}.`;
 }
 /* the model years on one line: a press moves every model on screen to that year */
 function cmpYearRow(C){
@@ -11435,7 +11433,7 @@ function buyerCard(D){
   if (D.recalls.length) { flags.push(["bad", D.recalls.length === 1 ? "ריקול פתוח" : `${D.recalls.length} ריקולים פתוחים`]); qs.push("האם הריקול תוקן? כדאי לבקש אישור תיקון מהיבואן."); }
   const pr = pendingRecalls(D); if (pr.length) { const pw = pendingWords(pr); flags.push(["warn", pw.line]); qs.push(`${pw.ask} ${recallWhere(D)}`); }
   // a recall of the production year with no car list is a flag too: "no red flags" under an amber "checked" line read as all clear (deep audit 12/2026)
-  const unl = unlistedRecalls(D); if (unl.length) { flags.push(["warn", `${unlistedLine(unl)}: בודקים מול היבואן`]); if (!pr.length) qs.push(`האם הרכב נכלל ${unl.length > 1 ? "באחד הריקולים" : "בריקול"} לדגם, ואם כן, האם תוקן? ${recallWhere(D)}`); }
+  const unl = unlistedRecalls(D); if (unl.length) { flags.push(["warn", `${unlistedLine(unl)}: כדאי לבדוק מול היבואן`]); if (!pr.length) qs.push(`האם הרכב נכלל ${unl.length > 1 ? "באחד הריקולים" : "בריקול"} לדגם, ואם כן, האם תוקן? ${recallWhere(D)}`); }
   for (const i of buildInsights(D)) if (i.level === "bad" || i.level === "warn") flags.push([i.level, i.title]);
   if (ownNow(D).kind === "rental") { qs.push("כמה קילומטרים עשה הרכב בהשכרה, ויש תיעוד של כל הטיפולים?"); }
   if (learnt(D)) qs.push("עד מתי לימדו ברכב נהיגה, וכמה ק״מ היו לו אז?");
@@ -11549,7 +11547,7 @@ const bulkForm = () => { const [n, lost] = bulkSeen(BULK_TEXT); return `<div cla
   <p class="note" id="bulkHint">${bulkHint(n, lost)}</p>
   <button type="button" class="link-btn bl-main" data-act="bulkRun">בדיקת הרשימה</button>${BULK.length ? `<button type="button" class="tl" data-act="bulkShow">חזרה לתוצאות</button>` : ""}</div></div>`; };
 // what the recalls column can say, once under the table and once in the file
-const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, בודקים באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
+const bulkNote = () => `<p class="note">${REC_RULE}${BULK.some(r => r.pend) ? " כשמופיע ריקול לדגם, כדאי לבדוק באתר היבואן אם הרכב נכלל." : ""} היד נספרת בלי סוחרים.${BULK.some(r => r.part) ? " ברכבים שכתוב בהם «המידע חלקי» חלק מהמאגרים לא ענו." : ""}</p>`;
 const bulkAt = () => `נבדקו ${BULK.length} מתוך ${bulkNow.total}`;
 function bulkList(){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} מספרים. הבדיקה כוללת עד ${BULK_MAX}, ולכן ${bulkNow ? "נבדקים" : "נבדקו"} ${BULK_MAX} הראשונים.${bulkMore()}</p>` : "", lost = BULK_SKIP.length ? `<p class="note bulk-over">${bulkLost(BULK_SKIP)}</p>` : "";
