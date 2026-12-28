@@ -2432,10 +2432,10 @@ const isMoto = D => !!(D && D.v) && !isTrailer(D) && (!!D.primary && D.primary.k
 const isMini = D => !!(D && D.v) && (euClass(D) === "L7" || /^רכב זעיר$/.test(String(D.v.sug_rechev_nm || "").trim()));   // the two-wheelers' register holds 1,063 small cars of four wheels too
 const isQuad = D => !!(D && D.v) && (/טרקטור|מדברי/.test(kindText(D)) || /^T\d$/.test(euClass(D)));   // quads, desert vehicles and tractors (off the licence only the EU class says so)
 const isBig = D => !!(D && D.v) && !isMoto(D) && (!!D.primary && D.primary.key === "heavy" || isTrailer(D) || isQuad(D) || /^([MN][23]|T\d)$/.test(euClass(D)));   // the chassis number is on the frame
-/* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page) */
+/* Datasets keyed by model (tozeret_cd + degem_cd, ranked by year in the page). How many cars of a version are on the road is not asked here: nothing
+   on a car's page is written from it, and a list that hangs holds the whole check for 15 s (data, 28.12.2026). The picker reads it in our catalogue */
 const MODEL_SETS = {
   wltp:   "142afde2-6228-49f9-8a29-9b6c3a0cbe40",
-  counts: "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6",
   price:  "39f455bf-6db0-4926-859d-017f34eacbcb",
   recalls:"2c33523f-87aa-44ec-a736-edbb0a82975e",  /* one recall by RECALL_ID; the per-maker list comes from the catalogue (its TOZAR_CD is not the register's maker code) */
 };
@@ -2878,10 +2878,10 @@ function towOf(ranked, v){
    (פרטי, ליסינג, השכרה…). It fills the gap for cars older than the January 2017 ownership log. */
 function firstOwner(v){ const t = String(v.mkoriut_nm || "").replace(/"/g, "").trim(); return !t || /יבוא|משומש/.test(t) ? null : /^ביס לנהיגה/.test(t) ? "לימוד נהיגה" : t; }   // "יבוא אישי-משומש" is how the car came, not who held it
 /* How well a maker holds its value in Israel (a factor on the car's value, in full from 3 years) and how wide the shown range is. Set 2026-12 against
-   a trade price guide's current values for 410 private trims and 75 commercial ones (model years 2011-2026): once the list price and the model's own
+   used-car prices of 410 private trims and 75 commercial ones (model years 2011-2026): once the list price and the model's own
    counts are in the formula (costs, modelDemand) most makers need no factor of their own. The ones here stayed because they also helped models left
    out of the fit: Mazda and Chery hold their value better, Tesla better than other electric cars; MG's petrol cars worse, and the French, GM, Ford
-   and Fiat cars worse too, with a little more off each year from 8 to 13 years (late). Porsche, Ferrari and Lamborghini: the guide values held none
+   and Fiat cars worse too, with a little more off each year from 8 to 13 years (late). Porsche, Ferrari and Lamborghini: the prices held none
    of them, and all their models are rare and dear, so their factor keeps them near the value the earlier formula gave, and counts from the first
    year (full): spread over 3 years, one as large as this would have made a 3-year-old car dearer than a new one. A maker that is not listed stays
    at 1.00. */
@@ -2908,7 +2908,7 @@ function brandTier(D, ev){
   return {k: 1, r: 0.08};   // unknown maker: neutral factor and a middle range
 }
 /* Plain meaning of each first-ownership type, and how much it usually costs in resale value (a rental, lease or company car alike since 2026-12:
-   the trade guide takes the same off for the three) */
+   used-car prices take the same off for the three) */
 function ownerKind(t){
   t = String(t || "");
   if (/השכר/.test(t) && !/החכר/.test(t)) return {k: "rental", pct: VAL.fleet, text: "הרכב שימש חברת השכרה, עם נהגים רבים לתקופות קצרות. בדרך כלל זה מוריד את ערך הרכב."};
@@ -3388,7 +3388,7 @@ async function loadFuel(){
     if (changed && current && !inCompare) { current.cost = costs(current); renderResult(); }
   } catch {}
 }
-const FEE_TABLE = {                // private car licence fee by price group, from 1 April 2026 (₪, before the 135 ₪ broadcast levy)
+const FEE_TABLE = {                // licence fee of a private car, and of a commercial one of up to 3,500 kg, by price group, from 1 April 2026 (₪, before the 135 ₪ broadcast levy)
   1:[1266,1109,972,849], 2:[1610,1404,1230,1076], 3:[1941,1698,1487,1297], 4:[2315,1968,1674,1422],
   5:[2651,2184,1802,1490], 6:[3764,2823,2117,1585], 7:[5364,3753,2627,1840],
 };
@@ -3486,21 +3486,23 @@ function costs(D){
     c.fuelYear = c.kwhYear * c.elecPrice;
   }
   const grp = num(D.w.kvuzat_agra_cd), year = num(D.v.shnat_yitzur);
-  if (FEE_TABLE[grp] && !isNaN(year) && !D.pubUse && String(D.v.sug_degem || "P").toUpperCase() === "P") {   // the table is the private car's: a taxi's fee is another one
+  // the ministry's table is one for private cars and for commercial ones of up to 3,500 kg, as every one in the active register is (data, 28.12.2026: 176,349
+  // vans and pickups had no fee here); a taxi's fee, and a heavier van's, is another one
+  if (FEE_TABLE[grp] && !isNaN(year) && !D.pubUse && (String(D.v.sug_degem || "P").toUpperCase() === "P" || isM(D) && !(num(D.w.mishkal_kolel) > 3500))) {
     c.feeGroup = grp; c.fee = FEE_TABLE[grp][feeCol(year, feeYear(D))] + 135;
   }
   if (D.price && posN(D.price.mehir) && !isNaN(year)) {
     // Base: the list price times the share of it a car of this age, drive, body, price and model still holds (VAL, BRAND_TIERS, modelDemand). Then adjustments in
-    // the way the trade price guides apply them: compounded one after another, past fleet use counted in full when it was the car's first
+    // the way used-car prices take them: compounded one after another, past fleet use counted in full when it was the car's first
     // ownership and at half when it came later, history capped at 30%, then the hands, the mileage and the gearbox (constants: VAL).
     // Age: a young car's age counts from the month it went on the road (a car registered in December is not a year older than one registered
-    // in January). The guides price an older car by its model year alone, so from 5 years the age moves to the model year (taken as mid-year,
+    // in January). An older car is priced by its model year alone, so from 5 years the age moves to the model year (taken as mid-year,
     // as for a car with no usable registration month) and from 7 years only the model year counts.
     const reg = parseYM(D.v.moed_aliya_lakvish), regOk = reg && reg.getFullYear() >= year && reg.getFullYear() <= year + 1, now = new Date();
     const ageM = Math.max(0, monthsBetween(new Date(year, 5, 15), now) / 12), ageR = regOk ? Math.max(0, monthsBetween(reg, now) / 12) : ageM;
     const ageY = ageR + (ageM - ageR) * Math.min(1, Math.max(0, (ageM - VAL.monthTo) / (VAL.monthFull - VAL.monthTo)));
     const age = Math.floor(ageY);
-    // Set 2026-12 against a trade price guide's current values (410 private trims, 75 commercial ones and 21 more off-roaders and pickups; 40 others were
+    // Set 2026-12 against used-car prices (410 private trims, 75 commercial ones and 21 more off-roaders and pickups; 40 others were
     // drawn by lot and compared only once the formula was fixed): a car loses about 16% in its first year and 9% a year after, and from 7 to 12 years
     // another 8% a year, which comes 2 years later for an SUV or a 7-seater. A dearer car loses a larger share, a common model year a smaller one, and a
     // petrol or diesel model that hardly sells new any more loses more as it ages (discontinued, or losing its buyers). Real off-roaders and pickups lose
@@ -3533,7 +3535,7 @@ function costs(D){
     // starts after the car's first years (it begins in 2017), when that record may not be the first owner
     const fo = ownerKind(firstOwner(D.v));
     const first = fo.k !== "other" ? fo : !D.ownersFloor ? ownerKind(D.own[0] && D.own[0].baalut) : fo;
-    // a rental, lease or company first owner that kept the car a year or less costs less than one that kept it longer (the guides ask which);
+    // a rental, lease or company first owner that kept the car a year or less costs less than one that kept it longer;
     // the time is known only when the log starts with that owner
     const fleet = /^(rental|lease|company)$/.test(first.k), held = fleet && !D.ownersFloor && D.own[0] && (ownerKind(D.own[0].baalut).k === first.k || rentAsLease(D)) ? ownSpans(D)[0] : null;
     const fpct = fleet ? (isNum(held) && held <= 12 ? VAL.fleetShort : VAL.fleet) : first.pct;
@@ -3556,7 +3558,7 @@ function costs(D){
       const pct = Math.round(Math.max(-15, Math.min(12, -diff / 10000 * (diff < 0 ? n.below : n.above))));
       if (Math.abs(pct) >= 1) adj.push([pct, `ק״מ: ${fmtN(Math.round(Math.abs(diff) / 1000) * 1000)} ${diff > 0 ? "מעל" : "מתחת"} לטווח הרגיל לגיל הרכב`]);
     }
-    // a manual gearbox: the guide takes 5-14% off against the automatic, and the manual's own list price is already lower, so a little more off
+    // a manual gearbox: used-car prices take 5-14% off against the automatic, and the manual's own list price is already lower, so a little more off
     if (!ev && !empty(D.w.automatic_ind) && !yes(D.w.automatic_ind)) adj.push([VAL.manual, "תיבת הילוכים ידנית"]);
     const top = list, mid = Math.min(top, adj.reduce((v, [p]) => v * (1 + p / 100), base));   // never above the list price of the row it comes from
     c.newPrice = top; c.age = age; c.baseValue = Math.round(base / 1000) * 1000; c.adj = adj;
@@ -3578,10 +3580,6 @@ function costs(D){
     const dt = driveType(D);
     const green = dt && {ev: ["חשמלי", USAGE.ev], phev: ["פלאג-אין", USAGE.phev], hybrid: ["היברידי", USAGE.hybrid]}[dt.k] || null;
     c.usage = {monthly: Math.max(0, Math.round((price * USAGE.rate - (green ? green[1] : 0)) / 10) * 10), price: Math.round(price), green, regYear, capped: price >= USAGE.cap};
-  }
-  if (D.counts && (isNum(D.counts.mispar_rechavim_pailim) || isNum(D.counts.mispar_rechavim_le_pailim))) {
-    const a = num(D.counts.mispar_rechavim_pailim) || 0, gone = num(D.counts.mispar_rechavim_le_pailim) || 0;
-    c.active = a; c.gone = gone; c.gonePct = a + gone > 0 ? gone / (a + gone) * 100 : null;
   }
   return c;
 }
@@ -4448,19 +4446,17 @@ async function catModelData(v, loadedOnly){
   // live query reads them all
   if (!mine.length || !isNaN(y) && !mine.some(r => num(r.shnat_yitzur) === y)) return null;
   const ranked = rankRows(mine, v), w = ranked[0], {towRow, zeroTow} = towOf(ranked, v);
-  const cn = ranked.find(r => isNum(r.mispar_rechavim_pailim) || isNum(r.mispar_rechavim_le_pailim));
-  const counts = cn ? {mispar_rechavim_pailim: cn.mispar_rechavim_pailim, mispar_rechavim_le_pailim: cn.mispar_rechavim_le_pailim} : null;
   const price = listPrice(mine, v), priceRows = mine.filter(r => posN(r.mehir));
   let modelRecalls = [], modelRecallsUnknown = false;
   if (!meta.rec || meta.rec.includes(cd)) { const rr = await catRecalls(cd); if (rr) modelRecalls = modelRecallsOf(rr, v, meta, w); else modelRecallsUnknown = true; }
-  return {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, fromCatalog: true};
+  return {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, fromCatalog: true};
 }
-/* Model-level data (specs, towing, counts, price list, recalls) for a maker + model code.
+/* Model-level data (specs, towing, price list, recalls) for a maker + model code.
    useCat: read the static catalogue (models in the comparison); otherwise it is used only when its file is already in memory.
    lists: the model lists already asked for this car. fetchVehicle asks twice, once early and once with the whole car, and the second time takes
    the same answer, or the same failure: asking a list that does not answer again would pass the check's 30 s deadline and lose the whole car */
 async function fetchModelData(v, signal, useCat, lists = {}){
-  let w = {}, towRow = null, zeroTow = false, counts = null, price = null, priceRows = [], modelRecalls = [], modelRecallsUnknown = false, modelErr = false;
+  let w = {}, towRow = null, zeroTow = false, price = null, priceRows = [], modelRecalls = [], modelRecallsUnknown = false, modelErr = false;
   if (!empty(v.tozeret_cd) && !empty(v.degem_cd)) {
     const fast = await catModelData(v, !useCat).catch(() => null);
     if (fast) return fast;
@@ -4479,9 +4475,8 @@ async function fetchModelData(v, signal, useCat, lists = {}){
     // a model list that hangs or fails is asked once more (dsHedged), and one that fails again says so (modelErr): the page then tells that part of the
     // data is missing instead of leaving the specs and the list price blank (data audit 14.11: ZOE 2017 once with no specs, price or tow, and no word)
     const read = set => (lists[`${set}|${String(v.tozeret_cd).trim()}|${String(v.degem_cd).trim()}`] ||= modelRows(set, v, signal)).catch(e => { if (e && e.name === "AbortError") throw e; modelErr = true; reportErr("model_rows"); return []; });
-    const [a, b, c, r] = await Promise.all([
+    const [a, c, r] = await Promise.all([
       read(MODEL_SETS.wltp),
-      read(MODEL_SETS.counts),
       read(MODEL_SETS.price),
       recallsByMaker.catch(() => { modelRecallsUnknown = true; return []; }),
     ]);
@@ -4492,11 +4487,10 @@ async function fetchModelData(v, signal, useCat, lists = {}){
     const ranked = rankRows(ofType(a, v), v);
     if (ranked.length) w = ranked[0];
     ({towRow, zeroTow} = towOf(ranked, v));
-    counts = rankRows(ofType(b, v), v)[0] || null;
     priceRows = ofType(c, v); price = listPrice(priceRows, v);
     modelRecalls = modelRecallsOf(r, v, meta, w);
   }
-  return {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr};
+  return {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr};
 }
 
 /* An empty ministry dataset answers "no rows" for every plate; sourceTotal (API section) tells that apart from a plate that does not exist */
@@ -4706,7 +4700,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   if (res.import.rows[0] && empty(v.sug_yevu)) v.sug_yevu = res.import.rows[0].sug_yevu;   // the import kind is the plate's, like the pill (importKind)
   ["cont","tech"].forEach(k => res[k].rows[0] && fill(res[k].rows[0]));
 
-  const {w, towRow, zeroTow, counts, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list, lists);
+  const {w, towRow, zeroTow, price, priceRows, modelRecalls, modelRecallsUnknown, modelErr} = await fetchModelData(v, signal, list, lists);
   const pick = (...vals) => vals.find(x => !empty(x));
   const own = orderOwners(res.owners.rows.filter(r => !empty(r.baalut)), v.baalut);
   const recalls = uniqRecalls(res.recall.rows).map(r => ({...r, detail: modelRecalls.find(m => String(m.RECALL_ID) === String(r.RECALL_ID)) || null}));
@@ -4748,7 +4742,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     ? signBack(pub.sug_rechev_nm || "") || "רכב ציבורי" : null;
   const primary = ps ? {...mains[0], ...(ps.gone ? {status: "ירד מהכביש", tone: "bad"} : {status: ps.status, tone: "warn"})} : mains[0];
 
-  const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, counts, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null), toDate(v.rishum_rishon_dt)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
+  const D = {plate, v, w, modelErr: !!modelErr, towRow, zeroTow, tSrc, price, priceRows, own, ownersFloor, recalls, modelRecalls: afterRoad(modelRecalls, parseYM(v.moed_aliya_lakvish) || toDate(v.rishum_rishon_dt) || (isNum(v.shnat_yitzur) ? new Date(num(v.shnat_yitzur), 11, 1) : null), toDate(v.rishum_rishon_dt)), recallUnknown: !!res.recall.err, recallEmpty: !!res.recall.empty, ownMirror: !!res.ownMirror, modelRecallsUnknown, tag, dpf, primary, importKind: res.import.rows[0] ? String(res.import.rows[0].sug_yevu || "יבוא אישי").replace(/-/g, " · ") : null, errs, pick, make, model,
     title: carTitle(make, model) || "רכב " + fmtPlate(plate),
     sub: [v.shnat_yitzur, v.ramat_gimur, v.tzeva_rechev].filter(x => !empty(x)).join(" · "),   // the trim is the register's only: the model row may be another trim's
     vin: pick(v.misgeret, v.mispar_shilda, v.shilda), km, kmYears, kmPerYear, kmOdd,
@@ -4783,9 +4777,19 @@ const INSIGHT_TODO = [
   [/הרכב לא פעיל|ירד מהכביש/, "אל תשלמו לפני שהרכב חוזר למעמד פעיל ועובר טסט."],
 ];
 const insightTodo = (t, D) => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return !m ? "" : typeof m[1] === "function" ? m[1](D) : m[1]; };
-const AVG_KM_YEAR = 15000; // typical private car in Israel, rough benchmark
-/* The value estimate's constants (costs()), set 2026-12 against a trade price guide's current values, and its adjustment screen for a 4-year-old and a
-   10-year-old car (mileage, hands, first owner) */
+const AVG_KM_YEAR = 15000; // the yearly km that fuel, electricity and a comparison of costs are worked out for
+/* What a private car has driven by its age in years. Counted on 28.12.2026 over every private car on the road with a reading (1,750,073, all first on the road from 2017): about 60,000 km in
+   the first three years, and 13,500 a year after them. The averages of 3, 4, 5 … 9 years stand within 4% of this line. Until then every age was held against 15,000 a year, and as young cars
+   drive more, an average car of 2021 to 2023 was told that its km are high (39 of every 100 cars were) */
+const kmTyp = a => a <= 3 ? 20000 * a : 60000 + 13500 * (a - 3), kmTypYear = (a, f = 1) => Math.round(kmTyp(a) / a * f / 100) * 100;
+/* a car's km beside those of its age and of its model. f: how much more or less the cars of its model and year have driven than all the cars of that year (0.6 an Ignis, 1.5 a Berlingo;
+   0 when the model's figures are not known). What is high for its age and fair for its model is said as that, up to 1.6 times the km of its age.
+   «סביר לדגם» and not «רגיל»: the model's own figures speak of «יותר ק״מ» from a tenth above its average */
+function kmLook(D){
+  const a = D.kmYears || D.km / D.kmPerYear, r = D.km / kmTyp(a), c = msCohort(D), all = c && c.km && msYearAvg(c.year), f = all && all.km ? c.km / all.km : 0, m = f ? r / f : r;
+  return {k: r <= .5 ? "low" : r < 1.25 ? "ok" : r >= 1.6 && m >= 1.6 ? "top" : r >= 1.6 || m >= 1.25 ? "high" : "model", age: kmTypYear(a), model: f ? kmTypYear(a, f) : 0};
+}
+/* The value estimate's constants (costs()), set 2026-12 against used-car prices; mileage, hands and first owner on a 4-year-old and a 10-year-old car */
 const VAL = {
   monthTo: 5, monthFull: 7,                       // the registration month counts up to 5 years, and from 7 years only the model year
   y1: 0.835, yr: 0.907,                           // a petrol car of priceMid: the share left after a year, then each year's
@@ -4804,7 +4808,7 @@ const VAL = {
 };
 /* Real off-roaders by their commercial name: the ministry writes the body "פנאי-שטח" for every SUV, and these keep their value far better than the
    rest (costs). wait: by how many years the faster fall of lateFrom comes later for a large one (a small one waits like any SUV, lateWait).
-   k, in full from 5 years: the two that stand well apart from the others in the guide's values, the Land Cruiser above them (about half of all the
+   k, in full from 5 years: the two that stand well apart from the others in used-car prices, the Land Cruiser above them (about half of all the
    off-roaders on the road) and the Wrangler below. The register calls some Land Cruisers just "CRUISER"; the PT Cruiser is no off-roader */
 const OFFROAD = [
   {re: /LAND[ -]*CR|^CRUISER$|PRADO|פראדו/i, wait: 5, k: 1.25},
@@ -4812,7 +4816,7 @@ const OFFROAD = [
   {re: /PAJERO|DEFENDER|BRONCO(?! SPORT)|FJ CRUISER/i, wait: 5},
   {re: /JIMNY|GRAND ?VITARA|DISCOVERY ?[34]\b/i},
 ];
-/* The normal mileage range for a car's age in years (a: at the km reading), set against the trade guide's adjustment screen: about 19,500 km a
+/* The normal mileage range for a car's age in years (a: at the km reading), set against used-car prices: about 19,500 km a
    year for the first 4 years and 16,200 after, a range 22,000 km wide, and the percent a 10,000 km gap moves the value below and above it (a
    4-year-old car: 78-100 thousand, +2.1% and -2.5%; a 10-year-old: 175-197 thousand, +1.3% and -0.7%) */
 const kmNormal = a => {
@@ -4855,13 +4859,14 @@ function buildInsights(D){
   else if (L && L.days <= 60) add("warn", L.why && !L.fee ? "הטסט הראשון מתקרב" : L.none ? "חידוש הרישיון מתקרב" : "הטסט מתקרב", `רישיון הרכב בתוקף עד ${L.date}, ${inDays(L.days)}.${L.fee || L.why ? ` ${L.fee ? "מחדשים בתשלום האגרה, בלי טסט" : "לחידוש נדרשים הטסט הראשון ותשלום האגרה"}${L.why ? `: ${L.why}` : ""}.` : ""}`);
   src = "km";
   if (D.kmPerYear && !D.isCancelled) {   // the km pace is a buyer's question: a car off the road gets none («ק״מ סביר»)
-    const ratio = D.kmPerYear / AVG_KM_YEAR;
-    const base = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת ממוצע של כ-${fmtN(AVG_KM_YEAR)} ק״מ לרכב פרטי`;
-    const caveat = ` (לפי הטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ", " + fmtDate(v.mivchan_acharon_dt)}).`;
-    if (ratio >= 1.6) add("warn", "ק״מ גבוה מאוד ביחס לשנת הייצור", base + caveat);
-    else if (ratio >= 1.25) add("warn", "ק״מ גבוה ביחס לשנת הייצור", base + caveat);
-    else if (ratio <= 0.5) add("info", "ק״מ נמוך ביחס לשנת הייצור", base + caveat);
-    else add("ok", "ק״מ סביר ביחס לשנת הייצור", base + caveat);
+    // the first sentence is the closed row's second line, so it holds what the title goes by: the cars of this age, or of this model
+    const g = kmLook(D), of = "ביחס לשנת הייצור", y = ["ברכב פרטי בגיל הזה", g.age], m = g.model ? ["בדגם הזה", g.model] : 0, [a, b] = g.k === "model" ? [m, y] : [y, m];
+    const t = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת כ-${fmtN(a[1])} בממוצע ${a[0]}.${b ? ` ${b[0]} הממוצע הוא כ-${fmtN(b[1])}.` : ""} לפי הטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ", " + fmtDate(v.mivchan_acharon_dt)}.`;
+    if (g.k === "top") add("warn", `ק״מ גבוה מאוד ${of}`, t);
+    else if (g.k === "high") add("warn", `ק״מ גבוה ${of}`, t);
+    else if (g.k === "model") add("info", "ק״מ סביר לדגם הזה", t);
+    else if (g.k === "low") add("info", `ק״מ נמוך ${of}`, t);
+    else add("ok", `ק״מ סביר ${of}`, t);
   } else if (D.kmOdd && !D.isCancelled) add("warn", "הק״מ שנרשם בטסט לא סביר", `בטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ` (${fmtDate(v.mivchan_acharon_dt)})`} נרשם הנתון ${fmtN(D.kmOdd)} ק״מ, כנראה טעות הקלדה. השווי והטיפולים כאן לא מחושבים לפיו. בודקים את הק״מ בלוח ובחשבוניות הטיפולים.`, false, `נרשם הנתון ${fmtN(D.kmOdd)} ק״מ, כנראה טעות הקלדה`);
   src = "own";
   // the current owner is the register's type when it names one (ownNow); every other ownership record is a past owner
@@ -5149,8 +5154,8 @@ async function lookupRun(raw){
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
   if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
-  // the same for the model counts, when the page was drawn with a value range before they arrived (renderResult prices the car again)
-  if (!MSTATS && D.cost && D.cost.valueLow) loadModelStats().then(j => { if (j && j.val && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  // the same for the model counts, when the page was drawn before they arrived with a value range (renderResult prices the car again) or with what is usual for its km
+  if (!MSTATS && (D.kmPerYear || D.cost && D.cost.valueLow)) loadModelStats().then(j => { if (j && (D.kmPerYear || j.val) && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
 }
 /* the website is the way in: on an Android phone it offers the app once in two weeks, and only after an answer, with the test date of the car on the screen */
 function offerApp(D){
@@ -8446,7 +8451,7 @@ function famValue(D, y){
   if (y === cmpYear(D)) return D.cost.valueLow ? [D.cost.valueLow, D.cost.valueHigh] : null;
   const key = y + "|" + !!(MSTATS && MSTATS.val), m = D.vals ||= new Map(); if (m.has(key)) return m.get(key);
   const cars = famCars(famKin(D.rows, D.want)), {V, one} = famPick(D.rows, y, D.hand ? D.v : null, D.want), few = (cars.get(y) || 0) < Math.min(20, Math.max(0, ...cars.values()) / 20);
-  const r = few || !one ? null : ([one, ...V.filter(v => v.k === one.k)].find(x => posN(x.r.mehir)) || {}).r, c = r ? costs({...D, v: {...r, sug_degem: r.sug_degem || "P"}, w: r, price: {mehir: r.mehir, shnat_yitzur: y}, counts: null}) : {};
+  const r = few || !one ? null : ([one, ...V.filter(v => v.k === one.k)].find(x => posN(x.r.mehir)) || {}).r, c = r ? costs({...D, v: {...r, sug_degem: r.sug_degem || "P"}, w: r, price: {mehir: r.mehir, shnat_yitzur: y}}) : {};
   m.set(key, c.valueLow ? [c.valueLow, c.valueHigh] : null); return m.get(key);
 }
 /* a version whose official CO2 figure is not out yet (half of the 2026 versions, 13% of their cars) takes the one of the same model: the same fuel, technology,
@@ -8933,7 +8938,7 @@ function cmpData(pdf){
       {k: "שנת ייצור", f: cmpYear, dir: "hi", plain: true},
       {k: "עלייה לכביש", f: D => empty(D.v.moed_aliya_lakvish) ? "" : fmtDate(D.v.moed_aliya_lakvish), car: true},
       {id: "km", k: "ק״מ בטסט האחרון", f: D => D.km, dir: "lo", car: true},
-      {id: "kmyear", k: "ק״מ לשנה", f: D => D.kmPerYear, dir: "lo", car: true, tip: `הק״מ בטסט האחרון חלקי שנות הרכב. הממוצע לרכב פרטי הוא כ-${fmtN(AVG_KM_YEAR)}.`},
+      {id: "kmyear", k: "ק״מ לשנה", f: D => D.kmPerYear, dir: "lo", car: true, tip: `הק״מ בטסט האחרון חלקי שנות הרכב. הממוצע לרכב פרטי יורד עם הגיל: כ-${fmtN(kmTypYear(3))} עד גיל 3, כ-${fmtN(kmTypYear(5))} בגיל 5 וכ-${fmtN(kmTypYear(9))} בגיל 9.`},
       {id: "hand", k: "יד", f: D => handsWord(D) || null, dir: "lo", car: true, tip: "כמה בעלים היו לרכב לפי משרד התחבורה, בלי סוחרים."},   // text (handsWord) is never the better one
       {k: "בעלות ראשונה", f: D => pastWord(D) || firstWord(D), car: true},
       {k: "בעלות היום", f: D => String(D.v.baalut || "").trim(), car: true},
@@ -11129,9 +11134,9 @@ function msYearAvg(y){
   if (!MSTATS) return null;
   if (!MSTATS._avg) MSTATS._avg = {};
   if (MSTATS._avg[y]) return MSTATS._avg[y];
-  let n = 0, c = 0, rn = 0, rs = 0, on = 0, os = 0;
-  for (const m of Object.values(MSTATS.m)) { const r = m.y[y]; if (!r) continue; n += r[0]; c += r[1]; rs += r[4] * r[0]; rn += r[0]; if (r[3] != null) { os += r[3] * r[0]; on += r[0]; } }
-  return MSTATS._avg[y] = n ? {off: c / (n + c), rec: rn ? rs / rn : 0, own: on ? os / on : null} : null;
+  let n = 0, c = 0, rn = 0, rs = 0, on = 0, os = 0, kn = 0, ks = 0;
+  for (const m of Object.values(MSTATS.m)) { const r = m.y[y]; if (!r) continue; n += r[0]; c += r[1]; rs += r[4] * r[0]; rn += r[0]; if (r[3] != null) { os += r[3] * r[0]; on += r[0]; } if (r[2] != null) { ks += r[2] * r[0]; kn += r[0]; } }
+  return MSTATS._avg[y] = n ? {off: c / (n + c), rec: rn ? rs / rn : 0, own: on ? os / on : null, km: kn ? ks / kn : null} : null;
 }
 /* Cars of one model and production year across every factory country and technical variant (the ministry's count
    dataset is split per variant, so one trim of a new model can show a handful of cars; model names are folded with normModel). Maker = the name

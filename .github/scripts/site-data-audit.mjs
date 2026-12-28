@@ -124,7 +124,7 @@ const junkR = (k, x) => { const t = String(x).trim(), n = N(t); return JUNK_KG.h
 
 // the price register keeps a company's name in screen order, the digits and the brackets reversed ("4002" for 2004), and cuts it at 30 letters inside בע"מ
 const nameR = x => [...sp(x)].map(ch => ch === "(" ? ")" : ch === ")" ? "(" : ch).join("").split(/([0-9]+)/).map((p, i) => i % 2 ? [...p].reverse().join("") : p).join("").replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
-const KM_LIM = (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(new Date(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`));   // the last model year most of whose cars had a yearly test
+const kmLim = ms => (d => (d.setUTCMonth(d.getUTCMonth() - 42), d.getUTCFullYear()))(new Date(`${String((ms || {}).upd || new Date().toISOString()).slice(0, 7)}-01T00:00:00Z`));   // the last model year most of whose cars had a yearly test, on the day the statistics were counted (the page's kmMaxYear)
 const endR = x => sp(x).replace(/(^|[ )])בע["'׳״]{0,2}מ?\.?$/, "$1בע״מ");
 const nameEq = x => sp(x).replace(/[\s"'׳״]/g, "");   // the quotes and the spaces are typography
 const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a");   // a small importer is a private person: a log line shows the shape of the name only
@@ -132,6 +132,8 @@ const nameShape = x => sp(x).replace(/[א-ת]+/g, "א").replace(/[A-Za-z]+/g, "a
 // its double spaces (54 of 3,549) keeps its last word and gets the "…" too (CUT2: from the release that has it)
 const STL_ONE = html.includes("new Set(SETTLEMENTS.filter(");   // the page counts the class actions, not our entries (two of them stand in two entries)
 const CUT2 = html.includes('if (all.length < 119) return recAbbr(s) + "…";');
+const FEE_M = html.includes("isM(D) && !(num(D.w.mishkal_kolel) > 3500)");   // the licence fee of a commercial car stands on the page too
+const KMT = html.includes("const kmTyp =");   // a car's km are held against those of its age and of its model (28.12.2026)
 function recR(x) {
   let t = sp(x); const full = t.length >= 119, near = CUT2 && !full && String(x ?? "").length >= 118;
   if (t.includes(SUBC)) t = sp(t.split(SUBC).join(" "));
@@ -532,7 +534,7 @@ async function readPage(plate) {
     // of the car's year, this model's apart. They are added up here a second time (stats.figures)
     const raw = await page.evaluate(() => { try { const v = current.v, y = Number(v.shnat_yitzur), byMk = typeof msFold === "function" && /makeOf\(m\.name\)/.test(String(msFold) + (typeof msStep === "function" ? msStep : "")), w1 = t => { const s = String(t || "").trim(), w = byMk ? s.replace(/^מרוטי /, "").split(/[\s-]+/)[0] : s.split(/\s+/)[0]; return byMk && {"אודי": "אאודי", "דאציה": "דאצ'יה"}[w] || w; }, nmOf = typeof msName === "function" ? msName : normModel, md = nmOf(v.kinuy_mishari), key = v.tozeret_cd + "|" + String(v.kinuy_mishari || "").trim().toUpperCase();
       const on = MSTATS ? Object.entries(MSTATS.m).filter(([, m]) => m.y[y]) : [], row = ([, m]) => m.y[y];
-      return {stl: {to: SETTLEMENTS.map(x => x.until), all: SETTLEMENTS.map(x => ({t: x.t, b: x.b, cond: x.cond, st: x.st, until: x.until, low: !!x.low, rule: {...x, mk: x.mk.source, md: x.md ? x.md.source : ""}})), d: STL_DATE}, val: !MSTATS || !MSTATS.val ? 0 : (MSTATS.val.k || {})[Number(v.tozeret_cd) + "|" + String(v.kinuy_mishari || (current.w || {}).kinuy_mishari || "").trim().toUpperCase()] !== undefined ? 2 : 1, ms: MSTATS && {all: on.map(row), fold: md ? on.filter(([k, m]) => w1(m.name) === w1(v.tozeret_nm) && nmOf(k.slice(k.indexOf("|") + 1)) === md).map(row) : [], own: v.kinuy_mishari ? on.filter(([k]) => k === key).map(row)[0] || null : null}}; } catch { return null; } });
+      return {stl: {to: SETTLEMENTS.map(x => x.until), all: SETTLEMENTS.map(x => ({t: x.t, b: x.b, cond: x.cond, st: x.st, until: x.until, low: !!x.low, rule: {...x, mk: x.mk.source, md: x.md ? x.md.source : ""}})), d: STL_DATE}, val: !MSTATS || !MSTATS.val ? 0 : (MSTATS.val.k || {})[Number(v.tozeret_cd) + "|" + String(v.kinuy_mishari || (current.w || {}).kinuy_mishari || "").trim().toUpperCase()] !== undefined ? 2 : 1, ms: MSTATS && {upd: MSTATS.updated, all: on.map(row), fold: md ? on.filter(([k, m]) => w1(m.name) === w1(v.tozeret_nm) && nmOf(k.slice(k.indexOf("|") + 1)) === md).map(row) : [], own: v.kinuy_mishari ? on.filter(([k]) => k === key).map(row)[0] || null : null}}; } catch { return null; } });
     return {head, tabs, perr, net, raw};
   } catch (e) { return {edge: "harness: " + e.message.slice(0, 120), perr, net}; }
   finally { net.over = true; await page.close().catch(() => {}); }   // what the closing cancels is no failure of the page
@@ -642,6 +644,13 @@ const testMine = R => { const t = toD(R.mivchan_acharon_dt), near = d => !!d && 
 // the km at the last test (index.html kmAtTest): only from a test 60 days or more away from the first registration and the on-road month (a new
 // car's delivery reading), the yearly pace from half a year on; a used personal import counts its years from mid production year
 const monthsB = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() - a.getDate()) / 30;
+// how many times the km of all the cars of its year this model's cars have driven, from the monthly statistics' own rows (0: too few of them, or a year most of whose cars had no test)
+function kmOfModel(raw, y) {
+  if (!raw || y > kmLim(raw)) return 0;
+  const add = (rows, f) => rows.reduce((a, r) => a + f(r), 0), mean = rows => { const k = rows.filter(r => r[2] != null), n = add(k, r => r[0]); return n ? add(k, r => r[2] * r[0]) / n : 0; };
+  const big = l => add(l, r => r[0] + r[1]) >= 100, mine = big(raw.fold) ? raw.fold : raw.own && big([raw.own]) ? [raw.own] : [], all = mean(raw.all);
+  return all ? Math.round(mean(mine) / 100) * 100 / all : 0;
+}
 function kmMine(R) {
   const km = posV(R.kilometer_test_aharon) ? N(R.kilometer_test_aharon) : null, t = toD(R.mivchan_acharon_dt);
   const used = /משומש/.test(String(R.mkoriut_nm || "") + String(R.sug_yevu || "")), road = ym(R.moed_aliya_lakvish), born = isN(R.shnat_yitzur) ? new Date(N(R.shnat_yitzur), 6, 1) : null;
@@ -726,7 +735,7 @@ const linkKeyR = v => String(v.kinuy_mishari || v.degem_nm || "").trim().toUpper
 
 // what a finding is to whoever reads the page: to look into (bad, warn), fine (ok), or a fact by itself (info). A finding no line here knows has no check of its own
 const FIND_K = [["bad", /^(?:הטסט|הרישיון) לא בתוקף$/], ["warn", /^הרכב לא (?:פעיל|מופיע כרגע במאגר הרכבים)$|^הרכב רשום במאגר הרכב הציבורי \(|^לא ברור אם (?:הטסט|הרישיון) חודש$|^(?:הטסט|הטסט הראשון|חידוש הרישיון) מתקרב$|^ק״מ גבוה (?:מאוד )?ביחס|^(?:לפחות )?(?:\d+ בעלים|יד \S+)|^היה רכב השכרה$|^הרכב רשום כעת על חברת השכרה$|^בוצע שינוי מבנה$|^הותקנה מערכת גפ״מ$|^ייתכן שהרכב (?:היה מונית|שימש כרכב ציבורי)$|^הק״מ שנרשם בטסט לא סביר$|^התחיל את דרכו כ(?!רכב (?:ליסינג|חברה)$)/],
-  ["ok", /^ק״מ סביר ביחס|^אבזור בטיחות מתקדם$/], ["info", /^ק״מ נמוך ביחס|^היה רכב ליסינג$|^כנראה נמכר כיד 2, 0 ק״מ$|^נרשם לזמן קצר על חברת ליסינג$|^הרכב רשום כעת על (?:סוחר|חברה|חברת ליסינג)$|^היה אצל סוחר$|^החליף בעלים לאחרונה$|^התחיל את דרכו כרכב (?:ליסינג|חברה)$|^הצבע שונה$|^יבוא אישי$|^(?:גרור|רכב כבד|רכב בלי קוד דגם): מידע חלקי$|^רכב בן \d+$|^טיפול תקופתי: /]];
+  ["ok", /^ק״מ סביר ביחס|^אבזור בטיחות מתקדם$/], ["info", /^ק״מ נמוך ביחס|^ק״מ סביר לדגם הזה$|^היה רכב ליסינג$|^כנראה נמכר כיד 2, 0 ק״מ$|^נרשם לזמן קצר על חברת ליסינג$|^הרכב רשום כעת על (?:סוחר|חברה|חברת ליסינג)$|^היה אצל סוחר$|^החליף בעלים לאחרונה$|^התחיל את דרכו כרכב (?:ליסינג|חברה)$|^הצבע שונה$|^יבוא אישי$|^(?:גרור|רכב כבד|רכב בלי קוד דגם): מידע חלקי$|^רכב בן \d+$|^טיפול תקופתי: /]];
 // the company-car benefit's own table, as the licence fee's: the page's figures of the year, the sum worked out here
 const USAGE_R = (() => { const o = {}, t = html.slice(html.indexOf("const USAGE = {")).slice(0, 200); for (const [, k, v] of t.matchAll(/(\w+): ?([\d.]+)/g)) o[k] = Number(v); return o; })();
 const CPI_R = (() => { const o = {}, i = html.indexOf("const CPI = {"); for (const [, k, v] of html.slice(i, html.indexOf("}", i)).matchAll(/(\d{4}):\s*(-?[\d.]+)/g)) o[k] = Number(v); return o; })();
@@ -940,7 +949,7 @@ function compare(c, X, P) {
     if (recUnknown) check(c, "stats.recall_rate_unknown", !m, m ? `rate ${m[1]}` : "(no rate)", "(no rate while the recall data did not load)", "");
     // 24.12: the typical km is read at the yearly test, and a private car has its first one after three years: no such figure for a year most of whose cars
     // had none yet (47,000 km was shown as typical of the cars of 2025). The year whose middle is three years ago is the last one with a figure
-    const lim = KM_LIM, k = all.match(/ק״מ אופייני(?: לדגם,)? בטסט האחרון[:\s]*([\d,]+)|הק״מ האופייני בטסט הוא כ-([\d,]+)/);
+    const lim = kmLim((P.raw || {}).ms), k = all.match(/ק״מ אופייני(?: לדגם,)? בטסט האחרון[:\s]*([\d,]+)|הק״מ האופייני בטסט הוא כ-([\d,]+)/);
     if (N(R.shnat_yitzur) > lim) check(c, "stats.typical_km", !k, k ? `typical km ${k[1] || k[2]}` : "(none)", "(none: most cars of this year had no yearly test yet)", `shnat_yitzur=${R.shnat_yitzur}, last year with a figure ${lim}`); }
   const noBuy = cancelled && !P.head.tabs.includes("buy");   // since 1.42.0 a car off the road has no buy tab at all (index.html renderResult)
   if (!noBuy) { const ck = cardOf(P, "buy", /^מה נבדק/), first = ck ? ck.items[0] || "" : "";
@@ -1033,7 +1042,7 @@ function compare(c, X, P) {
       check(c, "test.first_why", says === why, says || "(none)", why || "(none)", ev); } }
   // km
   // version B: the km is one of the four facts, and the yearly pace is said in the km finding, which a car off the road does not get
-  { const st = P.tabs.overview.stats, K = kmMine(R), pace = ((cardOf(P, "overview", /^מידע חשוב/) || {finds: []}).finds.map(f => f.p.match(/כ-([\d,]+) ק״מ בשנה, לעומת/)).find(Boolean) || [])[1];
+  { const st = P.tabs.overview.stats, K = kmMine(R), pace = ((cardOf(P, "overview", /^מידע חשוב/) || {finds: []}).finds.map(f => f.p.match(/כ-([\d,]+) ק״מ בשנה(?:, לעומת| \(לפי הטסט)/)).find(Boolean) || [])[1];
     const km = FX ? fact4("ק״מ בטסט") && {v: fact4("ק״מ בטסט")} : st.find(s => s.k === "ק״מ בטסט האחרון"), per = FX ? pace && {v: pace} : st.find(s => s.k === "ממוצע לשנה");
     if (FX && cancelled) K.per = 0;
     const ev = `km=${R.kilometer_test_aharon || ""} test=${R.mivchan_acharon_dt || ""} road=${R.moed_aliya_lakvish || ""} first-reg=${R.rishum_rishon_dt || ""}${K.years ? " years=" + K.years.toFixed(2) : ""}`;
@@ -1053,8 +1062,13 @@ function compare(c, X, P) {
     check(c, "insight.age", shA === exA, shA || "(none)", exA || "(none)", `year=${R.shnat_yitzur || ""}`);
     { const nr = "הרכב לא מופיע כרגע במאגר הרכבים", sh = has(nr) ? (tell(nr).match(/נרשם לראשונה ב-([\d/]+)/) || ["", "(no date)"])[1] : "(none)", ex = X.primary ? "(none)" : toD(R.rishum_rishon_dt) ? fd(R.rishum_rishon_dt) : "(no date)";
       check(c, "status.no_register", sh === ex, has(nr) ? `${nr}, ${sh}` : sh, X.primary ? ex : `${nr}, ${ex}`, regs); }
-    const per = cancelled ? 0 : kmMine(R).per || 0, q = per / 15000, exK = per ? `ק״מ ${q >= 1.6 ? "גבוה מאוד" : q >= 1.25 ? "גבוה" : q <= 0.5 ? "נמוך" : "סביר"} ביחס לשנת הייצור` : "", shK = ins.filter(t => /^ק״מ .*ביחס לשנת הייצור$/.test(t)).join(" | ");
-    const exT = per ? `כ-${fmt(per)} ק״מ בשנה, לעומת ממוצע של כ-15,000 ק״מ לרכב פרטי (לפי הטסט האחרון${E(R.mivchan_acharon_dt) ? "" : ", " + fd(R.mivchan_acharon_dt)}).` : "";
+    // what is usual goes by the age (KMT): 20,000 km a year up to 3 years and 13,500 for each year after, and by how much more or less this model is driven. High for its age and usual
+    // for its model is said as that, up to 1.6 times the km of its age
+    const kmK = kmMine(R), per = cancelled ? 0 : kmK.per || 0, aK = kmK.years, usual = aK > 3 ? 19500 + 13500 * aK : 20000 * aK, q = KMT ? kmK.km / usual : per / 15000, fK = KMT && per && P.tabs.overview.ms ? kmOfModel((P.raw || {}).ms, y) : 0, qm = fK ? q / fK : q;
+    const plain = KMT && q >= 1.25 && q < 1.6 && qm < 1.25, exK = !per ? "" : plain ? "ק״מ סביר לדגם הזה" : `ק״מ ${q <= 0.5 ? "נמוך" : q < 1.25 ? "סביר" : Math.min(q, qm) >= 1.6 ? "גבוה מאוד" : "גבוה"} ביחס לשנת הייצור`, shK = ins.filter(t => /^ק״מ .*ביחס לשנת הייצור$|^ק״מ סביר לדגם/.test(t)).join(" | ");
+    const at = `(לפי הטסט האחרון${E(R.mivchan_acharon_dt) ? "" : ", " + fd(R.mivchan_acharon_dt)})`, h1 = x => fmt(Math.round(x / 100) * 100);
+    const ageK = `כ-${h1(usual / aK)}`, modK = fK ? `כ-${h1(usual * fK / aK)}` : "";
+    const exT = !per ? "" : KMT ? `כ-${fmt(per)} ק״מ בשנה, לעומת ${plain ? `${modK} בממוצע בדגם הזה. ברכב פרטי בגיל הזה הממוצע הוא ${ageK}` : `${ageK} בממוצע ברכב פרטי בגיל הזה${modK ? `. בדגם הזה הממוצע הוא ${modK}` : ""}`}. ${at.slice(1, -1)}.` : `כ-${fmt(per)} ק״מ בשנה, לעומת ממוצע של כ-15,000 ק״מ לרכב פרטי ${at}.`;
     if (EYE2 && !cancelled && /^ק״מ (?:גבוה|נמוך)/.test(shK)) check(c, "insight.km_todo", tell(shK).includes("בדקו שהק״מ במד המרחק תואם לטסטים ולחשבוניות הטיפול."), tell(shK).slice(-90), "the advice to hold the odometer against the tests and the invoices", "");
     if (FX || !cancelled) check(c, "insight.km", shK === exK && tell(shK).includes(exT), shK ? `${shK}: ${tell(shK).slice(0, 100)}` : "(none)", exK ? `${exK}: ${exT}` : "(none)", "");
     if (LIC && LIC.k === "ok" && LIC.days <= 60) { const ex = daysLeft(LIC.days), sh = (tell((f => !f ? "הטסט מתקרב" : f.fee || !f.known ? "חידוש הרישיון מתקרב" : "הטסט הראשון מתקרב")(feeMine(R, pubUse, LIC))).match(/בתוקף עד [\d/]+, ([^.]*)\./) || [])[1] || "";
@@ -1752,9 +1766,9 @@ function compare(c, X, P) {
     const kn = x => /לא ידוע/.test(String(x || "")) ? "" : x;   // a register's "unknown" is no answer: the page shows no such row (24.12)
     oneOf("specs.drive", spec("הנעה"), Ws.map(w => pickE(kn(R.hanaa_nm), kn(w.hanaa_nm))));
     if (imp) { const sy = factOf(P, "overview", /^רישוי וטסט$/, "סוג יבוא"); check(c, "status.import_type", sp(sy) === sp(R.sug_yevu || ""), sy, R.sug_yevu || "", ""); } }
-  // licence fee: the model row's fee group, private cars only
+  // licence fee: the model row's fee group, private cars and (FEE_M: a page from 28.12.2026) commercial ones of up to 3,500 kg
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
-    const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
+    const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), type = String(R.sug_degem || "P").toUpperCase(), priv = type === "P" || FEE_M && type === "M" && !W0.some(w => N(w.mishkal_kolel) > 3500);
     // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January; what counts is the renewal date written in the licence (Traffic
     // Regulations, 272(a); 28.12.2026), so a licence that ends next year is priced by next year's columns, and one that ended last year, paid late, by last year's (272(b): the
     // higher of the two)
@@ -1837,7 +1851,7 @@ function compare(c, X, P) {
     if (stl) { rep("dates.settlements", ["(?:עודכן ב-|נכון ל-)(\\d{1,2}/\\d{4})"], /^\d{4}-\d\d/.test(stl.d) ? `${+stl.d.slice(5, 7)}/${stl.d.slice(0, 4)}` : "10/2026", ""); rep("settlements.checked_count", ["נבדקו? מול (\\d+) הסדרים"], String(stlNow), `${stl.to.length} in the list`); }
     // and no date stands on the page that no row of the car, a recall of its maker or a settlement holds
     const on = v => { v = String(v ?? ""); return [...(/^\d{4}-?\d{2}-?\d{2}/.test(v) ? [fd(v)] : []), ...(v.match(/\d\d\/\d\d\/\d{4}/g) || [])]; }, rowsD = [...Object.entries(X.sets).filter(([k]) => k !== "tag").flatMap(([, r]) => r || []), ...((X.catRec || {}).rows || []), ...((X.catRec || {}).x || []), ...(RECALL_LIST || []).filter(r => openIds.includes(String(r.RECALL_ID).trim()))];
-    const holds = new Set([...rowsD.flatMap(r => Object.values(r).flatMap(on)), ...(stl ? stl.to.flatMap(on) : []), reachTo, `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`]), lone = [...new Set(all.match(/(?<![\d/])\d\d\/\d\d\/\d{4}/g) || [])].filter(x => !holds.has(x));
+    const holds = new Set([...rowsD.flatMap(r => Object.values(r).flatMap(on)), ...(stl ? [...stl.to, ...(stl.all || []).map(x => ((x.rule || {}).by || {}).d)].flatMap(on) : []), reachTo, `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`]), lone = [...new Set(all.match(/(?<![\d/])\d\d\/\d\d\/\d{4}/g) || [])].filter(x => !holds.has(x));
     if (whole && (X.catRec !== undefined || E(R.tozeret_cd) || E(R.degem_cd))) check(c, "dates.known", !lone.length, lone.join(" / ") || "(all known)", "(a date of the car's rows, a recall or a settlement)", "");
     // the tag's own date is personal: counted, never printed; of two tags the newer one is told
     const tk = Object.keys((X.sets.tag || [])[0] || {}).find(k => /HAFAKAT/i.test(k)), tg = [...(X.sets.tag || [])].sort((a, b) => N(String(b[tk] ?? "").replace(/\D/g, "").slice(0, 8)) - N(String(a[tk] ?? "").replace(/\D/g, "").slice(0, 8)))[0]; if (tg && !X.errs.tag && !P.head.lost.includes("tag")) check(c, "tag.date", sp(FC.text).includes("התג הונפק" + (tk && !E(tg[tk]) ? ` ב-${fd(tg[tk])}.` : ".")), "", "", "", true); }
@@ -1902,7 +1916,7 @@ function compare(c, X, P) {
   // how the model holds, added up a second time from the monthly statistics' own rows (a model's versions together; below 100 cars, the car's own name alone)
   { const ms = cardOf(P, "buy", MS_T), raw = (P.raw || {}).ms, buy = P.tabs.buy;
     if (buy && raw && buy.ms && !cancelled) { const add = (rows, f) => rows.reduce((a, r) => a + f(r), 0), F = raw.fold, o = raw.own, big = add(F, r => r[0] + r[1]) >= 100, G = big ? F : o && o[0] + o[1] >= 100 ? [o] : [], n = add(G, r => r[0]), off = add(G, r => r[1]), kmR = G.filter(r => r[2] != null), kw = add(kmR, r => r[0]);
-      const An = add(raw.all, r => r[0]), Ac = add(raw.all, r => r[1]), av = An ? {off: Ac / (An + Ac), rec: add(raw.all, r => r[4] * r[0]) / An} : null, share = off / (n + off), km = !kmR.length || y > KM_LIM ? 0 : kw ? (x => EYE2 ? Math.round(x / 100) * 100 : Math.round(x))(add(kmR, r => r[2] * r[0]) / kw) : 0, rec = n ? add(G, r => r[4] * r[0]) / n : 0;
+      const An = add(raw.all, r => r[0]), Ac = add(raw.all, r => r[1]), av = An ? {off: Ac / (An + Ac), rec: add(raw.all, r => r[4] * r[0]) / An} : null, share = off / (n + off), km = !kmR.length || y > kmLim(raw) ? 0 : kw ? (x => EYE2 ? Math.round(x / 100) * 100 : Math.round(x))(add(kmR, r => r[2] * r[0]) / kw) : 0, rec = n ? add(G, r => r[4] * r[0]) / n : 0;
       const pc = x => (x * 100).toFixed(x < .1 ? 1 : 0) + "%", d1 = x => x.toFixed(x < 10 ? 1 : 0), hzY = recYear((hzR.id ? hzR : {d: "2026-04-14"}).d), rate = !!av && n >= 100 && !recUnknown && !(hzY && y >= hzY);
       const vs = (x, a, se = 0) => Math.abs(x - a) <= Math.max(a * .1, 2 * se) ? 0 : x < a ? 1 : -1, w = av ? [vs(share, av.off, Math.sqrt(av.off * (1 - av.off) / (n + off))), ...(rate ? [(k => EYE && k < 0 && Math.round(rec * n / 1000) < 3 ? 0 : k)(vs(rec, av.rec, EYE ? 1000 * Math.sqrt(av.rec / 1000 * (1 - av.rec / 1000) / n) : 0))] : [])] : [], good = w.filter(x => x > 0).length, bad = w.filter(x => x < 0).length;
       const verdict = !av ? "" : good && bad ? "במדד אחד הדגם הזה טוב מהממוצע ובאחר פחות טוב." : good || bad ? (good + bad === w.length ? `הדגם הזה, בשנתון הזה, ${bad ? "פחות " : ""}טוב מהממוצע בכל המדדים.` : `בסך הכול הדגם הזה ${bad ? "פחות " : ""}טוב מהממוצע.`) : EYE3 ? "הדגם הזה, בשנתון הזה, לא שונה באופן ברור מהממוצע." : "הדגם הזה, בשנתון הזה, קרוב לממוצע.";
