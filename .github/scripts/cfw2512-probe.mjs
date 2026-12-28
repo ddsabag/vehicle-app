@@ -16,6 +16,13 @@ const next = d => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10) + "
 // every run of the dashboard's Worker, second by second, in halves of a day; a second with one run in it says what that one run asked for
 for (const d of days) for (const [n, a, b] of [["a", d + "T00:00:00Z", d + "T08:00:00Z"], ["b", d + "T08:00:00Z", d + "T16:00:00Z"], ["c", d + "T16:00:00Z", next(d)]])
   await part("live-" + d + n, () => ask("datetime status", { scriptName: "luchit-live", datetime_geq: a, datetime_lt: b }, "datetime"));
+// where the dashboard's outside calls went and how they were answered, by quarter of an hour: a 429 from Google is a question it refused because too many were asked in that hour
+for (const d of days) await part("answers-" + d, async () => {
+  const query = "query($acc:String!,$f:AccountWorkersSubrequestsAdaptiveGroupsFilter_InputObject){viewer{accounts(filter:{accountTag:$acc}){workersSubrequestsAdaptiveGroups(filter:$f,limit:5000,orderBy:[datetimeFifteenMinutes_ASC]){sum{subrequests} dimensions{datetimeFifteenMinutes hostname httpResponseStatus}}}}}";
+  const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ query, variables: { acc, f: { scriptName: "luchit-live", datetime_geq: d + "T00:00:00Z", datetime_lt: next(d) } } }), signal: AbortSignal.timeout(40e3) });
+  const j = await r.json().catch(() => null); if (!r.ok || !j || j.errors) throw new Error("cloudflare " + r.status + " " + JSON.stringify(j?.errors || j).slice(0, 300));
+  return j.data.viewer.accounts[0].workersSubrequestsAdaptiveGroups.map(x => [x.dimensions.datetimeFifteenMinutes, x.dimensions.hostname, x.dimensions.httpResponseStatus, x.sum.subrequests]);
+});
 for (const d of days) await part("all-" + d, () => ask("scriptName status", { datetime_geq: d + "T00:00:00Z", datetime_lt: next(d) }, "scriptName", 200));
 await part("dimensions", async () => {
   const sa = JSON.parse(E.GA_SERVICE_ACCOUNT_JSON), t = await (await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt(sa, "https://www.googleapis.com/auth/analytics.readonly") }), signal: AbortSignal.timeout(30e3) })).json();
