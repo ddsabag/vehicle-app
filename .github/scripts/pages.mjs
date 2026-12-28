@@ -9,7 +9,7 @@ import {brandLabel, makeOf, BRAND_ALT} from "./brands.mjs";
 import {buildLanding, brandPage} from "./landing.mjs";
 import {stlState, stlUnique, stlYearsFor} from "./stl-words.mjs";
 import {recallBuilder} from "./model-recalls.mjs";
-import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, oneLine, dmy} from "./page-words.mjs";
+import {REC_RULE, recRate, STL_WHO, PAST_CAR, offLate, whole, dmy} from "./page-words.mjs";
 import {factsHash} from "./model-answers.mjs";
 import {loadNames} from "./value-table.mjs";
 import {FIRST, homeOf, follows, OLDER, NOISE, normModel, offRate} from "./model-versions.mjs";
@@ -267,7 +267,8 @@ for (const m of models) {
   ].filter(Boolean);
   const recalls = RB.build ? RB.build({cds: [...m.cds], names: [...m.raws], lo: m.since, hi: Number(hi), make: m.reg || m.make, label: m.label, name, cars: carsOf(m)}) : "";
   if (recalls) recallPages++;
-  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${stlState(t)}</span>${stlYearsFor(t, normS(m.model), SETTLEMENTS) ? `<p style="margin:6px 0 0">שנתונים: ${stlYearsFor(t, normS(m.model), SETTLEMENTS)}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${oneLine(esc(t.cond))}</p></div>`).join("")}` : "";
+  const firstYear = Math.min(Number(m.since) || 9999, ...years.map(Number), ...carsOf(m).map(c => Number(c.v.shnat_yitzur) || 9999));   // of the page's cars, on the road or off it
+  const stlHtml = stl.length ? `<h2>הסדרי פשרה שעשויים לחול על ${esc(name)}</h2><p class="muted">לפי הודעות היבואנים והעיתונות${STL_CHECKED ? `, נבדק לאחרונה ב-${STL_CHECKED}` : ""}. ${STL_WHO} בבדיקה לפי מספר רישוי רואים אילו הסדרים עשויים לחול על הרכב עצמו.</p>${stl.map(t => [t, stlYearsFor(t, normS(m.model), SETTLEMENTS, firstYear)]).map(([t, ys]) => `<div class="card"><b>${esc(t.t)}</b> <span class="muted">${stlState(t)}</span>${ys ? `<p style="margin:6px 0 0">שנתונים: ${ys}.</p>` : ""}<p style="margin:6px 0 0">${esc(t.b)}</p><p class="muted" style="margin:6px 0 0">${esc(t.cond)}</p></div>`).join("")}` : "";
   const extra = `<h2>${esc(name)} במספרים</h2><ul class="g">${facts.map(f => `<li>${f}</li>`).join("")}</ul>${recalls}${stlHtml}${sibs.length ? `<h2>עוד דגמים של ${esc(m.label)}</h2><p>${sibs.map(o => `<a href="${SITE}model/${slugOf(o)}/">${esc(o.disp)}</a>`).join(" · ")}</p>` : ""}<h2>שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a.replace(/<[^>]+>/g, ""))}</p></div>`).join("")}\n`;
   const ld = {"@context": "https://schema.org", "@graph": [
     {"@type": "Dataset", name: `${name}: רכבים פעילים${hasKm ? ", ק״מ" : ""} וירידה מהכביש לפי שנתון`, description: desc, url, inLanguage: "he", isBasedOn: "https://data.gov.il/", temporalCoverage: `${lo}/${hi}`, ...(MOD ? {dateModified: MOD} : {}), creator: {"@type": "Organization", name: "לוחית", url: SITE}, distribution: [{"@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "modelstats.json"}], variableMeasured: ["רכבים פעילים", "רכבים שירדו מהכביש", ...(hasKm ? ["ק״מ טיפוסי בטסט האחרון"] : []), ...(hasOw ? ["רשומות בעלות לרכב"] : [])]},
@@ -293,7 +294,7 @@ ${tiles}${answerHtml}${plateForm({label: `בדיקת ${short} לפי מספר ר
 <h2>רכבים פעילים${hasKm ? " וקילומטראז׳" : ""} לפי שנתון</h2>${yearTable}<p class="muted">${apartText(m)}נספרים רכבים פרטיים ומסחריים, בלי מוניות. ${hasKm ? "הק״מ הטיפוסי הוא הממוצע בטסט האחרון של רכבים מהשנתון, ומוצג רק כשיש מספיק נתונים. " : ""}${from2017}${hasKm && Number(hi) > KM_MAX ? "רכב פרטי חדש עובר טסט ראשון רק אחרי שלוש שנים, ולכן לשנתונים הצעירים לא מוצג ק״מ. " : ""}${hasOw ? "רשומות בעלות כוללות גם מעברים בין חברות ליסינג וסוחרים, ולכן אינן בהכרח מספר בעלים פרטיים." : ""}</p>
 ${extra}${extra2}<h2>לפני שקונים ${esc(name)}</h2><p>בדקו את הרכב הספציפי לפי מספר רישוי: ${buy}</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot.replace("</body></html>", "" + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` + "</body></html>")}`;
-  fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, body);
+  fs.mkdirSync(`model/${slugOf(m)}`, {recursive: true}); fs.writeFileSync(`model/${slugOf(m)}/index.html`, whole(body));
   urls.push(url); if (MOD) lastmod[url] = MOD; m.slug = slugOf(m); m.act = act; m.short = short; slugMap[m.make + "|" + m.model] = m.slug;
 }
 // the list says "by active vehicles": order by m.act (active), not by m.total (active + off the road), within a maker and between makers
@@ -301,7 +302,7 @@ const by = new Map(); for (const m of [...models].sort((a, b) => b.act - a.act))
 const byAct = a => a.reduce((t, m) => t + m.act, 0), top5 = [...models].sort((a, b) => b.act - a.act).slice(0, 5);
 const idx = `${head("דגמי רכב בישראל לפי נתוני משרד התחבורה | לוחית", "רשימת הדגמים הנפוצים בישראל עם מספר הרכבים הפעילים, ק״מ ושנתונים, לפי מאגרי משרד התחבורה.", SITE + "model/").replace("</head>", `<script type="application/ld+json">${JSON.stringify({"@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{"@type": "ListItem", position: 1, name: "לוחית", item: SITE}, {"@type": "ListItem", position: 2, name: "כל הדגמים"}]})}</script></head>`)}<p class="muted"><a href="${SITE}">לוחית</a> › כל הדגמים</p><h1>הדגמים הנפוצים בישראל</h1><p>הדגם הנפוץ ביותר בישראל הוא ${esc(top5[0].short)}, עם כ-${fmt(top5[0].act)} רכבים פעילים. אחריו: ${top5.slice(1, 4).map(m => `${esc(m.short)} (${fmt(m.act)})`).join(", ")} ו${/^[A-Za-z0-9]/.test(top5[4].short) ? "-" : ""}${esc(top5[4].short)} (${fmt(top5[4].act)}).</p><p class="muted">לפי מאגרי משרד התחבורה${AS_OF ? `, ${AS_OF}` : ""}. מסודר לפי יצרן, ובכל יצרן מהדגם הנפוץ ביותר.</p>
 ${[...by.entries()].sort((x, y) => byAct(y[1]) - byAct(x[1])).map(([mk, a]) => `<h2>${brandPath(mk) ? `<a href="${SITE}${brandPath(mk)}">${esc(mk)}</a>` : esc(mk)}</h2><ul class="l">${a.map(m => `<li><a href="${SITE}model/${m.slug}/">${esc(m.disp)}</a> <span class="muted">${fmt(m.act)}</span></li>`).join("")}</ul>`).join("\n")}${foot}`;
-fs.writeFileSync("model/index.html", idx);
+fs.writeFileSync("model/index.html", whole(idx));
 fs.writeFileSync("model/slugs.json", JSON.stringify(slugMap));
 const live = new Set(models.map(slugOf)), bySlug = new Map(models.map(m => [slugOf(m), m]));
 for (const o of oldSlugs) {
@@ -414,7 +415,7 @@ ${extra.map(([id, h, t]) => `<h2 id="${id}">${h}</h2>${t}`).join("")}
 <h2 id="faq">שאלות נפוצות</h2>${faq.map(([q, a]) => `<div class="card"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div>`).join("")}
 <p class="muted">המדריך מסכם מידע כללי מאתרי gov.il, מחוק מכירת רכב משומש ומתקנות התעבורה, ואינו ייעוץ משפטי.</p>
 <p><a class="cta" href="${SITE}">בדיקת רכב בלוחית</a></p>${foot}<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
-  fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", body);
+  fs.mkdirSync("guide/buy-used-car", {recursive: true}); fs.writeFileSync("guide/buy-used-car/index.html", whole(body));
   urls.push(url); lastmod[url] = UPDATED;
 }
 // the figures of all the cars of a maker (brandFigures in model-versions.mjs); null in a modelstats.json built before 1/2027, and then its page speaks of the common models alone
