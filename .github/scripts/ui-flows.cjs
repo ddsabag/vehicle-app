@@ -670,6 +670,10 @@ const JOURNEYS = [
       const at = await p.evaluate(() => `${document.body.dataset.screen} ${currentTab}`).catch(() => "another page"); if (at !== "car overview") c.bad.push(`Back from a tab should lead to the car's overview, got ${at}`);
       await leaves("after a tab");
       await arrive(); await tap("#chead [data-act=cmenu]")(p); await p.keyboard.press("Escape"); await p.waitForTimeout(300); await leaves("after a menu closed by hand");
+      // a small sheet that a line of the menu opens: Back closes it and the car stays. It had left the site (28.12.2026)
+      await arrive(); if (await p.getAttribute("#chead [data-act=save]", "aria-pressed") !== "true") { await tap("#chead [data-act=save]")(p); await p.waitForTimeout(500); }
+      await tap("#chead [data-act=cmenu]")(p); await tap(".ch-menu [data-act=nickCar]")(p); await p.waitForSelector("#miniSheet:not([hidden])", { timeout: 3000 }); await p.waitForTimeout(300); await back(p, c); await p.waitForTimeout(300);
+      const kept = await p.evaluate(() => `${document.body.dataset.screen} ${document.querySelector("#miniSheet").hidden ? "closed" : "open"}`).catch(() => "another page"); if (kept !== "car closed") c.bad.push(`Back from the form of a car's name should close it and keep the car, got ${kept}`); else await leaves("after a small sheet");
       // from the car to another page of ours and back. An older Safari then sends a popstate of its own, on the same entry: nobody stepped back, the car stays (25.12.2026)
       await arrive(); await p.evaluate(() => { const a = document.createElement("a"); a.href = "/terms/"; document.body.append(a); a.click(); }); await p.waitForURL(/\/terms\//); await p.goBack(); await settle(p);
       await p.evaluate(() => window.__pops || dispatchEvent(new PopStateEvent("popstate", {state: history.state}))); await p.waitForTimeout(400);   // the engine of iOS 15.4 has sent its own already

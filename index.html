@@ -4950,7 +4950,7 @@ const ARRIVED = {on: false, cmp: false, k: "", t: "", at: ""};   // on: until th
    who had come from the home page back to it (25.12.2026) */
 const entryNow = () => JSON.stringify(history.state) + location.href;
 if (WEB_HIST) addEventListener("pageshow", () => { ARRIVED.at = entryNow(); });
-const stepOpen = () => !!document.querySelector(".doc-view,#roadSheet,.ch-menu,#settings:not([hidden]),#helpSheet:not([hidden]),#compareSheet:not([hidden])");
+const stepOpen = () => !!document.querySelector(".doc-view,#roadSheet,.ch-menu,.sheet:not([hidden])");   // every sheet, the small ones too: Back from the form of a car's name left the site (28.12.2026)
 function atLanding(){
   if (!ARRIVED.on || stepOpen()) return false;
   const s = document.body.dataset.screen || "", car = s === "car" && current ? String(current.plate || current.title) : "", k = inCompare ? "cmp" : car;
@@ -4962,7 +4962,7 @@ const stepWatch = new MutationObserver(() => { if (ARRIVED.on) syncHist(); else 
 function arriveOn(cmp){
   const st = history.state || {}; if (!WEB_HIST || (NAV_AGAIN || st.lu) && !st.lr) return;   // a reload of a visit that had seen the home page keeps it as the root
   Object.assign(ARRIVED, {on: true, cmp});
-  stepWatch.observe(document.body, {childList: true}); for (const id of ["settings", "helpSheet", "compareSheet"]) stepWatch.observe($("#" + id), {attributes: true, attributeFilter: ["hidden"]});
+  stepWatch.observe(document.body, {childList: true}); for (const s of document.querySelectorAll(".sheet")) stepWatch.observe(s, {attributes: true, attributeFilter: ["hidden"]});
 }
 const atHome = () => { const go = document.getElementById("go"); return document.body.dataset.screen === "home" && !current && !(go && go.disabled); };   // a check on its way (the search button is off) is not the home page yet
 function syncHist(){
