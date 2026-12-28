@@ -4213,8 +4213,9 @@ function recallItemFits(it, car, p){
    Berlingo, the catalogue's BERLINGO rows hold both; X5 for the plug-in; MINI for the Cooper SE), so a car with a plain petrol or diesel engine is
    left out of it (deep audit 12/2026: two battery recalls on a diesel Berlingo, "may delay the transfer"). Read on the 3,543 recalls of the catalogue
    (19.12.2026): 69 name such a battery. Not "מתח גבוה" alone: Mercedes writes it of a mild hybrid's starter-generator (16277); not "תא הסוללה", which
-   can be the compartment of a 12-volt battery. The per-car list still adds a recall it holds for this model and year (learnedRecalls) */
-const HV_BATTERY = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה/;
+   can be the compartment of a 12-volt battery. E-POWER is Nissan's hybrid: recall 16754 names its battery's control unit and lists "QASHQAI J12" alone, so 3,628
+   petrol Qashqais of 2025-2026 read it as theirs (28.12.2026). The per-car list still adds a recall it holds for this model and year (learnedRecalls) */
+const HV_BATTERY = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה|\bE-?\s?POWER\b/i;
 const hvRecall = r => HV_BATTERY.test(`${r.TEUR_TAKALA || ""} ${r.SUG_TAKALA || ""}`);
 /* A recall takes in cars that were already built. The year just outside its build range is "may be" (below), but not for a car of a year after the recall's own: of the 19,563 cars in the
    ministry's list of unfixed ones eight are of the year after it, all of ranges that ran into the second half of the recall's year. So a later car, or one whose range ended before that

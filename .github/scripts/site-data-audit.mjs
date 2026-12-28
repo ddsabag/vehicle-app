@@ -556,8 +556,8 @@ const stlSay = (list, all) => { const n = list.length, v = list.filter(t => byCo
 
 /* ---------- expectations from the raw rows (my own rules, written from the app's stated wording) ---------- */
 const DEALER = /סוחר|יבואן/;
-// a recall of the high-voltage battery (index.html HV_BATTERY: read on the 3,543 recalls of the catalogue, 19.12.2026)
-const HV_BATT = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה/;
+// a recall of the high-voltage battery (index.html HV_BATTERY: read on the 3,543 recalls of the catalogue, 19.12.2026; E-POWER, Nissan's hybrid, 28.12.2026)
+const HV_BATT = /(?:סוללת|סוללה|בטריית|בטרייה|מצבר|מצברים)\s+(?:ה|ב)?(?:מתח\s+(?:ה)?גבוה|-?\s*HV\b)|תאי\s+(?:ה)?סוללה|בתאים של סוללת|סוללת\s+(?:ה)?הנעה|\bE-?\s?POWER\b/i;
 // ownership order (20.10): the log gives months only and a month's transfers come in no set order, so within a month a dealer goes
 // first and a private owner last, and in the latest month the register's current owner type goes last (the same kind first, else any
 // fleet kind: the register and the log mix up company, leasing and rental). The current owner is the register's type when it names
