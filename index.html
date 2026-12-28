@@ -4777,7 +4777,18 @@ const INSIGHT_TODO = [
   [/הרכב לא פעיל|ירד מהכביש/, "אל תשלמו לפני שהרכב חוזר למעמד פעיל ועובר טסט."],
 ];
 const insightTodo = (t, D) => { const m = INSIGHT_TODO.find(([re]) => re.test(t)); return !m ? "" : typeof m[1] === "function" ? m[1](D) : m[1]; };
-const AVG_KM_YEAR = 15000; // typical private car in Israel, rough benchmark
+const AVG_KM_YEAR = 15000; // the yearly km that fuel, electricity and a comparison of costs are worked out for
+/* What a private car has driven by its age in years. Counted on 28.12.2026 over every private car on the road with a reading (1,750,073, all first on the road from 2017): about 60,000 km in
+   the first three years, and 13,500 a year after them. The averages of 3, 4, 5 … 9 years stand within 4% of this line. Until then every age was held against 15,000 a year, and as young cars
+   drive more, an average car of 2021 to 2023 was told that its km are high (39 of every 100 cars were) */
+const kmTyp = a => a <= 3 ? 20000 * a : 60000 + 13500 * (a - 3), kmTypYear = (a, f = 1) => Math.round(kmTyp(a) / a * f / 100) * 100;
+/* a car's km beside those of its age and of its model. f: how much more or less the cars of its model and year have driven than all the cars of that year (0.6 an Ignis, 1.5 a Berlingo;
+   0 when the model's figures are not known). What is high for its age and fair for its model is said as that, up to 1.6 times the km of its age.
+   «סביר לדגם» and not «רגיל»: the model's own figures speak of «יותר ק״מ» from a tenth above its average */
+function kmLook(D){
+  const a = D.kmYears || D.km / D.kmPerYear, r = D.km / kmTyp(a), c = msCohort(D), all = c && c.km && msYearAvg(c.year), f = all && all.km ? c.km / all.km : 0, m = f ? r / f : r;
+  return {k: r <= .5 ? "low" : r < 1.25 ? "ok" : r >= 1.6 && m >= 1.6 ? "top" : r >= 1.6 || m >= 1.25 ? "high" : "model", age: kmTypYear(a), model: f ? kmTypYear(a, f) : 0};
+}
 /* The value estimate's constants (costs()), set 2026-12 against a trade price guide's current values, and its adjustment screen for a 4-year-old and a
    10-year-old car (mileage, hands, first owner) */
 const VAL = {
@@ -4849,13 +4860,14 @@ function buildInsights(D){
   else if (L && L.days <= 60) add("warn", L.why && !L.fee ? "הטסט הראשון מתקרב" : L.none ? "חידוש הרישיון מתקרב" : "הטסט מתקרב", `רישיון הרכב בתוקף עד ${L.date}, ${inDays(L.days)}.${L.fee || L.why ? ` ${L.fee ? "מחדשים בתשלום האגרה, בלי טסט" : "לחידוש נדרשים הטסט הראשון ותשלום האגרה"}${L.why ? `: ${L.why}` : ""}.` : ""}`);
   src = "km";
   if (D.kmPerYear && !D.isCancelled) {   // the km pace is a buyer's question: a car off the road gets none («ק״מ סביר»)
-    const ratio = D.kmPerYear / AVG_KM_YEAR;
-    const base = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת ממוצע של כ-${fmtN(AVG_KM_YEAR)} ק״מ לרכב פרטי`;
-    const caveat = ` (לפי הטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ", " + fmtDate(v.mivchan_acharon_dt)}).`;
-    if (ratio >= 1.6) add("warn", "ק״מ גבוה מאוד ביחס לשנת הייצור", base + caveat);
-    else if (ratio >= 1.25) add("warn", "ק״מ גבוה ביחס לשנת הייצור", base + caveat);
-    else if (ratio <= 0.5) add("info", "ק״מ נמוך ביחס לשנת הייצור", base + caveat);
-    else add("ok", "ק״מ סביר ביחס לשנת הייצור", base + caveat);
+    // the first sentence is the closed row's second line, so it holds what the title goes by: the cars of this age, or of this model
+    const g = kmLook(D), of = "ביחס לשנת הייצור", y = ["ברכב פרטי בגיל הזה", g.age], m = g.model ? ["בדגם הזה", g.model] : 0, [a, b] = g.k === "model" ? [m, y] : [y, m];
+    const t = `כ-${fmtN(D.kmPerYear)} ק״מ בשנה, לעומת כ-${fmtN(a[1])} בממוצע ${a[0]}.${b ? ` ${b[0]} הממוצע הוא כ-${fmtN(b[1])}.` : ""} לפי הטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ", " + fmtDate(v.mivchan_acharon_dt)}.`;
+    if (g.k === "top") add("warn", `ק״מ גבוה מאוד ${of}`, t);
+    else if (g.k === "high") add("warn", `ק״מ גבוה ${of}`, t);
+    else if (g.k === "model") add("info", "ק״מ סביר לדגם הזה", t);
+    else if (g.k === "low") add("info", `ק״מ נמוך ${of}`, t);
+    else add("ok", `ק״מ סביר ${of}`, t);
   } else if (D.kmOdd && !D.isCancelled) add("warn", "הק״מ שנרשם בטסט לא סביר", `בטסט האחרון${empty(v.mivchan_acharon_dt) ? "" : ` (${fmtDate(v.mivchan_acharon_dt)})`} נרשם הנתון ${fmtN(D.kmOdd)} ק״מ, כנראה טעות הקלדה. השווי והטיפולים כאן לא מחושבים לפיו. בודקים את הק״מ בלוח ובחשבוניות הטיפולים.`, false, `נרשם הנתון ${fmtN(D.kmOdd)} ק״מ, כנראה טעות הקלדה`);
   src = "own";
   // the current owner is the register's type when it names one (ownNow); every other ownership record is a past owner
@@ -5143,8 +5155,8 @@ async function lookupRun(raw){
   // a first visit on a slow line can render before the settlements list arrives: once it does, show its answer (a match, or "not found"
   // in place of "not loaded") for every car the list is checked for (settlementsFor)
   if (!SETTLEMENTS.length) loadSettlements().then(l => { if (l && current === D && !inCompare && document.body.dataset.screen === "car" && D.kind !== "model" && !D.isCancelled && !D.importKind) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
-  // the same for the model counts, when the page was drawn with a value range before they arrived (renderResult prices the car again)
-  if (!MSTATS && D.cost && D.cost.valueLow) loadModelStats().then(j => { if (j && j.val && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
+  // the same for the model counts, when the page was drawn before they arrived with a value range (renderResult prices the car again) or with what is usual for its km
+  if (!MSTATS && (D.kmPerYear || D.cost && D.cost.valueLow)) loadModelStats().then(j => { if (j && (D.kmPerYear || j.val) && current === D && !inCompare) { const y = window.scrollY; renderResult(); window.scrollTo({top: y}); } });
 }
 /* the website is the way in: on an Android phone it offers the app once in two weeks, and only after an answer, with the test date of the car on the screen */
 function offerApp(D){
@@ -8927,7 +8939,7 @@ function cmpData(pdf){
       {k: "שנת ייצור", f: cmpYear, dir: "hi", plain: true},
       {k: "עלייה לכביש", f: D => empty(D.v.moed_aliya_lakvish) ? "" : fmtDate(D.v.moed_aliya_lakvish), car: true},
       {id: "km", k: "ק״מ בטסט האחרון", f: D => D.km, dir: "lo", car: true},
-      {id: "kmyear", k: "ק״מ לשנה", f: D => D.kmPerYear, dir: "lo", car: true, tip: `הק״מ בטסט האחרון חלקי שנות הרכב. הממוצע לרכב פרטי הוא כ-${fmtN(AVG_KM_YEAR)}.`},
+      {id: "kmyear", k: "ק״מ לשנה", f: D => D.kmPerYear, dir: "lo", car: true, tip: `הק״מ בטסט האחרון חלקי שנות הרכב. הממוצע לרכב פרטי יורד עם הגיל: כ-${fmtN(kmTypYear(3))} עד גיל 3, כ-${fmtN(kmTypYear(5))} בגיל 5 וכ-${fmtN(kmTypYear(9))} בגיל 9.`},
       {id: "hand", k: "יד", f: D => handsWord(D) || null, dir: "lo", car: true, tip: "כמה בעלים היו לרכב לפי משרד התחבורה, בלי סוחרים."},   // text (handsWord) is never the better one
       {k: "בעלות ראשונה", f: D => pastWord(D) || firstWord(D), car: true},
       {k: "בעלות היום", f: D => String(D.v.baalut || "").trim(), car: true},
@@ -11123,9 +11135,9 @@ function msYearAvg(y){
   if (!MSTATS) return null;
   if (!MSTATS._avg) MSTATS._avg = {};
   if (MSTATS._avg[y]) return MSTATS._avg[y];
-  let n = 0, c = 0, rn = 0, rs = 0, on = 0, os = 0;
-  for (const m of Object.values(MSTATS.m)) { const r = m.y[y]; if (!r) continue; n += r[0]; c += r[1]; rs += r[4] * r[0]; rn += r[0]; if (r[3] != null) { os += r[3] * r[0]; on += r[0]; } }
-  return MSTATS._avg[y] = n ? {off: c / (n + c), rec: rn ? rs / rn : 0, own: on ? os / on : null} : null;
+  let n = 0, c = 0, rn = 0, rs = 0, on = 0, os = 0, kn = 0, ks = 0;
+  for (const m of Object.values(MSTATS.m)) { const r = m.y[y]; if (!r) continue; n += r[0]; c += r[1]; rs += r[4] * r[0]; rn += r[0]; if (r[3] != null) { os += r[3] * r[0]; on += r[0]; } if (r[2] != null) { ks += r[2] * r[0]; kn += r[0]; } }
+  return MSTATS._avg[y] = n ? {off: c / (n + c), rec: rn ? rs / rn : 0, own: on ? os / on : null, km: kn ? ks / kn : null} : null;
 }
 /* Cars of one model and production year across every factory country and technical variant (the ministry's count
    dataset is split per variant, so one trim of a new model can show a handful of cars; model names are folded with normModel). Maker = the name
