@@ -61,8 +61,9 @@ async function open() {
     const p = await open(); say("version", await p.evaluate(() => (typeof APP_VERSION !== "undefined" ? APP_VERSION : "?")).catch(() => "?"));
     for (const x of [A, C, D, B]) { await W.check(p, x); await p.locator('#chead [data-act="save"]').filter({ visible: true }).first().click(); await sleep(2500); }
     await p.evaluate(([pl, svc, exp]) => { svcSave(pl, { log: [{ d: svc, type: "טיפול תקופתי", km: 61000 }], meta: { months: 12, km: 15000 } }); docExpSave([{ plate: pl, cat: "ביטוח", exp, id: 1 }]); }, [A, ymd(d6 + 30 * DAY - 365 * DAY), ymd(d5 + 30 * DAY)]); await sleep(3000); shot("saved");
-    say("what the phone was given", JSON.parse(pref("saved") || "[]").map((x) => ({ plate: x.plate, title: x.title, alerts: x.alerts, ext: x.ext, svcDue: x.svcDue, t1: x.t1, docs: x.docs, stlCar: !!x.stlCar }))); sh("input keyevent 3"); await sleep(3000);
-    if (!jobId()) { say("the check is not scheduled", "the app is opened once"); await open(); await sleep(5000); sh("input keyevent 3"); await sleep(3000); }
+    say("what the phone was given", JSON.parse(pref("saved") || "[]").map((x) => ({ plate: x.plate, title: x.title, alerts: x.alerts, ext: x.ext, svcDue: x.svcDue, t1: x.t1, docs: x.docs, stlCar: !!x.stlCar }))); await device.close().catch(() => {}); device = null;   // the test tool is let go: while it holds the page, the page counts as being in front all the time
+    sh("input keyevent 3"); await sleep(3000);
+    if (!jobId()) { say("the check is not scheduled", "the app is opened once"); await open(); await sleep(5000); await device.close().catch(() => {}); device = null; sh("input keyevent 3"); await sleep(3000); }
     // ---- the story
     await runDay("day 1 first check, nothing is told", d1, []);
     rows["36bf1404"].push({ _id: 1, MISPAR_RECHEV: Number(A), RECALL_ID: 99901, SUG_RECALL: "ריקול בטיחות", SUG_TAKALA: "בלמים", TEUR_TAKALA: "תקלה לדוגמה", TAARICH_PTICHA: ymd(d2 - 190 * DAY) }); rows.bb2355dc = [...own(A, [201905, 202203, num(ym(d2))]), ...owners().filter((x) => x.mispar_rechev !== Number(A))];
@@ -78,9 +79,17 @@ async function open() {
     await runDay("day 8 the car is not in the active register, once: nothing is told", d8, []);
     const d8b = at(d8, 1); await runDay("day 9 not there the second time", d8b, [/^לא במאגר הרכבים הפעילים: .*ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל\./]);
     await runDay("day 10 a licence that ended, and a service that is late", d9, [/^הרישיון פג: .*תוקף הרישיון הסתיים ב-.*עלולה לסכן את הביטוח ולגרור קנס\./, /^הטיפול מתעכב: .*עבר שבוע מהמועד המשוער לטיפול/]);
-    // ---- a press on an alert opens the car
-    sh("cmd statusbar expand-notifications"); await sleep(2500); sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", 40000); const node = [...sh("cat /sdcard/ui.xml").matchAll(/<node [^>]*>/g)].map((m) => m[0]).find((x) => /text="הרישיון פג: /.test(x)), bb = node && (node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/) || []).slice(1).map(Number);
-    if (bb && bb.length) { sh(`input tap ${(bb[0] + bb[2]) >> 1} ${(bb[1] + bb[3]) >> 1}`); await sleep(9000); shot("pressed"); const q = await open(); say("a press on the alert opened", await q.evaluate(() => ({ plate: typeof current !== "undefined" && current ? current.plate : "", tab: typeof currentTab !== "undefined" ? currentTab : "", first: (document.querySelector("#out") || document.body).innerText.replace(/\s+/g, " ").slice(0, 160) }))); } else say("a press on the alert", "the alert was not found on the screen");
+    // ---- what a person sees then, read from the phone's own screen
+    const dump = () => { sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", 60000); return [...sh("cat /sdcard/ui.xml").matchAll(/<node [^>]*>/g)].map((m) => m[0]); }, words = (L) => L.map((n) => xml((n.match(/ text="([^"]+)"/) || n.match(/content-desc="([^"]+)"/) || [])[1] || "")).filter(Boolean).join(" | ");
+    const tap = (n) => { const b = n && (n.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/) || []).slice(1).map(Number); if (b && b.length) sh(`input tap ${(b[0] + b[2]) >> 1} ${(b[1] + b[3]) >> 1}`); return !!(b && b.length); };
+    // the page of the new car was left open on the first day. By the icon the app only comes back to the front: the page has to say what is true today
+    sh(`am start -W -n ${ACT}`); await sleep(8000); shot("back-by-the-icon"); const back = words(dump()); say("the app came back by its icon", { says: back.slice(0, 700), today: /הרישיון פג/.test(back), old: /בעוד 4\d יום/.test(back) }); sh("input keyevent 3"); await sleep(3000);
+    // one alert of the group is pressed: the car is looked up again and opens on the tab of the alert
+    sh("cmd statusbar expand-notifications"); await sleep(2500); const isIt = (n) => /resource-id="android:id\/title"/.test(n) && / text="הרישיון פג: /.test(n); let L = dump(), it = L.find(isIt), how = "a press on the alert";
+    for (let k = 0; k < 6 && !it; k++) { const e = L.filter((n) => /resource-id="android:id\/expand_button"/.test(n))[k]; if (!e) break; tap(e); await sleep(2500); L = dump(); it = L.find(isIt); }
+    shot("the-group-opened"); if (!it || !tap(it)) { how = "the alert's own intent, sent by hand"; say("the alert was not found on the screen", words(L).slice(0, 900)); sh("cmd statusbar collapse"); sh(`am start -W -n ${ACT} -f 0x24000000 --es plate ${B} --es nkind test`); }
+    await sleep(10000); shot("pressed"); say(how, { says: words(dump()).slice(0, 700) });
+    const q = await open(); say("the page after it", await q.evaluate(() => ({ plate: typeof current !== "undefined" && current ? current.plate : "", tab: typeof currentTab !== "undefined" ? currentTab : "", readAt: current && new Date(current.readAt).toString().slice(0, 21), now: new Date().toString().slice(0, 21), first: (document.querySelector("#out") || document.body).innerText.replace(/\s+/g, " ").slice(0, 300) })));
     const all = res.days.flatMap((x) => x.got); say("VERDICT", { days: res.days.length, right: res.days.filter((x) => x.ok).length, alerts: all.length, titles: all.map((x) => x.title), lockedPrivate: all.filter((x) => x.locked === "private").length });
   } catch (e) { say("the walk stopped", String((e && e.stack) || e).slice(0, 900)); shot("stopped"); }
   fs.writeFileSync(path.join(OUT, "result.json"), JSON.stringify(res, null, 1)); if (device) await device.close().catch(() => {}); srv.close(); process.exit(0);

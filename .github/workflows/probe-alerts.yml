@@ -32,6 +32,11 @@ jobs:
           sed -i 's#"https://data.gov.il/api/3/action/datastore_search"#"http://10.0.2.2:8099/api/3/action/datastore_search"#; s#"https://luchit.app/settlements.json"#"http://10.0.2.2:8099/settlements.json"#' "$f"
           [ "$(grep -c '10.0.2.2:8099' "$f")" = 2 ] || { echo "::error::the two addresses were not found"; exit 1; }
           sed -i '0,/<application/s#<application#<application android:usesCleartextTraffic="true"#' new/android/app/src/main/AndroidManifest.xml
+          # the page asks this machine too, so that a car can be looked up while no test tool holds the page
+          sed -i 's#"https://data.gov.il/api/3/action/datastore_search#"http://10.0.2.2:8099/api/3/action/datastore_search#' new/index.html
+          m=new/android/app/src/main/java/com/ddsabag/pratirechev/MainActivity.java
+          sed -i 's#WebSettings s = webView.getSettings();#WebSettings s = webView.getSettings(); s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);#' "$m"
+          [ "$(grep -c '10.0.2.2:8099' new/index.html)" = 2 ] && [ "$(grep -c 'MIXED_CONTENT_ALWAYS_ALLOW' "$m")" = 1 ] || { echo "::error::the page's address was not found"; exit 1; }
           (cd new && ln -sfn /tmp/minify/node_modules .github/scripts/node_modules && node .github/scripts/obfuscate.mjs && rm .github/scripts/node_modules)
           (cd new/android && gradle --no-daemon -q assembleQa -PversionCode=201 -PversionName="1.42.0-$(git -C .. log -1 --format=%h)")
           cp new/android/app/build/outputs/apk/qa/app-qa.apk apks/new.apk && ls -la apks
