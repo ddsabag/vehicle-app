@@ -160,6 +160,7 @@ const ym = v => { const m = String(v || "").match(/^(\d{4})-?(\d{1,2})/); return
 const today = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); })();
 const ORD = ["", "ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית", "תשיעית", "עשירית"];
 const FEE = (() => { const t = html.slice(html.indexOf("const FEE_TABLE"), html.indexOf("};", html.indexOf("const FEE_TABLE"))); const o = {}; for (const m of t.matchAll(/(\d):\[([\d,]+)\]/g)) o[m[1]] = m[2].split(",").map(Number); return o; })();
+const FEE_END = html.includes("const feeYear =");   // the page that counts the car's age on the renewal date written in the licence (28.12.2026)
 
 /* ---------- my own raw reads ---------- */
 const TEXT_PLATE = new Set(["cancel2010", "cancel2000"]);   // plate column is text there (zero-padded); numeric everywhere else
@@ -1709,7 +1710,9 @@ function compare(c, X, P) {
   // licence fee: the model row's fee group, private cars only
   { const fee = N(dig(factOf(P, "overview", /^רישוי וטסט$/, "אגרת רישוי שנתית (הערכה)")));   // a row of "רישוי וטסט"; the price group is no longer shown
     const groups = [...new Set(W0.map(w => N(w.kvuzat_agra_cd)))].filter(x => FEE[x]), priv = String(R.sug_degem || "P").toUpperCase() === "P";
-    const y0 = today.getFullYear(), col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;   // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January
+    // the ministry's columns go by the car's age (up to 3 years, 4-6, 7-10, older), so they move every January; what counts is the renewal date written in the licence (Traffic
+    // Regulations, 272(a); 28.12.2026), so a licence that ends next year is priced by next year's columns
+    const lic = FEE_END ? toD(R.tokef_dt) : null, y0 = today.getFullYear() + (lic && lic.getFullYear() > today.getFullYear() ? 1 : 0), col = y >= y0 - 2 ? 0 : y >= y0 - 5 ? 1 : y >= y0 - 9 ? 2 : 3;
     const exp = priv && groups.length && !isNaN(y) && !cancelled && !(EYE2 && pubUse) ? [...new Set(groups.map(gr => String(FEE[gr][col] + 135)))] : [];
     const shown = fee ? String(fee) : "";
     check(c, "fee.licence", exp.length ? exp.includes(shown) : !fee, shown || "(no fee)", exp.join(" or ") || "(no fee)", `kvuzat_agra_cd of the model row=${W0.map(w => w.kvuzat_agra_cd ?? "").join(",")} sug_degem=${R.sug_degem || ""} year=${y}`);

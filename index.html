@@ -2285,7 +2285,7 @@ function syncSaved(list){
   try { b.syncSaved(JSON.stringify((list || []).map((x, i) => ({plate: x.plate, title: x.nick || x.title || "", alerts: alertSet().includes(x.plate), ext: plan() !== "free", svcDue: svcDue(x.plate), stlCar: x.stlCar || null, t1: x.t1, prefs: alertPrefs(), docs: docExpAll().filter(d => d.plate === x.plate).map(d => ({cat: d.cat, exp: d.exp}))})))); } catch {}
 }
 /* what to be alerted about: every kind is on by default and the user can switch each one off in settings */
-const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה", 1], ["status", "ירידה מהכביש", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
+const ALERT_KINDS = [["test", "טסט שעומד לפוג או שפג"], ["recall", "ריקול שנרשם לרכב"], ["service", "תזכורות טיפול"], ["docs", "תוקף ביטוח ומסמכים"], ["owner", "בעלות חדשה (רכב פרטי מ-2017)", 1], ["status", "ירידה מהכביש", 1], ["settlement", "הסדר פשרה חדש", 1]];   // third item: a PRO kind, labelled only while the lock is on
 const alertPrefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem("alertPrefs") || "{}")); } catch { return {}; } };
 const prefOn = k => alertPrefs()[k] !== false;
 function fillAnalytics(){
@@ -2429,6 +2429,14 @@ const FEE_TABLE = {                // private car licence fee by price group, fr
   1:[1266,1109,972,849], 2:[1610,1404,1230,1076], 3:[1941,1698,1487,1297], 4:[2315,1968,1674,1422],
   5:[2651,2184,1802,1490], 6:[3764,2823,2117,1585], 7:[5364,3753,2627,1840],
 };
+/* The ministry's four columns go by the car's age (up to 3 years, 4 to 6, 7 to 10, older), so every January they move by one model year. The day that counts is the renewal date
+   written in the licence, not the day of the payment (Traffic Regulations, 272(a)): a licence that ends next year is renewed by next year's columns. In December 2026 a car of 2021
+   whose licence ends in January was shown 1,244 ₪, and pays 1,107 */
+const feeCol = (year, y0) => year >= y0 - 2 ? 0 : year >= y0 - 5 ? 1 : year >= y0 - 9 ? 2 : 3;
+const feeYear = D => { const y = new Date().getFullYear(), ex = toDate(D.v.tokef_dt); return ex && ex.getFullYear() > y ? y + 1 : y; };
+const feeIn = (D, y0) => !D.isCancelled && D.cost.fee ? FEE_TABLE[D.cost.feeGroup][feeCol(num(D.v.shnat_yitzur), y0)] + 135 : null;
+const feeAt = D => feeIn(D, new Date().getFullYear()) === D.cost.fee ? "" : ` גיל הרכב נספר לפי מועד החידוש שברישיון, ${fmtDate(D.v.tokef_dt)}.`;   // said only where it changes the sum
+const cmpFee = L => { const y = Math.max(...L.map(feeYear)); return D => feeIn(D, y); };   // side by side every car is counted in one and the same year, or the date of a licence alone would look like a cheaper car
 const FEE_SOURCE = "https://www.gov.il/BlobFolder/policy/car_fees_2026/he/%D7%93%D7%A3%20%D7%90%D7%92%D7%A8%D7%95%D7%AA%20%2001.04.2026.pdf";
 const kmlUnit = () => setting("fuelUnit", "l100") === "kml";
 /* Electric cars: the MoT data has no energy consumption. The official one comes from our specs file (specOf); a version it does not hold is estimated from the car's gross weight
@@ -2493,9 +2501,7 @@ function costs(D){
   }
   const grp = num(D.w.kvuzat_agra_cd), year = num(D.v.shnat_yitzur);
   if (FEE_TABLE[grp] && !isNaN(year) && !D.pubUse && String(D.v.sug_degem || "P").toUpperCase() === "P") {   // the table is the private car's: a taxi's fee is another one
-    // the ministry's four columns go by the car's age (up to 3 years, 4 to 6, 7 to 10, older), so every January they move by one model year
-    const y0 = new Date().getFullYear(), col = year >= y0 - 2 ? 0 : year >= y0 - 5 ? 1 : year >= y0 - 9 ? 2 : 3;
-    c.feeGroup = grp; c.fee = FEE_TABLE[grp][col] + 135;
+    c.feeGroup = grp; c.fee = FEE_TABLE[grp][feeCol(year, feeYear(D))] + 135;
   }
   if (D.price && isNum(D.price.mehir) && !isNaN(year)) {
     // Base: list price and an average depreciation curve (first year steeper; electric and luxury cars lose value faster). Then adjustments in
@@ -4115,7 +4121,7 @@ async function loadStatus(){
   } catch {}
 }
 // a two-wheeler, a truck or a trailer has no test date in the registers, so no alert about one is promised (25.12.2026)
-const appBox = D => `<section class="appbox"><h3>באתר רואים את הרכב. באפליקציה הוא עובד בשבילכם</h3><p>אותה בדיקה, ועוד:</p><ul><li>${noTestFor(D) ? "התראה" : "התראה כשהטסט מתקרב, או"} אם נרשם לרכב ריקול שלא תוקן</li><li>הודעה אם הרכב עבר בעלות או ירד מהכביש</li><li>התראה על הסדר פשרה חדש שייתכן שחל על הרכב</li><li>תיק הרכב: מה הבא, טיפולים ומסמכים, בטלפון</li><li>צילום לוחית ואמירת מספר, במקום להקליד</li></ul><button type="button" class="btn" data-url="${playWeb("result_box")}" data-hint="side">להורדה ב-Google Play</button></section>`;
+const appBox = D => `<section class="appbox"><h3>באתר רואים את הרכב. באפליקציה הוא עובד בשבילכם</h3><p>אותה בדיקה, ועוד:</p><ul><li>${phoneOn(D) ? "התראה כשהטסט מתקרב, או" : "התראה"} אם נרשם לרכב ריקול שלא תוקן</li>${phoneOn(D) || phoneOwner(D) ? `<li>הודעה אם הרכב ${[phoneOwner(D) && "עבר בעלות", phoneOn(D) && "ירד מהכביש"].filter(Boolean).join(" או ")}</li>` : ""}${stlCar(D) ? "<li>התראה על הסדר פשרה חדש שייתכן שחל על הרכב</li>" : ""}<li>תיק הרכב: מה הבא, טיפולים ומסמכים, בטלפון</li><li>צילום לוחית ואמירת מספר, במקום להקליד</li></ul><button type="button" class="btn" data-url="${playWeb("result_box")}" data-hint="side">להורדה ב-Google Play</button></section>`;
 /* web visitors who arrive from a shared report (s= in the link): a bar that opens the app on this very car (Android), or a calendar reminder (everyone else) */
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 /* where the owner's notes are kept: the app keeps them on the phone, the site in this browser only (a desktop has no phone, Safari and the home-screen icon keep separate copies) */
@@ -4157,7 +4163,7 @@ const RECV = {plate: ""};
 function recvNext(D){
   if (window.AndroidApp || !RECV.plate || RECV.plate !== D.plate || D.kind === "model" || D.isCancelled) return "";
   const saved = isSaved(D.plate);
-  return `<div class="recv-next" role="region" aria-label="הצעד הבא"><div><b>${saved ? "הרכב נשמר ברכבים שלי" : "רוצים לעקוב אחרי הרכב הזה?"}</b><small>${saved ? "הוא ייבדק שוב פעם ביום, כשפותחים את לוחית" : "שמירה ברכבים שלי, ופעם ביום, כשפותחים את לוחית, הוא נבדק שוב: ריקול, טסט, העברת בעלות"}</small></div>${saved ? "" : `<button type="button" class="sb-btn" data-act="save" data-from="recv">${ico("star")}<span>שמירה</span></button>`}${IS_ANDROID ? `<a class="recv-app" href="${esc(carLink(D.plate, "next", "next"))}">התראות לטלפון: האפליקציה בחינם ב-Google Play</a>` : ""}</div>`;
+  return `<div class="recv-next" role="region" aria-label="הצעד הבא"><div><b>${saved ? "הרכב נשמר ברכבים שלי" : "רוצים לעקוב אחרי הרכב הזה?"}</b><small>${saved ? "הוא ייבדק שוב פעם ביום, כשפותחים את לוחית" : "שמירה ברכבים שלי, ופעם ביום, כשפותחים את לוחית, הוא נבדק שוב: " + ["ריקול", !noTestFor(D) && "טסט", phoneOwner(D) && "העברת בעלות"].filter(Boolean).join(", ")}</small></div>${saved ? "" : `<button type="button" class="sb-btn" data-act="save" data-from="recv">${ico("star")}<span>שמירה</span></button>`}${IS_ANDROID ? `<a class="recv-app" href="${esc(carLink(D.plate, "next", "next"))}">התראות לטלפון: האפליקציה בחינם ב-Google Play</a>` : ""}</div>`;
 }
 const sharedHere = D => !!(SHARED && D.plate === SHARED && D.kind !== "model");
 /* the word beside the star needs room: with large text (Android text size 130% and up) it squeezed the plate over the back arrow
@@ -4885,7 +4891,7 @@ function fileCta(D){
   if (!fileOk(D)) return "";
   setTimeout(() => { if (current === D) watchCta(D.plate); }, 0);
   const b = !!window.AndroidApp && expV("file_door") === 1;
-  return `<div class="cf-cta"><span><b>זה הרכב שלכם?</b> ${b ? `${noTestFor(D) ? "נתריע" : "נזכיר לכם לפני הטסט, ונתריע"} אם נרשם לרכב ריקול. בלי הרשמה.` : "פתחו לו תיק: מה הבא, טיפולים ומסמכים, במקום אחד."}</span><button type="button" class="link-btn" data-cf="mine" data-from="overview">${ico("car")}פתיחת תיק</button></div>`;
+  return `<div class="cf-cta"><span><b>זה הרכב שלכם?</b> ${b ? `${phoneOn(D) ? "נזכיר לכם לפני הטסט, ונתריע" : "נתריע"} אם נרשם לרכב ריקול. בלי הרשמה.` : "פתחו לו תיק: מה הבא, טיפולים ומסמכים, במקום אחד."}</span><button type="button" class="link-btn" data-cf="mine" data-from="overview">${ico("car")}פתיחת תיק</button></div>`;
 }
 // the wording's variant on the row's events, in the app only (the site has one wording)
 const doorTag = () => window.AndroidApp ? expTag("file_door") : {};
@@ -5051,7 +5057,7 @@ const dDot = d => `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).
 function alertAsk(D, hint = "file_ask"){
   if (reportBuild || !D.plate) return "";
   const st = ALERT_ASK.all()[D.plate];
-  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>התראות לטלפון יש רק באפליקציה</b><span>שם ${noTestFor(D) ? "נתריע" : "נזכיר לפני הטסט, ונתריע"} אם נרשם לרכב ריקול. בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${playWeb(hint)}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
+  if (!alertsSupported()) return IS_IOS || st ? "" : `<div class="cf-ask"><div><b>התראות לטלפון יש רק באפליקציה</b><span>שם ${phoneOn(D) ? "נזכיר לפני הטסט, ונתריע" : "נתריע"} אם נרשם לרכב ריקול. בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-url="${playWeb(hint)}" data-hint="${hint}">${ico("bell")}לאפליקציה</button><button type="button" class="cf-not" data-bm="askLater">לא עכשיו</button></div></div>`;
   if (!isSaved(D.plate)) return `<p class="note cf-ask-off">כדי לקבל תזכורות לרכב הזה, שומרים אותו ב"הרכבים שלי".</p>`;   // the phone checks only saved cars
   if (alertsOn() || st === "granted" || st === "later") return "";
   if (st === "denied") return `<p class="note cf-ask-off">התזכורות כבויות. אפשר להפעיל אותן במסך ההתראות.</p>`;
@@ -5248,7 +5254,7 @@ function tabOverview(D){
     D.isCancelled && ["סיבה", e(GONE_WHY.get(String(v.bitul_nm || "").trim()) || v.bitul_nm)],
     ["סוג יבוא", e(v.sug_yevu)],
     !D.isCancelled && D.cost && D.cost.fee && ["אגרת רישוי שנתית (הערכה)", unit(D.cost.fee, "₪")],
-  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי שבתוקף מ-1.4.2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
+  ]) + (!D.isCancelled && D.cost && D.cost.fee ? `<p class="note">האגרה לפי התעריף הרשמי שבתוקף מ-1.4.2026${new Date() >= new Date(2027, 3, 1) ? ", וייתכן שכבר עודכן מאז" : ""}, בלי הנחות.${feeAt(D)}${ownW(D) ? "" : ` היא מחושבת לפי נתוני הדגם של ${esc(rowAt(D.w))}${notOwnWhy(D.w, vOwn(D), "שורה במאגר")}, ולכן ייתכן שלרכב עצמו היא שונה.`}</p>` : "") + (noTest ? `<p class="note">משרד התחבורה לא מפרסם במאגרים הפתוחים תאריכי טסט ${noTest}.</p>` : D.kind !== "model" && !D.isCancelled && !licOf(D) ? `<p class="note">המאגר של משרד התחבורה לא מראה תאריך תוקף לטסט של הרכב הזה.</p>` : "")
     + (calDate(D) && !pushCoversTest(D) ? calendarBtn(D) : "")));
 
   html.push(fileCta(D));
@@ -6942,7 +6948,7 @@ function renderCompare(){
       const d = Math.round((f - low) / 12 / 10) * 10;
       return f === low ? "הזול ביותר" : d ? `${fmtN(d)} ₪ יותר` : "כמעט כמו הזול ביותר";
     }, null, "", true],
-    ["אגרת רישוי (הערכה)", D => !D.isCancelled && D.cost.fee || null, "lo", "₪"],   // a car off the road pays none and is nobody's company car, as on its page
+    ["אגרת רישוי (הערכה)", cmpFee(OK), "lo", "₪"],   // a car off the road pays none and is nobody's company car, as on its page
     ["שווי שימוש לחודש (הערכה)", D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, "lo", "₪"],
     "אמינות",
     // a count of model recalls is not a quality score (a careful importer opens more), so no value in this row is marked as the better one
@@ -7891,7 +7897,12 @@ $("#homeSheet").addEventListener("click", ev => {
    on the web it opens Google Calendar; a calendar file is the last resort */
 /* the calendar button is the fallback for a missing push: always on the web (no push there); in the app only when this car's test alert will not reach the phone */
 // the phone's daily check reads the test date from the active register only, so a car from any other register keeps the button
-const pushCoversTest = D => { try { return !!D.primary && D.primary.key === "active" && alertsOn() && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
+/* What the phone's own daily check (SavedCheckWorker.java) can ever tell about this car: its test, and that it left the road, only of a car in the private and commercial register; a
+   new owner only of one that the ownership log holds. A sentence promises no more than that (a first-time reader, 28.12.2026: a personal import was promised a word before its test, and a
+   car of 2014 a word on its next owner) */
+const phoneOn = D => !!D && !!D.primary && D.primary.key === "active" && !D.isCancelled;
+const phoneOwner = D => !!D && !!D.own && D.own.length > 0 && !D.isCancelled;
+const pushCoversTest = D => { try { return phoneOn(D) && alertsOn() && isSaved(D.plate) && trackedOk(D.plate) && prefOn("test"); } catch { return false; } };
 const calSeen = new Set();
 function calendarBtn(D){
   if (!reportBuild && !isDemo(D) && !calSeen.has(D.plate)) { calSeen.add(D.plate); track("calendar_reminder_shown", {where: window.AndroidApp ? "app" : "web"}); }
