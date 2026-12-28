@@ -1,7 +1,22 @@
 // published sizes of versions the German tables leave open (a range for the whole model, another market): read from the English Wikipedia's tables, 25.12.2026.
-// [maker, name, first year, last year, {b: body s|h|w, c: version code, d: doors, e: electric 1/0, cc: [from, to], q: trim, t: gross weight}, length, width, height, wheelbase in mm (0 = not known here), article]
+// [maker, name, first year, last year, {b: body s|h|w, c: version code, d: doors, e: electric 1/0, cc: [from, to], q: trim, t: gross weight, n: seats, T: "M" for the commercial versions only, "PM" for both; without it the row gives its size to private ones only}, length, width, height, wheelbase in mm (0 = not known here), article]
 // The first row that fits wins. A row that names a code (c) or says w: 1 also beats the Dutch register where the two are more than 3 cm apart
 export const EXTRA = [
+  // a longer body than the one sold in Europe, under the same name: the hybrids made in Korea. The Dutch register knows the short one only. Read on 28.12.2026 from the importer's
+  // sheet (kia-israel.co.il, Sportage Hybrid LONG) and the makers' own pages; the face-lift, 2,260 kg here and 2,155 before it, is 2.5 cm longer
+  [/קיה/, /^SPORTAGE/, 2025, 2026, {c: /^P[UV]3DG/, t: 2155}, 4660, 1865, 1660, 2755, "Kia Sportage"], [/קיה/, /^SPORTAGE/, 2025, 2026, {c: /^P[UV]3DG/}, 4685, 1865, 1660, 2755, "Kia Sportage"],
+  [/יונדאי/, /^T[OU]CSON/, 2025, 2026, {c: /^JADD1/}, 4640, 1865, 1685, 2755, "Hyundai Tucson"],
+  // Tesla's own manual, "Model Y L (6-Seater)": 18 cm longer than the other Model Y and with the same code
+  [/טסלה/, /^MODEL Y/, 2025, 2026, {n: 6, w: 1}, 4976, 1920, 1668, 3040, "Tesla Model Y"],
+  // one family of small vans with two lengths: here seven seats are the long body and five the short one. Toyota writes it in the code, 2 short and 4 long (a "CITY L 5" too).
+  // The commercial ones: the importers call the long body MAXI, and the codes that name the body say the same (E2F020 and 22E4CE five seats and short, K2F022 and 22E1AP long).
+  // The Dutch register wears these letters too (uitvoering YHZ2-E2F020: 440 cm). Left open: the few with seven seats and 2,250-2,270 kg (ECYHYC, .../B2...)
+  [/טויוטה/, /^TOYOTA CITY/, 2020, 2026, {T: "PM", c: /^B(KY|PZ)..4/}, 4753, 1848, 0, 2975, "Citroën Berlingo"], [/טויוטה/, /^TOYOTA CITY/, 2020, 2026, {T: "PM", c: /^B(KY|PZ)..2/}, 4403, 1848, 0, 2785, "Citroën Berlingo"],
+  [/טויוטה/, /^PROACE CITY/, 2020, 2026, {T: "PM", c: /E2F020$|^EFYHZR$|^ZKXZ-A7/}, 4403, 1848, 0, 2785, "Citroën Berlingo"],
+  [/סיטרואן|אופל|פיג'ו|פיאט/, /^(BERLINGO|COMBO|RIFTER|DOBLO)/, 2019, 2026, {T: "M", c: /^E/, q: /MAXI/}, 4753, 1848, 0, 2975, "Citroën Berlingo"], [/סיטרואן|אופל|פיג'ו|פיאט/, /^(BERLINGO|COMBO|RIFTER|DOBLO)/, 2019, 2026, {T: "M", c: /^E/, n: 5}, 4403, 1848, 0, 2785, "Citroën Berlingo"],
+  [/סיטרואן|אופל|פיג'ו|פיאט/, /^(BERLINGO|COMBO|RIFTER|DOBLO)/, 2019, 2026, {c: /^E([CB]YHZ(?!R?\/B)|RHN)/, n: 7}, 4753, 1848, 0, 2975, "Citroën Berlingo"],
+  [/אופל/, /^COMBO/, 2021, 2023, {c: /^ERHN/, n: 5}, 4403, 1848, 1880, 2785, "Citroën Berlingo"],   // the petrol one: 188 cm high from 2021 on, 180 before
+  [/סיטרואן|אופל|פיג'ו|פיאט/, /^(BERLINGO|COMBO|RIFTER|DOBLO)/, 2019, 2026, {c: /^E([CB]YHZ|RHN)/, n: 5}, 4403, 1848, 0, 2785, "Citroën Berlingo"],
   // versions that had the size of another generation, another body or the time before a face-lift: here the code, the doors or the years say which it is
   [/קיה/, /^NIRO PLUS/, 2022, 2025, {w: 1}, 4385, 1805, 1635, 2700, "Kia Niro"], [/קיה/, /^SORENT/, 2010, 2015, {c: /^KU8/}, 4685, 1885, 1710, 2700, "Kia Sorento"],
   [/מיצובישי/, /^OUTLANDER/, 2012, 2015, {c: /^GF7W/}, 4655, 1800, 0, 2670, "Mitsubishi Outlander"], [/מיצובישי/, /^LANCER EVO/, 2001, 2007, {c: /^CT9/}, 4490, 1770, 1450, 2625, "Mitsubishi Lancer Evolution"],
@@ -125,4 +140,4 @@ export const EXTRA = [
   [/סיאט/, /^IBIZA/, 2003, 2008, {c: /^6L/}, 0, 0, 0, 2460, "Seat Ibiza"], [/מזדה/, /LANTIS|^323/, 1998, 2004, {b: "s", c: /^BJ/}, 4315, 0, 0, 0, "Mazda Familia"],
 ];
 const cls = b => /^סד/.test(b) ? "s" : /^סט/.test(b) ? "w" : /^הצ/.test(b) ? "h" : "u";
-export function extra(r) { const E = /חשמל/.test(r.fuel) && !/\//.test(r.fuel) ? 1 : 0; return EXTRA.find(x => x[0].test(r.mk) && x[1].test(r.name) && r.y >= x[2] && r.y <= x[3] && (!x[4].b || cls(r.body) === x[4].b) && (!x[4].c || x[4].c.test(r.nm || "")) && (!x[4].d || [x[4].d].flat().includes(+r.d)) && (!x[4].q || x[4].q.test(r.trim || "")) && (!x[4].t || x[4].t === +r.t) && (x[4].e === undefined || x[4].e === E) && (!x[4].cc || (r.cc >= x[4].cc[0] && r.cc <= x[4].cc[1]))) || null; }
+export function extra(r) { const E = /חשמל/.test(r.fuel) && !/\//.test(r.fuel) ? 1 : 0; return EXTRA.find(x => x[0].test(r.mk) && x[1].test(r.name) && r.y >= x[2] && r.y <= x[3] && (!x[4].T || x[4].T.includes(r.type)) && (!x[4].b || cls(r.body) === x[4].b) && (!x[4].c || x[4].c.test(r.nm || "")) && (!x[4].d || [x[4].d].flat().includes(+r.d)) && (!x[4].q || x[4].q.test(r.trim || "")) && (!x[4].t || x[4].t === +r.t) && (!x[4].n || x[4].n === +r.s) && (x[4].e === undefined || x[4].e === E) && (!x[4].cc || (r.cc >= x[4].cc[0] && r.cc <= x[4].cc[1]))) || null; }
