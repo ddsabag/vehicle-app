@@ -1,49 +1,276 @@
 {
- "visits": {
+ "_note": "checks that ended without a car, by day: how many, on how many phones and page loads (a question only)",
+ "fail": {
   "body": {
    "dateRanges": [
     {
-     "startDate": "2026-12-27",
-     "endDate": "2026-12-27"
+     "startDate": "2026-11-15",
+     "endDate": "2026-12-28"
     }
    ],
    "dimensions": [
     {
-     "name": "dateHourMinute"
+     "name": "date"
     },
     {
-     "name": "customEvent:src"
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:kind"
     }
    ],
    "metrics": [
     {
      "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
     }
    ],
-   "limit": 5000,
    "dimensionFilter": {
     "andGroup": {
      "expressions": [
       {
-       "filter": {
-        "fieldName": "platform",
-        "stringFilter": {
-         "value": "web"
-        }
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
        }
       },
       {
        "filter": {
         "fieldName": "eventName",
-        "stringFilter": {
-         "value": "web_visit"
+        "inListFilter": {
+         "values": [
+          "lookup_failed"
+         ]
         }
        }
       }
      ]
     }
-   }
+   },
+   "limit": 5000
   }
  },
- "_asked": "2026-12-28T20:27:06+00:00"
+ "all": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-11-15",
+     "endDate": "2026-12-28"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "eventName"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "car_lookup",
+          "lookup_failed"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 5000
+  }
+ },
+ "hour": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-26",
+     "endDate": "2026-12-28"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "dateHour"
+    },
+    {
+     "name": "platform"
+    },
+    {
+     "name": "customEvent:kind"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "orGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "web"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "lookup_failed"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 5000
+  }
+ },
+ "ver": {
+  "body": {
+   "dateRanges": [
+    {
+     "startDate": "2026-12-14",
+     "endDate": "2026-12-28"
+    }
+   ],
+   "dimensions": [
+    {
+     "name": "date"
+    },
+    {
+     "name": "appVersion"
+    },
+    {
+     "name": "customEvent:kind"
+    }
+   ],
+   "metrics": [
+    {
+     "name": "eventCount"
+    },
+    {
+     "name": "totalUsers"
+    }
+   ],
+   "dimensionFilter": {
+    "andGroup": {
+     "expressions": [
+      {
+       "andGroup": {
+        "expressions": [
+         {
+          "filter": {
+           "fieldName": "platform",
+           "stringFilter": {
+            "value": "Android"
+           }
+          }
+         },
+         {
+          "filter": {
+           "fieldName": "countryId",
+           "stringFilter": {
+            "value": "IL"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "filter": {
+        "fieldName": "eventName",
+        "inListFilter": {
+         "values": [
+          "lookup_failed"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "limit": 5000
+  }
+ }
 }
