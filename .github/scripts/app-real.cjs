@@ -16,9 +16,9 @@
 // screen, the page under a system bar, bar icons that cannot be seen because the app asked the system for the wrong ones, "לפי המכשיר"
 // against the phone. A step's screen gets up to 3 s to appear (15 s while the page is still loading), as the phone is slower than the
 // browser. A journey the phone disturbed (another app's "isn't responding" dialog, the app not responding, its page closed under it, the
-// system's bars restarting, the window changing height with no keyboard) runs once more on a fresh start, and only that try counts; so
-// does the first start of each phone setting, and so do the ways in, the keyboard and Back checks and the dark phone when the app's page
-// closed under them.
+// system's bars restarting, the window changing height with no keyboard, a screen that stayed black) runs once more on a fresh start, and only
+// that try counts; so does the first start of each phone setting, and so do the ways in, the keyboard and Back checks and the dark phone when
+// the app's page closed under them.
 // The emulator itself stopping is not the app's fault: exit 2, with what was found until then, and a file "gone" beside the findings
 // (app-guardian.yml then runs the phone setting once more on a new emulator); so is a journey, or one of those checks, disturbed in both
 // tries by what is not the app's (no crash of the app, no ANR in its own code or without a stack).
@@ -84,10 +84,10 @@ process.on("uncaughtException", (e) => {
 let crashN = 0, anrN = 0, anrRead = 0, lastAnr = null;
 // a journey the phone disturbed, and how: "anr" (the app's, lastAnr says where its main thread was), "closed" (the app's page closed
 // under the journey), "dialog <app>" (another app's "isn't responding"), "systemui" (the process that draws the system's bars started
-// again under the journey), "resized" (the window grew or shrank with no keyboard and no turn: the bars went away or came back). Read by
-// the main loop: the journey runs once more
+// again under the journey), "resized" (the window grew or shrank with no keyboard and no turn: the bars went away or came back), "black"
+// (nothing was drawn on the screen). Read by the main loop: the journey runs once more
 const disturbed = new Set();
-const SAY = { anr: "the app stopped responding", closed: "the app's page closed", systemui: "the system's bars started again", resized: "the window changed height with no keyboard" };
+const SAY = { anr: "the app stopped responding", closed: "the app's page closed", systemui: "the system's bars started again", resized: "the window changed height with no keyboard", black: "the screen stayed black" };
 const disturbedSay = () => [...disturbed].map((w) => SAY[w] || `${w.slice(7)} was not responding`).join(", ");
 // the dropbox entry is written once the system has dumped the threads' stacks, which on the emulator comes many seconds after the ANR is
 // logged (26.10, API 31: none yet 15 s after it); so it is waited for, up to 30 s, and only an entry newer than the last one read counts
@@ -368,11 +368,21 @@ function judgeBars(run, step, png, box, dark, first = false) {
   if (first && off.length) return "again";
   for (const [sev, msg] of off) add(sev, "bars", run, step, msg);
 }
-// a screenshot judged and kept: a first look that finds something off is taken again 1.5 s later, and only that one counts
-async function look(run, step, dark, name) {
+// a screen that is black from edge to edge: the page is not black in either theme, so nothing was drawn on it. On the emulator the first
+// journey after it booted ran like that, with the window's focus and every step right (22.12 twice and 28.12, API 35, 411-f100: four screens
+// 0,0,0, and the next journey drawn as usual)
+const black = (png) => { const all = png && band(png, 0, png.height); return !!all && all.bg.every((v) => v < 8) && all.marks < 0.002; };
+// a screenshot judged and kept: a first look that finds something off is taken again 1.5 s later, and only that one counts. A black screen
+// gets 8 s more to be drawn; a journey that still shows one runs once more on a fresh start (journeyLook), and there the finding stands
+async function look(run, step, dark, name, journeyLook = false) {
   clearDialogs();
   let png = screencap();
-  if (judgeBars(run, step, png, webViewBox(), dark, true) === "again") { await sleep(1500); png = screencap(); judgeBars(run, step, png, freshBox() || webViewBox(), dark); }   // the second look reads the WebView's place again, not the kept one
+  if (judgeBars(run, step, png, webViewBox(), dark, true) === "again") {
+    await sleep(1500); png = screencap();
+    for (let i = 0; i < 4 && black(png); i++) { await sleep(2000); png = screencap(); }
+    if (journeyLook && black(png)) disturbed.add("black");
+    judgeBars(run, step, png, freshBox() || webViewBox(), dark);   // the second look reads the WebView's place again, not the kept one
+  }
   saveShot(png, name);
 }
 
@@ -444,7 +454,7 @@ async function journey(page, sc, state, J, theme) {
     const key = `${sc.id}/${theme}/${m.screen}/${m.sheet || ""}`;
     if (!shotOnce.has(key) && !(await kbOpen(page, c))) {
       shotOnce.add(key);
-      await look(run, name, theme === "dark", `${sc.id}__${theme}__${m.screen}${m.sheet ? "-" + m.sheet : ""}__${J.name}-${name}`);
+      await look(run, name, theme === "dark", `${sc.id}__${theme}__${m.screen}${m.sheet ? "-" + m.sheet : ""}__${J.name}-${name}`, true);
     }
   }
   UF.judgeRun(run, seen, sc.dp);
@@ -725,9 +735,10 @@ function finish(line, code) {
         // disturbed in both tries: an ANR in the app's own code, or one without a stack to tell, is the app's; a page that closed, another
         // app's dialog or the system's bars starting again, without a crash of the app, is the emulator (exit 2: the workflow runs the phone
         // setting on a new emulator); an ANR with the main thread idle or in the WebView's drawing, after which the journey still ran to its
-        // end, stays a warning; a window that changed height again while the system's bars held is the app's, and what that try found stands
+        // end, stays a warning; a window that changed height again while the system's bars held, and a screen that stayed black again, are the
+        // app's, and what that try found stands
         if (disturbed.has("anr") && lastAnr && (lastAnr.ours || !lastAnr.stack)) add("block", "anr", run, cur.step, `the app stopped responding (ANR) in both tries of this journey, the second time ${lastAnr.ours ? "in the app's own code" : "without a stack to tell where"} (${lastAnr.file})`);
-        else if ([...disturbed].some((w) => w !== "anr" && w !== "resized") && !findings.slice(mark).some((f) => f.kind === "crash" && f.sev === "block")) throw new Gone(`the phone disturbed ${run} in both tries (${why})`);
+        else if ([...disturbed].some((w) => w !== "anr" && w !== "resized" && w !== "black") && !findings.slice(mark).some((f) => f.kind === "crash" && f.sev === "block")) throw new Gone(`the phone disturbed ${run} in both tries (${why})`);
       }
     }
     if (sc.extra) {
