@@ -2177,6 +2177,18 @@ function parseYM(v){ const m = String(v || "").match(/^(\d{4})-?(\d{1,2})/); ret
 let toastTimer = null;
 const toastMs = t => Math.min(8000, Math.max(2200, 900 + 55 * String(t).length));
 function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", toastMs(t)); }
+/* a double press is one press. The first press on «שמירה», on a cross or on a row draws the screen again, and the second one, a moment later, used to land on whatever
+   had come under the finger: the car left the list it had just entered, the next comparison was removed as well, a press on the alerts opened Google's calendar
+   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה». Keys and a
+   screen reader press without a place, and a label hands its press on to its own box */
+const PRESS = {t: -1e4, x: 0, y: 0, el: null};
+addEventListener("click", ev => {
+  if (!ev.isTrusted || !ev.detail || !ev.target.closest) return;
+  const el = ev.target.closest("button,a,summary,label,input,select") || ev.target, was = PRESS.el;
+  if (was && ev.timeStamp - PRESS.t < 500 && Math.abs(ev.clientX - PRESS.x) < 24 && Math.abs(ev.clientY - PRESS.y) < 24
+    && (el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  Object.assign(PRESS, {t: ev.timeStamp, x: ev.clientX, y: ev.clientY, el});
+}, true);
 const bridge = () => window.AndroidApp || null;
 async function copyText(t, label, fem, said){   // said: the whole message for a copy that worked, when there is more to say than "copied"
   let ok = false;
@@ -2227,6 +2239,8 @@ async function shareText(title, text, plate){
 }
 function openExternal(url){
   if (!/^(https?:|tel:|mailto:|geo:)/i.test(String(url))) return;
+  if (openExternal.url === url && performance.now() - openExternal.t < 800) return;   // a double press opens one page
+  openExternal.url = url; openExternal.t = performance.now();
   try { if (bridge() && bridge().openUrl) { bridge().openUrl(url); return; } } catch {}
   window.open(url, "_blank", "noopener");
 }
@@ -2325,6 +2339,7 @@ function toggleSaved(item){
 }
 /* "הוסר מהרכבים שלי" with ביטול for 6 s (the snack bar of "+", 8.11): the removed item goes back as it was, in its place in the list */
 function unsavedSnack(after){
+  toast("");   // «נשמר ברכבים שלי» may still stand from a moment ago
   snack("הוסר מהרכבים שלי", "ביטול", () => {
     const it = unsaved.item, list = store.get("savedVehicles"); unsaved.item = null;
     if (!it || list.some(x => x.plate === it.plate)) return;
@@ -7788,7 +7803,8 @@ async function drawShareImage(D){
    share menu. share_open counts the tap, share {kind: img} a share the menu took. A browser that cannot share a file saves the picture and opens
    WhatsApp with the message; Facebook's in-app browser cannot save one, so it gets the message alone. */
 async function shareOne(from){
-  const D = current; if (!D || shareOne.busy) return;
+  const D = current; if (!D || shareOne.busy || performance.now() - shareOne.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
+  shareOne.t = performance.now();
   track("share_open", {from, ...(window.AndroidApp ? {src: "app"} : {})});   // the web adds the visit's src itself
   shareOne.busy = true; const t = setTimeout(() => toast("מכינים את התמונה…"), 350);
   try {
@@ -8826,7 +8842,8 @@ function cmpLink(){
   return SITE + "?cmp=" + b64u.enc(JSON.stringify(live.map(D => D.plate ? {p: D.plate} : {m: CMP_KEYS.map(k => D.v[k] ?? "")})));
 }
 async function shareCompare(){
-  if (!cmp.length) return;
+  if (!cmp.length || performance.now() - shareCompare.t < 800) return;
+  shareCompare.t = performance.now();
   track("share", {kind: "cmp"});
   const text = `השוואת רכבים: ${cmp.filter(D => D.kind !== "fail").map(D => D.title).join(" מול ")}\n${cmpLink()}`;
   try { if (bridge() && bridge().share) { bridge().share("השוואת רכבים", text); return; } } catch {}
