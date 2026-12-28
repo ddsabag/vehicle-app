@@ -319,8 +319,9 @@ public class SavedCheckWorker extends Worker {
         if (end == null) return;
         long days = Math.round((end.getTime() - startOfToday()) / 86400000.0);
         Set<String> recalls = p.getStringSet("recalls_" + plate, new HashSet<>());
-        boolean recall = !recalls.isEmpty(), old = ageAt(r, end) >= 15 * 12;
-        if (days > (recall || old ? 60 : 30)) return;
+        boolean recall = !recalls.isEmpty();
+        int old = oldTest(r, end);
+        if (days > (recall || old != AlertRules.YOUNG ? 60 : 30)) return;
         Date test = day(r.optString("mivchan_acharon_dt", ""));
         boolean near = test != null && !test.before(shift(end, -LIC_NEAR));
         if (days < 0) {
@@ -357,37 +358,32 @@ public class SavedCheckWorker extends Worker {
 
     /**
      * What this car's renewal needs, by the transport ministry's rules (gov.il "חידוש רישיון רכב"): the fee and then the test (no station takes a car
-     * before its fee was paid), up to 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence, and firstTest for the one after them); a car of 15 years or more needs
-     * a brake check at an authorised garage before the test; an open safety recall blocks the renewal. The register may still list a recall that
+     * before its fee was paid), up to 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence, and firstTest for the one after them); an older car needs
+     * a paper of an authorised garage before the test (AlertRules.oldTest); an open safety recall blocks the renewal. The register may still list a recall that
      * was fixed and not yet reported, so the text says how to settle that.
      */
-    static String renewal(int kind, boolean fleet, boolean recall, boolean old, int stage) {
+    static String renewal(int kind, boolean fleet, boolean recall, int old, int stage) {
         boolean feeOnly = kind == AlertRules.FEE || kind == AlertRules.RULE, first = kind == AlertRules.FIRST;
         StringBuilder t = new StringBuilder();
         if (recall) t.append("לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד שיתוקן המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. ");
         if (fleet) t.append("ברכב ליסינג או השכרה החידוש בדרך כלל באחריות החברה, כדאי לוודא מולה. ");
         else if (kind == AlertRules.FEE) t.append("השנה לא נדרש טסט, רק תשלום האגרה. ");
         else if (kind == AlertRules.RULE) t.append("ברכב פרטי חדש אין טסט בשלוש השנים הראשונות (בשנתיים, אם היה רכב ליסינג או השכרה), ומשלמים רק את האגרה. ");
-        else if (old) t.append("לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה. ");
+        else if (old == AlertRules.WHOLE) t.append("לרכב בגיל הזה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה, לחצי שנה בכל פעם. ");
+        else if (old == AlertRules.BRAKES) t.append("לרכב בגיל הזה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה. ");
         if (!fleet && first && stage == 60) t.append("הפעם נדרש גם הטסט הראשון. ");
         if (!fleet && !feeOnly && stage != 60) t.append(first ? "כדאי לחדש מראש: תשלום האגרה, ואז הטסט הראשון." : "כדאי לחדש מראש: תשלום האגרה, ואז טסט.");
         if (stage == 60) t.append(feeOnly ? "אפשר לשלם את האגרה כבר עכשיו, החל מ-60 יום לפני תום התוקף." : "אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.");
         return t.toString().trim();
     }
 
-    /** The car's age in whole months on day d, from its first registration (moed_aliya_lakvish, "2023-11"), else its production year; -1 when unknown */
-    static int ageAt(JSONObject r, Date d) {
+    /** What the garage signs before this car's test; its year of production, else the year it was first registered in */
+    static int oldTest(JSONObject r, Date end) {
+        int made = r.optInt("shnat_yitzur", 0), road = AlertRules.month(r.optString("moed_aliya_lakvish", ""));
         Calendar at = Calendar.getInstance();
-        at.setTime(d);
-        int months = at.get(Calendar.YEAR) * 12 + at.get(Calendar.MONTH);
-        String m = r.optString("moed_aliya_lakvish", "").trim();
-        try {
-            String[] ym = m.split("-");
-            if (ym.length >= 2) return months - (Integer.parseInt(ym[0].trim()) * 12 + Integer.parseInt(ym[1].trim()) - 1);
-        } catch (NumberFormatException ignored) {
-        }
-        int y = r.optInt("shnat_yitzur", 0);
-        return y >= 1950 ? months - y * 12 : -1;
+        int now = at.get(Calendar.YEAR);
+        at.setTime(end);
+        return AlertRules.oldTest(made >= 1900 ? made : road > 0 ? road / 12 : 0, now, at.get(Calendar.YEAR));
     }
 
     /**
