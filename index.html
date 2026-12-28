@@ -8523,6 +8523,7 @@ async function fetchFam(f, y, like, signal, want){
   // found by a budget: the common version of this year that is within it, when the usual one is not
   const cap = want && want.max && !like && at >= NEW_Y && dear(usual) ? famVers(famKin(rows, want), at).find(v => !dear(v)) : null, one = cap || usual;
   const D = await famCar(f, rows, one.r, !!(same || cap), signal); if (cap) D.cap = want.max;
+  if (y && at !== +y) D.askY = +y;   // the year that was asked for: the screen says why it shows another (cmpYearRow)
   // a year that does not have what was asked for shows another version, says so (loadItem), and the wish ends there
   return want ? Object.assign(D, {want: rowHas(one.r, want) ? want : want.fuel && rowHas(one.r, {fuel: want.fuel}) ? {fuel: want.fuel} : null, miss: rowHas(one.r, want) ? "" : want.say, usual: D.usual && one.r === V[0].r}) : D;
 }
@@ -9008,9 +9009,12 @@ function cmpData(pdf){
   // whose year the fuel figure is, when it is not the version's own; and why there is none
   const useGap = cmpFuelGap(OK), twoTests = useGap && new Set(OK.filter(D => D.cost.l100).map(D => !!D.cost.oldTest)).size > 1;
   const fuelOf = D => D.co2 && D.co2.y !== cmpYear(D) ? `לפי שנתון ${D.co2.y}` : "", noFuel = D => D.cost.plugIn ? "אין נתון לפלאג-אין" : D.cost.gas ? "אין נתון לגפ״מ" : "אין נתון", plugTip = (OK.some(D => D.cost.plugIn) ? " לפלאג-אין אין הערכה: הצריכה תלויה בכמה טוענים את הרכב." : "") + (OK.some(D => D.cost.gas) ? " " + GAS_FUEL : "");
+  const oil = OK.find(D => D.cost.kind === "diesel" && D.cost.fuelMonth);   // a diesel car's month at our price of diesel, not at a typed one
   const N = x => x === null || x === undefined || x === "" || (typeof x === "number" && isNaN(x)) ? null : x;
   const nf = (o, k) => o && isNum(o[k]) && num(o[k]) > 0 ? num(o[k]) : null, pos = x => num(x) || null;
-  const sameYear = new Set(OK.map(cmpYear)).size === 1, allNew = OK.every(D => cmpYear(D) >= NEW_Y), valYears = anyCar || pdf ? [] : cmpYears().filter(y => y < NEW_Y && OK.some(D => famValue(D, y))).slice(0, 8);
+  // far: the years differ because one model has no cars of the year asked for. A price, a value and a fee of two ages are then nobody's advantage
+  // («NX300H 2019 מול XC60 2019» showed an XC60 of 2022 and "cheaper by 60 thousand", 28.12.2026)
+  const sameYear = new Set(OK.map(cmpYear)).size === 1, far = !sameYear && OK.some(D => D.askY), allNew = OK.every(D => cmpYear(D) >= NEW_Y), valYears = anyCar || pdf ? [] : cmpYears().filter(y => y < NEW_Y && OK.some(D => famValue(D, y))).slice(0, 8);
   const dips = OK.some(D => valYears.some((y, i) => { const a = famValue(D, y), b = valYears[i + 1] && famValue(D, valYears[i + 1]); return a && b && a[0] + a[1] < b[0] + b[1]; }));
   // the car page's readings: towing from another model year carries its year (a string, so it is never the better one); 0 for both is the model data's, which the term says
   const tow = (D, k) => { const t = towInfo(D), x = t[k]; return t.ban ? 0 : x === null ? null : t.year ? `${fmtN(x)} (לפי\u00a0${t.year})` : x; };
@@ -9037,13 +9041,13 @@ function cmpData(pdf){
     {k: "מחיר מבוקש", f: cmpAsk, dir: "lo", u: "₪", car: true},
     {id: "list", k: allNew ? "מחיר מחירון" : "מחיר כשהיה חדש", f: listP, dir: !anyCar && sameYear ? "lo" : null, u: "₪", tip: `מחיר המחירון של היבואן${allNew ? ", לפי משרד התחבורה" : " כשהרכב היה חדש"}.`},
     // est: the figure is an estimate (cmpK, cmpTable)
-    {id: "value", k: "שווי היום", est: 1, f: D => D.cost.valueLow ? [D.cost.valueLow, D.cost.valueHigh] : null, dir: "lo", u: "אלף ₪", tip: `לפי מחירון, שנה וכמה הדגם נפוץ, וגם ק״מ וידיים כשהם במאגר, בלי מצב הרכב ותאונות.${anyModel ? " לדגם: רכב פרטי אופייני מאותה שנה." : ""}`},
+    {id: "value", k: "שווי היום", est: 1, f: D => D.cost.valueLow ? [D.cost.valueLow, D.cost.valueHigh] : null, dir: far ? null : "lo", u: "אלף ₪", tip: `לפי מחירון, שנה וכמה הדגם נפוץ, וגם ק״מ וידיים כשהם במאגר, בלי מצב הרכב ותאונות.${anyModel ? " לדגם: רכב פרטי אופייני מאותה שנה." : ""}`},
     ...(anyCar ? [] : [{id: "keep", k: "נשאר מהמחיר", est: 1, f: D => { const x = cmpKeep(D); return x === null ? null : keepSay(x); }, n: cmpKeep, of: 100, gap: keepGap(OK[0]), dir: sameYear ? "hi" : null, tip: "כמה מהמחיר כשהיה חדש נשאר בשווי של היום."}]),
     // a plug-in has neither figure (its official one weighs in electric driving)
     {more: OK.some(D => D.cost.kwhOwn), id: "use", k: anyEv ? "צריכת דלק או חשמל" : "צריכת דלק", est: 1, f: consumption, n: D => !anyEv && D.cost.l100 || null, dir: "lo", gap: useGap, s: fuelOf, no: noFuel, tip: "לפי נתוני הדגם. נסיעה אמיתית צורכת בדרך כלל יותר." + plugTip},
-    {id: "month", k: anyEv ? "דלק או חשמל לחודש" : "דלק לחודש", est: 1, f: cmpMonth, dir: "lo", gap: useGap, u: "₪", s: fuelOf, no: noFuel, tip: `לפי ${fmtN(AVG_KM_YEAR)} ק״מ בשנה לכל רכב ובאותם מחירים, כדי שההפרש יראה רק כמה הרכב צורך.${OK.some(D => fuelOf(D)) ? " כשהנתון של השנתון עוד לא פורסם, הוא לפי השנתון הקרוב עם אותו מנוע." : ""}${plugTip}`},
+    {id: "month", k: anyEv ? "דלק או חשמל לחודש" : "דלק לחודש", est: 1, f: cmpMonth, dir: "lo", gap: useGap, u: "₪", s: fuelOf, no: noFuel, tip: `לפי ${fmtN(AVG_KM_YEAR)} ק״מ בשנה לכל רכב ובאותם מחירים, כדי שההפרש יראה רק כמה הרכב צורך.${OK.some(D => fuelOf(D)) ? " כשהנתון של השנתון עוד לא פורסם, הוא לפי השנתון הקרוב עם אותו מנוע." : ""}${plugTip}${oil ? ` סולר לפי ${Math.round(oil.cost.fuelPrice * 100) / 100} ₪ לליטר. המחיר לא בפיקוח ומשתנה בין תחנות, ואפשר לשנות אותו בהגדרות.` : ""}`},
     // a car off the road pays none and is nobody's company car, as on its page
-    {id: "fee", k: "אגרת רישוי לשנה", est: 1, f: cmpFee(OK), dir: "lo", u: "₪"},
+    {id: "fee", k: "אגרת רישוי לשנה", est: 1, f: cmpFee(OK), dir: far ? null : "lo", u: "₪"},
     {k: "שווי שימוש לחודש, רכב צמוד", est: 1, f: D => !D.isCancelled && D.cost.usage ? D.cost.usage.monthly : null, dir: "lo", u: "₪", tip: "הסכום שמתווסף לשכר לצורכי מס כשהרכב צמוד מהעבודה."},
     ...(valYears.length > 1 ? ["שווי לפי שנת ייצור (הערכה)", ...valYears.map(y => ({k: String(y), f: D => famValue(D, y), u: "אלף ₪"}))] : []),
     "מנוע",
@@ -9104,7 +9108,7 @@ function cmpData(pdf){
     if (r.gap && best !== null && !nums.some(x => r.gap(x, best))) best = null;   // an estimate: the better value only where the gap is more than its error
     sec.rows.push({...r, vals, keys, best, differs, subs: r.s || r.no ? L.map((D, i) => D.kind === "fail" ? "" : vals[i] === null ? r.no ? r.no(D) : "" : r.s ? r.s(D) : "") : null, win: vals.map((x, i) => best !== null && !L[i].isCancelled && (best === true ? x === true : keys[i] === best || !!r.gap && keys[i] !== null && !r.gap(keys[i], best)))});
   }
-  return {L, n, pdf, one: n === 1 && L[0].kind === "model", solo: n === 1 && L[0].kind !== "model", OK, anyCar, anyModel, anyEv, sameYear, paint: cmpPaints(L), mark: cmpMarks(L), secs: secs.filter(s => s.rows.length)};
+  return {L, n, pdf, one: n === 1 && L[0].kind === "model", solo: n === 1 && L[0].kind !== "model", OK, anyCar, anyModel, anyEv, sameYear, far, paint: cmpPaints(L), mark: cmpMarks(L), secs: secs.filter(s => s.rows.length)};
 }
 /* What each one has over the others, from the figures of the rows: at most CMP_WINS each, the weightiest first ([its words, the figures behind them, whether
    they are an estimate, its icon]). The page says the words, and the bars under them show the figures; the picture has both. A difference counts when it stands
@@ -9143,11 +9147,12 @@ function cmpWins(C){
       else out[w.i].push([v.length > 2 && CMP_TOP[t] || t, sub(w, o), !!est, icon, "", both]); }
   };
   const vs = (a, b) => b === null ? a : `${a}, לעומת ${b}`;
+  if (C.far) for (const x of all) held[x.i] = "year";
   if (C.OK.some(D => D.isCancelled && !exTaxi(D))) for (const {D, i} of cars) out[i].push(["הרכב על הכביש", C.n === 2 ? "לעומת רכב שירד מהכביש" : "", false, "car"]);
   add("check", cars, D => D.recallUnknown ? null : D.recalls.length, true, w => pendingRecalls(w.D).length || !w.x && w.D.modelRecallsUnknown ? "" : w.x ? "פחות ריקולים פתוחים" : "אין ריקול פתוח", (w, o) => w.x ? vs(w.x, o && o.x) : o ? `לעומת ${pl(o.x, "ריקול אחד", "ריקולים")}` : "");
   add("doc", cars, D => { const L = licOf(D); return !L || L.k !== "ok" && L.k !== "bad" ? null : L.k === "ok" ? 1 : 0; }, false, w => `${licNm(licOf(w.D))} בתוקף`, w => `עד ${licOf(w.D).date}`);
   if (cars.length > 1 && cars.every(x => cmpAsk(x.D))) add("tag", cars, cmpAsk, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי המחיר המבוקש", cmpPaid);
-  else if (cars.length || all.every(x => x.D.cost.valueLow)) add("tag", all.every(x => x.D.cost.valueLow) ? all : cars, D => D.cost.valueLow ? (D.cost.valueLow + D.cost.valueHigh) / 2 : null, true, (w, o) => o ? `זול יותר בכ-${fmtN(Math.max(1, Math.round((o.x - w.x) / 1000)))}\u00a0אלף\u00a0₪` : "זול יותר", () => "לפי שווי היום (הערכה)", cmpGap, true, true);
+  else if (cars.length || all.every(x => x.D.cost.valueLow)) add("tag", !C.far && all.every(x => x.D.cost.valueLow) ? all : cars, D => D.cost.valueLow ? (D.cost.valueLow + D.cost.valueHigh) / 2 : null, true, (w, o) => o ? `זול יותר בכ-${fmtN(Math.max(1, Math.round((o.x - w.x) / 1000)))}\u00a0אלף\u00a0₪` : "זול יותר", () => "לפי שווי היום (הערכה)", cmpGap, true, true);
   else if (C.sameYear) add("tag", all, D => D.cost.newPrice || null, true, (w, o) => o ? `זול יותר ב-${fmtN(o.x - w.x)}\u00a0₪` : "זול יותר", () => "לפי מחיר המחירון", cmpPaid, false, true);
   if (!cars.length && C.sameYear) add("chart", all, cmpKeep, false, () => "שומר יותר על הערך", (w, o) => vs(`${keepSay(w.x)} מהמחיר כשהיה חדש`, o && keepSay(o.x)) + " (הערכה)", keepGap(all[0].D), true, true);
   add("gauge", cars, D => D.km || null, true, () => "פחות ק״מ", (w, o) => vs(fmtN(w.x), o && fmtN(o.x)));
@@ -9160,13 +9165,13 @@ function cmpWins(C){
   add("users", all, D => num(specSeats(D)) || null, false, w => w.x >= 6 ? "יותר מושבים" : "", (w, o) => vs(w.x, o && o.x));
   if (all.every(x => specOf(x.D).a)) add("timer", all, D => specOf(D).a, true, () => "מאיץ מהר יותר", (w, o) => vs(`0-100 ב${accSay(specOf(w.D)).startsWith("כ") ? "" : "-"}${accSay(specOf(w.D))}`, o && accSay(specOf(o.D)).replace(" שניות", "")) + " (הערכה)", (a, b) => Math.abs(a - b) >= 1, true);
   else if (!all.some(x => cmpHyb(x.D))) add("engine", all, D => num(D.w.koah_sus) || null, false, () => "מנוע חזק יותר", (w, o) => vs(`${fmtN(w.x)} כ״ס`, o && fmtN(o.x)));
-  add("doc", all, cmpFee(C.OK), true, () => "אגרה זולה יותר", (w, o) => o ? `${fmtN(o.x - w.x)} ₪ פחות בשנה (הערכה)` : `${fmtN(w.x)} ₪ בשנה (הערכה)`, cmpGap, true, true);
+  add("doc", C.far ? cars : all, cmpFee(C.OK), true, () => "אגרה זולה יותר", (w, o) => o ? `${fmtN(o.x - w.x)} ₪ פחות בשנה (הערכה)` : `${fmtN(w.x)} ₪ בשנה (הערכה)`, cmpGap, true, true);
   const till = D => { const L = licOf(D); return L.next || L.date; };   // a car before its first test: the month of that test, not of the fee
   add("doc", cars, D => { const L = licOf(D); return !L || L.k !== "ok" || L.none && !L.next ? null : L.next ? Math.round((new Date(+L.next.slice(3), +L.next.slice(0, 2) - 1, 1) - new Date()) / 864e5) : L.days; }, false, () => "טסט לזמן ארוך יותר", (w, o) => vs(`${licOf(w.D).next ? "הטסט הראשון לקראת" : "עד"} ${till(w.D)}`, o && till(o.D)), (a, b) => Math.abs(a - b) >= 120);
   return Object.assign(out.map(l => [...l.filter(w => !w[5]), ...l.filter(w => w[5])].slice(0, CMP_WINS)), {held, wait});
 }
 // why a lower price that stands above the column is not told as the model's advantage; a longer list of systems says it only in a column with nothing else to tell
-const cmpHeld = (C, k) => k === "tag" || k === "shield" ? `${k === "tag" ? "הפרש המחיר" : "האבזור הבטיחותי"} תלוי בגרסה. ${C.anyCar ? "מול גרסת הבסיס" : "בין גרסאות הבסיס"} אין הפרש כזה.` : "";
+const cmpHeld = (C, k) => k === "year" ? "המחירים לא הושוו, כי השנים שונות." : k === "tag" || k === "shield" ? `${k === "tag" ? "הפרש המחיר" : "האבזור הבטיחותי"} תלוי בגרסה. ${C.anyCar ? "מול גרסת הבסיס" : "בין גרסאות הבסיס"} אין הפרש כזה.` : "";
 /* what a car's check brought up: the red and amber rows of its own page by name alone, in the same order (findCard), and what a buyer has to settle or to
    ask about. pub: for a file that is passed on, without what is personal */
 function cmpFinds(D, pub){
@@ -9248,11 +9253,18 @@ function cmpYearWhy(M, y){
   const i = out[0], few = [...L[i]].some(([z, n]) => n > 0 && z > y && z <= NEW_Y), all = M.length > 2 ? "כל הדגמים" : "שני הדגמים", named = out.length === 1 && famYears(L[i]).find(z => famSells(L[i], z)) === y;
   return `${named ? `${few ? "כמעט אין" : "אין"} <bdi>${esc(M[i].title)}</bdi> אחרי שנת ${y}, לכן ${all} מוצגים משנת ${y}` : `שנת ${y} היא האחרונה שיש בה ${L.every(m => famSells(m, y)) ? "די " : ""}רכבים של ${all}, לכן הם מוצגים ממנה`}${M.every(D => D.cost && D.cost.valueLow) ? ", בשווי היום ולא במחיר חדש" : ""}.`;
 }
+/* a year that was asked for and is not there: which one is shown, and the longer names that do have it. The register files the engine with the name: it has no
+   «XC60» of 2019, and 415 cars of that year are an «XC60 T8» (28.12.2026) */
+function cmpGone(D){
+  const p = famOf(D), f = famGet(p.make, p.model), kin = !f ? [] : famMates(f).filter(g => g !== f && famWords(f).every(w => famWords(g).includes(w)) && famPop(g, D.askY)).sort((a, b) => famPop(b, D.askY) - famPop(a, D.askY)).slice(0, 2).map(g => `<bdi>${esc(g.model)}</bdi>`);
+  return `במאגר אין רכבים משנת ${D.askY} בשם <bdi>${esc(D.title)}</bdi>, ולכן מוצגת שנת ${cmpYear(D)}.${kin.length ? ` משנת ${D.askY} יש ${kin.join(" ו-")}.` : ""}`;
+}
 /* the model years on one line: a press moves every model on screen to that year */
 function cmpYearRow(C){
-  const ys = cmpYears(); if (ys.length < 2) return "";
-  const M = C.OK.filter(D => D.kind === "model"), at = new Set(M.map(cmpYear)), y = at.size === 1 ? [...at][0] : null, usual = M.every(D => D.usual), cap = usual ? 0 : Math.max(0, ...M.map(D => D.cap || 0)), within = cap && M.every(D => D.cap || D.usual && D.cost.newPrice && D.cost.newPrice <= cap * 1000);
-  return `<div class="cmp-y">${C.anyCar ? `<p class="note">שנת הדגם</p>` : ""}${yearPick(ys, y, "data-cy", "data-cysel", C.anyCar ? "שנת הדגם" : "שנת ייצור")}${(w => w ? `<p class="note">${w}</p>` : "")(C.anyCar ? "" : cmpYearWhy(M, y))}${usual ? `<p class="note">${M.length > 1 ? "מוצגים המנוע והגרסה הנפוצים של כל דגם." : "מוצגים המנוע והגרסה הנפוצים של הדגם."}</p>` : within ? `<p class="note">${M.length > 1 ? "מוצגות הגרסאות הנפוצות" : "מוצגת הגרסה הנפוצה"} עד ${fmtN(cap)} אלף ₪.</p>` : ""}</div>`;
+  const ys = cmpYears(), M = C.OK.filter(D => D.kind === "model"), gone = M.filter(D => D.askY).map(D => `<p class="note">${cmpGone(D)}</p>`).join("");
+  if (ys.length < 2) return gone && `<div class="cmp-y">${gone}</div>`;
+  const at = new Set(M.map(cmpYear)), y = at.size === 1 ? [...at][0] : null, usual = M.every(D => D.usual), cap = usual ? 0 : Math.max(0, ...M.map(D => D.cap || 0)), within = cap && M.every(D => D.cap || D.usual && D.cost.newPrice && D.cost.newPrice <= cap * 1000);
+  return `<div class="cmp-y">${C.anyCar ? `<p class="note">שנת הדגם</p>` : ""}${yearPick(ys, y, "data-cy", "data-cysel", C.anyCar ? "שנת הדגם" : "שנת ייצור")}${gone || (w => w ? `<p class="note">${w}</p>` : "")(C.anyCar ? "" : cmpYearWhy(M, y))}${usual ? `<p class="note">${M.length > 1 ? "מוצגים המנוע והגרסה הנפוצים של כל דגם." : "מוצגים המנוע והגרסה הנפוצים של הדגם."}</p>` : within ? `<p class="note">${M.length > 1 ? "מוצגות הגרסאות הנפוצות" : "מוצגת הגרסה הנפוצה"} עד ${fmtN(cap)} אלף ₪.</p>` : ""}</div>`;
 }
 /* a car's name for a screen reader; two cars of one model are told apart by their number, two versions of a model by their year and version */
 /* the names of the columns. When two are the same model, what tells them apart stands beside the name: the year, else the engine, else the version (all that differ,
@@ -9285,7 +9297,7 @@ function cmpAnswer(C){
   const cars = C.OK.filter(D => D.kind !== "model"), big = cmpWins(C), some = big.some(w => w.length), wins = some || C.OK.length < 2 ? big : cmpSmall(C, big.held), html = [];
   const even = big.held.length ? `אין יתרון ברור לאחד ה${C.anyCar ? "רכבים" : "דגמים"}` : "אין הבדל גדול בנתונים המרכזיים";
   if (C.OK.length > 1 && (some || !big.wait)) html.push(wins.some(w => w.length) || big.held.some(k => cmpHeld(C, k)) ? cmpBlock(C, "cmpT", !some ? even : C.anyCar && C.anyModel ? "במה כל אחד עדיף" : C.anyCar ? "במה כל רכב עדיף" : "במה כל דגם עדיף",
-    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>${big.held[i] === "tag" ? `<p class="note why">${cmpHeld(C, "tag")}</p>` : ""}` : D.isCancelled || big.wait ? "" : cmpHeld(C, big.held[i]) ? `<p class="note why">${cmpHeld(C, big.held[i])}</p>` : `<p class="note">אין יתרון${some ? " בולט" : ""} בנתונים</p>`))
+    C.L.map((D, i) => D.kind === "fail" ? "" : wins[i].length ? `<ul class="cmp-w">${wins[i].map(([t, s, , ic, than]) => `<li${than ? ` class="over"` : ""}>${ico(ic)}<span>${bigText() ? t.replace(/\u00a0/g, " ").replace(/ב-(?=\d)/g, "ב-<wbr>") : t}${s ? `<small>${s}</small>` : ""}</span></li>`).join("")}</ul>${big.held[i] === "tag" || !some && big.held[i] === "year" ? `<p class="note why">${cmpHeld(C, big.held[i])}</p>` : ""}` : D.isCancelled || big.wait ? "" : cmpHeld(C, big.held[i]) ? `<p class="note why">${cmpHeld(C, big.held[i])}</p>` : `<p class="note">אין יתרון${some ? " בולט" : ""} בנתונים</p>`))
     : `<h2 class="qhead" id="cmpT">${even}</h2>`);
   if (cars.length) html.push(cmpBlock(C, "cmpF", "מה עלה בבדיקה", C.L.map(D => {
     if (D.kind === "fail") return ""; if (D.kind === "model") return `<p class="note">לדגם אין היסטוריה</p>`;
@@ -11174,7 +11186,7 @@ function renderAlerts(){
       const near = new Set(items.filter(x => x.go === "cal").map(x => x.s.plate)), sent = calSentGet();
       const cal = all.filter(s => { const L = licSaved(s); return L && L.k === "ok" && L.days > 0 && !near.has(s.plate); });
       if (cal.length) html.push(`<h2 class="qhead">תזכורות ביומן</h2><div class="arows">${cal.map(s => { const L = licSaved(s), w = sent[s.plate] && sent[s.plate].d === s.tokef ? sent[s.plate].t : 0;
-        return `<div class="arow ar-car ar-cal">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b><small>${licNm(L)} בתוקף עד ${esc(L.date)}${w ? `, נפתח ביומן ב-${esc(dmy(w))}` : ""}</small></div><button type="button" class="link-btn acal" data-calsaved="${s.plate}" aria-label="תזכורת ביומן: ${esc(s.nick || s.title)}">${ico("clock")}תזכורת ביומן</button></div>`; }).join("")}</div>`);
+        return `<div class="arow ar-car ar-cal">${carChip(s.plate)}<div class="t"><b>${esc(s.nick || s.title)}</b><small>${licNm(L)} בתוקף עד ${esc(L.date)}${w ? `. התזכורת נפתחה ביומן ב-${esc(dmy(w))}` : ""}</small></div><button type="button" class="link-btn acal" data-calsaved="${s.plate}" aria-label="תזכורת ביומן: ${esc(s.nick || s.title)}">${ico("clock")}תזכורת ביומן</button></div>`; }).join("")}</div>`);
       html.push(IS_IOS ? `<p class="note">לוחית בודקת את הרכבים כשפותחים אותה. היומן של הטלפון מזכיר את הטסט גם כשלוחית סגורה.</p>`
         : `<p class="note">התראות לטלפון על ריקול שנרשם לרכב ועל טסט שמתקרב זמינות באפליקציית לוחית באנדרואיד. <button type="button" class="lnk" data-url="${playWeb("alerts_hint")}" data-hint="alerts">להתקנה</button></p>`);
     }
@@ -11696,7 +11708,7 @@ const parsePlates = (t, skip) => {
 const bulkNeed = L => !L || !L.none ? "" : L.fee ? "רק אגרה" : L.why ? "טסט ראשון" : "רישיון";   // the last one: its origin is not known, and so not whether that renewal asks for a test
 function bulkRow(D){
   const no = D.notFound ? BULK_NF : D.offline ? BULK_NC : "";
-  if (no) return {plate: D.plate, title: D.notFound ? "לא נמצא במאגר" : "לא נבדק", lvl: .5, nf: no, status: no, test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
+  if (no) return {plate: D.plate, title: D.notFound ? "לא נמצא במאגר" : "לא נבדק", lvl: .5, nf: no, net: !!no && !D.notFound && navigator.onLine === false, status: no, test: "", iso: "", days: "", recalls: "", hands: "", km: "", year: ""};
   // nt: a motorcycle, a truck, a trailer: the ministry publishes no test date for any of them. Not a car with a date missing, and not one whose test was looked at (28.12.2026)
   const L = licOf(D), nt = !L && !D.isCancelled && !!noTestFor(D), nodate = !L && !D.isCancelled && !nt, cell = nt ? ["", "לא במאגר"] : nodate ? ["w", "אין תאריך"] : licCell(L), st = standOf(D), say = D.isCancelled ? "" : st[0] && st[1];
   const back = D.zombie && !D.isCancelled ? "ירד מהכביש וחזר אליו" : "", bad = D.isCancelled || cell[0] === "r" || D.recalls.length > 0 || !!back;
@@ -11729,7 +11741,7 @@ function bulkSum(pdf){
   const bad = why(2, [["ריקול פתוח", r => r.recalls > 0], ["טסט שפג", r => r.cell[0] === "r" && !r.need], ["רישיון שפג", r => r.cell[0] === "r" && r.need], ["ירידה מהכביש", r => r.off === goneW()], ["מספר שבוטל", r => r.off === goneW(1)], ["חזרה לכביש אחרי ביטול", r => r.back]]), near = r => r.cell[0] === "w" && /\d/.test(r.cell[1]);
   const warn = why(1, [["טסט קרוב", r => near(r) && !r.need], ["רישיון לחידוש", r => near(r) && r.need], ["ריקול אפשרי", r => r.pend], ["רישום לא רגיל", r => r.say], ["עבר אפשרי כרכב ציבורי", r => r.past], ["נתון חסר", r => r.part || r.recallUnknown || r.cell[0] === "w" && !near(r)]]);
   return `${all > 1 ? `<span class="bk-bar" aria-hidden="true">${parts.map(([k, c]) => `<i class="${k}" style="flex-grow:${c}"></i>`).join("")}</span>` : ""}<ul class="bk-sum">${li(n(2), "bad", bad)}${li(n(1), "warn", warn)}${li(ok, "ok", BULK_OK)}${li(nt, "nf", BULK_NT)}${li(nf, "nf", nf === 1 ? "לא נמצא. כדאי לבדוק את המספר" : "לא נמצאו. כדאי לבדוק את המספרים")
-    }${li(nc, "nf", `${nc === 1 ? "לא נבדק" : "לא נבדקו"}, ${bulkStopped ? "כי הבדיקה נעצרה" : "כי המאגרים לא ענו"}`, pdf ? "" : `<button type="button" class="tl" data-act="bulkAgain">${bulkStopped ? "המשך הבדיקה" : "ניסיון נוסף"}</button>`)}</ul>`;
+    }${li(nc, "nf", `${nc === 1 ? "לא נבדק" : "לא נבדקו"}, ${bulkStopped ? "כי הבדיקה נעצרה" : BULK.some(r => r.net) ? "כי לא היה חיבור לאינטרנט" : "כי המאגרים לא ענו"}`, pdf ? "" : `<button type="button" class="tl" data-act="bulkAgain">${bulkStopped ? "המשך הבדיקה" : "ניסיון נוסף"}</button>`)}</ul>`;
 }
 // a list longer than the free check: what was checked, and on the website where a larger fleet can go (the app links nowhere: Play's payment rules)
 const bulkMore = () => window.AndroidApp ? "" : ` לצי גדול יותר יש <a href="/business/#wl">רשימת המתנה לעסקים</a>.`;
