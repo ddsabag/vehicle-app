@@ -3633,7 +3633,7 @@ const IMPORTER_RECALL = [
    stlCompile turns it into the {mk, md, y, ok} form the matching uses; an entry with a broken pattern is left out, never the whole list.
    A deal binds the official importer, so a personal import and a car off the road are never matched (settlementsFor).
    est: `until` is our own estimate (no source states a last date, or it runs from a letter or from each car's age): never shown as a date (stlDay).
-   by: {d, t}: a deadline before `until`, for a part of the deal, on a day of our own count (stlBy).
+   by: {d, t, to}: a deadline before `until`, for a part of the deal, on a day of our own count (stlBy); to: when that count has a later end as well (stlLate).
    Second-hand and not legal advice: the cards always say "ייתכן". */
 /* stl-compile */
 /* an entry's age: "10 years from delivery" is counted in months from the month the car went on the road, as the register writes it ("2017-3").
@@ -3707,10 +3707,24 @@ const stlActive = () => { const now = new Date(); return new Set(SETTLEMENTS.fil
 const stlDay = s => { const [y, m, d] = String(s.until).split("-").map(Number); return s.st !== "ok" || s.est || /המאוחר מ/.test(s.b) || d === 1 || d === new Date(y, m, 0).getDate() ? "" : s.until; };
 /* by: {d, t}: a part of the deal that closes before the rest (a refund to ask for), on a day of our own count, and the page says so. null once it has passed */
 const stlBy = s => s.by && s.by.t && /^\d{4}-\d\d-\d\d$/.test(s.by.d) && !(new Date(s.by.d + "T23:59:59") < new Date()) ? s.by : null;
-/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all */
+/* by.to: the count behind by.d has a later end too (the notice does not say from which day it runs): from the day after d to that day the page says that it may have closed already */
+const stlLate = s => s.by && s.by.to && !stlBy(s) && stlLeft(s.by.to) >= 0 ? s.by : null;
+/* a deal whose own terms say that its last day was not published: `until` is only the day we take it off the list, and the line says what is known */
+const stlOpen = s => s.st === "ok" && !!s.est && /לא פורסם/.test(s.cond);
+/* the end of any other deal that no source states: about when, by our own estimate, as a third of a month and never as a day (28.12.2026: two deals that close in January said so only
+   inside their terms). "" for one whose end is each car's own ("the later of the two"), and for one that starts by itself, with nothing to ask for */
+const stlAbout = s => { const [y, m, d] = String(s.until).split("-").map(Number); return s.st !== "ok" || stlDay(s) || stlOpen(s) || /המאוחר מ|מתחיל(?:ה|ים) לבד/.test(s.b + " " + s.cond) ? "" : `${d > 20 ? "בסוף" : d > 10 ? "באמצע" : "בתחילת"} ${MONTHS_HE[m - 1]} ${y}`; };
+// calendar days from today to a day written as in the list, and whether that is close enough to hurry
+function stlLeft(x){ const t = new Date(); return Math.round((new Date(x + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
+const stlNear = x => { const n = stlLeft(x); return n >= 0 && n <= 60; };
+/* a settlement that ends within 60 days says so on its line, with the days left where the day is known: after `until` it is not shown at all */
 function stlSoon(s){
-  const by = stlBy(s), d = by ? by.d : stlDay(s), t = new Date(), left = d ? Math.round((new Date(d + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5) : -1;   // calendar days
-  return left >= 0 && left <= 60 ? `<p class="stl-soon">כדאי לפנות בהקדם: ${by ? `${esc(by.t)} עד ${fmtDate(d)} לפי החישוב שלנו` : `לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(d)}`}, ${inDays(left)}.</p>` : "";
+  const by = stlBy(s), late = stlLate(s), d = by ? by.d : late ? "" : stlDay(s);
+  const say = d ? stlNear(d) && `בהקדם: ${by ? `${esc(by.t)} עד ${fmtDate(d)} לפי החישוב שלנו` : `לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(d)}`}, ${inDays(stlLeft(d))}.`
+    : late ? `מיד: ${esc(late.t)} עד ${fmtDate(late.to)} לכל המאוחר, לפי החישוב שלנו, וייתכן שהמועד כבר עבר.`
+    : stlOpen(s) ? "בהקדם: המועד האחרון לא פורסם."
+    : stlAbout(s) && stlNear(s.until) && `בהקדם: לפי ההערכה שלנו, המועד האחרון הוא בערך ${stlAbout(s)}.`;
+  return say ? `<p class="stl-soon">כדאי לפנות ${say}</p>` : "";
 }
 /* where the card's button leads: the deal's own page, an importer's home page when the notice has none of its own, or an article */
 const stlLink = (u, court) => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? court ? "לכתבה על פסק הדין" : "לכתבה על ההסדר" : court ? "לפרטים אצל היבואן" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
@@ -6124,10 +6138,12 @@ function fileNext(D, info, n, est){
     row(d.getTime(), dd < 0 ? "bad" : dd <= 30 ? "warn" : "ok", esc(x.cat), `עד ${fmtDate(x.exp)}, לפי המסמך ששמרתם.`, dd < 0 ? stw("r", "פג") : dd <= 30 ? stw("y", inWord(dd)) : stw("g", "בתוקף"));
   }
   if (!last["ביטוח"]) go(never, "info", "ביטוח", cfFor === D.plate && cfDocs.some(x => x.cat === "ביטוח") ? "הפוליסה שמורה. נשאר להוסיף עד מתי היא בתוקף." : `מצרפים את הפוליסה, ${alertsCan() ? "ומקבלים תזכורת לפני שהיא נגמרת" : "והתאריך שלה יופיע כאן"}.`, "", `data-cf="ins"`, PLUS);
-  // a deal stands by the day it asks for (stlBy, else its last one). Only a day that may be written is written (stlDay); of the other deals the tab tells the terms
-  const stlAt = s => (stlBy(s) || {d: s.until}).d, stl = settlementsFor(D).slice().sort((a, b) => stlAt(a) < stlAt(b) ? -1 : 1), next = stl.find(s => stlBy(s) || stlDay(s)), tab = `בלשונית «${recTabOf(D)}»`;
-  if (stl.length) { const by = next && stlBy(next), to = next && fmtDate(stlAt(next)), said = by ? `${esc(by.t)} עד ${to}, לפי החישוב שלנו.` : "";
-    go(new Date(stlAt(stl[0])).getTime(), "warn", stlWords(stl), stl.length === 1 ? `${esc(stl[0].t)}. ${said || (to ? `לפי המידע שלנו, עד ${to}.` : `המועדים ${tab}.`)}` : (said ? said + " " : to ? `המועד הקרוב שידוע לנו: ${to}. ` : "") + (to ? "כל " : "") + `המועדים ${tab}.`, stw("y", "ייתכן"), `data-tab="recalls"`); }
+  // a deal stands by the day it asks for (stlBy, else its last one). Only a day that may be written is written (stlDay), one of our own estimate is told as «about» when it is near, and of
+  // the other deals the tab tells the terms
+  const stlAt = s => (stlBy(s) || {d: (stlLate(s) || {to: s.until}).to}).d, stl = settlementsFor(D).slice().sort((a, b) => stlAt(a) < stlAt(b) ? -1 : 1), next = stl.find(s => stlBy(s) || stlLate(s) || stlDay(s) || stlAbout(s) && stlNear(s.until)), tab = `בלשונית «${recTabOf(D)}»`;
+  if (stl.length) { const by = next && stlBy(next), late = next && stlLate(next), to = next && fmtDate(stlAt(next)), said = by ? `${esc(by.t)} עד ${to}, לפי החישוב שלנו.`
+      : late ? `${esc(late.t)} עד ${to} לכל המאוחר, לפי החישוב שלנו, וייתכן שהמועד כבר עבר.` : next && !stlDay(next) ? `${stl.length > 1 ? "המועד הקרוב שידוע לנו" : "המועד האחרון"} הוא בערך ${stlAbout(next)}, לפי ההערכה שלנו.` : "";
+    go(new Date(stlAt(stl[0])).getTime(), "warn", stlWords(stl), stl.length === 1 ? `${esc(stl[0].t)}. ${said || (to ? `לפי המידע שלנו, עד ${to}.` : stlOpen(stl[0]) ? `המועד האחרון לא פורסם, והפרטים ${tab}.` : `המועדים ${tab}.`)}` : (said ? said + " " : to ? `המועד הקרוב שידוע לנו: ${to}. ` : "") + (to ? "כל " : "") + `המועדים ${tab}.`, stw("y", "ייתכן"), `data-tab="recalls"`); }
   const pr = D.isCancelled || D.recallUnknown || D.recalls.length ? [] : pendingRecalls(D);
   if (pr.length) { const pw = pendingWords(pr); go(-1, "warn", pw.row, pw.body.split(". ").pop().replace(/\.$/, ""), stw("y", "ייתכן"), `data-tab="recalls"`); }
   out.sort((a, b) => a.at - b.at);
@@ -11077,7 +11093,7 @@ const savedCalD = s => ({plate: s.plate, title: s.title, kind: "car", v: {tokef_
 // under the cars of the alerts screen, once for all of them; written again when "טסט" is switched off or on
 // «כל טסט» only when the phone reads the test of every car here; one reminder among several cars says whose it is
 const testTellAll = all => { const near = all.filter(s => testTell(savedCalD(s))).map(s => ({s, L: licOf(savedCalD(s))})).sort((a, b) => b.L.days - a.L.days), far = near[0], n = near.length;
-  return far ? `${ico("bell")}נזכיר על ${n > 1 ? all.every(s => s.active === false || phoneSaved(s)) ? "כל טסט" : `הטסט של ${n} רכבים` : licNm(far.L) + (all.length > 1 ? ` של <bdi>${esc(far.s.nick || far.s.title)}</bdi>` : "")} ${remindSay(far.L.days)}.` : ""; };
+  return far ? `${ico("bell")}<span>נזכיר על ${n > 1 ? all.every(s => s.active === false || phoneSaved(s)) ? "כל טסט" : `הטסט של ${n} רכבים` : licNm(far.L) + (all.length > 1 ? ` של <bdi>${esc(far.s.nick || far.s.title)}</bdi>` : "")} ${remindSay(far.L.days)}.</span>` : ""; };   /* one box: the line is a row of boxes, and a name in the middle of it broke the sentence into three columns */
 /* the words of "no alerts now", by what is known of every car on the list: [is something not known, the sentence]. A register that publishes no test dates will not have them later
    either, so of its cars the screen says where the date is found, and not that it is "not here yet" (28.12.2026) */
 function calmAlerts(all){
