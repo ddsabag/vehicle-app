@@ -3,7 +3,7 @@ name: Late reports of the phones (one-off, probe-perf branch)
 on:
   push:
     branches: [probe-perf]
-    paths: [".github/scripts/rt2812-probe.mjs", ".github/workflows/rt2812.yml"]
+    paths: [".github/scripts/rt2812-probe.mjs", ".github/workflows/rt2812.yml", ".github/rt2812.json"]
 permissions:
   contents: write
 jobs:

@@ -4,7 +4,7 @@ name: Outside calls of the dashboard, as Cloudflare counted them (one-off, probe
 on:
   push:
     branches: [probe-perf]
-    paths: [".github/scripts/cfw2512-probe.mjs", ".github/workflows/cfw2512.yml"]
+    paths: [".github/scripts/cfw2512-probe.mjs", ".github/workflows/cfw2512.yml", ".github/cfw2512.json"]
 permissions:
   contents: write
 jobs:

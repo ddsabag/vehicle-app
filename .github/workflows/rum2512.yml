@@ -4,7 +4,7 @@ name: Device of the busy minutes (one-off, probe-perf branch)
 on:
   push:
     branches: [probe-perf]
-    paths: [".github/scripts/rum2512-probe.mjs", ".github/workflows/rum2512.yml"]
+    paths: [".github/scripts/rum2512-probe.mjs", ".github/workflows/rum2512.yml", ".github/rum2512.json"]
 permissions:
   contents: write
 jobs:
