@@ -24,6 +24,10 @@ export const REC_LATE = "ריקול שלא בוצע תוך שישה חודשים
 // they were promised for every car, also on 23 model pages that hold no such car: models that ended before 2017, and pickups and vans, which are licensed as commercial.
 // seo-check.mjs fails a page that promises them and does not say it
 export const PAST_CAR = "רכב פרטי שעלה לכביש מ-2017";
+// The dates of the last test and of the licence stand in the registers of private and commercial cars and of personal imports (public vehicles: the licence alone). The registers of
+// two-wheelers and of vehicles over 3.5 tonnes, with trailers of every weight, have no such column: 621,007 vehicles of 4.9 million on the road (columns read on 28.12.2026). Until
+// then check/test/ promised the dates to every vehicle
+export const NO_DATES = "לאופנוע, לקטנוע, למשאית ולגרור התאריכים לא מתפרסמים, ואת התוקף בודקים ברישיון הרכב.";
 
 // "the list is not complete and is not legal advice" leaves a page only when the terms say it (terms/index.html, 25.12.2026): the document comes first
 const terms = (() => { try { return fs.readFileSync("terms/index.html", "utf8"); } catch { return ""; } })();
