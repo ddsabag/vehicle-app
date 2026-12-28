@@ -356,8 +356,8 @@ public class SavedCheckWorker extends Worker {
     }
 
     /**
-     * What this car's renewal needs, by the transport ministry's rules (gov.il "חידוש רישיון רכב"): the fee and the test can be done up to
-     * 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence, and firstTest for the one after them); a car of 15 years or more needs
+     * What this car's renewal needs, by the transport ministry's rules (gov.il "חידוש רישיון רכב"): the fee and then the test (no station takes a car
+     * before its fee was paid), up to 60 days before the expiry; a private car before its first test pays the fee alone (kind, AlertRules.licence, and firstTest for the one after them); a car of 15 years or more needs
      * a brake check at an authorised garage before the test; an open safety recall blocks the renewal. The register may still list a recall that
      * was fixed and not yet reported, so the text says how to settle that.
      */
@@ -370,7 +370,7 @@ public class SavedCheckWorker extends Worker {
         else if (kind == AlertRules.RULE) t.append("ברכב פרטי חדש אין טסט בשלוש השנים הראשונות (בשנתיים, אם היה רכב ליסינג או השכרה), ומשלמים רק את האגרה. ");
         else if (old) t.append("לרכב בן 15 ומעלה נדרשת לפני הטסט בדיקת בלמים במוסך מורשה. ");
         if (!fleet && first && stage == 60) t.append("הפעם נדרש גם הטסט הראשון. ");
-        if (!fleet && !feeOnly && stage != 60) t.append(first ? "כדאי לחדש מראש: הטסט הראשון ותשלום האגרה." : "כדאי לחדש מראש: טסט ותשלום האגרה.");
+        if (!fleet && !feeOnly && stage != 60) t.append(first ? "כדאי לחדש מראש: תשלום האגרה, ואז הטסט הראשון." : "כדאי לחדש מראש: תשלום האגרה, ואז טסט.");
         if (stage == 60) t.append(feeOnly ? "אפשר לשלם את האגרה כבר עכשיו, החל מ-60 יום לפני תום התוקף." : "אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.");
         return t.toString().trim();
     }

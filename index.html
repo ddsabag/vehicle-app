@@ -2552,8 +2552,8 @@ function licState(tokef, test, first){
   if (why && (fee || days >= 0)) { const d = new Date(ex.getFullYear(), ex.getMonth(), 1); while (d < from) d.setFullYear(d.getFullYear() + 1); next = `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; }
   return {k, days, ex, date: fmtDate(tokef), test: near && k !== "lag" ? fmtDate(test) : "", none, fee, next, why};
 }
-// how a licence is renewed, in the words of a sentence: the fee alone, the fee and the first test, or a test when it is due
-const RENEW_BY = L => L && L.fee ? "משלמים את האגרה, בלי טסט" : L && L.why ? "הטסט הראשון, ותשלום האגרה" : "טסט כשנדרש, ותשלום האגרה";
+// how a licence is renewed, in the words of a sentence: the fee alone, the fee and then the first test, or the fee and then a test when one is due (no station takes a car before its fee was paid)
+const RENEW_BY = L => L && L.fee ? "משלמים את האגרה, בלי טסט" : `תשלום האגרה, ואז ${L && L.why ? "הטסט הראשון" : "טסט אם נדרש"}`;
 // a car's licence, from its own register: none for a car off the road, a model, or a register that publishes no test dates
 const licOf = D => !D || !D.v || D.isCancelled || D.kind === "model" || noTestFor(D) ? null : licSeen(licState(D.v.tokef_dt, D.v.mivchan_acharon_dt, firstTest(D)), D.fromCache);
 // a date that passed after the last look at the register (a saved copy, a saved car that was not checked since): nobody knows whether it was renewed
@@ -3267,7 +3267,9 @@ function alertsAsk(){
 window.onAlertsPermission = ok => { ALERT_ASK.done(ok ? "granted" : "denied"); refreshView(); if (current && document.body.dataset.screen === "car") buyRedraw();
   const again = ADDED.say; ADDED.say = null;   // on the car's own page, in the minute after "+"
   if (ok && again && Date.now() - ADDED.at < 6e4 && document.body.dataset.screen === "car" && current && current.plate === ADDED.p && testTell(current)) { again(); return; }
-  toast(ok ? `ההתראות פועלות. ${document.body.dataset.screen === "car" && current && testTell(current) || "נזכיר לפני שהטסט פג."} אם נרשם לרכב ריקול, נתריע.` : $("#out [data-bm=askOn], #out [data-alerts=on]") ? "ההתראות נשארו כבויות" : "ההתראות כבויות. אפשר להפעיל אותן במסך ההתראות."); };
+  // a motorcycle has no test date in the registers, and one saved alone was promised a reminder of its test (28.12.2026)
+  const w = document.body.dataset.screen === "car" && current ? testTell(current) : store.get("savedVehicles").map(savedCalD).some(testTell) ? "נזכיר לפני שהטסט פג." : "";
+  toast(ok ? `ההתראות פועלות. ${w && w + " "}אם נרשם לרכב ריקול, נתריע.` : $("#out [data-bm=askOn], #out [data-alerts=on]") ? "ההתראות נשארו כבויות" : "ההתראות כבויות. אפשר להפעיל אותן במסך ההתראות."); };
 // alert slots go to the cars that were saved first, so a new car never takes the slot of one the user already follows
 const alertSet = () => store.get("savedVehicles").filter(x => x.alerts !== false).slice(-alertCap()).map(x => x.plate);
 const trackedOk = p => alertSet().includes(p);
@@ -3617,7 +3619,8 @@ const IMPORTER_RECALL = [
    on the road, by the month the car went on it (stlYoung); made: on the maker's name as the register writes it, with the country (קיה סלובקיה), a car without that name passes.
    stlCompile turns it into the {mk, md, y, ok} form the matching uses; an entry with a broken pattern is left out, never the whole list.
    A deal binds the official importer, so a personal import and a car off the road are never matched (settlementsFor).
-   est: `until` is our own estimate (no source states a last date, or it runs from a letter or from each car's age): never shown as a date (stlSoon).
+   est: `until` is our own estimate (no source states a last date, or it runs from a letter or from each car's age): never shown as a date (stlDay).
+   by: {d, t}: a deadline before `until`, for a part of the deal, on a day of our own count (stlBy).
    Second-hand and not legal advice: the cards always say "ייתכן". */
 /* stl-compile */
 /* an entry's age: "10 years from delivery" is counted in months from the month the car went on the road, as the register writes it ("2017-3").
@@ -3685,12 +3688,16 @@ const stlSeen = new Set();
 const stlAsOf = () => STL_DATE ? `${+STL_DATE.slice(5, 7)}/${STL_DATE.slice(0, 4)}` : "10/2026";
 // how many deals stand behind the list: one case written as two entries (two tracks of a deal, or two engines) counts once (24.12.2026)
 const stlActive = () => { const now = new Date(); return new Set(SETTLEMENTS.filter(s => !(new Date(s.until + "T23:59:59") < now)).map(s => (/ת״צ [\d-]+/.exec(s.cond) || [s.t + s.cond])[0])).size; };
-/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all. Only a date that was published:
-   not our own estimate (est), and not for a deal that waits for the court, whose last date is not set yet (24.12.2026: 33 of the 41 entries) */
+/* the last day of a deal as a page may print it, "" when no source states one: the court has not approved it yet, it is our own estimate (est), it is "the later of the two"
+   (the last day of some of the cars only), or it is a month's first or last day, which the review writes when the notice names none. The rule of the settlements page (stlUntil in
+   .github/scripts/stl-words.mjs), and of every place here (28.12.2026: 08/07/2027 stood in a car's file for a deal whose refund ends in January) */
+const stlDay = s => { const [y, m, d] = String(s.until).split("-").map(Number); return s.st !== "ok" || s.est || /המאוחר מ/.test(s.b) || d === 1 || d === new Date(y, m, 0).getDate() ? "" : s.until; };
+/* by: {d, t}: a part of the deal that closes before the rest (a refund to ask for), on a day of our own count, and the page says so. null once it has passed */
+const stlBy = s => s.by && s.by.t && /^\d{4}-\d\d-\d\d$/.test(s.by.d) && !(new Date(s.by.d + "T23:59:59") < new Date()) ? s.by : null;
+/* a settlement that ends within 60 days says so on its line, with the days left: after `until` it is not shown at all */
 function stlSoon(s){
-  if (s.est || s.st !== "ok") return "";
-  const t = new Date(), left = Math.round((new Date(s.until + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);   // calendar days
-  return left >= 0 && left <= 60 ? `<p class="stl-soon">כדאי לפנות בהקדם: לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(s.until)}, ${inDays(left)}.</p>` : "";
+  const by = stlBy(s), d = by ? by.d : stlDay(s), t = new Date(), left = d ? Math.round((new Date(d + "T00:00:00") - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5) : -1;   // calendar days
+  return left >= 0 && left <= 60 ? `<p class="stl-soon">כדאי לפנות בהקדם: ${by ? `${esc(by.t)} עד ${fmtDate(d)} לפי החישוב שלנו` : `לפי המידע שלנו ההסדר מסתיים ב-${fmtDate(d)}`}, ${inDays(left)}.</p>` : "";
 }
 /* where the card's button leads: the deal's own page, an importer's home page when the notice has none of its own, or an article */
 const stlLink = (u, court) => /^https:\/\/[^\/]+\/?$/.test(u) ? "לאתר היבואן" : /calcalist|ynet|globes|themarker|thecar|ice\.co|bizportal|walla|mako|maariv/.test(u) ? court ? "לכתבה על פסק הדין" : "לכתבה על ההסדר" : court ? "לפרטים אצל היבואן" : /yitzugit|gov\.il/.test(u) ? "להודעה על ההסדר" : "לדף ההסדר אצל היבואן";
@@ -6090,8 +6097,10 @@ function fileNext(D, info, n, est){
     row(d.getTime(), dd < 0 ? "bad" : dd <= 30 ? "warn" : "ok", esc(x.cat), `עד ${fmtDate(x.exp)}, לפי המסמך ששמרתם.`, dd < 0 ? stw("r", "פג") : dd <= 30 ? stw("y", inWord(dd)) : stw("g", "בתוקף"));
   }
   if (!last["ביטוח"]) go(never, "info", "ביטוח", cfFor === D.plate && cfDocs.some(x => x.cat === "ביטוח") ? "הפוליסה שמורה. נשאר להוסיף עד מתי היא בתוקף." : `מצרפים את הפוליסה, ${alertsCan() ? "ומקבלים תזכורת לפני שהיא נגמרת" : "והתאריך שלה יופיע כאן"}.`, "", `data-cf="ins"`, PLUS);
-  const stl = settlementsFor(D).slice().sort((a, b) => a.until < b.until ? -1 : 1);
-  if (stl.length) go(new Date(stl[0].until).getTime(), "warn", stlWords(stl), `${stl.length === 1 ? `${esc(stl[0].t)}. לפי המידע שלנו, עד` : "המועד הקרוב לפי המידע שלנו:"} ${fmtDate(stl[0].until)}.`, stw("y", "ייתכן"), `data-tab="recalls"`);
+  // a deal stands by the day it asks for (stlBy, else its last one). Only a day that may be written is written (stlDay); of the other deals the tab tells the terms
+  const stlAt = s => (stlBy(s) || {d: s.until}).d, stl = settlementsFor(D).slice().sort((a, b) => stlAt(a) < stlAt(b) ? -1 : 1), next = stl.find(s => stlBy(s) || stlDay(s)), tab = `בלשונית «${recTabOf(D)}»`;
+  if (stl.length) { const by = next && stlBy(next), to = next && fmtDate(stlAt(next)), said = by ? `${esc(by.t)} עד ${to}, לפי החישוב שלנו.` : "";
+    go(new Date(stlAt(stl[0])).getTime(), "warn", stlWords(stl), stl.length === 1 ? `${esc(stl[0].t)}. ${said || (to ? `לפי המידע שלנו, עד ${to}.` : `המועדים ${tab}.`)}` : (said ? said + " " : to ? `המועד הקרוב שידוע לנו: ${to}. ` : "") + (to ? "כל " : "") + `המועדים ${tab}.`, stw("y", "ייתכן"), `data-tab="recalls"`); }
   const pr = D.isCancelled || D.recallUnknown || D.recalls.length ? [] : pendingRecalls(D);
   if (pr.length) { const pw = pendingWords(pr); go(-1, "warn", pw.row, pw.body.split(". ").pop().replace(/\.$/, ""), stw("y", "ייתכן"), `data-tab="recalls"`); }
   out.sort((a, b) => a.at - b.at);
@@ -9979,8 +9988,8 @@ function picFoot(K, T, q, lines, P, R, FT){
 }
 // the code of a live page; a stalled network draws the picture without it
 const picCode = url => Promise.race([(async () => { if (!url) return null; await loadScript(LIBS.qr); const q = window.qrcode(0, "M"); q.addData(url); q.make(); return q; })(), new Promise(ok => setTimeout(() => ok(null), 1500))]).catch(() => null);
-// the one line a picture of a car carries for whoever got it: where the data is from and what is not in it
-const PIC_SRC = "בלי תאונות, מצב מכני וק״מ בין טסטים.", picSrc = more => `מקור: משרד התחבורה${more ? " ומקורות נוספים (luchit.app/sources)" : ""}`;
+// the one line a picture of a car carries for whoever got it: where the data is from and what was not checked (never «בלי תאונות»: in an ad these two words say that the car had none, 28.12.2026)
+const PIC_SRC = "לא נבדקו: תאונות, מצב מכני וק״מ בין טסטים.", picSrc = more => `מקור: משרד התחבורה${more ? " ומקורות נוספים (luchit.app/sources)" : ""}`;
 const picSays = more => more ? [picSrc(more) + ".", PIC_SRC] : [`${picSrc()}. ${PIC_SRC}`];   // with the longer source the two sentences take a line each
 const SPEC_ICO = {...FACT_ICO, "תיבה": "shift", "ק״מ בטסט": "gauge", "גרירה עם בלמים": "tow", "משקל כולל": "scale"};
 // what the report of this very car holds: a motorcycle, a trailer or a car off the road has no value there, and a car of before 2017 no owners
@@ -11553,7 +11562,7 @@ const bulkAt = () => `נבדקו ${BULK.length} מתוך ${bulkNow.total}`;
 function bulkList(){
   const over = BULK_ALL > BULK_MAX ? `<p class="note bulk-over">ברשימה יש ${BULK_ALL} מספרים. הבדיקה כוללת עד ${BULK_MAX}, ולכן ${bulkNow ? "נבדקים" : "נבדקו"} ${BULK_MAX} הראשונים.${bulkMore()}</p>` : "", lost = BULK_SKIP.length ? `<p class="note bulk-over">${bulkLost(BULK_SKIP)}</p>` : "";
   if (bulkNow) return `<div class="bnd" data-paint="blue"><div class="bk-run"><h2 class="say" id="bkAt">${bulkAt()}</h2><button type="button" class="tl" data-act="bulkStop">עצירה</button></div><div class="bk-pr" id="bkPr" role="progressbar" aria-label="התקדמות הבדיקה" aria-valuemin="0" aria-valuemax="${bulkNow.total}" aria-valuenow="${BULK.length}"><i style="width:${BULK.length / bulkNow.total * 100}%"></i></div><p class="note bk-wait" id="bkWait" role="status"></p>${over}${lost}</div><div class="cmp-sh"><div class="ctable bk-t">${bulkTable(BULK)}</div></div>`;
-  const ask = bulkAsk && alertsSupported() && !alertsOn() ? `<div class="cf-ask"><div><b>נזכיר לפני כל טסט, ונתריע אם נרשם לרכב ריקול</b><span>לכל הרכבים השמורים, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-act="bulkAskOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-act="bulkAskNo">לא עכשיו</button></div></div>` : "";
+  const ask = bulkAsk && alertsSupported() && !alertsOn() ? `<div class="cf-ask"><div><b>${store.get("savedVehicles").some(s => (licSaved(s) || {}).k === "ok") ? "נזכיר לפני כל טסט, ונתריע" : "נתריע"} אם נרשם לרכב ריקול</b><span>לכל הרכבים השמורים, בלי הרשמה.</span></div><div class="cf-ask-b"><button type="button" class="link-btn" data-act="bulkAskOn">${ico("bell")}הפעלת תזכורות</button><button type="button" class="cf-not" data-act="bulkAskNo">לא עכשיו</button></div></div>` : "";
   return `<div class="bnd">${bulkSum()}${over}${lost}</div><div class="cmp-sh">${ask}<div class="ctable bk-t">${bulkTable(bulkSorted())}</div>${bulkNote()}
     <div class="bk-end"><button type="button" class="link-btn" data-act="bulkCsv">ייצוא לאקסל</button><button type="button" class="link-btn" data-act="bulkEdit" aria-label="עריכה של הרשימה">עריכה</button><button type="button" class="link-btn" data-act="bulkClear">רשימה חדשה</button></div></div>`;
 }
