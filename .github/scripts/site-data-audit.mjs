@@ -576,6 +576,7 @@ const EYE = html.includes("const rentAsLease = D =>");
 // EYE2: the next twenty pages (the same day): the service that comes by the months before the km, a car taught in, LPG, a used import's first registration, a commercial licence, where and how a
 // recall is looked up, a recall of cars built later in the very month of the registration, and what may be asked of the seller
 const EYE2 = html.includes("const svcTime = (D, info) =>");
+const HALF2 = html.includes("const SV_HALF =");   // a Land Cruiser whose name was filed with a slip (LAND CRISER, LAND CRIUSER, CRUISER) has the Land Cruiser's interval since 28.12.2026
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
@@ -1853,7 +1854,7 @@ function compare(c, X, P) {
     if (md.length) check(c, "specs.borrowed_row", md.every(t => nW.some(x => t === x || t.startsWith(x + " (רכב "))), md.join(" | "), nW.join(" or "), ""); }
   // the next service: the interval's next multiple after the km of the last test
   { const nm = [R.tozeret_nm, R.kinuy_mishari, R.degem_nm].join(" "), typ = String(R.sug_rechev_nm || ""), biz = /משא|מסחרי|אוטובוס|מונית|טנדר/.test(typ) && !/פרטי/.test(typ) || /TRANSPORTER|CADDY|CRAFTER|AMAROK|טרנספורטר|קאדי|קראפטר|אמארוק/i.test(nm);
-    const ex = biz || /^(heavy|inactive2)$/.test(X.primary) ? "" : /טויוטה/.test(R.tozeret_nm || "") ? (/לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i.test(nm) ? "10,000 ק״מ או חצי שנה" : "15,000 ק״מ או שנה") : /סקודה|סיאט|פולקס|אודי|קופרה/.test(R.tozeret_nm || "") ? "15,000 ק״מ או שנה" : null;
+    const ex = biz || /^(heavy|inactive2)$/.test(X.primary) ? "" : /טויוטה/.test(R.tozeret_nm || "") ? ((HALF2 ? /לנד ?קרוזר|LAND[ -]*CR(?:UI|I|IU)SER|^טויוטה \S+ CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i : /לנד ?קרוזר|LAND ?CRUISER|היילקס|HILUX|פרואייס|פרוייס|PROACE|סיטי|CITY/i).test(nm) ? "10,000 ק״מ או חצי שנה" : "15,000 ק״מ או שנה") : /סקודה|סיאט|פולקס|אודי|קופרה/.test(R.tozeret_nm || "") ? "15,000 ק״מ או שנה" : null;
     const at = FX ? (cardOf(P, "overview", /^טיפול תקופתי$/) || {val: ""}).val : (((cardOf(P, "buy", /^מרווח טיפולים$/) || {text: ""}).text.match(/^כל ([\d,]+ ק״מ(?: או (?:חצי )?שנה)?)/) || [])[1] || "");
     if (ex !== null && !cancelled && (P.tabs.buy || FX)) check(c, "service.interval", at === ex, at || "(not said)", ex || "(not said: a commercial vehicle, or a register with no model code)", ""); }
   { const s = FX && cardOf(P, "overview", /^טיפול תקופתי$/), iv = s ? N(dig((s.val.match(/^([\d,]+) ק״מ/) || [])[1])) : 0, km = kmMine(R).km, m = s && s.text.match(/לפי הק״מ בטסט האחרון \(([\d,]+)\) הטיפול הבא הוא סביב ([\d,]+) ק״מ/);
