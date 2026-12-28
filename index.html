@@ -2181,14 +2181,14 @@ const toastMs = t => Math.min(8000, Math.max(2200, 900 + 55 * String(t).length))
 function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", toastMs(t)); }
 /* a double press is one press. The first press on «שמירה», on a cross or on a row draws the screen again, and the second one, a moment later, used to land on whatever
    had come under the finger: the car left the list it had just entered, the next comparison was removed as well, a press on the alerts opened Google's calendar
-   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה». Keys and a
-   screen reader press without a place, and a label hands its press on to its own box */
+   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה» or on a link (two
+   pages opened). Keys and a screen reader press without a place, and a label hands its press on to its own box */
 const PRESS = {t: -1e4, x: 0, y: 0, el: null};
 addEventListener("click", ev => {
   if (!ev.isTrusted || !ev.detail || !ev.target.closest) return;
   const el = ev.target.closest("button,a,summary,label,input,select") || ev.target, was = PRESS.el;
   if (was && ev.timeStamp - PRESS.t < 500 && Math.abs(ev.clientX - PRESS.x) < 24 && Math.abs(ev.clientY - PRESS.y) < 24
-    && (el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    && (el.tagName === "A" || el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
   Object.assign(PRESS, {t: ev.timeStamp, x: ev.clientX, y: ev.clientY, el});
 }, true);
 const bridge = () => window.AndroidApp || null;
@@ -2242,6 +2242,7 @@ async function phoneShare(data){
   try { await navigator.share(data); return "sent"; } catch (err) { return err && err.name === "AbortError" ? "closed" : ""; } finally { phoneShare.at = 0; }
 }
 async function shareText(title, text, plate){
+  if (inHand(shareText, 800)) return; shareText.at = performance.now();
   text += plate ? `\n\nהדוח המלא והמעודכן בלוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית";
   try { if (bridge() && bridge().share) { bridge().share(title, text); return; } } catch {}
   if (navigator.share && await phoneShare({title, text})) return;
@@ -7504,6 +7505,7 @@ function blobToBase64(b){ return new Promise((ok, fail) => { const r = new FileR
    an app from before the bridge method gets the share menu). The web cannot pick the app: the phone's share menu with the card and the caption,
    and where files cannot be shared (a computer, some in-app browsers) WhatsApp's own link with the caption alone */
 async function shareFile(blob, name, title, caption){
+  if (inHand(shareFile, 800)) return; shareFile.at = performance.now();   // a press that came twice opens one share menu
   const br = bridge();
   if (br && br.shareFileText && caption) { br.shareFileText(name, blob.type, await blobToBase64(blob), title, caption); return; }
   if (br && br.shareFile) { br.shareFile(name, blob.type, await blobToBase64(blob), title); return; }
