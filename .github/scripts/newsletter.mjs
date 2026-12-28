@@ -5,6 +5,7 @@
 // Brevo no longer holds it as a draft. A newsletter that went out by itself (nl:sent:<slug>) is a line of the morning message.
 import fs from "node:fs";
 import { msg } from "./tg-text.mjs";
+import { opening } from "./magazine-style.mjs";
 const MODE = process.env.MODE || "preview", KEY = process.env.BREVO_KEY, LIST = Number(process.env.BREVO_LIST_ID);
 const posts = JSON.parse(fs.readFileSync("magazine/posts.json", "utf8"));
 const post = posts.find(p => /^\d{4}-\d{2}$/.test(p.slug)) || posts[0];   // the monthly issue (slug YYYY-MM); a weekly data article can be newer
@@ -14,10 +15,10 @@ const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct
 const camp = (m => m ? `mag_${MON[+m[2] - 1]}${m[1].slice(2)}` : String(post.slug).toLowerCase().replace(/[^a-z0-9_]/g, "").replace(/\d{5,}/g, "").slice(0, 24) || "mag")(/^(\d{4})-(\d{2})$/.exec(post.slug));
 if (!post) { console.log("no posts"); process.exit(0); }
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const lead = (post.lead || "").length > 280 ? post.lead.slice(0, 280).replace(/[^.\s][^.]*$/, "").trim() || post.lead.slice(0, 280) : post.lead;
+const lead = opening(post.lead, 280);
 // the issue's subject line and preheader, for marketing (distribution plan, 23.11.2026): from the article's title and dek (its lead) unless
 // posts.json gives the issue its own "subject" / "preheader"; the Brevo subject keeps its "פרסומת:" prefix
-const issue = { subject: post.subject || post.title, preheader: (post.preheader || post.dek || lead).slice(0, 110) };
+const issue = { subject: post.subject || post.title, preheader: opening(post.preheader || post.dek || lead, 110) };   // the inbox shows it beside the subject: a whole sentence, not one cut in the middle of a word
 const html = fs.readFileSync("email/newsletter.html", "utf8")
   .replace(/<meta name="robots"[^>]*>/, "")
   .replaceAll("[[PREHEADER]]", esc(issue.preheader))

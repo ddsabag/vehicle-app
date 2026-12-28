@@ -56,7 +56,7 @@ The tldr and the answers may restate facts from the paragraphs, never their sent
 
 An automatic check reads the draft and discards it, without exceptions, when any of these rules is broken:
 1. Every number you write in digits must appear in the facts exactly as given. Never add, subtract, divide, round or re-derive anything: no differences between periods, no sums, no shares or ratios the facts do not give, no "כ-24 אלף" for 24162. Write large numbers in full, with a thousands comma (24,162). Write ranks in words (השני, השלישית), never as digits.
-2. The percentages in the facts are rounded and have no sign. The direction is in change_direction and ytd_direction: עלייה, ירידה, or שינוי קטן for a change under 2%. Write them like "ירידה של כ-17%" or "עלייה של כ-5%". When a percentage or a last-year figure is null or 0, leave that comparison out.
+2. The percentages in the facts are rounded and have no sign. The direction is in change_direction and ytd_direction: עלייה, ירידה, or שינוי קטן for a change under 2%. Write them like "ירידה של כ-17%" or "עלייה של כ-5%", and 1 as "עלייה קלה של כ-1%". When a percentage is 0, write כמעט ללא שינוי and no percentage. When it is null, or a last-year figure is 0, leave that comparison out.
 3. No causes, explanations, forecasts or guesses: say what the numbers show, never why it happened or what will happen next. These strings must not appear anywhere, not even inside a longer word: ${FORBIDDEN_WORDS.join(", ")}. So also no מעקב, בעקבות or עקבי, and no צפויים.
 4. Every delivery count stands right by its own name: after it in the same clause ("טויוטה הובילה עם 2,687 מסירות"; "אחריה צ'רי עם 2,065 ו-JAECOO עם 2,011"), or just before it with a word like רכבי between ("970 רכבי יונדאי KONA HYBRID").
 
