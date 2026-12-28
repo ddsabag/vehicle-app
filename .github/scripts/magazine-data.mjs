@@ -15,7 +15,8 @@ const TYPE = process.argv[2];
 if (!["recalls", "offroad", "newmodels"].includes(TYPE)) { console.error("type must be recalls, offroad or newmodels"); process.exit(1); }
 const S = JSON.parse(fs.readFileSync("model/stats.json", "utf8"));
 if (!S.updated) { console.error("no update date"); process.exit(2); }
-const NM = TYPE === "newmodels" ? await (await import("./new-models.mjs")).newModels(process.argv.find(a => /^\d{4}Q[1-4]$/.test(a))) : null;
+const {newModels, called, tokens} = TYPE === "newmodels" ? await import("./new-models.mjs") : {};
+const NM = TYPE === "newmodels" ? await newModels(process.argv.find(a => /^\d{4}Q[1-4]$/.test(a))) : null;
 if (NM && !NM.closed) { console.error("quarter not closed yet in the data:", NM.Y, "Q" + NM.Q); process.exit(2); }
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const [Y, Mo] = S.updated.split("-").map(Number), label = NM ? NM.label : `${MONTHS[Mo - 1]} ${Y}`, slug = NM ? NM.slug : `${TYPE}-${Y}-${String(Mo).padStart(2, "0")}`;
@@ -98,22 +99,24 @@ if (TYPE === "recalls") {
 } else if (TYPE === "newmodels") {
   const fresh = NM.models.filter(m => !m.versionOf), vers = NM.models.filter(m => m.versionOf);
   if (!fresh.length && !vers.length) { console.error("no new models in the quarter"); process.exit(2); }
-  const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => `${m.brand} ${m.name}`;
+  const qtxt = NM.label.replace(/^הרבעון /, ""), nm = m => pretty(called(m.brand, m.name)), same = m => tokens(m.versionOf).join() === tokens(m.name).join();
   const price = t => t.lo === Infinity ? "טרם פורסם במחירון" : t.lo === t.hi ? `${fmt(t.lo)} ש"ח` : `${fmt(t.lo)} עד ${fmt(t.hi)} ש"ח`;
   // the register's power of a plug-in is its petrol engine alone, without the electric motor
   const eng = t => /פלאג-אין/.test(t.drive || "") && t.hp ? `פלאג-אין: מנוע בנזין של ${t.hp} כ"ס, ובנוסף מנוע חשמלי` : [t.drive, t.hp ? `${t.hp} כ"ס` : ""].filter(Boolean).join(", ") || "-";
-  const nTr = n => n === 1 ? "ברמת גימור אחת" : n === 2 ? "בשתי רמות גימור" : `ב-${n} רמות גימור`;
-  const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${m.versionOf ? ` גרסה חדשה של ${esc(m.brand + " " + m.versionOf)}.` : ""}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
+  // up to ten in words, and a count of none is left out ("ו-0 גרסאות חדשות")
+  const NUM_F = ["", "אחת", "שתי", "שלוש", "ארבע", "חמש", "שש", "שבע", "שמונה", "תשע", "עשר"], fem = n => NUM_F[n] || String(n), masc = n => n === 2 ? "שני" : NUM_M[n] || String(n);
+  const nTr = n => n === 1 ? "ברמת גימור אחת" : `${pre("ב", fem(n))} רמות גימור`;
+  const said = (f, v, tail = ["", "", ""]) => { const l = [f ? (f === 1 ? "דגם חדש אחד" : `${masc(f)} דגמים חדשים`) : "", v ? (v === 1 ? `גרסה חדשה אחת${tail[0]}` : `${fem(v)} גרסאות חדשות${tail[1]}`) : ""].filter(Boolean); return (f + v === 1 ? (f ? "נמסר" : "נמסרה") : f + v ? "נמסרו" : "לא נמסר") + " לראשונה" + tail[2] + " " + (l.length > 1 ? `${l[0]} ${pre("ו", l[1])}` : l[0] || "אף דגם חדש"); };
+  const card = m => `<h3>${esc(nm(m))}</h3><p class="muted">מסירה ראשונה: ${MONTHS[Number(m.first.slice(4)) - 1]} ${m.first.slice(0, 4)}.${!m.versionOf ? "" : same(m) ? " גרסה נוספת של דגם שכבר נמכר." : ` גרסה חדשה של ${esc(pretty(called(m.brand, m.versionOf)))}.`}${m.importers.length ? ` יבואן: ${esc(m.importers.join(", "))}.` : ""}${m.trims.length ? ` מגיע ${nTr(m.trims.length)}.` : ""}</p>` + (m.trims.length ? `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:start;padding:4px 6px">רמת גימור</th><th style="text-align:start;padding:4px 6px">מנוע</th><th style="text-align:start;padding:4px 6px">מחיר מחירון</th></tr></thead><tbody>${m.trims.map(t => `<tr><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(t.name)}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)">${esc(eng(t))}</td><td style="padding:4px 6px;border-top:1px solid var(--line,#ddd)"><bdi>${esc(price(t))}</bdi></td></tr>`).join("")}</tbody></table></div>` : `<p>עדיין אין מספיק מסירות כדי להציג רמות גימור.</p>`);
   rows = []; tag = "דגמים חדשים"; unit = "";
   title = `דגמים חדשים שנמסרו ברבעון ${qtxt}`;
   const star = fresh[0] || vers[0];
-  const countTxt = [fresh.length ? (fresh.length === 1 ? "דגם חדש אחד" : `${fresh.length} דגמים חדשים`) : "", vers.length ? (vers.length === 1 ? "גרסה חדשה אחת של דגם שכבר נמכר" : `${vers.length} גרסאות חדשות של דגמים שכבר נמכרים`) : ""].filter(Boolean).reduce((x, y) => x ? x + (/^\d/.test(y) ? " ו-" : " ו") + y : y, "");
-  lead = `${nm(star)} ${fresh[0] ? "הוא הדגם החדש" : "היא הגרסה החדשה"} עם הכי הרבה מסירות ברבעון ${qtxt}: ${fmt(star.units)} רכבים${star.importers.length ? `, ביבוא ${star.importers[0]}` : ""}. בסך הכול נמסרו לראשונה בישראל ${countTxt}.`;
-  const one = (n, o, m) => n === 1 ? o : n + " " + m, both = (f, v) => { const y = one(v, "גרסה חדשה אחת", "גרסאות חדשות"); return one(f, "דגם חדש אחד", "דגמים חדשים") + (/^\d/.test(y) ? " ו-" : " ו") + y; };
+  const countTxt = where => said(fresh.length, vers.length, [" של דגם שכבר נמכר", " של דגמים שכבר נמכרים", where]);
+  lead = `${nm(star)} ${fresh[0] ? "הוא הדגם החדש" : "היא הגרסה החדשה"} עם הכי הרבה מסירות ברבעון ${qtxt}: ${fmt(star.units)} רכבים${star.importers.length ? `, ביבוא ${star.importers[0]}` : ""}. בסך הכול ${countTxt(" בישראל")}.`;
   const cur = fresh.length + vers.length, pv = NM.prev, pvTot = pv ? pv.fresh + pv.vers : 0;
-  const cmpTxt = pv ? `${pv.label.replace(/^הרבעון/, "ברבעון")} נמסרו לראשונה ${both(pv.fresh, pv.vers)}, לעומת ${both(fresh.length, vers.length)} ברבעון הזה.` : "";
+  const cmpTxt = pv ? `${pv.label.replace(/^הרבעון/, "ברבעון")} ${said(pv.fresh, pv.vers)}. ברבעון הזה ${said(fresh.length, vers.length)}.` : "";
   const thin = pv && cur < pvTot;
-  tldr = [`ברבעון ${qtxt} נמסרו לראשונה ${countTxt}.`, `הבולט ביניהם: ${nm(star)}.`, "המחירים בכתבה הם מחירי מחירון, כפי שהיבואנים הצהירו עליהם, ולא מחירי עסקה."];
+  tldr = [`ברבעון ${qtxt} ${countTxt("")}.`, cur > 1 ? `הבולט ביניהם: ${nm(star)}.` : `${nm(star)}: ${fmt(star.units)} רכבים ברבעון.`, "המחירים בכתבה הם מחירי מחירון, כפי שהיבואנים הצהירו עליהם, ולא מחירי עסקה."];
   intro = `ברשימה דגמים שנמסרו מהם לפחות 25 רכבים ברבעון. לכל דגם מוצגות רמות הגימור, המנוע ומחיר המחירון, לפי מאגרי משרד התחבורה.`;
   listTitle = ""; listHtml = (fresh.length ? `<h2>דגמים חדשים</h2>${fresh.map(card).join("")}` : "") + (vers.length ? `<h2>גרסאות חדשות של דגמים שכבר נמכרים</h2>${vers.map(card).join("")}` : "");
   sections = [...(pv ? [["בהשוואה לרבעון הקודם", `<p>${cmpTxt}</p>`]] : []), ["איך לקרוא את הרשימה", "<p>שמות רמות הגימור נלקחים מקטלוג הדגמים של משרד התחבורה כפי שהם רשומים שם, ולכן לפעמים הם קצרים או שונים מהשם השיווקי. כשיש כמה קודי קטלוג לאותה רמה, מוצג טווח המחירים.</p>"], ["לפני קנייה", `<p>את המחיר בפועל בודקים מול היבואנית או הסוכנות, ואת הרכב עצמו לפי מספר הרישוי. <a href="${SITE}">בדיקת רכב לפי מספר רישוי</a>.</p>`]];
