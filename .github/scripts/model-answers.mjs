@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import {client, ask, batch, answer} from "./claude.mjs";
+import {GLUED} from "./magazine-style.mjs";
 
 export const MODEL = "claude-sonnet-5-5";
 export const EFFORT = "high";   // a paragraph per page, written once and kept until the page's facts change: care over cents
@@ -43,6 +44,7 @@ export function check(facts, text) {
   const allowed = new Set(nums(JSON.stringify(facts)));
   const bad = nums(t).find(n => !allowed.has(n)); if (bad) return "unknown number " + bad;
   if (/https?:|www\.|לוחית/.test(t)) return "a link or the site's name";
+  const stuck = t.match(GLUED); if (stuck) return "a glued letter " + stuck[0].trim();   // seo-check refuses it on the page, and would hold the article of the same run
   if (/(גבוה|נמוך)\S*\s+(ב-?|של\s+)?\d[\d.,]*%\s+(יותר|פחות)/.test(t)) return "a doubled comparison";
   if ((t.match(/בשנתונים המקבילים|מאותם שנתונים/g) || []).length > 2) return "the same-years phrase repeated";
   const most = t.match(/(רוב|מרבית|חלק הארי)[^.]{0,60}?(\d{4})\s*(?:עד|-|–)\s*(\d{4})/);   // "most are from A to B" must hold in by_year
@@ -56,6 +58,7 @@ export function check(facts, text) {
 const hint = why => /^length /.test(why) ? `the paragraph had ${why.slice(7)} characters; it must have 250 to 600`
   : /^unknown number /.test(why) ? `the number ${why.slice(15)} is not in the facts; use only numbers written in the facts, or words`
   : why === "owners" ? "ownership records are not owners; never write בעלים"
+  : /^a glued letter /.test(why) ? `${why.slice(15)}: a Hebrew letter before a Latin name or a digit takes a hyphen (ב-GOLF, ו-BYD, ל-3 חודשים)`
   : why === "a doubled comparison" ? "a comparison was doubled (like גבוה ב-6% יותר); write 6% יותר מהממוצע"
   : why === "the same-years phrase repeated" ? "say once that the comparisons are with cars of the same model years, not after every figure" : why;
 export function request(facts, prev = "") {
@@ -121,6 +124,7 @@ if (process.argv.includes("--selftest")) {
   ok(check(f, good.replace("רכבים פעילים", "רכבים פעילים אצל בעלים")) === "owners", "owners are caught");
   ok(check(f, "הדגם " + good) === "does not start with the name", "it starts with the name");
   ok(check(f, "טויוטה קורולה נפוצה.") === "length 20", "too short is caught");
+  ok(check(f, good.replace("הנפוצים בישראל", "הנפוצים בישראל לצד הOCTAVIA")) === "a glued letter הOCTAVIA" && check(f, good.replace("הנפוצים בישראל", "הנפוצים בישראל לצד ה-OCTAVIA")) === "" && /ב-GOLF/.test(request(f, "a glued letter הOCTAVIA").messages[0].content), "a Hebrew letter glued to a Latin name is caught, and the retry says what to write");
   ok(factsHash(f) === factsHash(JSON.parse(JSON.stringify(f))) && factsHash(f) !== factsHash({...f, active: "1"}), "the hash follows the facts");
   ok(request(f).model === MODEL && request(f).output_config.effort === EFFORT && request(f).thinking.type === "adaptive" && !("temperature" in request(f)), "the request: model, effort, adaptive thinking, no sampling parameters");
   ok(/38,284/.test(request(f).messages[0].content) && /discarded/.test(request(f, "length 20").messages[0].content), "facts in the user message; a retry says why");
