@@ -2622,7 +2622,7 @@ function costs(D){
 /* Importer recall-check pages (verified on the importers' own sites). The plate is copied before opening,
    because these pages have no public API and do not accept the plate in the link. */
 const IMPORTER_RECALL = [
-  {re:/יונדאי|מיצובישי|מרצדס|סמארט|ג'?נסיס|ג'?א?קו|JAECOO|אומודה|OMODA|\bORA\b|אורה/i, name:"כלמוביל", url:"https://www.colmobil.co.il/recall/"},
+  {re:/יונדאי|מיצובישי|מרצדס|דיימלר|דימלר|סמארט|ג'?נסיס|ג'?א?קו|JAECOO|אומודה|OMODA|\bORA\b|אורה/i, name:"כלמוביל", url:"https://www.colmobil.co.il/recall/"},
   {re:/סקודה|סיאט|פולקסווגן|פולקסוואגן|אאודי|אודי|קופרה|SKODA|SEAT|VOLKSWAGEN|AUDI|CUPRA/i, name:"צ׳מפיון מוטורס", url:"https://www.championmotors.co.il/recall/"},
   {re:/\bBYD\b|בי ?ווי ?די|ב\.?י\.?ד/i, name:"BYD ישראל", url:"https://bydauto.co.il/recall/"},
   {re:/קיה/, name:"קיה ישראל", url:"https://kia-israel.co.il/recall"},
@@ -2637,8 +2637,9 @@ const IMPORTER_RECALL = [
   {re:/פורד/, name:"פורד ישראל", url:"https://www.ford.co.il/" + encodeURI("קריאות-חוזרות/שירות")},
   {re:/מיני/, name:"מיני ישראל", url:"https://campaigns.mini.co.il/Service-forms_newDesign/recall-mini.html"},
   {re:/ב\.? ?מ\.? ?וו|BMW/, name:"BMW ישראל", url:"https://campaigns.bmw.co.il/Service-forms-new/recall-bmw.html"},
-  {re:/וולוו|וולבו|VOLVO|הונדה|HONDA|לינק/i, name:"מאיר", url:"https://recall.mct.co.il/"},
+  {re:/וולוו|וולבו|VOLVO|הונדה|HONDA|לינק(?!ולן)/i, name:"מאיר", url:"https://recall.mct.co.il/"},
   {re:/ג'?יפ/, name:"סמלת", url:"https://samelet.com/form/find-recall/jeep"},
+  {re:/קרייזלר|דודג/, name:"סמלת", url:"https://samelet.com/form/find-recall/chrysler"},
   {re:/פיאט/, name:"סמלת", url:"https://samelet.com/form/find-recall/fiat"},
   {re:/אלפא/, name:"סמלת", url:"https://samelet.com/form/find-recall/alfaromeo"},
   {re:/סובארו/, name:"סובארו ישראל", url:"https://samelet.com/form/find-recall/subaru"},
@@ -2646,9 +2647,12 @@ const IMPORTER_RECALL = [
   {re:/זיקר|ZEEKR/i, name:"זיקר ישראל", url:"https://www.zeekrlife.com/he-il/service", noPlate:true, note:"באתר של זיקר אין בדיקת ריקול לפי מספר רישוי. בעמוד השירות יש מוקד טלפוני (077-334-4000)."},
   {re:/סוזוקי/, name:"סוזוקי ישראל", url:"https://suzuki.co.il/recall"},
   {re:/ג'?ילי/, name:"ג'ילי ישראל", url:"https://geely.co.il/recall/"},
-  {re:/סאנג|ssang|KGM|קיי ?גי מוביליט/i, name:"KGM ישראל", url:"https://kgm.co.il/" + encodeURI("קריאת-שירות") + "/"},
+  {re:/סאנג|ssang|KGM|קיי ?ג'?י מובילי/i, name:"KGM ישראל", url:"https://kgm.co.il/" + encodeURI("קריאת-שירות") + "/"},
   {re:/איסוזו/, name:"UTI", url:"https://www.uti.co.il/recall/"},
-  {re:/שברולט/, name:"שברולט ישראל", url:"https://www.chevrolet.co.il/" + encodeURI("שירות-שברולט/שירות-recall") + "/", note:"אצל שברולט זה טופס פנייה (מבקשים גם צילום רישיון), ולא בדיקה מיידית."},
+  {re:/שברולט|ביואיק/, name:"שברולט ישראל", url:"https://www.chevrolet.co.il/" + encodeURI("שירות-שברולט/שירות-recall") + "/"},
+  {re:/קאדיל/, name:"קאדילק ישראל", url:"https://www.cadillac.co.il/" + encodeURI("שירות-קאדילק/שירות-recall") + "/"},
+  {re:/רובר/, name:"לנד רובר ישראל", url:"https://www.landrover.co.il/contact-forms/recall-check", note:"אצל לנד רובר זה טופס, שמבקש גם שם, טלפון ודוא״ל."},
+  {re:/^DS(?=\s|$)|די ?אס /, name:"DS ישראל", url:"https://online.dsautomobiles.co.il/recall/"},
   {re:/פורשה/, name:"פורשה ישראל", url:"https://www.porsche.co.il/", note:"בעמוד הבית של פורשה, בתחתית העמוד: \"קריאות שירות לרכבי פורשה\"."},
   {re:/טסלה/, name:"טסלה", url:"https://service.tesla.com/he-IL/vin-recall-search", vin:true, note:"טסלה בודקת לפי מספר שלדה (VIN) ולא לפי מספר רישוי. מספר השלדה מופיע בלשונית מפרט."},
 ];
@@ -2764,10 +2768,14 @@ function settlementCard(D){
   return card("ייתכן שמגיעה לכם הטבה מהסדר פשרה", "scale", "amber",
     `<p style="margin:0 0 8px">התאמה לפי דגם ושנתון. מי נכלל נקבע בתנאי ההסדר, לפעמים לפי מספר השלדה.</p><ul class="stls">${items}</ul>${full ? `<p class="note">לפי הודעות היבואנים והעיתונות, נכון ל-${stlAsOf()}. לפני תיקון בתשלום כדאי לבדוק מול היבואן.</p>` : `<p class="note">פרטי ההטבה, התנאים והקישור ליבואן זמינים ב-PRO.</p><button type="button" class="link-btn" data-act="proInfo">הצטרפות ל-PRO</button>`}`, `<span class="count">${list.length}</span>`);
 }
+// [the maker in the register, the model's name there, the brand its importer goes by]
+const RECALL_BRAND = [["קרייזלר", /^JEEP|CHER|CHRROK|CHEORK|NGLER|GLADIATOR|^(C[O0]MPASS|PATRIOT|COMMANDER|RUBICON)|WAGONEER|צ'?רוקי/, "ג'יפ"], ["פיאט", /^(RENEGADE|COMPASS|AVENGER|WRANGLER)/, "ג'יפ"],
+  ["BMW", /^(MINI|COO?PP?ER|COUNTRYMAN|CLUBMAN|ACEMAN|PACEMAN|JOHN COOPER|J[CK]W|ONE$)/, "מיני"], ["טויוטה", /^(LEXUS|LBX|(IS|GS|LS|RX|LX|GX|NX|SC|ES|CT|UX|RC|LC|LM|TX|RZ) ?\d{3})/, "לקסוס"], ["דיימלר קרייזלר", /CROSSFIRE/, "קרייזלר"]];
 function importerRecall(D){
   const mk = makerOnly(D), m = [mk, D.v.kinuy_mishari, D.v.degem_nm, D.price && D.price.shem_yevuan].filter(x => !empty(x)).join(" ");
-  // the maker decides first: a model name can contain another brand's word (a Subaru "פורסטר ג'יפ" is not a Jeep)
-  const hit = IMPORTER_RECALL.find(x => x.re.test(mk)) || IMPORTER_RECALL.find(x => x.re.test(m));
+  // the brand decides first: the register files most Jeeps under Chrysler and the Minis under BMW, and each has a page of its own. Then the maker,
+  // and the names last: a model name can contain another brand's word (a Subaru "פורסטר ג'יפ" is not a Jeep)
+  const n = String(D.v.kinuy_mishari || "").trim().toUpperCase(), by = (RECALL_BRAND.find(b => b[0] === makeName(D.v) && b[1].test(n)) || [])[2] || mk, hit = [by, mk, m].map(t => IMPORTER_RECALL.find(x => x.re.test(t))).find(Boolean);
   if (hit) return hit;
   const who = D.pick(coName(D.price && D.price.shem_yevuan), coEnd(D.modelRecalls[0] && D.modelRecalls[0].YEVUAN_TEUR), D.make);
   return {name: who, url: "https://www.gov.il/he/departments/dynamiccollectors/cars-recall?skip=0", gov: true};
@@ -3361,17 +3369,19 @@ const unlistedLine = u => u.length === 1 ? "ריקול לדגם ולשנת הי�
 const REC_ABBR = {"עי": "על ידי", "עג": "על גבי", "עפי": "על פי"}, recAbbr = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + REC_ABBR[w]);
 /* A recall's description as it is shown. The ministry's field holds 120 characters, so a long one (774 of 3,541 recalls) arrives cut in the
    middle of a word: it ends at the last whole word with "…". One that fills the field only with the double spaces it holds (54 of 3,549) keeps its last
-   word, mostly a whole one, and gets the "…" too. The same text as the static pages' (model-recalls.mjs, cut) */
+   word, mostly a whole one, and gets the "…" too. So does one that ends with what may happen ("ובמקרה הגרוע ביותר לשריפה", REC_WHOLE): there the last
+   word is the point. The same text as the static pages' (model-recalls.mjs, cut) */
+const REC_WHOLE = / ל(?:שריפה|תאונה|התלקחות|קצר|פציעה)$/;
 const recText = x => {
   const field = String(x || "").length, all = String(x || "").replace(/\s+/g, " ").trim(), raw = all.replace(/[ \x1a]*\x1a[ \x1a]*/g, " ").replace(/ ?\( ?\)/g, "").trim(), a = raw.indexOf("("), b = raw.indexOf(")");
   const s = (b >= 0 && a > b && raw.split("(").length === raw.split(")").length ? raw.replace(/[()]/g, c => c === "(" ? ")" : "(").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")") : raw)
     .replace(/\s+([.,])/g, "$1").replace(/([א-ת])\(/g, "$1 (").replace(/\)([א-ת])/g, ") $1");
   if (field < 118 || /[.!?)]$/.test(s)) return recAbbr(s);
-  if (all.length < 119) return recAbbr(s) + "…";
+  if (all.length < 119 || REC_WHOLE.test(s)) return recAbbr(s) + "…";
   const sp = s.lastIndexOf(" "); return recAbbr((sp > 71 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, "")) + "…";
 };
-/* and where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", of a fire risk; six recalls of 3,549), the reader is told that the words go on */
-const REC_TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$/;
+/* and where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", of a fire risk; twelve recalls of 3,549), the reader is told that the words go on */
+const REC_TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$|על הלקוח|עליך להגיע|^\s*ניתן…$/;
 const recSay = x => { const t = recText(x); return t.endsWith("…") && REC_TOLD.test(t.slice(t.lastIndexOf(". ") + 1)) ? t + " (ההנחיה נקטעה במאגר, שואלים את היבואן)" : t; };
 /* what a row of older recalls is about: the ministry's kind of fault with the years of its recalls. "אחר", a quarter of them, says nothing: there the description begins */
 const FAULT_WORDS = {"חשמל אליקטרוניקה ומיזוג": "חשמל, אלקטרוניקה ומיזוג", "מרכב ושילדה": "מרכב ושלדה"};

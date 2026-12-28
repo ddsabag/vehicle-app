@@ -130,11 +130,12 @@ const BROKEN_RE = new RegExp(`(?<![א-ת])(${Object.keys(BROKEN).join("|")})(?![
 export const words = s => s.replace(/(^|[\s(])(עי|עג|עפי)(?=[\s.,)]|$)/g, (m, a, w) => a + WORDS[w]).replace(BROKEN_RE, m => BROKEN[m])
   .replace(/(?<![א-ת"'׳״A-Za-z0-9])([ובכלמשה]) -?(?=[A-Z0-9])/g, "$1-").replace(/(?<![א-ת"'׳״])([ובכלמשה]{1,3})(?=[A-Za-z])/g, "$1-");
 // a text that lost its end without filling the 120 signs, because it holds two spaces somewhere or stands at 118 ("מצלמה אחורית ומערכות בטי", 53 of 3,387), keeps its last word, which is
-// mostly a whole one ("ולהוביל לקצר"), and gets the "…"
-export const cut = s => { const field = String(s ?? "").length, raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (field < CAP - 1 || /[.!?)]$/.test(s)) return words(s); if (raw.length < CAP) return ended(words(s)); const sp = s.lastIndexOf(" "); return ended(words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, ""))); };
+// mostly a whole one ("ולהוביל לקצר"), and gets the "…". So does a full one that ends with what may happen ("ובמקרה הגרוע ביותר לשריפה"): there the last word is the point (index.html REC_WHOLE)
+const WHOLE = / ל(?:שריפה|תאונה|התלקחות|קצר|פציעה)$/;
+export const cut = s => { const field = String(s ?? "").length, raw = clean(s).slice(0, CAP + 1); s = spaced(brackets(lost(raw))); if (field < CAP - 1 || /[.!?)]$/.test(s)) return words(s); if (raw.length < CAP || WHOLE.test(s)) return ended(words(s)); const sp = s.lastIndexOf(" "); return ended(words((sp > CAP * 0.6 ? s.slice(0, sp) : s).replace(/[\s.,;:(-]+$/, ""))); };
 const ended = s => s.replace(/\s+[א-ת]$/, "") + "…";   // one letter of the next word says nothing ("83 ק…", "תוצאה ש…")
-// where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", six of 3,549), the line says that the words go on. The same rule as the car page's (index.html recSay)
-const TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$/;
+// where the cut falls inside what the driver is told to do ("מומלץ לא להחנות את הרכב בחניה…", twelve of 3,549), the line says that the words go on. The same rule as the car page's (index.html recSay)
+const TOLD = /להימנע|מומלץ|ממליץ|מבקש |להטעין|להחנות|בתנאי…$|על הלקוח|עליך להגיע|^\s*ניתן…$/;
 export const toldCut = t => t.endsWith("…") && TOLD.test(t.slice(t.lastIndexOf(". ") + 1));
 const sys = r => { const t = clean(r.SUG_TAKALA); return t && t !== "אחר" ? t : ""; };
 export const SHOW = 10;

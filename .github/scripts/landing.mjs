@@ -26,7 +26,7 @@ const MAKERS = [["AUDI", "אאודי", "אאודי"], ["OPEL", "אופל", "או
   ["CITROEN", "סיטרואן", "סיטרואן"], ["SMART", "סמארט"], ["SKODA", "סקודה", "סקודה"], ["VOLKSWAGEN", "פולקסווגן", "פולקסווגן"], ["FORD", "פורד", "פורד"], ["PORSCHE", "פורשה"], ["FIAT PROFESSIONAL", "פיאט"], ["PEUGEOT", "פיג׳ו", "פיג'ו"],
   ["", "צ׳אנגן ודיפאל"], ["", "צ׳רי", "צ'רי"], ["KIA", "קיה", "קיה"], ["RENAULT", "רנו", "רנו"], ["CHEVROLET", "שברולט", "שברולט"]];
 // importers whose page is not a check by plate or by chassis number: what the reader finds there
-const IMPORTER_HAS = {"זיקר": "מוקד טלפוני", "פורשה": "בדיקה בתחתית העמוד", "שברולט": "טופס"};
+const IMPORTER_HAS = {"זיקר": "מוקד טלפוני", "פורשה": "בדיקה בתחתית העמוד"};
 
 // check/plate/: how the last two digits of a number go with the time a car took to the road, counted over the whole register of private and light
 // commercial cars (4.2 million rows) by plate-endings.mjs on 24.12.2026: 8 digits by the month on the road; 7 digits by the year of manufacture of the middle 90%, since the month is
