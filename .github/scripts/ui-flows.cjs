@@ -547,6 +547,31 @@ const JOURNEYS = [
       const miss = [k.kind === false ? "" : "the service reminders switched off", k.bell === "false" ? "" : "the car's alerts switched off"].filter(Boolean);
       return m.screen === "alerts" && !miss.length || `after opening again התראות lost ${miss.join(", ") || "its screen"}`; }],
   ] },
+  // a page that stayed open for a week: what it says and what is drawn from it carry the day the ministry answered, not the day they are looked at. A finding said "נבדק היום",
+  // and a picture or a PDF made then carried that day's date (28.12.2026)
+  { name: "week-later", once: true, steps: [
+    ["check", check("4444444"), isCar("4444444")],
+    ["a-week", async (p) => { await p.evaluate(() => { window.dayRead = dmy(Date.now()); const D = Date, N = D.now.bind(D), W = 8 * 864e5; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(N() + W); } static now() { return N() + W; } };
+        document.dispatchEvent(new Event("visibilitychange")); }); await p.waitForTimeout(400); },
+      async (m, c) => { const t = await c.page.evaluate(() => document.querySelector("#out").textContent.replace(/\s+/g, " ")); return m.screen === "car" && !/נבדק היום|נבדק עכשיו/.test(t) || `a week later the page should not say that the car was checked today (${m.screen}, "${(/.{30}נבדק (?:היום|עכשיו).{20}/.exec(t) || [""])[0]}")`; }],
+    ["picture", async (p) => { await p.evaluate(async () => { window.drawnWords = []; const T = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t) { window.drawnWords.push(String(t)); return T.apply(this, arguments); }; await drawShareImage(current); CanvasRenderingContext2D.prototype.fillText = T; }); },
+      async (m, c) => { const [w, then, now] = await c.page.evaluate(() => [window.drawnWords.join(" "), window.dayRead, dmy(Date.now())]); return w.includes(then) && !w.includes(now) || `the picture should carry the day of the check, ${then}, and not ${now}: "${w.slice(0, 300)}"`; }],
+  ] },
+  // the phone's share window opens once: a press that comes again while it is up saved the picture as well, or copied the words, as if there were no way to share. And a phone that
+  // never tells that its window was closed gets another way later, not a dead button (28.12.2026)
+  { name: "share-window", only: "one", web: true, when: (c) => KEEPS_ON.includes(c.dev.id), steps: [
+    ["check", check("4444444"), isCar("4444444")],
+    ["again", async (p) => { await p.evaluate(() => { const L = window.shareLog = { asked: 0, up: 0, saved: 0, opened: 0, copied: 0 }; navigator.canShare = () => true;
+        navigator.share = () => { L.asked++; if (L.up) return Promise.reject(new DOMException("An earlier share has not yet completed.", "InvalidStateError")); L.up = 1; return new Promise(() => {}); };
+        const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) L.saved++; else click.call(this); }; window.open = () => { L.opened++; return null; };
+        if (navigator.clipboard) navigator.clipboard.writeText = async () => { L.copied++; }; });
+        const b = p.locator("#out [data-act=share], #chead [data-act=share]").locator("visible=true").first(); await b.click(); await p.waitForTimeout(1100); await b.click(); await p.waitForTimeout(500); },
+      async (m, c) => { const L = await c.page.evaluate(() => window.shareLog); return L.asked === 1 && !L.saved && !L.opened || `a second press while the share window is up should do nothing (${JSON.stringify(L)})`; }],
+    ["much-later", async (p) => { await p.evaluate(() => { const N = performance.now.bind(performance); performance.now = () => N() + 9000; }); await p.locator("#out [data-act=share], #chead [data-act=share]").locator("visible=true").first().click(); await p.waitForTimeout(500); },
+      async (m, c) => { const L = await c.page.evaluate(() => window.shareLog); return L.saved + L.opened > 0 || `a window that never told it was closed should not leave a dead button (${JSON.stringify(L)})`; }],
+    ["words", async (p) => { await p.evaluate(async () => { const L = window.shareLog, say = () => (typeof sendText === "function" ? sendText : shareText)("לוחית", "לבדיקה", "ההודעה"); Object.assign(L, { asked: 0, up: 0, copied: 0 }); say(); await new Promise((r) => setTimeout(r, 600)); say(); await new Promise((r) => setTimeout(r, 300)); }); },
+      async (m, c) => { const L = await c.page.evaluate(() => window.shareLog); return L.asked === 1 && !L.copied || `words shared twice should not be copied as well (${JSON.stringify(L)})`; }],
+  ] },
   // two quick presses in the same place are one press: on שמירה they saved the car and took it out again, on the cross of a saved comparison they removed the next one as
   // well, and on a row that opens a screen the second one pressed whatever the new screen had put under the finger (28.12.2026)
   { name: "press-twice", only: "one", when: (c) => KEEPS_ON.includes(c.dev.id), ls: { savedCompares: JSON.stringify([1, 2, 3].map((n) => ({ name: `השוואה ${n}`, items: [{ plate: "1234567" }, { plate: "4444444" }], at: Date.now() - n * 1000 }))) }, steps: [

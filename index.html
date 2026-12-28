@@ -2500,6 +2500,8 @@ function plateInText(text){
 }
 // a moment as the app writes every date: 05/11/2026
 const dmy = t => { const d = new Date(t); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; };
+/* the day the ministry answered about this car. A page can stay open for days, and what it says, sends or prints then carries that day and not today's (28.12.2026) */
+const readAt = D => D && D.readAt || Date.now(), readNow = D => dmy(readAt(D)) === dmy(Date.now());
 function fmtDate(v){
   const s = String(v).trim(); let m;
   if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[3]}/${m[2]}/${m[1]}`;
@@ -3118,14 +3120,14 @@ const toastMs = t => Math.max(2600, 1400 + 65 * String(t).length);   // long eno
 function toast(t){ const el = $("#toast"); el.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = "", toastMs(t)); }
 /* a double press is one press. The first press on «שמירה», on a cross or on a row draws the screen again, and the second one, a moment later, used to land on whatever
    had come under the finger: the car left the list it had just entered, the next comparison was removed as well, a press on the alerts opened Google's calendar
-   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה». Keys and a
-   screen reader press without a place, and a label hands its press on to its own box */
+   (28.12.2026). So within half a second and in the same place a press counts only on the very thing that was pressed before, and never twice on «שמירה» or on a link (two
+   pages opened). Keys and a screen reader press without a place, and a label hands its press on to its own box */
 const PRESS = {t: -1e4, x: 0, y: 0, el: null};
 addEventListener("click", ev => {
   if (!ev.isTrusted || !ev.detail || !ev.target.closest) return;
   const el = ev.target.closest("button,a,summary,label,input,select") || ev.target, was = PRESS.el;
   if (was && ev.timeStamp - PRESS.t < 500 && Math.abs(ev.clientX - PRESS.x) < 24 && Math.abs(ev.clientY - PRESS.y) < 24
-    && (el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    && (el.tagName === "A" || el.dataset.act === "save" || !(el.contains(was) || was.contains(el) || was.control === el || el.control === was))) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
   Object.assign(PRESS, {t: ev.timeStamp, x: ev.clientX, y: ev.clientY, el});
 }, true);
 const bridge = () => window.AndroidApp || null;
@@ -3170,9 +3172,18 @@ const shareLink = (plate, via) => {
 };
 // c names the button on the site, which is how an install from the site is told from one of a link inside a share (playWeb sends it too)
 const carLink = (plate, via = "text", c = "") => `${PLAY_URL}&referrer=${encodeURIComponent(`plate=${plate}&utm_source=share&utm_medium=${via}&utm_campaign=car_share${c ? "&utm_content=" + c : ""}`)}`;
+/* The phone's share window, and what came of it: "sent", "closed" (the person closed it, or it is up already: a press that came twice), or "" where it does not open and the caller
+   gives another way. A phone that never tells that its window was closed gets the other way three seconds later, and a button that makes a file (inHand) works again after eight */
+const inHand = (f, ms = 8000) => f.at > 0 && performance.now() - f.at < ms;
+async function phoneShare(data){
+  if (inHand(phoneShare, 3000)) return "closed";
+  phoneShare.at = performance.now();
+  try { await navigator.share(data); return "sent"; } catch (err) { return err && err.name === "AbortError" ? "closed" : ""; } finally { phoneShare.at = 0; }
+}
 async function sendText(title, text, label){
+  if (inHand(sendText, 800)) return; sendText.at = performance.now();
   try { if (bridge() && bridge().share) { bridge().share(title, text); return; } } catch {}
-  if (navigator.share) { try { await navigator.share({title, text}); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+  if (navigator.share && await phoneShare({title, text})) return;
   copyText(text, label);
 }
 const shareText = (title, text, plate) => sendText(title, text + (plate ? `\n\nהדוח המלא והמעודכן באתר לוחית:\n${shareLink(plate, "txt")}` : "\n\nמקור: מאגרי משרד התחבורה, דרך האפליקציה לוחית"), "הסיכום");
@@ -4722,7 +4733,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     isCancelled: off, hold, pubUse, pubMain: !!pubUse && pubMain, datesFrom,
     noInstr: !!top && "horaat_rishum" in top && empty(top.horaat_rishum),   // the column came and is empty: a column that is gone says nothing of the car
     noPast: !res.owners.err && !res.tech.err && !res.owners.rows.length && !res.tech.rows.length,   // both history registers answered, and neither holds the car
-    staleAt: STALE.length > stale0 ? Math.min(...STALE.slice(stale0)) : 0};   // a stored copy answered for this check: the oldest one's time
+    staleAt: STALE.length > stale0 ? Math.min(...STALE.slice(stale0)) : 0, readAt: Date.now()};   // a stored copy answered for this check: the oldest one's time
   D.zombie = D.isCancelled ? null : res.zombie;
   D.hedge = (PLATE_SETS.map(s => res[s.key] && res[s.key].hedge).filter(Boolean).sort((a, b) => "twrx".indexOf(a) - "twrx".indexOf(b)))[0] || "";   // the check the hedge answered (car_lookup hedge): t, w, r = a main register's (hedge), x = only another register's
   if (!list) D.spec = await specRead(v, w).catch(() => null);
@@ -5245,7 +5256,7 @@ const IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Snapchat|TikTok|musical
    the example car */
 function topLine(D){
   const kept = D.fromCache ? `נתונים שמורים מ-${esc(dmy(D.fromCache))}` : "";
-  if (sharedHere(D)) return `<div class="id-say shared-top"><b>קיבלתם בדיקה של הרכב הזה מלוחית</b><span>${kept || "נבדק עכשיו מול משרד התחבורה"}</span>${foundLine(D)}</div>`;
+  if (sharedHere(D)) return `<div class="id-say shared-top"><b>קיבלתם בדיקה של הרכב הזה מלוחית</b><span>${kept || (readNow(D) ? "נבדק עכשיו מול משרד התחבורה" : "נבדק מול משרד התחבורה ב-" + dmy(readAt(D)))}</span>${foundLine(D)}</div>`;
   if (kept) return `<div class="id-say" role="status">${stw("y", kept)}<button type="button" class="tl" data-retry="${esc(D.plate)}">ניסיון נוסף</button><span>${D.gone ? "הרכב לא מופיע כרגע באף מאגר רכב של משרד התחבורה." : "אין חיבור למשרד התחבורה, ומאז אולי משהו השתנה."}</span></div>`;
   return isDemo(D) ? `<div class="id-say" role="note">${stw("y", "רכב לדוגמה")}<span>הנתונים להמחשה</span></div>` : "";
 }
@@ -6325,8 +6336,15 @@ const FIND_SRC = {own: "היסטוריית הבעלויות", km: "הק״מ שנ
 function findSrc(D, src){
   if (!FIND_SRC[src]) return "";
   const saved = D.fromCache || D.staleAt;
-  return `<small class="fnd-src">מקור: ${FIND_SRC[src]}, משרד התחבורה. ${saved ? "נתונים שמורים מ-" + esc(dmy(saved)) : src === "own" && D.ownMirror ? "מעותק יומי שלנו" : reportBuild ? "נבדק " + dmy(Date.now()) : "נבדק היום"}</small>`;
+  return `<small class="fnd-src">מקור: ${FIND_SRC[src]}, משרד התחבורה. ${saved ? "נתונים שמורים מ-" + esc(dmy(saved)) : src === "own" && D.ownMirror ? "מעותק יומי שלנו" : reportBuild || !readNow(D) ? "נבדק " + dmy(readAt(D)) : "נבדק היום"}</small>`;
 }
+/* a car's page that was left open and is come back to on another day is drawn again: the days to the test are counted from today, and the page says on which day it was
+   checked. Not while something is being typed, and not over an open sheet */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !current || !current.readAt || inCompare || document.body.dataset.screen !== "car") return;
+  if (dmy(current.drawnAt || current.readAt) === dmy(Date.now()) || document.querySelector(".sheet[role=dialog]:not([hidden])") || $("#out").contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
+  current.drawnAt = Date.now(); const y = window.scrollY; renderResult(); window.scrollTo(0, y);
+});
 // a closed row's second line: the text's first sentence, or its first clause when the sentence is long (the whole text opens below). The
 // register's name waits for the source line of the opened row
 function findBrief(t){
@@ -9693,13 +9711,12 @@ function blobToBase64(b){ return new Promise((ok, fail) => { const r = new FileR
    an app from before the bridge method gets the share menu). The web cannot pick the app: the phone's share menu with the card and the caption,
    and where files cannot be shared (a computer, some in-app browsers) WhatsApp's own link with the caption alone */
 async function shareFile(blob, name, title, caption){
+  if (inHand(shareFile, 800)) return; shareFile.at = performance.now();   // a press that came twice opens one share menu
   const br = bridge();
   if (br && br.shareFileText && caption) { br.shareFileText(name, blob.type, await blobToBase64(blob), title, caption); return; }
   if (br && br.shareFile) { br.shareFile(name, blob.type, await blobToBase64(blob), title); return; }
   const file = new File([blob], name, {type: blob.type});
-  if (navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share(caption ? {files: [file], title, text: caption} : {files: [file], title}); return; } catch (err) { if (err && err.name === "AbortError") return; }
-  }
+  if (navigator.canShare && navigator.canShare({files: [file]}) && await phoneShare(caption ? {files: [file], title, text: caption} : {files: [file], title})) return;
   if (IN_APP_BROWSER) { toast("הדפדפן הפנימי של האפליקציה לא שומר קבצים. פתחו את הקישור בדפדפן (⋮ › פתח בדפדפן) ונסו שוב"); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -9783,7 +9800,7 @@ async function pdfOf(el, o = {}){
 const repTop = (t, {sub = "", plate = "", biz = null, day = "", D = null, paint = D && D.plate ? paintOf(D.v.tzeva_rechev) : "silver"} = {}) => { const art = D ? artOf(D, 0, 0) : "", pl = art + (plate ? `<span class="mini-plate"><i></i>${fmtPlate(plate)}</span>` : "");
   return `<header class="rep-top${pl ? " has-car" : ""}"><div class="rep-by${biz ? " biz" : ""}">${biz ? `${biz.logo ? `<img src="${esc(biz.logo)}" alt="">` : ""}<b>${esc(biz.name)}</b><small>${esc([biz.addr, biz.phone].filter(Boolean).join(", "))}</small>` : `${logoSvg()}<b>לוחית</b>`}${pl ? "" : `<span>${day}</span>`}</div><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ""}${pl ? `<p class="rep-day">${day}</p><span class="rep-car" data-paint="${paint}">${pl}</span>` : ""}</header>`; };
 const paperArt = D => svgPic(artOf(D, 0, 0), picTok(paintOf(D.v.tzeva_rechev)).v);   // the small drawing beside the plate, over every page
-const yearOf = D => empty(D.v.shnat_yitzur) || String(D.title).includes(String(D.v.shnat_yitzur)) ? "" : " " + D.v.shnat_yitzur, reportDay = D => D && D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(Date.now());
+const yearOf = D => empty(D.v.shnat_yitzur) || String(D.title).includes(String(D.v.shnat_yitzur)) ? "" : " " + D.v.shnat_yitzur, reportDay = D => D && D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(readAt(D));
 /* a page that opens in the middle of a block: the block's title again, over the rest of it */
 function goesOn(n){
   const box = n.closest(".fnd, .ckl, .card"), t = box && box.querySelector(":scope > summary .t, :scope > .t, :scope > .head h2"); if (!t || n.contains(t) || (t.closest("summary, .head") || t).contains(n)) return null;
@@ -9799,7 +9816,7 @@ async function makePdf(D, biz){
 // the comparison as a PDF: the wide layout (labels column + one column per car), printed on white
 async function makeComparePdf(){
   if (!cmp.length) return; await artReady(cmp);
-  const C = cmpData(true), top = cmpMain(C), today = "נבדק " + dmy(Date.now()), el = document.createElement("div"), one = C.one && C.L[0], t = one ? one.title : C.anyCar && !C.anyModel ? "השוואת רכבים" : "השוואת דגמים"; el.className = "report p-cmp";
+  const C = cmpData(true), top = cmpMain(C), today = "נבדק " + dmy(Math.min(...cmp.map(readAt))), el = document.createElement("div"), one = C.one && C.L[0], t = one ? one.title : C.anyCar && !C.anyModel ? "השוואת רכבים" : "השוואת דגמים"; el.className = "report p-cmp";
   el.innerHTML = repTop(esc(t), {day: today, ...(one ? {D: one, sub: joinIsolated(cmpSub(one)), paint: C.paint[0]} : {})}) + `<div class="cmpx cmp-wide" style="--n:${C.n}">${one ? `<div class="cmp-sh">` : cmpHeads(C, true)}${one ? "" : cmpAnswer(C) + (top.length ? `<div class="cmp-top"><div class="cmp-kh"><h2 class="qhead">עיקר הנתונים</h2><span class="note">הערך העדיף מודגש</span></div>${cmpTable(C, "עיקר הנתונים", top, true)}</div>` : "")}${C.secs.map(s => `<div class="cmp-sec"><h3>${esc(s.title)}</h3>${cmpTable(C, s.title, s.rows)}</div>`).join("")}${cmpNotes(C)}</div></div><p class="rep-foot">${srcLine(cmpOther(C))}.</p>`;
   const cars = el.querySelectorAll(".cmp-n.on,.cmp-h"); if (cars.length) { const on = cars[0].parentNode.cloneNode(false); on.classList.add("p-on"); on.append(...cars); el.querySelector(".rep-top").after(on); }
   inlineIcons(el);
@@ -9807,11 +9824,12 @@ async function makeComparePdf(){
   return await pdfOf(el, {title: t, day: today, more: cmpOther(C), link: cmpLink() + "&s=pdf", again: n => n.closest(".cmp-sec") ? Object.assign(document.createElement("div"), {className: "cmp-r p-rep", innerHTML: names}) : null});
 }
 async function shareComparePdf(){
+  if (inHand(shareComparePdf)) return; shareComparePdf.at = performance.now();   // it is being made
   track("share", {kind: "cmp_pdf"});
   const t = setTimeout(() => toast("הקובץ בהכנה…"), 350);
   try { await shareFile(await makeComparePdf(), `Luchit-compare-${ymdOf(new Date())}.pdf`, "השוואת רכבים"); }
   catch { toast("הקובץ לא הוכן. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."); }
-  finally { clearTimeout(t); }
+  finally { clearTimeout(t); shareComparePdf.at = 0; }
 }
 /* The share image is drawn once the report is on screen (idle time), so a tap on "שיתוף" only hands it to the phone's share menu */
 let shareWarm = null;
@@ -9964,7 +9982,7 @@ async function drawCarPic(D, cover){
   // ---- the band: the car with its plate at the end, its name and its facts beside it
   const TOP = 470, AW = 500, AH = AW * 65 / 160, AX = P - 14, mid = AX + AW / 2, art = svgPic(artOf(D, 0, 0), picTok(car ? paintOf(v.tzeva_rechev) : "silver").v), ph = art ? 92 : 104, TW = R - AX - AW - 20;
   band(0, 0, W, H, 0);
-  picTop(K, T, logo, isDemo(D) ? DEMO_NOTE : D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(new Date()) + (cover ? " " + new Date().toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}) : ""), P, R);
+  picTop(K, T, logo, isDemo(D) ? DEMO_NOTE : D.fromCache ? "נתונים שמורים מ-" + dmy(D.fromCache) : "נבדק " + dmy(readAt(D)) + (cover ? " " + new Date(readAt(D)).toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"}) : ""), P, R);
   if (art) art(x, AX, 118, AW, AH);
   if (car) drawPlate(x, T, mid - ph * 2.3635, art ? 118 + AH + 14 : 118 + (TOP - 158 - ph) / 2, ph, D.plate);
   // the value is not among the facts: the picture goes out to people who may be buying the car, and on the cover it has its own place
@@ -10047,7 +10065,7 @@ async function drawCmpPic(){
   const who = Y => names.forEach((a, i) => { boxPath(x, X(i) - 60, Y, 60, 9, 4.5); x.fillStyle = S[i].k; x.fill(); f(ns, 500); a.forEach((t, k) => text(ltrRuns(fit(t, cw)), X(i), Y + 22 + ns * (.88 + 1.16 * k), INK)); text(shrink(subs[i], cw, ss, 20, 400), X(i), Y + 30 + a.length * ns * 1.16 + ss, MUT); });
   // ---- the band: a car or a model drawn in its colour, else its name, and under it its plate or its version
   const aw = one ? 480 : Math.min(cw * .96, 430), ah = drawn ? aw * 65 / 160 : whoH + 12, Y0 = drawn ? 112 : 132, ph = px(62), TOP = Math.round(Y0 + ah + 14 + ph + 38);
-  x.fillStyle = gradientFill(x, `linear-gradient(180deg,${T.stage},${T.stage2})`, 0, 0, w, H); x.fillRect(0, 0, w, H); picTop(K, T, logo, "נבדק " + dmy(new Date()), P, R);
+  x.fillStyle = gradientFill(x, `linear-gradient(180deg,${T.stage},${T.stage2})`, 0, 0, w, H); x.fillRect(0, 0, w, H); picTop(K, T, logo, "נבדק " + dmy(Math.min(...L.map(readAt))), P, R);
   if (!drawn) who(Y0);
   L.forEach((D, i) => {
     const mid = X(i) - cw / 2, art = drawn && svgPic(arts[i], S[i].v), y = Y0 + ah + 14, left = wd => art ? mid - wd / 2 : X(i) - wd; if (art) art(x, mid - aw / 2, Y0, aw, ah);
@@ -10093,26 +10111,24 @@ async function drawCmpPic(){
    WhatsApp with the message; Facebook's in-app browser cannot save one, so it gets the message alone. */
 async function shareOne(from){ const D = current; if (D) await sharePicture({blob: () => shareBlob(D), name: `Luchit-${D.plate || "report"}.jpg`, title: D.title, text: shareCaption(D), kind: "img", from}); }
 async function sharePicture({blob, name, title, text, alone, kind, from}){   // alone: what the message says where no picture can go with it
-  if (sharePicture.busy || performance.now() - sharePicture.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
-  sharePicture.t = performance.now();
+  if (inHand(sharePicture) || performance.now() - sharePicture.t < 800) return;   // the phone's share menu takes a moment to come up, and a double press asks for it once
+  sharePicture.t = sharePicture.at = performance.now();
   track("share_open", {from, ...(kind === "img" ? {} : {kind}), ...(window.AndroidApp ? {src: "app"} : {})});   // the web adds the visit's src itself
-  sharePicture.busy = true; const t = setTimeout(() => toast("התמונה בהכנה…"), 350);
+  const t = setTimeout(() => toast("התמונה בהכנה…"), 350);
   try {
     const b = await blob(), br = bridge();
     clearTimeout(t);
     if (br && (br.shareFileText || br.shareFile)) { await shareFile(b, name, title, text); track("share", {kind, from}); return; }
     const file = new File([b], name, {type: b.type});
     if (navigator.canShare && navigator.canShare({files: [file]})) {
-      let shared = false;
-      try { await navigator.share({files: [file], title, text}); track("share", {kind, from}); shared = true; }
-      catch (err) { if (err && err.name === "AbortError") return; }   // anything else (the tap's moment passed, a refused file): save and WhatsApp below
-      if (shared) return;
+      const r = await phoneShare({files: [file], title, text}); if (r === "sent") track("share", {kind, from});
+      if (r) return;   // anything else (the tap's moment passed, a refused file): save and WhatsApp below
     }
     if (!IN_APP_BROWSER) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
     openExternal("https://wa.me/?text=" + encodeURIComponent(alone || text));
     track("share", {kind, from, via: "wa_link"});
   } catch (e) { clearTimeout(t); reportErr("share_image"); toast("התמונה לא הוכנה. כדאי לנסות שוב."); }
-  finally { sharePicture.busy = false; }
+  finally { sharePicture.at = 0; }
 }
 /* "בדקתי את טויוטה קורולה 2021 באפליקציית לוחית: טסט בתוקף עד 27/07/2027, לא נמצא ריקול פתוח. שימו לב: היה רכב השכרה. הדוח המלא: <link>".
    What is fine comes first, up to three facts, or two when there is something to look at. Then the findings: up to three, or two and how many more
@@ -10133,11 +10149,12 @@ async function sharePdf(D, branded){
   if (!D) return;
   const biz = branded ? bizProfile() : null;
   if (branded && !biz.name) { toast("כדי לקבל דוח ממותג, הוסיפו את פרטי העסק בהגדרות."); return; }
+  if (inHand(sharePdf)) return; sharePdf.at = performance.now();
   track("share", {kind: branded ? "bizpdf" : "pdf", from: "menu"});
   const t = setTimeout(() => toast("הקובץ בהכנה…"), 350);
   try { await shareFile(await makePdf(D, biz || undefined), `Luchit-${D.plate}.pdf`, D.title, biz ? undefined : `${D.title}\nהדוח המלא והמעודכן באתר לוחית:\n${shareLink(D.plate, "pdf")}`); }
   catch { toast("הקובץ לא הוכן. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."); }
-  finally { clearTimeout(t); }
+  finally { clearTimeout(t); sharePdf.at = 0; }
 }
 /* the plate field in a shared report's bar: the recipient's own first check (shared_next_check, with the share's s=) */
 document.addEventListener("submit", ev => {
@@ -11699,17 +11716,18 @@ async function checklistPdf(btn){
 }
 /* «שיתוף» of a list is its table as a PDF, with the business's own head when one is set */
 async function bulkPdf(){
+  if (inHand(bulkPdf)) return; bulkPdf.at = performance.now();
   track("share_other", {kind: "bulk"});
   const t = setTimeout(() => toast("הקובץ בהכנה…"), 350);
   try {
-    const b = bizProfile(), has = !!b.name, today = dmy(Date.now()), y = window.scrollY, el = document.createElement("div"); el.className = "report p-many";
+    const b = bizProfile(), has = !!b.name, today = dmy(Math.min(Date.now(), ...Object.values(BULK_D).map(readAt))), y = window.scrollY, el = document.createElement("div"); el.className = "report p-many";
     el.innerHTML = repTop("בדיקת רשימת רכבים", {sub: pl(BULK.length, "רכב אחד", "רכבים"), biz: has ? b : null, day: "נבדק " + today}) + `<section class="card bk-t">${bulkSum(true)}${bulkTable(bulkSorted(), true)}${bulkNote()}</section><p class="rep-foot">${has ? bizFoot(b) : SRC_LINE + "."}</p>`;
     inlineIcons(el);
     const blob = await pdfOf(el, {title: "בדיקת רשימת רכבים", day: "נבדק " + today, again: n => n.matches("tbody tr") ? Object.assign(el.querySelector("thead tr").cloneNode(true), {className: "p-rep"}) : null, ...(has ? await bizPdfOpts(b) : {})});
     window.scrollTo(0, y);
     await shareFile(blob, `Luchit-list-${ymdOf(new Date())}.pdf`, "רשימת רכבים");
   } catch { toast("הקובץ לא הוכן. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."); }
-  finally { clearTimeout(t); }
+  finally { clearTimeout(t); bulkPdf.at = 0; }
 }
 
 const EXAMPLE_PLATE = DEMO_PLATE;   // the built-in sample car (demoRows), never a real plate
@@ -12000,7 +12018,7 @@ document.addEventListener("click", ev => {
   const sheets = [...document.querySelectorAll(".sheet[role=dialog]")]; let opener = null, openNow = null, lastOut = null;
   document.addEventListener("focusin", ev => { const t = ev.target; if (!t || !t.closest) return; if (!t.closest(".sheet")) { const m = t.closest(".ch-menu"); lastOut = m && m.parentElement.querySelector("[data-act=cmenu]") || t; } });   // a focusin on the document or window (desktop browsers, extensions) has no closest(): web js_error 20-21.11
   const FOC = 'button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-  const focusables = d => [...d.querySelectorAll(FOC)].filter(e => !e.closest("[hidden]") && e.getClientRects().length);
+  const focusables = d => [...d.querySelectorAll(FOC)].filter(e => !e.closest("[hidden]") && e.getClientRects().length && (!e.checkVisibility || e.checkVisibility()));
   const sync = () => {
     const top = sheets.filter(d => !d.hidden).pop() || null;
     for (const el of document.body.children) { if (el.matches("script,svg,.toast,.sheet,.snack,.doc-view,.report")) continue; el.inert = !!top; }
@@ -12031,7 +12049,8 @@ document.addEventListener("click", ev => {
   const CTRL = "button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary";
   let was = null;   // the control last focused or pressed: {el, sel: its marks, n: which of the controls with these marks, t: its text, x, y: its place, scr: the screen, at}
   const scr = () => [document.body.dataset.screen, inCompare ? "cmp" : current ? current.plate || current.key : view].join("|");
-  const shown = el => el.isConnected && el.getClientRects().length > 0 && !el.closest("[inert]");
+  // (a control in a closed row has a place in Chrome but cannot take the focus, so it is not shown: after «שמירה» at the foot of a car's page the focus was lost there, 28.12.2026)
+  const shown = el => el.isConnected && el.getClientRects().length > 0 && !el.closest("[inert]") && (!el.checkVisibility || el.checkVisibility());
   const marks = el => el.tagName.toLowerCase() + (el.id ? "#" + CSS.escape(el.id) : [...el.attributes].filter(a => a.name.startsWith("data-")).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(""));
   // by the same marks, whatever the tag: a closed step is a button and an open one a heading
   const same = w => { const m = w.sel.replace(/^[a-z0-9]+/, ""); return [...document.querySelectorAll(m || w.sel)].filter(x => shown(x) && (x.matches(CTRL) || x.hasAttribute("tabindex")) && (m || x.textContent === w.t)); };
