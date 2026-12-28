@@ -8,7 +8,7 @@
 const CF_SITES = ["03eb6fb7a75440649781d7a00b29c4ff", "5c0a33a14f5f4201b25fd680a29ae723"];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const BUILD = "live-82";   // shown in /live/data so the running version is visible
+const BUILD = "live-83";   // shown in /live/data so the running version is visible
 const HEAD = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...HEAD, "content-type": "application/json; charset=utf-8" } });
 
@@ -2124,7 +2124,7 @@ REG.checks={name:"בדיקות רכב בשבוע",dept:null,def:"כמה בדיק
    lines:[l1,app!=null?"באפליקציה <b>"+n(app)+"</b>"+(SV&&SV.car_lookup?" (מ-"+n(SV.car_lookup)+" מכשירים)":"")+", באתר <b>"+n(site)+"</b>":""],win:rng(W&&W.W),foot:"אפליקציה ואתר",chart,
    att:{prio:1,ratio:tg?L/tg:1,text:"בדיקות רכב: "+n(L)+(tg?", היעד "+n(tg):""),short:s==="nodata"?"חסר נתון מגוגל אנליטיקס":"הבדיקות מתחת ליעד"},
    m28:ev?{big:n(a28),lines:[n1(a28/28)+" ביום בממוצע",s28!=null?"באפליקציה "+n(Math.max(0,(wsum("car_lookup",end,28)||0)-s28))+", באתר "+n(s28):""],win:rng(W.M)}:null,
-   today:tnow(C,"car_lookup")!=null?{big:n(tnow(C,"car_lookup")),lines:["אתמול, יום שלם: <b>"+n(C.yfull("car_lookup"))+"</b>","30 הדקות האחרונות: <b>"+n(C.rt("car_lookup"))+"</b>","גוגל אנליטיקס מוסר את היום באיחור של כמה שעות; עד אז הספירה בזמן אמת, כל 10 דקות"]}:null,
+   today:tnow(C,"car_lookup")!=null?{big:n(tnow(C,"car_lookup")),lines:["אתמול, יום שלם: <b>"+n(C.yfull("car_lookup"))+"</b>","30 הדקות האחרונות: <b>"+n(C.rt("car_lookup"))+"</b>","גוגל אנליטיקס מוסר את היום באיחור של כמה שעות; עד אז הספירה בזמן אמת, כל 10 דקות. "+LATE]}:null,
    drill:[BS?{h:"בדיקות לפי מקור ("+rng(W.W)+")",html:tbl(["מקור","בדיקות","חלק","שבוע קודם"],by.map(k=>{const a=BS[0][k]||[0,0];return [k==="app"?"באפליקציה":"באתר: "+esc(SL[k]||k),n(a[1]),tc?Math.round(a[1]*100/tc)+"%":"-",n(pv(k))]}).concat([["<b>סך הכול</b>","<b>"+n(tc)+"</b>","",n(pSite?by.reduce((a,k)=>a+(BS[1][k]||[0,0])[1],0):null)]]))+note("באפליקציה אין מקור לכל פתיחה, ולכן היא שורה אחת. האתר מוסר מקור מ-20.10.")}:null,
     C.SR&&C.SR.car_lookup&&end?{h:"יום אחרי יום, 28 ימים",html:spark(C.D28.map(x=>C.SR.car_lookup[x]||0),C.D28.map(dm))}:null]}}};
 REG.installs={name:"התקנות חדשות בשבוע",dept:"marketing",def:"כמה מכשירים בישראל פתחו את האפליקציה בפעם הראשונה בשבוע (התקנה חדשה).",how:"גוגל אנליטיקס, משתמשים חדשים בישראל, 7 ימים מלאים. עדכון גרסה לא נספר; התקנה מחדש כן. בלי יעד שבועי: ההתקנות אינן תנאי ב-31.3, ושבוע של כמה עשרות התקנות זז גם בלי סיבה. Google Play סופר אחרת: כל התקנה לפי מכשיר, גם אם האפליקציה עוד לא נפתחה, ובגרף «סך ההתקנות» גם מחו״ל ובלי להוריד הסרות.",src:"גוגל אנליטיקס, Google Play",owner:"שיווק",
@@ -2684,16 +2684,21 @@ const THR={"שיווק":"שיווק ותוכן","אסטרטגיה":"אסטרטג
 const DAYN=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
 const wkS=C=>C.W&&C.W.W?rng(C.W.W):"";
 const num0=t=>{const x=parseInt(String(t==null?"":t).replace(/<[^>]+>/g,"").replace(/[^0-9]/g,""),10);return isFinite(x)?x:null};
-// ---- today: Google Analytics hands today over a few hours late, so each hour is the larger of its count and the live tally's
+// ---- today: Google Analytics hands today over a few hours late, each thing at the minute it happened; the live tally has it at the minute the report
+// arrived, and a phone may report an hour or two later. So today is the larger of the two TOTALS. Until live-82 it was the sum of the larger hours: a
+// late report stood in two hours, once in each count, and by the evening the number was up to a sixth too high (28.12.2026: two whole days and three
+// readings, minute by minute against what Google had the day after; the larger total was at most 2% above it, and mostly a few percent under it)
 const ild=ts=>{const t=new Date(ts);return isNaN(t)?String(ts).slice(0,10):t.toLocaleDateString("en-CA",{timeZone:"Asia/Jerusalem"})};
 // up to when today is counted: the answer's own hour, or, when the live count stopped earlier, the later of its last minute and the last hour Google
 // Analytics handed over
 const asT=C=>{const d=C.d||{},x=asOf(C),r=d.rtToday,H=d.hourly&&d.hourly.day===C.td?d.hourly:null;if(!d.at||ild(d.at)!==C.td||(r?!(r.at<Date.parse(d.at)-12e4):!H))return x;
  const a=r?hm(new Date(r.at).toISOString()):"",b=H?String(H.last+1).padStart(2,"0")+":00":"",y=a>b?a:b;return y<x?y:x};
 const hmN=C=>{if(!C.d||!C.d.at||ild(C.d.at)!==C.td)return [0,0];const p=asT(C).split(" ").pop().split(":");return [Number(p[0])||0,Number(p[1])||0]};
-function hrsT(C,k){const d=C.d,H=d.hourly&&d.hourly.day===C.td?d.hourly:null,rh=d.rtToday&&d.rtToday.h&&d.rtToday.h[k];if(!H&&!rh)return null;
- const a=[];for(let h=0;h<24;h++)a.push(Math.max(H&&H.t&&H.t[k]?H.t[k][h]||0:0,rh?rh[h]||0:0));return a}
-function tnow(C,k){const a=hrsT(C,k),s=a?a.reduce((x,y)=>x+y,0):0,f=k==="first_open"?C.instToday:C.sofar(k);return f==null&&!a?null:Math.max(f||0,s)}
+function tnow(C,k){const d=C.d,H=d.hourly&&d.hourly.day===C.td?d.hourly:null,g=H&&H.t&&H.t[k]?H.t[k].reduce((x,y)=>x+(y||0),0):null,f=k==="first_open"?C.instToday:C.sofar(k);return f==null?g:Math.max(f,g||0)}
+// its hours, for the drawing: Google's own as far as it has processed, and what is left of the total over the hours after them, by the live tally
+function hrsT(C,k){const d=C.d,H=d.hourly&&d.hourly.day===C.td?d.hourly:null,g=H&&H.t&&H.t[k],rh=d.rtToday&&d.rtToday.h&&d.rtToday.h[k],tN=tnow(C,k);if(!g&&!rh||tN==null)return null;
+ const L=g?H.last:-1,a=[],w=[];for(let h=0;h<24;h++){a.push(h<=L?g[h]||0:0);w.push(h>=L&&rh?Math.max(0,(rh[h]||0)-a[h]):0)}
+ const rest=Math.max(0,tN-a.reduce((x,y)=>x+y,0)),ws=w.reduce((x,y)=>x+y,0),nowh=hmN(C)[0];return a.map((v,h)=>v+(ws?rest*w[h]/ws:h===nowh?rest:0))}
 // yesterday: hour by hour, up to the same time of day, and the whole day
 function yst(C,k){const H=C.d.hourly;if(!H||H.day!==C.td||!H.y||!H.y[k]||!C.d.rtToday)return null;const y=H.y[k],t=hmN(C);let s=0;for(let h=0;h<t[0];h++)s+=y[h]||0;
  return {y,same:Math.round(s+(y[t[0]]||0)*t[1]/60),full:Math.max(y.reduce((x,v)=>x+(v||0),0),C.yfull(k)||0)}}
@@ -2762,13 +2767,14 @@ function heroW(C){const L=lead(C),r=M(C,"checks"),a=w5(C,"check"),G=qgoal(r),nt=
   a?'<div class="cum hw"><p class="k-gn">בדיקות רכב בחמשת השבועות האחרונים.'+(nt?" "+nt+".":"")+"</p>"+wkbars(a,null,null,{sm:1,gw:wkGoal(C),al:"בדיקות רכב בשבועות האחרונים"})+"</div>":"")}
 // Friday and Saturday are quieter in every count, so on those days and on Sunday the difference from yesterday has a plain reason
 const wkndT=(C,un)=>{const w=new Date(C.td+"T12:00:00Z").getUTCDay();return w===0?" אתמול היה שבת, יום עם פחות "+un+".":w===5||w===6?" בסוף השבוע יש פחות "+un+" מבימים אחרים.":""};
+const LATE="חלק מהטלפונים מדווחים באיחור של שעה או שעתיים, ולכן המספר של היום יכול עוד לגדול.";
 const oldAns=C=>!!(C.d&&C.d.at&&ild(C.d.at)<C.td);   // the newest answer is of an earlier day: just after midnight, or when nothing new arrives
 function heroT(C){if(oldAns(C)){const o=ild(C.d.at),v=tnow(C,"car_lookup");return hero("היום, יום "+DAYN[new Date(C.td+"T12:00:00Z").getUTCDay()]+" "+dm(C.td),"עוד אין נתונים של היום.",'<p class="d-why">התשובה האחרונה היא מ-'+asOf(C)+"."+(v!=null?" ב-"+dm(o)+" היו עד אז <b>"+n(v)+"</b> בדיקות רכב.":"")+" ננסה שוב בדקות הקרובות.</p>","","")}
  const tN=tnow(C,"car_lookup"),Y=yst(C,"car_lookup"),tm=asT(C),yf=C.yfull("car_lookup"),wd=new Date(C.td+"T12:00:00Z").getUTCDay();let t,w="";
  const full=Y?Y.full:yf,yl=full!=null?"אתמול, יום שלם: <b>"+n(full)+"</b>.":"";
  if(tN==null)t="עדיין אין נתונים להיום.";
  else if(Y&&Y.same<10){t="היום רק התחיל.";w=n(tN)+(tN===1?" בדיקה":" בדיקות")+" עד "+tm+". "+yl}
- else if(Y){const df=tN-Y.same,k=Math.abs(df);t=!df?"אותו מספר בדיקות כמו אתמול באותה שעה":(k===1?"בדיקה אחת ":n(k)+" בדיקות ")+(df<0?"פחות":"יותר")+" מאתמול באותה שעה";w="אתמול באותה שעה היו <b>"+n(Y.same)+"</b>, ובסוף היום <b>"+n(Y.full)+"</b>."}
+ else if(Y){const df=tN-Y.same,k=Math.abs(df);t=!df?"אותו מספר בדיקות כמו אתמול באותה שעה":(k===1?"בדיקה אחת ":n(k)+" בדיקות ")+(df<0?"פחות":"יותר")+" מאתמול באותה שעה";w="אתמול באותה שעה היו <b>"+n(Y.same)+"</b>, ובסוף היום <b>"+n(Y.full)+"</b>."+(df<0?" "+LATE:"")}
  else{t=n(tN)+" בדיקות רכב היום, עד "+tm;w=yl}
  if(tN!=null)w+=wkndT(C,"בדיקות");
  return hero("היום, יום "+DAYN[wd]+" "+dm(C.td)+", עד "+tm,t,w?'<p class="d-why">'+w+"</p>":"",
@@ -2989,7 +2995,7 @@ function stToday(C,g){const s=QS[g],tm=asT(C),o=C.d.online,wk='<p class="d-none"
  let h=headS(g,tN!=null?(g==="inst"&&C.instTodayMin&&tN>0?'<small class="atl">לפחות</small> ':"")+n(tN):"-",un,Y&&tN!=null?'<span class="cmp"><span class="chip nt">'+sgn(tN-Y.same)+"</span></span>":"",Y?"אתמול באותה שעה: <b>"+n(Y.same)+"</b>. אתמול, יום שלם: <b>"+n(Y.full)+"</b>."+(tN!=null?wkndT(C,un):""):yf!=null?"אתמול, יום שלם: <b>"+n(yf)+"</b>.":"עוד אין נתון להיום.","היום, עד "+tm+".");
  h+='<section class="d-dr"><div class="d-col">'+(ch?card("o1","היום מול אתמול, שעה אחר שעה","מצטבר",ch):"")+"</div>";
  h+='<div class="d-col">'+card("o2","עכשיו","",irow(un,M30,n(C.rt(ev30)))+(o?irow("מחוברים עכשיו",n(o.app||0)+" באפליקציה, "+n(o.web||0)+" באתר",n((o.app||0)+(o.web||0))):""))
-  +card("o3","מה עוד לא ידוע על היום","",'<p class="d-none">'+{check:"כמה מהבדיקות באפליקציה וכמה באתר, ומאיפה הגיעה כל בדיקה: גוגל אנליטיקס מוסר רק מחר.",visit:"מאיפה הגיעה כל כניסה: גוגל אנליטיקס מוסר רק מחר.",inst:"מאיפה הגיעה כל התקנה: גוגל אנליטיקס מוסר רק מחר, ו-Google Play מוסר באיחור של כמה ימים.",share:"כמה שיתופים יש לכל 100 בדיקות: מחושב על שבוע שלם."}[g]+"</p>"+wk);
+  +card("o3","מה עוד לא ידוע על היום","",'<p class="d-none">'+{check:LATE+"</p><p class=\"d-none\">כמה מהבדיקות באפליקציה וכמה באתר, ומאיפה הגיעה כל בדיקה: גוגל אנליטיקס מוסר רק מחר.",visit:"מאיפה הגיעה כל כניסה: גוגל אנליטיקס מוסר רק מחר.",inst:"מאיפה הגיעה כל התקנה: גוגל אנליטיקס מוסר רק מחר, ו-Google Play מוסר באיחור של כמה ימים.",share:LATE+"</p><p class=\"d-none\">כמה שיתופים יש לכל 100 בדיקות: מחושב על שבוע שלם."}[g]+"</p>"+wk);
  return h+fresh(["ספירה חיה: כל 10 דקות","אתמול לפי שעה: גוגל אנליטיקס, והשעה הנוכחית היא הערכה","אחראי: "+thr("מדידה")])+"</div></section>"}
 // a station over 28 days: its number, the four weeks inside the month, and its parts (a part counted only by the week says so)
 function stMonth(C,g){const s=QS[g],t=tmo(C,s.key),a=t?w4(C,g):null,r0=M(C,s.key),wk='<p class="d-none"><a class="more" href="'+href({w:"week"})+'" data-w="week">לראות את השבוע ‹</a></p>';
@@ -3008,7 +3014,7 @@ const EV5={car_lookup:"בדיקות רכב",web_visit:"כניסות לאתר",fi
 function renderLive(C){const d=C.d,o=d.online,k=o?(o.app||0)+(o.web||0):null,tm=asT(C),ev=(d.events||[]).filter(e=>e[1]>0&&!AUTO[e[0]]&&(EV5[e[0]]||N[e[0]])).slice(0,9),td=[["car_lookup","בדיקות רכב"],["web_visit","כניסות לאתר"],["first_open","התקנות חדשות"],["share","שיתופים"]],mh=minsH(C,"b");
  let h='<div class="d-home d-st">'+crumb("מחוברים עכשיו")+'<section class="lv-grid"><div class="d-stack"><div class="d-card lv-big"><h3 class="d-h"><span class="lvh"><i class="pulse"></i>מחוברים עכשיו</span></h3><span class="n" data-onl="k">'+(o?n(k):"-")+"</span>"
   +(o?'<div class="split" data-onl-split="1"><i style="width:'+(k?o.app/k*100:0).toFixed(1)+'%;background:var(--link)"></i><i style="width:'+(k?o.web/k*100:0).toFixed(1)+'%;background:var(--bm)"></i></div><div class="split-l"><span><b data-onl="app">'+n(o.app||0)+'</b> באפליקציה</span><span><b data-onl="web">'+n(o.web||0)+"</b> באתר</span></div>":"")
-  +'<p class="d-fresh">מי שהיה פעיל ב-5 הדקות האחרונות, לפי גוגל אנליטיקס. מתעדכן כל חצי דקה.</p></div>';
+  +'<p class="d-fresh">מי שהיה פעיל ב-5 הדקות האחרונות, לפי גוגל אנליטיקס. מתעדכן כל חצי דקה. באפליקציה זו הערכה: חלק מהטלפונים מדווחים באיחור.</p></div>';
  h+='<div class="d-card d-lc"><h3 class="d-h">היום עד עכשיו <small>עד '+tm+'</small></h3><div class="ev5">'+td.map(x=>{const v=tnow(C,x[0]);return "<span>"+x[1]+"</span><b>"+(v==null?"-":(x[0]==="first_open"&&C.instTodayMin?"לפחות ":"")+n(v))+"</b>"}).join("")+'</div><a class="more" href="?v=home&amp;w=today" data-go="home||today">למסך של היום ‹</a></div></div>';
  h+='<div class="d-stack"><div class="d-card d-lc"><h3 class="d-h">30 הדקות האחרונות, דקה אחר דקה</h3>'+(mh?mh+'<div class="lg5 sq"><span><i></i>אפליקציה</span><span><i class="w"></i>אתר</span></div>':'<p class="d-none">הפירוט לפי דקה עוד לא הגיע.</p>')+"</div>";
  h+='<div class="d-card d-lc"><h3 class="d-h">מה עשו ב-30 הדקות האחרונות</h3>'+(ev.length?'<div class="ev5">'+ev.map(e=>"<span>"+(EV5[e[0]]||N[e[0]])+"</span><b>"+n(e[1])+"</b>").join("")+"</div>":'<p class="d-none">'+(d.events?"לא נרשמה פעולה ב-30 הדקות האחרונות.":"הנתון עוד לא הגיע.")+"</p>")+"</div></div></section>";
