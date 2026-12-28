@@ -1720,15 +1720,17 @@ const DS_PRE = new Map();
    match is asked again as always. Not in the app, whose script is on the phone, and not for the sample car */
 const DS_EARLY = window.__early || {};
 /* every request the page sends to the ministry, stamped for one minute: data.gov.il refuses one address above about 80 requests a minute, and the
-   list check keeps every minute under DS_PACE (dsRoom). dsHeld: the requests the cars still running may yet send */
-const DS_HITS = [], DS_PACE = 50;
+   list check keeps every minute under DS_PACE (dsRoom). The daily check of the saved cars, which nobody waits for, stops at DS_CALM: a list check
+   started right after the site was opened finds room for its registers' lists and its first cars. It stood still for most of a minute with eight
+   saved cars (28.12.2026). dsHeld: the requests the cars still running may yet send */
+const DS_HITS = [], DS_PACE = 50, DS_CALM = 30;
 let dsHeld = 0;
 const dsWin = () => { const t = Date.now() - 60000; while (DS_HITS.length && DS_HITS[0] < t) DS_HITS.shift(); return DS_HITS.length; };
 const dsHit = () => { DS_HITS.push(Date.now()); if (DS_HITS.length > 100) dsWin(); };
 /* waits until the last minute and the cars still running leave room for n more requests, then holds them until dsFree(n); false when quit() says
    to stop waiting (nothing is held then) */
-async function dsRoom(n, quit){
-  while (dsWin() + dsHeld + n > DS_PACE && (dsHeld || DS_HITS.length)) { if (quit && quit()) return false; await new Promise(r => setTimeout(r, 250)); }
+async function dsRoom(n, quit, pace = DS_PACE){
+  while (dsWin() + dsHeld + n > pace && (dsHeld || DS_HITS.length)) { if (quit && quit()) return false; await new Promise(r => setTimeout(r, 250)); }
   dsHeld += n; return true;
 }
 const dsFree = n => { dsHeld = Math.max(0, dsHeld - n); };
@@ -8234,7 +8236,7 @@ async function checkSaved(){
     const deep = due.length && plan() !== "free" && prefOn("settlement") && await loadSettlements();
     for (const s of due) {
       let room = deep && (s.stlSig !== STL_SIG || s.stlCar === undefined) ? 16 : s.hold ? 5 : 4;
-      await dsRoom(room);
+      await dsRoom(room, null, DS_CALM);
       try {
         // each car from its own register (motorcycle, heavy, import...); a car saved before the register was kept starts from the active one
         const reg = (set(s.reg) || {}).role === "main" ? set(s.reg) : set("active");
@@ -8276,7 +8278,7 @@ async function checkSaved(){
         const t1Due = it.t1 === undefined && !!at && !!main[0] && maybeNew(main[0]); if (it.t1 === undefined && at && main[0] && !t1Due) it.t1 = "";
         let fair = null;
         if (stlDue || t1Due) {
-          if (room < 16) { await dsRoom(16 - room); room = 16; }
+          if (room < 16) { await dsRoom(16 - room, null, DS_CALM); room = 16; }
           const D = await fetchVehicle(s.plate).catch(() => null);
           if (D && !D.offline && !D.notFound && D.kind !== "model" && !(D.errs || []).some(e => e.role === "main")) { savedFull(it, D); if (it.fairAt === ymdOf(new Date())) fair = {fair: it.fair, fairAt: it.fairAt}; }   // cars saved before 1.35 get their settlement summary here
           if (stlDue && D && !D.offline && !D.notFound && D.kind !== "model" && !D.isCancelled) {
