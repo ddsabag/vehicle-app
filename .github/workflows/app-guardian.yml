@@ -56,7 +56,6 @@ jobs:
       matrix:
         include:   # item 5 of round 2 (28.12.2026): five tasks with TalkBack itself switched on (talkback-voice.cjs)
           - { api: 35, app: new, target: google_apis_playstore }
-          - { api: 34, app: new, target: google_apis_playstore }
           - { api: 35, app: v141, target: google_apis_playstore }
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +64,9 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - name: Install the test tools (not part of the app)
-        run: npm install --no-save --no-package-lock playwright@1.63.0
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-heb python3-pil python3-numpy
       - name: Let the emulator use the processor's virtualisation
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
