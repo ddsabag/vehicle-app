@@ -1,0 +1,334 @@
+{
+ "label": "api35",
+ "steps": [
+  [
+   "Android",
+   "35"
+  ],
+  [
+   "installed",
+   "Performing Streamed Install\nSuccess"
+  ],
+  [
+   "version",
+   "1.42.0"
+  ],
+  [
+   "what the phone was given",
+   "[{\"plate\":\"55566655\",\"title\":\"טויוטה YARIS\",\"alerts\":true,\"ext\":true,\"svcDue\":null,\"t1\":\"2028-12\",\"docs\":[],\"stlCar\":true},{\"plate\":\"77766677\",\"title\":\"טויוטה CAMRY\",\"alerts\":true,\"ext\":true,\"svcDue\":null,\"t1\":\"2026-12\",\"docs\":[],\"stlCar\":true},{\"plate\":\"8888888\",\"title\":\"טויוטה AVENSIS\",\"alerts\":true,\"ext\":true,\"svcDue\":null,\"t1\":\"\",\"docs\":[],\"stlCar\":true},{\"plate\":\"4444444\",\"title\":\"טויוטה COROLLA\",\"alerts\":true,\"ext\":true,\"svcDue\":\"2027-02-09\",\"t1\":\"\",\"docs\":[{\"cat\":\"ביטוח\",\"exp\":\"2027-02-07\"}],\"stlCar\":true}]"
+  ],
+  [
+   "OK   day 1 first check, nothing is told",
+   "{\"name\":\"day 1 first check, nothing is told\",\"day\":\"2026-12-30_10:30_3\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1636d1f7-5261-4904-8293-e499b7c61e14, tags={ com.google.android.libraries.communications.mobileconfigurati\",\"asked\":31,\"lastRun\":\"2026-12-30\",\"got\":[],\"want\":[],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 2 a recall that was not fixed and a new owner",
+   "{\"name\":\"day 2 a recall that was not fixed and a new owner\",\"day\":\"2026-12-31_10:30_4\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=b9f9d2db-0f93-4787-a49f-d1a561d47868, tags={ com.google.android.apps.messaging.shared.rcs.availability.met\",\"asked\":23,\"lastRun\":\"2026-12-31\",\"got\":[{\"id\":\"1604283041\",\"title\":\"בעלות חדשה: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. במאגר נרשמה לרכב בעלות חדשה.\",\"locked\":\"private\"},{\"id\":\"-569958269\",\"title\":\"ריקול שלא תוקן: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות. כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.\",\"locked\":\"private\"}],\"want\":[\"/^ריקול שלא תוקן: .*עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח\\\\. עד שהריקול יתוקן/\",\"/^בעלות חדשה: .*נרשמה לרכב בעלות חדשה\\\\./\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 3 a registered change and a new settlement",
+   "{\"name\":\"day 3 a registered change and a new settlement\",\"day\":\"2027-01-01_10:30_5\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":25,\"lastRun\":\"2027-01-01\",\"got\":[{\"id\":\"-646690775\",\"title\":\"ייתכן שמגיעה הטבה: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. נוסף הסדר פשרה, וייתכן שהוא חל על הרכב: בטענה לתקלה לדוגמה. הפרטים בדף הרכב.\",\"locked\":\"private\"},{\"id\":\"9431523\",\"title\":\"נרשם שינוי ברכב: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. במאגר נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים.\",\"locked\":\"private\"}],\"want\":[\"/^נרשם שינוי ברכב: .*נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים\\\\./\",\"/^ייתכן שמגיעה הטבה: .*נוסף הסדר פשרה, וייתכן שהוא חל על הרכב: בטענה לתקלה לדוגמה\\\\. הפרטים בדף הרכב\\\\./\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 4 nothing new, nothing is told",
+   "{\"name\":\"day 4 nothing new, nothing is told\",\"day\":\"2027-01-03_10:30_7\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":0,\"lastRun\":\"2027-01-03\",\"got\":[],\"want\":[],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 5 a test in 26 days with an open recall, and an insurance paper",
+   "{\"name\":\"day 5 a test in 26 days with an open recall, and an insurance paper\",\"day\":\"2027-01-08_10:30_5\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":22,\"lastRun\":\"2027-01-08\",\"got\":[{\"id\":\"1457120342\",\"title\":\"ביטוח פג בעוד 30 יום: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. התוקף שנרשם בתיק הרכב: 07/02/2027. כדאי לחדש מראש.\",\"locked\":\"private\"},{\"id\":\"-1613361182\",\"title\":\"הטסט פג בעוד 26 יום: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. תוקף הרישיון עד 03/02/2027. לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד שיתוקן המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. כדאי לחדש מראש: תשלום האגרה, ואז טסט.\",\"locked\":\"private\"}],\"want\":[\"/^הטסט פג בעוד 26 יום: .*תוקף הרישיון עד .*ריקול שלא תוקן.*כדאי לחדש מראש: תשלום האגרה, ואז טסט\\\\./\",\"/^ביטוח פג בעוד 30 יום: .*התוקף שנרשם בתיק הרכב/\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 6 a service, and a new car that pays the fee alone",
+   "{\"name\":\"day 6 a service, and a new car that pays the fee alone\",\"day\":\"2027-01-10_10:30_7\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":22,\"lastRun\":\"2027-01-10\",\"got\":[{\"id\":\"1527943764\",\"title\":\"טיפול בעוד כחודש: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. מועד הטיפול הבא לפי תיק הרכב: 09/02/2027. כדאי לתאם מראש.\",\"locked\":\"private\"},{\"id\":\"-108704589\",\"title\":\"הרישיון פג בעוד 30 יום: טויוטה YARIS\",\"text\":\"רכב 555-66-655. תוקף הרישיון עד 09/02/2027. השנה לא נדרש טסט, רק תשלום האגרה.\",\"locked\":\"private\"}],\"want\":[\"/^טיפול בעוד כחודש: .*מועד הטיפול הבא לפי תיק הרכב/\",\"/^הרישיון פג בעוד 30 יום: .*השנה לא נדרש טסט, רק תשלום האגרה\\\\./\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 7 an old car 60 days before, and a first test",
+   "{\"name\":\"day 7 an old car 60 days before, and a first test\",\"day\":\"2027-01-18_10:30_1\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":16,\"lastRun\":\"2027-01-18\",\"got\":[{\"id\":\"2054987366\",\"title\":\"הטסט פג בעוד 60 יום: טויוטה AVENSIS\",\"text\":\"רכב 88-888-88. תוקף הרישיון עד 19/03/2027. לרכב בגיל הזה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה, לחצי שנה בכל פעם. אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.\",\"locked\":\"private\"},{\"id\":\"914214513\",\"title\":\"הרישיון פג בעוד 28 יום: טויוטה CAMRY\",\"text\":\"רכב 777-66-677. תוקף הרישיון עד 15/02/2027. כדאי לחדש מראש: תשלום האגרה, ואז הטסט הראשון.\",\"locked\":\"private\"}],\"want\":[\"/^הטסט פג בעוד 60 יום: .*אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה/\",\"/^הרישיון פג בעוד 28 יום: .*ואז הטסט הראשון\\\\./\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 8 the car is not in the active register, once: nothing is told",
+   "{\"name\":\"day 8 the car is not in the active register, once: nothing is told\",\"day\":\"2027-01-19_10:30_2\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":28,\"lastRun\":\"2027-01-19\",\"got\":[],\"want\":[],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 9 not there the second time",
+   "{\"name\":\"day 9 not there the second time\",\"day\":\"2027-01-20_10:30_3\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":29,\"lastRun\":\"2027-01-20\",\"got\":[{\"id\":\"1160575106\",\"title\":\"לא במאגר הרכבים הפעילים: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל. מה שרשום עכשיו מופיע בדוח הרכב.\",\"locked\":\"private\"}],\"want\":[\"/^לא במאגר הרכבים הפעילים: .*ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל\\\\./\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "OK   day 10 a licence that ended, and a service that is late",
+   "{\"name\":\"day 10 a licence that ended, and a service that is late\",\"day\":\"2027-02-17_10:30_3\",\"force\":[\"Running job [FORCED]\"],\"ended\":\"WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p\",\"asked\":23,\"lastRun\":\"2027-02-17\",\"got\":[{\"id\":\"1527943764\",\"title\":\"הטיפול מתעכב: טויוטה COROLLA\",\"text\":\"רכב 44-444-44. עבר שבוע מהמועד המשוער לטיפול (09/02/2027). אם הטיפול כבר נעשה, כדאי לרשום אותו בתיק הרכב.\",\"locked\":\"private\"},{\"id\":\"-108704589\",\"title\":\"הרישיון פג: טויוטה YARIS\",\"text\":\"רכב 555-66-655. לפי מאגר משרד התחבורה, תוקף הרישיון הסתיים ב-09/02/2027. נסיעה בלי רישיון בתוקף עלולה לסכן את הביטוח ולגרור קנס.\",\"locked\":\"private\"}],\"want\":[\"/^הרישיון פג: .*תוקף הרישיון הסתיים ב-.*עלולה לסכן את הביטוח ולגרור קנס\\\\./\",\"/^הטיפול מתעכב: .*עבר שבוע מהמועד המשוער לטיפול/\"],\"missing\":[],\"extra\":[],\"ok\":true}"
+  ],
+  [
+   "the app came back by its icon",
+   "{\"says\":\"\",\"today\":false,\"old\":false}"
+  ],
+  [
+   "a press on the alert",
+   "{\"says\":\"בדיקת רכב לפי מספר רישוי | לוחית | דילוג לתוכן הראשי | דילוג לתוכן הראשי | חזרה | שיתוף הדוח | נשמר ברכבים שלי | עוד פעולות | לוחית 555-66-655 | טויוטה YARIS | שנת 2026, SUN, לבן, בנזין | השוואה | יד (במאגר) | אחת, יד (במאגר) | הרישיון פג | 02/2027, הרישיון פג | סקירה | קנייה | מפרט | סקירה | דבר אחד לברר | הרישיון לא בתוקף תוקף הרישיון פג ב-09/02/2027 פג | אין ריקול פתוח וגם לא הסדר פשרה מוכר נבדק | עוד על הרכב | היסטוריית בעלויות הנוכחי מ-02/2026 | רישוי וטסט עלה לכביש 02/2026 | טיפול תקופתי 15,000 ק״מ או שנה | שינויים ברכב לא נרשמו | כמה מותר לגרור אין נתון | מתלבטים עם מישהו? | שיתוף | תמונה אחת עם מה שחשוב, וקישור לדוח | לפני שקונים שאלות למוכר, ק״מ ומספר שלדה ליד הרכב, שעבוד ועבר ביטוח\"}"
+  ],
+  [
+   "the page after it",
+   "{\"plate\":\"55566655\",\"tab\":\"overview\",\"readAt\":\"Wed Feb 17 2027 10:30\",\"now\":\"Wed Feb 17 2027 10:30\",\"first\":\"שיתוף נשמר 555-66-655 טויוטה YARIS שנת 2026, SUN, לבן, בנזין השוואה יד (במאגר) אחת הרישיון פג 02/2027 סקירה קנייה מפרט דבר אחד לברר הרישיון לא בתוקף תוקף הרישיון פג ב-09/02/2027 פג אין ריקול פתוח וגם לא הסדר פשרה מוכר נבדק עוד על הרכב היסטוריית בעלויות הנוכחי מ-02/2026 רישוי וטסט עלה לכביש 02/2026 ט\"}"
+  ],
+  [
+   "VERDICT",
+   "{\"days\":10,\"right\":10,\"alerts\":13,\"titles\":[\"בעלות חדשה: טויוטה COROLLA\",\"ריקול שלא תוקן: טויוטה COROLLA\",\"ייתכן שמגיעה הטבה: טויוטה COROLLA\",\"נרשם שינוי ברכב: טויוטה COROLLA\",\"ביטוח פג בעוד 30 יום: טויוטה COROLLA\",\"הטסט פג בעוד 26 יום: טויוטה COROLLA\",\"טיפול בעוד כחודש: טויוטה COROLLA\",\"הרישיון פג בעוד 30 יום: טויוטה YARIS\",\"הטסט פג בעוד 60 יום: טויוטה AVENSIS\",\"הרישיון פג בעוד 28 יום: טויוטה CAMRY\",\"לא במאגר הרכבים הפעילים: טויוטה COROLLA\",\"הטיפול מתעכב: טויוטה COROLLA\",\"הרישיון פג: טויוטה YARIS\"],\"lockedPrivate\":13}"
+  ]
+ ],
+ "days": [
+  {
+   "name": "day 1 first check, nothing is told",
+   "day": "2026-12-30_10:30_3",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=1636d1f7-5261-4904-8293-e499b7c61e14, tags={ com.google.android.libraries.communications.mobileconfigurati",
+   "asked": 31,
+   "lastRun": "2026-12-30",
+   "got": [],
+   "want": [],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 2 a recall that was not fixed and a new owner",
+   "day": "2026-12-31_10:30_4",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=b9f9d2db-0f93-4787-a49f-d1a561d47868, tags={ com.google.android.apps.messaging.shared.rcs.availability.met",
+   "asked": 23,
+   "lastRun": "2026-12-31",
+   "got": [
+    {
+     "id": "1604283041",
+     "title": "בעלות חדשה: טויוטה COROLLA",
+     "text": "רכב 44-444-44. במאגר נרשמה לרכב בעלות חדשה.",
+     "locked": "private"
+    },
+    {
+     "id": "-569958269",
+     "title": "ריקול שלא תוקן: טויוטה COROLLA",
+     "text": "רכב 44-444-44. עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות. כדאי לתאם תיקון אצל היבואן, בדרך כלל ללא עלות.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^ריקול שלא תוקן: .*עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח\\. עד שהריקול יתוקן/",
+    "/^בעלות חדשה: .*נרשמה לרכב בעלות חדשה\\./"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 3 a registered change and a new settlement",
+   "day": "2027-01-01_10:30_5",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 25,
+   "lastRun": "2027-01-01",
+   "got": [
+    {
+     "id": "-646690775",
+     "title": "ייתכן שמגיעה הטבה: טויוטה COROLLA",
+     "text": "רכב 44-444-44. נוסף הסדר פשרה, וייתכן שהוא חל על הרכב: בטענה לתקלה לדוגמה. הפרטים בדף הרכב.",
+     "locked": "private"
+    },
+    {
+     "id": "9431523",
+     "title": "נרשם שינוי ברכב: טויוטה COROLLA",
+     "text": "רכב 44-444-44. במאגר נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^נרשם שינוי ברכב: .*נרשם שינוי במבנה, בצבע, בגפ״מ או בצמיגים\\./",
+    "/^ייתכן שמגיעה הטבה: .*נוסף הסדר פשרה, וייתכן שהוא חל על הרכב: בטענה לתקלה לדוגמה\\. הפרטים בדף הרכב\\./"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 4 nothing new, nothing is told",
+   "day": "2027-01-03_10:30_7",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 0,
+   "lastRun": "2027-01-03",
+   "got": [],
+   "want": [],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 5 a test in 26 days with an open recall, and an insurance paper",
+   "day": "2027-01-08_10:30_5",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 22,
+   "lastRun": "2027-01-08",
+   "got": [
+    {
+     "id": "1457120342",
+     "title": "ביטוח פג בעוד 30 יום: טויוטה COROLLA",
+     "text": "רכב 44-444-44. התוקף שנרשם בתיק הרכב: 07/02/2027. כדאי לחדש מראש.",
+     "locked": "private"
+    },
+    {
+     "id": "-1613361182",
+     "title": "הטסט פג בעוד 26 יום: טויוטה COROLLA",
+     "text": "רכב 44-444-44. תוקף הרישיון עד 03/02/2027. לפי משרד התחבורה יש ברכב ריקול שלא תוקן, ועד שיתוקן המשרד יכול לחסום את חידוש הרישיון. אם כבר תוקן, כדאי לוודא שהיבואן דיווח למשרד. כדאי לחדש מראש: תשלום האגרה, ואז טסט.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^הטסט פג בעוד 26 יום: .*תוקף הרישיון עד .*ריקול שלא תוקן.*כדאי לחדש מראש: תשלום האגרה, ואז טסט\\./",
+    "/^ביטוח פג בעוד 30 יום: .*התוקף שנרשם בתיק הרכב/"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 6 a service, and a new car that pays the fee alone",
+   "day": "2027-01-10_10:30_7",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 22,
+   "lastRun": "2027-01-10",
+   "got": [
+    {
+     "id": "1527943764",
+     "title": "טיפול בעוד כחודש: טויוטה COROLLA",
+     "text": "רכב 44-444-44. מועד הטיפול הבא לפי תיק הרכב: 09/02/2027. כדאי לתאם מראש.",
+     "locked": "private"
+    },
+    {
+     "id": "-108704589",
+     "title": "הרישיון פג בעוד 30 יום: טויוטה YARIS",
+     "text": "רכב 555-66-655. תוקף הרישיון עד 09/02/2027. השנה לא נדרש טסט, רק תשלום האגרה.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^טיפול בעוד כחודש: .*מועד הטיפול הבא לפי תיק הרכב/",
+    "/^הרישיון פג בעוד 30 יום: .*השנה לא נדרש טסט, רק תשלום האגרה\\./"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 7 an old car 60 days before, and a first test",
+   "day": "2027-01-18_10:30_1",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 16,
+   "lastRun": "2027-01-18",
+   "got": [
+    {
+     "id": "2054987366",
+     "title": "הטסט פג בעוד 60 יום: טויוטה AVENSIS",
+     "text": "רכב 88-888-88. תוקף הרישיון עד 19/03/2027. לרכב בגיל הזה נדרש לפני הטסט אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה, לחצי שנה בכל פעם. אפשר לחדש כבר עכשיו: התשלום והטסט אפשריים החל מ-60 יום לפני תום התוקף.",
+     "locked": "private"
+    },
+    {
+     "id": "914214513",
+     "title": "הרישיון פג בעוד 28 יום: טויוטה CAMRY",
+     "text": "רכב 777-66-677. תוקף הרישיון עד 15/02/2027. כדאי לחדש מראש: תשלום האגרה, ואז הטסט הראשון.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^הטסט פג בעוד 60 יום: .*אישור ממוסך מורשה שהרכב תקין, והרישיון מתחדש פעמיים בשנה/",
+    "/^הרישיון פג בעוד 28 יום: .*ואז הטסט הראשון\\./"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 8 the car is not in the active register, once: nothing is told",
+   "day": "2027-01-19_10:30_2",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 28,
+   "lastRun": "2027-01-19",
+   "got": [],
+   "want": [],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 9 not there the second time",
+   "day": "2027-01-20_10:30_3",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 29,
+   "lastRun": "2027-01-20",
+   "got": [
+    {
+     "id": "1160575106",
+     "title": "לא במאגר הרכבים הפעילים: טויוטה COROLLA",
+     "text": "רכב 44-444-44. ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל. מה שרשום עכשיו מופיע בדוח הרכב.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^לא במאגר הרכבים הפעילים: .*ייתכן שהרכב ירד מהכביש, וייתכן שנרשם כלא פעיל\\./"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  },
+  {
+   "name": "day 10 a licence that ended, and a service that is late",
+   "day": "2027-02-17_10:30_3",
+   "force": [
+    "Running job [FORCED]"
+   ],
+   "ended": "WM-WorkerWrapper: Worker result SUCCESS for Work [ id=033e34fe-af0d-40e1-a320-037d00d98b81, class=com.ddsabag.pratirechev.SavedCheckWorker, tags={ com.ddsabag.p",
+   "asked": 23,
+   "lastRun": "2027-02-17",
+   "got": [
+    {
+     "id": "1527943764",
+     "title": "הטיפול מתעכב: טויוטה COROLLA",
+     "text": "רכב 44-444-44. עבר שבוע מהמועד המשוער לטיפול (09/02/2027). אם הטיפול כבר נעשה, כדאי לרשום אותו בתיק הרכב.",
+     "locked": "private"
+    },
+    {
+     "id": "-108704589",
+     "title": "הרישיון פג: טויוטה YARIS",
+     "text": "רכב 555-66-655. לפי מאגר משרד התחבורה, תוקף הרישיון הסתיים ב-09/02/2027. נסיעה בלי רישיון בתוקף עלולה לסכן את הביטוח ולגרור קנס.",
+     "locked": "private"
+    }
+   ],
+   "want": [
+    "/^הרישיון פג: .*תוקף הרישיון הסתיים ב-.*עלולה לסכן את הביטוח ולגרור קנס\\./",
+    "/^הטיפול מתעכב: .*עבר שבוע מהמועד המשוער לטיפול/"
+   ],
+   "missing": [],
+   "extra": [],
+   "ok": true
+  }
+ ]
+}
