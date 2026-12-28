@@ -252,8 +252,9 @@ const tap = (sel) => async (p) => {
   const left = 550 - (Date.now() - (LAST_TAP.get(p) || 0)); if (left > 0) await p.waitForTimeout(left);
   await p.locator(sel).locator("visible=true").first().click({ timeout: 4000 }); LAST_TAP.set(p, Date.now());
 };
-/* two presses in the same place, as fast as a finger that presses twice */
-const twice = (sel) => async (p) => { const b = p.locator(sel).locator("visible=true").first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.click(x, y); await p.waitForTimeout(90); await p.mouse.click(x, y); await p.waitForTimeout(250); };
+/* two presses in the same place, as fast as a finger that presses twice. The second one does not wait until the page has answered the first: on a slow machine that put more
+   than half a second between them, and then they are two presses (28.12.2026, the engine of iOS 15.4 on GitHub, where the page was right and the journey fell) */
+const twice = (sel) => async (p) => { const b = p.locator(sel).locator("visible=true").first(); await b.scrollIntoViewIfNeeded(); const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; const first = p.mouse.click(x, y); await p.waitForTimeout(90); await Promise.all([first, p.mouse.click(x, y)]); await p.waitForTimeout(250); };
 // the presses that open a car from a list, in this look and in the next one: a car, a row of a checked list, an alert that is a button as a whole; and the check of a list of cars
 const CARS_IN = "#out [data-open], #out [data-bulkcar], #out .ccard[data-aitem]", LISTED = "#bulkOut [data-open], #out [data-bulkcar]";
 const checkList = async (p) => { await nav("search")(p); await tap("#out [data-act=bulk]")(p); await p.fill("#bulkIn", MANY.map((x) => x.plate).join("\n")); await tap("#out [data-act=bulkRun]")(p);
