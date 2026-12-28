@@ -3482,6 +3482,9 @@ async function fetchModelData(v, signal, useCat, lists = {}){
 /* A register the ministry is still loading: it holds rows, but well under the total status.json saw that day (a few hundred rows leave one in a
    week). status.json knows the active register and the per-car recall list, the two a wrong "nothing found" would hurt most */
 const halfFull = (t, key) => { const st = DATA_STATUS && DATA_STATUS.sets && DATA_STATUS.sets[key], ref = st && st.ok ? Number(st.total) || 0 : 0; return t > 0 && ref > 0 && t < ref * 0.9; };
+/* What a register answered while it was empty or half loaded is not kept: a second try within the minute would put the remembered "no rows" beside the
+   register's new, full count, and say "not found" or "no open recall" of a car whose row is in by now */
+const dsForget = id => { for (const k of [...DS_CACHE.keys()]) if (k.includes(id)) DS_CACHE.delete(k); };
 /* An empty ministry dataset answers "no rows" for every plate; sourceTotal (API section) tells that apart from a plate that does not exist. Every
    night the active register is loaded anew, and for about two minutes it is empty and then half full (28.12.2026: no rows at 06:02, 1,779,387 of
    4,202,122 at 06:03): a car whose row was not in yet would be told "not found". true = empty or still loading, null = no number */
@@ -3647,7 +3650,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
     await Promise.all(PLATE_SETS.filter(isRare).map(one));
   })();
   await Promise.all([activeP, ...rest, rare]);
-  if (recEmpty && await recEmpty) res.recall = {rows: [], err: "the per-car list is empty", empty: true};
+  if (recEmpty && await recEmpty) { dsForget(PLATE_SETS.find(s => s.key === "recall").id); res.recall = {rows: [], err: "the per-car list is empty", empty: true}; }
   // the ownership log has no car that went on the road before 2017 (37% of the active cars, 24.12.2026), so neither has our copy: such a car is not
   // held for two more requests. Both the production year and the on-road month must say so; when one is missing the copy is asked as before
   const car0 = PLATE_SETS.map(s => s.role === "main" && res[s.key].rows[0]).find(Boolean) || {}, road0 = parseYM(car0.moed_aliya_lakvish);
@@ -3672,7 +3675,7 @@ async function fetchVehicle(plate, signal, onProgress, list){
   // "not in the register" with no maker (24.12.2026). When the question itself got no answer, a car with rows is shown as it is
   if (!mains.length) {
     const se = await sourceEmpty(signal);
-    if (se || se === null && !extras.length) { reportErr(se ? "dataset_empty_active" : "dataset_probe_failed"); return {plate, offline: true, sourceDown: true}; }
+    if (se || se === null && !extras.length) { dsForget(PLATE_SETS[0].id); reportErr(se ? "dataset_empty_active" : "dataset_probe_failed"); return {plate, offline: true, sourceDown: true}; }
     if (!extras.length) return {plate, notFound: true};
   }
 
