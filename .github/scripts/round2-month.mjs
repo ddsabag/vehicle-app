@@ -2,7 +2,7 @@
 // deliveries register of the same months, every name of it: which model leads when its versions are added, and what the small names add. Counts of new cars only.
 import fs from "node:fs";
 const U = "https://data.gov.il/api/3/action/datastore_search", wait = ms => new Promise(r => setTimeout(r, ms)), say = (...a) => console.log("SCRIPT", ...a);
-const DELIV = "602ac32d-19c0-4b41-88e0-e3ce8a7e80b7", COUNTS = "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6", FROM = 202408;
+const DELIV = "602ac32d-19c0-4b41-88e0-e3ce8a7e80b7", COUNTS = "5e87a7a1-2f6f-41c1-8aec-7216d52a6cf6", FROM = 202201;
 async function call(p) { for (let i = 1; i <= 8; i++) { try { const j = await (await fetch(U + "?" + new URLSearchParams(p), {signal: AbortSignal.timeout(120000)})).json(); if (j.success) return j.result; } catch {} await wait(3000 * i); } throw new Error("no answer"); }
 const h = fs.readFileSync("index.html", "utf8"), a = h.indexOf("const NOISE_TOKENS"), b = h.indexOf("\n};", h.indexOf("const normModel")) + 3, nm = new Function(h.slice(a, b) + "\nreturn normModel;")();
 const first = s => String(s || "").trim().split(/\s+/)[0], key = (mk, n) => first(mk) + "|" + nm(n).replace(/([A-Z]{2,}) (?=\d)/g, "$1");
@@ -24,3 +24,5 @@ for (const end of ["202610", "202611"]) { const w = months.filter(m => m <= end)
 const B = JSON.parse(fs.readFileSync("market.json", "utf8")).models, w = months.slice(-3), short = [];
 for (const [k, g] of Object.entries(G)) { const t = sum(g.t, w); if (t < 100) continue; const inn = Object.entries(g.p).filter(([n]) => Object.keys(B).some(x => first(x) === first(k) && x.split("|")[1] === n && key(x.split("|")[0], n) === k)).reduce((s, [, v]) => s + sum(v, w), 0); if (t - inn > 0.03 * t) short.push(`${k} ${inn} of ${t}`); }
 say("in the last three months, models of 100 cars and more that the list of 150 names holds in part or not at all:", short.length, "|", short.join(" ; "));
+// the whole table (new private cars by the register's name and month, no other field), for the comparison by hand
+fs.mkdirSync("out", {recursive: true}); fs.writeFileSync("out/month-names.json", JSON.stringify({months, total: M, names: Object.fromEntries(Object.entries(N).map(([k, v]) => [k, months.map(m => v[m] || 0)]))})); say("table written", Object.keys(N).length);
