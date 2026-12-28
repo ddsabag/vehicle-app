@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
-import {REC_RULE} from "./page-words.mjs";
+import {REC_RULE, whole} from "./page-words.mjs";
 
 const num = v => Number(String(v).replace(/,/g, ""));
 const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9\u0590-\u05FF]/g, "");
@@ -138,8 +138,10 @@ export const recallItem = (r, models = "") => {
   return `<li><b>${esc(clean(r.SHNAT_RECALL) || "–")}</b> · ${s ? esc(s) + ": " : ""}${esc(what)}${meta ? ` <span class="muted">(${esc(meta)})</span>` : ""}</li>`;
 };
 // the model names of one row (COROLLA,AVENSIS) as a reader sees them: the first four, then a count
+// The names that the list spells wrong, as the makers write them (the app corrects the same ones before it looks for a match, RECALL_TYPOS in index.html). HIPOSHIT is "חיפושית"
+const SLIPS = [[/^(\d{1,2}) CX$/, "CX-$1"], [/^HIPOSHIT$/, "BEETLE"], [/^X-TRAIK\b/, "X-TRAIL"], [/^ATLS$/, "ATLAS"], [/^COPRA\b/, "CUPRA"]];
 export const recallModels = r => {
-  const a = [...new Set(clean(r.DEGEM).split(",").map(x => x.trim().replace(/^(\d{1,2}) CX$/, "CX-$1").replace(/^HIPOSHIT$/, "BEETLE")).filter(Boolean))];   // "חיפושית", as the list spells it
+  const a = [...new Set(clean(r.DEGEM).replace(/^DB21, ?7$/, "JAECOO 7").split(",").map(x => SLIPS.reduce((t, [re, to]) => t.replace(re, to), x.trim())).filter(Boolean))];   // DB21 is the type of the 7
   return a.slice(0, 4).join(", ") + (a.length > 4 ? ` ועוד ${a.length - 4}` : "");
 };
 
@@ -203,7 +205,8 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   ok(html.includes("…") && !html.includes("x".repeat(200)), "long descriptions are cut");
   { const T = "תקלה במצבר. מומלץ לא להחנות את הרכב בחניה סגורה", line = t => recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: (t + " ").padEnd(130, "אבגד הוזח ").slice(0, 120)}), says = /ההנחיה לנהג נקטעה במאגר/;
     ok(says.test(line(T)) && !says.test(line("מומלץ לבדוק. נזילה איטית של נוזל קירור במנוע")) && !says.test(recallItem({SHNAT_RECALL: 2026, TEUR_TAKALA: T})), "an instruction that the list cut short is told to go on, and only that");
-    ok(recallModels({DEGEM: "PASSAT,GOLF,HIPOSHIT"}) === "PASSAT, GOLF, BEETLE", "the Beetle by its name"); }
+    ok(recallModels({DEGEM: "PASSAT,GOLF,HIPOSHIT"}) === "PASSAT, GOLF, BEETLE", "the Beetle by its name");
+    ok(["X-TRAIK T33", "ATLS", "COPRA BORN", "DB21,7", "DB21,7,8", "ATLS CROSS"].map(d => recallModels({DEGEM: d})).join(" | ") === "X-TRAIL T33 | ATLAS | CUPRA BORN | JAECOO 7 | DB21, 7, 8 | ATLS CROSS", "names the list spells wrong, and only those"); }
   const capped = recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", ("קיים חשש שלחץ נוזל הבלם לא יפוקח כפי שתוכנן על ידי מחשב בקרת ההחלקה עקב ליקוי בתוכנה. המשתמש ברכב עלול לחוות דוושת בלם " + "קשה").slice(0, CAP + 1)), from: 2019, to: 2019}], "x");
   ok(capped.includes("דוושת בלם…") && !capped.includes("ק…"), "a description cut by the ministry ends at a whole word");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר."), from: 2019, to: 2019}], "x").includes("קצר. <span"), "short text unchanged");
@@ -211,6 +214,11 @@ if (process.argv[1] && process.argv[1].endsWith("model-recalls.mjs") && process.
   { const li = how => recallItem({...R(9, "COROLLA", 2020, 2019, 2019, "בלמים", "קצר.", how), from: 2019, to: 2019});
     ok(!li("טיפול").includes("טיפול") && li("טיפול").includes("יוצרו ב-2019)") && li("עדכון תוכנה").includes("טיפול: עדכון תוכנה)"), "a repair that is only called a repair is not named"); }
   ok(recallSection([], "x") === "", "no recalls: no section");
+  // names and sums stay on one line (whole in page-words.mjs), and nothing but the tags is new. [ ] stands for the tags
+  { const W = '<span style="white-space:nowrap">', at = h => { const page = `<title>S-CROSS</title><main id="m">${h}</main><p>C-HR</p>`, out = whole(page); return out.split(W).join("").replace(/<\/span>/g, "") === page.replace(/<\/span>/g, "").split(W).join("") ? out.slice(page.indexOf("<main") + 13, out.lastIndexOf("</main>")).split(W).join("[").replace(/<\/span>/g, "]") : "the words changed"; };
+    for (const [h, want] of [["סוזוקי S-CROSS, CX-30 וטייפ-R", "סוזוקי [S-CROSS], [CX-30] [וטייפ-R]"], ["ל-150 ₪ ליום, 1,189 עד 5,324 ₪.", "[ל-150 ₪] ליום, 1,189 עד [5,324 ₪]."], ["ת״צ 7110-06-23, מ-2017, ב-data.gov.il.", "ת״צ [7110-06-23], מ-2017, [ב-data.gov.il]."],
+      [`${W}76-543-21</span> ו-X3`, "[76-543-21] [ו-X3]"], ['<a href="/x-3/" title="S-CROSS > 5 ₪">C-HR</a>', '<a href="/x-3/" title="S-CROSS > 5 ₪">[C-HR]</a>'], ['<script>if(a<b)c="S-CROSS 5 ₪"</script><svg><text>C-HR</text></svg><!-- C-HR -->', '<script>if(a<b)c="S-CROSS 5 ₪"</script><svg><text>C-HR</text></svg><!-- C-HR -->']])
+      ok(at(h) === want, `a name and a sum on one line: ${h} => ${at(h)}`); }
   const many = Array.from({length: 14}, (_, k) => ({...R(100 + k, "COROLLA", 2010 + k, 2015, 2020), from: 2015, to: 2020}));
   ok(recallSection(many, "x").includes("ועוד 4 ריקולים"), "more than 10: the rest is counted");
   ok(recallSection([{...R(9, "COROLLA", 2020, 2019, 2019), from: 2019, to: 2019}], "x").includes("ריקול אחד") , "one recall wording");

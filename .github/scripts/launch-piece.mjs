@@ -128,7 +128,7 @@ export async function factSheet(api, {url, text, fetchedAt}) {
   for (const f of (j.facts || []).slice(0, 12)) {
     const q = flat(f.quote || ""), nums = [...String(f.value || "").matchAll(/\d[\d,.]*\d|\d/g)].map(m => m[0].replace(/,/g, ""));
     if (!q || !body.includes(q) || nums.some(n => !bodyNums.has(n) || !q.replace(/,/g, "").includes(n))) { out.dropped++; continue; }
-    out.facts.push({label: flat(f.label).slice(0, 40), value: flat(f.value).slice(0, 80)});
+    out.facts.push({label: flat(f.label).slice(0, 40), value: flat(f.value).replace(/₪ ?(\d[\d,.]*)/g, "$1 ₪").slice(0, 80)});   // "₪ 179,900" is written as everywhere on the site
   }
   out.importer = flat(j.importer || "").slice(0, 60); out.release_date = /^\d{4}-\d{2}-\d{2}$/.test(j.release_date || "") ? j.release_date : "";
   return out;
