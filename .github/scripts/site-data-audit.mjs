@@ -965,7 +965,7 @@ function compare(c, X, P) {
     else {
       check(c, "status.buy_plan", st.length === 6, bc ? `${st.length} steps` : "(no card)", "6 steps", regs);
       const s3 = (st.find(s => s.t === "בפגישה עם הרכב") || {}).body || "", s4 = (st.find(s => s.t === "בדיקה במכון") || {}).body || "";
-      const port = s3.includes("שקע הטעינה"), exh = s3.includes("אגזוז"), trl = s3.includes("וו החיבור");
+      const port = s3.includes("שקע הטעינה"), exh = s3.includes("אגזוז"), trl = /וו החיבור|שהחיבור ננעל/.test(s3);   // today's page says «שוו החיבור», the coming version «שהחיבור» (28.12.2026)
       // a trailer is checked at its coupling, lights, frame and wheels, and at the inspection for its frame, axle and coupling (deep audit 12/2026)
       const shown = trl ? `trailer${s3.includes("מזגן") || exh ? ", engine lines too" : ""}${s4.includes("בשלדה, בסרן") ? "" : ", step 4 ?"}`
         : `${!s3 ? "(no step 3)" : exh ? (port ? "plug-in" : "engine") : port && s3.includes("הטווח") ? "electric" : "?"}${s3.includes("מזגן") ? "" : ", no air conditioner"}${s4.includes("בסוללה, במנוע") ? ", battery at the inspection" : s4.includes("במנוע, בגיר") ? "" : ", step 4 ?"}`;
