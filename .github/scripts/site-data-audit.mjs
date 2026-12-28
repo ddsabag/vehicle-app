@@ -503,6 +503,8 @@ async function readPage(plate) {
         lost: typeof current !== "undefined" && current ? [...(current.errs || []).map(s => s.key).filter(k => k !== "recall" || !current.recallEmpty), ...(current.modelErr ? ["model"] : []), ...(current.modelRecallsUnknown ? ["catalog"] : [])] : [], ownMirror: !!(typeof current !== "undefined" && current && current.ownMirror),
         got: typeof current !== "undefined" && current ? {"model.wltp": Object.keys(current.w || {}).length ? 1 : 0, "model.price": (current.priceRows || []).length} : {},   // the page holds a model's rows (they may come from our catalogue, not from the ministry)
         srcFoot: T(o.querySelector("#srcFoot")),
+        // what a buyer who types a reading a little under the test's, and further under it, is told
+        kmIn: typeof current !== "undefined" && current && current.km && typeof kmJudge === "function" ? [1, 400, 500, 501].filter(d => d < current.km).map(d => { const j = kmJudge(current, current.km - d) || {}; return [d, j.res || "", j.k || "", j.t || ""]; }) : null,
         // the button to the importer's recall page: what it puts on the clipboard, and what it calls it
         imps: [...o.querySelectorAll('button[data-kind="importer"]')].map(b => [b.dataset.copyfirst || "", b.dataset.copylabel || "מספר הרישוי"]),
         // the "checked" line above the tabs (a car without an open recall or a settlement): its state, title, text and the recalls it lists
@@ -586,6 +588,7 @@ const SYS_WORD = html.includes("const sysWord = x =>"), sysOfR = k => SYS_WORD &
 // EYE3: the last twenty (the same evening): a recall opened before the car was built, an empty weight in the total's place where the car's own is not known, a firm's car in the buying steps, a commercial
 // car's missing history, a service the car has probably passed, a change of structure by the drive, the rims of buses, a driver's instruction that the recall list cut short
 const EYE3 = html.includes("const recallOld = (r, year) =>");
+const KM_IN = html.includes("const matchSay = (rows, m) =>");   // the page that asks about a reading a little under the test's (the same change, so a page without the question still rings)
 // the closed row of a model's recall says first whether the car itself has an open one
 const UNL_SUB = html.includes("אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן") ? "אין ריקול פתוח לפי מספר רישוי. כדאי לבדוק מול היבואן" : "כדאי לבדוק מול היבואן";
 // CHK4: "מה נבדק" has a row for every other warning of the page too, and so have the shared picture and the PDF's cover for a km figure typed wrong (the same evening)
@@ -1037,7 +1040,11 @@ function compare(c, X, P) {
     check(c, "km.last_test", K.km ? !!km && N(dig(km.v)) === K.km : !km, km ? km.v : "(no tile)", K.km || "(no tile)", ev);
     { const said = ins.filter(t => t === "הק״מ שנרשם בטסט לא סביר").length, about = ins.filter(t => /^ק״מ (?:גבוה|נמוך|סביר)/.test(t)).length, txt = (cardOf(P, "overview", /^מידע חשוב/) || {}).text || "";
       check(c, "km.odd", K.odd ? said === 1 && about === 0 && txt.includes(`${K.odd.toLocaleString("en-US")} ק״מ, כנראה טעות הקלדה`) : said === 0, said ? "said to be a slip" : about ? "judged high, low or usual" : "(nothing said)", K.odd ? `${K.odd} said to be a slip` : "(no such line)", ev); }
-    check(c, "km.per_year", K.per ? !!per && N(dig(per.v)) === K.per : !per, per ? per.v : "(no tile)", K.per || "(no tile)", ev); }
+    check(c, "km.per_year", K.per ? !!per && N(dig(per.v)) === K.per : !per, per ? per.v : "(no tile)", K.per || "(no tile)", ev);
+    // a dashboard does not go down: up to 500 km under the test's reading is asked about as typing, further under it is said to be lower, and none of them reads as fine
+    // («הרכב נסע הרבה פחות… זה אפשרי», 28.12.2026)
+    if (KM_IN && K.km) { const L = P.head.kmIn || [], off = L.filter(([d, res, k, t]) => !(d > 500 ? res === "below_test" && k === "bad" : res === "typo" && k === "warn" && t.includes("מד ק״מ לא יורד")) || /מתאים|אפשרי/.test(t) || ![K.km, K.km - d].every(x => t.includes(x.toLocaleString("en-US"))));
+      check(c, "km.typed_under", L.length > 0 && !off.length, off.length ? off.map(([d, res, , t]) => `${d} under: ${res}, ${t.slice(0, 60)}`).join(" | ") : L.length ? "asked" : "(no answer)", "up to 500 under: asked about as typing, more: lower than the test", ev); } }
   // 24.12.2026: findings that could vanish, or say another figure, with nothing to notice it (audit-blind.mjs changes what stands on the open page, one thing at a time,
   // and lists what no check here sees): what the technical register flags, the age, the pace of km, a car in no main register, days left to the test
   { const has = t => ins.includes(t), MF = [["shinui_mivne_ind", "בוצע שינוי מבנה"], ["gapam_ind", "הותקנה מערכת גפ״מ"], ["shnui_zeva_ind", "הצבע שונה"]], say = f => MF.filter(f).map(([, t]) => t).join(", ") || "(none)", tells = k => flag(k) && !(EYE2 && k === "shinui_mivne_ind" && flag("gapam_ind"));   // with LPG fitted the change of structure is the fitting itself: one finding
