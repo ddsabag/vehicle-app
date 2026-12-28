@@ -25,6 +25,8 @@
 ["tucson-tl","יונדאי","TUCSON","^J38","",2015,2018,0,2018],
 ["tucson-tl-fl","יונדאי","TUCSON","^J38","",2019,2020,2019,0],
 ["sportage-nq5","קיה","SPORTAGE","^P[UVX]81","",2022,2025,0,2025],
+["sportage-nq5-pe","קיה","SPORTAGE","^P[UVX]81","",2026,0,2026,0],
+["sportage-nq5-long","קיה","SPORTAGE","^P[UV]3D","",0,0],
 ["forester-sk","סובארו","FORESTER","^SK9[ABC]","",2019,2021],
 ["forester-sk-fl","סובארו","FORESTER","^SK9[DEF]","",2022,2023],
 ["corolla-cross","טויוטה","COROLLA CROSS","^(ZVG1|MXG[HA]1)(?!.*RHX)","",2022,2025],
