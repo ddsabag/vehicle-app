@@ -114,12 +114,12 @@
     "what": "new internal links: the table of recalls by maker leads to the brand pages; title and description unchanged since 2026-10-15"
   },
   "https://luchit.app/check/test/": {
-    "date": "2026-12-25",
-    "what": "new internal link to check/plate/ in the \"more checks\" row; title and description unchanged since 2026-10-15"
+    "date": "2026-12-28",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; factual fix (28.12): the description says for which cars the km of the last test is published; title unchanged since 2026-10-15"
   },
   "https://luchit.app/check/owners/": {
-    "date": "2026-12-25",
-    "what": "new internal link to check/plate/ in the \"more checks\" row; title and description unchanged since 2026-10-15"
+    "date": "2026-12-28",
+    "what": "new internal link to check/plate/ in the \"more checks\" row; factual fix (28.12): the description says for which cars the past owners are published; title unchanged since 2026-10-15"
   },
   "https://luchit.app/check/off-road/": {
     "date": "2026-12-27",
