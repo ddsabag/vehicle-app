@@ -237,7 +237,7 @@ async function runPage(browser, fx, theme, width) {
 
 // item 3 of the file (Dudu 20.11): in the app, a car that is the owner's asks for the alerts with its test date, once, and the answer is kept
 async function appFileChecks(page, label) {
-  await page.click(".tabs [data-tab=file]"); await page.waitForTimeout(300);
+  await page.click(".tabs [data-tab=file]"); await page.waitForTimeout(700);   // a person's pace: two presses at one place within half a second are one for the page (PRESS)
   const c = await page.evaluate(() => ({ tab: currentTab, ask: (document.querySelector("#tabpanel .cf-ask b") || {}).textContent || "" }));
   if (c.tab !== "file" || !/^הטסט ב-\d{2}\/\d{2}\/\d{4}\. נזכיר חודש לפני, ושוב שבוע לפני\.$/.test(c.ask)) { fail(`[${label}] the owner's file does not ask for the alerts with the test date: ${JSON.stringify(c)}`); return; }
   await page.click("#tabpanel .cf-ask [data-bm=askOn]"); await page.waitForTimeout(900);
@@ -296,7 +296,7 @@ async function buyChecks(page, fx, label, out) {
   if (ex.noGauge && (await page.$(".bgauge"))) fail(`[${label}] a car with no list price shows a price gauge`);
   // "קניתי אותו" at the end of the day of the transfer: the candidate becomes the owner's car and opens in its file
   if (ex.bought) {
-    await page.click("[data-bstage='4']"); await page.waitForTimeout(200);
+    await page.click("[data-bstage='4']"); await page.waitForTimeout(700);   // a person's pace, as above
     await shot("#tabpanel section.card:has(.bstage)", "transfer-day");
     const btn = await page.$(".bstage:not([hidden]) [data-cf=mine][data-from=bought]");
     if (!btn) fail(`[${label}] the day of the transfer has no "קניתי אותו"`);
