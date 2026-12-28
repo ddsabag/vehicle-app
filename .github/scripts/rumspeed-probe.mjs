@@ -7,8 +7,8 @@ const E = process.env, tok = String(E.CF_API_TOKEN || "").replace(/^Bearer\s+/i,
 const SITES = JSON.parse(/const CF_SITES = (\[[^\]]*\])/.exec(fs.readFileSync(E.M_DIR + "/worker/live/worker.js", "utf8"))[1].replace(/'/g, '"'));
 const last = fs.readFileSync(".github/rumspeed-run.txt", "utf8").trim().split("\n").pop().trim().split(" ")[0]; if (!/^\d{4}-\d\d-\d\d$/.test(last)) throw new Error("the last line must begin with a date");
 const day = i => new Date(Date.parse(last + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10);
-const gql = async (field, type, fields, filter) => {
-  const query = `query($acc:String!,$f:${type}!){viewer{accounts(filter:{accountTag:$acc}){r:${field}(filter:$f,limit:50){count ${fields}}}}}`;
+const gql = async (field, type, fields, filter, limit = 50) => {
+  const query = `query($acc:String!,$f:${type}!){viewer{accounts(filter:{accountTag:$acc}){r:${field}(filter:$f,limit:${limit}){count ${fields}}}}}`;
   const r = await fetch("https://api.cloudflare.com/client/v4/graphql", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ query, variables: { acc, f: { AND: filter } } }), signal: AbortSignal.timeout(40e3) });
   const j = await r.json().catch(() => null); if (!r.ok || !j || j.errors) throw new Error("cloudflare " + r.status + " " + JSON.stringify(j?.errors || j).slice(0, 300));
   return j.data.viewer.accounts[0].r;
@@ -24,6 +24,15 @@ for (const [p, pf] of Object.entries(PAGES)) for (const dev of ["mobile", "deskt
   jobs.push([`vit ${p} ${dev} ${w}`, "rumWebVitalsEventsAdaptiveGroups", "AccountRumWebVitalsEventsAdaptiveGroupsFilter_InputObject", VIT, f]);
   jobs.push([`perf ${p} ${dev} ${w}`, "rumPerformanceEventsAdaptiveGroups", "AccountRumPerformanceEventsAdaptiveGroupsFilter_InputObject", PERF, f]);
 }
+// the last seven days again, every page load on its own (a group is one minute, one kind of device, one browser): exact rows, which Cloudflare keeps for
+// about seven days only. The page is only "main" or "info", no path leaves the run. And which part of the main page moved, was the largest or answered late.
+const VIT1 = "avg{sampleInterval} dimensions{datetimeMinute deviceType userAgentBrowser navigationType} quantiles{largestContentfulPaintP50 interactionToNextPaintP50 cumulativeLayoutShiftP50 firstContentfulPaintP50}";
+const PERF1 = "avg{sampleInterval} dimensions{datetimeMinute deviceType userAgentBrowser navigationType} quantiles{pageLoadTimeP50 firstContentfulPaintP50 responseTimeP50 dnsTimeP50}";
+for (const [p, pf] of Object.entries(PAGES)) for (let i = -6; i <= 0; i++) { const f = [span(i, i), { siteTag_in: SITES }, { countryName: "IL" }, pf];
+  jobs.push([`one-vit ${p} ${day(i)}`, "rumWebVitalsEventsAdaptiveGroups", "AccountRumWebVitalsEventsAdaptiveGroupsFilter_InputObject", VIT1, f, 5000]);
+  jobs.push([`one-perf ${p} ${day(i)}`, "rumPerformanceEventsAdaptiveGroups", "AccountRumPerformanceEventsAdaptiveGroupsFilter_InputObject", PERF1, f, 5000]); }
+for (const w of ["w1", "all"]) for (const [k, e] of [["moved", "cumulativeLayoutShift"], ["largest", "largestContentfulPaint"], ["late", "interactionToNextPaint"]])
+  jobs.push([`who ${k} ${w}`, "rumWebVitalsEventsAdaptiveGroups", "AccountRumWebVitalsEventsAdaptiveGroupsFilter_InputObject", `avg{sampleInterval} dimensions{deviceType ${e}Element} quantiles{${e}P50 ${e}P75}`, [W[w], { siteTag_in: SITES }, { countryName: "IL" }, PAGES.main], 300]);
 let at = 0; await Promise.all([0, 1, 2].map(async () => { while (at < jobs.length) { const [k, ...q] = jobs[at++];
   for (let i = 0; i < 3; i++) { try { out.parts[k] = await gql(...q); if (out.parts[k].length && out.parts[k][0].count) break; } catch (e) { out.parts[k] = { error: String(e.message || e).slice(0, 300) }; } await new Promise(x => setTimeout(x, 2500)); }
   console.log(k, Array.isArray(out.parts[k]) ? "ok" : "error"); } }));
