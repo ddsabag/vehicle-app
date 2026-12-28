@@ -1,0 +1,22 @@
+name: A few pages as the site serves them (one-off, probe-perf branch)
+# 28.12.2026, measurement thread: at most nine requests to luchit.app, read-only, output on the branch page2912-out. Runs on a push to the probe-perf branch only; nothing for main.
+on:
+  push:
+    branches: [probe-perf]
+    paths: [".github/page2912.json"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node .github/scripts/page2912-probe.mjs
+      - name: Publish on page2912-out
+        run: |
+          cd out && git init -q && git checkout -q -b page2912-out && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pages as served"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" page2912-out
