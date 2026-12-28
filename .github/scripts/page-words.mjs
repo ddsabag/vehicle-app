@@ -16,6 +16,8 @@ export const REC_RULE = "ברשימה של משרד התחבורה מופיע ר
 export const REC_COUNT = "נספרים רכבים שעברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח.";
 // the same inside a sentence about one model or one brand: "לכ-28 מכל 1,000 רכבים פעילים מהדגם יש ריקול פתוח: ..."
 export const recRate = (per1000, what = "") => `לכ-${per1000} מכל 1,000 רכבים פעילים${what ? " " + what : ""} יש ריקול פתוח: עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח.`;
+// what an open recall leads to, always with its half year (the articles said it without one until 28.12.2026)
+export const REC_LATE = "ריקול שלא בוצע תוך שישה חודשים מההודעה עלול למנוע טסט, חידוש רישיון והעברת בעלות.";
 
 // The km of the last test, the changes made to a car and its past owners are published for one kind of car alone: private, first on the road from January 2017 on (both
 // registers, read whole on 24 and 27.12.2026). A page that sends a reader to them says whose they are, as the car page does (pastNote in index.html). Until 27.12.2026
