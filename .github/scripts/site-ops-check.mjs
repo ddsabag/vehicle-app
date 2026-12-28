@@ -1,4 +1,4 @@
-// Ops' live check, read-only, about 80 small requests in all. Run: inspect.yml with ref=ops/probe-site and script=site-ops-check.mjs; `queries` = the dashboard
+// Ops' live check, read-only, about 90 small requests in all. Run: inspect.yml with ref=ops/probe-site and script=site-ops-check.mjs; `queries` = the dashboard
 // Worker's own address (without it those lines are skipped). The log is public, so it prints statuses and nothing of the content.
 // "later" = a line that turns to ok with the new version (release day: /mnt/project-files/vehicle-app/ops/release-day.md, step 3).
 import tls from "node:tls";
@@ -73,9 +73,17 @@ const enc = o => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toSt
 
 head("a car's address stays out of search engines");
 { const r = await raw("/?plate=76-543-21&st=" + nonce); ok(/noindex/.test(r.h["x-robots-tag"] || ""), "an address with ?plate= says noindex", true); ok(!/noindex/.test(home.h["x-robots-tag"] || ""), "the home page does not"); }
+head("files of a visit that go past the Worker (each one through it costs a request of the day's 100,000)");
+// the Worker puts referrer-policy on everything that passes through it, GitHub never sends it: so its absence is the sign
+const bare = r => r.status === 200 && !r.h["referrer-policy"];
+{ const t = await raw("/terms/"); ok(t.status === 200 && !!t.h["referrer-policy"], "a page passes through the Worker (the sign is there)");
+  for (const p of ["/models.json", "/modelstats.json", "/og.png", "/sw.js"]) { const r = await raw(p); ok(bare(r), `${p} ${r.status}, past the Worker`); }
+  for (const p of ["/specs/meta.json", "/favicon.ico"]) { const r = await raw(p); ok(bare(r), `${p} ${r.status}, past the Worker`, true); }
+  const c = await raw("/cars/2008-2.json"); ok(bare(c), `/cars/2008-2.json ${c.status}, past the Worker (the full version only: the package has no drawings)`, true); }
 head("with the new version");
-{ const r = await raw("/api/health"); ok(r.status === 200, "/api/health " + r.status, true); const s = await raw("/specs/meta.json"); ok(s.status === 200 && !s.h["x-luchit-version"], `/specs/meta.json ${s.status}, without the Worker`, true); const f = await raw("/favicon.ico"); ok(f.status === 200 && !f.h["x-luchit-version"], `/favicon.ico ${f.status}, without the Worker`, true);
-  const g = await raw("/go/fb/index.html"); ok(g.status === 200, `the go/ pages stand on their own, for a day when the free requests ended: ${g.status}`, true); }
+{ const r = await raw("/api/health"); ok(r.status === 200, "/api/health " + r.status, true);
+  const g = await raw("/go/fb.html"); ok(g.status === 200 && /utm_source=facebook/.test(g.body), `the short links stand as pages of their own, for a day when the free requests ended: ${g.status}`, true);
+  const b = await raw("/go/fb?c=ops_check"); ok(b.status === 302 && /utm_campaign=ops_check/.test(b.h.location || ""), `and with the Worker /go/fb leads home with its tags: ${b.status}`); }
 
 head("the site against a build of its own, made elsewhere from a clean copy");
 { const m = JSON.parse(fs.readFileSync(new URL("./site-ops-files.json", import.meta.url), "utf8")), b = (await raw("/build.txt?st=" + nonce)).body.toString().trim();
