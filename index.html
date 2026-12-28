@@ -5675,7 +5675,9 @@ function serviceInfo(D){
 const svList = o => o.map(svWhen).join(o.length === 2 ? ", ובגרסה אחרת " : "; ");
 function intervalInner(D, info){
   if (!info) return "";
-  if (info.none) return `<p><b>אין טיפול תקופתי קבוע</b></p><p class="note">היצרן ממליץ על בדיקות לפי רכיב: נוזל בלמים כל 4 שנים, מסנן מזגן כל שנתיים, וניקוי קליפרים אחת לשנה או 20,000 ק״מ. לפרטים ראו את הנחיות היצרן.</p>`;
+  // the parts are Tesla's, from its owner's manual in Hebrew (tesla.com/ownersmanual/model3/he_il, read 28.12.2026), so they are said of a Tesla alone. Cleaning the brake calipers every
+  // year stands there only for places where salt is spread on the roads in winter: until 28.12.2026 it was told here as the maker's advice for Israel
+  if (info.none) return `<p><b>אין טיפול תקופתי קבוע</b></p><p class="note">${/טסלה|TESLA/i.test(D.v.tozeret_nm) ? "היצרן ממליץ על בדיקות לפי רכיב: תקינות נוזל הבלמים כל 4 שנים, מסנן האוויר בתא הנוסעים כל שנתיים, להבי המגבים כל שנה, והחלפה בין הצמיגים כל 10,000 ק״מ. " : ""}לפרטים ראו את הנחיות היצרן.</p>`;
   const opts = info.opts;
   const when = opts.length === 1 ? `<b>${svWhen(opts[0])}</b>` : `<b>לפי הגרסה: ${svList(opts)}</b>`;
   const srcEl = info.url ? `<button type="button" class="lnk" data-url="${info.url}">${esc(info.src)}</button>` : esc(info.src);
