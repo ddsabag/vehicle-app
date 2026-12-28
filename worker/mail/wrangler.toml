@@ -6,12 +6,14 @@ preview_urls = false   # as live
 keep_vars = true   # a deploy never deletes a dashboard variable (ALERT_ROUTE); FORWARD_TO below is still set by every deploy
 # Email Workers have no route: attach it in Email > Email Routing > Routes (support@luchit.app > Send to a Worker > luchit-mail).
 # Secrets (never in this file):  wrangler secret put TELEGRAM_BOT_TOKEN ; wrangler secret put TELEGRAM_CHAT_ID
-# Alert router, set in the dashboard (prompt reports/פרומפט-לתוסף-מייל-תמיכה.md): var ALERT_ROUTE = "all" (absent = every mail rings as
-# before). The KV binding ALERTS = luchit-alerts is declared below, so a deploy keeps it; without ALERT_ROUTE the Worker never uses it.
+# Alert router: ALERT_ROUTE = "all" below. Until 28.12.2026 it was to be set in the dashboard and never was (every deploy log since
+# 18.10.2026 lists FORWARD_TO alone), so every mail rang at any hour, mailing lists too, and one that did not reach the inbox was not
+# told. "off" instead of "all" = as before. The KV binding ALERTS = luchit-alerts is declared below, so a deploy keeps it.
 [observability]
 enabled = false   # Workers Logs would keep who wrote to support: not kept
 [vars]
 FORWARD_TO = "luchit.app.service@gmail.com"
+ALERT_ROUTE = "all"
 [[kv_namespaces]]
 binding = "ALERTS"
 id = "KV_NAMESPACE_ID"   # the id of luchit-alerts (luchit-uptime creates it); the Workers deploy workflow fills it in by title; not a secret
