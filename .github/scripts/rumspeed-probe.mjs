@@ -1,11 +1,11 @@
 // probe-perf branch only, never main. 28.12.2026, measurement thread: how fast the site opens for real visitors in Israel, before a release and after it.
-// Cloudflare's own visit counter (Web Vitals and page timing), read-only; nothing asks luchit.app. The last line of .github/rumspeed-run.txt is the last full
-// day to read (YYYY-MM-DD). Four weeks that end on it, by week and by kind of device, for the main page and for the information pages; one row per question.
+// Cloudflare's own visit counter (Web Vitals and page timing), read-only; nothing asks luchit.app. "last" in .github/rumspeed.json is the last full
+// day to read (YYYY-MM-DD); measurement/release-baseline/baseline.py writes it. Four weeks that end on it, by week and by kind of device, for the main page and for the information pages; one row per question.
 // The answer goes out encrypted with .github/seo-data.pub.pem on the branch rumspeed-out. The log has names of parts only.
 import crypto from "node:crypto"; import fs from "node:fs";
 const E = process.env, tok = String(E.CF_API_TOKEN || "").replace(/^Bearer\s+/i, "").trim(), acc = String(E.CF_ACCOUNT_ID || "").trim();
 const SITES = JSON.parse(/const CF_SITES = (\[[^\]]*\])/.exec(fs.readFileSync(E.M_DIR + "/worker/live/worker.js", "utf8"))[1].replace(/'/g, '"'));
-const last = fs.readFileSync(".github/rumspeed-run.txt", "utf8").trim().split("\n").pop().trim().split(" ")[0]; if (!/^\d{4}-\d\d-\d\d$/.test(last)) throw new Error("the last line must begin with a date");
+const last = JSON.parse(fs.readFileSync(".github/rumspeed.json", "utf8")).last; if (!/^\d{4}-\d\d-\d\d$/.test(last)) throw new Error("last must be a date");
 const day = i => new Date(Date.parse(last + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10);
 const gql = async (field, type, fields, filter, limit = 50) => {
   const query = `query($acc:String!,$f:${type}!){viewer{accounts(filter:{accountTag:$acc}){r:${field}(filter:$f,limit:${limit}){count ${fields}}}}}`;

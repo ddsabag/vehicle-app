@@ -4,7 +4,7 @@ name: Speed for real visitors (probe-perf branch)
 on:
   push:
     branches: [probe-perf]
-    paths: [".github/scripts/rumspeed-probe.mjs", ".github/workflows/rumspeed.yml", ".github/rumspeed-run.txt"]
+    paths: [".github/scripts/rumspeed-probe.mjs", ".github/workflows/rumspeed.yml", ".github/rumspeed.json"]
 permissions:
   contents: write
 jobs:
