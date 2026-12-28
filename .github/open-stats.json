@@ -1,0 +1,4 @@
+{
+ "_": "Open statistics pages (open-stats.mjs, magazine/stats/). enabled false = draft: the pages are built with noindex, stay out of sitemap.xml and are not linked from the magazine home. Set true to publish them; the next monthly Magazine run (or node .github/scripts/open-stats.mjs, then node .github/scripts/magazine.mjs --rebuild-all for the home link) puts them in the sitemap and links the hub.",
+ "enabled": false
+}
