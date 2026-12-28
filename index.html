@@ -9164,7 +9164,7 @@ function cmpData(pdf){
     ...(anyCar ? [] : [{k: "שנת ייצור", f: cmpYear, plain: true}]),
     {k: "ארץ ייצור", f: D => String(D.pick(D.v.tozeret_eretz_nm, D.w.tozeret_eretz_nm) || "").trim()},
     // a count of model recalls is not a quality score (a careful importer opens more), so no value in this row is the better one
-    {k: "ריקולים לדגם", f: D => D.modelRecallsUnknown || D.kind === "model" && empty(D.v.kinuy_mishari) && empty(D.v.degem_nm) ? "לא נבדק" : recallGroups(D.modelRecalls).filter(r => r.fits !== false).length, tip: "כל הריקולים שנפתחו לדגם לאורך השנים. המספר הוא לא ציון לאיכות."},
+    {k: "ריקולים לדגם", f: D => D.modelRecallsUnknown || D.plate && noModelRecalls(D) || D.kind === "model" && empty(D.v.kinuy_mishari) && empty(D.v.degem_nm) ? "לא נבדק" : recallGroups(D.modelRecalls).filter(r => r.fits !== false).length, tip: "כל הריקולים שנפתחו לדגם לאורך השנים. המספר הוא לא ציון לאיכות."},
     // of a model: the ministry's count of all its codes, private and commercial, of the engine that was asked for. The statistics leave out rare names and pickups
     {id: "road", k: "רכבים על הכביש", f: D => { const p = D.rows ? null : msPop(D); return D.rows ? famCars(famKin(D.rows, D.want)).get(cmpYear(D)) || null : p ? p.n : null; }, tip: "רכבים מאותו דגם ומאותה שנה שנמצאים היום על הכביש בישראל."},
   ];
