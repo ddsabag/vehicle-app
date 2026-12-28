@@ -1,2 +1,3 @@
 run 25.12.2026, second round of the check
 run 27.12.2026, second wave of the second round (Play's files a week later)
+run 2026-12-28 20:20 store page before a release
