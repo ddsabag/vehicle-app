@@ -12,6 +12,11 @@ on:
         description: "Publish even when the catalogue dropped against the day before (the drop is real)"
         type: boolean
         default: false
+      new_recalls:
+        description: "After the brake of the phone's alert on a new recall stopped a day: tell (they are real) or hold (write them down, tell nobody)"
+        type: choice
+        options: ["", tell, hold]
+        default: ""
       schedule:
         description: "Set by the backup clock only (the cron line it stands in for); leave empty"
         type: string
@@ -42,7 +47,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SLOT: ${{ github.event.schedule || inputs.schedule }}
-          SLOT_SAME: ".github/scripts/catalog-build.mjs .github/scripts/catalog-rules.mjs .github/scripts/recall-percar.mjs .github/scripts/recall-health.mjs .github/scripts/name-match.mjs .github/scripts/trim-fix.mjs .github/scripts/app-matcher.mjs .github/workflows/catalog.yml"
+          SLOT_SAME: ".github/scripts/catalog-build.mjs .github/scripts/catalog-rules.mjs .github/scripts/recall-percar.mjs .github/scripts/recall-health.mjs .github/scripts/new-recalls.mjs .github/scripts/name-match.mjs .github/scripts/trim-fix.mjs .github/scripts/app-matcher.mjs .github/workflows/catalog.yml"
   build:
     needs: slot
     if: ${{ !cancelled() && needs.slot.outputs.done != '1' }}
@@ -117,6 +122,27 @@ jobs:
           curl -s -o /dev/null -w "telegram %{http_code}\n" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text@cat-out/recall-alert.txt" --data-urlencode "parse_mode=HTML" --data-urlencode "disable_notification=$(grep -q '^<b>🔵\|^<b>✅' cat-out/recall-alert.txt && echo true || echo false)" --data-urlencode "disable_web_page_preview=true"
           fi
           rm -f cat-out/recall-alert.txt
+      - name: New recalls by model, for the phone's alert (new-recalls.json, read once a day and matched on the phone; the file of the day before stays on a day with far too many)
+        run: node .github/scripts/new-recalls.mjs
+        env:
+          OUT: cat-out
+          NEW_RECALLS: ${{ inputs.new_recalls }}
+          # a good day closes the open line through the router
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+      - name: A line for the morning message when the new recalls were held or not built
+        if: ${{ hashFiles('cat-out/new-recalls-alert.txt') != '' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_ROUTE: ${{ vars.ALERT_ROUTE }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          r=$(node .github/scripts/alert.mjs send day newrec --file cat-out/new-recalls-alert.txt --today loud --link "$RUN_URL" || true); echo "$r"
+          rm -f cat-out/new-recalls-alert.txt
       - name: The Claude SDK for the name suggestions (the version pinned in claude.mjs; the app never loads it)
         continue-on-error: true   # without it the suggestions wait for the next build, and the catalogue is published as always
         run: npm install --no-save --no-audit --no-fund --loglevel=error "$(sed -n 's/^export const SDK = "\(.*\)";$/\1/p' .github/scripts/claude.mjs)"

@@ -143,6 +143,7 @@ export const LABELS = {
   "catalog":             { he: "שמות דגמים חדשים בקטלוג לבדיקה", sect: "wait" },   // for the data thread; catalog-rules.mjs closes it once what it flagged is handled
   "catalog:info":        { he: "דגמים חדשים במאגר, הבוחר כבר מציג אותם", sect: "fyi" },   // catalog.yml's 🔵 line: a note for the data thread, not a to-do
   "recalls":             { he: "בדיקת הריקולים היומית מצאה משהו לבדוק", sect: "fail" },   // recall-health.mjs (Model catalogue)
+  "newrec":              { he: "ריקולים חדשים לא נמסרו להתראות בטלפון", sect: "fail" },   // new-recalls.mjs (Model catalogue): the brake, or a file that was not built. Not under "recalls": the recall check closes that whole family
   "recalls:info":        { he: "עדכון ברשימת הריקולים של משרד התחבורה", sect: "fyi" },   // its information lines (🔵): a note for the data thread, not a problem
   "mag:fail":            { he: "כתבת מגזין לא פורסמה, הבדיקות נכשלו: {id}", sect: "wait" },
   "mag:img":             { he: "כתבת מגזין מחכה לתמונה שלה: {id}", sect: "wait" },   // magazine.yml / magazine-launch.yml: held only for its image (Dudu 3.12.2026)
@@ -272,7 +273,7 @@ export const LABELS = {
 export const FAMILIES_IN_USE = [
   "wf", "smoke", "expiry", "infra", "infra-branches", "infra-repo", "guard:core", "guard:break", "guard:warn", "ministry", "checker:data-health",
   "review", "review3", "vitals", "reviews:error", "seo:daily", "seo:nodata", "seo:error", "seo:index", "seo:count", "mention", "comp", "comp:needs", "copy", "notes",
-  "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "mag:pub", "mag:fail", "mag:img", "mag:launch", "mag:off", "nl:draft", "nl:sent",
+  "seo-auto:blocked", "seo-auto:wait", "seo-auto:notice", "seo-auto:done", "catalog", "catalog:info", "recalls", "recalls:info", "newrec", "mag:pub", "mag:fail", "mag:img", "mag:launch", "mag:off", "nl:draft", "nl:sent",
   "webwatch:rollback", "webwatch:rollback-failed", "meta:uptime", "meta:clock", "secrets:missing", "weekly:missing", "workers:refused", "workers:rollback", "workers:failed", "workers:forced",
   "ship:done", "ship:notes", "ship:fail", "ship:dry", "listing:done", "listing:dry", "listing:fail",
   "watch:new", "watch:error", "safety:done", "safety:fail", "prod:sent", "prod:live", "prod:full", "prod:halt", "prod:stop", "prod:wait", "prod:fail",
@@ -287,7 +288,7 @@ const NIGHT = "\n\n🌙 נשלח בשקט כי עכשיו לילה. צלצול �
 const TELL_MS = 72 * 36e5, LEDGER_MS = 864e5, LEDGER_CAP = 12;   // an end is told for a problem seen in the last 72 h; the first morning message looks 24 h back; lines a part
 // the tag line's area of a key (tg-text.mjs AREAS), by its first segment
 const AREA = { wf: "בוטים", meta: "בוטים", auto: "בוטים", smoke: "אתר", infra: "אתר", expiry: "אתר", workers: "אתר", webwatch: "אתר",
-  guard: "נתונים", ministry: "נתונים", checker: "נתונים", truth: "נתונים", km: "נתונים", stl: "נתונים", catalog: "נתונים", recalls: "נתונים",
+  guard: "נתונים", ministry: "נתונים", checker: "נתונים", truth: "נתונים", km: "נתונים", stl: "נתונים", catalog: "נתונים", recalls: "נתונים", newrec: "נתונים",
   seo: "SEO", "seo-auto": "SEO", mag: "SEO", nl: "שיווק", mention: "שיווק", comp: "שיווק", copy: "אפליקציה", notes: "חנות Google Play", social: "שיווק", kitqa: "שיווק", review: "ביקורות", review3: "ביקורות", reviews: "ביקורות",
   vitals: "אפליקציה", watch: "אפליקציה", ship: "חנות Google Play", listing: "חנות Google Play", safety: "חנות Google Play", prod: "חנות Google Play",
   live: "מדידה", pipe: "מדידה", relguard: "מדידה", zonea: "מדידה", weekly: "מדידה", exp: "מדידה" };
