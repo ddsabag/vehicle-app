@@ -1,0 +1,9 @@
+SCRIPT the site serves dd0313f1f; main is dd0313f1f
+SCRIPT DIFFERENT about/: no such page in the commit
+SCRIPT 25 of 26 pages: the same title, description, address, picture, text and data blocks as in the commit
+SCRIPT the same: sitemap.xml
+SCRIPT the same: robots.txt
+SCRIPT the same: llms.txt
+SCRIPT the same: magazine/feed.json
+SCRIPT a page that does not exist answers 404
+SCRIPT 1 differences
