@@ -4821,6 +4821,7 @@ const INSIGHT_TODO = [
   [/שינוי מבנה/, "בקשו את אישור השינוי ובדקו שהוא רשום ברישיון."],
   [/גפ״מ/, "בקשו את אישור ההתקנה ואישור בדיקת גפ״מ בתוקף."],
   [/הצבע שונה/, "בדקו במכון אם יש סימני פחחות."],
+  [/מידת הצמיגים/, "בדקו שהמידה שעל הצמיגים רשומה ברישיון."],
   [/יבוא אישי/, "בררו זמינות חלפים ושירות לפני הקנייה."],
   [/תג חניה לנכה/, "ההסרה נעשית בטופס באתר משרד התחבורה, על ידי מי שהתג על שמו, אחרי תשלום הפרשי האגרה אם הייתה הנחה."],
   [/החליף בעלים לאחרונה/, "שאלו למה הרכב נמכר שוב כל כך מהר."],
@@ -5015,9 +5016,10 @@ function buildInsights(D){
   else if (fk && fk.k === "special") add("warn", `התחיל את דרכו כ${/מונית/.test(fo) ? "" : "רכב "}${fo}`, firstText(D));
   else if (fk && fk.k === "company" && !/חברה/.test(logText)) add("info", "התחיל את דרכו כרכב חברה", fk.text);
   src = "tech";
-  if (yes(v.shinui_mivne_ind) && !yes(v.gapam_ind)) add("warn", "בוצע שינוי מבנה", "נרשם שינוי במבנה הרכב.");   // with LPG it is the installation itself: all 232 saved cars with the one flag had the other (25.12.2026)
+  if ((modsOf(v) || [])[0] === "shinui_mivne_ind") add("warn", "בוצע שינוי מבנה", "נרשם שינוי במבנה הרכב.");   // only where no other mark says what was changed (modsOf)
   if (yes(v.gapam_ind)) add("warn", "הותקנה מערכת גפ״מ", "הרכב הוסב לנסיעה על גז.");
   if (yes(v.shnui_zeva_ind)) add("info", "הצבע שונה", "צבע הרכב שונה מהצבע המקורי.");
+  if (yes(v.shinui_zmig_ind)) add("info", "מידת הצמיגים שונתה", "מידת הצמיגים שונה מהמידה המקורית.");
   src = "reg";
   if (D.importKind) add("info", "יבוא אישי", `הרכב יובא ביבוא אישי${usedImport(v) ? " כרכב משומש" : ""}, ולא דרך יבואן רשמי. חלפים, שירות וריקולים עשויים להיות פחות זמינים, וחלק מהנתונים על הדגם חסרים במאגר.`, false, "חלפים, שירות וריקולים עשויים להיות פחות זמינים");
   // the heavy register holds light trailers too (750 kg), and light cars without a model code (noCode)
@@ -5629,15 +5631,18 @@ const maybeWord = D => { if (D.isCancelled) return ""; const pr = pendingRecalls
    so the lists of checks leave the line out rather than tick "none" (data thread's audit, 28.10) */
 const MOD_KEYS = ["shinui_mivne_ind", "gapam_ind", "shnui_zeva_ind", "shinui_zmig_ind"];
 const MOD_NAMES = {shinui_mivne_ind: "מבנה", gapam_ind: "גפ״מ", shnui_zeva_ind: "צבע", shinui_zmig_ind: "מידת צמיגים"};
-const modsOf = v => MOD_KEYS.some(k => !empty(v[k])) ? MOD_KEYS.filter(k => yes(v[k])) : null;
+/* "Structure" is the register's word for any change that was recorded: it stands beside every change of colour, tyre size or gas, and never by itself (25,070 of 2,525,942 cars, 28.12.2026).
+   So it is named only where no other mark says what was changed. Until then a repainted car, or one with tyres of another size, was told of a change of structure: 23,322 cars */
+const modsOf = v => { if (!MOD_KEYS.some(k => !empty(v[k]))) return null; const L = MOD_KEYS.filter(k => yes(v[k])); return L.length > 1 ? L.filter(k => k !== "shinui_mivne_ind") : L; };
+const modsBig = L => !!L && L.some(k => MOD_KEYS.indexOf(k) < 2);   // gas, or a change of structure: to look into. A colour or a tyre size is a note
 /* What changed since the car left the factory: structure, LPG, colour, tyre size */
 function modsCard(D){
-  const v = D.v, ev = fuelKind(D) === "ev" && !yes(v.gapam_ind), items = [["שינוי מבנה", v.shinui_mivne_ind], ["התקנת גפ״מ (גז)", ev ? "" : v.gapam_ind], ["שינוי צבע", v.shnui_zeva_ind], ["שינוי מידת צמיגים", v.shinui_zmig_ind]]
+  const v = D.v, ev = fuelKind(D) === "ev" && !yes(v.gapam_ind), items = [["שינוי מבנה", yes(v.shinui_mivne_ind) && !modsOf(v).includes("shinui_mivne_ind") ? "" : v.shinui_mivne_ind], ["התקנת גפ״מ (גז)", ev ? "" : v.gapam_ind], ["שינוי צבע", v.shnui_zeva_ind], ["שינוי מידת צמיגים", v.shinui_zmig_ind]]
     .filter(([, x]) => !empty(x));
   if (!items.length) return "";
   const done = items.filter(([, x]) => yes(x)).map(([k]) => k);
-  const sum = done.length ? `נרשמו ברכב שינויים: ${done.join(", ")}. שינוי כזה מחייב אישור של משרד הרישוי.${!done.includes("שינוי מבנה") ? "" : yes(v.gapam_ind) ? " ברכב עם גפ״מ שינוי המבנה הוא בדרך כלל ההתקנה עצמה, והפירוט מופיע ברישיון הרכב." : /4X4/i.test(specDrive(D) || "") ? " שינוי מבנה יכול להיות למשל הגבהה או התקנת כננת, ופירוט השינוי מופיע ברישיון הרכב עצמו."
-      : " פירוט השינוי מופיע ברישיון הרכב עצמו."}`   // of 1,349 real cars with the mark and no gas 688 are not off-roaders (25.12.2026)
+  const sum = done.length ? `נרשמו ברכב שינויים: ${done.join(", ")}. שינוי כזה מחייב אישור של משרד הרישוי.${!done.includes("שינוי מבנה") ? "" : /4X4/i.test(specDrive(D) || "") ? " שינוי מבנה יכול להיות למשל הגבהה או התקנת כננת, ופירוט השינוי מופיע ברישיון הרכב עצמו."
+      : " פירוט השינוי מופיע ברישיון הרכב עצמו."}`
     : items.length < (ev ? 3 : 4) ? `לא נרשמו ברכב שינויים${usedImport(v) ? " מאז שנרשם בישראל" : ""}. נבדקו: ${items.map(([k]) => k).join(", ")}.`   // a register that holds some of the four names which
     : usedImport(v) ? `לא נרשמו ברכב שינויים מאז שנרשם בישראל: מבנה, צבע${ev ? " ומידת צמיגים" : ", מידת צמיגים והתקנת גפ״מ"}.`   // what was changed abroad no register here holds
     : `לא נרשמו ברכב שינויים: לפי המאגר, המבנה, הצבע ומידת הצמיגים כמו ביציאה מהמפעל${ev ? "" : ", ולא נרשמה התקנת גפ״מ"}.`;
@@ -6529,7 +6534,7 @@ const findKey = (i, off) => off ? ["n", "לידיעה"] : i.level === "bad" ? ["
 const findWord = (i, off) => stw(...findKey(i, off));
 /* what a row is about, as an icon in a tile: the first line that fits its title. k: the row's status, r red, y amber, g fine; none: a topic or a note */
 const ROW_ICO = [[/ריקול|לא פעיל|לא מופיע|ירד מהכביש/, "alert"], [/פשרה|פסקי? דין/, "scale"], [/^הק״מ/, "gauge"], [/הטסט|^טסט|רישוי|^רישיון$|הרישיון (?:לא|חודש|מתקרב)/, "cal"], [/ק״מ/, "gauge"], [/השכרה/, "key"], [/יבוא/, "globe"], [/נכה/, "access"], [/גפ״מ/, "fuel"], [/אבזור/, "shield"], [/צבע/, "drop"],
-  [/ליסינג|סוחר|חברה|כיד |בעל/, "users"], [/שינוי|ציבורי|מונית|לימוד/, "car"], [/שווי/, "tag"], [/טיפול/, "wrench"], [/גרור/, "tow"], [/רכב בן|השמירה/, "clock"], [/ביטוח/, "shield"], [/רישיון/, "id"], [/מה נבדק/, "check"], [/מחזיק/, "chart"], [/להדפסה|חשבונית|אחר/, "doc"]];
+  [/ליסינג|סוחר|חברה|כיד |בעל/, "users"], [/שינוי|שונתה|ציבורי|מונית|לימוד/, "car"], [/שווי/, "tag"], [/טיפול/, "wrench"], [/גרור/, "tow"], [/רכב בן|השמירה/, "clock"], [/ביטוח/, "shield"], [/רישיון/, "id"], [/מה נבדק/, "check"], [/מחזיק/, "chart"], [/להדפסה|חשבונית|אחר/, "doc"]];
 const rowIco = t => (ROW_ICO.find(([re]) => re.test(t)) || [0, "info"])[1];
 const fic = (t, k = "") => `<span class="fic${k ? " " + k : ""}">${ico(rowIco(t))}</span>`;
 const LVL_K = {bad: "r", warn: "y", ok: "g"};
@@ -6894,8 +6899,8 @@ function usageCard(D){
    tab's next step, and the line above points to it); then the model: how it holds up, its service intervals */
 /* what the open registers were checked for, with ticks, and what they cannot answer */
 function checksBody(D){
-  const v = D.v, L = licOf(D), rows = [], n = {ok: 0, warn: 0};
-  const row = (ok, t) => { n[ok ? "ok" : "warn"]++; rows.push(`<li class="ins ${ok ? "ok" : "warn"}">${ico(ok ? "check" : "alert")}<div><b>${esc(t)}</b></div></li>`); };
+  const v = D.v, L = licOf(D), rows = [], n = {ok: 0, warn: 0, info: 0};
+  const row = (ok, t) => { const k = ok === "info" ? "info" : ok ? "ok" : "warn"; n[k]++; rows.push(`<li class="ins ${k}">${ico(k === "info" ? "info" : ok ? "check" : "alert")}<div><b>${esc(t)}</b></div></li>`); };
   const off = D.primary && /^inactive/.test(D.primary.key);   // found only in the inactive registers: not "active", as the insights already say
   row(!D.isCancelled && !off && !D.hold && !!D.primary, D.isCancelled ? goneSay(D) : off ? "הרכב רשום כלא פעיל" : D.hold ? D.hold.status : !D.primary ? "הרכב לא מופיע כרגע במאגר הרכבים הפעילים" : "הרכב פעיל ולא בוטל");
   if (L) row(L.k === "ok", licLine(L));
@@ -6906,7 +6911,7 @@ function checksBody(D){
   // and every other warning of the page (a possible taxi, many hands, high km): until 25.12.2026 the list had ticks alone beside such a finding. The tag is personal and stays where it is told
   for (const i of buildInsights(D)) if (i.level === "warn" && !i.priv && !LIC_T.test(i.title) && !/ריקול|הסדר|פשרה|פסק דין|שינוי מבנה|גפ״מ/.test(i.title) && (!i.state || /במאגר הרכב הציבורי/.test(i.title))) row(false, i.title);
   const mods = modsOf(v);
-  if (mods) row(!mods.length, mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
+  if (mods) row(!mods.length || !modsBig(mods) && "info", mods.length ? "נרשמו שינויים ברכב" : "לא נרשמו שינויי מבנה, גפ״מ או צבע");
   // settlements only for a car on the road from the official importer (settlementsFor), and unknown while the list is not in
   if (D.kind !== "model" && !D.isCancelled && !D.importKind) { const L = settlementsFor(D); row(!L.length && !!SETTLEMENTS.length, !SETTLEMENTS.length ? "הסדרי פשרה: מידע לא זמין כרגע" : L.length ? `ייתכן שהרכב נכלל ב${L.every(stlByCourt) ? "פסק דין" : "הסדר פשרה"} מול היבואן` : "לא נמצא הסדר פשרה מוכר לדגם ולשנתון"); }
   // "none found" stands beside what the ministry's list shows, once on this screen (the CEO's map of notices, row 1). On paper the recalls' own row says it
@@ -10123,7 +10128,7 @@ function shareRows(D, cover){
   if (D.zombie && D.kind !== "model") add("bad", ZOMBIE_T, "flag", "", "לברר");
   for (const i of ins) if (flag(i) && i.state) add(i.level, i.title, "flag", "", findKey(i)[1]);   // how it stands in the registers (inactive, a deposited licence, a taxi) comes first
   if (L) { const i = ins.find(i => flag(i) && !i.state && LIC_T.test(i.title)); add(i ? i.level : "ok", licLine(L), "test", i && i.title, i && findKey(i)[1], i && L.k === "ok" && licLine(L).replace("בתוקף עד", "בתוקף רק עד")); }
-  const n = D.recalls.length, pr = pendingRecalls(D), mods = modsOf(D.v), big = mods && mods.some(k => MOD_KEYS.indexOf(k) < 2);
+  const n = D.recalls.length, pr = pendingRecalls(D), mods = modsOf(D.v), big = modsBig(mods);
   if (D.recallUnknown) add("warn", "מידע על ריקולים לא זמין כרגע", "recall", "", "לא נבדק");
   else if (n) add("bad", n === 1 ? "ריקול פתוח אחד" : `${n} ריקולים פתוחים`, "recall", openRecallName(D), n === 1 ? "פתוח" : "פתוחים");
   else { const part = !!D.modelRecallsUnknown || recallThin(D); add(part ? "info" : "ok", noOpenRecall(part), "recall", "", part ? "חלקי" : "נבדק"); }   // the same word as the row of the page (checkLine)
