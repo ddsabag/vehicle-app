@@ -4899,7 +4899,7 @@ const evHold = (mk, name, year, a) => { const h = EV_HOLD.find(x => x.mk.test(mk
      gearbox (22,600; the manual one reads right);
    - too low as well, with nothing in the counts to show it: the Kia Picanto with the 1.25 engine, to 2020 (72,200; the 1.0 reads right), the Mitsubishi Outlander of 2013 to 2016 (23,100), the Honda
      Jazz of 2015 to 2019 (9,500) and the Volkswagen Polo of 2018 to 2022 (2,200);
-   - too high: the Ford Focus of 2011 to 2018 (20,400) and the Kia Ceed and XCeed of 2018 to 2022 (6,000).
+   - too high: the Ford Focus of 2011 to 2018 (20,400), the Kia Ceed and XCeed of 2018 to 2022 (6,000) and the first Peugeot 2008 (4,200; its type codes begin with CU, those of the second one do not).
    Nothing else has a factor by its name but these, the off-roaders and the electric cars above: a table by model was weighed and turned down */
 const LINE_HOLD = [
   {re: /COROLLA|קורולה/i, not: /CROSS|קרוס|\bGR\b/i, from: 2018, k: 0.86, to: 3, years: {2018: 0.93}},
@@ -4918,6 +4918,7 @@ const LINE_HOLD = [
   {re: /^POLO\b/i, not: /GTI/i, from: 2018, till: 2022, k: 1.1, to: 3, years: {2021: 1.07, 2022: 1.04}},
   {re: /^FOCUS\b/i, from: 2011, till: 2018, k: 0.79, to: 3, years: {2011: 0.93, 2012: 0.85}},
   {re: /^X?CEED\b/i, from: 2018, till: 2022, k: 0.86, to: 3, years: {2018: 0.93, 2022: 0.93}},
+  {re: /^2008 CU/i, k: 0.84, to: 3},
 ];
 const lineHold = (mk, name, year, a, is) => { const h = LINE_HOLD.find(x => x.re.test(name) && (!x.mk || x.mk.test(mk)) && !(x.not && x.not.test(name)) && !(year < x.from || year > x.till) && !(x.hp && !(is.hp >= x.hp)) && !(x.auto && !is.auto) && !(is.plug && x.plug === false) && !(is.suv && x.suv === false)); return h ? Math.pow(h.years && h.years[year] || h.k, Math.min(1, a / h.to)) : 1; };
 /* The normal mileage range for a car's age in years (a: at the km reading), set against used-car prices: about 19,500 km a
