@@ -16,7 +16,7 @@ for (const c of CODES) for (let o = 0; ; o += 32000) {
   if (r.length < 32000) break; }
 const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(", ");
 log(`${cars} private and commercial cars of the four makes on the road, ${unknown} without a row in the catalogue, ${calls} questions`);
-for (const [k, e] of Object.entries(E).sort((a, b) => b[1].n - a[1].n)) log(`${k}: ${e.n} | hp ${top(e.hp, 5)} | ${Object.keys(e.y).sort()[0]}-${Object.keys(e.y).sort().pop()}, 2017-2025 ${Object.entries(e.y).reduce((s, [y, n]) => s + (y >= 2017 && y <= 2025 ? n : 0), 0)} | ${top(e.t, 3)} | ${top(e.m, 6)}`);
+for (const [k, e] of Object.entries(E).filter(([, e]) => e.n >= 5).sort((a, b) => b[1].n - a[1].n)) log(`${k}: ${e.n} | hp ${top(e.hp, 5)} | ${Object.keys(e.y).sort()[0]}-${Object.keys(e.y).sort().pop()}, 2017-2025 ${Object.entries(e.y).reduce((s, [y, n]) => s + (y >= 2017 && y <= 2025 ? n : 0), 0)} | ${top(e.t, 3)} | ${top(e.m, 6)}`);
 for (const [k, n] of Object.entries(B).sort()) log(`LIST ${k}: ${n}`);
 log(`LIST models, code and power of the list, 2017-2025: ${top(BM, 14)}`); log(`LIST code of the list with another power: ${top(BX, 14)}`);
 fs.mkdirSync("out", {recursive: true}); fs.writeFileSync("out/puretech.json", JSON.stringify(E));
