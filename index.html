@@ -5659,9 +5659,9 @@ const SERVICE_RULES = [
   {re:/טויוטה/, only:SV_HALF, km:10000, months:6, src:"אתר טויוטה ישראל", url:"https://www.toyota.co.il/servicebooking"},
   {re:/סקודה|סיאט|פולקסווגן|פולקסוואגן|אאודי|קופרה|SKODA|SEAT|VOLKSWAGEN|AUDI|CUPRA/i, km:15000, months:12, src:"צ׳מפיון מוטורס (רכבי נוסעים)"},
   {re:/דאצ.?יה|DACIA/i, on:D => !D.pubUse && svEngine(D, ["petrol", "diesel"]), km:20000, months:12, src:"אתר דאצ׳יה ישראל", url:"https://www.dacia.co.il/about-dacia/faq.html"},   // taxis and driving schools are told another interval there
-  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["petrol"], [1197]), km:20000, months:12, src:"auto.co.il, מדריך לקשקאי יד שנייה", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי אתר הרכב auto.co.il"},
-  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["diesel"], [1461, 1598]), km:30000, months:12, src:"auto.co.il, מדריך לקשקאי יד שנייה", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי אתר הרכב auto.co.il"},
-  {re:/סוזוקי/, only:/ויטא?רה|VITARA/i, except:/גרא?נד|GRAND/i, on:D => svEngine(D, ["petrol"], [1586]), km:20000, months:12, src:"autocom, ויטארה 2016-17", url:"https://www.autocom.co.il/%D7%A1%D7%95%D7%96%D7%95%D7%A7%D7%99-%D7%95%D7%99%D7%98%D7%90%D7%A8%D7%94-4x4-2016-17%E2%80%8F/", by:"לפי אתר הרכב autocom"},
+  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["petrol"], [1197]), km:20000, months:12, src:"מדריך לקשקאי יד שנייה, באתר רכב", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי פרסום באתר רכב"},
+  {re:/ניסאן/, only:/קשקאי|QASHQAI/i, on:D => svEngine(D, ["diesel"], [1461, 1598]), km:30000, months:12, src:"מדריך לקשקאי יד שנייה, באתר רכב", url:"https://www.auto.co.il/articles/test-drives/pre-owned-auto/132428/", by:"לפי פרסום באתר רכב"},
+  {re:/סוזוקי/, only:/ויטא?רה|VITARA/i, except:/גרא?נד|GRAND/i, on:D => svEngine(D, ["petrol"], [1586]), km:20000, months:12, src:"כתבה על הוויטארה 2016-17, באתר רכב", url:"https://www.autocom.co.il/%D7%A1%D7%95%D7%96%D7%95%D7%A7%D7%99-%D7%95%D7%99%D7%98%D7%90%D7%A8%D7%94-4x4-2016-17%E2%80%8F/", by:"לפי פרסום באתר רכב"},
 ];
 const isCommercial = D => /משא|מסחרי|אוטובוס|מונית|טנדר/.test(String(D.v.sug_rechev_nm || "")) && !/פרטי/.test(String(D.v.sug_rechev_nm || ""))
   || /TRANSPORTER|CADDY|CRAFTER|AMAROK|טרנספורטר|קאדי|קראפטר|אמארוק/i.test([D.v.kinuy_mishari, D.v.degem_nm].join(" "));
