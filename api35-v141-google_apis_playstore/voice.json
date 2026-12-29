@@ -1,0 +1,929 @@
+{
+ "label": "api35-v141-google_apis_playstore",
+ "steps": [
+  [
+   "phone",
+   "15 sdk_gphone64_x86_64 sdk_gphone64_x86_64-user"
+  ],
+  [
+   "talkback",
+   "versionCode=60138361 minSdk=26 targetSdk=35 versionName=15.0.0.639625893"
+  ],
+  [
+   "settings screen",
+   "Starting: Intent { cmp=com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity } Status: ok LaunchState: COLD Activity: com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity TotalTime: 4147 WaitTime: 4158 Complete"
+  ],
+  [
+   "settings, first screen",
+   "TalkBack settings ◦ Navigate up ◦ New features in TalkBack ◦ Audio ◦ Text-to-speech settings ◦ Verbosity ◦ Sound and vibration ◦ Controls ◦ Customize focus ◦ Customize gestures ◦ Customize menus ◦ Cover proximity sensor to stop speech"
+  ],
+  [
+   "developer settings",
+   "Developer settings ◦ Navigate up ◦ Version Code ◦ Version 15.0.0.639625893 (60138361) ◦ Diagnosis mode ◦ Display speech output ◦ Handle gestures in TalkBack ◦ Echo recognized speech ◦ Enable performance statistics ◦ Explore by touch ◦ Enable node tree debugging ◦ Enable debug log overlay ◦ Log output level ◦ ERROR"
+  ],
+  [
+   "not found /^(OK|Turn on|Continue|Allow)$/i",
+   "Developer settings ◦ Navigate up ◦ Version Code ◦ Version 15.0.0.639625893 (60138361) ◦ Diagnosis mode ◦ Display speech output ◦ Handle gestures in TalkBack ◦ Echo recognized speech ◦ Enable performance statistics ◦ Explore by touch ◦ Enable node tree debugging ◦ Enable debug log overlay ◦ Log output level ◦ ERROR"
+  ],
+  [
+   "installed",
+   "Performing Streamed Install Success"
+  ],
+  [
+   "version",
+   "1.41.0"
+  ],
+  [
+   "switched on",
+   "TalkBack חס ◦ לוחית"
+  ],
+  [
+   "moved by the finger",
+   "yes"
+  ],
+  [
+   "the app in front",
+   ""
+  ],
+  [
+   "1 the field: found after 4 swipes",
+   "דילוג לתוכן הראשי → לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית [on a «לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית»] → הגדרות ועזרה [on button «הגדרות ועזרה»] → Edit box, 76-543-21 מספר רישו'"
+  ],
+  [
+   "1 a double tap on the field",
+   "ד מספר רישו' 76-543-21 Edit box,"
+  ],
+  [
+   "1 typed",
+   "4"
+  ],
+  [
+   "1 the keyboard put away",
+   "true"
+  ],
+  [
+   "1 the button: found after 2 swipes",
+   "keyboard hidden → חיפוש"
+  ],
+  [
+   "1 while it checks, said by itself",
+   "Double-tap to activate ◦ בדיקת רכב לפי מספר רישוי | לוחית ◦ COROLLA טויוטה ◦ heading 2 [on h2 «טויוטה COROLLA»]"
+  ],
+  [
+   "1 the car is on the screen",
+   "yes"
+  ],
+  [
+   "1 the car opens, said by itself",
+   " [on h2 «טויוטה COROLLA»]"
+  ],
+  [
+   "1 the page's focus",
+   "car | טויוטה COROLLA"
+  ],
+  [
+   "3 the button: found after 2 swipes back",
+   "menu pop up button [on button «עוד פעולות»] → toggle button ◦ ..]+ -- .....---- ו Using Speech Recognition and Synthesis from Google [on button «שמירה ברכבים שלי»]"
+  ],
+  [
+   "3 a double tap on it",
+   "=... וו — הווהה Using Speech Recognition and Synthesis from Google ◦ נשמר ברכבים שלי ◦ =... וו — הווהה Using Speech Recognition and Synthesis from Google"
+  ],
+  [
+   "3 kept",
+   "1"
+  ],
+  [
+   "4 the button: found after 6 swipes back",
+   "(silence) → button [on button «2 התראות , 2 פריטים דורשים פעולה»] → הרכבים שלי [on button «הרכבים שלי»] → Current page, [on button «חיפוש»] → המידע נשלף מנתוני משרד התחבורה .data.gov.il-a לוחית אינה קשורה למשרד התחבורה, והמידע אינו מחליף נסח רישום רשמי או בדיקה במכון מורשה. → שיתוף [on button «שיתוף»]"
+  ],
+  [
+   "4 a double tap on it",
+   "button [on section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»]"
+  ],
+  [
+   "4 in front",
+   "topResumedActivity=ActivityRecord{98f1d67 u0 com.android.intentresolver/.ChooserActivityLauncher t9}"
+  ],
+  [
+   "4 an app of the window: found after 9 swipes",
+   " [on span «»] →  [on section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»] →  [on button «2 התראות , 2 פריטים דורשים פעולה»] →  [on p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»] →  [on p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»] →  [on p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»] →  [on button «חיפוש»] → Double-tap to activate, Double-tap and hold to long press [on section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»] → Drive, Column 2 [on section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»]"
+  ],
+  [
+   "4 back on the car",
+   "לוחית ◦ בדיקת רכב לפי מספר רישוי | לוחית"
+  ],
+  [
+   "4 the page's focus",
+   "car | שיתוף"
+  ],
+  [
+   "5 the button: found after 9 swipes",
+   "דילוג לתוכן הראשי → noarn [on button «חזרה»] → 4 → שיתוף הדוח [on button «שיתוף הדוח»] → On, [on button «נשמר ברכבים שלי»] → collapsed, [on button «עוד פעולות»] →  [on h2 «טויוטה COROLLA»] → SUN : לבן [on p «SUN · לבן»] → השוואה [on button «השוואה»]"
+  ],
+  [
+   "5 the window opens",
+   "button ◦ Editing, search text field, OW או מספר רישוי DAT או מספר רישוי DAT ◦ Editing, search text field, OW או מספר רישוי DAT מספר רישוי IN DAT ◦ הוספת רכב 2 להשוואה [on input «דגם או מספר רישוי»]"
+  ],
+  [
+   "5 the field of the window",
+   "the reader stands in it from the moment the window opens"
+  ],
+  [
+   "5 typed",
+   "ב [on input «דגם או מספר רישוי»]"
+  ],
+  [
+   "5 entered",
+   "מחפשים.. ◦ בדיקת רכב לפי מספר רישוי | לוחית ◦ Webview ◦ keyboard hidden"
+  ],
+  [
+   "5 the page's focus",
+   "sub | דילוג לתוכן הראשי לוחית בדיקת רכב לפי מספר רישוי בית בדיקת ר"
+  ],
+  [
+   "5 on through the comparison",
+   "דילוג לתוכן הראשי → noarn [on button «חזרה»] → השוואת רכבים [on b «השוואת רכבים»] → הוספה [on button «הוספה»] → Off, [on button «רק הבדלים»] → Off, [on button «תצוגה לרוחב»] → שיתוף קישור להשוואה [on button «שיתוף קישור להשוואה»] → שמירת השוואה [on button «שמירת השוואה»] → PDF [on button «PDF»] → 4 → הסרה מההשוואה [on button «הסרה מההשוואה»] → COROLLA טויוטה [on bdi «טויוטה COROLLA»] → 2019 -SUN: לבן [on span «SUN»] → 3 → הסרה מההשוואה [on button «הסרה מההשוואה»] → CX-5 מאזדה [on bdi «מאזדה CX-5»] → 2020 -SUN: אדום [on span «SUN»] → collapsed, [on button «מנוע וגרירה 2 שורות»] → collapsed, [on button «מרכב ובטיחות 2 שורות»] → collapsed, [on button «אמינות 2 שורות»] → collapsed, [on button «הרכב הספציפי 6 שורות»] → ברכבים שלי [on div «ברכבים שלי»] → On, [on button «נשמר ✓»] → Off, [on button «שמירה»] → מודגש עם נקודה = הערך העדיף בשורה. [on p «מודגש עם נקודה = הערך העדיף בשורה.»] → Current page, [on button «חיפוש»] → הרכבים שלי [on button «הרכבים שלי»] → התראות, 2 פריטים דורשים פעולה [on button «2 התראות , 2 פריטים דורשים פעולה»] → No next Default [on button «2 התראות , 2 פריטים דורשים פעולה»] → בדיקת רכב לפי מספר רישוי | לוחית → דילוג לתוכן הראשי → noarn [on button «חזרה»] → השוואת רכבים [on b «השוואת רכבים»] → הוספה [on button «הוספה»]"
+  ],
+  [
+   "2 the car",
+   "COROLLA טויוטה ◦ heading 2 [on h2 «טויוטה COROLLA»]"
+  ],
+  [
+   "2 the recall: found after 4 swipes",
+   "SUN : לבן [on p «SUN · לבן»] → השוואה [on button «השוואה»] → עובדות עיקריות [on span «בנזין»] → לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. [on button «לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש»]"
+  ],
+  [
+   "2 a double tap on it",
+   "לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ◦ COROLLA טויוטה ◦ heading 2 [on tab «ריקולים 1»]"
+  ],
+  [
+   "2 the page's focus",
+   "car | טויוטה COROLLA"
+  ],
+  [
+   "2 what is wrong: found after 11 swipes",
+   "SUN : לבן [on p «SUN · לבן»] → השוואה [on button «השוואה»] → עובדות עיקריות [on span «בנזין»] → לרכב יש ריקול פתוח [on b «לרכב יש ריקול פתוח»] → לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. [on span «לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש»] → סקירה [on tab «סקירה»] → selected, [on tab «ריקולים 1»] → קנייה [on tab «קנייה»] → מפרט [on tab «מפרט»] → expanded, [on h2 «ריקולים פתוחים לרכב הזה»] → כרית האוויר עלולה שלא להיפתח [on b «כרית האוויר עלולה שלא להיפתח»]"
+  ],
+  [
+   "2 what to do: found after 7 swipes",
+   "בטיחותי [on bdi «בטיחותי»] → Middle dot → נפתח ב-02/11/2025 [on bdi «נפתח ב-02/11/2025»] → Middle dot → מספר 99901 [on bdi «מספר 99901»] → מערכתכריות אוויר [on div «מערכתכריות אוויר»] → התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. תוקן כבר ועדיין מופיע כאן? משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם. [on p «התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ריקול שלא תוקן עלול »]"
+  ]
+ ],
+ "heard": [
+  [
+   "switched on",
+   [
+    "TalkBack חס",
+    "לוחית"
+   ],
+   ""
+  ],
+  [
+   "the app in front",
+   [],
+   ""
+  ],
+  [
+   "1 the field 1",
+   [
+    "דילוג לתוכן הראשי"
+   ],
+   ""
+  ],
+  [
+   "1 the field 2",
+   [
+    "לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית"
+   ],
+   "a «לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית»"
+  ],
+  [
+   "1 the field 3",
+   [
+    "הגדרות ועזרה"
+   ],
+   "button «הגדרות ועזרה»"
+  ],
+  [
+   "1 the field 4",
+   [
+    "Edit box, 76-543-21 מספר רישו'"
+   ],
+   ""
+  ],
+  [
+   "1 a double tap on the field",
+   [
+    "ד מספר רישו' 76-543-21 Edit box,"
+   ],
+   ""
+  ],
+  [
+   "1 typed",
+   [
+    "4"
+   ],
+   ""
+  ],
+  [
+   "1 the button 1",
+   [
+    "keyboard hidden"
+   ],
+   ""
+  ],
+  [
+   "1 the button 1 again",
+   [
+    "button"
+   ],
+   ""
+  ],
+  [
+   "1 the button 2",
+   [
+    "חיפוש"
+   ],
+   ""
+  ],
+  [
+   "1 while it checks",
+   [
+    "Double-tap to activate",
+    "בדיקת רכב לפי מספר רישוי | לוחית",
+    "COROLLA טויוטה",
+    "heading 2"
+   ],
+   "h2 «טויוטה COROLLA»"
+  ],
+  [
+   "1 the car opens",
+   [],
+   "h2 «טויוטה COROLLA»"
+  ],
+  [
+   "3 the button 1",
+   [
+    "menu pop up button"
+   ],
+   "button «עוד פעולות»"
+  ],
+  [
+   "3 the button 2",
+   [
+    "toggle button",
+    "..]+ -- .....---- ו Using Speech Recognition and Synthesis from Google"
+   ],
+   "button «שמירה ברכבים שלי»"
+  ],
+  [
+   "3 a double tap on it",
+   [
+    "=... וו — הווהה Using Speech Recognition and Synthesis from Google",
+    "נשמר ברכבים שלי",
+    "=... וו — הווהה Using Speech Recognition and Synthesis from Google"
+   ],
+   ""
+  ],
+  [
+   "4 the button 1",
+   [],
+   ""
+  ],
+  [
+   "4 the button 1 again",
+   [],
+   ""
+  ],
+  [
+   "4 the button 2",
+   [
+    "button"
+   ],
+   "button «2 התראות , 2 פריטים דורשים פעולה»"
+  ],
+  [
+   "4 the button 3",
+   [
+    "הרכבים שלי"
+   ],
+   "button «הרכבים שלי»"
+  ],
+  [
+   "4 the button 4",
+   [
+    "Current page,"
+   ],
+   "button «חיפוש»"
+  ],
+  [
+   "4 the button 5",
+   [
+    "המידע נשלף מנתוני משרד התחבורה .data.gov.il-a לוחית אינה קשורה למשרד התחבורה, והמידע אינו מחליף נסח רישום רשמי או בדיקה במכון מורשה."
+   ],
+   ""
+  ],
+  [
+   "4 the button 5 again",
+   [
+    "המידע נשלף מנתוני משרד התחבורה .data.gov.il-a לוחית אינה קשורה למשרד התחבורה, והמידע אינו מחליף נסח רישום רשמי או בדיקה במכון מורשה."
+   ],
+   ""
+  ],
+  [
+   "4 the button 6",
+   [
+    "שיתוף"
+   ],
+   "button «שיתוף»"
+  ],
+  [
+   "4 a double tap on it",
+   [
+    "button"
+   ],
+   "section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»"
+  ],
+  [
+   "4 an app of the window 1",
+   [],
+   "span «»"
+  ],
+  [
+   "4 an app of the window 2",
+   [],
+   "section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»"
+  ],
+  [
+   "4 an app of the window 3",
+   [],
+   "button «2 התראות , 2 פריטים דורשים פעולה»"
+  ],
+  [
+   "4 an app of the window 4",
+   [],
+   "p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»"
+  ],
+  [
+   "4 an app of the window 5",
+   [],
+   "p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»"
+  ],
+  [
+   "4 an app of the window 6",
+   [],
+   "p «המידע נשלף מנתוני משרד התחבורה ב-data.gov.il. לוחית אינה קשורה למשרד ה»"
+  ],
+  [
+   "4 an app of the window 7",
+   [],
+   "button «חיפוש»"
+  ],
+  [
+   "4 an app of the window 8",
+   [
+    "Double-tap to activate, Double-tap and hold to long press"
+   ],
+   "section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»"
+  ],
+  [
+   "4 an app of the window 9",
+   [
+    "Drive, Column 2"
+   ],
+   "section «שולחים למישהו שמתלבט איתכם? תמונה אחת עם מה שחשוב, וקישור לדוח. שיתוף»"
+  ],
+  [
+   "4 back on the car",
+   [
+    "לוחית",
+    "בדיקת רכב לפי מספר רישוי | לוחית"
+   ],
+   ""
+  ],
+  [
+   "5 the button 1",
+   [
+    "דילוג לתוכן הראשי"
+   ],
+   ""
+  ],
+  [
+   "5 the button 1 again",
+   [
+    "link"
+   ],
+   ""
+  ],
+  [
+   "5 the button 2",
+   [
+    "noarn"
+   ],
+   "button «חזרה»"
+  ],
+  [
+   "5 the button 3",
+   [
+    "4"
+   ],
+   ""
+  ],
+  [
+   "5 the button 3 again",
+   [],
+   ""
+  ],
+  [
+   "5 the button 4",
+   [
+    "שיתוף הדוח"
+   ],
+   "button «שיתוף הדוח»"
+  ],
+  [
+   "5 the button 5",
+   [
+    "On,"
+   ],
+   "button «נשמר ברכבים שלי»"
+  ],
+  [
+   "5 the button 6",
+   [
+    "collapsed,"
+   ],
+   "button «עוד פעולות»"
+  ],
+  [
+   "5 the button 7",
+   [],
+   "h2 «טויוטה COROLLA»"
+  ],
+  [
+   "5 the button 8",
+   [
+    "SUN : לבן"
+   ],
+   "p «SUN · לבן»"
+  ],
+  [
+   "5 the button 9",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "5 the window opens",
+   [
+    "button",
+    "Editing, search text field, OW או מספר רישוי DAT או מספר רישוי DAT",
+    "Editing, search text field, OW או מספר רישוי DAT מספר רישוי IN DAT",
+    "הוספת רכב 2 להשוואה"
+   ],
+   "input «דגם או מספר רישוי»"
+  ],
+  [
+   "5 in the field",
+   [
+    "לוחית"
+   ],
+   "input «דגם או מספר רישוי»"
+  ],
+  [
+   "5 typed",
+   [
+    "ב"
+   ],
+   "input «דגם או מספר רישוי»"
+  ],
+  [
+   "5 entered",
+   [
+    "מחפשים..",
+    "בדיקת רכב לפי מספר רישוי | לוחית",
+    "Webview",
+    "keyboard hidden"
+   ],
+   ""
+  ],
+  [
+   "5 on 1",
+   [
+    "דילוג לתוכן הראשי"
+   ],
+   ""
+  ],
+  [
+   "5 on 2",
+   [
+    "noarn"
+   ],
+   "button «חזרה»"
+  ],
+  [
+   "5 on 3",
+   [
+    "השוואת רכבים"
+   ],
+   "b «השוואת רכבים»"
+  ],
+  [
+   "5 on 4",
+   [
+    "הוספה"
+   ],
+   "button «הוספה»"
+  ],
+  [
+   "5 on 5",
+   [
+    "Off,"
+   ],
+   "button «רק הבדלים»"
+  ],
+  [
+   "5 on 6",
+   [
+    "Off,"
+   ],
+   "button «תצוגה לרוחב»"
+  ],
+  [
+   "5 on 7",
+   [
+    "שיתוף קישור להשוואה"
+   ],
+   "button «שיתוף קישור להשוואה»"
+  ],
+  [
+   "5 on 8",
+   [
+    "שמירת השוואה"
+   ],
+   "button «שמירת השוואה»"
+  ],
+  [
+   "5 on 9",
+   [
+    "PDF"
+   ],
+   "button «PDF»"
+  ],
+  [
+   "5 on 10",
+   [
+    "4"
+   ],
+   ""
+  ],
+  [
+   "5 on 11",
+   [
+    "הסרה מההשוואה"
+   ],
+   "button «הסרה מההשוואה»"
+  ],
+  [
+   "5 on 12",
+   [
+    "COROLLA טויוטה"
+   ],
+   "bdi «טויוטה COROLLA»"
+  ],
+  [
+   "5 on 13",
+   [
+    "2019 -SUN: לבן"
+   ],
+   "span «SUN»"
+  ],
+  [
+   "5 on 14",
+   [
+    "3"
+   ],
+   ""
+  ],
+  [
+   "5 on 15",
+   [
+    "הסרה מההשוואה"
+   ],
+   "button «הסרה מההשוואה»"
+  ],
+  [
+   "5 on 16",
+   [
+    "CX-5 מאזדה"
+   ],
+   "bdi «מאזדה CX-5»"
+  ],
+  [
+   "5 on 17",
+   [
+    "2020 -SUN: אדום"
+   ],
+   "span «SUN»"
+  ],
+  [
+   "5 on 18",
+   [
+    "collapsed,"
+   ],
+   "button «מנוע וגרירה 2 שורות»"
+  ],
+  [
+   "5 on 19",
+   [
+    "collapsed,"
+   ],
+   "button «מרכב ובטיחות 2 שורות»"
+  ],
+  [
+   "5 on 20",
+   [
+    "collapsed,"
+   ],
+   "button «אמינות 2 שורות»"
+  ],
+  [
+   "5 on 21",
+   [
+    "collapsed,"
+   ],
+   "button «הרכב הספציפי 6 שורות»"
+  ],
+  [
+   "5 on 22",
+   [
+    "ברכבים שלי"
+   ],
+   "div «ברכבים שלי»"
+  ],
+  [
+   "5 on 23",
+   [
+    "On,"
+   ],
+   "button «נשמר ✓»"
+  ],
+  [
+   "5 on 24",
+   [
+    "Off,"
+   ],
+   "button «שמירה»"
+  ],
+  [
+   "5 on 25",
+   [
+    "מודגש עם נקודה = הערך העדיף בשורה."
+   ],
+   "p «מודגש עם נקודה = הערך העדיף בשורה.»"
+  ],
+  [
+   "5 on 26",
+   [
+    "Current page,"
+   ],
+   "button «חיפוש»"
+  ],
+  [
+   "5 on 27",
+   [
+    "הרכבים שלי"
+   ],
+   "button «הרכבים שלי»"
+  ],
+  [
+   "5 on 28",
+   [
+    "התראות, 2 פריטים דורשים פעולה"
+   ],
+   "button «2 התראות , 2 פריטים דורשים פעולה»"
+  ],
+  [
+   "5 on 29",
+   [
+    "No next Default"
+   ],
+   "button «2 התראות , 2 פריטים דורשים פעולה»"
+  ],
+  [
+   "5 on 30",
+   [
+    "בדיקת רכב לפי מספר רישוי | לוחית"
+   ],
+   ""
+  ],
+  [
+   "5 on 31",
+   [
+    "דילוג לתוכן הראשי"
+   ],
+   ""
+  ],
+  [
+   "5 on 32",
+   [
+    "noarn"
+   ],
+   "button «חזרה»"
+  ],
+  [
+   "5 on 33",
+   [
+    "השוואת רכבים"
+   ],
+   "b «השוואת רכבים»"
+  ],
+  [
+   "5 on 34",
+   [
+    "הוספה"
+   ],
+   "button «הוספה»"
+  ],
+  [
+   "2 the app again",
+   [
+    "בדיקת רכב לפי מספר רישוי | לוחית"
+   ],
+   ""
+  ],
+  [
+   "2 the car",
+   [
+    "COROLLA טויוטה",
+    "heading 2"
+   ],
+   "h2 «טויוטה COROLLA»"
+  ],
+  [
+   "2 the recall 1",
+   [
+    "SUN : לבן"
+   ],
+   "p «SUN · לבן»"
+  ],
+  [
+   "2 the recall 2",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "2 the recall 3",
+   [
+    "עובדות עיקריות"
+   ],
+   "span «בנזין»"
+  ],
+  [
+   "2 the recall 4",
+   [
+    "לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב."
+   ],
+   "button «לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש»"
+  ],
+  [
+   "2 a double tap on it",
+   [
+    "לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב.",
+    "COROLLA טויוטה",
+    "heading 2"
+   ],
+   "tab «ריקולים 1»"
+  ],
+  [
+   "2 what is wrong 1",
+   [
+    "SUN : לבן"
+   ],
+   "p «SUN · לבן»"
+  ],
+  [
+   "2 what is wrong 2",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "2 what is wrong 3",
+   [
+    "עובדות עיקריות"
+   ],
+   "span «בנזין»"
+  ],
+  [
+   "2 what is wrong 4",
+   [
+    "לרכב יש ריקול פתוח"
+   ],
+   "b «לרכב יש ריקול פתוח»"
+  ],
+  [
+   "2 what is wrong 5",
+   [
+    "לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב."
+   ],
+   "span «לרכב יש ריקול פתוח לפי משרד התחבורה. ריקול שלא תוקן עלול לעכב את חידוש»"
+  ],
+  [
+   "2 what is wrong 6",
+   [
+    "סקירה"
+   ],
+   "tab «סקירה»"
+  ],
+  [
+   "2 what is wrong 7",
+   [
+    "selected,"
+   ],
+   "tab «ריקולים 1»"
+  ],
+  [
+   "2 what is wrong 8",
+   [
+    "קנייה"
+   ],
+   "tab «קנייה»"
+  ],
+  [
+   "2 what is wrong 9",
+   [
+    "מפרט"
+   ],
+   "tab «מפרט»"
+  ],
+  [
+   "2 what is wrong 10",
+   [
+    "expanded,"
+   ],
+   "h2 «ריקולים פתוחים לרכב הזה»"
+  ],
+  [
+   "2 what is wrong 11",
+   [
+    "כרית האוויר עלולה שלא להיפתח"
+   ],
+   "b «כרית האוויר עלולה שלא להיפתח»"
+  ],
+  [
+   "2 what to do 1",
+   [
+    "בטיחותי"
+   ],
+   "bdi «בטיחותי»"
+  ],
+  [
+   "2 what to do 2",
+   [
+    "Middle dot"
+   ],
+   ""
+  ],
+  [
+   "2 what to do 3",
+   [
+    "נפתח ב-02/11/2025"
+   ],
+   "bdi «נפתח ב-02/11/2025»"
+  ],
+  [
+   "2 what to do 4",
+   [
+    "Middle dot"
+   ],
+   ""
+  ],
+  [
+   "2 what to do 5",
+   [
+    "מספר 99901"
+   ],
+   "bdi «מספר 99901»"
+  ],
+  [
+   "2 what to do 6",
+   [
+    "מערכתכריות אוויר"
+   ],
+   "div «מערכתכריות אוויר»"
+  ],
+  [
+   "2 what to do 7",
+   [
+    "התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ריקול שלא תוקן עלול לעכב את חידוש הרישיון. תוקן כבר ועדיין מופיע כאן? משרד התחבורה מתעדכן באיחור, ואתר היבואן עשוי להראות שאין ריקול. כדאי לבקש מהיבואן לוודא שהתיקון דווח למשרד, כי חידוש הרישיון נשען על הרשומה שם."
+   ],
+   "p «התיקון ניתן בדרך כלל ללא עלות אצל היבואן של הרכב. ריקול שלא תוקן עלול »"
+  ]
+ ]
+}

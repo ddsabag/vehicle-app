@@ -1,0 +1,1003 @@
+{
+ "label": "api35-new-google_apis_playstore",
+ "steps": [
+  [
+   "phone",
+   "15 sdk_gphone64_x86_64 sdk_gphone64_x86_64-user"
+  ],
+  [
+   "talkback",
+   "versionCode=60138361 minSdk=26 targetSdk=35 versionName=15.0.0.639625893"
+  ],
+  [
+   "settings screen",
+   "Starting: Intent { cmp=com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity } Status: ok LaunchState: COLD Activity: com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity TotalTime: 5741 WaitTime: 5902 Complete"
+  ],
+  [
+   "settings, first screen",
+   "TalkBack settings ◦ Navigate up ◦ New features in TalkBack ◦ Audio ◦ Text-to-speech settings ◦ Verbosity ◦ Sound and vibration ◦ Controls ◦ Customize focus ◦ Customize gestures ◦ Customize menus ◦ Cover proximity sensor to stop speech ◦ Braille"
+  ],
+  [
+   "developer settings",
+   "Developer settings ◦ Navigate up ◦ Version Code ◦ Version 15.0.0.639625893 (60138361) ◦ Diagnosis mode ◦ Display speech output ◦ Handle gestures in TalkBack ◦ Echo recognized speech ◦ Enable performance statistics ◦ Explore by touch ◦ Enable node tree debugging ◦ Enable debug log overlay ◦ Log output level ◦ ERROR"
+  ],
+  [
+   "not found /^(OK|Turn on|Continue|Allow)$/i",
+   "Developer settings ◦ Navigate up ◦ Version Code ◦ Version 15.0.0.639625893 (60138361) ◦ Diagnosis mode ◦ Display speech output ◦ Handle gestures in TalkBack ◦ Echo recognized speech ◦ Enable performance statistics ◦ Explore by touch ◦ Enable node tree debugging ◦ Enable debug log overlay ◦ Log output level ◦ ERROR"
+  ],
+  [
+   "installed",
+   "Performing Streamed Install Success"
+  ],
+  [
+   "version",
+   "1.42.0"
+  ],
+  [
+   "switched on",
+   ""
+  ],
+  [
+   "moved by the finger",
+   "yes"
+  ],
+  [
+   "the app in front",
+   "Webview [on button «הרכבים שלי»]"
+  ],
+  [
+   "1 the field: found after 5 swipes",
+   "(silence) → לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית → הגדרות ועזרה → מספר רישוי אחד, הנתונים של משרד התחבורה על הרכב → מספר רישוי למשל 76-543-21 Edit box,"
+  ],
+  [
+   "1 a double tap on the field",
+   ""
+  ],
+  [
+   "1 typed",
+   "Showing Number keyboard"
+  ],
+  [
+   "1 the keyboard put away",
+   "true"
+  ],
+  [
+   "1 the button: found after 2 swipes",
+   "keyboard hidden → בדיקה [on button «בדיקה»]"
+  ],
+  [
+   "1 while it checks, said by itself",
+   "EE ה ]אאא וו. ₪. Using Speech Recognition and Synthesis from Google ◦ בודקים במאגרי משרד התחבורהאת 44-444-44 ◦ heading 1 [on h1 «טויוטה COROLLA»]"
+  ],
+  [
+   "1 the car is on the screen",
+   "yes"
+  ],
+  [
+   "1 the car opens, said by itself",
+   " [on h1 «טויוטה COROLLA»]"
+  ],
+  [
+   "1 the page's focus",
+   "car | טויוטה COROLLA"
+  ],
+  [
+   "3 the button: found after 3 swipes back",
+   "graphic ◦ EE ה ]אאא וו. ₪. Using Speech Recognition and Synthesis from Google → collapsed, [on button «עוד פעולות»] → Off, [on button «שמירה ברכבים שלי»]"
+  ],
+  [
+   "3 a double tap on it",
+   "On, ◦ נשמר ברכבים שלי [on button «נשמר ברכבים שלי»]"
+  ],
+  [
+   "3 kept",
+   "1"
+  ],
+  [
+   "4 the button: found after 1 swipes back",
+   "שיתוף הדוח [on button «שיתוף הדוח»]"
+  ],
+  [
+   "4 a double tap on it",
+   " [on h2 «ריקול אחד פתוח, ועוד דבר אחד לברר»]"
+  ],
+  [
+   "4 in front",
+   "topResumedActivity=ActivityRecord{58fe8fe u0 com.android.intentresolver/.ChooserActivityLauncher t9}"
+  ],
+  [
+   "4 an app of the window: found after 8 swipes",
+   "בדקתי את טויוטה 2019 COROLLA באפליקציית לוחית: יד שנייה, לא נרשמו שינויי מבנה, צבע או גפ\"מ. שימו לב: ריקול פתוח אחד, טסט בתוקף רק עד 7. חלק מהנתונים לא נטענו. [on summary «הטסט מתקרב רישיון הרכב בתוקף עד 24/01/2027, בעוד 26 יום בקרוב»] →  [on summary «ק״מ סביר ביחס לשנת הייצור כ-10,100 ק״מ בשנה, לעומת כ-16,400 בממוצע ברכ»] →  [on button «2 התראות , 2 פריטים דורשים פעולה»] →  [on div «עוד על הרכב»] →  [on div «עוד על הרכב»] →  [on div «עוד על הרכב»] →  [on button «חיפוש»] → Bluetooth, Row 4, Column 1 [on summary «ק״מ סביר ביחס לשנת הייצור כ-10,100 ק״מ בשנה, לעומת כ-16,400 בממוצע ברכ»]"
+  ],
+  [
+   "4 back on the car",
+   "לוחית ◦ בדיקת רכב לפי מספר רישוי | לוחית"
+  ],
+  [
+   "4 the page's focus",
+   "car | שיתוף הדוח"
+  ],
+  [
+   "5 the button: found after 9 swipes",
+   "דילוג לתוכן הראשי → noarn [on button «חזרה»] → שיתוף הדוח [on button «שיתוף הדוח»] → On, [on button «נשמר ברכבים שלי»] → collapsed, [on button «עוד פעולות»] → לוחית 44-444-44 → COROLLA טויוטה [on h1 «טויוטה COROLLA»] → ,SUN ,2019 naw לבן, בנזין [on p «שנת 2019, SUN, לבן, בנזין»] → השוואה [on button «השוואה»]"
+  ],
+  [
+   "5 the window opens",
+   "Double-tap to activate ◦ מול איזה רכב או דגם? [on h2 «מול איזה רכב או דגם?»]"
+  ],
+  [
+   "5 the field of the window: found after 6 swipes",
+   "סגירה [on button «סגירה»] → 4 → COROLLA טויוטה [on bdi «טויוטה COROLLA»] → הסרת טויוטה COROLLA [on button «הסרת טויוטה COROLLA»] → DATIN רכב [on button «רכב או דגם»] → search text field, ותקציב, ald דגם, שני דגמים, OW דגם, או מספר רישוי OW או מספר רישוי [on input «שם דגם, שני דגמים, סוג ותקציב, או מספר רישוי»]"
+  ],
+  [
+   "5 typed",
+   "ב [on input «שם דגם, שני דגמים, סוג ותקציב, או מספר רישוי»]"
+  ],
+  [
+   "5 entered",
+   "הבדיקה פועלת.. ◦ השוואה ◦ heading 1 ◦ keyboard hidden [on heading «השוואה»]"
+  ],
+  [
+   "5 the page's focus",
+   "sub | השוואה"
+  ],
+  [
+   "5 on through the comparison",
+   "שיתוף ההשוואה [on button «שיתוף ההשוואה»] → Off, [on button «שמירה של ההשוואה»] → collapsed, [on button «עוד פעולות»] → COROLLA טויוטה [on bdi «טויוטה COROLLA»] → 2019, SUN [on small «2019, SUN»] → הסרת טויוטה COROLLA מההשוואה [on button «הסרת טויוטה COROLLA מההשוואה»] → CX-5 מאזדה [on bdi «מאזדה CX-5»] → 2020, SUN [on small «2020, SUN»] → הסרת מאזדה CX-5 מההשוואה [on button «הסרת מאזדה CX-5 מההשוואה»] → הדוח של טויוטה ,COROLLA לוחית 44-444-44 [on button «הדוח של טויוטה COROLLA, לוחית 44-444-44»] → הדוח של מאזדה ,CX-5 לוחית 111-22-233 [on button «הדוח של מאזדה CX-5, לוחית 111-22-233»] → טויוטה א 1 ו60₪0: [on small «אין הערכת שווי»] → אין הערכת שווי [on small «אין הערכת שווי»] → מאזדה 6-5: [on small «אין הערכת שווי»] → אין הערכת שווי [on small «אין הערכת שווי»] → במה כל רכב עדיף [on h2 «במה כל רכב עדיף»] → COROLLA טויוטה → אין יתרון בולט בנתונים [on p «אין יתרון בולט בנתונים»] → CX-5 מאזדה → יד ראשונה [on li «יד ראשונה»] → חדש יותר [on li «חדש יותר»] → טסט לזמן ארוך יותר [on li «טסט לזמן ארוך יותר»] → מה עלה בבדיקה [on h2 «מה עלה בבדיקה»] → COROLLA טויוטה → ריקול פתוח [on li «ריקול פתוח»] → הטסט מתקרב [on li «הטסט מתקרב»] → CX-5 מאזדה → ייתכן שמגיעה הטבה מהסדר פשרה [on li «ייתכן שמגיעה הטבה מהסדר פשרה»] → הדוח המלא של טויוטה COROLLA [on button «הדוח המלא של טויוטה COROLLA»] → Off, ◦ שמירת הרכב: מאזדה 6-5 [on button «שמירת הרכב: מאזדה CX-5»] → הדוח המלא של מאזדה 6-5 [on button «הדוח המלא של מאזדה CX-5»] → עיקר הנתונים [on h2 «עיקר הנתונים»] → הערך העדיף מודגש [on span «הערך העדיף מודגש»] → נתון [on cell «2»]"
+  ],
+  [
+   "2 the car",
+   "COROLLA טויוטה ◦ heading 1 [on h1 «טויוטה COROLLA»]"
+  ],
+  [
+   "2 the recall: found after 10 swipes",
+   ",SUN ,2019 naw לבן, בנזין [on p «שנת 2019, SUN, לבן, בנזין»] → השוואה [on button «השוואה»] → יד [on button «שנייה, יד»] → שנייה, יד [on button «שנייה, יד»] → ט ס ט מב 1 ק' [on button «68,000, ק״מ בטסט»] → 0, ק\"מ בטסט [on button «68,000, ק״מ בטסט»] → טסט עד [on button «01/2027, טסט עד»] → 7, טסט עד [on button «01/2027, טסט עד»] → selected, [on tab «סקירה»] → ריקולים 1 [on tab «ריקולים 1»]"
+  ],
+  [
+   "2 a double tap on it",
+   "tab ◦ COROLLA טויוטה [on b «כרית האוויר עלולה שלא להיפתח»]"
+  ],
+  [
+   "2 the page's focus",
+   "car | טויוטה COROLLA"
+  ],
+  [
+   "2 what is wrong: found after 14 swipes",
+   ",SUN ,2019 naw לבן, בנזין [on p «שנת 2019, SUN, לבן, בנזין»] → השוואה [on button «השוואה»] → יד [on button «שנייה, יד»] → שנייה, יד [on button «שנייה, יד»] → ט ס ט מב 1 ק' [on button «68,000, ק״מ בטסט»] → 0, ק\"מ בטסט [on button «68,000, ק״מ בטסט»] → טסט עד [on button «01/2027, טסט עד»] → 7, טסט עד [on button «01/2027, טסט עד»] → סקירה [on tab «סקירה»] → selected, [on tab «ריקולים 1»] → קנייה [on tab «קנייה»] → מפרט [on tab «מפרט»] → ריקול פתוח לרכב הזה [on h2 «ריקול פתוח לרכב הזה»] → כרית האוויר עלולה שלא להיפתח [on b «כרית האוויר עלולה שלא להיפתח»]"
+  ],
+  [
+   "2 what to do: found after 7 swipes",
+   "בטיחותי [on bdi «בטיחותי»] → Comma → נפתח ב-02/11/2025 [on bdi «נפתח ב-02/11/2025»] → Comma → מספר 99901 [on bdi «מספר 99901»] → מערכת כריות אוויר [on div «מערכת כריות אוויר»] → ועזת גם קראזת INTO YING TV עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות. [on p «עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן,»]"
+  ]
+ ],
+ "heard": [
+  [
+   "switched on",
+   [],
+   ""
+  ],
+  [
+   "the app in front",
+   [
+    "Webview"
+   ],
+   "button «הרכבים שלי»"
+  ],
+  [
+   "1 the field 1",
+   [],
+   ""
+  ],
+  [
+   "1 the field 2",
+   [
+    "לוחית, בדיקת רכב לפי מספר רישוי, מסך הבית"
+   ],
+   ""
+  ],
+  [
+   "1 the field 3",
+   [
+    "הגדרות ועזרה"
+   ],
+   ""
+  ],
+  [
+   "1 the field 4",
+   [
+    "מספר רישוי אחד, הנתונים של משרד התחבורה על הרכב"
+   ],
+   ""
+  ],
+  [
+   "1 the field 5",
+   [
+    "מספר רישוי למשל 76-543-21 Edit box,"
+   ],
+   ""
+  ],
+  [
+   "1 a double tap on the field",
+   [],
+   ""
+  ],
+  [
+   "1 typed",
+   [
+    "Showing Number keyboard"
+   ],
+   ""
+  ],
+  [
+   "1 the button 1",
+   [
+    "keyboard hidden"
+   ],
+   ""
+  ],
+  [
+   "1 the button 1 again",
+   [
+    "button"
+   ],
+   ""
+  ],
+  [
+   "1 the button 2",
+   [
+    "בדיקה"
+   ],
+   "button «בדיקה»"
+  ],
+  [
+   "1 while it checks",
+   [
+    "EE ה ]אאא וו. ₪. Using Speech Recognition and Synthesis from Google",
+    "בודקים במאגרי משרד התחבורהאת 44-444-44",
+    "heading 1"
+   ],
+   "h1 «טויוטה COROLLA»"
+  ],
+  [
+   "1 the car opens",
+   [],
+   "h1 «טויוטה COROLLA»"
+  ],
+  [
+   "3 the button 1",
+   [
+    "graphic",
+    "EE ה ]אאא וו. ₪. Using Speech Recognition and Synthesis from Google"
+   ],
+   ""
+  ],
+  [
+   "3 the button 1 again",
+   [
+    "EE ה ]אאא וו. ₪. Using Speech Recognition and Synthesis from Google"
+   ],
+   ""
+  ],
+  [
+   "3 the button 2",
+   [
+    "collapsed,"
+   ],
+   "button «עוד פעולות»"
+  ],
+  [
+   "3 the button 3",
+   [
+    "Off,"
+   ],
+   "button «שמירה ברכבים שלי»"
+  ],
+  [
+   "3 a double tap on it",
+   [
+    "On,",
+    "נשמר ברכבים שלי"
+   ],
+   "button «נשמר ברכבים שלי»"
+  ],
+  [
+   "4 the button 1",
+   [
+    "שיתוף הדוח"
+   ],
+   "button «שיתוף הדוח»"
+  ],
+  [
+   "4 a double tap on it",
+   [],
+   "h2 «ריקול אחד פתוח, ועוד דבר אחד לברר»"
+  ],
+  [
+   "4 an app of the window 1",
+   [
+    "בדקתי את טויוטה 2019 COROLLA באפליקציית לוחית: יד שנייה, לא נרשמו שינויי מבנה, צבע או גפ\"מ. שימו לב: ריקול פתוח אחד, טסט בתוקף רק עד 7. חלק מהנתונים לא נטענו."
+   ],
+   "summary «הטסט מתקרב רישיון הרכב בתוקף עד 24/01/2027, בעוד 26 יום בקרוב»"
+  ],
+  [
+   "4 an app of the window 2",
+   [],
+   "summary «ק״מ סביר ביחס לשנת הייצור כ-10,100 ק״מ בשנה, לעומת כ-16,400 בממוצע ברכ»"
+  ],
+  [
+   "4 an app of the window 3",
+   [],
+   "button «2 התראות , 2 פריטים דורשים פעולה»"
+  ],
+  [
+   "4 an app of the window 4",
+   [],
+   "div «עוד על הרכב»"
+  ],
+  [
+   "4 an app of the window 5",
+   [],
+   "div «עוד על הרכב»"
+  ],
+  [
+   "4 an app of the window 6",
+   [],
+   "div «עוד על הרכב»"
+  ],
+  [
+   "4 an app of the window 7",
+   [],
+   "button «חיפוש»"
+  ],
+  [
+   "4 an app of the window 8",
+   [
+    "Bluetooth, Row 4, Column 1"
+   ],
+   "summary «ק״מ סביר ביחס לשנת הייצור כ-10,100 ק״מ בשנה, לעומת כ-16,400 בממוצע ברכ»"
+  ],
+  [
+   "4 back on the car",
+   [
+    "לוחית",
+    "בדיקת רכב לפי מספר רישוי | לוחית"
+   ],
+   ""
+  ],
+  [
+   "5 the button 1",
+   [
+    "דילוג לתוכן הראשי"
+   ],
+   ""
+  ],
+  [
+   "5 the button 1 again",
+   [
+    "link"
+   ],
+   ""
+  ],
+  [
+   "5 the button 2",
+   [
+    "noarn"
+   ],
+   "button «חזרה»"
+  ],
+  [
+   "5 the button 3",
+   [
+    "שיתוף הדוח"
+   ],
+   "button «שיתוף הדוח»"
+  ],
+  [
+   "5 the button 4",
+   [
+    "On,"
+   ],
+   "button «נשמר ברכבים שלי»"
+  ],
+  [
+   "5 the button 5",
+   [
+    "collapsed,"
+   ],
+   "button «עוד פעולות»"
+  ],
+  [
+   "5 the button 6",
+   [
+    "לוחית 44-444-44"
+   ],
+   ""
+  ],
+  [
+   "5 the button 6 again",
+   [
+    "graphic"
+   ],
+   ""
+  ],
+  [
+   "5 the button 7",
+   [
+    "COROLLA טויוטה"
+   ],
+   "h1 «טויוטה COROLLA»"
+  ],
+  [
+   "5 the button 8",
+   [
+    ",SUN ,2019 naw לבן, בנזין"
+   ],
+   "p «שנת 2019, SUN, לבן, בנזין»"
+  ],
+  [
+   "5 the button 9",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "5 the window opens",
+   [
+    "Double-tap to activate",
+    "מול איזה רכב או דגם?"
+   ],
+   "h2 «מול איזה רכב או דגם?»"
+  ],
+  [
+   "5 the field of the window 1",
+   [
+    "סגירה"
+   ],
+   "button «סגירה»"
+  ],
+  [
+   "5 the field of the window 2",
+   [
+    "4"
+   ],
+   ""
+  ],
+  [
+   "5 the field of the window 2 again",
+   [],
+   ""
+  ],
+  [
+   "5 the field of the window 3",
+   [
+    "COROLLA טויוטה"
+   ],
+   "bdi «טויוטה COROLLA»"
+  ],
+  [
+   "5 the field of the window 4",
+   [
+    "הסרת טויוטה COROLLA"
+   ],
+   "button «הסרת טויוטה COROLLA»"
+  ],
+  [
+   "5 the field of the window 5",
+   [
+    "DATIN רכב"
+   ],
+   "button «רכב או דגם»"
+  ],
+  [
+   "5 the field of the window 6",
+   [
+    "search text field, ותקציב, ald דגם, שני דגמים, OW דגם, או מספר רישוי OW או מספר רישוי"
+   ],
+   "input «שם דגם, שני דגמים, סוג ותקציב, או מספר רישוי»"
+  ],
+  [
+   "5 in the field",
+   [
+    "search text field, ותקציב, ald דגם, שני דגמים, OW דגם, או מספר רישוי OW או מספר רישוי"
+   ],
+   "input «שם דגם, שני דגמים, סוג ותקציב, או מספר רישוי»"
+  ],
+  [
+   "5 typed",
+   [
+    "ב"
+   ],
+   "input «שם דגם, שני דגמים, סוג ותקציב, או מספר רישוי»"
+  ],
+  [
+   "5 entered",
+   [
+    "הבדיקה פועלת..",
+    "השוואה",
+    "heading 1",
+    "keyboard hidden"
+   ],
+   "heading «השוואה»"
+  ],
+  [
+   "5 on 1",
+   [
+    "שיתוף ההשוואה"
+   ],
+   "button «שיתוף ההשוואה»"
+  ],
+  [
+   "5 on 2",
+   [
+    "Off,"
+   ],
+   "button «שמירה של ההשוואה»"
+  ],
+  [
+   "5 on 3",
+   [
+    "collapsed,"
+   ],
+   "button «עוד פעולות»"
+  ],
+  [
+   "5 on 4",
+   [
+    "COROLLA טויוטה"
+   ],
+   "bdi «טויוטה COROLLA»"
+  ],
+  [
+   "5 on 5",
+   [
+    "2019, SUN"
+   ],
+   "small «2019, SUN»"
+  ],
+  [
+   "5 on 6",
+   [
+    "הסרת טויוטה COROLLA מההשוואה"
+   ],
+   "button «הסרת טויוטה COROLLA מההשוואה»"
+  ],
+  [
+   "5 on 7",
+   [
+    "CX-5 מאזדה"
+   ],
+   "bdi «מאזדה CX-5»"
+  ],
+  [
+   "5 on 8",
+   [
+    "2020, SUN"
+   ],
+   "small «2020, SUN»"
+  ],
+  [
+   "5 on 9",
+   [
+    "הסרת מאזדה CX-5 מההשוואה"
+   ],
+   "button «הסרת מאזדה CX-5 מההשוואה»"
+  ],
+  [
+   "5 on 10",
+   [
+    "הדוח של טויוטה ,COROLLA לוחית 44-444-44"
+   ],
+   "button «הדוח של טויוטה COROLLA, לוחית 44-444-44»"
+  ],
+  [
+   "5 on 11",
+   [
+    "הדוח של מאזדה ,CX-5 לוחית 111-22-233"
+   ],
+   "button «הדוח של מאזדה CX-5, לוחית 111-22-233»"
+  ],
+  [
+   "5 on 12",
+   [
+    "טויוטה א 1 ו60₪0:"
+   ],
+   "small «אין הערכת שווי»"
+  ],
+  [
+   "5 on 13",
+   [
+    "אין הערכת שווי"
+   ],
+   "small «אין הערכת שווי»"
+  ],
+  [
+   "5 on 14",
+   [
+    "מאזדה 6-5:"
+   ],
+   "small «אין הערכת שווי»"
+  ],
+  [
+   "5 on 15",
+   [
+    "אין הערכת שווי"
+   ],
+   "small «אין הערכת שווי»"
+  ],
+  [
+   "5 on 16",
+   [
+    "במה כל רכב עדיף"
+   ],
+   "h2 «במה כל רכב עדיף»"
+  ],
+  [
+   "5 on 17",
+   [
+    "COROLLA טויוטה"
+   ],
+   ""
+  ],
+  [
+   "5 on 18",
+   [
+    "אין יתרון בולט בנתונים"
+   ],
+   "p «אין יתרון בולט בנתונים»"
+  ],
+  [
+   "5 on 19",
+   [
+    "CX-5 מאזדה"
+   ],
+   ""
+  ],
+  [
+   "5 on 20",
+   [
+    "יד ראשונה"
+   ],
+   "li «יד ראשונה»"
+  ],
+  [
+   "5 on 21",
+   [
+    "חדש יותר"
+   ],
+   "li «חדש יותר»"
+  ],
+  [
+   "5 on 22",
+   [
+    "טסט לזמן ארוך יותר"
+   ],
+   "li «טסט לזמן ארוך יותר»"
+  ],
+  [
+   "5 on 23",
+   [
+    "מה עלה בבדיקה"
+   ],
+   "h2 «מה עלה בבדיקה»"
+  ],
+  [
+   "5 on 24",
+   [
+    "COROLLA טויוטה"
+   ],
+   ""
+  ],
+  [
+   "5 on 25",
+   [
+    "ריקול פתוח"
+   ],
+   "li «ריקול פתוח»"
+  ],
+  [
+   "5 on 26",
+   [
+    "הטסט מתקרב"
+   ],
+   "li «הטסט מתקרב»"
+  ],
+  [
+   "5 on 27",
+   [
+    "CX-5 מאזדה"
+   ],
+   ""
+  ],
+  [
+   "5 on 28",
+   [
+    "ייתכן שמגיעה הטבה מהסדר פשרה"
+   ],
+   "li «ייתכן שמגיעה הטבה מהסדר פשרה»"
+  ],
+  [
+   "5 on 29",
+   [
+    "הדוח המלא של טויוטה COROLLA"
+   ],
+   "button «הדוח המלא של טויוטה COROLLA»"
+  ],
+  [
+   "5 on 30",
+   [
+    "Off,",
+    "שמירת הרכב: מאזדה 6-5"
+   ],
+   "button «שמירת הרכב: מאזדה CX-5»"
+  ],
+  [
+   "5 on 31",
+   [
+    "הדוח המלא של מאזדה 6-5"
+   ],
+   "button «הדוח המלא של מאזדה CX-5»"
+  ],
+  [
+   "5 on 32",
+   [
+    "עיקר הנתונים"
+   ],
+   "h2 «עיקר הנתונים»"
+  ],
+  [
+   "5 on 33",
+   [
+    "הערך העדיף מודגש"
+   ],
+   "span «הערך העדיף מודגש»"
+  ],
+  [
+   "5 on 34",
+   [
+    "נתון"
+   ],
+   "cell «2»"
+  ],
+  [
+   "2 the app again",
+   [
+    "בדיקת רכב לפי מספר רישוי | לוחית"
+   ],
+   "button «הרכבים שלי»"
+  ],
+  [
+   "2 the car",
+   [
+    "COROLLA טויוטה",
+    "heading 1"
+   ],
+   "h1 «טויוטה COROLLA»"
+  ],
+  [
+   "2 the recall 1",
+   [
+    ",SUN ,2019 naw לבן, בנזין"
+   ],
+   "p «שנת 2019, SUN, לבן, בנזין»"
+  ],
+  [
+   "2 the recall 2",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "2 the recall 3",
+   [
+    "יד"
+   ],
+   "button «שנייה, יד»"
+  ],
+  [
+   "2 the recall 4",
+   [
+    "שנייה, יד"
+   ],
+   "button «שנייה, יד»"
+  ],
+  [
+   "2 the recall 5",
+   [
+    "ט ס ט מב 1 ק'"
+   ],
+   "button «68,000, ק״מ בטסט»"
+  ],
+  [
+   "2 the recall 6",
+   [
+    "0, ק\"מ בטסט"
+   ],
+   "button «68,000, ק״מ בטסט»"
+  ],
+  [
+   "2 the recall 7",
+   [
+    "טסט עד"
+   ],
+   "button «01/2027, טסט עד»"
+  ],
+  [
+   "2 the recall 8",
+   [
+    "7, טסט עד"
+   ],
+   "button «01/2027, טסט עד»"
+  ],
+  [
+   "2 the recall 9",
+   [
+    "selected,"
+   ],
+   "tab «סקירה»"
+  ],
+  [
+   "2 the recall 10",
+   [
+    "ריקולים 1"
+   ],
+   "tab «ריקולים 1»"
+  ],
+  [
+   "2 a double tap on it",
+   [
+    "tab",
+    "COROLLA טויוטה"
+   ],
+   "b «כרית האוויר עלולה שלא להיפתח»"
+  ],
+  [
+   "2 what is wrong 1",
+   [
+    ",SUN ,2019 naw לבן, בנזין"
+   ],
+   "p «שנת 2019, SUN, לבן, בנזין»"
+  ],
+  [
+   "2 what is wrong 2",
+   [
+    "השוואה"
+   ],
+   "button «השוואה»"
+  ],
+  [
+   "2 what is wrong 3",
+   [
+    "יד"
+   ],
+   "button «שנייה, יד»"
+  ],
+  [
+   "2 what is wrong 4",
+   [
+    "שנייה, יד"
+   ],
+   "button «שנייה, יד»"
+  ],
+  [
+   "2 what is wrong 5",
+   [
+    "ט ס ט מב 1 ק'"
+   ],
+   "button «68,000, ק״מ בטסט»"
+  ],
+  [
+   "2 what is wrong 6",
+   [
+    "0, ק\"מ בטסט"
+   ],
+   "button «68,000, ק״מ בטסט»"
+  ],
+  [
+   "2 what is wrong 7",
+   [
+    "טסט עד"
+   ],
+   "button «01/2027, טסט עד»"
+  ],
+  [
+   "2 what is wrong 8",
+   [
+    "7, טסט עד"
+   ],
+   "button «01/2027, טסט עד»"
+  ],
+  [
+   "2 what is wrong 9",
+   [
+    "סקירה"
+   ],
+   "tab «סקירה»"
+  ],
+  [
+   "2 what is wrong 10",
+   [
+    "selected,"
+   ],
+   "tab «ריקולים 1»"
+  ],
+  [
+   "2 what is wrong 11",
+   [
+    "קנייה"
+   ],
+   "tab «קנייה»"
+  ],
+  [
+   "2 what is wrong 12",
+   [
+    "מפרט"
+   ],
+   "tab «מפרט»"
+  ],
+  [
+   "2 what is wrong 13",
+   [
+    "ריקול פתוח לרכב הזה"
+   ],
+   "h2 «ריקול פתוח לרכב הזה»"
+  ],
+  [
+   "2 what is wrong 14",
+   [
+    "כרית האוויר עלולה שלא להיפתח"
+   ],
+   "b «כרית האוויר עלולה שלא להיפתח»"
+  ],
+  [
+   "2 what to do 1",
+   [
+    "בטיחותי"
+   ],
+   "bdi «בטיחותי»"
+  ],
+  [
+   "2 what to do 2",
+   [
+    "Comma"
+   ],
+   ""
+  ],
+  [
+   "2 what to do 3",
+   [
+    "נפתח ב-02/11/2025"
+   ],
+   "bdi «נפתח ב-02/11/2025»"
+  ],
+  [
+   "2 what to do 4",
+   [
+    "Comma"
+   ],
+   ""
+  ],
+  [
+   "2 what to do 5",
+   [
+    "מספר 99901"
+   ],
+   "bdi «מספר 99901»"
+  ],
+  [
+   "2 what to do 6",
+   [
+    "מערכת כריות אוויר"
+   ],
+   "div «מערכת כריות אוויר»"
+  ],
+  [
+   "2 what to do 7",
+   [
+    "ועזת גם קראזת INTO YING TV עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן, משרד התחבורה יכול לחסום טסט, חידוש רישיון והעברת בעלות."
+   ],
+   "p «עברה יותר מחצי שנה מהמכתב של היבואן והתיקון לא דווח. עד שהריקול יתוקן,»"
+  ]
+ ]
+}
