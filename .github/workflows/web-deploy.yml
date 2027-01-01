@@ -119,7 +119,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
   # IndexNow (Bing, Yandex, Seznam, Naver; Google does not use it). Runs:
   #  - after every deploy that succeeded, whatever started it (pushes, the data bots' workflow_run, the safety-net cron, a manual deploy):
   #    the pages that changed between the commit luchit.app served before (build.txt, read by the build job) and the one just deployed;
