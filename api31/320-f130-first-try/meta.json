@@ -1,0 +1,8 @@
+{
+ "label": "api31-320-f130",
+ "scenarios": [],
+ "sdk": "31",
+ "model": "sdk_gphone64_x86_64",
+ "webview": "Current WebView package (name, version): (com.google.android.webview, 91.0.4472.114)",
+ "gone": "the app's page did not open on two fresh starts of 320-f130, with no crash and no ANR in the app's code (the app's window did not get the focus as it started (after 10.3 s the focus was on null; app pid 5558, 17.3 s))"
+}

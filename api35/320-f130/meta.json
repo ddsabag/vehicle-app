@@ -1,0 +1,31 @@
+{
+ "label": "api35-320-f130",
+ "scenarios": [
+  {
+   "id": "320-f130",
+   "zoom": 1.04,
+   "webview": "Chrome/124.0.6367.219",
+   "seconds": 79
+  }
+ ],
+ "sdk": "35",
+ "model": "sdk_gphone64_x86_64",
+ "webview": "Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)",
+ "dialogs": [
+  "com.google.android.apps.nexuslauncher during - -"
+ ],
+ "retried": [
+  {
+   "run": "tour/one/320-f130/dark",
+   "why": "the window changed height with no keyboard",
+   "dropped": [
+    "block nav-moved cars: the navigation bar moved between home (home) and cars: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,107,65",
+    "block nav-moved alerts: the navigation bar moved between home (home) and alerts: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,107,65",
+    "block nav-moved search: the navigation bar moved between home (home) and home: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,107,65",
+    "block nav-moved settings-alerts: the navigation bar moved between home (home) and alerts: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,10",
+    "block nav-moved settings-close: the navigation bar moved between home (home) and home: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,107,6",
+    "block nav-moved cars-dark: the navigation bar moved between home (home) and cars: search 213,609,107,65 → 213,585,107,65 · cars 107,609,107,65 → 107,585,107,65 · alerts 0,609,107,65 → 0,585,107,65"
+   ]
+  }
+ ]
+}
