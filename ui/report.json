@@ -1,0 +1,52 @@
+{
+ "v": 5,
+ "at": "2027-01-02T09:06:14.674Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/53248507482",
+ "code": "a4ad93d33c57",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 286,
+  "first": 98,
+  "second": 2,
+  "waitingFirst": 0,
+  "waitingSecond": 0,
+  "unsure": 173,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 3,
+  "misreads": 20
+ },
+ "month": {
+  "first": 398,
+  "second": 5,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-ask-above-buy-390-dark",
+   "claim": "The toast pill sits on top of the list item text below the 'מה לשאול את המוכר' heading, hiding the words of the first and second bullet items (e.g. the end of '",
+   "why": "The toast is a temporary fixed message drawn over content that scrolls beneath it, which is expected behaviour and not a defect."
+  },
+  {
+   "shot": "maybe-recall-buy-390-dark",
+   "claim": "The label 'ממוצע לשנתון' is drawn as ':במוצע לשנתון' with the colon at the wrong end and the text wrapped awkwardly; the word 'ממוצע' is misspelled as 'במוצע' i",
+   "why": "The word is clearly 'בממוצע', with a double מ, in both rows. The colon sits at the natural end of the Hebrew label, so there is no misspelling and no RTL error."
+  },
+  {
+   "shot": "screen-cars-table-320-light",
+   "claim": "The floating השוואה button sits over the footer text 'בדיקת רכב לפי מספר רישוי, מהנת...' and over the footer area, covering words that scroll beneath it; the te",
+   "why": "The button is a fixed floating element drawn over content that scrolls beneath it. That is expected behaviour and is excluded from defects."
+  }
+ ],
+ "errors": []
+}

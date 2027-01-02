@@ -1,0 +1,52 @@
+{
+ "v": 5,
+ "at": "2026-12-24T07:38:08.280Z",
+ "source": "ui",
+ "run": "https://github.com/ddsabag/vehicle-app/actions/runs/51532121975",
+ "code": "77821f24097f",
+ "mode": "batch",
+ "counts": {
+  "shots": 384,
+  "kept": 0,
+  "first": 300,
+  "second": 2,
+  "waitingFirst": 84,
+  "waitingSecond": 0,
+  "unsure": 146,
+  "errors": 0,
+  "findings": 0,
+  "new": 0,
+  "rejected": 3,
+  "misreads": 23
+ },
+ "month": {
+  "first": 3100,
+  "second": 26,
+  "caps": {
+   "runFirst": 300,
+   "runSecond": 40,
+   "monthFirst": 4000,
+   "monthSecond": 400
+  }
+ },
+ "findings": [],
+ "pending": [],
+ "dropped": [
+  {
+   "shot": "buy-ask-above-buy-320-dark",
+   "claim": "A white bubble sits on top of the list item below it, hiding most of that item's text, so only the fragment 'על חסות לחה' peeks out under the bubble.",
+   "why": "The bubble reads 'נשמר ברכבים שלי, בסינון לקנייה'. It is a temporary floating message fixed to the screen, drawn over content that scrolls under it, so it is not a defect."
+  },
+  {
+   "shot": "buy-ask-above-overview-390-dark",
+   "claim": "The white toast message sits over the row below the warning cards and hides most of that row's text and controls, so its content cannot be read while the toast ",
+   "why": "A transient toast drawn over scrolling content is expected behaviour. It is not text colliding with text in the page layout."
+  },
+  {
+   "shot": "test-soon-buy-320-dark",
+   "claim": "The second check button is cut off at the bottom of its box in part 3 and the text wraps onto a second line that is clipped by the box edge, so the words are pa",
+   "why": "Part 2 ends at the top of the button and part 3 begins with its second line, so the button is cut only by the boundary between the screenshot parts. In part 3 the line 'הגנובים (משטרה)' is complete, a"
+  }
+ ],
+ "errors": []
+}
