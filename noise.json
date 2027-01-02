@@ -1,0 +1,46 @@
+{
+ "at": "2026-12-27T07:31:56.751Z",
+ "by": "claude-sonnet-5-5",
+ "suggestions": [
+  {
+   "about": "truth:km+mods+owners+road, truth:tow, truth:km+mods+road+tow",
+   "change": "Merge the data-truth checks into one episode key (e.g. truth:data) and list the failing parts inside the message, so a changing set of parts does not open a new key each time.",
+   "why": "Three different keys opened and were fixed within 3 days (12-20, 12-22, 12-23) for the same kind of problem. The sets of parts overlap (km, mods, road, tow), so it reads as one recurring episode."
+  },
+  {
+   "about": "wf:App guardian (real app)",
+   "change": "Make the bot retry or self-heal first, and ring only if it is still failing after the retry window. Otherwise keep it as a quiet morning item.",
+   "why": "It failed at 12-22T08:03 and fixed itself at 12-23T03:38. It was a loud morning item that no person had to handle."
+  },
+  {
+   "about": "ship:done:1.41.0",
+   "change": "Send it as a quiet morning summary, not loud.",
+   "why": "It is a done notice, nothing waits for Dudu, and the rules say a bot only says it is done."
+  },
+  {
+   "about": "catalog",
+   "change": "Route this to the thread quietly and do not ring Dudu. If a person is really needed, say what exactly he must do.",
+   "why": "It rang loud with section wait, but it goes to the thread and was fixed 24 hours later with no action from Dudu."
+  },
+  {
+   "about": "relguard:1.41.0-d3",
+   "change": "Merge it into the relguard:ok:1.41.0 series of the same release, or have the bot recheck and close it itself with a fixed line.",
+   "why": "It is a fail-section item for the same release that relguard:ok already tracks. It has no fixed line, so the ending is missing."
+  },
+  {
+   "about": "open summary keys (seo:daily, catalog:info, copy:*, stl:update:*, ceo:weekly:*, ",
+   "change": "Have the owning threads close these keys at triage, or auto-expire them after the triage. Fold the daily ones (seo:daily, catalog:info) into one rolling key.",
+   "why": "Items from 12-06, 12-07 and 12-13 are still open, and daily keys keep reappearing. The list grows and hides what is really open."
+  },
+  {
+   "about": "ceo:weekly:2026-12-20",
+   "change": "Send it to the morning message, not now.",
+   "why": "It is an FYI weekly report and nothing has to be done right away. The previous weekly (12-13) is still open."
+  },
+  {
+   "about": "prod:live:200",
+   "change": "Send it to the morning message, or drop it if prod:sent:200 already covers it.",
+   "why": "It is an FYI success notice sent quietly to now, three hours after prod:sent:200 on the same day."
+  }
+ ]
+}

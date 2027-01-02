@@ -1,0 +1,56 @@
+{
+ "at": "2027-01-02T13:28:22.366Z",
+ "clean": false,
+ "items": [
+  {
+   "key": "catalog",
+   "level": "day",
+   "src": "Model catalogue",
+   "since": "2027-01-01T11:37:24.137Z",
+   "last": "2027-01-01T11:37:24.137Z",
+   "link": "https://github.com/ddsabag/vehicle-app/actions/runs/53132328902"
+  }
+ ],
+ "notes": [
+  {
+   "key": "infra-branches",
+   "owner": "ops",
+   "he": "ענפים ישנים במאגר הקוד",
+   "last": "2027-01-01T13:53:09.508Z",
+   "link": "https://github.com/ddsabag/vehicle-app/actions/runs/53147755709"
+  }
+ ],
+ "failed": [],
+ "checks": {
+  "Alert daily": "success",
+  "Site smoke test": "success",
+  "Release guard": "success",
+  "Data truth": "success",
+  "Web watch": "success",
+  "App guardian (real app)": "success"
+ },
+ "posts": {},
+ "digest": {
+  "at": "2026-12-27T07:31:21.607Z",
+  "flag": false,
+  "forward": false
+ },
+ "watch": [
+  {
+   "id": "stuck",
+   "he": "5 הרצות תקועות, הוותיקה מ-07.12: התראת כשל, בדיקת האתר החי, הפרסום האוטומטי לפייסבוק ואינסטגרם, שומר הדשבורד, דופק משרד התחבורה"
+  }
+ ],
+ "unread": [],
+ "row": "",
+ "note": {
+  "by": "claude-haiku-5-5",
+  "lines": [
+   {
+    "about": "Open router item 'Model catalogue' (day level, source link https://github.com/ddsabag/vehicle-app/actions/runs/531323289",
+    "cause": "Input data lacks the failure details; no run log provided, so the cause is unknown.",
+    "kind": "unknown"
+   }
+  ]
+ }
+}
